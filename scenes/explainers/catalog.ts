@@ -29,7 +29,7 @@ export const PRODUCT = {
    * project page reads it there). It names package.json's version, so a release revisits it
    * (test/explain-gallery.test.ts); say only what npm actually has (`npm view rayner versions`).
    */
-  install: 'Rayner 0.2.0, which these guides describe, is not on npm yet: npm has rayner 0.1.0, an earlier release. Build the package from the repository, as the quick start shows.',
+  install: 'Install Rayner 0.2.0, which these guides describe, from npm with npm install --save-dev rayner@0.2.0. npm’s rayner 0.1.0 is an earlier release, so name the version.',
   installGuide: 'https://github.com/adewale/rayner#quick-start',
   entry: {
     id: 'bloom-filter',
