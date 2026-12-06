@@ -69,13 +69,15 @@ test('PRODUCT’s install line names the version this checkout describes, so a r
   assert.match(PRODUCT.installGuide, /#quick-start$/);
 });
 
-test('the quick start builds and installs the one archive of the version this checkout describes', () => {
+test('the quick start installs the one package at the version this checkout describes, and says how to build an unreleased change', () => {
   const readme = read('README.md'), start = readme.indexOf('## Quick start\n');
   const section = readme.slice(start, readme.indexOf('\n## ', start + 1));
   const block = /```sh\n([\s\S]*?)```/.exec(section)![1]!;
-  assert.match(block, /\(cd rayner && npm ci && npm pack\)/);
-  assert.ok(block.includes(`npm install --save-dev ../rayner/rayner-${version}.tgz\n`), block);
-  assert.equal((block.match(/\.tgz/g) ?? []).length, 1, 'one archive');
+  assert.ok(block.includes(`npm install --save-dev rayner@${version}\n`), block);
+  assert.equal((block.match(/npm install/g) ?? []).length, 1, 'one package');
+  // A change not yet on npm installs from the archive a clone packs.
+  assert.match(section, /\(cd rayner && npm ci && npm pack\)/);
+  assert.ok(section.includes('../rayner/rayner-<version>.tgz'), section);
 });
 
 /** The guides a reader installs from: the README, docs/, the FAQ and the skill. */
@@ -86,16 +88,17 @@ test('no guide, and not PRODUCT, names rayner-cli: 0.2.0 is one package, rayner,
   assert.ok(!PRODUCT.install.includes('rayner-cli'), PRODUCT.install);
 });
 
-test('every install of rayner from npm says where to get a version npm does not have yet', () => {
+test('every install of rayner from npm names the version these guides describe, or points at the quick start', () => {
   const unsaid: string[] = [];
   for (const file of guides) {
     // Each section, from one heading to the next, with its heading taken off.
     for (const section of read(file).split(/\n(?=#{1,4} )/)) {
       const body = section.replace(/^#{1,4} .*\n/, '');
       for (const line of body.split('\n'))
-        if (/\bnpm (?:install|i)\b(?:(?!\.tgz).)*?\srayner(?:@[\w.-]+)?(?=[\s`]|$)/.test(line) && !/quick start|from a clone|built in a clone/i.test(body))
+        // An unpinned install takes npm's latest tag, which may still be an earlier release.
+        if (/\bnpm (?:install|i)\b(?:(?!\.tgz).)*?\srayner(?:@[\w.-]+)?(?=[\s`]|$)/.test(line) && !line.includes(`rayner@${version}`) && !/quick start/i.test(body))
           unsaid.push(`${file}: ${line.trim()}`);
     }
   }
-  assert.deepEqual(unsaid, [], 'point a registry install at the quick start, which builds the package from a clone until npm lists the version');
+  assert.deepEqual(unsaid, [], `name rayner@${version} in a registry install, or point at the quick start`);
 });
