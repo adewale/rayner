@@ -58,6 +58,7 @@ Engine tests that request an explainer's default scene replay its pinned snapsho
 | Extracted choreography | `choreography.test.ts` checks geometric anchors, route/opacity samples, legacy frame equivalence, JSON state boundaries, nested schedules and writer conflicts |
 | Requested lettering | `lettering.test.ts` checks declarations, isolation and glyph contracts; the catalog builder checks actual receipt fields and page bytes |
 | Shared player shell | `explain-reader-shell.ts` runs during every catalog scenario at both reading widths; embed tests retain English/French standalone, raw iframe and loader crop checks |
+| Tile tint and contrast | `browser/embed-tint.test.ts` reads computed colours from the shipped stylesheet for every palette under both system schemes and automatic/light/dark selection. An independent WCAG oracle checks primary text at 7:1, secondary text at 4.5:1 and accents at 3:1, plus a visible tint toward the scenario paper within the 10% ceiling. Equivalent CSS whitespace preserves colours; missing, excessive and wrong-way tint and low contrast in each role are deliberately rejected |
 | Story evidence | `demos:review` visits every resting step in every scenario at 390 and 1180 px, using actual controls and matching ready events |
 | Narrow openings | Independently claimed main-step subjects open fresh at 320×568; their labels must reach 12 CSS px and retain their painted glyph cores |
 | Interaction | Dedicated Chromium owners cover keyboard, touch, history, resize, motion, audio, CSP and cross-origin messages |

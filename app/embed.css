@@ -39,7 +39,7 @@ h2{font-size:1rem;line-height:1.4;margin:24px 0 8px;text-wrap:balance}
    rule that runs the tile's height, taking the width the card's cap leaves. The rail's body stays in
    view as the page scrolls, and scrolls on its own. */
 /* The tile uses the neutral or contrast-checked per-page surface. The optional --paper mix remains
-   bounded by test/embed-tint.test.ts; the default player never assigns paper automatically.
+   bounded by test/browser/embed-tint.test.ts; the default player never assigns paper automatically.
    Rules inside the tile use --line, its edge and the rail's rule --tile-line. */
 .tile{--tint:10%;--tile:color-mix(in srgb,var(--paper,var(--surface)) var(--tint),var(--surface));--tile-line:color-mix(in srgb,var(--paper,var(--line)) 30%,var(--line));--inset:16px;background:var(--tile);box-shadow:0 0 0 1px var(--tile-line);border-radius:var(--player-tile-radius,12px);overflow:clip;transition:background-color 200ms}
 .layout{display:grid;align-items:start;width:min(100%,var(--player-cap));margin-inline:auto}
