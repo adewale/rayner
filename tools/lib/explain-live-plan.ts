@@ -53,4 +53,3 @@ export async function liveReviewPlan(scenario: Scenario): Promise<{step: string;
   }
   return planned;
 }
-
