@@ -1945,25 +1945,24 @@ interface MoveRow { sub: Mobject; start: Mobject; end: Mobject }
 interface FadeRow { sub: Mobject; pts: Float32Array[]; opacity: number; tx: number; ty: number; ride?: Vec; whole?: Text; step: number }
 /** A container's own points (a Text's advance box), blended between two fixed snapshots. */
 interface FrameRow { node: Mobject; from: Float32Array[]; to: Float32Array[]; start?: Mobject; end?: Mobject }
-/** A mapped Text frame can hold both runs until ViewSync adopts its target. Its .text still
- * describes the old picture; remember which glyphs actually paint each word in the meantime. */
-const matchingWords = new WeakMap<Mobject, { before: string; after: string; outgoing: Mobject[]; incoming: Mobject[] }>();
+/** Words belong to the painted glyphs while a matched Text frame still carries its old .text.
+ * Immutable string-only symbol data follows copy(), saveState() and restore(), without links to old objects. */
+const matchingWord = Symbol('matchingWord');
+type WordGlyph = Mobject & { [matchingWord]?: Readonly<{ word: string; declared: string }> };
 /** @internal Words of the strongest painted run in a matched Text frame, including reverse seeks. */
 export function matchingTextOf(frame: Mobject): string | undefined {
-  const words = matchingWords.get(frame);
-  if (!words) return;
-  const inside = (glyph: Mobject): boolean => {
-    for (let parent = glyph.parent; parent; parent = parent.parent) if (parent === frame) return true;
-    return false;
-  };
-  if (![...words.outgoing, ...words.incoming].some(inside)) return;
-  const alpha = (glyphs: readonly Mobject[]) => glyphs.reduce((a, glyph) => {
-    if (!inside(glyph)) return a;
+  if (!(frame instanceof Text)) return;
+  let word: string | undefined, most = -1;
+  for (const glyph of frame.family() as WordGlyph[]) {
+    const provenance = glyph[matchingWord];
+    // A later ordinary text adoption supersedes provenance from the old matched frame.
+    if (!provenance || provenance.declared !== frame.text) continue;
     const s = glyph.style;
-    return Math.max(a, (s.opacity ?? 1) * Math.max(s.fill !== 'none' ? s.fillOpacity ?? 1 : 0,
-      s.stroke !== 'none' ? s.strokeOpacity ?? 1 : 0) * (s.drawFraction ?? 1));
-  }, 0);
-  return alpha(words.incoming) > alpha(words.outgoing) ? words.after : words.before;
+    const alpha = (s.opacity ?? 1) * Math.max(s.fill !== 'none' ? s.fillOpacity ?? 1 : 0,
+      s.stroke !== 'none' ? s.strokeOpacity ?? 1 : 0) * (s.drawFraction ?? 1);
+    if (alpha > most) { most = alpha; word = provenance.word; }
+  }
+  return word;
 }
 
 /** Where a source frame's contents go: p -> k * p + (bx, by). */
@@ -2035,6 +2034,13 @@ function pairParts(self: Transform, key: MatchKey, m: Matching): void {
   // the source frame most of its matched parts come from, so a line's advance
   // box travels with its glyphs and a new glyph joins the line it ends up in.
   const sFrames = framesOf(src), tFrames = framesOf(tgt);
+  // Read word ownership before incoming copies join a mapped source frame. A retained or
+  // copied frame's .text may describe its original run rather than its current painted one.
+  const wordsOf = (frames: readonly Mobject[]) => new Map(frames.filter((frame): frame is Text => frame instanceof Text)
+    .map(frame => [frame, matchingTextOf(frame) ?? frame.text] as const));
+  const whole = typeof m.kind === 'object' && m.kind.text === 'whole';
+  const sourceWords = whole ? wordsOf(sFrames) : new Map<Mobject, string>();
+  const targetWords = whole ? wordsOf(tFrames) : new Map<Mobject, string>();
   const frameOfS = (p: Mobject) => frameOf(p, src), frameOfT = (p: Mobject) => frameOf(p, tgt);
   const sIndex = new Map(sFrames.map((f, i) => [f, i])), tIndex = new Map(tFrames.map((f, i) => [f, i]));
   const sf = Int32Array.from(sParts, (p) => sIndex.get(frameOfS(p))!), tf = Int32Array.from(tParts, (p) => tIndex.get(frameOfT(p))!);
@@ -2150,16 +2156,18 @@ function pairParts(self: Transform, key: MatchKey, m: Matching): void {
   for (const [targetFrame, sourceFrame] of toSource)
     placeTargetSlots(sourceFrame, targetFrame, targetMembers, admissions);
   const fadesIn = self.added.map((t) => fadeRows.get(t)!);
-  // A root Text's frame is always mapped to the source root, unlike a Text below a Group.
-  // Whole-word replacement must therefore carry word ownership separately from that frame's
-  // old public metadata. No glyphs, paint or transform identity change for this attribution.
-  if (typeof m.kind === 'object' && m.kind.text === 'whole') for (const [ft, fs] of toSource) {
-    if (!(fs instanceof Text) || !(ft instanceof Text)) continue;
-    const before = matchingTextOf(fs) ?? fs.text;
-    if (before === ft.text && fs.text === before) { matchingWords.delete(fs); continue; }
-    matchingWords.set(fs, { before, after: ft.text,
-      outgoing: sParts.filter(part => frameOfS(part) === fs),
-      incoming: tParts.filter(part => frameOfT(part) === ft).map(part => targetMembers.get(part)!).filter(Boolean) });
+  // Provenance is glyph data, just like its cluster: copies and saved states carry it.
+  // Annotate only the rendered source and its admitted copies; the authored target stays intact.
+  for (const part of sParts) {
+    const word = sourceWords.get(frameOfS(part));
+    if (word !== undefined) (part as WordGlyph)[matchingWord] = Object.freeze({ word, declared: (frameOfS(part) as Text).text });
+  }
+  for (const part of tParts) {
+    const word = targetWords.get(frameOfT(part)), sub = targetMembers.get(part);
+    if (word !== undefined && sub) {
+      const frame = frameOf(sub, src);
+      (sub as WordGlyph)[matchingWord] = Object.freeze({ word, declared: frame instanceof Text ? frame.text : word });
+    }
   }
 
   let steps = moves.length;

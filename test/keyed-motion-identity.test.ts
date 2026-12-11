@@ -221,3 +221,58 @@ test('a retained matched Text frame attributes a later unchanged blink to the wo
   assert.match(blinks[0]!.segment, /blink/);
   assert.match(blinks[0]!.detail, /“long”/);
 });
+
+
+test('copies and restored matched Text keep genuine blinks distinct from changed words with the same native frames', async () => {
+  for (const nextWord of ['long', 'short']) {
+    let reference: Buffer[] | undefined;
+    for (const mode of ['retain', 'copy', 'restore']) {
+      const snapshots: string[] = [], resting: string[] = [];
+      class Repeated extends Scene {
+        override async construct() {
+          let words = keyed(new Text('ready', { fontSize: 0.8 }), 'gauge');
+          const replace = (word: string) => new Transform(words, keyed(new Text(word, { fontSize: 0.8 }), 'gauge'),
+            { match: { by: 'key', text: 'whole' }, staged: true, replace: false, runTime: 1 });
+          this.add(words);
+          await this.step('change');
+          await this.play(replace('long'));
+          if (mode === 'copy') {
+            const original = words;
+            this.remove(original);
+            words = original.copy();
+            this.add(words);
+            original.setText('discarded').setOpacity(0);
+          }
+          if (mode === 'restore') words.saveState().restore();
+          await this.step('second');
+          resting.push(toSvgString(this, { width: 480 }));
+          await this.play(replace(nextWord));
+          resting.push(toSvgString(this, { width: 480 }));
+        }
+      }
+      const sink = new KeyedMotionSink();
+      await new Repeated({ async frame(scene, dt) {
+        await sink.frame(scene, dt);
+        if (scene.currentStep?.path === 'second') snapshots.push(toSvgString(scene, { width: 480 }));
+      } }).run();
+      const blinks = sink.finish().filter(finding => finding.kind === 'flicker');
+      assert.equal(blinks.length, nextWord === 'long' ? 1 : 0, `${mode}: ${JSON.stringify(blinks)}`);
+      if (nextWord === 'long') {
+        assert.match(blinks[0]!.segment, /second/);
+        assert.match(blinks[0]!.detail, /“long”/);
+      }
+      assert.equal(snapshots.length, 30);
+      const pixels: Buffer[] = [];
+      for (const svg of snapshots) {
+        const image = await renderAsync(svg, { font: { loadSystemFonts: false } });
+        pixels.push(image.pixels);
+      }
+      if (reference) assert.ok(pixels.every((frame, i) => frame.equals(reference![i]!)), `${mode}: copying diagnostic state changes no paint`);
+      else reference = pixels;
+      assert.equal(resting.length, 2);
+      const before = await renderAsync(resting[0]!, { font: { loadSystemFonts: false } });
+      const after = await renderAsync(resting[1]!, { font: { loadSystemFonts: false } });
+      assert.equal(before.pixels.equals(after.pixels), nextWord === 'long', 'the unchanged control returns to the same word; the changed control paints a different word');
+    }
+  }
+});
