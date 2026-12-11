@@ -883,22 +883,30 @@ async function inspectStoryPaint(page: Page | Frame, frame: StoryFrame, named: {
       // outer integer viewBox preserves the exact original pixel-grid phase.
       const patch = region.left || region.top || region.width !== width || region.height !== height
         ? `<svg xmlns="http://www.w3.org/2000/svg" width="${region.width}" height="${region.height}" viewBox="${region.left} ${region.top} ${region.width} ${region.height}">${source}</svg>` : source;
-      image.src = 'data:image/svg+xml,' + encodeURIComponent(patch);
-      await image.decode();
-      // Every asynchronous task owns its immutable SVG and canvas. Drawing at
-      // the original pixel-grid offset clips the readback without rescaling.
-      const canvas = document.createElement('canvas'); canvas.width = region.width; canvas.height = region.height;
-      const context = canvas.getContext('2d')!;
-      // Ancestor scrollports clip the real reader independently of the SVG.
-      // Raster evidence must use the same visible screen patch as geometry.
-      context.beginPath();
-      context.rect(visibleScreen[0] - bounds.left - region.left, visibleScreen[1] - bounds.top - region.top,
-        Math.max(0, visibleScreen[2] - visibleScreen[0]), Math.max(0, visibleScreen[3] - visibleScreen[1]));
-      context.clip();
-      context.drawImage(image, 0, 0);
-      return context.getImageData(0, 0, region.width, region.height).data;
+      const canvas = document.createElement('canvas');
+      try {
+        image.src = 'data:image/svg+xml,' + encodeURIComponent(patch);
+        await image.decode();
+        // Every asynchronous task owns its immutable SVG and canvas. Drawing at
+        // the original pixel-grid offset clips the readback without rescaling.
+        canvas.width = region.width; canvas.height = region.height;
+        const context = canvas.getContext('2d')!;
+        // Ancestor scrollports clip the real reader independently of the SVG.
+        // Raster evidence must use the same visible screen patch as geometry.
+        context.beginPath();
+        context.rect(visibleScreen[0] - bounds.left - region.left, visibleScreen[1] - bounds.top - region.top,
+          Math.max(0, visibleScreen[2] - visibleScreen[0]), Math.max(0, visibleScreen[3] - visibleScreen[1]));
+        context.clip();
+        context.drawImage(image, 0, 0);
+        return context.getImageData(0, 0, region.width, region.height).data;
+      } finally {
+        image.removeAttribute('src');
+        // getImageData owns a copy, so release the canvas backing surface and
+        // the image resource before the next phase or job. Browser caches can
+        // still retain decoded data; the worker limit is not a cache bound.
+        canvas.width = 0; canvas.height = 0;
+      }
     };
-    const baselineSVG = snapshot();
     const elements = [...clone.children].filter(e => e.tagName.toLowerCase() !== 'defs') as SVGElement[];
     // Full-stage difference arrays per glyph group are expensive on a desktop.
     // Bound only the readback, with stroke/miter/AA margins, keeping the same
@@ -920,30 +928,40 @@ async function inspectStoryPaint(page: Page | Frame, frame: StoryFrame, named: {
     });
     const unique = new Map<string, typeof keyed[number]>();
     for (const subject of keyed) if (!unique.has(subject.key) || subject.label) unique.set(subject.key, subject);
-    const tasks: {key: string; region: Region; removed: string; last?: string; mask?: string}[] = [];
-    // Serialize every counterfactual before awaiting a raster. Native image
-    // decoding may run concurrently; no task sees another task's DOM edits.
-    for (const subject of unique.values()) {
+    const tasks = [...unique.values()].map(subject => {
       const {indices, key} = subject, areas = indices.map(index => patches[index]!);
       const left = Math.max(0, Math.min(width - 1, ...areas.map(area => area.left))),
         top = Math.max(0, Math.min(height - 1, ...areas.map(area => area.top)));
       const region = {left, top, width: Math.max(1, Math.max(...areas.map(area => area.right)) - left),
         height: Math.max(1, Math.max(...areas.map(area => area.bottom)) - top)};
-      const oldDisplay = indices.map(index => elements[index]!.style.display);
-      indices.forEach(index => elements[index]!.style.display = 'none');
-      const task: typeof tasks[number] = {key, region, removed: snapshot()};
-      indices.forEach((index, i) => elements[index]!.style.display = oldDisplay[i]!);
-      if (subject.label) {
-        // A label painted last is its unobscured contribution over the same
-        // backdrop. Normalize dimming only for its geometric core mask.
+      return {key, indices, region, label: subject.label};
+    });
+    const originalPaint = elements.map(element => ({display: element.style.display,
+      opacity: element.style.opacity, fill: element.style.fill, stroke: element.style.stroke,
+      fillOpacity: element.style.fillOpacity, strokeOpacity: element.style.strokeOpacity}));
+    // Queue metadata, not every full SVG. Each capture restores the shared
+    // detached clone synchronously, before any decoder can yield control.
+    const removedSnapshot = (indices: number[]) => {
+      try {
+        indices.forEach(index => elements[index]!.style.display = 'none');
+        return snapshot();
+      } finally {
+        indices.forEach(index => elements[index]!.style.display = originalPaint[index]!.display);
+      }
+    };
+    const lastSnapshot = (indices: number[]) => {
+      try {
         indices.forEach(index => clone.append(elements[index]!));
-        task.last = snapshot();
+        return snapshot();
+      } finally {
         elements.forEach(element => clone.append(element));
-        const paintedColor = (value: string) => value !== 'none' && value !== 'transparent' &&
-          !/\/\s*0(?:\.0+)?\s*\)$/.test(value) && !/^(?:rgba|hsla)\([^,]*,[^,]*,[^,]*,\s*0(?:\.0+)?\s*\)$/.test(value);
-        const selected = new Set(indices), old = elements.map(element => ({display: element.style.display,
-          opacity: element.style.opacity, fill: element.style.fill, stroke: element.style.stroke,
-          fillOpacity: element.style.fillOpacity, strokeOpacity: element.style.strokeOpacity}));
+      }
+    };
+    const paintedColor = (value: string) => value !== 'none' && value !== 'transparent' &&
+      !/\/\s*0(?:\.0+)?\s*\)$/.test(value) && !/^(?:rgba|hsla)\([^,]*,[^,]*,[^,]*,\s*0(?:\.0+)?\s*\)$/.test(value);
+    const maskSnapshot = (indices: number[]) => {
+      const selected = new Set(indices);
+      try {
         elements.forEach((element, index) => {
           if (!selected.has(index)) element.style.display = 'none';
           else {
@@ -958,12 +976,12 @@ async function inspectStoryPaint(page: Page | Frame, frame: StoryFrame, named: {
               element.style.stroke = filled && element.style.getPropertyValue('paint-order').startsWith('stroke') ? '#ffffff' : '#000000';
           }
         });
-        task.mask = snapshot();
-        elements.forEach((element, index) => Object.assign(element.style, old[index]!));
+        return snapshot();
+      } finally {
+        elements.forEach((element, index) => Object.assign(element.style, originalPaint[index]!));
       }
-      tasks.push(task);
-    }
-    const baseline = await raster(baselineSVG);
+    };
+    const baseline = await raster(snapshot());
     const baselinePatch = (region: Region) => {
       const pixels = new Uint8ClampedArray(region.width * region.height * 4);
       for (let row = 0; row < region.height; row++) {
@@ -973,8 +991,11 @@ async function inspectStoryPaint(page: Page | Frame, frame: StoryFrame, named: {
       return pixels;
     };
     const checked = new Map<string, {contributes: boolean; coreCoverage?: number; unpaintedCore?: number}>();
+    let cursor = 0, stopped = false;
+    let firstFailure: unknown;
     const inspect = async (task: typeof tasks[number]) => {
-      const {region} = task, actual = baselinePatch(region), removed = await raster(task.removed, region);
+      const {region, indices} = task, actual = baselinePatch(region), removed = await raster(removedSnapshot(indices), region);
+      if (stopped) return;
       const delta = new Uint8Array(region.width * region.height);
       const difference = (a: Uint8ClampedArray, b: Uint8ClampedArray, pixel: number) => Math.max(
         Math.abs(a[pixel * 4]! - b[pixel * 4]!), Math.abs(a[pixel * 4 + 1]! - b[pixel * 4 + 1]!),
@@ -982,8 +1003,13 @@ async function inspectStoryPaint(page: Page | Frame, frame: StoryFrame, named: {
       );
       for (let pixel = 0; pixel < delta.length; pixel++) delta[pixel] = difference(actual, removed, pixel);
       const evidence: {contributes: boolean; coreCoverage?: number; unpaintedCore?: number} = {contributes: delta.some(value => value > 0)};
-      if (task.mask) {
-        const [last, mask] = await Promise.all([raster(task.last!, region), raster(task.mask, region)]);
+      if (task.label) {
+        // Serial phases keep at most four active decoders across all workers,
+        // including the unobscured reference and geometric mask.
+        const last = await raster(lastSnapshot(indices), region);
+        if (stopped) return;
+        const mask = await raster(maskSnapshot(indices), region);
+        if (stopped) return;
         const coverage = new Uint8Array(delta.length);
         let peak = 0;
         for (let pixel = 0; pixel < coverage.length; pixel++) {
@@ -1002,11 +1028,19 @@ async function inspectStoryPaint(page: Page | Frame, frame: StoryFrame, named: {
       }
       checked.set(task.key, evidence);
     };
-    let cursor = 0;
     const worker = async () => {
-      while (cursor < tasks.length) await inspect(tasks[cursor++]!);
+      while (!stopped && cursor < tasks.length) {
+        try {await inspect(tasks[cursor++]!);}
+        catch (error) {
+          if (!stopped) {stopped = true; firstFailure = error;}
+          throw error;
+        }
+      }
     };
-    await Promise.all(Array.from({length: Math.min(4, tasks.length)}, worker));
+    // On failure, stop issuing phases/jobs and wait for bounded in-flight
+    // decodes to release their resources before returning the first error.
+    await Promise.allSettled(Array.from({length: Math.min(4, tasks.length)}, worker));
+    if (stopped) throw firstFailure;
     return keyed.map(subject => {
       const evidence = checked.get(subject.key)!;
       // Ignore antialias edges and at most 1% of core pixels for rounding;

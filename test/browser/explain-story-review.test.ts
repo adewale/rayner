@@ -1582,3 +1582,143 @@ if(mode==='label-covered')this.add(new Rectangle({width:4,height:2,fill:'white',
     assert.equal(compared, 14, 'both widths compare seven independent native browser controls');
   } finally {await browser.close(); server?.close(); await rm(dir, {recursive:true,force:true});}
 });
+
+test('story paint snapshots stay lazy across four decoders and release image and canvas resources',
+  {skip: !process.env.EXPLAIN_BROWSER && 'set EXPLAIN_BROWSER=1 for bounded native paint snapshot checks'}, async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'rayner-lazy-paint-')), browser = await launch();
+  let server: Awaited<ReturnType<typeof serve>> | undefined;
+  try {
+    await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Group,Rectangle,keyed}from'rayner';import{stage}from'rayner/explain';
+export default class Labels extends Scene{static meta={id:'lazy-paint',title:'Eight visible values'};async construct(){stage(this);await this.step('read',{caption:'Read all eight values.'});
+this.add(keyed(new Group(new Rectangle({width:12,height:7,fill:'none',stroke:'#888888'}),...Array.from({length:8},(_,i)=>new Text('Value '+i,{fontSize:.6}).moveTo([i%2?3:-3,2.1-Math.floor(i/2)*1.4]))),'values'),new Rectangle({width:1,height:1,fill:'#ff00ff',stroke:'none'}).moveTo([7,3]));await this.wait(.05);}}`);
+    const project = await collectProject(dir, {write:false}), scenario = project.scenarios[0]!;
+    const frame = (await storyFrames(scenario.Scene, [{step:'read',targets:[{key:'values'}]}])).get('read')!;
+    assert.equal(frame.labels.length, 8);
+    await buildExplainer(project, join(dir, 'scene.html')); server = await serve(dir, 0, 'scene.html');
+    const page = await browser.newPage({viewport:{width:1000,height:800},reducedMotion:'reduce'});
+    await page.addInitScript(() => {
+      const state = {serialized:0,decodes:0,active:0,peak:0,firstDecodeSnapshots:0,maxAhead:0,
+        images:[] as HTMLImageElement[],canvases:[] as HTMLCanvasElement[]};
+      (window as unknown as {paintResources:typeof state}).paintResources = state;
+      const serialize = XMLSerializer.prototype.serializeToString;
+      XMLSerializer.prototype.serializeToString = function(node) {
+        state.serialized++; state.maxAhead = Math.max(state.maxAhead,state.serialized-state.decodes);
+        return serialize.call(this,node);
+      };
+      const create = document.createElement.bind(document);
+      document.createElement = ((name: string,options?: ElementCreationOptions) => {
+        const element = create(name,options);
+        if (element instanceof HTMLCanvasElement) state.canvases.push(element);
+        return element;
+      }) as typeof document.createElement;
+      const decode = HTMLImageElement.prototype.decode;
+      HTMLImageElement.prototype.decode = async function() {
+        const order = state.decodes++;
+        if (!order) state.firstDecodeSnapshots = state.serialized;
+        state.images.push(this); state.active++; state.peak = Math.max(state.peak,state.active);
+        try {
+          await decode.call(this);
+          // Force real asynchronous interleaving while preserving native
+          // decoding and pixels. No elapsed-time expectation owns the bound.
+          for (let n=0;n<1+order%3;n++) await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+        } finally {state.active--;}
+      };
+    });
+    await page.goto(server.url + '/scene.html?step=read'); await page.waitForSelector('[data-ready=true]'); await page.locator('.leaving').waitFor({state:'detached'});
+    const view = await inspectStoryFrame(page, frame);
+    assert.ok(verifyStoryTargets(frame,[view],'read',1000).has('values'), 'interleaved immutable native snapshots preserve all eight glyph cores and the outline');
+    const resources = await page.evaluate(() => {
+      const state = (window as unknown as {paintResources:{serialized:number;decodes:number;active:number;peak:number;firstDecodeSnapshots:number;maxAhead:number;images:HTMLImageElement[];canvases:HTMLCanvasElement[]}}).paintResources;
+      return {...state,images:state.images.length,canvases:state.canvases.length,
+        releasedImages:state.images.filter(image=>!image.hasAttribute('src')).length,
+        releasedCanvases:state.canvases.filter(canvas=>canvas.width===0&&canvas.height===0).length};
+    });
+    assert.equal(resources.firstDecodeSnapshots, 1, 'baseline decoding starts before counterfactual snapshots are serialized');
+    assert.equal(resources.maxAhead, 1, 'the metadata queue never retains eager unstarted SVG snapshots');
+    assert.equal(resources.serialized, 26, 'one baseline, one outline removal and three snapshots per label');
+    assert.equal(resources.decodes, resources.serialized);
+    assert.equal(resources.peak, 4, 'four workers may overlap, but label phases never multiply active decoders');
+    assert.equal(resources.active, 0);
+    assert.equal(resources.images, resources.decodes);
+    assert.equal(resources.canvases, resources.decodes);
+    assert.equal(resources.releasedImages, resources.decodes);
+    assert.equal(resources.releasedCanvases, resources.decodes);
+    const labels = ['Value 0','Value 1'].map(text => frame.labels.find(label => label.text === text)!);
+    assert.ok(labels[1]!.size*Math.min(...labels[1]!.indices.map(index=>view.ink.find(ink=>ink.index===index)!.scale))>=12, 'the untouched neighbor meets the actual 12px reading floor');
+    const crops = await page.locator('.stage svg:not(.leaving)').evaluate((svg, groups) => {
+      const paths = [...svg.children].filter(element => element.tagName.toLowerCase() !== 'defs');
+      return groups.map(indices => {
+        const boxes = indices.map(index => paths[index]!.getBoundingClientRect());
+        const left = Math.min(...boxes.map(box => box.left)), top = Math.min(...boxes.map(box => box.top));
+        return {x:left+scrollX-2,y:top+scrollY-2,width:Math.max(...boxes.map(box=>box.right))-left+4,height:Math.max(...boxes.map(box=>box.bottom))-top+4};
+      });
+    }, labels.map(label => label.indices));
+    const visible = await page.screenshot({clip:crops[0]!,animations:'disabled'}), neighborBefore = await page.screenshot({clip:crops[1]!,animations:'disabled'});
+    await page.locator('.stage svg:not(.leaving)').evaluate((node, {indices,cover}) => {
+      const svg = node as SVGSVGElement, paths = [...svg.children].filter(element => element.tagName.toLowerCase() !== 'defs') as SVGGraphicsElement[];
+      const points = indices.flatMap(index => {
+        const path = paths[index]!, box = path.getBBox(), matrix = svg.getScreenCTM()!.inverse().multiply(path.getScreenCTM()!);
+        return [new DOMPoint(box.x,box.y).matrixTransform(matrix),new DOMPoint(box.x+box.width,box.y+box.height).matrixTransform(matrix)];
+      });
+      const scale = Math.hypot(svg.getScreenCTM()!.a,svg.getScreenCTM()!.b), margin = 4/scale;
+      const left = Math.min(...points.map(point=>point.x))-margin, right = Math.max(...points.map(point=>point.x))+margin,
+        top = Math.min(...points.map(point=>point.y))-margin, bottom = Math.max(...points.map(point=>point.y))+margin;
+      const style = paths[cover]!.style;
+      style.setProperty('d',`path("M ${left} ${top} L ${right} ${top} L ${right} ${bottom} L ${left} ${bottom} Z")`);
+      style.transform='none';style.translate='none';style.rotate='none';style.scale='none';style.clipPath='none';
+    }, {indices:labels[0]!.indices,cover:frame.records.length-1});
+    const covered = await page.screenshot({clip:crops[0]!,animations:'disabled'}), neighborAfter = await page.screenshot({clip:crops[1]!,animations:'disabled'});
+    await page.locator('.stage svg:not(.leaving)').evaluate((svg, indices) => {
+      const paths = [...svg.children].filter(element => element.tagName.toLowerCase() !== 'defs') as SVGElement[];
+      for (const index of indices) paths[index]!.style.visibility='hidden';
+    }, labels[0]!.indices);
+    const removed = await page.screenshot({clip:crops[0]!,animations:'disabled'});
+    await page.locator('.stage svg:not(.leaving)').evaluate((svg, indices) => {
+      const paths = [...svg.children].filter(element => element.tagName.toLowerCase() !== 'defs') as SVGElement[];
+      for (const index of indices) paths[index]!.style.visibility='';
+    }, labels[0]!.indices);
+    assert.equal(covered.equals(removed),true,'a truly opaque cover leaves zero native glyph contribution');
+    assert.equal(visible.equals(covered),false,'the control starts with actual visible glyphs');
+    assert.equal(neighborBefore.equals(neighborAfter),true,'the readable neighboring word keeps identical native pixels');
+    const local = {...frame,targets:labels.map(label=>({name:label.text,indices:label.indices,opening:false}))};
+    const occluded = await inspectStoryFrame(page,local);
+    assert.ok(labels[0]!.indices.every(index=>!occluded.ink.find(ink=>ink.index===index)!.painted));
+    assert.ok(labels[1]!.indices.every(index=>occluded.ink.find(ink=>ink.index===index)!.painted));
+    assert.throws(()=>verifyStoryTargets(local,[occluded],'read',1000),/Value 0.*missing or obscured paint/);
+    await page.evaluate(() => {
+      const state = (window as unknown as {paintResources:{serialized:number;decodes:number;active:number;peak:number;firstDecodeSnapshots:number;maxAhead:number;images:HTMLImageElement[];canvases:HTMLCanvasElement[]}}).paintResources;
+      Object.assign(state,{serialized:0,decodes:0,active:0,peak:0,firstDecodeSnapshots:0,maxAhead:0,images:[],canvases:[]});
+      const decode = HTMLImageElement.prototype.decode;
+      let calls = 0, release: () => void;
+      const afterFailure = new Promise<void>(resolve => {release = resolve;});
+      HTMLImageElement.prototype.decode = async function() {
+        const call = calls++;
+        await decode.call(this);
+        if (!call) return; // the baseline completes before the four workers start
+        if (call === 2) {
+          requestAnimationFrame(() => release());
+          throw new Error('deliberate native decode failure');
+        }
+        // Hold the other real native decodes until the first failure is known,
+        // so queue shutdown is independent of machine latency.
+        await afterFailure;
+      };
+    });
+    await assert.rejects(inspectStoryFrame(page, frame), /deliberate native decode failure/);
+    const failed = await page.evaluate(async () => {
+      const state = (window as unknown as {paintResources:{decodes:number;active:number;peak:number;images:HTMLImageElement[];canvases:HTMLCanvasElement[]}}).paintResources;
+      const atFailure = {decodes:state.decodes,active:state.active};
+      for (let n=0;n<4;n++) await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+      return {...atFailure,afterDecodes:state.decodes,afterActive:state.active,peak:state.peak,
+        releasedImages:state.images.filter(image=>!image.hasAttribute('src')).length,
+        releasedCanvases:state.canvases.filter(canvas=>canvas.width===0&&canvas.height===0).length};
+    });
+    assert.equal(failed.decodes, 5, 'failure leaves only the baseline and four in-flight removals; remaining labels are never decoded');
+    assert.equal(failed.active, 0, 'the caller receives failure only after bounded in-flight decoders settle');
+    assert.equal(failed.afterActive, 0);
+    assert.equal(failed.afterDecodes, failed.decodes, 'no background worker continues draining jobs after rejection');
+    assert.ok(failed.peak <= 4);
+    assert.equal(failed.releasedImages, failed.decodes);
+    assert.equal(failed.releasedCanvases, failed.decodes);
+  } finally {await browser.close(); server?.close(); await rm(dir, {recursive:true,force:true});}
+});
