@@ -60,3 +60,82 @@ test('the birthday story: thresholds, pairs, the shortcut, dates, and the answer
   assert.match(calendar!.answer, /12 people.*49.7%/);
 
 });
+
+test('each drawn birthday pair has one square at its coordinate, with the matching pairs red and last inside the declared subject', async () => {
+  const { pairGrid } = await import('./picture.ts');
+  const { Rectangle } = await import('../../../src/index.ts');
+  const { drawContext } = await import('../../../explain/drawing.ts');
+  const { loadFonts } = await import('../../../explain/testing.ts');
+  await loadFonts();
+  const drawing = drawContext({ palette: { paper: '#ffffff', ink: '#222222', accent: '#0969da', muted: '#656d76' } });
+  for (const n of [10, 23, 40]) for (const you of [false, true]) {
+    const story = birthdayStory(n), cells = pairGrid(drawing, { you, people: n, count: you ? n - 1 : pairCount(n),
+      chance: you ? story.one : story.chance, matched: you ? [] : story.matchedPairs, footer: 'One square per comparison' });
+    const owner = cells.family().find(part => part.key === (you ? 'birthday-you-lines' : 'birthday-pair-lines'))!;
+    const matched = cells.family().find(part => part.key === 'birthday-matched-pairs')!;
+    assert.ok(matched.parent === owner, 'red matches belong to the complete pair subject');
+    assert.ok(owner.children.at(-1) === matched, 'red squares remain in the last paint layer');
+    const squares = owner.family().filter((part): part is InstanceType<typeof Rectangle> => part instanceof Rectangle);
+    const pairs = [];
+    for (let first = 0; first < n; first++) for (let second = first + 1; second < n; second++)
+      if (!you || first === 0) pairs.push({ first, second, red: !you && story.sample.first[first] === story.sample.first[second] });
+    assert.equal(squares.length, pairs.length);
+    assert.equal(squares.length, you ? n - 1 : pairCount(n));
+    assert.equal(matched.children.length, pairs.filter(pair => pair.red).length);
+    const cell = Math.min(0.32, 5.3 / (n - 1)), left = -((n - 1) * cell) / 2;
+    for (const pair of pairs) {
+      const expected = [left + (pair.first + 0.5) * cell, 2.25 - (pair.second - 0.5) * cell];
+      const actual = squares.filter(square => square.center().every((value, axis) => Math.abs(value - expected[axis]!) < 1e-6));
+      assert.equal(actual.length, 1, `${n} people, pair ${pair.first},${pair.second}: one physical square`);
+      const square = actual[0]!;
+      assert.equal(square.style.fill, pair.red ? drawing.look.bad : drawing.look.emphasis);
+      assert.equal(square.style.fillOpacity, pair.red ? 1 : 0.55);
+      assert.ok(Math.abs(square.width() - cell * (pair.red ? 1.3 : 0.82)) < 1e-6);
+      assert.equal(square.parent === matched, pair.red);
+    }
+  }
+});
+
+test('birthday pair squares contribute native paint, and a hidden duplicate under a red match supplies no evidence', async () => {
+  const { pairGrid } = await import('./picture.ts');
+  const { Rectangle, Scene, toSvgString } = await import('../../../src/index.ts');
+  const { drawContext } = await import('../../../explain/drawing.ts');
+  const { loadFonts } = await import('../../../explain/testing.ts');
+  const { renderAsync } = await import('@resvg/resvg-js');
+  await loadFonts();
+  const drawing = drawContext({ palette: { paper: '#ffffff', ink: '#222222', accent: '#0969da', muted: '#656d76' } });
+  const pixels = async (svg: string) => {
+    const image = await renderAsync(svg, { font: { loadSystemFonts: false } });
+    return image.pixels;
+  };
+  for (const n of [10, 23, 40]) {
+    const story = birthdayStory(n), picture = pairGrid(drawing, { you: false, people: n, count: story.pairs,
+      chance: story.chance, matched: story.matchedPairs, footer: 'One square per pair' });
+    const scene = new Scene({ async frame() {} });
+    scene.add(picture);
+    const snapshot = () => toSvgString(scene, { width: 1180, background: drawing.look.paper });
+    const baseline = await pixels(snapshot());
+    const owner = picture.family().find(part => part.key === 'birthday-pair-lines')!;
+    const red = picture.family().find(part => part.key === 'birthday-matched-pairs')!;
+    const ordinary = owner.children.find(part => part instanceof Rectangle)!;
+    assert.ok(ordinary);
+    for (const square of [ordinary, ...red.children]) {
+      square.setOpacity(0);
+      const removedSVG = snapshot();
+      square.setOpacity(1);
+      assert.ok(!baseline.equals(await pixels(removedSVG)), 'every selected ordinary/red square contributes visible native pixels');
+    }
+    // Reconstruct the old hidden underlays without changing the red foreground or target.
+    // This is an inverse witness: their removal changes no pixels, while removing red does.
+    const underlays = red.children.map(square => square.copy().scale(0.82 / 1.3).setFill(drawing.look.emphasis, 0.55));
+    for (const square of underlays) owner.insert(0, square);
+    const duplicatedSVG = snapshot();
+    assert.ok(baseline.equals(await pixels(duplicatedSVG)), 'the repair changes ownership/counts while preserving the old native appearance');
+    for (const square of underlays) {
+      square.setOpacity(0);
+      const removedSVG = snapshot();
+      square.setOpacity(1);
+      assert.ok(baseline.equals(await pixels(removedSVG)), 'a wholly hidden backing cannot prove a visible pair');
+    }
+  }
+});
