@@ -394,7 +394,9 @@ export async function storyFrame(
   for (const [index, r] of (hasPrimary ? [] : records).entries()) {
     if (!changed.has(index) || Number(r.attrs.opacity ?? 1) < 0.95) continue;
     const m = byId.get(r.id);
-    if (!m) continue;
+    // Protective annotation paper can be indistinguishable from the stage paper.
+    // It is still rendered, can occlude other subjects, and remains mandatory when named.
+    if (!m || m.role === 'backing') continue;
     let subject = m;
     for (let a: Mobject | null = m; a; a = a.parent) if (labelOf(a)) subject = a;
     if (isFurniture(m, { frame: true }) || added.has(subject)) continue;

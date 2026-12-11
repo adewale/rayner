@@ -220,7 +220,9 @@ export class Mobject {
   /**
    * What the part is for, to whatever drew it, apart from which part it is: the stage's backdrop
    * (`'backdrop'`), its heading (`'heading'`) and the number, line and band around it (`'chrome'`), a
-   * diagram's frame (`'frame'`). Many parts may share a role, so it is never an identity: `find`
+   * diagram's frame (`'frame'`), or protective annotation paper (`'backing'`). Backing stays in
+   * the artwork but supplies no automatically inferred changed-art subject by itself; an explicit
+   * or highlighted subject still requires it. Many parts may share a role, so it is never an identity: `find`
    * and matching read `key`. Copies carry it, and `become` keeps the part's own.
    */
   role: string | undefined;
