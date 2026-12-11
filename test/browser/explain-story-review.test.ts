@@ -1432,10 +1432,10 @@ draw:st=>new Group(new Text(st.answer,{fontSize:.8,color:'#f53a47'}),new Circle(
     server = await serve(dir, 0, 'scene.html');
     const {rasterize} = await import('../../tools/lib/explain-raster.ts');
     const url = server.url + '/scene.html';
-    type Mode = 'clear' | 'exposed' | 'translate' | 'rotate' | 'scale' | 'combined' | 'ancestor';
+    type Mode = 'clear' | 'exposed' | 'translate' | 'rotate' | 'scale' | 'combined' | 'offset' | 'ancestor' | 'offset-ancestor';
     const apply = (mode: Mode) => {
       const card = document.querySelector('.stage svg:not(.leaving) path[fill="#1f3261"]') as SVGGraphicsElement;
-      for (const property of ['translate','rotate','scale','transform','transform-origin','transform-box']) card.style.removeProperty(property);
+      for (const property of ['translate','rotate','scale','transform','transform-origin','transform-box','offset-path','offset-anchor','offset-rotate']) card.style.removeProperty(property);
       card.style.transformBox = 'fill-box';
       if (mode === 'translate' || mode === 'combined') card.style.translate = '-3600px 0';
       if (mode === 'rotate') {card.style.transformOrigin = '-10% 50%'; card.style.rotate = '180deg';}
@@ -1445,9 +1445,11 @@ draw:st=>new Group(new Text(st.answer,{fontSize:.8,color:'#f53a47'}),new Circle(
         card.style.transformOrigin = '50% 50%'; card.style.rotate = '90deg'; card.style.scale = '1.1';
         card.style.transform = 'rotate(-90deg)';
       }
+      if (mode === 'offset') {card.style.removeProperty('transform-box'); card.style.offsetPath = 'path("M -3600 0 L -3600 1000")'; card.style.offsetRotate = '0deg'; card.style.offsetAnchor = '0px 0px';}
+      if (mode === 'offset-ancestor') {const ancestor = card.closest('.stage')!.parentElement!; ancestor.style.offsetPath = 'path("M 0 0 L 10 0")'; ancestor.style.offsetRotate = '0deg'; ancestor.style.offsetAnchor = '0px 0px';}
       if (mode === 'ancestor') card.closest('.stage')!.parentElement!.style.translate = '12px 0';
       const style = getComputedStyle(card);
-      return {translate:style.translate, rotate:style.rotate, scale:style.scale, transform:style.transform};
+      return {translate:style.translate, rotate:style.rotate, scale:style.scale, transform:style.transform, offset:style.offsetPath};
     };
     let nativeRows = 0;
     for (const width of [390,1180]) {
@@ -1455,9 +1457,9 @@ draw:st=>new Group(new Text(st.answer,{fontSize:.8,color:'#f53a47'}),new Circle(
       try {
         await page.goto(url + '?step=read'); await page.waitForSelector('[data-ready=true]');
         await page.locator('.leaving').waitFor({state:'detached'});
-        for (const mode of ['clear','exposed','translate','rotate','scale','combined'] as const) {
+        for (const mode of ['clear','exposed','translate','rotate','scale','combined','offset'] as const) {
           const applied = await page.evaluate(apply, mode);
-          if (mode !== 'clear') assert.notEqual(applied[mode === 'combined' || mode === 'exposed' ? 'translate' : mode], 'none', 'CSSOM poison applies under the served CSP');
+          if (mode !== 'clear') assert.notEqual(applied[mode === 'combined' || mode === 'exposed' ? 'translate' : mode === 'offset' ? 'offset' : mode], 'none', 'CSSOM poison applies under the served CSP');
           if (mode === 'translate') assert.equal(applied.transform, 'none', 'computed transform alone cannot observe an individual translation');
           const before = await page.locator('.stage').screenshot({animations:'disabled'});
           await page.locator('.stage path[fill="#f53a47"]').evaluateAll(paths => {for (const path of paths) (path as SVGElement).style.visibility = 'hidden';});
@@ -1479,16 +1481,19 @@ draw:st=>new Group(new Text(st.answer,{fontSize:.8,color:'#f53a47'}),new Circle(
           });
           const native = await Promise.all(snapshots.map(async svg => Buffer.from((await rasterize(svg)).pixels)));
           assert.equal(native[0]!.equals(native[1]!), mode !== 'clear' && mode !== 'exposed', `${mode}/${width}: native removal agrees with the browser`);
-          const view = await inspectStoryFrame(page, frame);
-          assert.equal(view.ink.every(ink => ink.painted), mode === 'clear' || mode === 'exposed', `${mode}/${width}: review follows actual occluding paint`);
-          if (mode === 'clear' || mode === 'exposed') assert.ok(verifyStoryTargets(frame, [view], 'read', width).has('SIX'));
-          else assert.throws(() => verifyStoryTargets(frame, [view], 'read', width), /SIX.*missing or obscured paint/);
+          if (mode === 'offset') await assert.rejects(inspectStoryFrame(page, frame), /unsupported offset-path on story paint/);
+          else {
+            const view = await inspectStoryFrame(page, frame);
+            assert.equal(view.ink.every(ink => ink.painted), mode === 'clear' || mode === 'exposed', `${mode}/${width}: review follows actual occluding paint`);
+            if (mode === 'clear' || mode === 'exposed') assert.ok(verifyStoryTargets(frame, [view], 'read', width).has('SIX'));
+            else assert.throws(() => verifyStoryTargets(frame, [view], 'read', width), /SIX.*missing or obscured paint/);
+          }
           nativeRows++;
         }
       } finally {await page.close();}
     }
-    assert.equal(nativeRows, 12, 'every transform and exposed control has both browser and native removal evidence at both widths');
-    for (const mode of ['clear','exposed','translate','rotate','scale','combined','ancestor'] as const) {
+    assert.equal(nativeRows, 14, 'every transform and exposed control has both browser and native removal evidence at both widths');
+    for (const mode of ['clear','exposed','translate','rotate','scale','combined','offset','ancestor','offset-ancestor'] as const) {
       const page = await browser.newPage({reducedMotion:'reduce'});
       try {
         await page.addInitScript({content: `document.addEventListener('rayner:step',()=>(${apply.toString()})(${JSON.stringify(mode)}))`});
@@ -1496,11 +1501,84 @@ draw:st=>new Group(new Text(st.answer,{fontSize:.8,color:'#f53a47'}),new Circle(
           assert.equal((await reviewStoryScenario(page, url, scenario, claims)).length, 2);
           assert.equal((await reviewStoryScenario(page, url, scenario, claims, undefined, undefined, true)).length, 1);
         } else {
-          const error = mode === 'ancestor' ? /unsupported ancestor translate/ : /SIX.*missing or obscured paint/;
+          const error = mode === 'ancestor' ? /unsupported ancestor translate/ : mode.startsWith('offset') ? /unsupported (?:ancestor )?offset-path/ : /SIX.*missing or obscured paint/;
           await assert.rejects(reviewStoryScenario(page, url, scenario, claims), error, mode);
           await assert.rejects(reviewStoryScenario(page, url, scenario, claims, undefined, undefined, true), error, `${mode}/framed`);
         }
       } finally {await page.close();}
     }
+  } finally {await browser.close(); server?.close(); await rm(dir, {recursive:true,force:true});}
+});
+
+test('coincident semantic carriers preserve filled copies and thicker routes while covered and unrelated copies reject',
+  {skip: !process.env.EXPLAIN_BROWSER && 'set EXPLAIN_BROWSER=1 for native coincident carrier review'}, async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'rayner-coincident-carriers-')), browser = await launch();
+  let server: Awaited<ReturnType<typeof serve>> | undefined;
+  try {
+    const modes = ['fill','fill-copy','fill-covered','fill-keyed','fill-nested','fill-frame','fill-shifted','route','route-copy','route-replacement','route-covered','route-endpoints','route-plate','label','label-copy','label-covered','label-keyed','label-partial'];
+    await writeFile(join(dir, 'scene.ts'), `import{Scene,Rectangle,Line,Circle,Text,Group,keyed}from'rayner';import{stage,settingsOf}from'rayner/explain';
+export default class Carriers extends Scene{static meta={id:'carriers',title:'Read the subject'};
+static settings=[{id:'kind',label:'Picture',default:'fill',options:${JSON.stringify(modes)}.map(value=>({value,label:value}))}];
+async construct(){stage(this);const mode=settingsOf(this).kind;await this.step('read',{caption:'The subject is shown.'});
+if(mode.startsWith('fill')){const tile=()=>new Rectangle({width:2,height:1,fill:'#f53a47',stroke:'none'});this.add(mode==='fill-nested'?keyed(new Group(keyed(tile(),'part')),'tile'):keyed(tile(),'tile'));
+if(mode!=='fill'){const copy=mode==='fill-nested'?keyed(new Group(keyed(tile(),'part')),'other'):mode==='fill-keyed'?keyed(tile(),'other'):mode==='fill-shifted'?tile().moveTo([4,0]):tile();if(mode==='fill-frame')copy.role='frame';this.add(copy);}
+if(mode==='fill-covered'||mode==='fill-shifted')this.add(new Rectangle({width:3,height:2,fill:'white',stroke:'none'}));}
+else if(mode.startsWith('route')){this.add(keyed(new Line([-4,0],[4,0],{stroke:'#f53a47',strokeWidth:.12}),'route'));
+if(mode==='route-copy'||mode==='route-replacement'||mode==='route-covered')this.add(new Line([-4,0],[4,0],{stroke:'#f53a47',strokeWidth:mode==='route-copy'?.12:.27}));
+if(mode==='route-endpoints')for(const x of [-4,4])this.add(new Circle({radius:.4,fill:'white',stroke:'none'}).moveTo([x,0]));
+if(mode==='route-plate')this.add(new Rectangle({width:1,height:1,fill:'white',stroke:'none'}));
+if(mode==='route-covered')this.add(new Rectangle({width:10,height:1,fill:'white',stroke:'none'}));}
+else{const label=()=>new Text('SIX',{fontSize:.8,color:'#f53a47'});this.add(keyed(label(),'word'));
+if(mode!=='label'){const copy=label();if(mode==='label-keyed')keyed(copy,'other-word');if(mode==='label-partial')copy.remove(copy.children.at(-1));this.add(copy);}
+if(mode==='label-covered')this.add(new Rectangle({width:4,height:2,fill:'white',stroke:'none'}));}await this.wait(.05);}}`);
+    const project = await collectProject(dir, {write:false});
+    await buildExplainer(project, join(dir, 'scene.html')); await buildLoader(join(dir, 'loader.js'));
+    server = await serve(dir, 0, 'scene.html');
+    const url = server.url + '/scene.html';
+    const {renderFrame} = await import('../../src/index.ts'), {rasterize} = await import('../../tools/lib/explain-raster.ts');
+    let nativeSingle: Buffer | undefined;
+    let compared = 0;
+    for (const scenario of project.scenarios) {
+      const kind = scenario.values.kind!, target = kind.startsWith('fill') ? {key:'tile'} : kind.startsWith('route') ? {key:'route',paint:'stroke' as const} : {text:'SIX'};
+      const claims = [{step:'read',opening:true,targets:[target]}];
+      const frame = (await storyFrames(scenario.Scene, claims)).get('read')!;
+      const page = await browser.newPage({reducedMotion:'reduce'});
+      const fails = kind.endsWith('covered') || ['fill-keyed','fill-nested','fill-frame','fill-shifted','label-keyed','label-partial'].includes(kind);
+      try {
+        if (fails) {
+          await assert.rejects(reviewStoryScenario(page, url, scenario, claims), /missing or obscured paint|missing from the close-up tour/, kind);
+          if (kind.endsWith('covered')) await assert.rejects(reviewStoryScenario(page, url, scenario, claims, undefined, undefined, true), /missing or obscured paint/, `${kind}/framed`);
+        } else {
+          assert.equal((await reviewStoryScenario(page, url, scenario, claims)).length, 2, kind);
+          assert.equal((await reviewStoryScenario(page, url, scenario, claims, undefined, undefined, true)).length, 1, `${kind}/framed`);
+        }
+        if (kind === 'fill' || kind === 'fill-copy') {
+          const scene = await renderFrame(scenario.Scene, scenario.trace.steps[0]!.frame1);
+          const pixels = Buffer.from((await rasterize(toSvgString(scene, {width:1280}))).pixels);
+          if (kind === 'fill') nativeSingle = pixels;
+          else assert.equal(pixels.equals(nativeSingle!), true, 'an exact copy preserves the independent native picture on an integer pixel grid');
+        }
+        if (['fill-copy','route-copy','route-replacement','label-copy'].includes(kind)) assert.ok(frame.alternatives?.length, `${kind} has a source-bound coincidence class`);
+        if (['fill-keyed','fill-nested','fill-frame','fill-shifted','label-keyed','label-partial'].includes(kind)) assert.equal(frame.alternatives?.length ?? 0, 0, `${kind} cannot borrow coincident semantic identity`);
+        if (['fill','fill-copy','fill-covered','route-replacement','route-covered','label-copy','label-covered'].includes(kind)) {
+          for (const width of [390,1180]) {
+            await page.setViewportSize({width,height:900});
+            await page.goto(url + '?kind=' + kind + '&step=read'); await page.waitForSelector('[data-ready=true]'); await page.locator('.leaving').waitFor({state:'detached'});
+            const actual = await page.locator('.stage').screenshot({animations:'disabled'});
+            await page.locator('.stage path[fill="#f53a47"],.stage path[stroke="#f53a47"]').evaluateAll(paths => {for (const path of paths) (path as SVGElement).style.visibility = 'hidden';});
+            const removed = await page.locator('.stage').screenshot({animations:'disabled'});
+            assert.equal(actual.equals(removed), kind.endsWith('covered'), `${kind}/${width}: remove all alternative carriers together`);
+            compared++;
+          }
+          if (kind === 'fill-copy') {
+            await page.goto(url + '?kind=fill-copy&step=read'); await page.waitForSelector('[data-ready=true]'); await page.locator('.leaving').waitFor({state:'detached'});
+            await page.locator('.stage path[fill="#f53a47"]').last().evaluate(node => {(node as SVGElement).style.translate = '4000px 0';});
+            await assert.rejects(inspectStoryFrame(page, frame), /coincident carriers differ in effective transform or clip/,
+              'a source-coincident helper cannot borrow credit after CSS moves it elsewhere');
+          }
+        }
+      } finally {await page.close();}
+    }
+    assert.equal(compared, 14, 'both widths compare seven independent native browser controls');
   } finally {await browser.close(); server?.close(); await rm(dir, {recursive:true,force:true});}
 });

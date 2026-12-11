@@ -46,6 +46,8 @@ export interface StoryFrame {
    * (ReaderSink in app/embed-zoom.ts), so its elements skip them.
    */
   chrome: number[];
+  /** Coincident interchangeable carriers, bound from source geometry and ownership. */
+  alternatives?: number[][];
 }
 /** Where each record's element is on a stage `width` px wide: its index among the painted elements, or -1 when that stage leaves it out. */
 export function elementSlots(frame: Pick<StoryFrame, 'records' | 'chrome'>, width: number): number[] {
@@ -427,7 +429,44 @@ export async function storyFrame(
     const m = byId.get(r.id);
     return m && isHeading(m) ? [index] : [];
   });
-  return { frame: { records, targets, camera: [...scene.frame.box()!], labels, chrome }, memory: { emphasis: now, paint } };
+  // Geometry aliases are replacement carriers, not independent obligations.
+  // Keep different owner keys and different/partial logical labels separate.
+  const canonical = (r: ElementRecord, route = false) => {
+    const attrs = {...r.attrs};
+    delete attrs.opacity;
+    for (const channel of ['fill-opacity', 'stroke-opacity'])
+      if (Number(attrs[channel] ?? 1) > 0) delete attrs[channel];
+    if (route && attrs.fill === 'none') delete attrs['stroke-width'];
+    return [r.tag, Object.entries(attrs).sort(([a], [b]) => a.localeCompare(b)), r.transform ?? null, r.tx ?? 0, r.ty ?? 0, r.clipBox ?? null];
+  };
+  const labelIdentity = new Map<number, number>(), logicalLabels = new Map<string, number>();
+  for (const label of labels) {
+    const fingerprint = JSON.stringify([label.text, label.size, label.indices.map(index => canonical(records[index]!))]);
+    if (!logicalLabels.has(fingerprint)) logicalLabels.set(fingerprint, logicalLabels.size);
+    const identity = logicalLabels.get(fingerprint)!;
+    for (const index of label.indices) labelIdentity.set(index, identity);
+  }
+  const coincident = new Map<string, number[]>();
+  records.forEach((record, index) => {
+    const member = byId.get(record.id);
+    if (!realInk(record) || !member || isFurniture(member, {frame: true})) return;
+    const identity = JSON.stringify([canonical(record, !labelIdentity.has(index)), labelIdentity.get(index) ?? null]);
+    const indices = coincident.get(identity) ?? [];
+    indices.push(index); coincident.set(identity, indices);
+  });
+  const alternatives = [...coincident.values()].filter(indices => {
+    if (indices.length < 2) return false;
+    const owners = new Set<string>();
+    for (const index of indices) {
+      const path: string[] = [];
+      for (let member = byId.get(records[index]!.id); member; member = member.parent ?? undefined)
+        if (member.key) path.unshift(member.key);
+      if (path.length) owners.add(JSON.stringify(path));
+    }
+    return owners.size <= 1;
+  });
+  return { frame: { records, targets, camera: [...scene.frame.box()!], labels, chrome,
+    ...(alternatives.length ? {alternatives} : {}) }, memory: { emphasis: now, paint } };
 }
 
 type Rect = [number, number, number, number];
@@ -533,7 +572,7 @@ export async function inspectStoryFrame(page: Page | Frame, frame: StoryFrame, c
       viewportPoints[1]!.x,
       viewportPoints[1]!.y,
     ];
-    const ink = [...new Set(expected.targets.flatMap((t) => t.indices))].map((index) => {
+    const ink = [...new Set(expected.targets.flatMap(t => t.indices.flatMap(index => expected.alternatives?.find(group => group.includes(index)) ?? [index])))].map((index) => {
       const e = elements[index]!,
         b = e.getBBox(),
         matrix = svg.getScreenCTM()!.inverse().multiply(e.getScreenCTM()!);
@@ -629,18 +668,24 @@ export async function inspectStoryFrame(page: Page | Frame, frame: StoryFrame, c
   // whether the paths actually contribute at this particular tour stop.
   // Labels share one core mask; routes need contribution, allowing genuine
   // endpoint nodes and label plates to cover parts of their stroke.
-  const indices = new Set(frame.targets.flatMap(target => target.indices));
-  const labels = frame.labels.filter(label => label.indices.some(index => indices.has(index)));
-  const labelled = new Set(labels.flatMap(label => label.indices));
-  const subjects = [
-    ...[...indices].filter(index => !labelled.has(index)).map(index => ({ name: `record ${index}`, indices: [index] })),
-    ...labels.map(label => ({ name: `label ${label.text}`, indices: label.indices.filter(index => indices.has(index)), label: true })),
-  ];
+  const subjects = storyPaintSubjects(frame);
   const paint = composite ? await inspectStoryPaint(page, frame, subjects, view.visibleScreen) : [];
   return { ...view, ink: view.ink.map(ink => ({ ...ink,
     painted: !composite || paint.some(subject => subject.indices.includes(ink.index)) &&
       paint.filter(subject => subject.indices.includes(ink.index)).every(subject => subject.painted),
   })) };
+}
+
+/** Shared paint obligations for ordinary views and stronger narrow openings. */
+function storyPaintSubjects(frame: StoryFrame, targets = frame.targets) {
+  const indices = new Set(targets.flatMap(target => target.indices));
+  const labels = frame.labels.filter(label => label.indices.some(index => indices.has(index)));
+  const labelled = new Set(labels.flatMap(label => label.indices));
+  const aliases = (index: number) => frame.alternatives?.find(group => group.includes(index)) ?? [index];
+  return [
+    ...[...indices].filter(index => !labelled.has(index)).map(index => ({ name: targets.find(target => target.indices.includes(index))!.name, indices: aliases(index) })),
+    ...labels.map(label => ({ name: `label ${label.text}`, indices: [...new Set(label.indices.filter(index => indices.has(index)).flatMap(aliases))], label: true })),
+  ];
 }
 
 /** Build-time obligations come from authored main/detail metadata and the
@@ -696,18 +741,18 @@ export function verifyStoryTargets(
       const clippedBox = bounded ? intersect(original.box as Rect, expectedClip) : null;
       const box = bounded ? clippedBox && intersect(clippedBox, original.author as Rect) : (original.box as Rect);
       if (!box) continue; // context outside an authored viewport is not newly shown ink
-      const eligible = (target.opening ? [opening] : views).filter((v) => {
-        const ink = v.ink.find((p) => p.index === index);
-        // A wholly offscreen record adds no coverage. Keep its geometric
-        // view so an absent detail stop retains the normal tour diagnostic.
-        return ink?.visible && (ink.painted || !intersect(ink.shown, v.viewport)) && (bounded || ink.complete);
-      });
+      const alternatives = frame.alternatives?.find(group => group.includes(index)) ?? [index];
+      const visible = (view: StoryView) => view.ink.find(ink => alternatives.includes(ink.index) &&
+        ink.visible && (ink.painted || !intersect(ink.shown, view.viewport)) && (bounded || ink.complete));
+      // Every credited stop needs an actually visible carrier. Coincident
+      // aliases may replace each other; unrelated keys remain separate.
+      const eligible = (target.opening ? [opening] : views).filter(v => visible(v));
       assert.ok(eligible.length, `${step} at ${width}px: ${target.name} has hidden or clipped ink, or missing or obscured paint; missing from ${target.opening ? 'the opening' : 'the close-up tour'}`);
-      const ink = eligible[0]!.ink.find((p) => p.index === index)!;
+      const ink = visible(eligible[0]!)!;
       assert.ok(ink.box[2] > ink.box[0] && ink.box[3] > ink.box[1], `${step}: ${target.name} has empty ink`);
       const coverage = eligible.map((v) => {
         if (!bounded) return v.viewport;
-        const shown = v.ink.find((p) => p.index === index)!.shown;
+        const shown = visible(v)!.shown;
         return [
           Math.max(v.viewport[0], shown[0]),
           Math.max(v.viewport[1], shown[1]),
@@ -738,7 +783,9 @@ async function inspectStoryPaint(page: Page | Frame, frame: StoryFrame, named: {
     assert.ok(slots[index]! >= 0, `${subject.name} names a record this stage does not draw`);
     return slots[index]!;
   }) }));
-  const evidence = await page.locator('.stage svg:not(.leaving)').evaluate(async (node, {subjects, visibleScreen}) => {
+  const alternatives = (frame.alternatives ?? []).filter(group => group.some(index => named.some(subject => subject.indices.includes(index))))
+    .map(group => group.map(index => slots[index]!));
+  const evidence = await page.locator('.stage svg:not(.leaving)').evaluate(async (node, {subjects, visibleScreen, alternatives}) => {
     const svg = node as SVGSVGElement, clone = svg.cloneNode(true) as SVGSVGElement;
     const painted = [...svg.children].filter(element => element.tagName.toLowerCase() !== 'defs');
     // The authored Style model has no mask/filter contract. Letting such an
@@ -746,6 +793,12 @@ async function inspectStoryPaint(page: Page | Frame, frame: StoryFrame, named: {
     // could make a partly erased word prove its own completeness. Shapes have
     // the same unsupported-effect policy, even though their interiors can be
     // covered by legitimate artwork such as endpoint nodes and label plates.
+    for (const element of [svg, ...svg.querySelectorAll('*')])
+      if (getComputedStyle(element).offsetPath !== 'none') throw new Error('unsupported offset-path on story paint');
+    for (let ancestor = svg.parentElement; ancestor; ancestor = ancestor.parentElement) {
+      if (getComputedStyle(ancestor).offsetPath !== 'none') throw new Error('unsupported ancestor offset-path on story paint');
+      if (ancestor === document.fullscreenElement) break;
+    }
     const effects = new Map<Element, boolean>();
     for (const subject of [...subjects.filter(subject => subject.label), ...subjects.filter(subject => !subject.label)])
       for (const index of subject.indices) {
@@ -783,6 +836,13 @@ async function inspectStoryPaint(page: Page | Frame, frame: StoryFrame, named: {
         if (value && value !== 'none') throw new Error(`unsupported ancestor ${property} on a required story subject`);
       }
       if (ancestor === document.fullscreenElement) break;
+    }
+    for (const group of alternatives) {
+      const geometry = group.map(index => {
+        const element = painted[index] as SVGGraphicsElement, matrix = element.getScreenCTM()!, style = getComputedStyle(element);
+        return JSON.stringify([matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f, style.clipPath]);
+      });
+      if (geometry.some(value => value !== geometry[0])) throw new Error('coincident carriers differ in effective transform or clip');
     }
     const original = [svg, ...svg.querySelectorAll('*')], copies = [clone, ...clone.querySelectorAll('*')];
     // Image SVGs have no access to the reader stylesheet. Capture the effective
@@ -951,7 +1011,7 @@ async function inspectStoryPaint(page: Page | Frame, frame: StoryFrame, named: {
       return {painted: evidence.contributes && (!subject.label || evidence.coreCoverage! >= .99),
         detail: `${subject.name} (contributes: ${evidence.contributes}, glyph core: ${evidence.coreCoverage ?? 'shape'}, unpainted core: ${evidence.unpaintedCore ?? 'shape'})`};
     });
-  }, {subjects, visibleScreen});
+  }, {subjects, visibleScreen, alternatives});
   return named.map((subject, index) => ({ ...subject, ...evidence[index]! }));
 }
 
@@ -999,10 +1059,7 @@ async function reviewNarrowOpening(
     minimumLabelPx = minimumLabelPx === null ? pixels : Math.min(minimumLabelPx, pixels);
   }
   assert.ok(verified.size, `${step} at 320px: no opening subject is painted`);
-  const paint = await inspectStoryPaint(reader, frame, [
-    ...targets.map(target => ({name: target.name, indices: target.indices})),
-    ...labels.map(label => ({name: `label ${label.text}`, indices: label.indices.filter(index => indices.has(index)), label: true})),
-  ], opening.visibleScreen);
+  const paint = await inspectStoryPaint(reader, frame, storyPaintSubjects(frame, targets), opening.visibleScreen);
   const missing = paint.filter(subject => !subject.painted).map(subject => subject.detail);
   assert.deepEqual(missing, [], `${step} at 320px: subjects have missing or obscured paint: ${missing.join(', ')}`);
   return {
