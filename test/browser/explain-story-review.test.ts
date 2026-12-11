@@ -5,7 +5,7 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fc, params } from '../lib/pbt.ts';
-import { covered, storyFrames, inspectStoryFrame, reviewStoryScenario, narrowOpeningPlan } from '../../tools/lib/explain-story-review.ts';
+import { covered, storyFrames, inspectStoryFrame, reviewStoryScenario, narrowOpeningPlan, verifyStoryTargets } from '../../tools/lib/explain-story-review.ts';
 import { collectProject, ROOT } from '../../tools/lib/explain-project.ts';
 import { buildExplainer, buildLoader } from '../../tools/lib/explain-build.ts';
 import { serve } from '../../tools/lib/explain-serve.ts';
@@ -1412,5 +1412,95 @@ await this.step('offer',{caption:'Read the response.'});machine.offer();await th
     for (const framed of [false,true]) await assert.rejects(
       reviewLiveStates(page, url, hidden!, obscured, undefined, framed),
       /offer after \[read\] at 390px:.*missing or obscured paint/);
+  } finally {await browser.close(); server?.close(); await rm(dir, {recursive:true,force:true});}
+});
+
+test('composited subjects preserve CSS individual transforms on later occluders and refuse lost ancestor context',
+  {skip: !process.env.EXPLAIN_BROWSER && 'set EXPLAIN_BROWSER=1 for native individual-transform paint checks'}, async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'rayner-individual-transform-'));
+  const browser = await launch();
+  let server: Awaited<ReturnType<typeof serve>> | undefined;
+  try {
+    await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Circle,Group}from'rayner';import{stage}from'rayner/explain';
+export default class Reading extends Scene{static meta={id:'individual-transform',title:'Read SIX'};async construct(){const s=stage(this);
+await s.steps([{id:'read',title:'Read the gauge',caption:'The gauge reads SIX.',state:{answer:'SIX'},
+draw:st=>new Group(new Text(st.answer,{fontSize:.8,color:'#f53a47'}),new Circle({radius:1.5,fill:'#1f3261',stroke:'none'}).moveTo([3.6,0])),describe:st=>st.answer}]);}}`);
+    const project = await collectProject(dir, {write:false}), scenario = project.scenarios[0]!;
+    const claims = [{step:'read',targets:[{text:'SIX'}]}];
+    const frame = (await storyFrames(scenario.Scene, claims)).get('read')!;
+    await buildExplainer(project, join(dir, 'scene.html')); await buildLoader(join(dir, 'loader.js'));
+    server = await serve(dir, 0, 'scene.html');
+    const {rasterize} = await import('../../tools/lib/explain-raster.ts');
+    const url = server.url + '/scene.html';
+    type Mode = 'clear' | 'exposed' | 'translate' | 'rotate' | 'scale' | 'combined' | 'ancestor';
+    const apply = (mode: Mode) => {
+      const card = document.querySelector('.stage svg:not(.leaving) path[fill="#1f3261"]') as SVGGraphicsElement;
+      for (const property of ['translate','rotate','scale','transform','transform-origin','transform-box']) card.style.removeProperty(property);
+      card.style.transformBox = 'fill-box';
+      if (mode === 'translate' || mode === 'combined') card.style.translate = '-3600px 0';
+      if (mode === 'rotate') {card.style.transformOrigin = '-10% 50%'; card.style.rotate = '180deg';}
+      if (mode === 'scale') {card.style.transformOrigin = '100% 50%'; card.style.scale = '3';}
+      if (mode === 'exposed') {card.style.translate = '1200px 0'; card.style.rotate = '90deg'; card.style.scale = '.8'; card.style.transformOrigin = '50% 50%';}
+      if (mode === 'combined') {
+        card.style.transformOrigin = '50% 50%'; card.style.rotate = '90deg'; card.style.scale = '1.1';
+        card.style.transform = 'rotate(-90deg)';
+      }
+      if (mode === 'ancestor') card.closest('.stage')!.parentElement!.style.translate = '12px 0';
+      const style = getComputedStyle(card);
+      return {translate:style.translate, rotate:style.rotate, scale:style.scale, transform:style.transform};
+    };
+    let nativeRows = 0;
+    for (const width of [390,1180]) {
+      const page = await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});
+      try {
+        await page.goto(url + '?step=read'); await page.waitForSelector('[data-ready=true]');
+        await page.locator('.leaving').waitFor({state:'detached'});
+        for (const mode of ['clear','exposed','translate','rotate','scale','combined'] as const) {
+          const applied = await page.evaluate(apply, mode);
+          if (mode !== 'clear') assert.notEqual(applied[mode === 'combined' || mode === 'exposed' ? 'translate' : mode], 'none', 'CSSOM poison applies under the served CSP');
+          if (mode === 'translate') assert.equal(applied.transform, 'none', 'computed transform alone cannot observe an individual translation');
+          const before = await page.locator('.stage').screenshot({animations:'disabled'});
+          await page.locator('.stage path[fill="#f53a47"]').evaluateAll(paths => {for (const path of paths) (path as SVGElement).style.visibility = 'hidden';});
+          const removed = await page.locator('.stage').screenshot({animations:'disabled'});
+          await page.locator('.stage path[fill="#f53a47"]').evaluateAll(paths => {for (const path of paths) (path as SVGElement).style.visibility = '';});
+          assert.equal(before.equals(removed), mode !== 'clear' && mode !== 'exposed', `${mode}/${width}: independent browser removal establishes actual contribution`);
+          // Lower the browser's effective CTM independently to native SVG, so
+          // the resvg oracle does not share the reviewer's CSS snapshot logic.
+          const snapshots = await page.locator('.stage svg:not(.leaving)').evaluate(node => {
+            const svg = node as SVGSVGElement, clone = svg.cloneNode(true) as SVGSVGElement;
+            const card = svg.querySelector('path[fill="#1f3261"]') as SVGGraphicsElement;
+            const copy = clone.querySelector('path[fill="#1f3261"]')!;
+            const matrix = svg.getScreenCTM()!.inverse().multiply(card.getScreenCTM()!);
+            copy.removeAttribute('style'); copy.setAttribute('transform', `matrix(${matrix.a} ${matrix.b} ${matrix.c} ${matrix.d} ${matrix.e} ${matrix.f})`);
+            clone.setAttribute('width', '1280'); clone.setAttribute('height', '720');
+            const actual = new XMLSerializer().serializeToString(clone);
+            for (const path of clone.querySelectorAll('path[fill="#f53a47"]')) path.remove();
+            return [actual, new XMLSerializer().serializeToString(clone)];
+          });
+          const native = await Promise.all(snapshots.map(async svg => Buffer.from((await rasterize(svg)).pixels)));
+          assert.equal(native[0]!.equals(native[1]!), mode !== 'clear' && mode !== 'exposed', `${mode}/${width}: native removal agrees with the browser`);
+          const view = await inspectStoryFrame(page, frame);
+          assert.equal(view.ink.every(ink => ink.painted), mode === 'clear' || mode === 'exposed', `${mode}/${width}: review follows actual occluding paint`);
+          if (mode === 'clear' || mode === 'exposed') assert.ok(verifyStoryTargets(frame, [view], 'read', width).has('SIX'));
+          else assert.throws(() => verifyStoryTargets(frame, [view], 'read', width), /SIX.*missing or obscured paint/);
+          nativeRows++;
+        }
+      } finally {await page.close();}
+    }
+    assert.equal(nativeRows, 12, 'every transform and exposed control has both browser and native removal evidence at both widths');
+    for (const mode of ['clear','exposed','translate','rotate','scale','combined','ancestor'] as const) {
+      const page = await browser.newPage({reducedMotion:'reduce'});
+      try {
+        await page.addInitScript({content: `document.addEventListener('rayner:step',()=>(${apply.toString()})(${JSON.stringify(mode)}))`});
+        if (mode === 'clear' || mode === 'exposed') {
+          assert.equal((await reviewStoryScenario(page, url, scenario, claims)).length, 2);
+          assert.equal((await reviewStoryScenario(page, url, scenario, claims, undefined, undefined, true)).length, 1);
+        } else {
+          const error = mode === 'ancestor' ? /unsupported ancestor translate/ : /SIX.*missing or obscured paint/;
+          await assert.rejects(reviewStoryScenario(page, url, scenario, claims), error, mode);
+          await assert.rejects(reviewStoryScenario(page, url, scenario, claims, undefined, undefined, true), error, `${mode}/framed`);
+        }
+      } finally {await page.close();}
+    }
   } finally {await browser.close(); server?.close(); await rm(dir, {recursive:true,force:true});}
 });

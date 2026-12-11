@@ -773,13 +773,27 @@ async function inspectStoryPaint(page: Page | Frame, frame: StoryFrame, named: {
           if (effects.get(element)) throw new Error(`${subject.name}: unsupported mask/filter on a required story subject`);
         }
       }
+    // The detached SVG has no HTML ancestor transform context. Refuse an
+    // individual ancestor transform rather than silently changing that context.
+    // SVG ancestors, including the root, are captured with the paint below.
+    for (let ancestor = svg.parentElement; ancestor; ancestor = ancestor.parentElement) {
+      const style = getComputedStyle(ancestor);
+      for (const property of ['translate', 'rotate', 'scale']) {
+        const value = style.getPropertyValue(property);
+        if (value && value !== 'none') throw new Error(`unsupported ancestor ${property} on a required story subject`);
+      }
+      if (ancestor === document.fullscreenElement) break;
+    }
     const original = [svg, ...svg.querySelectorAll('*')], copies = [clone, ...clone.querySelectorAll('*')];
     // Image SVGs have no access to the reader stylesheet. Capture the effective
     // paint, including CSSOM overrides, before drawing the detached clone.
     const properties = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-opacity', 'stroke-width',
       'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'stroke-dasharray', 'stroke-dashoffset',
       'opacity', 'visibility', 'display', 'clip-path', 'clip-rule', 'filter', 'mask', 'paint-order',
-      'vector-effect', 'd', 'transform', 'transform-origin', 'transform-box', 'mix-blend-mode'];
+      'vector-effect', 'd', 'transform', 'translate', 'rotate', 'scale', 'transform-origin', 'transform-box', 'mix-blend-mode'];
+    // Individual transforms do not appear in computed `transform`. Keep them
+    // as properties so Chromium applies translate, rotate, scale and transform
+    // in its own composition order, including on later opaque occluders.
     for (const [index, source] of original.entries()) {
       const target = copies[index] as SVGElement, computed = getComputedStyle(source);
       target.removeAttribute('style');
