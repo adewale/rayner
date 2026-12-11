@@ -346,7 +346,9 @@ default view morph plays in a play of its own, made when its turn comes and wait
 play lets it, for what it reads (a diagram's layout). Each invariant is checked on every frame
 of both kinds of transition, and the first frame one fails on is reported by how far through
 the transition it is. Each machine report records the `sampled-transitions` scope, transition
-count and per-invariant checked/held frame counts. These counts describe the admitted walk;
+count and per-invariant checked/held frame counts. Checked frames count invocations; held
+frames count explicit `true` results, with absent held entries meaning zero. These counts
+describe the admitted walk;
 a sampled walk does not establish invariants for unvisited states. The transition must end on the pictures of the
 state it reaches, compared as rendered, so taking those pictures moves nothing. A
 transition that ended elsewhere would leave the view there for good, since a rebuilt picture
@@ -462,7 +464,7 @@ Back, Reset, and leaving the step. `test/embed-live.test.ts` checks the logic in
 step, the kept prefix, the URL round trip, where the log starts, and that a log's picture is the
 same however it is reached, animated or not.
 
-`rayner review` and the catalog review (`npm run demos:review`, three shards in CI) also open the
+`rayner review` and the catalog review (`npm run demos:review`, six shards in CI) also open the
 live states by their links, at 390 and 1180 px, and check each as they check a resting step;
 [reader review](REFERENCE.md#reader-review) says which states they visit and what they check. The
 pictures one press away are the ones every reader who touches a button sees; breadth first keeps
