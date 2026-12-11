@@ -1,0 +1,70 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {renderAsync} from '@resvg/resvg-js';
+import {Code, SurroundingRectangle, toSvgString} from '../../../src/index.ts';
+import type {Box, Scene, Text} from '../../../src/index.ts';
+import {loadFonts, loadProject} from '../../../explain/testing.ts';
+import CacheMR from './scene.ts';
+import {AFTER_CODE, BEFORE_CODE} from './code.ts';
+import {linesBox} from './picture.ts';
+
+await loadFonts();
+const ink = (line: Text): Box[] => line.family().flatMap(part => {
+  const box = !part.children.length && part.hasPoints() ? part.box() : null;
+  return box ? [box] : [];
+});
+const overlaps = (a: Box, b: Box) => Math.min(a[2], b[2]) > Math.max(a[0], b[0]) && Math.min(a[3], b[3]) > Math.max(a[1], b[1]);
+function assertClear(code: Code, outline: SurroundingRectangle) {
+  const [left, bottom, right, top] = outline.box()!, half = outline.style.strokeWidth / 2 + .001;
+  const stroke: Box[] = [[left - half, top - half, right + half, top + half],
+    [left - half, bottom - half, right + half, bottom + half],
+    [left - half, bottom - half, left + half, top + half], [right - half, bottom - half, right + half, top + half]];
+  for (const [index, line] of code.lines.slice(0, 5).entries()) {
+    const glyphs = ink(line); assert.ok(glyphs.length, `line ${index + 1} has glyph ink`);
+    assert.ok(glyphs.every(box => stroke.every(edge => !overlaps(box, edge))), `outline crosses line ${index + 1} ink`);
+  }
+}
+const raster = async (svg: string) => (await renderAsync(svg, {font: {loadSystemFonts: false}})).pixels;
+function phone(svg: string, code: Code): string {
+  const width = 366, height = 458, scale = 12 / code.lines[0]!.textSize();
+  const left = code.box()![0] - .5, top = code.lines[0]!.box()![3] + 1;
+  return svg.replace(/width="[^"]*"/, `width="${width}"`).replace(/height="[^"]*"/, `height="${height}"`)
+    .replace(/viewBox="[^"]*"/, `viewBox="${left * 1000} ${-top * 1000} ${width / scale * 1000} ${height / scale * 1000}"`);
+}
+async function linePaint(scene: Pick<Scene, 'frame' | 'colors' | 'mobjects'>, line: Text, crop: (svg: string) => string) {
+  const actual = toSvgString(scene), family = line.family(), opacity = family.map(part => part.style.opacity);
+  let removed: string;
+  try {
+    family.forEach(part => part.setStyle({opacity: 0}, false));
+    removed = toSvgString(scene);
+  } finally { family.forEach((part, i) => part.setStyle({opacity: opacity[i]!}, false)); }
+  const isolated = toSvgString({...scene, mobjects: [line]}, {}).replace(/^<svg[^>]*><rect[^>]*\/>/, '').replace(/<\/svg>$/, '');
+  const last = removed.replace(/<\/svg>$/, isolated + '</svg>');
+  const [present, absent, front] = await Promise.all([raster(crop(actual)), raster(crop(removed)), raster(crop(last))]);
+  assert.ok(!present.equals(absent), 'the actual line contributes native pixels');
+  return present.equals(front);
+}
+
+test('the query and diff outlines clear every selected line and their neighbours in both scenarios', async () => {
+  const project = await loadProject(CacheMR, import.meta.dirname);
+  let checked = 0;
+  for (const scenario of project.scenarios) await new scenario.Scene({skipUntil: Infinity, async frame() {}, async stepEnd(scene, step) {
+    if (step.name !== 'diff' && step.name !== 'before') return;
+    const end = step.name === 'diff' ? 3 : 1;
+    const code = scene.mobjects.find((part): part is Code => part instanceof Code);
+    assert.ok(code); assert.deepEqual(code.lines.map(line => line.text), step.name === 'diff' ? AFTER_CODE : BEFORE_CODE);
+    const outlines = scene.mobjects.filter((part): part is SurroundingRectangle => part instanceof SurroundingRectangle);
+    assert.equal(outlines.length, 1, 'the lookup outline is a single retained painted root');
+    const outline = outlines[0]!;
+    assertClear(code, outline);
+    const legacy = new SurroundingRectangle(linesBox(code, 1, end), {...outline.style, buff: .06, cornerRadius: .06});
+    assert.throws(() => assertClear(code, legacy), /outline crosses line 1 ink/, 'the former fixed padding really clips the header');
+    const poisoned = {...scene, frame: scene.frame, colors: scene.colors, mobjects: scene.mobjects.map(part => part === outline ? legacy : part)};
+    for (const crop of [(svg: string) => svg, (svg: string) => phone(svg, code)]) {
+      for (const line of code.lines.slice(0, 5)) assert.equal(await linePaint(scene, line, crop), true, 'every selected and adjacent line retains its complete native contribution');
+      assert.equal(await linePaint(poisoned, code.lines[0]!, crop), false, 'the old outline loses actual header pixels');
+    }
+    checked++;
+  }}).run();
+  assert.equal(checked, 4);
+});

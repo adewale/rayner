@@ -16,7 +16,7 @@ import type { Side, ExplainerMeta } from '../../../explain/index.ts';
 // The merge request: the two texts TransformDiff animates, which
 // fidelity.ts holds to the real git diff.
 import { BEFORE_CODE, AFTER_CODE, BEFORE_SPANS, AFTER_SPANS } from './code.ts';
-import { frames as readerFrames, panel, inWords, linesBox, lineBar, drawRequestPaths } from './picture.ts';
+import { frames as readerFrames, panel, inWords, linesBox, lineOutlineBuff, lineBar, drawRequestPaths } from './picture.ts';
 import { counted } from '../lib/format.ts';
 import { callout } from '../../../explain/drawing.ts';
 
@@ -135,7 +135,7 @@ export default class CacheMRExplainer extends Scene {
     await flow.walk(handled);
     await showFlow({ walked: handled });
     const outline = { buff: 0.06, cornerRadius: 0.06, stroke: hot, strokeWidth: 0.03 };
-    const query = s.keep(new SurroundingRectangle(linesBox(before, 1, 1), outline), {
+    const query = s.keep(new SurroundingRectangle(linesBox(before, 1, 1), {...outline, buff: lineOutlineBuff(before, 1, 1, outline.strokeWidth)}), {
       describe: 'Line 2, the D1 query, outlined',
     });
     await this.play(new Create(query, { runTime: 0.5 }));
@@ -199,14 +199,15 @@ export default class CacheMRExplainer extends Scene {
       await this.play(new Create(note, { runTime: 0.6, lagRatio: 0.15 }));
       said.push(note);
     }
+    const lookupStroke = 0.03;
     const lookup = new Circumscribe(linesBox(after, 1, 3), {
       keep: true,
       color: hot,
-      buff: 0.06,
+      buff: lineOutlineBuff(after, 1, 3, lookupStroke),
       cornerRadius: 0.06,
-      strokeWidth: 0.03,
+      strokeWidth: lookupStroke,
     });
-    s.keep(lookup.outline, { describe: 'Lines 2 and 3, the KV lookup, outlined' });
+    s.keep(lookup.outline, { describe: 'Lines 2 to 4, the KV lookup and early return, outlined' });
     await this.play(lookup);
 
     await this.step('after', {

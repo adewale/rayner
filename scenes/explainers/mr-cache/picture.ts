@@ -80,6 +80,31 @@ export function linesBox(code: Code, a: number, b: number): Box {
   return [all[0], bottom[1], all[2], top[3]];
 }
 
+/** Keep a code outline's outer stroke a readable pixel from the neighbouring lines' ink. */
+export function lineOutlineBuff(code: Code, a: number, b: number, strokeWidth: number, preferred = 0.06): number {
+  const selected = linesBox(code, a, b);
+  const ink = (line: number) => code.lines[line]!.family().flatMap(part => {
+    const box = !part.children.length && part.hasPoints() ? part.box() : null;
+    if (!box) return [];
+    const half = part.style.stroke !== 'none' && part.style.strokeOpacity > 0 ? part.style.strokeWidth / 2 : 0;
+    return [[box[0] - half, box[1] - half, box[2] + half, box[3] + half] as Box];
+  });
+  // At the twelve-pixel reading size, reserve a pixel of paper and both
+  // rounded SVG endpoints; this is not a claim about an arbitrary reader zoom.
+  const clearance = Math.min(...code.lines.slice(a, b + 1).map(line => line.textSize())) / 12 + 0.002;
+  const room = [
+    ...(a > 0 ? ink(a - 1).map(box => box[1] - selected[3]) : []),
+    ...(b + 1 < code.lines.length ? ink(b + 1).map(box => selected[1] - box[3]) : []),
+  ];
+  const buff = Math.min(preferred, ...room.map(gap => gap - strokeWidth / 2 - clearance));
+  const selectedInk = code.lines.slice(a, b + 1).flatMap((_line, i) => ink(a + i));
+  const minimum = Math.max(0, ...selectedInk.flatMap(box => [
+    selected[0] - box[0], selected[1] - box[1], box[2] - selected[2], box[3] - selected[3],
+  ]).map(gap => gap + strokeWidth / 2 + clearance));
+  if (!(buff >= minimum)) throw new Error('The code outline needs more space between its lines');
+  return buff;
+}
+
 /** A tinted bar behind line i of a code block, as wide as its panel. */
 export function lineBar(code: Code, rect: Rectangle, i: number, color: string): Rectangle {
   const lines = code.lines,
