@@ -960,6 +960,164 @@ async function inspectStoryPaint(page: Page | Frame, frame: StoryFrame, named: {
         height: Math.max(1, Math.max(...areas.map(area => area.bottom)) - top)};
       return {key, indices, region, label: subject.label};
     });
+    // A batch is valid only when every other changed subject's full possible
+    // support misses this subject's entire comparison rectangle. Unknown SVG
+    // effects keep the singleton oracle; they never excuse a subject.
+    type Support = {left: number; top: number; right: number; bottom: number};
+    const finite = (...values: number[]) => values.every(Number.isFinite);
+    const neutral = (style: CSSStyleDeclaration) =>
+      ['transform', 'translate', 'rotate', 'scale', 'perspective'].every(property => {
+        const value = style.getPropertyValue(property);
+        return !value || value === 'none';
+      });
+    const plain = (element: Element) => {
+      const style = getComputedStyle(element);
+      if (style.filter !== 'none' || style.backdropFilter !== 'none' || style.maskImage !== 'none' ||
+          style.mixBlendMode !== 'normal' || style.isolation !== 'auto' ||
+          style.vectorEffect !== 'none' || style.perspective !== 'none' ||
+          style.outlineStyle !== 'none' || style.boxShadow !== 'none' ||
+          !['', '1', 'normal'].includes(style.getPropertyValue('zoom')) ||
+          element.getAnimations().some(animation => animation.playState !== 'finished' && animation.playState !== 'idle')) return false;
+      if (['marker-start', 'marker-mid', 'marker-end'].some(property => {
+        const value = style.getPropertyValue(property);
+        return value && value !== 'none';
+      })) return false;
+      if (['fill', 'stroke'].some(property => {
+        const value = style.getPropertyValue(property);
+        return value !== 'none' && !CSS.supports('color', value);
+      })) return false;
+      if (!['butt', 'round', 'square'].includes(style.strokeLinecap) ||
+          !['miter', 'round', 'bevel'].includes(style.strokeLinejoin) ||
+          !/^[+\-]?(?:\d+(?:\.\d*)?|\.\d+)(?:px)?$/.test(style.strokeWidth) ||
+          !finite(parseFloat(style.strokeWidth), Number(style.strokeMiterlimit)) || Number(style.strokeMiterlimit) < 1) return false;
+      try {
+        if (style.transform !== 'none' && !new DOMMatrix(style.transform).is2D) return false;
+      } catch {return false;}
+      if (style.translate !== 'none' && (!/^[-+\d.px\s]+$/.test(style.translate) || style.translate.split(/\s+/).length > 2) ||
+          style.scale !== 'none' && (!/^[-+\d.\s]+$/.test(style.scale) || style.scale.split(/\s+/).length > 2) ||
+          style.rotate !== 'none' && !/^[-+\d.]+(?:deg|rad|grad|turn)$/.test(style.rotate) ||
+          !/^(?:[-+\d.]+px\s+){1,2}[-+\d.]+px$/.test(style.transformOrigin) ||
+          !['view-box', 'fill-box'].includes(style.transformBox)) return false;
+      return true;
+    };
+    const simpleClip = (element: Element) => {
+      const value = getComputedStyle(element).clipPath;
+      if (value === 'none') return true;
+      const declared = /^url\(#([^)]*)\)$/.exec(element.getAttribute('clip-path') ?? '')?.[1];
+      const reference = /^url\(["']?([^"')]+)["']?\)$/.exec(value)?.[1];
+      if (!declared || !reference) return false;
+      try {
+        const resolved = new URL(reference, document.baseURI), location = new URL(document.URL);
+        if (resolved.hash !== '#' + declared || resolved.origin !== location.origin || resolved.pathname !== location.pathname || resolved.search !== location.search) return false;
+      } catch {return false;}
+      const definition = original.find(node => node.id === declared), rectangle = definition?.firstElementChild as SVGGraphicsElement | null;
+      if (!definition || definition.tagName.toLowerCase() !== 'clippath' || definition.children.length !== 1 ||
+          definition.getAttribute('clipPathUnits') !== 'userSpaceOnUse' || rectangle?.tagName.toLowerCase() !== 'rect') return false;
+      if (![definition, rectangle].every(node => {
+        const style = getComputedStyle(node);
+        return !node.hasAttribute('transform') && neutral(style) && style.clipPath === 'none' &&
+          style.offsetPath === 'none' && style.visibility === 'visible' && style.display !== 'none';
+      })) return false;
+      const style = getComputedStyle(rectangle), box = rectangle.getBBox();
+      return Number(rectangle.getAttribute('rx') ?? 0) === 0 && Number(rectangle.getAttribute('ry') ?? 0) === 0 &&
+        [style.rx, style.ry].every(radius => radius === 'auto' || /^0(?:\.0+)?(?:px|%)?$/.test(radius)) &&
+        finite(box.x, box.y, box.width, box.height);
+    };
+    const uniformAncestor = (style: CSSStyleDeclaration) => {
+      if (['translate', 'rotate', 'scale', 'perspective'].some(property => {
+        const value = style.getPropertyValue(property);
+        return value && value !== 'none';
+      })) return false;
+      try {
+        const matrix = style.transform === 'none' ? new DOMMatrix() : new DOMMatrix(style.transform);
+        return matrix.is2D && finite(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f) &&
+          matrix.a === matrix.d && matrix.a > 0 && matrix.b === 0 && matrix.c === 0;
+      } catch {return false;}
+    };
+    let batchable = original.every(element => {
+      const tag = element.tagName.toLowerCase();
+      return ['svg', 'defs', 'path', 'clippath', 'rect'].includes(tag) &&
+        (tag !== 'svg' || element === svg) &&
+        (tag !== 'rect' || element.parentElement?.tagName.toLowerCase() === 'clippath') && plain(element) && simpleClip(element);
+    }) && neutral(getComputedStyle(svg));
+    for (let ancestor = svg.parentElement; ancestor; ancestor = ancestor.parentElement) {
+      const style = getComputedStyle(ancestor);
+      batchable &&= uniformAncestor(style) && style.filter === 'none' && style.backdropFilter === 'none' &&
+        style.maskImage === 'none' && style.mixBlendMode === 'normal' && style.isolation === 'auto' &&
+        ['', '1', 'normal'].includes(style.getPropertyValue('zoom')) &&
+        !ancestor.getAnimations().some(animation => animation.playState !== 'finished' && animation.playState !== 'idle');
+      if (ancestor === document.fullscreenElement) break;
+    }
+    // Resolve supports in the detached image's exact viewport, not by assuming
+    // that a fractional DOM stage and its integer native bitmap have one CTM.
+    let nativeRoot = new DOMMatrix();
+    // getScreenCTM can return the legacy SVGMatrix without an is2D property.
+    // Style guards above exclude nonplanar transforms; copy its six finite
+    // affine coefficients into an actual DOMMatrix before composing supports.
+    const affine = (matrix: DOMMatrix) => new DOMMatrix([matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f]);
+    const camera = svg.viewBox.baseVal, aspect = svg.preserveAspectRatio.baseVal, screen = svg.getScreenCTM(),
+      screenMatrix = screen && affine(screen);
+    if (!finite(camera.x, camera.y, camera.width, camera.height) || camera.width <= 0 || camera.height <= 0 ||
+        !screenMatrix || screen?.is2D === false || !finite(screenMatrix.a, screenMatrix.b, screenMatrix.c, screenMatrix.d, screenMatrix.e, screenMatrix.f) ||
+        screenMatrix.a * screenMatrix.d - screenMatrix.b * screenMatrix.c === 0) batchable = false;
+    else {
+      let sx = width / camera.width, sy = height / camera.height, ox = 0, oy = 0;
+      if (aspect.align !== 1) {
+        if (aspect.align < 2 || aspect.align > 10 || ![1, 2].includes(aspect.meetOrSlice)) batchable = false;
+        const scale = aspect.meetOrSlice === 2 ? Math.max(sx, sy) : Math.min(sx, sy);
+        sx = sy = scale;
+        ox = (width - camera.width * scale) * ((aspect.align - 2) % 3) / 2;
+        oy = (height - camera.height * scale) * Math.floor((aspect.align - 2) / 3) / 2;
+      }
+      nativeRoot = new DOMMatrix([sx, 0, 0, sy, ox - camera.x * sx, oy - camera.y * sy]);
+    }
+    const supports: Support[] = [];
+    if (batchable) {
+      const inverse = screenMatrix!.inverse();
+      for (const element of painted as SVGGraphicsElement[]) {
+        const screen = element.getScreenCTM();
+        if (!screen || screen.is2D === false) {batchable = false; break;}
+        const box = element.getBBox(), local = inverse.multiply(affine(screen)), matrix = nativeRoot.multiply(local), style = getComputedStyle(element);
+        if (!matrix.is2D || !finite(box.x, box.y, box.width, box.height, matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f) ||
+            matrix.a * matrix.d - matrix.b * matrix.c === 0) {batchable = false; break;}
+        const points = [[box.x, box.y], [box.x + box.width, box.y], [box.x, box.y + box.height], [box.x + box.width, box.y + box.height]]
+          .map(([x, y]) => new DOMPoint(x, y).matrixTransform(matrix));
+        const half = style.stroke !== 'none' && Number(style.strokeOpacity) > 0 ? parseFloat(style.strokeWidth) / 2 : 0;
+        const margin = 2 + half * Math.hypot(matrix.a, matrix.b, matrix.c, matrix.d) * Math.max(Number(style.strokeMiterlimit), Math.SQRT2);
+        const support = {left: Math.floor(Math.min(...points.map(point => point.x)) - margin),
+          top: Math.floor(Math.min(...points.map(point => point.y)) - margin),
+          right: Math.ceil(Math.max(...points.map(point => point.x)) + margin),
+          bottom: Math.ceil(Math.max(...points.map(point => point.y)) + margin)};
+        if (!finite(support.left, support.top, support.right, support.bottom)) {batchable = false; break;}
+        supports.push(support);
+      }
+    }
+    const overlaps = (a: Support, b: Support) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const comparison = (task: typeof tasks[number]): Support => ({left: task.region.left, top: task.region.top,
+      right: task.region.left + task.region.width, bottom: task.region.top + task.region.height});
+    const support = (task: typeof tasks[number]): Support => ({left: Math.min(...task.indices.map(index => supports[index]!.left)),
+      top: Math.min(...task.indices.map(index => supports[index]!.top)), right: Math.max(...task.indices.map(index => supports[index]!.right)),
+      bottom: Math.max(...task.indices.map(index => supports[index]!.bottom))});
+    const groups: (typeof tasks)[] = [];
+    for (const task of tasks) {
+      const area = batchable ? support(task) : null, box = comparison(task);
+      const interior = area && area.left > 0 && area.top > 0 && area.right < width && area.bottom < height &&
+        box.left > 0 && box.top > 0 && box.right < width && box.bottom < height;
+      const group = interior ? groups.find(members => members.every(other => {
+        const otherSupport = support(other), otherBox = comparison(other);
+        return otherSupport.left > 0 && otherSupport.top > 0 && otherSupport.right < width && otherSupport.bottom < height &&
+          otherBox.left > 0 && otherBox.top > 0 && otherBox.right < width && otherBox.bottom < height &&
+          !task.indices.some(index => other.indices.includes(index)) && !overlaps(area, otherBox) && !overlaps(otherSupport, box);
+      })) : undefined;
+      if (group) group.push(task); else groups.push([task]);
+    }
+    const batches = groups.map(members => {
+      const left = Math.min(...members.map(task => task.region.left)), top = Math.min(...members.map(task => task.region.top));
+      return {members, indices: [...new Set(members.flatMap(task => task.indices))].sort((a, b) => a - b),
+        labels: [...new Set(members.filter(task => task.label).flatMap(task => task.indices))].sort((a, b) => a - b),
+        region: {left, top, width: Math.max(...members.map(task => task.region.left + task.region.width)) - left,
+          height: Math.max(...members.map(task => task.region.top + task.region.height)) - top}};
+    });
     const originalPaint = elements.map(element => ({display: element.style.display,
       opacity: element.style.opacity, fill: element.style.fill, stroke: element.style.stroke,
       fillOpacity: element.style.fillOpacity, strokeOpacity: element.style.strokeOpacity}));
@@ -1005,56 +1163,64 @@ async function inspectStoryPaint(page: Page | Frame, frame: StoryFrame, named: {
         elements.forEach((element, index) => Object.assign(element.style, originalPaint[index]!));
       }
     };
-    const baseline = await raster(snapshot());
-    const baselinePatch = (region: Region) => {
+    const patchPixels = (source: Uint8ClampedArray, whole: Region, region: Region) => {
       const pixels = new Uint8ClampedArray(region.width * region.height * 4);
       for (let row = 0; row < region.height; row++) {
-        const start = ((region.top + row) * width + region.left) * 4;
-        pixels.set(baseline.subarray(start, start + region.width * 4), row * region.width * 4);
+        const start = ((region.top - whole.top + row) * whole.width + region.left - whole.left) * 4;
+        pixels.set(source.subarray(start, start + region.width * 4), row * region.width * 4);
       }
       return pixels;
     };
     const checked = new Map<string, {contributes: boolean; coreCoverage?: number; unpaintedCore?: number}>();
     let cursor = 0, stopped = false;
     let firstFailure: unknown;
-    const inspect = async (task: typeof tasks[number]) => {
-      const {region, indices} = task, actual = baselinePatch(region), removed = await raster(removedSnapshot(indices), region);
+    const inspect = async (batch: typeof batches[number]) => {
+      // Identical native crops keep unrelated clip-edge antialiasing from
+      // masquerading as contribution by the removed subject.
+      const baseline = await raster(snapshot(), batch.region);
       if (stopped) return;
-      const delta = new Uint8Array(region.width * region.height);
-      const difference = (a: Uint8ClampedArray, b: Uint8ClampedArray, pixel: number) => Math.max(
-        Math.abs(a[pixel * 4]! - b[pixel * 4]!), Math.abs(a[pixel * 4 + 1]! - b[pixel * 4 + 1]!),
-        Math.abs(a[pixel * 4 + 2]! - b[pixel * 4 + 2]!), Math.abs(a[pixel * 4 + 3]! - b[pixel * 4 + 3]!),
-      );
-      for (let pixel = 0; pixel < delta.length; pixel++) delta[pixel] = difference(actual, removed, pixel);
-      const evidence: {contributes: boolean; coreCoverage?: number; unpaintedCore?: number} = {contributes: delta.some(value => value > 0)};
-      if (task.label) {
-        // Serial phases keep at most four active decoders across all workers,
-        // including the unobscured reference and geometric mask.
-        const last = await raster(lastSnapshot(indices), region);
+      const removedBatch = await raster(removedSnapshot(batch.indices), batch.region);
+      if (stopped) return;
+      let lastBatch: Uint8ClampedArray | undefined, maskBatch: Uint8ClampedArray | undefined;
+      if (batch.labels.length) {
+        lastBatch = await raster(lastSnapshot(batch.labels), batch.region);
         if (stopped) return;
-        const mask = await raster(maskSnapshot(indices), region);
+        maskBatch = await raster(maskSnapshot(batch.labels), batch.region);
         if (stopped) return;
-        const coverage = new Uint8Array(delta.length);
-        let peak = 0;
-        for (let pixel = 0; pixel < coverage.length; pixel++) {
-          coverage[pixel] = Math.round(mask[pixel * 4 + 3]! * (255 - mask[pixel * 4]!) / 255);
-          peak = Math.max(peak, coverage[pixel]!);
-        }
-        let core = 0, shown = 0, unpainted = 0;
-        for (let pixel = 0; pixel < delta.length; pixel++)
-          if (coverage[pixel]! > 0 && coverage[pixel]! >= peak / 2) {
-            const full = difference(last, removed, pixel);
-            core++; if (full <= 0) unpainted++;
-            if (full > 0 && delta[pixel]! >= full / 2) shown++;
-          }
-        evidence.coreCoverage = core ? shown / core : 0;
-        evidence.unpaintedCore = unpainted;
       }
-      checked.set(task.key, evidence);
+      for (const task of batch.members) {
+        const {region} = task, actual = patchPixels(baseline, batch.region, region), removed = patchPixels(removedBatch, batch.region, region);
+        const delta = new Uint8Array(region.width * region.height);
+        const difference = (a: Uint8ClampedArray, b: Uint8ClampedArray, pixel: number) => Math.max(
+          Math.abs(a[pixel * 4]! - b[pixel * 4]!), Math.abs(a[pixel * 4 + 1]! - b[pixel * 4 + 1]!),
+          Math.abs(a[pixel * 4 + 2]! - b[pixel * 4 + 2]!), Math.abs(a[pixel * 4 + 3]! - b[pixel * 4 + 3]!),
+        );
+        for (let pixel = 0; pixel < delta.length; pixel++) delta[pixel] = difference(actual, removed, pixel);
+        const evidence: {contributes: boolean; coreCoverage?: number; unpaintedCore?: number} = {contributes: delta.some(value => value > 0)};
+        if (task.label) {
+          const last = patchPixels(lastBatch!, batch.region, region), mask = patchPixels(maskBatch!, batch.region, region);
+          const coverage = new Uint8Array(delta.length);
+          let peak = 0;
+          for (let pixel = 0; pixel < coverage.length; pixel++) {
+            coverage[pixel] = Math.round(mask[pixel * 4 + 3]! * (255 - mask[pixel * 4]!) / 255);
+            peak = Math.max(peak, coverage[pixel]!);
+          }
+          let core = 0, shown = 0, unpainted = 0;
+          for (let pixel = 0; pixel < delta.length; pixel++)
+            if (coverage[pixel]! > 0 && coverage[pixel]! >= peak / 2) {
+              const full = difference(last, removed, pixel);
+              core++; if (full <= 0) unpainted++;
+              if (full > 0 && delta[pixel]! >= full / 2) shown++;
+            }
+          evidence.coreCoverage = core ? shown / core : 0;
+          evidence.unpaintedCore = unpainted;
+        }
+        checked.set(task.key, evidence);
+      }
     };
     const worker = async () => {
-      while (!stopped && cursor < tasks.length) {
-        try {await inspect(tasks[cursor++]!);}
+      while (!stopped && cursor < batches.length) {
+        try {await inspect(batches[cursor++]!);}
         catch (error) {
           if (!stopped) {stopped = true; firstFailure = error;}
           throw error;
@@ -1063,7 +1229,7 @@ async function inspectStoryPaint(page: Page | Frame, frame: StoryFrame, named: {
     };
     // On failure, stop issuing phases/jobs and wait for bounded in-flight
     // decodes to release their resources before returning the first error.
-    await Promise.allSettled(Array.from({length: Math.min(4, tasks.length)}, worker));
+    await Promise.allSettled(Array.from({length: Math.min(4, batches.length)}, worker));
     if (stopped) throw firstFailure;
     return keyed.map(subject => {
       const evidence = checked.get(subject.key)!;

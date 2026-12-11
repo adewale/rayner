@@ -1600,6 +1600,11 @@ this.add(keyed(new Group(new Rectangle({width:12,height:7,fill:'none',stroke:'#8
       const state = {serialized:0,decodes:0,active:0,peak:0,firstDecodeSnapshots:0,maxAhead:0,
         images:[] as HTMLImageElement[],canvases:[] as HTMLCanvasElement[]};
       (window as unknown as {paintResources:typeof state}).paintResources = state;
+      document.addEventListener('rayner:step',()=>{
+        const marker=document.querySelector('.stage path[fill="#ff00ff"]') as SVGElement|null;
+        // An inert, stroke:none effect exercises the singleton fallback owner.
+        if(marker)marker.style.vectorEffect='non-scaling-stroke';
+      });
       const serialize = XMLSerializer.prototype.serializeToString;
       XMLSerializer.prototype.serializeToString = function(node) {
         state.serialized++; state.maxAhead = Math.max(state.maxAhead,state.serialized-state.decodes);
@@ -1635,7 +1640,7 @@ this.add(keyed(new Group(new Rectangle({width:12,height:7,fill:'none',stroke:'#8
     });
     assert.equal(resources.firstDecodeSnapshots, 1, 'baseline decoding starts before counterfactual snapshots are serialized');
     assert.equal(resources.maxAhead, 1, 'the metadata queue never retains eager unstarted SVG snapshots');
-    assert.equal(resources.serialized, 26, 'one baseline, one outline removal and three snapshots per label');
+    assert.equal(resources.serialized, 34, 'paired outline snapshots and four identical-crop snapshots per label');
     assert.equal(resources.decodes, resources.serialized);
     assert.equal(resources.peak, 4, 'four workers may overlap, but label phases never multiply active decoders');
     assert.equal(resources.active, 0);
@@ -1694,7 +1699,6 @@ this.add(keyed(new Group(new Rectangle({width:12,height:7,fill:'none',stroke:'#8
       HTMLImageElement.prototype.decode = async function() {
         const call = calls++;
         await decode.call(this);
-        if (!call) return; // the baseline completes before the four workers start
         if (call === 2) {
           requestAnimationFrame(() => release());
           throw new Error('deliberate native decode failure');
@@ -1713,7 +1717,7 @@ this.add(keyed(new Group(new Rectangle({width:12,height:7,fill:'none',stroke:'#8
         releasedImages:state.images.filter(image=>!image.hasAttribute('src')).length,
         releasedCanvases:state.canvases.filter(canvas=>canvas.width===0&&canvas.height===0).length};
     });
-    assert.equal(failed.decodes, 5, 'failure leaves only the baseline and four in-flight removals; remaining labels are never decoded');
+    assert.equal(failed.decodes, 4, 'failure leaves only four in-flight baselines; no counterfactual phase or remaining label is decoded');
     assert.equal(failed.active, 0, 'the caller receives failure only after bounded in-flight decoders settle');
     assert.equal(failed.afterActive, 0);
     assert.equal(failed.afterDecodes, failed.decodes, 'no background worker continues draining jobs after rejection');
@@ -1876,5 +1880,140 @@ await this.step('offer',{caption:'Read the result.'});machine.offer();await this
       await assert.rejects(reviewLiveStates(poisoned,server.url+'/scene.html',scenario,subjects),/what the events changed reads under 12 px on a phone/);
       assert.equal(await poisoned.evaluate(()=>(window as unknown as {paintedSizePoison:boolean}).paintedSizePoison),true,'the cover becomes opaque at the actual enlarged stop');
     }finally{await poisoned.close();}
+  }finally{await browser.close();server?.close();await rm(dir,{recursive:true,force:true});}
+});
+
+test('support-disjoint batches preserve each native singleton patch and local glyph peak through covers, aliases, transforms and clips',
+  {skip:!process.env.EXPLAIN_BROWSER&&'set EXPLAIN_BROWSER=1 for native batch equivalence checks'},async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'rayner-batch-equivalence-')),browser=await launch();
+  let server:Awaited<ReturnType<typeof serve>>|undefined;
+  try{
+    const modes=['clear','covered','partial','clip','alias','dim','halo','transform','ancestor','ancestor-covered','ancestor-clipped','fallback-filter','fallback-percent','fallback-marker','fallback-clip','fallback-animation','fallback-nonuniform','fallback-rotate','fallback-reflect'];
+    await writeFile(join(dir,'scene.ts'),`import{Scene,Text,Group,Rectangle}from'rayner';import{stage,settingsOf}from'rayner/explain';
+export default class Batches extends Scene{static meta={id:'batch-equivalence',title:'Two independent words'};static settings=[{id:'mode',label:'Picture',default:'clear',options:${JSON.stringify(modes)}.map(value=>({value,label:value}))}];
+async construct(){stage(this);const mode=settingsOf(this).mode;await this.step('read',{caption:'Read Fine and Full.'});
+const fine=new Text('Fine',{fontSize:.7}).setStyle({fill:'none',stroke:'#ffffff',strokeWidth:.001}).moveTo([-3,1.2]);
+if(mode==='dim')fine.setStyle({fill:'#ffffff',stroke:'none'}).setOpacity(.25);if(mode==='clip')fine.clipBox=[-5.5,0,-.5,2.5];
+const full=new Text('Full',{fontSize:.9,color:'#ffffff'}).moveTo([3,-1.2]);if(mode==='halo')full.setStyle({stroke:'#ff0000',strokeWidth:.08,paintOrder:'stroke'});
+this.add(new Group(fine,full,...(mode==='alias'?[fine.copy()]:[])),new Rectangle({width:mode==='partial'?.7:3,height:2,fill:'#0000ff',stroke:'none'}).setOpacity(mode==='covered'||mode==='partial'||mode==='ancestor-covered'?1:.2).moveTo([-3,1.2]),new Rectangle({width:.2,height:.2,fill:'#ff00ff',stroke:'none'}).moveTo([7,3]));await this.wait(.05);}}`);
+    const project=await collectProject(dir,{write:false});await buildExplainer(project,join(dir,'scene.html'));server=await serve(dir,0,'scene.html');
+    let comparisons=0;
+    for(const scenario of project.scenarios){
+      const mode=scenario.values.mode!,frame=(await storyFrames(scenario.Scene,[{step:'read',targets:[{text:'Fine'},{text:'Full'}]}])).get('read')!;
+      const jobs=[...new Map(frame.labels.filter(label=>['Fine','Full'].includes(label.text)).map(label=>{
+        const indices=[...new Set(label.indices.flatMap(index=>frame.alternatives?.find(group=>group.includes(index))??[index]))].sort((a,b)=>a-b);
+        return [indices.join(','),{key:indices.join(','),indices}];
+      })).values()];assert.equal(jobs.length,2);
+      const page=await browser.newPage({viewport:{width:1000,height:800},reducedMotion:'reduce'});
+      try{
+        await page.goto(server.url+'/scene.html?mode='+mode+'&step=read');await page.waitForSelector('[data-ready=true]');await page.locator('.leaving').waitFor({state:'detached'});
+        if(mode==='transform')await page.locator('.stage svg:not(.leaving)').evaluate((svg,indices)=>{
+          const paths=[...svg.children].filter(element=>element.tagName.toLowerCase()!=='defs') as SVGElement[];
+          for(const index of indices){paths[index]!.style.transformBox='fill-box';paths[index]!.style.transformOrigin='50% 50%';paths[index]!.style.transform='rotate(4deg)';paths[index]!.style.translate='80px 0';}
+        },jobs[0]!.indices);
+        if(mode.startsWith('ancestor'))await page.locator('.frame').evaluate((node,clipped)=>{
+          const element=node as HTMLElement;element.style.border='1px solid transparent';element.style.padding='1px';element.style.transformOrigin='0 0';element.style.transform='translate(3px,2px) scale(1.01)';
+          if(clipped){element.style.width='450px';element.style.overflowX='clip';(element.querySelector('.stage') as HTMLElement).style.width='968px';}
+        },mode==='ancestor-clipped');
+        if(mode.startsWith('fallback'))await page.locator('.stage path[fill="#ff00ff"]').evaluate((node,mode)=>{
+          const marker=node as SVGElement;
+          if(mode==='fallback-filter')marker.style.filter='opacity(1)';
+          if(mode==='fallback-percent')marker.style.strokeWidth='2%';
+          if(mode==='fallback-marker')marker.style.markerStart='url(#missing-inert-marker)';
+          if(mode==='fallback-clip')marker.style.clipPath='circle(50%)';
+          if(mode==='fallback-animation')marker.animate([{opacity:1},{opacity:1}],{duration:10000,iterations:Infinity});
+          const parent=marker.closest('.frame') as HTMLElement;
+          if(mode==='fallback-nonuniform')parent.style.transform='scale(1.01,.99)';
+          if(mode==='fallback-rotate')parent.style.transform='rotate(2deg)';
+          if(mode==='fallback-reflect')parent.style.transform='scale(-1,1)';
+        },mode);
+        await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+        await page.locator('.stage svg:not(.leaving)').evaluate((node,jobs)=>{
+          const svg=node as SVGSVGElement,original=[...svg.children].filter(element=>element.tagName.toLowerCase()!=='defs').map(element=>element.getAttribute('d')!);
+          const state={records:[] as {phase:string;keys:string[];region:{left:number;top:number;width:number;height:number};pixels:Uint8ClampedArray}[],jobs,original};
+          (window as unknown as {batchPixels:typeof state}).batchPixels=state;
+          const drawn=new WeakMap<CanvasRenderingContext2D,string>(),draw=CanvasRenderingContext2D.prototype.drawImage,read=CanvasRenderingContext2D.prototype.getImageData;
+          CanvasRenderingContext2D.prototype.drawImage=(function(this:CanvasRenderingContext2D,...args:Parameters<typeof draw>){if(args[0] instanceof HTMLImageElement)drawn.set(this,args[0].src);return Reflect.apply(draw,this,args);}) as typeof draw;
+          CanvasRenderingContext2D.prototype.getImageData=function(...args:Parameters<typeof read>){
+            const result=Reflect.apply(read,this,args) as ImageData,source=drawn.get(this);if(!source)return result;
+            const document=new DOMParser().parseFromString(decodeURIComponent(source.slice(source.indexOf(',')+1)),'image/svg+xml'),root=document.documentElement as unknown as SVGSVGElement;
+            const nested=root.firstElementChild?.tagName.toLowerCase()==='svg',inner=nested?root.firstElementChild!:root,paths=[...inner.children].filter(element=>element.tagName.toLowerCase()!=='defs') as SVGElement[];
+            const used=new Set<number>(),order=paths.map(path=>{const index=original.findIndex((d,i)=>!used.has(i)&&d===path.getAttribute('d'));used.add(index);return index;});
+            const byIndex=new Map(order.map((index,i)=>[index,paths[i]!]));
+            // DOMParser inherits the served page's style CSP. Read serialized
+            // declarations as data, never rely on applying those inline styles.
+            const property=(index:number,name:string)=>{
+              const declaration=(byIndex.get(index)!.getAttribute('style')??'').split(';').find(part=>part.slice(0,part.indexOf(':')).trim()===name);
+              return declaration?.slice(declaration.indexOf(':')+1).trim()??'';
+            };
+            const black=(value:string)=>value==='#000000'||value==='black'||value==='rgb(0, 0, 0)';
+            const masked=jobs.filter(job=>job.indices.every(index=>property(index,'display')!=='none'&&(black(property(index,'fill'))||black(property(index,'stroke')))));
+            const removed=jobs.filter(job=>job.indices.every(index=>property(index,'display')==='none'));
+            const suffix=new Set(order.slice(order.indexOf(original.length-1)+1)),moved=jobs.filter(job=>job.indices.every(index=>suffix.has(index)));
+            const phase=masked.length?'mask':removed.length?'removed':moved.length?'last':'baseline',selected=phase==='mask'?masked:phase==='removed'?removed:phase==='last'?moved:jobs;
+            const box=nested?root.viewBox.baseVal:null,region=box?{left:box.x,top:box.y,width:box.width,height:box.height}:{left:0,top:0,width:result.width,height:result.height};
+            state.records.push({phase,keys:selected.map(job=>job.key),region,pixels:result.data});return result;
+          };
+        },jobs);
+        const batched=await inspectStoryFrame(page,frame);
+        const batchCount=await page.evaluate(()=>{const state=(window as unknown as {batchPixels:{records:unknown[];batch?:unknown[]}}).batchPixels;state.batch=state.records;state.records=[];return state.batch.length;});
+        assert.equal(batchCount,mode.startsWith('fallback')?8:4,`${mode}: ambiguous effects preserve singletons; independent supported words batch`);
+        await page.locator('.stage path[fill="#ff00ff"]').evaluate(node=>{(node as SVGElement).style.vectorEffect='non-scaling-stroke';});
+        const singleton=await inspectStoryFrame(page,frame);
+        assert.deepEqual(batched.ink.map(ink=>[ink.index,ink.painted]),singleton.ink.map(ink=>[ink.index,ink.painted]),`${mode}: independent subject verdicts match`);
+        const compared=await page.evaluate(()=>{
+          type Raster={phase:string;keys:string[];region:{left:number;top:number;width:number;height:number};pixels:Uint8ClampedArray};
+          const state=(window as unknown as {batchPixels:{records:Raster[];batch:Raster[];jobs:{key:string;indices:number[]}[]}}).batchPixels;
+          if(state.records.length!==8)throw new Error('singleton image count '+state.records.length);
+          const same=(a:Uint8ClampedArray,b:Uint8ClampedArray)=>a.length===b.length&&a.every((value,index)=>value===b[index]);
+
+          let count=0;
+          for(const job of state.jobs)for(const phase of ['baseline','removed','last','mask']){
+            const matching=(records:Raster[])=>{
+              const removed=records.find(record=>record.phase==='removed'&&record.keys.includes(job.key));
+              return records.find(record=>record.phase===phase&&(phase==='baseline'?
+                JSON.stringify(record.region)===JSON.stringify(removed?.region):record.keys.includes(job.key)));
+            };
+            const single=matching(state.records),group=matching(state.batch);
+            if(!single||!group)throw new Error('missing '+phase+' '+job.key+' '+JSON.stringify({batch:state.batch.map(r=>({phase:r.phase,keys:r.keys})),single:state.records.map(r=>({phase:r.phase,keys:r.keys}))}));
+            const {region}=single,patch=new Uint8ClampedArray(region.width*region.height*4);
+            if(region.left<group.region.left||region.top<group.region.top||region.left+region.width>group.region.left+group.region.width||region.top+region.height>group.region.top+group.region.height)throw new Error('comparison grid escaped batch');
+            for(let row=0;row<region.height;row++){const start=((region.top-group.region.top+row)*group.region.width+region.left-group.region.left)*4;patch.set(group.pixels.subarray(start,start+region.width*4),row*region.width*4);}
+            if(!same(patch,single.pixels))throw new Error('native pixel mismatch '+phase+' '+job.key);
+            count++;
+          }
+          return count;
+        });
+        assert.equal(compared,8);comparisons+=compared;
+        const fine=frame.labels.find(label=>label.text==='Fine')!,full=frame.labels.find(label=>label.text==='Full')!;
+        assert.ok(full.indices.every(index=>batched.ink.find(ink=>ink.index===index)!.painted)||mode==='ancestor-clipped'||['fallback-nonuniform','fallback-rotate','fallback-reflect'].includes(mode),`${mode}: filled neighbor retains native core`);
+        if(['covered','partial','ancestor-covered'].includes(mode))assert.ok(fine.indices.every(index=>!batched.ink.find(ink=>ink.index===index)!.painted),`${mode}: an obscured subject cannot borrow its clear neighbor's core`);
+        else if(mode!=='ancestor-clipped'&&!['fallback-nonuniform','fallback-rotate','fallback-reflect'].includes(mode))assert.ok(fine.indices.every(index=>batched.ink.find(ink=>ink.index===index)!.painted),`${mode}: its own low peak defines the thin outline's glyph core`);
+      }finally{await page.close();}
+    }
+    assert.equal(comparisons,modes.length*8,'all local singleton phase pixels compared for every subject and fixture');
+  }finally{await browser.close();server?.close();await rm(dir,{recursive:true,force:true});}
+});
+
+test('disjoint ink cannot batch when another changed support enters its comparison rectangle',
+  {skip:!process.env.EXPLAIN_BROWSER&&'set EXPLAIN_BROWSER=1 for batch comparison-hole controls'},async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'rayner-batch-holes-')),browser=await launch();let server:Awaited<ReturnType<typeof serve>>|undefined;
+  try{
+    await writeFile(join(dir,'scene.ts'),`import{Scene,Rectangle,keyed}from'rayner';import{stage}from'rayner/explain';
+export default class Holes extends Scene{static meta={id:'comparison-holes',title:'Independent outlines'};async construct(){stage(this);await this.step('read');
+this.add(keyed(new Rectangle({width:4,height:4,fill:'none',stroke:'#f53a47',strokeWidth:.05}).moveTo([-2,0]),'outer'),keyed(new Rectangle({width:1,height:1,fill:'none',stroke:'#00ff00',strokeWidth:.05}).moveTo([-2,0]),'inner'),new Rectangle({width:4.05,height:4.05,fill:'none',stroke:'#ffffff',strokeWidth:.3}).moveTo([-2,0]));await this.wait(.05);}}`);
+    const project=await collectProject(dir,{write:false}),scenario=project.scenarios[0]!,frame=(await storyFrames(scenario.Scene,[{step:'read',targets:[{key:'outer',paint:'stroke'},{key:'inner',paint:'stroke'}]}])).get('read')!;
+    await buildExplainer(project,join(dir,'scene.html'));server=await serve(dir,0,'scene.html');const page=await browser.newPage({viewport:{width:1000,height:800},reducedMotion:'reduce'});
+    await page.addInitScript(()=>{(window as unknown as {holeDecodes:number}).holeDecodes=0;const decode=HTMLImageElement.prototype.decode;HTMLImageElement.prototype.decode=function(){(window as unknown as {holeDecodes:number}).holeDecodes++;return decode.call(this);};});
+    await page.goto(server.url+'/scene.html?step=read');await page.waitForSelector('[data-ready=true]');await page.locator('.leaving').waitFor({state:'detached'});
+    const before=await page.locator('.stage').screenshot({animations:'disabled'});
+    await page.locator('.stage path[stroke="#f53a47"]').evaluate(node=>{(node as SVGElement).style.visibility='hidden';});
+    const removed=await page.locator('.stage').screenshot({animations:'disabled'});assert.equal(before.equals(removed),true,'the wider white outline truly covers every red pixel');
+    await page.locator('.stage path[stroke="#f53a47"]').evaluate(node=>{(node as SVGElement).style.visibility='';});
+    const view=await inspectStoryFrame(page,frame),red=frame.records.findIndex(record=>record.attrs.stroke==='#f53a47'),green=frame.records.findIndex(record=>record.attrs.stroke==='#00ff00');
+    assert.equal(view.ink.find(ink=>ink.index===red)!.painted,false,'a removed neighbor inside the outline hole cannot invent outer contribution');
+    assert.equal(view.ink.find(ink=>ink.index===green)!.painted,true);
+    assert.equal(await page.evaluate(()=>(window as unknown as {holeDecodes:number}).holeDecodes),4,'overlapping comparison rectangles retain two identically cropped baseline/removal pairs');
+    assert.throws(()=>verifyStoryTargets(frame,[view],'read',1000),/outer.*missing or obscured paint/);
   }finally{await browser.close();server?.close();await rm(dir,{recursive:true,force:true});}
 });
