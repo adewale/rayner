@@ -1,0 +1,106 @@
+{
+  "captures": [
+    {
+      "picturePath": "scenes/explainers/ring-buffer/picture.ts",
+      "pictureSha256": "5e83cb091b0519d0962aed2cf18cacad08278e86351bfde807786deed19b1e6e",
+      "capture": "unmodified Playwright locator(.stage).screenshot PNG; no image editing",
+      "browser": "156.0.8078.79",
+      "setting": {
+        "operations": "wrap"
+      },
+      "step": "implementation-result",
+      "sent": [
+        "push"
+      ],
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "tourStop": 8,
+      "image": "ring-before.png",
+      "sha256": "fbb97466d6af8e69c6a5b7ae8d106b6343fb1ad621d24d3b1ba206ffdc1aa715",
+      "canonicalSource": "be02fca8a9db2e6d7460a15f91a885d311a87105"
+    },
+    {
+      "picturePath": "scenes/explainers/ring-buffer/picture.ts",
+      "pictureSha256": "53557b896ac9cad1d893eb6c59bfede9dc06ddd77219ae3658092d306714b9a8",
+      "capture": "unmodified Playwright locator(.stage).screenshot PNG; no image editing",
+      "browser": "156.0.8078.79",
+      "setting": {
+        "operations": "wrap"
+      },
+      "step": "implementation-result",
+      "sent": [
+        "push"
+      ],
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "tourStop": 8,
+      "image": "ring-after.png",
+      "sha256": "3a65ef654f96d59a3597af3ac47a5aabe5761931df3be62a209074298042d5f0",
+      "canonicalSource": "4fd6b11fda3ca336888b1ce9c0636953a0598578"
+    },
+    {
+      "image": "cache-before.png",
+      "sha256": "e7d44c7f56ce7651706da0ca6611f96a0bcbbaea2fa4023ed7e9a5fefd8f4624",
+      "capture": "Unmodified Playwright stage screenshot from isolated served scene copies",
+      "browser": "156.0.8078.79",
+      "helperSource": "0097b4201ad9fbcad048c3acbcc3bf2bd131d3b4",
+      "geometryReference": "0097b4201ad9fbcad048c3acbcc3bf2bd131d3b4",
+      "settings": {
+        "request": "hit"
+      },
+      "step": "diff",
+      "viewportWidth": 390,
+      "framed": false,
+      "viewBox": "-5115 -1607.03 5966.666 6107.03",
+      "header": [
+        {
+          "index": 47,
+          "painted": false
+        },
+        {
+          "index": 48,
+          "painted": false
+        },
+        {
+          "index": 49,
+          "painted": false
+        }
+      ],
+      "subjectGate": "rejected"
+    },
+    {
+      "image": "cache-after.png",
+      "sha256": "b1c144bb5b929279ed0b969fab7a43a2110379e53e7afde4e82036bdcc402036",
+      "capture": "Unmodified Playwright stage screenshot from isolated served scene copies",
+      "browser": "156.0.8078.79",
+      "helperSource": "0097b4201ad9fbcad048c3acbcc3bf2bd131d3b4",
+      "geometryReference": "0148f44d0ac951038b6ced3325b42e8dd67d0c7d",
+      "settings": {
+        "request": "hit"
+      },
+      "step": "diff",
+      "viewportWidth": 390,
+      "framed": false,
+      "viewBox": "-5115 -1607.03 5966.666 6107.03",
+      "header": [
+        {
+          "index": 47,
+          "painted": true
+        },
+        {
+          "index": 48,
+          "painted": true
+        },
+        {
+          "index": 49,
+          "painted": true
+        }
+      ],
+      "subjectGate": "passed"
+    }
+  ]
+}
