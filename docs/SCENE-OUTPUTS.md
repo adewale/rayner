@@ -137,8 +137,9 @@ negative time when a play or wait next reads it. A sink without it draws every f
 ## Live browser output and publication
 
 To show a scene on a host page, embed the page `rayner build` writes: it plays the scene with the
-reader's Next and Previous controls, scenario selection, transcript and deep links, and it has passed
-`rayner check` ([publishing](PUBLISHING.md)). For a still, put `toSvgString(await renderFrame(Scene, frame))`
+reader's Next and Previous controls, scenario selection, transcript and deep links. `build` does not
+run checks; use `rayner review scene.ts --out public/scene.html` to save the page after `check` and the served
+browser review pass ([publishing](PUBLISHING.md)). For a still, put `toSvgString(await renderFrame(Scene, frame))`
 in the page. A raw run of the scene in a page of your own has neither.
 
 ## What is checked

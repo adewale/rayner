@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, rm, realpath } from 'node:fs/promises';
 import { realpathSync, existsSync, watch } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -18,6 +18,34 @@ interface CommandIO {
   stdout(text: string): void;
   stderr(text: string): void;
 }
+/** Invalidate explicit CLI destinations even when collecting their scene will fail. */
+async function invalidateReviewOutput(out: string): Promise<void> {
+  if (!out.endsWith('.html')) {
+    await rm(resolve(out, 'review.json'), { force: true });
+    return;
+  }
+  const artifact = resolve(out), marker = artifact + '.review.json';
+  const previous = await readFile(marker, 'utf8').then(text => {
+    try { return JSON.parse(text) as Record<string, unknown>; } catch { return undefined; }
+  }, (error: NodeJS.ErrnoException) => { if (error.code !== 'ENOENT') throw error; return undefined; });
+  // A remembered report may only name this artifact and a direct default report. Canonical
+  // parents prevent a modified sidecar from following an out/review child symlink elsewhere.
+  if (previous?.artifact === artifact && typeof previous.reportFile === 'string') {
+    const report = resolve(previous.reportFile), root = resolve('out/review');
+    if (basename(report) === 'review.json' && dirname(dirname(report)) === root) {
+      const [parent, canonicalRoot] = await Promise.all([realpath(dirname(report)).catch(() => undefined), realpath(root).catch(() => undefined)]);
+      if (parent && canonicalRoot && dirname(parent) === canonicalRoot) {
+        const recorded = await readFile(report, 'utf8').then(text => {
+          try { return JSON.parse(text) as Record<string, unknown>; } catch { return undefined; }
+        }, (error: NodeJS.ErrnoException) => { if (error.code !== 'ENOENT') throw error; return undefined; });
+        if (recorded?.artifact === artifact && recorded.reportFile === report)
+          await rm(report, { force: true });
+      }
+    }
+  }
+  await rm(marker, { force: true });
+}
+
 export async function main(args: string[], io: CommandIO): Promise<void> {
   const print = (text: string) => io.stdout(text + '\n');
   const warn = (text: string) => io.stderr(text + '\n');
@@ -52,6 +80,8 @@ export async function main(args: string[], io: CommandIO): Promise<void> {
   }
   const preparing = command === 'snapshots' || command === 'preview';
   const collection = { refresh: flags.refresh, write: preparing, capture: preparing, captureLettering: preparing };
+  // Explicit destinations identify the previous success before authored code can fail to load.
+  if (command === 'review' && flags.out) await invalidateReviewOutput(flags.out);
   const project = await collectProject(input, collection);
   const slug = sceneSlug(project);
   const parent = dirname(dirname(project.file));
