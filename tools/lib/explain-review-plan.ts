@@ -51,6 +51,8 @@ export interface PlannedScenario {
   narrowOpenings: NarrowOpeningObligation[];
   /** The steps where a reader can send events, as recorded in the built description. */
   live?: string[];
+  /** Exact build-time required event histories; old live plans without these require a rebuild. */
+  liveStates?: {step: string; sent: string[]}[];
 }
 export interface ReviewedScenario {
   scene: string;
@@ -148,6 +150,8 @@ export async function readStoryPlan(directory: string, expectedScenes?: readonly
     );
     assert.ok(Array.isArray(scene.narrowOpenings), `${scene.id}: rebuild catalog without a narrow-opening inventory`);
     const openings = scene.narrowOpenings;
+    assert.ok(Array.isArray(scene.liveReviews), `${scene.id}: rebuild catalog with an exact live-state inventory`);
+    assert.deepEqual(scene.liveReviews.map(c => c.settings), scene.scenarios, `${scene.id}: exact live-state scenario inventory`);
     assert.deepEqual(
       openings.map((c) => c.settings),
       scene.scenarios,
@@ -169,12 +173,15 @@ export async function readStoryPlan(directory: string, expectedScenes?: readonly
             if (site.step && (site.live || legacy)) live.add(site.step);
           }
         }
+        const liveStates = scene.liveReviews![index]!.states;
+        assert.ok(liveStates.every(s => live.has(s.step)), `${scene.id}: built live-state inventory names a non-live step`);
+        assert.equal(new Set(liveStates.map(s => JSON.stringify([s.step, s.sent]))).size, liveStates.length, `${scene.id}: duplicate built live state`);
         return {
           scene: scene.id,
           settings: c.values,
           steps: c.steps.map((s) => s.step),
           narrowOpenings: openings[index]!.steps,
-          ...(live.size ? { live: [...live] } : {}),
+          ...(live.size ? { live: [...live], liveStates } : {}),
         };
       }),
     );
@@ -226,7 +233,7 @@ export function validateReviewedScenarios(actual: ReviewedScenario[], expected: 
       c.steps.every((s) => s.targets.length > 0 && s.views >= 1),
       `${c.scene}: each step needs a verified subject and reader view`,
     );
-    validateLiveStates(c.live, expected[i]!.live ?? [], c.scene);
+    validateLiveStates(c.live, expected[i]!.live ?? [], c.scene, expected[i]!.liveStates);
     assert.ok(Array.isArray(c.framedSteps), `${c.scene}: missing framed phone review`);
     assert.deepEqual(c.framedSteps.map(({ step, width }) => ({ step, width })),
       expected[i]!.steps.map(step => ({ step, width: PHONE_VIEWPORT.width })), `${c.scene}: exact framed step inventory`);
@@ -236,7 +243,7 @@ export function validateReviewedScenarios(actual: ReviewedScenario[], expected: 
       `${c.scene}: exact framed live-state inventory`);
     // Reuse the live-state acceptance rules by pairing each framed phone row with its
     // independently reviewed desktop row. The exact phone inventory was checked above.
-    validateLiveStates([...(c.framedLive ?? []), ...(c.live ?? []).filter(s => s.width !== PHONE_VIEWPORT.width)], expected[i]!.live ?? [], c.scene);
+    validateLiveStates([...(c.framedLive ?? []), ...(c.live ?? []).filter(s => s.width !== PHONE_VIEWPORT.width)], expected[i]!.live ?? [], c.scene, expected[i]!.liveStates);
 
     const obligations = expected[i]!.narrowOpenings;
     validateNarrowObligations(obligations, expected[i]!.steps, c.scene);
@@ -282,20 +289,25 @@ export function validateReviewedScenarios(actual: ReviewedScenario[], expected: 
   }
 }
 /**
- * Every live step the built description names was visited, and nothing else: at least one state
- * each, every state at both widths, each with a subject shown in a reader view and labels at
+ * Exactly the independent build-time event logs were visited, at both widths, each
+ * with a subject shown in a reader view and labels at
  * least LIVE_MIN_PX as at a 1280 px stage, and at 390 px what the events changed reading at least
  * READ_PX at its best view.
  */
-function validateLiveStates(live: LiveStateReview[] | undefined, steps: readonly string[], scene: string) {
-  if (!steps.length) {
+function validateLiveStates(live: LiveStateReview[] | undefined, steps: readonly string[], scene: string, required?: PlannedScenario['liveStates']) {
+  if (steps.length) assert.ok(Array.isArray(required), `${scene}: missing exact planned live-state inventory; rebuild catalog`);
+  if (!steps.length || required?.length === 0) {
     assert.ok(!live?.length, `${scene}: live states reviewed where no machine is live`);
     return;
   }
   assert.ok(Array.isArray(live), `${scene}: missing live-state review`);
-  assert.deepEqual([...new Set(live.map((s) => s.step))].sort(), [...steps].sort(), `${scene}: exact live-step inventory`);
+  assert.ok(live.every(s => steps.includes(s.step)), `${scene}: exact live-step inventory`);
   const at = (width: number) => live.filter((s) => s.width === width).map((s) => JSON.stringify([s.step, s.sent]));
   assert.ok(live.every((s) => s.width === 390 || s.width === 1180), `${scene}: live states are reviewed at 390 and 1180 px`);
+  assert.ok(Array.isArray(required), `${scene}: missing exact planned live-state inventory; rebuild catalog`);
+  const planned = required.map(s => JSON.stringify([s.step, s.sent]));
+  assert.deepEqual(at(390), planned, `${scene}: exact live-state inventory at 390px`);
+  assert.deepEqual(at(1180), planned, `${scene}: exact live-state inventory at 1180px`);
   assert.deepEqual(at(390), at(1180), `${scene}: every live state at both widths`);
   assert.equal(new Set(at(390)).size, at(390).length, `${scene}: duplicate live state`);
   for (const s of live) {

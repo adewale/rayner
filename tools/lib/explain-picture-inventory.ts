@@ -29,6 +29,27 @@ export function picturePath(at: Path): string[] {
   return path.reverse();
 }
 
+/** Legal first-press pictures, evaluated before the durable exploration budget can omit them. */
+export function firstPressPictures(machine: AnyMachine, root: PictureRoot): {event: string; state: object; shown: Record<string, unknown>}[] {
+  const seen = new Set<string>(), pictures: ReturnType<typeof firstPressPictures> = [];
+  const opening = canonicalJson({state: root.state, shown: root.shown});
+  let returning: ReturnType<typeof firstPressPictures>[number] | undefined;
+  for (const event of machine.spec.events) {
+    const outcome = machine.outcome(root.state, event);
+    if (!('next' in outcome)) continue;
+    const {result: previous, ...other} = root.shown;
+    const result = machine.spec.result?.({event, before: root.state, after: outcome.next});
+    const shown = machine.spec.result ? (result === undefined ? other : {...other, result: cloneJson(result, 'machine.result()', 'result')}) : root.shown;
+    const picture = {event, state: outcome.next, shown}, key = canonicalJson({state: picture.state, shown});
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (key === opening && !machine.spec.result) { returning = picture; continue; }
+    pictures.push(picture);
+  }
+  // Exercise an unchanged machine once; ordinary self-loops add no distinct picture.
+  return pictures.length ? pictures : returning ? [returning] : [];
+}
+
 /**
  * Bounded durable states and their distinct incoming presentations. A result depends only on
  * its incoming model edge, so evaluate that edge once, never replay its entire history merely

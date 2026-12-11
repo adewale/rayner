@@ -47,6 +47,7 @@ export interface Catalog { version: 2; product: CatalogProduct; facts?: CatalogF
 export interface EvidenceScene {
   id: string; scenarios: Record<string, string>[]; diagrams: number; styles: string[]; families: string[];
   title?: string; lang?: string; entry?: SceneEntry; sourceHash?: string; snapshotHashes?: string[];
+  liveReviews?: {settings: Record<string, string>; states: {step: string; sent: string[]}[]}[];
   narrowOpenings?: {settings: Record<string, string>; steps: NarrowOpeningObligation[]}[];
 }
 export interface CatalogEvidence { version: 2; checked: boolean; totals: CatalogTotals; scenes: EvidenceScene[] }
@@ -150,6 +151,14 @@ export function catalogEvidence(value: unknown): CatalogEvidence {
     if (scene.entry !== undefined && !entry(scene.entry)) throw new Error('catalogEvidence(): a scene\'s entry in the evidence artifact does not match its format; write it again with rayner check');
     if (['title','lang','sourceHash'].some(key => scene[key] !== undefined && typeof scene[key] !== 'string') ||
         (scene.snapshotHashes !== undefined && !strings(scene.snapshotHashes))) throw new Error('catalogEvidence(): a scene\'s metadata in the evidence artifact does not match its format; write it again with rayner check');
+    if (scene.liveReviews !== undefined) {
+      if (!Array.isArray(scene.liveReviews)) throw new Error('catalogEvidence(): liveReviews must be a list; rebuild catalog');
+      for (const review of scene.liveReviews) {
+        if (!object(review) || !stringMap(review.settings) || !Array.isArray(review.states) || review.states.some(s =>
+          !object(s) || typeof s.step !== 'string' || !s.step || !strings(s.sent) || !s.sent.length || s.sent.some(e => !e)))
+          throw new Error('catalogEvidence(): invalid live-state inventory; rebuild catalog');
+      }
+    }
     if (scene.narrowOpenings !== undefined) {
       if (!Array.isArray(scene.narrowOpenings)) throw new Error('catalogEvidence(): a scene\'s narrowOpenings in the evidence artifact is not a list; write it again with rayner check');
       for (const opening of scene.narrowOpenings) {
