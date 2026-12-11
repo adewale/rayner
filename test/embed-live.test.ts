@@ -9,7 +9,7 @@ import { StringSink } from '../src/svg.ts';
 import { loadFonts } from '../explain/testing.ts';
 import type { Sink } from '../src/index.ts';
 import { stage, Machine, refuse, view } from '../explain/index.ts';
-import { acceptedLog, decodeLog, encodeLog, explore, exploreAndClose, outcomes } from '../app/embed-live.ts';
+import { acceptedLog, acceptedLogEnd, decodeLog, encodeLog, explore, exploreAndClose, outcomes } from '../app/embed-live.ts';
 import type { Exploration } from '../app/embed-live.ts';
 import { liveSteps, logStart, runLive } from '../explain/live.ts';
 import type { LiveSession } from '../explain/live.ts';
@@ -149,6 +149,26 @@ test('a link’s log keeps its longest prefix the machine takes, and says where 
   assert.deepEqual(acceptedLog(m, { level: 0 }, ['OFF']).stopped, { event: 'OFF', kind: 'beyond', reason: 'The lamp is already off' });
   assert.deepEqual(acceptedLog(m, { level: 0 }, ['DOWN']).stopped, { event: 'DOWN', kind: 'refused', reason: null });
   assert.deepEqual(acceptedLog(m, { level: 0 }, ['UP', 'JUMP', 'UP']), { kept: ['UP'], states: [{ level: 0 }, { level: 1 }], stopped: { event: 'JUMP', kind: 'unknown', reason: null } });
+});
+
+test('endpoint replay keeps the accepted state and exact refusal without retaining intermediate states', async () => {
+  const ran = await new (lampScene())(new NullSink()).run();
+  const machine = ran.machine as unknown as Machine<object, string>;
+  const vectors = [
+    { log: [], kept: [], state: { level: 0 } },
+    { log: ['UP', 'UP', 'DOWN'], kept: ['UP', 'UP', 'DOWN'], state: { level: 1 } },
+    { log: ['UP', 'UP', 'UP', 'DOWN'], kept: ['UP', 'UP'], state: { level: 2 }, stopped: { event: 'UP', kind: 'refused', reason: 'It is as bright as it goes' } },
+    { log: ['OFF', 'UP'], kept: [], state: { level: 0 }, stopped: { event: 'OFF', kind: 'beyond', reason: 'The lamp is already off' } },
+    { log: ['DOWN', 'UP'], kept: [], state: { level: 0 }, stopped: { event: 'DOWN', kind: 'refused', reason: null } },
+    { log: ['UP', 'JUMP', 'UP'], kept: ['UP'], state: { level: 1 }, stopped: { event: 'JUMP', kind: 'unknown', reason: null } },
+  ];
+  for (const { log, ...expected } of vectors) assert.deepEqual(acceptedLogEnd(machine, { level: 0 }, log), expected);
+  // These are all legal, but hold thousands of separate growing arrays if their states are retained.
+  const growing = new Machine<{ values: number[] }, string>(Object.assign(new Scene(new NullSink()), { state: { values: [] as number[] } }), { start: { values: [] as number[] }, events: ['add'], views: [], next: s => ({ values: [...s.values, s.values.length] }) });
+  const end = acceptedLogEnd(growing as unknown as Machine<object, string>, { values: [] }, Array(512).fill('add'));
+  assert.equal(end.kept.length, 512);
+  assert.deepEqual(end.state, { values: Array.from({ length: 512 }, (_, i) => i) });
+  assert.deepEqual(Object.keys(end).sort(), ['kept', 'state']);
 });
 
 test('a log round-trips through a URL: commas between events, spaces as +, colons kept', () => {

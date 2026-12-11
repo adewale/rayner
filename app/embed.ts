@@ -24,7 +24,7 @@ import type { WatchReading } from '../explain/internal.ts';
 import { watchText, watchHeading, chromeFor, descriptionsLang } from './embed-strings.ts';
 import { HOME, SHARE_META, SHARE_STEPS_META, shareable } from './embed-share.ts';
 import { storyIndices, adjacentStep } from './embed-steps.ts';
-import { SENT, acceptedLog, decodeLog, encodeLog, exploreAndClose, outcomes } from './embed-live.ts';
+import { SENT, acceptedLogEnd, eventLabel, decodeLog, encodeLog, exploreAndClose, outcomes } from './embed-live.ts';
 import type { Exploration, ExploreAction } from './embed-live.ts';
 
 /**
@@ -150,7 +150,12 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   // The reader's exploration of the step on show: the events sent there (the log the URL's `sent`
   // holds), that step's machine, and the run held at their picture. Only `explored` changes it.
   let live: Exploration<LiveNow> = { kind: 'none' };
-  const explored = (action: ExploreAction<LiveNow>) => { live = exploreAndClose(live, action); };
+  // One validated endpoint, never the sequence of model states behind a growing log.
+  let liveStateCache: { now: LiveNow; log: readonly string[]; state: object } | null = null;
+  const explored = (action: ExploreAction<LiveNow>) => {
+    live = exploreAndClose(live, action);
+    if (action.kind !== 'held') liveStateCache = null;
+  };
   const sentLog = (): readonly string[] => (live.kind === 'live' ? live.log : []);
   const currentStep = () => trace.steps[selected]!;
   const stepCount = () => trace.steps.length;
@@ -1101,10 +1106,13 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
       // step's own picture is drawn while the machine's starting point is worked out.
       if (log.length) {
         now = yield* wait(liveAt(at, step));
-        const accepted = now ? acceptedLog(now.live.machine, now.base.state, log) : undefined;
+        const accepted = now ? acceptedLogEnd(now.live.machine, now.base.state, log) : undefined;
         kept = accepted?.kept ?? [];
         // Live now, so the run that draws the kept events is held at their picture.
-        if (now) explored({ kind: 'link', now, log: kept });
+        if (now) {
+          explored({ kind: 'link', now, log: kept });
+          liveStateCache = { now, log: sentLog(), state: accepted!.state };
+        }
         const problem = !now ? t.notLive : accepted!.stopped ? t.sentFallback(accepted!.stopped.event, reasonText(accepted!.stopped)) : '';
         if (problem) notice.textContent = [notice.textContent, problem].filter(Boolean).join(' ');
         if (kept.length !== log.length) link(false);
@@ -1195,7 +1203,12 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   const reasonText = (o: { kind: string; reason: string | null }) =>
     o.kind === 'beyond' ? t.storyStops(o.reason!) : o.reason ?? t.notPossible;
   /** The state the reader's events have reached at `now`'s step. */
-  const liveState = (now: LiveNow) => acceptedLog(now.live.machine, now.base.state, sentLog()).states.at(-1)!;
+  const liveState = (now: LiveNow) => {
+    const log = sentLog();
+    if (!liveStateCache || liveStateCache.now !== now || liveStateCache.log !== log)
+      liveStateCache = { now, log, state: acceptedLogEnd(now.live.machine, now.base.state, log).state };
+    return liveStateCache.state;
+  };
   /**
    * The live row for the step on show: one button per event, in the machine's order, each as
    * `outcome` says from the state reached. An event that goes somewhere is a plain button; one the
@@ -1213,22 +1226,24 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     }
     liveLede.textContent = now.base.from === 'start' ? t.liveFromStart : t.liveFromRest;
     const kept = new Map([...liveEvents.querySelectorAll<HTMLButtonElement>('button')].map((b) => [b.dataset.event!, b] as const));
-    liveEvents.replaceChildren(...outcomes(now.live.machine, liveState(now)).map((o, i) => {
+    const focused = document.activeElement;
+    const buttons = outcomes(now.live.machine, liveState(now)).map((o, i) => {
       let b = kept.get(o.event);
       if (!b) {
         b = el('button', undefined, 'button event');
         b.type = 'button';
         b.dataset.event = o.event;
         const why = el('span', undefined, 'reason');
-        why.id = `live-reason-${i}`;
         b.append(el('span', o.label, 'word'), why);
-        b.setAttribute('aria-label', o.label);
         const event = o.event;
         b.addEventListener('click', () => void sendEvent(event));
       }
       b.dataset.outcome = o.kind;
       const why = b.querySelector<HTMLElement>('.reason')!, reason = o.kind === 'next' ? '' : reasonText(o);
+      why.id = `live-reason-${i}`;
       why.textContent = reason;
+      b.querySelector<HTMLElement>('.word')!.textContent = o.label;
+      b.setAttribute('aria-label', o.label);
       if (reason) {
         b.setAttribute('aria-disabled', 'true');
         b.setAttribute('aria-describedby', why.id);
@@ -1237,7 +1252,15 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
         b.removeAttribute('aria-describedby');
       }
       return b;
-    }));
+    });
+    // Keep unchanged children attached: even reinserting the same button drops native focus.
+    // Reconcile order only when needed, and restore focus if an actual move detached its button.
+    for (const [i, button] of buttons.entries()) {
+      if (liveEvents.children[i] !== button) liveEvents.insertBefore(button, liveEvents.children[i] ?? null);
+      kept.delete(button.dataset.event!);
+    }
+    for (const button of kept.values()) button.remove();
+    if (focused instanceof HTMLButtonElement && liveEvents.contains(focused) && document.activeElement !== focused) focused.focus();
     keepInRail();
     // With nothing sent there is nothing to undo or reset; focus on them moves to the first event.
     const none = !sentLog().length;
@@ -1248,13 +1271,15 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   async function sendEvent(event: string) {
     if (scenarioLoad.kind !== 'ready' || live.kind !== 'live') return;
     const now = live.now,
-      o = outcomes(now.live.machine, liveState(now)).find((x) => x.event === event)!;
-    if (o.kind !== 'next') {
-      liveSaid.textContent = t.refusedSaid(o.label, reasonText(o));
+      machine = now.live.machine,
+      o = machine.outcome(liveState(now), event), label = eventLabel(machine, event);
+    if (!('next' in o)) {
+      const reason = 'beyond' in o ? { kind: 'beyond', reason: o.beyond } : { kind: 'refused', reason: o.refused };
+      liveSaid.textContent = t.refusedSaid(label, reasonText(reason));
       return;
     }
-    changeLog({ kind: 'send', event });
-    return drawLog(now, !reduced(), o.label);
+    changeLog({ kind: 'send', event }, o.next);
+    return drawLog(now, !reduced(), label);
   }
   // Undo and Reset during an animated finish: the change drops the run still playing (explore),
   // drawLog() aborts the finish's scope, so its sink draws nothing more and its picture is not kept,
@@ -1272,8 +1297,11 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     void drawLog(now, false);
   };
   /** The reader changed the log: a history entry for it, and the live row as it now stands. */
-  function changeLog(action: ExploreAction<LiveNow>) {
+  function changeLog(action: ExploreAction<LiveNow>, state?: object) {
     explored(action);
+    // sendEvent already validated this event against the current endpoint. Undo, Reset and links
+    // invalidate the endpoint and replay their accepted prefix instead. Animation reuse is separate.
+    if (state && live.kind === 'live') liveStateCache = { now: live.now, log: live.log, state };
     link(true);
     drawLive();
   }

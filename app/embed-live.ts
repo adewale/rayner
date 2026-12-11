@@ -42,18 +42,30 @@ export function outcomes(machine: AnyMachine, state: object): EventOutcome[] {
 export function acceptedLog(machine: AnyMachine, start: object, log: readonly string[]): {
   kept: string[];
   states: object[];
-  stopped?: { event: string; kind: 'unknown' | 'refused' | 'beyond'; reason: string | null };
+  stopped?: LogStop;
 } {
-  const kept: string[] = [], states: object[] = [start];
+  const states = [start], { kept, stopped } = walkLog(machine, start, log, state => states.push(state));
+  return { kept, states, ...(stopped ? { stopped } : {}) };
+}
+
+type LogStop = { event: string; kind: 'unknown' | 'refused' | 'beyond'; reason: string | null };
+/** As acceptedLog, retaining only the final state when the reader needs no intermediate states. */
+export function acceptedLogEnd(machine: AnyMachine, start: object, log: readonly string[]): { kept: string[]; state: object; stopped?: LogStop } {
+  return walkLog(machine, start, log);
+}
+function walkLog(machine: AnyMachine, start: object, log: readonly string[], visit?: (state: object) => void): { kept: string[]; state: object; stopped?: LogStop } {
+  const kept: string[] = [];
+  let state = start;
   for (const event of log) {
-    if (!machine.spec.events.includes(event)) return { kept, states, stopped: { event, kind: 'unknown', reason: null } };
-    const o = machine.outcome(states.at(-1)!, event);
-    if ('beyond' in o) return { kept, states, stopped: { event, kind: 'beyond', reason: o.beyond } };
-    if ('refused' in o) return { kept, states, stopped: { event, kind: 'refused', reason: o.refused } };
+    if (!machine.spec.events.includes(event)) return { kept, state, stopped: { event, kind: 'unknown', reason: null } };
+    const o = machine.outcome(state, event);
+    if ('beyond' in o) return { kept, state, stopped: { event, kind: 'beyond', reason: o.beyond } };
+    if ('refused' in o) return { kept, state, stopped: { event, kind: 'refused', reason: o.refused } };
     kept.push(event);
-    states.push(o.next);
+    state = o.next;
+    visit?.(state);
   }
-  return { kept, states };
+  return { kept, state };
 }
 
 /** A log as the URL writes it: events joined by commas, each escaped, with spaces as `+` and colons kept. */
