@@ -1945,6 +1945,27 @@ interface MoveRow { sub: Mobject; start: Mobject; end: Mobject }
 interface FadeRow { sub: Mobject; pts: Float32Array[]; opacity: number; tx: number; ty: number; ride?: Vec; whole?: Text; step: number }
 /** A container's own points (a Text's advance box), blended between two fixed snapshots. */
 interface FrameRow { node: Mobject; from: Float32Array[]; to: Float32Array[]; start?: Mobject; end?: Mobject }
+/** A mapped Text frame can hold both runs until ViewSync adopts its target. Its .text still
+ * describes the old picture; remember which glyphs actually paint each word in the meantime. */
+const matchingWords = new WeakMap<Mobject, { before: string; after: string; outgoing: Mobject[]; incoming: Mobject[] }>();
+/** @internal Words of the strongest painted run in a matched Text frame, including reverse seeks. */
+export function matchingTextOf(frame: Mobject): string | undefined {
+  const words = matchingWords.get(frame);
+  if (!words) return;
+  const inside = (glyph: Mobject): boolean => {
+    for (let parent = glyph.parent; parent; parent = parent.parent) if (parent === frame) return true;
+    return false;
+  };
+  if (![...words.outgoing, ...words.incoming].some(inside)) return;
+  const alpha = (glyphs: readonly Mobject[]) => glyphs.reduce((a, glyph) => {
+    if (!inside(glyph)) return a;
+    const s = glyph.style;
+    return Math.max(a, (s.opacity ?? 1) * Math.max(s.fill !== 'none' ? s.fillOpacity ?? 1 : 0,
+      s.stroke !== 'none' ? s.strokeOpacity ?? 1 : 0) * (s.drawFraction ?? 1));
+  }, 0);
+  return alpha(words.incoming) > alpha(words.outgoing) ? words.after : words.before;
+}
+
 /** Where a source frame's contents go: p -> k * p + (bx, by). */
 interface Carry { k: number; bx: number; by: number }
 
@@ -2129,6 +2150,18 @@ function pairParts(self: Transform, key: MatchKey, m: Matching): void {
   for (const [targetFrame, sourceFrame] of toSource)
     placeTargetSlots(sourceFrame, targetFrame, targetMembers, admissions);
   const fadesIn = self.added.map((t) => fadeRows.get(t)!);
+  // A root Text's frame is always mapped to the source root, unlike a Text below a Group.
+  // Whole-word replacement must therefore carry word ownership separately from that frame's
+  // old public metadata. No glyphs, paint or transform identity change for this attribution.
+  if (typeof m.kind === 'object' && m.kind.text === 'whole') for (const [ft, fs] of toSource) {
+    if (!(fs instanceof Text) || !(ft instanceof Text)) continue;
+    const before = matchingTextOf(fs) ?? fs.text;
+    if (before === ft.text && fs.text === before) { matchingWords.delete(fs); continue; }
+    matchingWords.set(fs, { before, after: ft.text,
+      outgoing: sParts.filter(part => frameOfS(part) === fs),
+      incoming: tParts.filter(part => frameOfT(part) === ft).map(part => targetMembers.get(part)!).filter(Boolean) });
+  }
+
   let steps = moves.length;
   const textSteps = new Map<Text, number>();
   for (const row of [...fadesOut, ...fadesIn]) {

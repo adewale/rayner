@@ -51,6 +51,7 @@ import { playsBegun } from './scene.ts';
 import { FRAME } from './units.ts';
 import { intersect } from './box.ts';
 import { paintReach } from './svg.ts';
+import { matchingTextOf } from './animation.ts';
 
 export type KeyedMotionKind = 'jump' | 'flicker' | 'early words' | 'covers' | 'occluded words' | 'small words' | 'duplicate words' | 'long transition';
 /** One defect: in which transition, which part, when (seconds from the transition's first frame), and how much. */
@@ -301,17 +302,17 @@ function sampleFrame(scene: Pick<Scene, 'mobjects' | 'frame' | 'time'>, labelSiz
   };
   const seen = new Set<Mobject>();
   /** Walks `m`, adding its drawn leaves; returns the alpha of its most opaque one. */
-  const walk = (m: Mobject, path: string, inherited: Box): number => {
+  const walk = (m: Mobject, path: readonly string[], inherited: Box): number => {
     if (seen.has(m)) return 0;
     seen.add(m);
     const from = leaves.length;
     const clip = m.clipBox ? clipped(inherited, screen(m.clipBox)) : inherited;
     const owners = m[matchingAncestors] ?? [];
-    const address = [...(path ? [path] : []), ...owners, ...(m.key === undefined ? [] : [m.key])];
-    const here = address.join('/');
+    const address = [...path, ...owners, ...(m.key === undefined ? [] : [m.key])];
+    const here = address.length ? addressOf(address) : '';
     // A merged run (Text) is one visual thing whose glyphs are rebuilt when its words change, so it is one leaf, as MotionSink takes it.
     const unit = !!m[mergeLeaves] && m.children.length > 0;
-    const text = textOf(m);
+    const text = matchingTextOf(m) ?? textOf(m);
     let alpha = 0;
     if (unit || (m instanceof VMobject && m.hasPoints())) {
       const a = unit ? Math.max(...m.children.map(alphaOf)) : alphaOf(m);
@@ -359,7 +360,7 @@ function sampleFrame(scene: Pick<Scene, 'mobjects' | 'frame' | 'time'>, labelSiz
         alpha = a;
       }
     }
-    if (!unit) for (const c of m.children) alpha = Math.max(alpha, walk(c, here, clip));
+    if (!unit) for (const c of m.children) alpha = Math.max(alpha, walk(c, address, clip));
     const to = leaves.length;
     if (m.key !== undefined && to > from) {
       const had = parts.get(here);
@@ -374,7 +375,7 @@ function sampleFrame(scene: Pick<Scene, 'mobjects' | 'frame' | 'time'>, labelSiz
     }
     return alpha;
   };
-  for (const top of scene.mobjects) walk(top, '', screen([fx0, fy0, fx1, fy1]));
+  for (const top of scene.mobjects) walk(top, [], screen([fx0, fy0, fx1, fy1]));
   const labels = leaves.filter(l => l.glyphs?.length);
   for (const [leaf, source] of fills) if (labels.some(l => intersect(l.box, leaf.box)))
     Object.assign(leaf, fillGeometry(source, k, cx, cy));
@@ -486,8 +487,21 @@ function visibleGlyphs(frame: Frame, index: number, omitted?: ReadonlySet<number
 }
 const registeredGlyphs = (a: readonly Box[], b: readonly Box[]) => a.length > 0 && a.length === b.length && a.every((box, i) => samePlace(box, b[i]!, 0.025));
 
-/** A key's short form for messages: the part's own key, with the address when keys repeat inside it. */
-const named = (path: string) => path.split('/').at(-1)!;
+/** Canonical tuple identity, never a display name: author keys may contain every delimiter. */
+const addressOf = (keys: readonly string[]): string => `\0${JSON.stringify(keys)}`;
+// Raw single-key addresses also occur in independently recorded frame evidence. They stay one key.
+const keysOf = (address: string): readonly string[] => address.startsWith('\0[') ? JSON.parse(address.slice(1)) as string[] : [address];
+const beneath = (child: string, parent: string): boolean => {
+  const c = keysOf(child), p = keysOf(parent);
+  return c.length > p.length && p.every((key, i) => c[i] === key);
+};
+/** Keep ordinary diagnostic paths familiar; quote the tuple when a component could look structural. */
+const displayAddress = (address: string): string => {
+  const keys = keysOf(address);
+  return keys.some(key => /[/\\[\]"\u0000-\u001f\u007f]/.test(key)) ? JSON.stringify(keys) : keys.join('/');
+};
+/** The part's own key, without parsing an author's delimiters as ancestry. */
+const named = (path: string) => keysOf(path).at(-1)!;
 
 /**
  * The defects in one transition's frames (see the module's comment for each rule and
@@ -567,7 +581,7 @@ export function analyzeKeyedMotion(frames: readonly Frame[], segment: string, dt
       i = end;
     }
   // A token is named by its outermost travelling part, not by the words riding on it.
-  const travel = trips.filter((tr) => !trips.some((o) => tr.p.startsWith(`${o.p}/`) && o.from <= tr.to && tr.from <= o.to));
+  const travel = trips.filter((tr) => !trips.some((o) => beneath(tr.p, o.p) && o.from <= tr.to && tr.from <= o.to));
   // A travelling word must not be drawn over its stationary copy for several frames. Exact
   // coincident ink is a seamless handoff, not a second readable word.
   for (const tr of travel) {
@@ -702,7 +716,7 @@ export function analyzeKeyedMotion(frames: readonly Frame[], segment: string, dt
   // still on its way. Words that come back as they were when the transition began are not new.
   if (travel.length) {
     const first = frames[0]!.parts;
-    const riding = (p: string, q: string) => p === q || p.startsWith(`${q}/`) || q.startsWith(`${p}/`);
+    const riding = (p: string, q: string) => p === q || beneath(p, q) || beneath(q, p);
     for (const p of paths) {
       if (travel.some((tr) => riding(p, tr.p))) continue;
       const start = first.get(p);
@@ -837,7 +851,7 @@ export function analyzeKeyedMotion(frames: readonly Frame[], segment: string, dt
         // Deduplicate only this victim and this interval. One traveller's longest
         // covers finding must not silence another label it hides later.
         if (maskPath && reportedCovers.some(c => c.victim === path && c.text === label.text && j >= c.first && j <= c.last &&
-          (maskPath === c.mask || maskPath.startsWith(`${c.mask}/`)))) continue;
+          (maskPath === c.mask || beneath(maskPath, c.mask)))) continue;
         const covered: Box[] = [];
         for (const glyph of label.glyphs) {
           const inset = (1 - Math.sqrt(L.glyphCover)) / 2;
@@ -912,7 +926,9 @@ export function analyzeKeyedMotion(frames: readonly Frame[], segment: string, dt
   // A part inside one that moves, blinks or arrives with it shares that defect.
   // Occlusion is already attributed to an individual text leaf: two nested
   // owners may hold different words hidden by entirely independent masks.
-  return out.filter((f) => f.kind === 'occluded words' || !out.some((g) => g !== f && g.kind === f.kind && f.path.startsWith(`${g.path}/`) && Math.abs(g.t - f.t) <= 2 * dt + 1e-9));
+  return out.filter((f) => f.kind === 'occluded words' || !out.some((g) => g !== f && g.kind === f.kind && beneath(f.path, g.path) && Math.abs(g.t - f.t) <= 2 * dt + 1e-9)).map(f => ({ ...f, path: displayAddress(f.path),
+    ...(f.victim === undefined ? {} : { victim: displayAddress(f.victim) }),
+    ...(f.masks === undefined ? {} : { masks: f.masks.map(displayAddress) }) }));
 }
 
 /** A finding as one line: its kind, the part, the time, what was measured, and the fix. */
