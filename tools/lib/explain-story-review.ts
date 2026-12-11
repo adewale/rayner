@@ -18,6 +18,7 @@ import { NARROW_PX } from '../../app/embed-closeup.ts';
 import { STEP_TYPE } from '../../app/embed-protocol.ts';
 import type { Project } from './explain-project.ts';
 import { join } from 'node:path';
+import { byCodeUnit } from './hash.ts';
 import { rasterize } from './explain-raster.ts';
 import { readableOpeningLabel, type NarrowOpeningReview, type NarrowOpeningObligation } from './explain-review-plan.ts';
 import { DESKTOP_VIEWPORT, PHONE_VIEWPORT, REVIEW_VIEWPORTS, REVIEW_WIDTHS } from './review-sizes.ts';
@@ -437,7 +438,7 @@ export async function storyFrame(
     for (const channel of ['fill-opacity', 'stroke-opacity'])
       if (Number(attrs[channel] ?? 1) > 0) delete attrs[channel];
     if (route && attrs.fill === 'none') delete attrs['stroke-width'];
-    return [r.tag, Object.entries(attrs).sort(([a], [b]) => a.localeCompare(b)), r.transform ?? null, r.tx ?? 0, r.ty ?? 0, r.clipBox ?? null];
+    return [r.tag, Object.entries(attrs).sort(([a], [b]) => byCodeUnit(a, b)), r.transform ?? null, r.tx ?? 0, r.ty ?? 0, r.clipBox ?? null];
   };
   const labelIdentity = new Map<number, number>(), logicalLabels = new Map<string, number>();
   for (const label of labels) {
