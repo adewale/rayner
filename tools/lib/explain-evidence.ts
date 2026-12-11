@@ -217,12 +217,13 @@ export async function checkedAgainstFiles(sceneFile: string, checkedAgainst: unk
     return isAbsolute(part) || part === '..' || part.startsWith('..' + sep);
   };
   for (const path of files) {
-    const target = resolve(folder, path);
-    if (isAbsolute(path) || outside(folder, target))
+    if (isAbsolute(path) || outside(folder, resolve(folder, path)))
       problems.push(`\`${path}\` is outside the explainer's folder; name a file in it, relative to script.md`);
     else {
       try {
-        const canonical = await realpath(target);
+        // Preserve the authored lookup: resolving `..` before following a symlink changes its
+        // target, and normalising a missing component or trailing slash can admit no file at all.
+        const canonical = await realpath(folder + sep + path);
         if (outside(canonicalFolder, canonical))
           problems.push(`\`${path}\` resolves outside the explainer's folder; name a file in it, relative to script.md`);
         else {

@@ -126,6 +126,9 @@ test('evidence resolves inside the canonical folder, including internal symlinks
     await symlink('../outside.json', join(dir, 'outside.json'));
     await symlink('evidence', join(dir, 'folder-link'));
     await symlink('missing.parquet', join(dir, 'broken.parquet'));
+    await mkdir(join(root, 'peer', 'inner'), { recursive: true });
+    await writeFile(join(root, 'peer', 'ordinary.parquet'), 'outside rows');
+    await symlink('../peer/inner', join(dir, 'nested'));
     const report = (await checkedAgainstFiles(join(dir, 'scene.ts'), '`ordinary.parquet`, `inside.parquet`, `./folder-link`, `outside.json`, `gone.parquet`, `broken.parquet`, `../outside.json`'))!;
     assert.equal(report.files.length, 7);
     assert.equal(report.problems.length, 4);
@@ -135,6 +138,12 @@ test('evidence resolves inside the canonical folder, including internal symlinks
     assert.match(report.problems[3]!, /^`\.\.\/outside.json` is outside/);
     await symlink(dir, join(root, 'scene-alias'));
     assert.deepEqual((await checkedAgainstFiles(join(root, 'scene-alias', 'scene.ts'), '`inside.parquet`, `./folder-link`'))?.problems, []);
+    assert.deepEqual((await checkedAgainstFiles(join(dir, 'scene.ts'), '`evidence/../ordinary.parquet`, `folder-link/../ordinary.parquet`, `evidence/`'))?.problems, []);
+    const literal = (await checkedAgainstFiles(join(dir, 'scene.ts'), '`nested/../ordinary.parquet`, `missing/../ordinary.parquet`, `ordinary.parquet/`'))!;
+    assert.equal(literal.problems.length, 3);
+    assert.match(literal.problems[0]!, /^`nested\/\.\.\/ordinary.parquet` resolves outside/);
+    assert.match(literal.problems[1]!, /^`missing\/\.\.\/ordinary.parquet` is not in/);
+    assert.match(literal.problems[2]!, /^`ordinary.parquet\/` is not in/);
     if (process.platform !== 'win32') {
       execFileSync('mkfifo', [join(dir, 'stream.parquet')]);
       assert.match((await checkedAgainstFiles(join(dir, 'scene.ts'), '`stream.parquet`'))!.problems[0]!, /not a regular file or folder/);

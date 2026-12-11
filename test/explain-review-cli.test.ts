@@ -120,7 +120,12 @@ test('check CLI accepts ordinary evidence and internal aliases but rejects sibli
     await writeFile(join(dir, 'external.parquet'), 'sibling rows');
     await symlink('ordinary.parquet', join(scene, 'inside.parquet'));
     await symlink('../external.parquet', join(scene, 'outside.parquet'));
-    for (const name of ['ordinary.parquet', 'inside.parquet']) {
+    await mkdir(join(dir, 'peer/inner'), { recursive: true });
+    await writeFile(join(dir, 'peer/ordinary.parquet'), 'sibling rows');
+    await symlink('../peer/inner', join(scene, 'nested'));
+    await mkdir(join(scene, 'evidence'));
+    await symlink('evidence', join(scene, 'folder-link'));
+    for (const name of ['ordinary.parquet', 'inside.parquet', 'evidence/../ordinary.parquet', 'folder-link/../ordinary.parquet', 'evidence/']) {
       await cite(name);
       const checked = cli(dir, 'check', scene, '--out', join(dir, 'checks'), '--json');
       assert.equal(checked.status, 0, checked.stderr);
@@ -128,7 +133,7 @@ test('check CLI accepts ordinary evidence and internal aliases but rejects sibli
       assert.ok(report.checkedAgainst.includes(name));
       assert.equal(report.model.passed, 2);
     }
-    for (const [name, diagnostic] of [['outside.parquet', /resolves outside/], ['gone.parquet', /is not in/], ['missing.unlisted-suffix', /is not in/]] as const) {
+    for (const [name, diagnostic] of [['outside.parquet', /resolves outside/], ['gone.parquet', /is not in/], ['missing.unlisted-suffix', /is not in/], ['nested/../ordinary.parquet', /resolves outside/], ['missing/../ordinary.parquet', /is not in/], ['ordinary.parquet/', /is not in/]] as const) {
       await cite(name);
       const checked = cli(dir, 'check', scene, '--out', join(dir, 'checks'));
       assert.equal(checked.status, 1, checked.stderr);
