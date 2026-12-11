@@ -450,10 +450,10 @@ export function covered(target: Rect, views: readonly Rect[]): boolean {
 }
 
 /** Inspect actual DOM paths, rather than projecting an expected box over potentially absent artwork. */
-export async function inspectStoryFrame(page: Page | Frame, frame: StoryFrame) {
+export async function inspectStoryFrame(page: Page | Frame, frame: StoryFrame, composite = true) {
   const width = await page.locator('.stage').evaluate((stage) => stage.clientWidth);
   const slots = elementSlots(frame, width);
-  return page.locator('.stage svg:not(.leaving)').evaluate((node, { expected, slots, authorBox, units }) => {
+  const view = await page.locator('.stage svg:not(.leaving)').evaluate((node, { expected, slots, authorBox, units }) => {
     const svg = node as SVGSVGElement,
       stage = svg.parentElement!.getBoundingClientRect();
     const painted = [...svg.children].filter((e) => e.tagName.toLowerCase() !== 'defs') as SVGGraphicsElement[];
@@ -622,9 +622,25 @@ export async function inspectStoryFrame(page: Page | Frame, frame: StoryFrame) {
         })(),
       };
     });
-    return { viewport, visibleViewport, ink, stage: rect(stage), viewBox: svg.getAttribute('viewBox'),
+    return { viewport, visibleViewport, visibleScreen: screen, ink, stage: rect(stage), viewBox: svg.getAttribute('viewBox'),
       omittedLabels: [...new Set(painted.flatMap(e => e.hasAttribute('data-reader-clipped') ? [e.getAttribute('data-reader-clipped')!] : []))] };
   }, { expected: frame, slots, authorBox: userBox(frame.camera as Box), units: UNITS });
+  // Geometry establishes the obligation. The composited image establishes
+  // whether the paths actually contribute at this particular tour stop.
+  // Labels share one core mask; routes need contribution, allowing genuine
+  // endpoint nodes and label plates to cover parts of their stroke.
+  const indices = new Set(frame.targets.flatMap(target => target.indices));
+  const labels = frame.labels.filter(label => label.indices.some(index => indices.has(index)));
+  const labelled = new Set(labels.flatMap(label => label.indices));
+  const subjects = [
+    ...[...indices].filter(index => !labelled.has(index)).map(index => ({ name: `record ${index}`, indices: [index] })),
+    ...labels.map(label => ({ name: `label ${label.text}`, indices: label.indices.filter(index => indices.has(index)), label: true })),
+  ];
+  const paint = composite ? await inspectStoryPaint(page, frame, subjects, view.visibleScreen) : [];
+  return { ...view, ink: view.ink.map(ink => ({ ...ink,
+    painted: !composite || paint.some(subject => subject.indices.includes(ink.index)) &&
+      paint.filter(subject => subject.indices.includes(ink.index)).every(subject => subject.painted),
+  })) };
 }
 
 /** Build-time obligations come from authored main/detail metadata and the
@@ -682,9 +698,11 @@ export function verifyStoryTargets(
       if (!box) continue; // context outside an authored viewport is not newly shown ink
       const eligible = (target.opening ? [opening] : views).filter((v) => {
         const ink = v.ink.find((p) => p.index === index);
-        return ink?.visible && (bounded || ink.complete);
+        // A wholly offscreen record adds no coverage. Keep its geometric
+        // view so an absent detail stop retains the normal tour diagnostic.
+        return ink?.visible && (ink.painted || !intersect(ink.shown, v.viewport)) && (bounded || ink.complete);
       });
-      assert.ok(eligible.length, `${step} at ${width}px: ${target.name} has hidden or clipped ink; missing from ${target.opening ? 'the opening' : 'the close-up tour'}`);
+      assert.ok(eligible.length, `${step} at ${width}px: ${target.name} has hidden or clipped ink, or missing or obscured paint; missing from ${target.opening ? 'the opening' : 'the close-up tour'}`);
       const ink = eligible[0]!.ink.find((p) => p.index === index)!;
       assert.ok(ink.box[2] > ink.box[0] && ink.box[3] > ink.box[1], `${step}: ${target.name} has empty ink`);
       const coverage = eligible.map((v) => {
@@ -710,17 +728,17 @@ export function verifyStoryTargets(
 }
 
 /** Named subjects must contribute pixels and their labels must retain their
- * glyph cores in the actual opening. Small native-browser rasters preserve
+ * glyph cores in the actual reader view. Small native-browser rasters preserve
  * clips, paint order and effective styles without per-glyph screenshots. */
-async function verifyNarrowPaint(page: Page | Frame, frame: StoryFrame, named: { name: string; indices: number[]; label?: boolean }[], step: string) {
+async function inspectStoryPaint(page: Page | Frame, frame: StoryFrame, named: { name: string; indices: number[]; label?: boolean }[], visibleScreen: Rect) {
   // Record indices to painted-element indices: a narrow stage leaves its heading's records out.
   const width = await page.locator('.stage').evaluate((stage) => stage.clientWidth),
     slots = elementSlots(frame, width);
   const subjects = named.map((subject) => ({ ...subject, indices: subject.indices.map((index) => {
-    assert.ok(slots[index]! >= 0, `${step}: ${subject.name} names a record this stage does not draw`);
+    assert.ok(slots[index]! >= 0, `${subject.name} names a record this stage does not draw`);
     return slots[index]!;
   }) }));
-  const missing = await page.locator('.stage svg:not(.leaving)').evaluate(async (node, subjects) => {
+  const evidence = await page.locator('.stage svg:not(.leaving)').evaluate(async (node, {subjects, visibleScreen}) => {
     const svg = node as SVGSVGElement, clone = svg.cloneNode(true) as SVGSVGElement;
     const painted = [...svg.children].filter(element => element.tagName.toLowerCase() !== 'defs');
     // The authored Style model has no mask/filter contract. Letting such an
@@ -737,7 +755,7 @@ async function verifyNarrowPaint(page: Page | Frame, frame: StoryFrame, named: {
         if (['fill', 'stroke'].some(property => {
           const value = paint.getPropertyValue(property);
           return value !== 'none' && !CSS.supports('color', value);
-        })) throw new Error(`${subject.name}: unsupported paint server on a required opening subject`);
+        })) throw new Error(`${subject.name}: unsupported paint server on a required story subject`);
         // CSS can replace a path's d without changing its declared attribute.
         // Normalize the declaration with the browser's CSS parser before
         // comparing, so harmless SVG spacing/command serialization is allowed.
@@ -752,7 +770,7 @@ async function verifyNarrowPaint(page: Page | Frame, frame: StoryFrame, named: {
             const style = getComputedStyle(element);
             effects.set(element, style.maskImage !== 'none' || style.filter !== 'none' || style.backdropFilter !== 'none');
           }
-          if (effects.get(element)) throw new Error(`${subject.name}: unsupported mask/filter on a required opening subject`);
+          if (effects.get(element)) throw new Error(`${subject.name}: unsupported mask/filter on a required story subject`);
         }
       }
     const original = [svg, ...svg.querySelectorAll('*')], copies = [clone, ...clone.querySelectorAll('*')];
@@ -761,7 +779,7 @@ async function verifyNarrowPaint(page: Page | Frame, frame: StoryFrame, named: {
     const properties = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-opacity', 'stroke-width',
       'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'stroke-dasharray', 'stroke-dashoffset',
       'opacity', 'visibility', 'display', 'clip-path', 'clip-rule', 'filter', 'mask', 'paint-order',
-      'vector-effect', 'transform', 'transform-origin', 'transform-box', 'mix-blend-mode'];
+      'vector-effect', 'd', 'transform', 'transform-origin', 'transform-box', 'mix-blend-mode'];
     for (const [index, source] of original.entries()) {
       const target = copies[index] as SVGElement, computed = getComputedStyle(source);
       target.removeAttribute('style');
@@ -778,42 +796,71 @@ async function verifyNarrowPaint(page: Page | Frame, frame: StoryFrame, named: {
     }
     const bounds = svg.parentElement!.getBoundingClientRect(), width = Math.ceil(bounds.width), height = Math.ceil(bounds.height);
     clone.setAttribute('width', String(width)); clone.setAttribute('height', String(height));
-    const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
-    const context = canvas.getContext('2d')!;
-    const raster = async () => {
+    const snapshot = () => new XMLSerializer().serializeToString(clone);
+    type Region = {left: number; top: number; width: number; height: number};
+    const raster = async (source: string, region: Region = {left: 0, top: 0, width, height}) => {
       const image = new Image();
-      image.src = 'data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString(clone));
-      await image.decode(); context.clearRect(0, 0, width, height); context.drawImage(image, 0, 0);
-      return context.getImageData(0, 0, width, height).data;
+      // Crop the immutable image viewport before native SVG rasterization,
+      // rather than asking Chromium to materialize a full desktop bitmap for
+      // every small label. The nested original retains its viewport and the
+      // outer integer viewBox preserves the exact original pixel-grid phase.
+      const patch = region.left || region.top || region.width !== width || region.height !== height
+        ? `<svg xmlns="http://www.w3.org/2000/svg" width="${region.width}" height="${region.height}" viewBox="${region.left} ${region.top} ${region.width} ${region.height}">${source}</svg>` : source;
+      image.src = 'data:image/svg+xml,' + encodeURIComponent(patch);
+      await image.decode();
+      // Every asynchronous task owns its immutable SVG and canvas. Drawing at
+      // the original pixel-grid offset clips the readback without rescaling.
+      const canvas = document.createElement('canvas'); canvas.width = region.width; canvas.height = region.height;
+      const context = canvas.getContext('2d')!;
+      // Ancestor scrollports clip the real reader independently of the SVG.
+      // Raster evidence must use the same visible screen patch as geometry.
+      context.beginPath();
+      context.rect(visibleScreen[0] - bounds.left - region.left, visibleScreen[1] - bounds.top - region.top,
+        Math.max(0, visibleScreen[2] - visibleScreen[0]), Math.max(0, visibleScreen[3] - visibleScreen[1]));
+      context.clip();
+      context.drawImage(image, 0, 0);
+      return context.getImageData(0, 0, region.width, region.height).data;
     };
-    const baseline = await raster();
+    const baselineSVG = snapshot();
     const elements = [...clone.children].filter(e => e.tagName.toLowerCase() !== 'defs') as SVGElement[];
-    const checked = new Map<string, { delta: Uint8Array; removed: Uint8ClampedArray; contributes: boolean; coreCoverage?: number; unpaintedCore?: number }>();
-    const missing: string[] = [];
-    for (const subject of subjects) {
-      const indices = [...new Set(subject.indices)].sort((a, b) => a - b), key = indices.join(',');
-      let evidence = checked.get(key);
-      if (!evidence) {
-        const old = indices.map(index => elements[index]!.style.display);
-        indices.forEach(index => elements[index]!.style.display = 'none');
-        const removed = await raster(), delta = new Uint8Array(width * height);
-        for (let pixel = 0; pixel < delta.length; pixel++)
-          delta[pixel] = Math.max(
-            Math.abs(baseline[pixel * 4]! - removed[pixel * 4]!),
-            Math.abs(baseline[pixel * 4 + 1]! - removed[pixel * 4 + 1]!),
-            Math.abs(baseline[pixel * 4 + 2]! - removed[pixel * 4 + 2]!),
-            Math.abs(baseline[pixel * 4 + 3]! - removed[pixel * 4 + 3]!),
-          );
-        indices.forEach((index, i) => elements[index]!.style.display = old[i]!);
-        evidence = {delta, removed, contributes: delta.some(value => value > 0)};
-        checked.set(key, evidence);
-      }
-      if (subject.label && evidence.coreCoverage === undefined) {
-        // Paint the actual label last over the same backdrop as a full-strength
-        // reference. A thin opaque crossing can leave antialias traces, so a
-        // nonzero difference alone does not establish meaningful glyph ink.
+    // Full-stage difference arrays per glyph group are expensive on a desktop.
+    // Bound only the readback, with stroke/miter/AA margins, keeping the same
+    // SVG, viewport and native pixel grid on both sides of each comparison.
+    const patches = painted.map(element => {
+      const box = element.getBoundingClientRect(), style = getComputedStyle(element),
+        matrix = (element as SVGGraphicsElement).getScreenCTM()!;
+      const scale = Math.hypot(matrix.a, matrix.b, matrix.c, matrix.d);
+      const stroke = style.stroke !== 'none' ? parseFloat(style.strokeWidth) / 2 : 0;
+      const margin = 2 + stroke * scale * Math.max(1, Number(style.strokeMiterlimit), Math.SQRT2);
+      return {left: Math.max(0, Math.floor(box.left - bounds.left - margin)),
+        top: Math.max(0, Math.floor(box.top - bounds.top - margin)),
+        right: Math.min(width, Math.ceil(box.right - bounds.left + margin)),
+        bottom: Math.min(height, Math.ceil(box.bottom - bounds.top + margin))};
+    });
+    const keyed = subjects.map(subject => {
+      const indices = [...new Set(subject.indices)].sort((a, b) => a - b);
+      return {...subject, indices, key: indices.join(',')};
+    });
+    const unique = new Map<string, typeof keyed[number]>();
+    for (const subject of keyed) if (!unique.has(subject.key) || subject.label) unique.set(subject.key, subject);
+    const tasks: {key: string; region: Region; removed: string; last?: string; mask?: string}[] = [];
+    // Serialize every counterfactual before awaiting a raster. Native image
+    // decoding may run concurrently; no task sees another task's DOM edits.
+    for (const subject of unique.values()) {
+      const {indices, key} = subject, areas = indices.map(index => patches[index]!);
+      const left = Math.max(0, Math.min(width - 1, ...areas.map(area => area.left))),
+        top = Math.max(0, Math.min(height - 1, ...areas.map(area => area.top)));
+      const region = {left, top, width: Math.max(1, Math.max(...areas.map(area => area.right)) - left),
+        height: Math.max(1, Math.max(...areas.map(area => area.bottom)) - top)};
+      const oldDisplay = indices.map(index => elements[index]!.style.display);
+      indices.forEach(index => elements[index]!.style.display = 'none');
+      const task: typeof tasks[number] = {key, region, removed: snapshot()};
+      indices.forEach((index, i) => elements[index]!.style.display = oldDisplay[i]!);
+      if (subject.label) {
+        // A label painted last is its unobscured contribution over the same
+        // backdrop. Normalize dimming only for its geometric core mask.
         indices.forEach(index => clone.append(elements[index]!));
-        const last = await raster();
+        task.last = snapshot();
         elements.forEach(element => clone.append(element));
         const paintedColor = (value: string) => value !== 'none' && value !== 'transparent' &&
           !/\/\s*0(?:\.0+)?\s*\)$/.test(value) && !/^(?:rgba|hsla)\([^,]*,[^,]*,[^,]*,\s*0(?:\.0+)?\s*\)$/.test(value);
@@ -823,53 +870,75 @@ async function verifyNarrowPaint(page: Page | Frame, frame: StoryFrame, named: {
         elements.forEach((element, index) => {
           if (!selected.has(index)) element.style.display = 'none';
           else {
-            // Normalize explicit dimming only for the geometric core mask. The
-            // baseline/removal difference still uses the actual dimmed paint.
             element.style.opacity = '1';
-            // A disabled fill or stroke is not part of the authored glyph core.
             if (Number(element.style.fillOpacity) > 0) element.style.fillOpacity = '1';
             if (Number(element.style.strokeOpacity) > 0) element.style.strokeOpacity = '1';
-            // Keep stroke geometry and paint order active. Removing a halo
-            // changes WebKit's edge rasterization. Black ink over a white
-            // backing stroke separates glyph coverage without that switch.
+            // Keep stroke geometry and paint order active. A white backing
+            // stroke separates a halo from black glyph coverage.
             const filled = paintedColor(element.style.fill) && Number(element.style.fillOpacity) > 0;
             if (filled) element.style.fill = '#000000';
             if (paintedColor(element.style.stroke) && Number(element.style.strokeOpacity) > 0)
               element.style.stroke = filled && element.style.getPropertyValue('paint-order').startsWith('stroke') ? '#ffffff' : '#000000';
           }
         });
-        const mask = await raster();
+        task.mask = snapshot();
         elements.forEach((element, index) => Object.assign(element.style, old[index]!));
-        const coverage = new Uint8Array(evidence.delta.length);
+      }
+      tasks.push(task);
+    }
+    const baseline = await raster(baselineSVG);
+    const baselinePatch = (region: Region) => {
+      const pixels = new Uint8ClampedArray(region.width * region.height * 4);
+      for (let row = 0; row < region.height; row++) {
+        const start = ((region.top + row) * width + region.left) * 4;
+        pixels.set(baseline.subarray(start, start + region.width * 4), row * region.width * 4);
+      }
+      return pixels;
+    };
+    const checked = new Map<string, {contributes: boolean; coreCoverage?: number; unpaintedCore?: number}>();
+    const inspect = async (task: typeof tasks[number]) => {
+      const {region} = task, actual = baselinePatch(region), removed = await raster(task.removed, region);
+      const delta = new Uint8Array(region.width * region.height);
+      const difference = (a: Uint8ClampedArray, b: Uint8ClampedArray, pixel: number) => Math.max(
+        Math.abs(a[pixel * 4]! - b[pixel * 4]!), Math.abs(a[pixel * 4 + 1]! - b[pixel * 4 + 1]!),
+        Math.abs(a[pixel * 4 + 2]! - b[pixel * 4 + 2]!), Math.abs(a[pixel * 4 + 3]! - b[pixel * 4 + 3]!),
+      );
+      for (let pixel = 0; pixel < delta.length; pixel++) delta[pixel] = difference(actual, removed, pixel);
+      const evidence: {contributes: boolean; coreCoverage?: number; unpaintedCore?: number} = {contributes: delta.some(value => value > 0)};
+      if (task.mask) {
+        const [last, mask] = await Promise.all([raster(task.last!, region), raster(task.mask, region)]);
+        const coverage = new Uint8Array(delta.length);
         let peak = 0;
         for (let pixel = 0; pixel < coverage.length; pixel++) {
-          // Black coverage counts; a white halo and transparent pixels do not.
           coverage[pixel] = Math.round(mask[pixel * 4 + 3]! * (255 - mask[pixel * 4]!) / 255);
           peak = Math.max(peak, coverage[pixel]!);
         }
         let core = 0, shown = 0, unpainted = 0;
-        for (let pixel = 0; pixel < evidence.delta.length; pixel++)
+        for (let pixel = 0; pixel < delta.length; pixel++)
           if (coverage[pixel]! > 0 && coverage[pixel]! >= peak / 2) {
-            const full = Math.max(
-              Math.abs(last[pixel * 4]! - evidence.removed[pixel * 4]!),
-              Math.abs(last[pixel * 4 + 1]! - evidence.removed[pixel * 4 + 1]!),
-              Math.abs(last[pixel * 4 + 2]! - evidence.removed[pixel * 4 + 2]!),
-              Math.abs(last[pixel * 4 + 3]! - evidence.removed[pixel * 4 + 3]!),
-            );
+            const full = difference(last, removed, pixel);
             core++; if (full <= 0) unpainted++;
-            if (full > 0 && evidence.delta[pixel]! >= full / 2) shown++;
+            if (full > 0 && delta[pixel]! >= full / 2) shown++;
           }
         evidence.coreCoverage = core ? shown / core : 0;
         evidence.unpaintedCore = unpainted;
       }
+      checked.set(task.key, evidence);
+    };
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < tasks.length) await inspect(tasks[cursor++]!);
+    };
+    await Promise.all(Array.from({length: Math.min(4, tasks.length)}, worker));
+    return keyed.map(subject => {
+      const evidence = checked.get(subject.key)!;
       // Ignore antialias edges and at most 1% of core pixels for rounding;
-      // the rest must retain half their unobscured contribution. This rejects
-      // an opaque crossing or missing word without per-glyph renders.
-      if (!evidence.contributes || (subject.label && evidence.coreCoverage! < .99)) missing.push(`${subject.name} (contributes: ${evidence.contributes}, glyph core: ${evidence.coreCoverage ?? 'shape'}, unpainted core: ${evidence.unpaintedCore ?? 'shape'})`);
-    }
-    return missing;
-  }, subjects);
-  assert.deepEqual(missing, [], `${step} at 320px: subjects have missing or obscured paint: ${missing.join(', ')}`);
+      // the rest must retain half their unobscured contribution.
+      return {painted: evidence.contributes && (!subject.label || evidence.coreCoverage! >= .99),
+        detail: `${subject.name} (contributes: ${evidence.contributes}, glyph core: ${evidence.coreCoverage ?? 'shape'}, unpainted core: ${evidence.unpaintedCore ?? 'shape'})`};
+    });
+  }, {subjects, visibleScreen});
+  return named.map((subject, index) => ({ ...subject, ...evidence[index]! }));
 }
 
 async function reviewNarrowOpening(
@@ -898,7 +967,7 @@ async function reviewNarrowOpening(
     false,
     `${step} at 320px: page overflows`,
   );
-  const opening = await inspectStoryFrame(reader, frame),
+  const opening = await inspectStoryFrame(reader, frame, false),
     targets = frame.targets.filter((target) => target.opening);
   const verified = verifyStoryTargets(frame, [opening], step, 320, targets);
   const indices = new Set(targets.flatMap((target) => target.indices));
@@ -916,10 +985,12 @@ async function reviewNarrowOpening(
     minimumLabelPx = minimumLabelPx === null ? pixels : Math.min(minimumLabelPx, pixels);
   }
   assert.ok(verified.size, `${step} at 320px: no opening subject is painted`);
-  await verifyNarrowPaint(reader, frame, [
+  const paint = await inspectStoryPaint(reader, frame, [
     ...targets.map(target => ({name: target.name, indices: target.indices})),
     ...labels.map(label => ({name: `label ${label.text}`, indices: label.indices.filter(index => indices.has(index)), label: true})),
-  ], step);
+  ], opening.visibleScreen);
+  const missing = paint.filter(subject => !subject.painted).map(subject => subject.detail);
+  assert.deepEqual(missing, [], `${step} at 320px: subjects have missing or obscured paint: ${missing.join(', ')}`);
   return {
     reviewed: true,
     width: 320,

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { fc, params } from '../lib/pbt.ts';
 import { covered, storyFrames, inspectStoryFrame, reviewStoryScenario, narrowOpeningPlan } from '../../tools/lib/explain-story-review.ts';
 import { collectProject, ROOT } from '../../tools/lib/explain-project.ts';
-import { buildExplainer } from '../../tools/lib/explain-build.ts';
+import { buildExplainer, buildLoader } from '../../tools/lib/explain-build.ts';
 import { serve } from '../../tools/lib/explain-serve.ts';
 import { launch } from '../../tools/lib/browser.ts';
 import { Scene, Text, Line, Group, Rectangle, VMobject, keyed } from '../../src/index.ts';
@@ -1294,4 +1294,123 @@ emphasises(this,()=>[[outline,'same region, newly focused']]);}}`);
     // A label small enough that even the phone's taller stage needs a tour of several close-ups.
     assert.ok(rows[0]!.views > 1, 'the phone assertion covers the whole tour, not an unzoomed overview');
   } finally { await browser.close(); server?.close(); await rm(dir, {recursive: true, force: true}); }
+});
+
+test('ordinary story subjects require composited glyph cores at desktop, phone, framed and reachable tour stops',
+  {skip: !process.env.EXPLAIN_BROWSER && 'set EXPLAIN_BROWSER=1 for ordinary composited subject checks'}, async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'rayner-ordinary-occlusion-'));
+  const browser = await launch();
+  let server: Awaited<ReturnType<typeof serve>> | undefined;
+  try {
+    await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Circle,Group,Rectangle}from'rayner';import{stage,settingsOf}from'rayner/explain';
+export default class Reading extends Scene{static meta={id:'ordinary-paint',title:'Read the gauge'};
+static settings=[{id:'order',label:'Paint',default:'exposed',options:['exposed','hidden','partial','thin','dim'].map(value=>({value,label:value}))}];
+async construct(){const s=stage(this,{heading:'The gauge'}),order=settingsOf(this).order;await this.step('read',{caption:'The gauge reads SIX.'});
+const label=new Text('SIX',{fontSize:.8,color:'#f53a47'}),card=new Circle({radius:1.5,fill:'#1f3261',stroke:'none'});
+if(order==='dim')label.setOpacity(.25);
+this.add(new Group(...(order==='hidden'?[label,card]:[card,label])),new Rectangle({width:3,height:2,fill:'white',stroke:'none'}).setOpacity(.2));
+if(order==='partial'||order==='thin')this.add(new Rectangle({width:order==='thin'?.08:.7,height:2,fill:'white',stroke:'none'}).moveTo([.25,0]));
+await this.step('tour',{caption:'Read both far apart values.'});await s.clear();
+this.add(new Text('Left',{fontSize:.2}).moveTo([-5,0]),new Text('Right',{fontSize:.2}).moveTo([5,0]),new Rectangle({width:2,height:1,fill:'white',stroke:'none'}).setOpacity(.2).moveTo([5,0]));}}`);
+    const project = await collectProject(dir, {write: false}), exposed = project.scenarios[0]!;
+    const claims = [{step:'read',targets:[{text:'SIX'}]}, {step:'tour',targets:[{text:'Left'},{text:'Right'}]}];
+    await buildExplainer(project, join(dir, 'scene.html'));
+    await buildLoader(join(dir, 'loader.js'));
+    server = await serve(dir, 0, 'scene.html');
+    const url = server.url + '/scene.html', page = await browser.newPage();
+    const rows = await reviewStoryScenario(page, url, exposed, claims);
+    assert.equal(rows.length, 4);
+    assert.ok(rows.find(row => row.step === 'tour' && row.width === 390)!.views > 1, 'the obligation reaches a real detail stop');
+    assert.deepEqual(rows.filter(row => row.step === 'read').map(row => row.targets), [['SIX'], ['SIX']]);
+    const framed = await reviewStoryScenario(page, url, exposed, claims, undefined, undefined, true);
+    assert.equal(framed.length, 2);
+    assert.deepEqual(framed[0]!.targets, ['SIX']);
+    await page.setViewportSize({width:390,height:844});
+    await page.goto(url + '?step=read'); await page.waitForSelector('[data-ready=true]');
+    await page.locator('.leaving').waitFor({state:'detached'});
+    const frame = (await storyFrames(exposed.Scene, claims)).get('read')!;
+    assert.ok(frame.chrome.length, 'the fixture has stage heading records omitted on a phone');
+    assert.ok((await inspectStoryFrame(page, frame)).ink.every(ink => ink.painted), 'omitted chrome keeps the real glyph slots aligned');
+    await assert.rejects(inspectStoryFrame(page, {...frame, targets:[...frame.targets,
+      {name:'omitted heading',indices:frame.chrome,opening:false}]}), /record .* is not drawn on this stage/,
+      'an omitted required record cannot receive vacuous composited credit');
+    const dim = project.scenarios.find(sample => sample.values.order === 'dim')!;
+    assert.equal((await reviewStoryScenario(page, url, dim, claims)).length, 4, 'explicit dimming keeps its own unobscured reference');
+    for (const order of ['hidden', 'partial', 'thin']) {
+      const scenario = project.scenarios.find(sample => sample.values.order === order)!;
+      await assert.rejects(reviewStoryScenario(page, url, scenario, claims), /read at 390px: SIX.*missing or obscured paint/, order);
+      if (order === 'hidden') {
+        await assert.rejects(reviewStoryScenario(page, url, scenario, claims, undefined, undefined, true), /read at 390px: SIX.*missing or obscured paint/);
+        // Independent native snapshots establish that this is zero visible
+        // contribution, not a style/geometry refusal. Never print pixel buffers.
+        const {renderFrame} = await import('../../src/index.ts');
+        const {rasterize} = await import('../../tools/lib/explain-raster.ts');
+        const scene = await renderFrame(scenario.Scene, scenario.trace.steps[0]!.frame1);
+        const hidden = toSvgString(scene, {width:1280});
+        const glyphs = [...hidden.matchAll(/<path\b[^>]*\bfill="#f53a47"[^>]*>/g)].map(match => match[0]);
+        assert.equal(glyphs.length, 3);
+        const removed = glyphs.reduce((svg, glyph) => svg.replace(glyph, ''), hidden);
+        const front = removed.replace('</svg>', glyphs.join('') + '</svg>');
+        const native = await Promise.all([hidden, removed, front].map(async svg => Buffer.from((await rasterize(svg)).pixels)));
+        assert.equal(native[0]!.equals(native[1]!), true, 'covered glyphs contribute no native pixels');
+        assert.equal(native[2]!.equals(native[1]!), false, 'the same glyphs contribute when painted last');
+      }
+    }
+    for (const mode of ['desktop', 'tour'] as const) {
+      const poisoned = await browser.newPage();
+      try {
+        await poisoned.addInitScript(mode => document.addEventListener('rayner:step', event => {
+          const step = (event as CustomEvent).detail.step;
+          if (mode === 'desktop' && (innerWidth !== 1180 || step !== 'read')) return;
+          if (mode === 'tour' && step !== 'tour') return;
+          const svg = document.querySelector('.stage svg:not(.leaving)') as SVGSVGElement;
+          const cover = svg.querySelector('path[fill="white"][opacity="0.2"]') as SVGGraphicsElement;
+          const before = getComputedStyle(cover).opacity;
+          const hide = () => {
+            const v = svg.viewBox.baseVal, box = cover.getBoundingClientRect(), stage = svg.parentElement!.getBoundingClientRect();
+            const reachable = mode === 'desktop' || (v.width < 12000 && box.left < stage.right && box.right > stage.left);
+            cover.style.opacity = reachable ? '1' : '';
+            if (reachable) (window as unknown as {ordinaryControl:string[]}).ordinaryControl = [before, getComputedStyle(cover).opacity];
+          };
+          new MutationObserver(hide).observe(svg, {attributes:true,attributeFilter:['viewBox']}); hide();
+        }), mode);
+        await assert.rejects(reviewStoryScenario(poisoned, url, exposed, claims), mode === 'desktop'
+          ? /read at 1180px: SIX.*missing or obscured paint/
+          : /tour at 390px: Right.*missing from the close-up tour/);
+        assert.deepEqual(await poisoned.evaluate(() => (window as unknown as {ordinaryControl:string[]}).ordinaryControl), ['0.2', '1'], 'the translucent positive control becomes an opaque CSSOM layer at the credited stop');
+      } finally {await poisoned.close();}
+    }
+  } finally {await browser.close(); server?.close(); await rm(dir, {recursive:true,force:true});}
+});
+
+test('live subject review uses the same composited label proof in standalone and framed readers',
+  {skip: !process.env.EXPLAIN_BROWSER && 'set EXPLAIN_BROWSER=1 for live composited subject checks'}, async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'rayner-live-occlusion-'));
+  const browser = await launch();
+  let server: Awaited<ReturnType<typeof serve>> | undefined;
+  try {
+    await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Circle,Group,keyed}from'rayner';import{Machine,view,stage,settingsOf}from'rayner/explain';
+export default class LiveReading extends Scene{static meta={id:'live-paint',title:'Read the response'};state={done:false};
+static settings=[{id:'order',label:'Paint',default:'exposed',options:['exposed','hidden'].map(value=>({value,label:value}))}];
+async construct(){const s=stage(this),hidden=settingsOf(this).order==='hidden';
+const picture=view(this,st=>{const label=new Text(st.done?'SIX':'ONE',{fontSize:.8,color:'#f53a47'}),card=new Circle({radius:1.5,fill:'#1f3261',stroke:'none'});return keyed(new Group(...(hidden?[label,card]:[card,label])),'response');});
+s.keep(picture,{describe:()=>picture.texts.join(' ')});this.add(picture);
+const machine=new Machine(this,{start:this.state,views:[picture],events:['read'],next:st=>st.done?undefined:{done:true},runTime:.2});
+await this.step('offer',{caption:'Read the response.'});machine.offer();await this.wait(.1);}}`);
+    const {liveSubjects, reviewLiveStates} = await import('../../tools/lib/explain-live-review.ts');
+    const project = await collectProject(dir, {write:false});
+    await buildExplainer(project, join(dir, 'scene.html')); await buildLoader(join(dir, 'loader.js'));
+    server = await serve(dir, 0, 'scene.html');
+    const page = await browser.newPage(), url = server.url + '/scene.html';
+    const [exposed, hidden] = project.scenarios;
+    const subjects = await liveSubjects(exposed!);
+    assert.deepEqual(subjects.map(subject => subject.sent), [['read']]);
+    const rows = await reviewLiveStates(page, url, exposed!, subjects);
+    assert.deepEqual(rows.map(row => row.width), [390,1180]);
+    assert.equal((await reviewLiveStates(page, url, exposed!, subjects, undefined, true)).length, 1);
+    const obscured = await liveSubjects(hidden!);
+    for (const framed of [false,true]) await assert.rejects(
+      reviewLiveStates(page, url, hidden!, obscured, undefined, framed),
+      /offer after \[read\] at 390px:.*missing or obscured paint/);
+  } finally {await browser.close(); server?.close(); await rm(dir, {recursive:true,force:true});}
 });
