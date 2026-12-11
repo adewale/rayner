@@ -300,7 +300,9 @@ test('the keyboard sends events, refused events say why, a bad link falls back w
     await page.locator('.live-events button[data-event="POWER_OFF"]').click();
     await landed(page, ['POWER_OFF']);
     await page.keyboard.press('Escape');
-    await page.locator('body').focus();
+    // Event focus survives the press; navigate from the stage, which is explicitly focusable.
+    await page.locator('.stage').focus();
+    assert.equal(await page.locator('.stage').evaluate(stage => document.activeElement === stage), true);
     await page.keyboard.press('ArrowLeft');
     await page.waitForFunction(() => new URL(location.href).searchParams.get('step') === 'copies');
     assert.equal(new URL(page.url()).searchParams.has(SENT), false);
