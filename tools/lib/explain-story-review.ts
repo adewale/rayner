@@ -638,7 +638,15 @@ export async function inspectStoryFrame(page: Page | Frame, frame: StoryFrame, c
           definition.children.length === 1 &&
           r.tagName.toLowerCase() === 'rect' &&
           definition.getAttribute('clipPathUnits') === 'userSpaceOnUse' &&
-          [definition, r].every((n) => !n.hasAttribute('transform') && getComputedStyle(n).transform === 'none') &&
+          [definition, r].every((n) => {
+            const style = getComputedStyle(n);
+            // getBBox() stays in local coordinates: CSS individual transforms or a
+            // nested clip can change the actual aperture without changing these bounds.
+            return !n.hasAttribute('transform') && style.transform === 'none' &&
+              style.translate === 'none' && style.rotate === 'none' && style.scale === 'none' &&
+              style.offsetPath === 'none' && style.display !== 'none' && style.visibility === 'visible' &&
+              style.clipPath === 'none';
+          }) &&
           Number(r.getAttribute('rx') ?? 0) === 0 &&
           Number(r.getAttribute('ry') ?? 0) === 0 &&
           [clipStyle.rx, clipStyle.ry].every(radius => radius === 'auto' || /^0(?:\.0+)?(?:px|%)?$/.test(radius));
