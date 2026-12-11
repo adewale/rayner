@@ -49,6 +49,8 @@ export interface StoryFrame {
   chrome: number[];
   /** Coincident interchangeable carriers, bound from source geometry and ownership. */
   alternatives?: number[][];
+  /** Geometry-only context measurements; these never add narrative paint obligations. */
+  measure?: number[];
 }
 /** Where each record's element is on a stage `width` px wide: its index among the painted elements, or -1 when that stage leaves it out. */
 export function elementSlots(frame: Pick<StoryFrame, 'records' | 'chrome'>, width: number): number[] {
@@ -329,26 +331,31 @@ export async function storyFrame(
     // A surviving half-word cannot stand in for the complete named label.
     // renderElements legitimately drops invisible/clipped leaves, so inspect
     // the logical glyphs before accepting only the surviving records.
-    for (const object of objects)
-      for (const label of object.family().filter((m) => labelOf(m)?.text.trim()))
-        for (const glyph of label.family().filter((m): m is VMobject => m instanceof VMobject && m.hasPoints())) {
-          assert.ok(
-            glyph.style.opacity > 0.01 &&
-              (glyph.style.drawFraction ?? 1) >= 0.95 &&
-              paints(glyph.style),
-            `${name}: ${name} has missing glyph ink`,
-          );
-          const b = glyph.box()!;
-          for (let a: Mobject | null = glyph; a; a = a.parent)
-            if (a.clipBox && !context)
-              assert.ok(
-                b[0] >= a.clipBox[0] - 0.001 &&
-                  b[1] >= a.clipBox[1] - 0.001 &&
-                  b[2] <= a.clipBox[2] + 0.001 &&
-                  b[3] <= a.clipBox[3] + 0.001,
-                `${name}: ${name} has clipped glyph ink`,
-              );
-        }
+    const logicalLabels = new Set<Mobject>();
+    for (const object of objects) {
+      for (const label of object.family().filter(member => labelOf(member)?.text.trim())) logicalLabels.add(label);
+      for (let ancestor = object.parent; ancestor; ancestor = ancestor.parent)
+        if (labelOf(ancestor)?.text.trim()) {logicalLabels.add(ancestor); break;}
+    }
+    for (const label of logicalLabels)
+      for (const glyph of label.family().filter((m): m is VMobject => m instanceof VMobject && m.hasPoints())) {
+        assert.ok(
+          glyph.style.opacity > 0.01 &&
+            (glyph.style.drawFraction ?? 1) >= 0.95 &&
+            paints(glyph.style),
+          `${name}: ${name} has missing glyph ink`,
+        );
+        const b = glyph.box()!;
+        for (let a: Mobject | null = glyph; a; a = a.parent)
+          if (a.clipBox && !context)
+            assert.ok(
+              b[0] >= a.clipBox[0] - 0.001 &&
+                b[1] >= a.clipBox[1] - 0.001 &&
+                b[2] <= a.clipBox[2] + 0.001 &&
+                b[3] <= a.clipBox[3] + 0.001,
+              `${name}: ${name} has clipped glyph ink`,
+            );
+      }
     const ids = new Set(objects.flatMap((m) => m.family().map((f) => mobjectId(f))));
     const geometry = new Set(records.filter((r) => ids.has(r.id)).map((r) => r.attrs.d));
     // Marks/trails can replace a carrier with a separately painted copy.
@@ -491,11 +498,20 @@ export function covered(target: Rect, views: readonly Rect[]): boolean {
   return left.length === 0;
 }
 
+/** A partial reference to a logical label still obliges its complete ink. */
+function storyIndices(frame: StoryFrame, targets = frame.targets): number[] {
+  const indices = new Set(targets.flatMap(target => target.indices));
+  const labels = frame.labels.filter(label => label.indices.some(index => indices.has(index)));
+  return [...new Set([...indices, ...labels.flatMap(label => label.indices)])];
+}
+
 /** Inspect actual DOM paths, rather than projecting an expected box over potentially absent artwork. */
 export async function inspectStoryFrame(page: Page | Frame, frame: StoryFrame, composite = true) {
   const width = await page.locator('.stage').evaluate((stage) => stage.clientWidth);
-  const slots = elementSlots(frame, width);
-  const view = await page.locator('.stage svg:not(.leaving)').evaluate((node, { expected, slots, authorBox, units }) => {
+  const slots = elementSlots(frame, width),
+    required = new Set(storyIndices(frame).flatMap(index => frame.alternatives?.find(group => group.includes(index)) ?? [index])),
+    indices = [...new Set([...required, ...(frame.measure ?? [])])];
+  const view = await page.locator('.stage svg:not(.leaving)').evaluate((node, { expected, slots, indices, authorBox, units }) => {
     const svg = node as SVGSVGElement,
       stage = svg.parentElement!.getBoundingClientRect();
     const painted = [...svg.children].filter((e) => e.tagName.toLowerCase() !== 'defs') as SVGGraphicsElement[];
@@ -575,7 +591,7 @@ export async function inspectStoryFrame(page: Page | Frame, frame: StoryFrame, c
       viewportPoints[1]!.x,
       viewportPoints[1]!.y,
     ];
-    const ink = [...new Set(expected.targets.flatMap(t => t.indices.flatMap(index => expected.alternatives?.find(group => group.includes(index)) ?? [index])))].map((index) => {
+    const ink = [...new Set(indices.flatMap(index => expected.alternatives?.find(group => group.includes(index)) ?? [index]))].map((index) => {
       const e = elements[index]!,
         b = e.getBBox(),
         matrix = svg.getScreenCTM()!.inverse().multiply(e.getScreenCTM()!);
@@ -666,7 +682,7 @@ export async function inspectStoryFrame(page: Page | Frame, frame: StoryFrame, c
     });
     return { viewport, visibleViewport, visibleScreen: screen, ink, stage: rect(stage), viewBox: svg.getAttribute('viewBox'),
       omittedLabels: [...new Set(painted.flatMap(e => e.hasAttribute('data-reader-clipped') ? [e.getAttribute('data-reader-clipped')!] : []))] };
-  }, { expected: frame, slots, authorBox: userBox(frame.camera as Box), units: UNITS });
+  }, { expected: frame, slots, indices, authorBox: userBox(frame.camera as Box), units: UNITS });
   // Geometry establishes the obligation. The composited image establishes
   // whether the paths actually contribute at this particular tour stop.
   // Labels share one core mask; routes need contribution, allowing genuine
@@ -674,8 +690,8 @@ export async function inspectStoryFrame(page: Page | Frame, frame: StoryFrame, c
   const subjects = storyPaintSubjects(frame);
   const paint = composite ? await inspectStoryPaint(page, frame, subjects, view.visibleScreen) : [];
   return { ...view, ink: view.ink.map(ink => ({ ...ink,
-    painted: !composite || paint.some(subject => subject.indices.includes(ink.index)) &&
-      paint.filter(subject => subject.indices.includes(ink.index)).every(subject => subject.painted),
+    painted: required.has(ink.index) && (!composite || paint.some(subject => subject.indices.includes(ink.index)) &&
+      paint.filter(subject => subject.indices.includes(ink.index)).every(subject => subject.painted)),
   })) };
 }
 
@@ -687,7 +703,7 @@ function storyPaintSubjects(frame: StoryFrame, targets = frame.targets) {
   const aliases = (index: number) => frame.alternatives?.find(group => group.includes(index)) ?? [index];
   return [
     ...[...indices].filter(index => !labelled.has(index)).map(index => ({ name: targets.find(target => target.indices.includes(index))!.name, indices: aliases(index) })),
-    ...labels.map(label => ({ name: `label ${label.text}`, indices: [...new Set(label.indices.filter(index => indices.has(index)).flatMap(aliases))], label: true })),
+    ...labels.map(label => ({ name: `label ${label.text}`, indices: [...new Set(label.indices.flatMap(aliases))], label: true })),
   ];
 }
 
@@ -734,7 +750,7 @@ export function verifyStoryTargets(
   const verified = new Set<string>();
   for (const target of targets) {
     let seen = 0;
-    for (const index of target.indices) {
+    for (const index of storyIndices(frame, [target])) {
       const bounded = target.camera || target.partial?.includes(index);
       const original = opening.ink.find((p) => p.index === index)!;
       // The obligation comes from the authored frame, never from a possibly
@@ -1081,7 +1097,7 @@ async function reviewNarrowOpening(
   const opening = await inspectStoryFrame(reader, frame, false),
     targets = frame.targets.filter((target) => target.opening);
   const verified = verifyStoryTargets(frame, [opening], step, 320, targets);
-  const indices = new Set(targets.flatMap((target) => target.indices));
+  const indices = new Set(storyIndices(frame, targets));
   const labels = frame.labels.filter((label) => label.indices.some((index) => indices.has(index)));
   let minimumLabelPx: number | null = null;
   for (const label of labels) {
@@ -1090,7 +1106,13 @@ async function reviewNarrowOpening(
       Math.min(
         ...label.indices
           .filter((index) => indices.has(index))
-          .map((index) => opening.ink.find((ink) => ink.index === index)!.scale),
+          .map(index => {
+            const carriers = frame.alternatives?.find(group => group.includes(index)) ?? [index];
+            const ink = opening.ink.find(ink => carriers.includes(ink.index) && ink.visible && ink.complete &&
+              covered(ink.box, [opening.viewport]));
+            assert.ok(ink, `${step} at 320px: ${label.text} has no complete visible glyph carrier`);
+            return ink.scale;
+          }),
       );
     assert.ok(readableOpeningLabel(pixels), `${step} at 320px: ${label.text} reads at ${pixels}px, below 12px`);
     minimumLabelPx = minimumLabelPx === null ? pixels : Math.min(minimumLabelPx, pixels);
@@ -1187,7 +1209,7 @@ export async function reviewStoryScenario(
         `${step.step}: page overflows`,
       );
       const frame = frames.get(step.step)!;
-      const measured = { ...frame, targets: [...frame.targets, { name: 'labels', indices: frame.labels.flatMap(l => l.indices), opening: false }] };
+      const measured = { ...frame, measure: [...(frame.measure ?? []), ...frame.labels.flatMap(label => label.indices)] };
       const opening = await inspectStoryFrame(reader, measured),
         views = [opening];
       if (directory)

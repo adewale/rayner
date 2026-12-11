@@ -1722,3 +1722,159 @@ this.add(keyed(new Group(new Rectangle({width:12,height:7,fill:'none',stroke:'#8
     assert.equal(failed.releasedCanvases, failed.decodes);
   } finally {await browser.close(); server?.close(); await rm(dir, {recursive:true,force:true});}
 });
+
+test('context measurements preserve geometry without paint credit and partial label targets retain every glyph core',
+  {skip: !process.env.EXPLAIN_BROWSER && 'set EXPLAIN_BROWSER=1 for explicit context geometry checks'}, async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'rayner-context-measure-')), browser = await launch();
+  let server: Awaited<ReturnType<typeof serve>> | undefined;
+  try {
+    await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Rectangle,keyed}from'rayner';import{stage}from'rayner/explain';
+export default class Context extends Scene{static meta={id:'context-measure',title:'Read SIX'};async construct(){stage(this);await this.step('read',{caption:'Read the complete word SIX.'});
+const word=new Text('SIX',{fontSize:.8}).moveTo([-2,0]);word.children[0].setStyle({fillRule:'nonzero'});keyed(word.children[0],'labels');
+this.add(word,new Text('MEASURE',{fontSize:.6}).moveTo([3,2]),new Rectangle({width:3,height:1,fill:'#0000ff',stroke:'none'}).setOpacity(.2).moveTo([-2,0]));await this.wait(.05);}}`);
+    const project = await collectProject(dir, {write:false}), scenario = project.scenarios[0]!;
+    const frame = (await storyFrames(scenario.Scene, [{step:'read',targets:[{key:'labels'}]}])).get('read')!;
+    const word = frame.labels.find(label=>label.text==='SIX')!, context = frame.labels.find(label=>label.text==='MEASURE')!;
+    assert.ok(frame.targets[0]!.indices.length < word.indices.length, 'the authored key selects only part of the logical label');
+    const measured = {...frame,measure:frame.labels.flatMap(label=>label.indices)};
+    await buildExplainer(project, join(dir, 'scene.html')); server = await serve(dir, 0, 'scene.html');
+    const page = await browser.newPage({viewport:{width:1000,height:800},reducedMotion:'reduce'});
+    await page.addInitScript(()=>{
+      (window as unknown as {contextDecodes:number}).contextDecodes=0;
+      const decode=HTMLImageElement.prototype.decode;
+      HTMLImageElement.prototype.decode=function(){(window as unknown as {contextDecodes:number}).contextDecodes++;return decode.call(this);};
+    });
+    await page.goto(server.url+'/scene.html?step=read');await page.waitForSelector('[data-ready=true]');await page.locator('.leaving').waitFor({state:'detached'});
+    const view = await inspectStoryFrame(page,measured);
+    assert.equal(await page.evaluate(()=>(window as unknown as {contextDecodes:number}).contextDecodes),4,'one baseline and three full-word snapshots; context adds no raster jobs');
+    assert.deepEqual(new Set(view.ink.map(ink=>ink.index)),new Set(measured.measure),'all context and required logical glyphs retain geometry');
+    assert.ok(word.indices.every(index=>view.ink.find(ink=>ink.index===index)!.painted));
+    assert.ok(context.indices.every(index=>{const ink=view.ink.find(ink=>ink.index===index)!;return ink.visible&&ink.complete&&ink.scale>0&&!ink.painted;}),'measurement-only ink is visible and sized, without narrative paint credit');
+    assert.ok(verifyStoryTargets(frame,[view],'read',1000).has('labels'),'a real subject named labels is still required');
+    const missing = word.indices.find(index=>!frame.targets[0]!.indices.includes(index))!;
+    for (const defect of ['opacity','visibility','display','fill','clip'] as const) {
+      await page.locator('.stage svg:not(.leaving)').evaluate((svg,{index,defect})=>{
+        const paths=[...svg.children].filter(element=>element.tagName.toLowerCase()!=='defs'),style=(paths[index] as SVGElement).style;
+        style.opacity=defect==='opacity'?'0':'';style.visibility=defect==='visibility'?'hidden':'';style.display=defect==='display'?'none':'';
+        style.fill=defect==='fill'?'transparent':'';style.stroke=defect==='fill'?'none':'';style.clipPath=defect==='clip'?'inset(100%)':'';
+      },{index:missing,defect});
+      const partial = await inspectStoryFrame(page,measured);
+      assert.throws(()=>verifyStoryTargets(frame,[partial],'read',1000),/labels.*(?:hidden or clipped ink|missing or obscured paint)/,`${defect}: another glyph may not disappear when the keyed first glyph survives`);
+    }
+    await page.locator('.stage svg:not(.leaving)').evaluate((svg,index)=>{const paths=[...svg.children].filter(element=>element.tagName.toLowerCase()!=='defs'),style=(paths[index] as SVGElement).style;for(const property of ['opacity','visibility','display','fill','stroke','clip-path'])style.removeProperty(property);},missing);
+    await page.locator('.stage path[fill="#0000ff"]').evaluate(node=>{(node as SVGElement).style.opacity='1';});
+    const opaque = await page.locator('.stage').screenshot({animations:'disabled'});
+    await page.locator('.stage svg:not(.leaving)').evaluate((svg,indices)=>{const paths=[...svg.children].filter(element=>element.tagName.toLowerCase()!=='defs');for(const index of indices)(paths[index] as SVGElement).style.visibility='hidden';},word.indices);
+    const removed = await page.locator('.stage').screenshot({animations:'disabled'});
+    assert.equal(opaque.equals(removed),true,'the unclaimed full-stack occluder really removes all native word contribution');
+    await page.locator('.stage svg:not(.leaving)').evaluate((svg,indices)=>{const paths=[...svg.children].filter(element=>element.tagName.toLowerCase()!=='defs');for(const index of indices)(paths[index] as SVGElement).style.visibility='';},word.indices);
+    const covered = await inspectStoryFrame(page,measured);
+    assert.throws(()=>verifyStoryTargets(frame,[covered],'read',1000),/labels.*missing or obscured paint/,'unclaimed layers remain active occluders');
+    assert.ok(context.indices.every(index=>{const ink=covered.ink.find(ink=>ink.index===index)!,before=view.ink.find(ink=>ink.index===index)!;return ink.visible&&ink.complete&&ink.scale===before.scale&&!ink.painted;}));
+    await page.locator('.stage path[fill="#0000ff"]').evaluate(node=>{(node as SVGElement).style.offsetPath='path("M 0 0 L 10 0")';});
+    await assert.rejects(inspectStoryFrame(page,measured),/unsupported offset-path/,'global unsupported-effect checks still include unclaimed layers');
+    const openingClaims = [{step:'read',opening:true,targets:[{key:'labels'}]}];
+    const openingPage = await browser.newPage();
+    await openingPage.addInitScript(()=>{
+      (window as unknown as {contextDecodes:number}).contextDecodes=0;
+      const decode=HTMLImageElement.prototype.decode;
+      HTMLImageElement.prototype.decode=function(){(window as unknown as {contextDecodes:number}).contextDecodes++;return decode.call(this);};
+    });
+    try {
+      const rows = await reviewStoryScenario(openingPage,server.url+'/scene.html',scenario,openingClaims);
+      assert.equal(await openingPage.evaluate(()=>(window as unknown as {contextDecodes:number}).contextDecodes),4,'the fresh desktop reviewer measures context without rasterizing it');
+      const opening = rows.find(row=>row.width===390)!.openingAt320!;
+      assert.ok(opening.reviewed&&opening.minimumLabelPx!>=12,'the complete keyed logical word passes the stronger opening');
+    } finally {await openingPage.close();}
+    const {elementSlots} = await import('../../tools/lib/explain-story-review.ts');
+    const slot = elementSlots(frame,320)[missing]!;
+    for (const defect of ['visibility','fill','scale'] as const) {
+      const poisoned = await browser.newPage();
+      try {
+        await poisoned.addInitScript(({slot,defect})=>document.addEventListener('rayner:step',()=>{
+          if (innerWidth!==320) return;
+          const svg=document.querySelector('.stage svg:not(.leaving)')!,paths=[...svg.children].filter(element=>element.tagName.toLowerCase()!=='defs'),glyph=paths[slot] as SVGGraphicsElement;
+          if(defect==='visibility')glyph.style.visibility='hidden';
+          if(defect==='fill'){glyph.style.fill='transparent';glyph.style.stroke='none';}
+          if(defect==='scale'){glyph.style.transformBox='fill-box';glyph.style.transformOrigin='50% 50%';glyph.style.scale='.35';}
+          const style=getComputedStyle(glyph);
+          (window as unknown as {logicalGlyphPoison:string}).logicalGlyphPoison=defect==='visibility'?style.visibility:defect==='fill'?style.fill:style.scale;
+        }),{slot,defect});
+        await assert.rejects(reviewStoryScenario(poisoned,server.url+'/scene.html',scenario,openingClaims),defect==='scale'
+          ? /SIX reads at .*below 12px/ : /labels.*hidden or clipped ink/,`${defect}: the untargeted logical glyph remains an opening obligation`);
+        assert.notEqual(await poisoned.evaluate(()=>(window as unknown as {logicalGlyphPoison:string}).logicalGlyphPoison),defect==='visibility'?'visible':defect==='fill'?'rgb(255, 255, 255)':'none','CSSOM poison actually applies at 320px');
+      } finally {await poisoned.close();}
+    }
+  } finally {await browser.close();server?.close();await rm(dir,{recursive:true,force:true});}
+});
+
+test('a partial source key validates every original logical glyph before missing siblings can be dropped',async()=>{
+  for(const defect of ['none','opacity','fill','draw','clip'] as const){
+    class Partial extends Scene {
+      override async construct(){
+        await this.step('read');
+        const word=new Text('SIX',{fontSize:.8});word.children[0]!.setStyle({fillRule:'nonzero'});keyed(word.children[0]!,'labels');
+        const sibling=word.children.at(-1)!;
+        if(defect==='opacity')sibling.setOpacity(0);
+        if(defect==='fill')sibling.setStyle({fill:'none',stroke:'none'});
+        if(defect==='draw')sibling.setStyle({drawFraction:0});
+        if(defect==='clip')sibling.clipBox=[9,9,10,10];
+        this.add(word);
+      }
+    }
+    const keyedClaim=[{step:'read',targets:[{key:'labels'}]}],wordClaim=[{step:'read',targets:[{text:'SIX'}]}];
+    if(defect==='none')assert.equal((await storyFrames(Partial,keyedClaim)).size,1);
+    else for(const claim of [keyedClaim,wordClaim])await assert.rejects(storyFrames(Partial,claim),/missing glyph ink|clipped glyph ink/,`${defect}: both declarations require the complete source word`);
+  }
+});
+
+test('live changed-label size uses its actually painted stop rather than a larger covered stop',
+  {skip:!process.env.EXPLAIN_BROWSER&&'set EXPLAIN_BROWSER=1 for required live label size checks'},async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'rayner-live-painted-size-')),browser=await launch();
+  let server:Awaited<ReturnType<typeof serve>>|undefined;
+  try{
+    await writeFile(join(dir,'scene.ts'),`import{Scene,Text,Rectangle,Group,keyed}from'rayner';import{stage,view,Machine}from'rayner/explain';
+export default class Sizes extends Scene{static meta={id:'painted-size',title:'Read the result'};state={done:false};async construct(){const s=stage(this);
+const picture=view(this,st=>keyed(new Group(new Text(st.done?'Result 1':'Result 0',{fontSize:.2}).moveTo([-4,0]),new Text(st.done?'Result 1':'Result 0',{fontSize:.2}).moveTo([-4,0]),new Text('Context',{fontSize:.8}).moveTo([4,0]),new Rectangle({width:2.2,height:.7,fill:'#0000ff',stroke:'none'}).setOpacity(.2).moveTo([-4,0])),'picture'));
+s.keep(picture,{describe:()=>picture.texts.join(' ')});this.add(picture);const machine=new Machine(this,{start:this.state,views:[picture],events:['read'],next:st=>st.done?undefined:{done:true},runTime:.2});
+await this.step('offer',{caption:'Read the result.'});machine.offer();await this.wait(.1);}}`);
+    const {liveSubjects,reviewLiveStates}=await import('../../tools/lib/explain-live-review.ts');
+    const project=await collectProject(dir,{write:false}),scenario=project.scenarios[0]!;
+    await buildExplainer(project,join(dir,'scene.html'));server=await serve(dir,0,'scene.html');
+    const subjects=await liveSubjects(scenario);assert.equal(subjects.length,1);
+    const page=await browser.newPage();
+    const rows=await reviewLiveStates(page,server.url+'/scene.html',scenario,subjects);
+    assert.equal(rows.length,2);assert.ok(rows[0]!.changedLabelPx!>=12,'the clear source tour supplies a readable painted stop');
+    const liveFrame=subjects[0]!.frame,word=liveFrame.labels.find(label=>label.text==='Result 1')!;
+    assert.ok(liveFrame.alternatives?.some(group=>group.includes(word.indices[0]!)),'the coincident word has an authored equivalent carrier');
+    const {elementSlots}=await import('../../tools/lib/explain-story-review.ts');
+    const slots=Object.fromEntries([390,1180].map(width=>[width,word.indices.map(index=>elementSlots(liveFrame,width)[index]!)]));
+    const alias=await browser.newPage();
+    try{
+      await alias.addInitScript(slots=>document.addEventListener('rayner:step',()=>{
+        const svg=document.querySelector('.stage svg:not(.leaving)');if(!svg)return;
+        const paths=[...svg.children].filter(element=>element.tagName.toLowerCase()!=='defs');
+        for(const slot of slots[innerWidth]??[])(paths[slot] as SVGElement).style.visibility='hidden';
+        (window as unknown as {aliasHidden:boolean}).aliasHidden=true;
+      }),slots);
+      const equivalent=await reviewLiveStates(alias,server.url+'/scene.html',scenario,subjects);
+      assert.equal(equivalent.length,2);assert.ok(equivalent[0]!.changedLabelPx!>=12,'required reading size can use the visible semantic equivalent');
+      assert.equal(await alias.evaluate(()=>(window as unknown as {aliasHidden:boolean}).aliasHidden),true);
+    }finally{await alias.close();}
+    const poisoned=await browser.newPage();
+    try{
+      await poisoned.addInitScript(()=>document.addEventListener('rayner:step',()=>{
+        const svg=document.querySelector('.stage svg:not(.leaving)') as SVGSVGElement,cover=svg?.querySelector('path[fill="#0000ff"]') as SVGElement|null;
+        if(!svg||!cover)return;
+        const update=()=>{
+          const enlarged=innerWidth===390&&svg.viewBox.baseVal.width<12000;
+          cover.style.opacity=enlarged?'1':'';
+          if(enlarged)(window as unknown as {paintedSizePoison:boolean}).paintedSizePoison=getComputedStyle(cover).opacity==='1';
+        };
+        new MutationObserver(update).observe(svg,{attributes:true,attributeFilter:['viewBox']});update();
+      }));
+      await assert.rejects(reviewLiveStates(poisoned,server.url+'/scene.html',scenario,subjects),/what the events changed reads under 12 px on a phone/);
+      assert.equal(await poisoned.evaluate(()=>(window as unknown as {paintedSizePoison:boolean}).paintedSizePoison),true,'the cover becomes opaque at the actual enlarged stop');
+    }finally{await poisoned.close();}
+  }finally{await browser.close();server?.close();await rm(dir,{recursive:true,force:true});}
+});

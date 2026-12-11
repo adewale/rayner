@@ -84,15 +84,20 @@ export async function liveSubjects(scenario: Scenario, lang?: string): Promise<L
   return subjects;
 }
 
-/** Each label at its best view among `views` (painted, whole, inside the view), in CSS pixels; a label no view shows is left out. */
-function labelPixels(labels: StoryFrame['labels'], views: StoryView[]): { text: string; px: number }[] {
+/** Geometry-only context size, or the best actually painted required label size. Missing required labels retain a zero rather than disappearing. */
+function labelPixels(labels: StoryFrame['labels'], views: StoryView[], required = false, alternatives: StoryFrame['alternatives'] = []): { text: string; px: number }[] {
   return labels.flatMap((label) => {
     const best = Math.max(0, ...views.map((v) => {
-      const ink = label.indices.map((i) => v.ink.find((p) => p.index === i)!);
-      if (!ink.every((p) => p.visible && p.complete && covered(p.box, [v.viewport]))) return 0;
+      const ink = label.indices.flatMap(index => {
+        const carriers = required ? alternatives?.find(group => group.includes(index)) ?? [index] : [index];
+        const paint = v.ink.find(p => carriers.includes(p.index) && p.visible && p.complete &&
+          (!required || p.painted) && covered(p.box, [v.viewport]));
+        return paint ? [paint] : [];
+      });
+      if (!ink.length || ink.length !== label.indices.length) return 0;
       return label.size * Math.min(...ink.map((p) => p.scale));
     }));
-    return best > 0 ? [{ text: label.text, px: best }] : [];
+    return best > 0 || required ? [{ text: label.text, px: best }] : [];
   });
 }
 
@@ -152,9 +157,9 @@ export async function reviewLiveStates(
         name: b.getAttribute('aria-label') ?? '',
       })));
       assert.deepEqual(buttons, subject.buttons, `${where}: the buttons differ from what outcome gives`);
-      // The labels join the inspected ink, so they can be measured, but not the subjects the views must show.
+      // Inspect context label geometry without adding narrative paint obligations.
       const frame = subject.frame,
-        measured = { ...frame, targets: [...frame.targets, { name: 'labels', indices: frame.labels.flatMap((l) => l.indices), opening: false }] };
+        measured = { ...frame, measure: [...(frame.measure ?? []), ...frame.labels.flatMap(label => label.indices)] };
       const whole = await inspectStoryFrame(reader, measured), views = [whole];
       if (directory)
         await reader.locator('.stage').screenshot({ path: join(directory, `${encodeURIComponent(subject.step)}.live${n}.${viewport.width}.png`), animations: 'disabled' });
@@ -179,7 +184,7 @@ export async function reviewLiveStates(
       const small = labels.filter((l) => l.px < MIN_PX - 1e-3);
       assert.deepEqual(small.map((l) => `“${l.text}” is ${l.px.toFixed(1)} px at a 1280 px stage`), [], `${where}: labels under ${MIN_PX} px`);
       const changed = new Set(frame.targets.flatMap((t) => t.indices)),
-        changedLabels = labelPixels(frame.labels.filter((l) => l.indices.some((i) => changed.has(i))), views);
+        changedLabels = labelPixels(frame.labels.filter((l) => l.indices.some((i) => changed.has(i))), views, true, frame.alternatives);
       // On a phone, what a press changed must read at the phone's floor in the whole picture or a close-up.
       if (viewport.width === PHONE_VIEWPORT.width)
         assert.deepEqual(changedLabels.filter((l) => !readableOpeningLabel(l.px)).map((l) => `“${l.text}” is ${l.px.toFixed(1)} px at its best view`), [],
