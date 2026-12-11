@@ -28,6 +28,9 @@ async function invalidateReviewOutput(out: string): Promise<void> {
   const previous = await readFile(marker, 'utf8').then(text => {
     try { return JSON.parse(text) as Record<string, unknown>; } catch { return undefined; }
   }, (error: NodeJS.ErrnoException) => { if (error.code !== 'ENOENT') throw error; return undefined; });
+  // Once its contents are retained, this known success marker must be gone even if a remembered
+  // report has become unreadable or changed type. Such a target is not ours to remove blindly.
+  await rm(marker, { force: true });
   // A remembered report may only name this artifact and a direct default report. Canonical
   // parents prevent a modified sidecar from following an out/review child symlink elsewhere.
   if (previous?.artifact === artifact && typeof previous.reportFile === 'string') {
@@ -43,7 +46,6 @@ async function invalidateReviewOutput(out: string): Promise<void> {
       }
     }
   }
-  await rm(marker, { force: true });
 }
 
 export async function main(args: string[], io: CommandIO): Promise<void> {

@@ -63,11 +63,12 @@ test('review CLI invalidates explicit markers before syntax and model failures a
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
-test('review CLI refuses a forged remembered report outside canonical default output before syntax failure', async () => {
+test('review CLI clears sidecars while preserving untrusted or unreadable remembered targets', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'rayner-review-marker-'));
   try {
     const file = join(dir, 'scene.ts'), artifact = join(dir, 'answer.html'), external = join(dir, 'external');
     await writeFile(file, 'export default class { syntax !!!');
+    await writeFile(artifact, 'historical reviewed page');
     await mkdir(join(dir, 'out/review'), { recursive: true });
     await mkdir(external);
     await writeFile(join(external, 'review.json'), 'unrelated report');
@@ -75,6 +76,20 @@ test('review CLI refuses a forged remembered report outside canonical default ou
     await writeFile(artifact + '.review.json', JSON.stringify({ artifact, reportFile: join(dir, 'out/review/forged/review.json') }));
     assert.equal(cli(dir, 'review', file, '--out', artifact).status, 1);
     await absent(artifact + '.review.json');
+    const unreadable = join(dir, 'out/review/retained/review.json');
+    await mkdir(unreadable, { recursive: true });
+    await writeFile(join(unreadable, 'keep.txt'), 'unrelated directory contents');
+    await writeFile(artifact + '.review.json', JSON.stringify({ artifact, reportFile: unreadable }));
+    const changedType = cli(dir, 'review', file, '--out', artifact);
+    assert.equal(changedType.status, 1, changedType.stderr);
+    assert.match(changedType.stderr, /EISDIR|illegal operation on a directory/i);
+    await absent(artifact + '.review.json');
+    assert.equal(await readFile(join(unreadable, 'keep.txt'), 'utf8'), 'unrelated directory contents');
+    await writeFile(artifact + '.review.json', JSON.stringify({ artifact, sourceHash: 'legacy sidecar without reportFile' }));
+    assert.equal(cli(dir, 'review', file, '--out', artifact).status, 1);
+    await absent(artifact + '.review.json');
+    assert.equal(await readFile(join(unreadable, 'keep.txt'), 'utf8'), 'unrelated directory contents');
+    assert.equal(await readFile(artifact, 'utf8'), 'historical reviewed page');
     assert.equal(await readFile(join(external, 'review.json'), 'utf8'), 'unrelated report');
     const unrelated = join(dir, 'out/review/unrelated/review.json');
     await mkdir(join(unrelated, '..'));
