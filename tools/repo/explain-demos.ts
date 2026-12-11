@@ -21,7 +21,7 @@ import { measureEmbed, embedSizeProblems } from '../lib/explain-embed-size.ts';
 import { serve } from '../lib/explain-serve.ts';
 import { launch } from '../lib/browser.ts';
 import { reviewSubjects } from '../lib/explain-review-scene.ts';
-import { liveReviewPlan } from '../lib/explain-live-review.ts';
+import { liveReviewPlan } from '../lib/explain-live-plan.ts';
 import { narrowOpeningPlan } from '../lib/explain-story-review.ts';
 import { buildInputs } from '../lib/build-inputs.ts';
 import { catalogFacts } from '../lib/explain-artifacts.ts';

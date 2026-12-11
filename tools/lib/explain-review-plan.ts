@@ -8,17 +8,14 @@ import { READ_PX } from '../../app/embed-closeup.ts';
 import type { ExplainerDescription } from '../../explain/testing.ts';
 import { listTree, relativePosix, sha256 } from './hash.ts';
 import { MIN_PX, PHONE_VIEWPORT, REVIEW_WIDTHS } from './review-sizes.ts';
+import { LIVE_STATES } from './explain-live-plan.ts';
+export { LIVE_STATES } from './explain-live-plan.ts';
 
 /** A planned label can round a few millionths of a CSS pixel in the browser's SVG matrix. */
 export function readableOpeningLabel(pixels: number | null | undefined): boolean {
   return typeof pixels === 'number' && Number.isFinite(pixels) && pixels >= READ_PX - 1e-5;
 }
 
-/**
- * The most live states the review visits per live step, the farthest included; every state one
- * press away is visited however many there are (liveVisits in explain-live-review.ts).
- */
-export const LIVE_STATES = 6;
 /** The legibility floor for a live state's labels, as at a 1280 px stage: `rayner check`'s MIN_PX. */
 export const LIVE_MIN_PX = MIN_PX;
 

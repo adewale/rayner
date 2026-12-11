@@ -18,6 +18,7 @@ import { serve } from '../../tools/lib/explain-serve.ts';
 import { launch } from '../../tools/lib/browser.ts';
 import { liveSubjects, liveVisits, liveReviewPlan, reviewLiveStates } from '../../tools/lib/explain-live-review.ts';
 import { LIVE_STATES } from '../../tools/lib/explain-review-plan.ts';
+import {liveVisits as plannedVisits, liveReviewPlan as plannedReview, LIVE_STATES as PLANNED_STATES} from '../../tools/lib/explain-live-plan.ts';
 import { reviewScene } from '../../tools/lib/explain-review-scene.ts';
 
 /**
@@ -60,6 +61,9 @@ test('the visited live states: every state one press away, then breadth first, t
     start: { n: 0 }, events: ['UP', 'DOWN', 'STAY'], views: [],
     next: (s, e) => (e === 'UP' ? (s.n < 9 ? { n: s.n + 1 } : undefined) : e === 'DOWN' ? (s.n > 0 ? { n: s.n - 1 } : undefined) : s),
   });
+  assert.equal(liveVisits, plannedVisits, 'the reviewer uses the exact producer sampling function');
+  assert.equal(liveReviewPlan, plannedReview, 'the compatibility export retains the producer plan');
+  assert.equal(LIVE_STATES, PLANNED_STATES, 'the shared sampling policy retains its value');
   const visits = liveVisits(counter as never, { n: 0 });
   assert.deepEqual(visits, [['UP'], ['UP', 'UP'], ['UP', 'UP', 'UP'], ['UP', 'UP', 'UP', 'UP'], ['UP', 'UP', 'UP', 'UP', 'UP'], Array(9).fill('UP')]);
   assert.equal(visits.length, LIVE_STATES);

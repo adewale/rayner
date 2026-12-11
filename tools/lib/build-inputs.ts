@@ -4,8 +4,9 @@ import { COMPILED } from './roots.ts';
 import { listTree, relativePosix, sha256 } from './hash.ts';
 
 // Runtime assets are deliberately broad; Node tools follow the actual producer
-// imports. A reviewer, benchmark or release-script edit does not change a page.
-const producers = ['tools/lib/explain-build.ts', 'tools/lib/explain-project.ts', 'tools/lib/explain-shots.ts', 'tools/repo/lib/explain-gallery.ts', 'tools/lib/explain-embed-size.ts', 'tools/repo/lib/explain-site-describe.ts'];
+// imports, including the independent live obligations emitted by a catalog build.
+// Browser inspection, receipt acceptance, benchmarks and release scripts are not producers.
+const producers = ['tools/lib/explain-build.ts', 'tools/lib/explain-project.ts', 'tools/lib/explain-shots.ts', 'tools/repo/lib/explain-gallery.ts', 'tools/lib/explain-embed-size.ts', 'tools/repo/lib/explain-site-describe.ts', 'tools/lib/explain-live-plan.ts'];
 /** Existing local runtime imports, including re-exports and literal dynamic imports. */
 export async function importClosure(root: string, entries: readonly string[]): Promise<string[]> {
   root = resolve(root);
