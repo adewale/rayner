@@ -19,9 +19,10 @@ import { action } from './action.ts';
 import type { Action } from './action.ts';
 import { ImportedLabel, labelOf } from './labels.ts';
 import type { Scene, Mobject, Box, Vec, Style, ScheduledAnimation } from '../src/index.ts';
-import { center, unionBoxes } from '../src/box.ts';
-import { paintsFill, mergeLeaves } from '../src/mobject.ts';
+import { center, unionBoxes, pad } from '../src/box.ts';
+import { paintsFill, paintsStroke, mergeLeaves } from '../src/mobject.ts';
 import { curveCount } from '../src/vmobject.ts';
+import { paintReach } from '../src/svg.ts';
 import { regionBox, boxCenter, raised, emphasis, dimOpacity, emphasises, selfDescribed } from './look.ts';
 import type { Region } from './look.ts';
 import { resolverOf, diagramKey, diagramFindings, SVG_PX_PER_UNIT } from './diagram-snapshot.ts';
@@ -30,7 +31,7 @@ import { recordWalk } from './trace.ts';
 import { wordsOf, wordsFor, familyNames } from './words.ts';
 import type { Words } from './words.ts';
 import type { Description, DescriptionPart } from './trace.ts';
-import { blendPaint, parseColor } from '../src/color.ts';
+import { blendPaint, parseColor, isHex } from '../src/color.ts';
 import type {
   DiagramSpec,
   DiagramSnapshot,
@@ -331,6 +332,81 @@ function moved(m: Group, k: number, from: Vec, to: Vec): Group {
   target.shift([to[0] - from[0], to[1] - from[1]]);
   return target;
 }
+/** A filled path covers a box only when its boundary is proved outside the whole box.
+ * Cubics stay in their control hulls. Subdivision tightens those hulls; once they all
+ * miss, their endpoint chords have exactly the same winding inside the box. Unresolved
+ * curves retain the synthetic paper. No bounds-only claim can accept holes or corners.
+ */
+function paperCovers(m: Mobject, box: Box, paper: string): m is VMobject {
+  if (!(m instanceof VMobject) || m.children.length || !isHex(paper) || !isHex(m.style.fill, {alpha: true})) return false;
+  const fill = m.style.fill.toLowerCase(), color = parseColor(fill), background = parseColor(paper);
+  if (!color || !background || !color.every((v, i) => v === background[i]) ||
+      (fill.length === 5 && fill.at(-1) !== 'f') || (fill.length === 9 && !fill.endsWith('ff')) ||
+      m.style.fillOpacity !== 1 || (m.style.drawFraction ?? 1) !== 1) return false;
+  const wanted = pad(box, .001 + paintReach(m));
+  for (let at: Mobject | null = m; at; at = at.parent) {
+    if (at.style.opacity !== 1) return false;
+    const clip = at.clipBox;
+    if (clip && (clip[0] > wanted[0] || clip[1] > wanted[1] || clip[2] < wanted[2] || clip[3] < wanted[3])) return false;
+  }
+  const rings: Vec[][] = [];
+  const mid = (a: Vec, b: Vec): Vec => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const outside = (points: readonly Vec[]) => Math.max(...points.map(p => p[0])) < wanted[0] ||
+    Math.min(...points.map(p => p[0])) > wanted[2] || Math.max(...points.map(p => p[1])) < wanted[1] ||
+    Math.min(...points.map(p => p[1])) > wanted[3];
+  const inside = ([x, y]: Vec) => x >= wanted[0] && x <= wanted[2] && y >= wanted[1] && y <= wanted[3];
+  const boundary = (a: Vec, b: Vec, c: Vec, d: Vec, ring: Vec[], depth = 0): boolean => {
+    if (outside([a, b, c, d])) { ring.push(d); return true; }
+    if (inside(a) || inside(d) || depth === 12) return false;
+    const ab = mid(a, b), bc = mid(b, c), cd = mid(c, d), abc = mid(ab, bc), bcd = mid(bc, cd), half = mid(abc, bcd);
+    return boundary(a, ab, abc, half, ring, depth + 1) && boundary(half, bcd, cd, d, ring, depth + 1);
+  };
+  for (const path of m.subpaths) {
+    if (path.length < 8) continue;
+    if ((path.length - 2) % 6 || !path.every(Number.isFinite)) return false;
+    const first: Vec = [path[0]!, path[1]!], ring = [first];
+    for (let i = 0; i + 7 < path.length; i += 6)
+      if (!boundary([path[i]!, path[i + 1]!], [path[i + 2]!, path[i + 3]!],
+        [path[i + 4]!, path[i + 5]!], [path[i + 6]!, path[i + 7]!], ring)) return false;
+    const last = ring.at(-1)!;
+    // SVG fills implicitly close even an open subpath.
+    if (!boundary(last, last, first, first, ring)) return false;
+    rings.push(ring);
+  }
+  const [x, y] = center(wanted);
+  let winding = 0;
+  for (const ring of rings) for (let i = 1; i < ring.length; i++) {
+    const [x0, y0] = ring[i - 1]!, [x1, y1] = ring[i]!;
+    const side = (x1 - x0) * (y - y0) - (x - x0) * (y1 - y0);
+    if (y0 <= y && y1 > y && side > 0) winding++;
+    if (y0 > y && y1 <= y && side < 0) winding--;
+  }
+  return m.style.fillRule === 'evenodd' ? Math.abs(winding) % 2 === 1 : (m.style.fillRule === undefined || m.style.fillRule === 'nonzero') && winding !== 0;
+}
+
+/** Reuse only preceding captured paper in this label's own immutable paint order.
+ * Later decoration must itself be paper with its boundary/stroke clear of the glyphs;
+ * an intervening route or another label still needs the ordinary paper gap.
+ */
+function hasLabelPaper(captured: readonly Mobject[], label: Mobject, gap: Box, paper: string): boolean {
+  const before = captured.slice(0, captured.indexOf(label));
+  const glyphs = pad(label.box()!, paintReach(label));
+  return before.some((m, i) => paperCovers(m, gap, paper) && before.slice(i + 1).every(part => paperCovers(part, glyphs, paper)));
+}
+
+/** Put a necessary full gap below a final captured bordered-paper decoration, never
+ * below an arbitrary route or the base paper. Both its fill and stroke must be glyph-safe.
+ */
+function labelPaperIndex(captured: readonly Mobject[], label: Mobject, paper: string): number {
+  let index = captured.indexOf(label);
+  while (index > 0) {
+    const part = captured[index - 1]!;
+    if (!(part instanceof VMobject) || !paintsStroke(part.style) || !paperCovers(part, pad(label.box()!, paintReach(label)), paper)) break;
+    index--;
+  }
+  return index;
+}
+
 export class Diagram {
   readonly scene: Scene;
   /** The spec it was drawn from (after a morph, the morph's). */
@@ -433,17 +509,21 @@ export class Diagram {
       // glyph: a marked route otherwise remains visible through the counters.
       const owner = info.owner && snapshot.parts.find((p) => p.id === info.owner);
       if (owner && owner.from != null && owner.to != null) {
-        const labels = mob.children.filter((m) => labelOf(m));
+        const captured = [...mob.children], labels = captured.filter((m) => labelOf(m));
         for (const label of labels) {
           const b = label.box();
           if (!b) continue;
           const gap = Math.max(0.12, (labelOf(label)?.fontSize ?? 0) * 0.6);
+          const requested = pad(b, gap);
+          const stablePaper = !info.markerCarrier && !owner.markerCarrier && !info.id.startsWith('card:') && !owner.id.startsWith('card:');
+          if (stablePaper && hasLabelPaper(captured, label, requested, snapshot.palette.paper)) continue;
           const paper = new Rectangle({
             width: b[2] - b[0] + gap * 2, height: b[3] - b[1] + gap * 2,
             fill: snapshot.palette.paper, stroke: 'none',
           }).moveTo(center(b));
           // Keep the plate with the label through reveals, dimming and focus.
-          mob.insert(mob.children.indexOf(label), paper);
+          const before = captured[stablePaper ? labelPaperIndex(captured, label, snapshot.palette.paper) : captured.indexOf(label)]!;
+          mob.insert(mob.children.indexOf(before), paper);
         }
       }
       let route: VMobject | undefined;
