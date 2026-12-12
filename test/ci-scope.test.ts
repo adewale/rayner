@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
+import {execFileSync, spawnSync} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
 import {proseOnly, requiredJobs, completedCampaign, reusableProof} from '../tools/repo/lib/ci-scope.ts';
 test('only prose uses the small owner; every tracked executable input forces full validation', () => {
@@ -14,9 +14,12 @@ test('only prose uses the small owner; every tracked executable input forces ful
 });
 test('reusing a campaign requires every owner to have run successfully, the unprotected macOS 26 Safari lane included', () => {
   const jobs = requiredJobs.map(name => ({name, conclusion: 'success'}));
-  assert.equal(jobs.length, 9);
+  assert.equal(jobs.length, 11);
+  assert.ok(requiredJobs.includes('check-core'));
+  assert.ok(requiredJobs.includes('check-browser'));
   assert.ok(requiredJobs.includes('compatibility (macos-26, 24)'));
   assert.equal(completedCampaign(jobs), true);
+  assert.equal(completedCampaign(jobs.filter(job => !['check-core', 'check-browser'].includes(job.name))), false, 'an old aggregate success without both workers is not reusable proof');
   for (let i = 0; i < jobs.length; i++) {
     for (const conclusion of ['skipped', 'failure', 'cancelled', null])
       assert.equal(completedCampaign(jobs.map((job, j) => i === j ? {...job, conclusion} : job)), false);
@@ -62,7 +65,7 @@ test('a prose run reports every required compatibility context, and is never a c
 test('CI platform checks consume the early validated candidate and six story shards feed a complete final gate', async () => {
   const workflow = await readFile(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
   const job = (name: string) => workflow.split(new RegExp(`^  ${name}:$`, 'm'))[1]!.split(/^  [a-z-]+:$/m)[0]!;
-  for (const name of ['check', 'compatibility']) {
+  for (const name of ['check-core', 'check-browser', 'compatibility']) {
     assert.match(job(name), /needs: \[scope, package\]/);
     assert.doesNotMatch(job(name), /needs: \[scope, check\]/);
   }
@@ -70,8 +73,8 @@ test('CI platform checks consume the early validated candidate and six story sha
   assert.match(job('package'), /name: rayner-package-\$\{\{ github.sha \}\}/);
   assert.match(job('compatibility'), /name: rayner-package-\$\{\{ github.sha \}\}/);
   assert.doesNotMatch(job('check'), /run release:check/);
-  assert.match(job('check'), /if: always\(\) && needs.scope.outputs.full == 'true'/);
-  assert.match(job('check'), /run: test "\$PACKAGE_RESULT" = success/);
+  assert.match(job('check'), /if: always\(\)/);
+  assert.match(job('check'), /needs: \[scope, package, check-core, check-browser\]/);
   assert.match(job('story-part'), /part: \[1, 2, 3, 4, 5, 6\]/);
   assert.match(job('story-part'), /--shard \$\{\{ matrix.part \}\}\/6/);
   assert.match(job('story-part'), /browser-review-shard-\$\{\{ matrix.part \}\}-of-6.json/);
@@ -79,5 +82,64 @@ test('CI platform checks consume the early validated candidate and six story sha
   assert.match(job('story'), /test "\$CATALOG_RESULT" = success && test "\$STORY_RESULT" = success/);
   assert.ok(requiredJobs.includes('package'));
   assert.match(job('ci-status'), /if: always\(\)/);
-  assert.match(job('ci-status'), /needs: \[scope, package, check, catalog, story, compatibility\]/);
+  assert.match(job('ci-status'), /needs: \[scope, package, check-core, check-browser, check, catalog, story, compatibility\]/);
+});
+
+test('parallel validation owners retain exact setup, pins, oracle requirements and complete test commands', async () => {
+  const workflow = await readFile(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  const job = (name: string) => workflow.split(new RegExp(`^  ${name}:$`, 'm'))[1]!.split(/^  [a-z-]+:$/m)[0]!;
+  const core = job('check-core'), browser = job('check-browser');
+  const setup = (body: string) => body.slice(body.indexOf('      - uses: actions/checkout@'), body.indexOf('      - name: Check lettering capture and playback') >= 0
+    ? body.indexOf('      - name: Check lettering capture and playback') : body.indexOf('      - run: npm run check'));
+  assert.equal(setup(core), setup(browser), 'both independent runners retain the same source/browser/font setup');
+  for (const body of [core, browser]) {
+    assert.match(body, /^    needs: \[scope, package\]$/m);
+    assert.match(body, /^    if: always\(\) && needs.scope.outputs.full == 'true'$/m);
+    assert.match(body, /runs-on: ubuntu-24\.04/); assert.match(body, /^    timeout-minutes: 60(?:\s+#.*)?$/m);
+    assert.match(body, /\n    env:\n(?:      .*\n)*      RAYNER_REQUIRE_ORACLES: '1'/);
+    for (const pin of ['checkout@11d5960a326750d5838078e36cf38b85af677262', 'setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020', 'cache@0057852bfaa89a56745cba8c7296529d2fc39830']) assert.ok(body.includes(pin), pin);
+    assert.match(body, /persist-credentials: false/); assert.match(body, /fetch-depth: 0/);
+    assert.match(body, /node-version: 24\n +check-latest: true\n +cache: npm/);
+    for (const command of ['npm ci', 'npx playwright-core install --with-deps --only-shell chromium', 'npm run check']) assert.ok(body.includes(`- run: ${command}`), command);
+    for (const command of ['sudo apt-get update', 'sudo apt-get install -y fonts-lmodern', 'python3 -m venv out/lettering-venv',
+      'out/lettering-venv/bin/pip install -r tools/lettering-requirements.txt',
+      'LETTERING_CJK=1 RAYNER_LETTERING_PYTHON="$PWD/out/lettering-venv/bin/python" bash tools/lettering-outline-fonts.sh',
+      'echo "RAYNER_LETTERING_PYTHON=$PWD/out/lettering-venv/bin/python" >> "$GITHUB_ENV"',
+      'echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/ms-playwright" >> "$GITHUB_ENV"']) assert.ok(body.includes(command), command);
+    assert.match(body, /key: playwright-\$\{\{ runner.os \}\}-\$\{\{ runner.arch \}\}-\$\{\{ hashFiles\('package-lock.json'\) \}\}/);
+    assert.match(body, /PACKAGE_RESULT: \$\{\{ needs.package.result \}\}/);
+    assert.match(body, /run: test "\$PACKAGE_RESULT" = success/);
+    assert.equal(body.match(/^\s+if:/gm)?.length, 1, 'required commands have no conditional step exclusions');
+    assert.doesNotMatch(body, /continue-on-error|\|\||--test-(?:name|skip)-pattern|--test-only|FC_RUNS|needs:.*check(?:-core|-browser)?[\],]/);
+  }
+  assert.ok(core.includes('run: EXPLAIN_LETTERING=1 EXPLAIN_BROWSER=1 node tools/repo/ci-tests.ts --test --test-reporter=spec test/diagram-natural-lettering.test.ts test/lettering-cache.test.ts test/lettering-outlines.test.ts test/lettering-styles.test.ts test/lettering-rtl.test.ts test/lettering-*-audit.test.ts test/snapshot-capture.test.ts'));
+  assert.ok(core.includes('run: FULL=1 node tools/repo/ci-tests.ts --expose-gc --test test/*.test.ts test/browser/*.test.ts scenes/*/*/*.test.ts'));
+  assert.doesNotMatch(core, /run: npm run test:embeds/);
+  assert.match(browser, /run: npm run test:embeds/); assert.doesNotMatch(browser, /run: FULL=1/);
+  const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(pkg.scripts['test:embeds'], 'EXPLAIN_BROWSER=1 node tools/repo/ci-tests.ts --test test/browser/*.test.ts');
+});
+
+test('required check executes its real aggregate shell and rejects every missing or unsuccessful selected owner', async () => {
+  const workflow = await readFile(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  const body = workflow.split(/^  check:$/m)[1]!.split(/^  [a-z-]+:$/m)[0]!;
+  assert.match(body, /if: always\(\)/); assert.doesNotMatch(body, /continue-on-error/);
+  assert.match(body, /needs: \[scope, package, check-core, check-browser\]/);
+  for (const binding of ['SCOPE_RESULT: ${{ needs.scope.result }}', 'FULL: ${{ needs.scope.outputs.full }}',
+    'PACKAGE_RESULT: ${{ needs.package.result }}', "CORE_RESULT: ${{ needs['check-core'].result }}", "BROWSER_RESULT: ${{ needs['check-browser'].result }}"]) assert.ok(body.includes(binding), binding);
+  const script = /^        run: \|\n((?:          .*\n)+)/m.exec(body)?.[1]?.replace(/^          /gm, '');
+  assert.ok(script, 'the required check runs an actual aggregate shell');
+  const good: Record<string, string> = {SCOPE_RESULT: 'success', FULL: 'true', PACKAGE_RESULT: 'success', CORE_RESULT: 'success', BROWSER_RESULT: 'success'};
+  const inherited = {...process.env}; for (const key of Object.keys(good)) delete inherited[key];
+  const run = (env: Record<string, string>) => spawnSync('bash', ['--noprofile', '--norc', '-e', '-c', script], {env: {...inherited, ...env}, encoding: 'utf8'}).status;
+  assert.equal(run(good), 0);
+  for (const owner of ['SCOPE_RESULT', 'PACKAGE_RESULT', 'CORE_RESULT', 'BROWSER_RESULT']) {
+    for (const status of ['', 'failure', 'skipped', 'cancelled', 'timed_out', 'neutral', 'stale', 'null']) assert.notEqual(run({...good, [owner]: status}), 0, `${owner}/${status}`);
+    const missing = {...good}; delete missing[owner];
+    assert.notEqual(run(missing), 0, `missing ${owner}`);
+  }
+  for (const full of ['', 'FALSE', '0', 'undefined']) assert.notEqual(run({...good, FULL: full}), 0, `invalid scope ${full}`);
+  const prose = {...good, FULL: 'false', PACKAGE_RESULT: 'skipped', CORE_RESULT: 'skipped', BROWSER_RESULT: 'skipped'};
+  assert.equal(run(prose), 0, 'only an explicit successful prose decision allows unselected workers');
+  assert.notEqual(run({...prose, SCOPE_RESULT: 'failure'}), 0);
 });
