@@ -63,9 +63,13 @@ type TaskFrame = { participant: Participant; task: number; location: string[] };
 type SampleFrame = { task: number; outcomes: { participant: Participant; colour: Colour; meaning: string }[] };
 export function frames(p: Participant): [StagedStep<TaskFrame>, StagedStep<SampleFrame>] {
   const n = gaveUp(p)[0]!;
-  const row = PARTICIPANTS.map((q) => colourOf(n, q));
+  const outcomes = PARTICIPANTS.map(participant => {
+    const colour = colourOf(n, participant);
+    return { participant, colour, meaning: MEANING[colour] };
+  });
+  const row = outcomes.map(o => o.colour);
   const stuck = row.filter((c) => c === 'black').length;
-  const rest = (['green', 'yellow', 'orange', 'red', 'gray'] as const)
+  const rest = COLOURS.filter(c => c !== 'black')
     .map((c) => [c, row.filter((x) => x === c).length] as const)
     .filter(([, k]) => k > 0)
     .map(([c, k]) => `${people(k)} ${phrase[c]}`);
@@ -92,14 +96,8 @@ export function frames(p: Participant): [StagedStep<TaskFrame>, StagedStep<Sampl
       id: 'reader-sample',
       title: `${people(stuck, true)} of the six gave up on ${named[n]}`,
       line: `The others: ${rest.join(', ')}.`,
-      caption: `Count the black marks. Gray means the researchers excluded that approach. Now change the question. Across all eleven tasks, do the give-ups cluster around just a few people?`,
-      state: {
-        task: n,
-        outcomes: PARTICIPANTS.map((q) => {
-          const colour = colourOf(n, q);
-          return { participant: q, colour, meaning: MEANING[colour] };
-        }),
-      },
+      caption: `Count the labels that say “Could not complete”. ${row.includes('gray') ? '“Outside study scope” means the researchers excluded that approach. ' : ''}Across all eleven tasks, do the give-ups cluster around just a few people?`,
+      state: { task: n, outcomes },
       draw: (st, s) =>
         new Group(
           ...st.outcomes.map(({ participant: q, colour: color }, i) => {

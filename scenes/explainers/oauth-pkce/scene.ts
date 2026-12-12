@@ -95,7 +95,7 @@ export default class OAuthExplainer extends Scene {
     const diagramOf = (d: Diagram, name: 'theft' | 'seq') => s.diagramView(d, (_st, sh) => having(sh, name)[name]);
     const shows = async (v: View, name: 'theft' | 'seq', change: Partial<Shown>) => {
       this.shown[name] = { ...having(this.shown, name)[name], ...change };
-      await this.play(v.sync({ runTime: 0.45 }));
+      await v.sync({ runTime: 0.45 });
     };
     this.shown.theft = NOTHING_SHOWN;
     const theftView = diagramOf(theft, 'theft');
@@ -146,11 +146,11 @@ export default class OAuthExplainer extends Scene {
     ];
     await derive.walk(hops);
     this.shown.derive = { ...derived(), walked: hops };
-    await this.play(deriveView.sync({ runTime: 0.45 }));
+    await deriveView.sync({ runTime: 0.45 });
     this.shown.derive = { ...derived(), marked: true };
-    await this.play(deriveView.sync({ runTime: 0.45 }));
+    await deriveView.sync({ runTime: 0.45 });
     this.shown.derive = { ...derived(), lit: 'code_challenge' };
-    await this.play(values.sync({ runTime: 0.4 }));
+    await values.sync({ runTime: 0.4 });
     this.state = { verifier: VERIFIER, challenge };
 
     const flow = pkceFlow(attacker, VERIFIER, GUESS),
@@ -245,7 +245,7 @@ export default class OAuthExplainer extends Scene {
       title: 'The code crosses the browser; the verifier does not',
       line: 'Trace the verifier. Which lane does it use?',
       caption:
-        'Drawn by channel, the sign-in uses two routes. The challenge and the code pass through the browser and the system redirect, the red lane, where another app can read them. The verifier goes only in the client’s own TLS request, the green lane, with the code. Reading the challenge does not help a thief: finding a verifier whose S256 equals it is infeasible. The protection lasts while the verifier stays secret: an attacker who reads the app’s memory gets both.',
+        'Follow the code through both lanes. Another app can read the challenge and the code on the browser and redirect route. The verifier goes only in the client’s own TLS request with the code. Finding a verifier whose S256 matches the challenge is infeasible. The protection depends on keeping the verifier secret. An attacker who can read the app’s memory gets both.',
     });
     const map = lanes(flow),
       held = readable(flow);
