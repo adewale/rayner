@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { diagramOf, loadSnapshots } from '../../../explain/testing.ts';
+import {Rectangle, toSvgString} from '../../../src/index.ts';
+import type {Mobject} from '../../../src/index.ts';
+import {renderAsync} from '@resvg/resvg-js';
+import {labelPaperPixels} from '../lib/oracle/diagram-paper-native.ts';
 
 // ------------------------------------------------------------------ ER words, on the pinned snapshot
 
@@ -67,4 +71,44 @@ test('an ER relationship’s markers and label background belong to it: the labe
   const faded = opacity(plain, 'rel:ROUTE-TRIP#0');
   // (A link's invisible route path stays at opacity 0.)
   assert.ok(opacity(dimmed, 'rel:ROUTE-TRIP#0').every((o, i) => (faded[i] ? o < faded[i]! : o === 0)));
+});
+
+test('all six captured ER label backgrounds, full paper gaps and words contribute native pixels', async () => {
+  const d = await shown(), relationships = er!.parts.filter(part => part.id.startsWith('rel:'));
+  assert.equal(relationships.length, 6);
+  const pixels = async (width: number) => (await renderAsync(toSvgString(d.scene, {width}), {font: {loadSystemFonts: false}})).pixels;
+  const changed = (a: Uint8Array, b: Uint8Array) => {
+    assert.equal(a.length, b.length);
+    let count = 0;
+    for (let i = 0; i < a.length; i += 4)
+      if ([0, 1, 2, 3].some(channel => a[i + channel] !== b[i + channel])) count++;
+    return count;
+  };
+  const without = async (member: Mobject, width: number) => {
+    const family = member.family(), opacity = family.map(part => part.style.opacity);
+    try { family.forEach(part => part.setStyle({opacity: 0}, false)); return await pixels(width); }
+    finally { family.forEach((part, i) => part.setStyle({opacity: opacity[i]!}, false)); }
+  };
+  let cases = 0;
+  for (const width of [848, 1280]) {
+    const actual = await pixels(width);
+    for (const relationship of relationships) {
+      const labelKey = `rel-label:${relationship.id.slice(4)}`, backgroundKey = labelKey + ':bg';
+      const captured = d.shapes(backgroundKey);
+      assert.equal(captured.length, 1, `${backgroundKey}: the authentic captured path is retained`);
+      for (const member of captured)
+        assert.ok(changed(actual, await without(member, width)) > 0, `${backgroundKey} at ${width}: the captured border contributes`);
+      // Captured paths replay as VMobjects; the constructor's new paper is a Rectangle.
+      // Its parent or exact child position is immaterial to this painted-contribution proof.
+      const generated = d.get(relationship.id).family().filter(part => part instanceof Rectangle);
+      assert.equal(generated.length, 1, `${backgroundKey}: retain the required generated paper alongside the captured paths`);
+      for (const member of generated)
+        assert.ok(changed(actual, await without(member, width)) > 0, `${backgroundKey} at ${width}: the full generated gap contributes`);
+      const word = await labelPaperPixels(d.scene, labelKey, width);
+      assert.ok(word.members.some(member => member.label && member.changed > 0), `${labelKey}: its lettering contributes`);
+      assert.equal(word.unobscured, true, `${labelKey}: its complete source lettering is unobscured`);
+      cases++;
+    }
+  }
+  assert.equal(cases, 12);
 });

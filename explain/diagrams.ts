@@ -337,14 +337,14 @@ function moved(m: Group, k: number, from: Vec, to: Vec): Group {
  * miss, their endpoint chords have exactly the same winding inside the box. Unresolved
  * curves retain the synthetic paper. No bounds-only claim can accept holes or corners.
  */
-function paperCovers(m: Mobject, box: Box, paper: string): m is VMobject {
+function paperCovers(m: Mobject, box: Box, paper: string, commonFrame?: Group): m is VMobject {
   if (!(m instanceof VMobject) || m.children.length || !isHex(paper) || !isHex(m.style.fill, {alpha: true})) return false;
   const fill = m.style.fill.toLowerCase(), color = parseColor(fill), background = parseColor(paper);
   if (!color || !background || !color.every((v, i) => v === background[i]) ||
       (fill.length === 5 && fill.at(-1) !== 'f') || (fill.length === 9 && !fill.endsWith('ff')) ||
       m.style.fillOpacity !== 1 || (m.style.drawFraction ?? 1) !== 1) return false;
   const wanted = pad(box, .001 + paintReach(m));
-  for (let at: Mobject | null = m; at; at = at.parent) {
+  for (let at: Mobject | null = m; at && at !== commonFrame; at = at.parent) {
     if (at.style.opacity !== 1) return false;
     const clip = at.clipBox;
     if (clip && (clip[0] > wanted[0] || clip[1] > wanted[1] || clip[2] < wanted[2] || clip[3] < wanted[3])) return false;
@@ -405,6 +405,33 @@ function labelPaperIndex(captured: readonly Mobject[], label: Mobject, paper: st
     index--;
   }
   return index;
+}
+
+/** ER capture gives a label's bordered paper its own adjacent chrome part. Only
+ * the exact canonical companion, under the same normalized relation, can receive
+ * its automatic gap. Captured members stay in their original groups and order.
+ */
+function labelBackground(previous: Part | undefined, info: SnapshotPart, captured: readonly Mobject[],
+  label: Mobject, owner: SnapshotPart, root: Group, paper: string): VMobject | undefined {
+  if (!previous || !info.id.startsWith('rel-label:') || info.role !== 'label' || info.kind !== 'text' ||
+      owner.role !== 'relationship' || owner.kind !== 'connector' ||
+      info.from != null || info.to != null || info.route != null ||
+      previous.info.id !== `${info.id}:bg` || previous.info.role !== 'chrome' || previous.info.kind !== 'shape' ||
+      previous.info.owner !== info.owner || owner.id !== `rel:${info.id.slice('rel-label:'.length)}` ||
+      previous.info.markerCarrier || previous.info.from != null || previous.info.to != null || previous.info.route != null ||
+      previous.shapes.length !== 1 || previous.labels.length || previous.mob.children.length !== 1 ||
+      captured.length !== 1 || captured[0] !== label || previous.mob.parent !== root ||
+      previous.mob.clipBox || root.style.opacity !== 1) return undefined;
+  const background = previous.shapes[0]!;
+  if (previous.mob.children[0] !== background || background.clipBox || !paintsStroke(background.style)) return undefined;
+  // ImportedLabel itself is a nonpainting Group. Its default stroke is not glyph ink;
+  // only the actual drawable descendants contribute stroke/cap/miter reach.
+  const glyphInk = unionBoxes(label.family().flatMap(part => part instanceof VMobject && part.hasPoints() &&
+    (paintsFill(part.style) || paintsStroke(part.style)) && part.box() ? [pad(part.box()!, paintReach(part))] : []));
+  if (!glyphInk) return undefined;
+  // The root's fixed viewport is applied after the shared fit below. Its pre-fit
+  // coordinates cannot clip one sibling differently; every local clip is retained/rejected.
+  return paperCovers(background, glyphInk, paper, root) ? background : undefined;
 }
 
 export class Diagram {
@@ -485,6 +512,7 @@ export class Diagram {
     this.#emphasis = emphasis(snapshot.palette);
     this.dimmed = dimOpacity(snapshot.palette);
     emphasises(scene, () => this.emphasised());
+    let previous: Part | undefined;
     for (const info of partsOf(snapshot)) {
       const mob = new Group();
       this.partIds.set(mob, info.id);
@@ -517,13 +545,19 @@ export class Diagram {
           const requested = pad(b, gap);
           const stablePaper = !info.markerCarrier && !owner.markerCarrier && !info.id.startsWith('card:') && !owner.id.startsWith('card:');
           if (stablePaper && hasLabelPaper(captured, label, requested, snapshot.palette.paper)) continue;
+          const companion = stablePaper && snapshot.family === 'er'
+            ? labelBackground(previous, info, captured, label, owner, this.#root, snapshot.palette.paper) : undefined;
+          if (companion && paperCovers(companion, requested, snapshot.palette.paper, this.#root)) continue;
           const paper = new Rectangle({
             width: b[2] - b[0] + gap * 2, height: b[3] - b[1] + gap * 2,
             fill: snapshot.palette.paper, stroke: 'none',
           }).moveTo(center(b));
           // Keep the plate with the label through reveals, dimming and focus.
-          const before = captured[stablePaper ? labelPaperIndex(captured, label, snapshot.palette.paper) : captured.indexOf(label)]!;
-          mob.insert(mob.children.indexOf(before), paper);
+          if (companion) previous!.mob.insert(0, paper);
+          else {
+            const before = captured[stablePaper ? labelPaperIndex(captured, label, snapshot.palette.paper) : captured.indexOf(label)]!;
+            mob.insert(mob.children.indexOf(before), paper);
+          }
         }
       }
       let route: VMobject | undefined;
@@ -533,8 +567,10 @@ export class Diagram {
         for (const p of info.route.slice(1)) route.addLineTo(p);
         mob.add(route);
       }
-      this.#parts.set(info.id, { info, mob, shapes, labels, ...(route ? { route } : {}) });
+      const part: Part = { info, mob, shapes, labels, ...(route ? { route } : {}) };
+      this.#parts.set(info.id, part);
       this.#root.add(mob);
+      previous = part;
     }
     // Some renderer labels overhang the declared SVG canvas (notably XY ticks).
     // Fit all artwork as well as that canvas, rather than clipping those labels.
