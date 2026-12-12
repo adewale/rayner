@@ -193,12 +193,14 @@ export function drawShell({ muted, paper }: Pick<Ink, 'muted' | 'paper'>) {
   keyed(shell, 'bucket:shell');
   return shell;
 }
-/** The bucket's level at `n` of `capacity` tokens; an empty bucket keeps a sliver 0.001 tall, so it can still be seen. */
+/** The exact balance: an empty bucket is a stroked zero baseline, with no filled area. */
 export function drawLevel(n: number, capacity: number, { emphasis }: Pick<Ink, 'emphasis'>) {
   const level = new Rectangle({
     width: SHELL_W - 0.16,
-    height: Math.max(0.001, ((Y5 - Y0) * n) / capacity),
-    stroke: 'none',
+    height: ((Y5 - Y0) * n) / capacity,
+    // Keep both paint hues stable during positive ↔ zero morphs; only the baseline's width changes.
+    stroke: emphasis,
+    strokeWidth: n === 0 ? 0.03 : 0,
     fill: emphasis,
   }).moveTo([SHELL_X, Y0], [0, -1]);
   keyed(level, 'bucket:level');

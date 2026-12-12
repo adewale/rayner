@@ -8,6 +8,11 @@ import { readFileSync } from 'node:fs';
 import { withIntent } from '../../../explain/testing.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 
+import {Scene, Rectangle, Transform, linear} from '../../../src/index.ts';
+import {stage} from '../../../explain/index.ts';
+import {drawAxes, drawLevel, drawShell, SHELL_X} from './picture.ts';
+import {paintedPixels} from '../lib/native-ink.ts';
+
 // The scene's metadata with its script's intent adopted, as the command adopts it.
 const scriptMeta = withIntent(TokenBucketExplainer, readFileSync('scenes/explainers/token-bucket/script.md', 'utf8'), 'scenes/explainers/token-bucket/script.md').meta as ExplainerMeta;
 
@@ -55,4 +60,78 @@ test('token-bucket: the script\'s check answers are the model\'s, word for word'
   const refused = shifted.filter((m) => !m.ok).map((m) => perSecond(m.rate));
   assert.equal(refused.length, 1, 'the answer names one rate');
   assert.equal(moved, `At ${refused[0]} only. ${shifted.map((m, i) => `${i ? 'at' : 'At'} ${m.rate} a second R9 leaves ${say(m.left)} and R10 finds ${say(m.found)}`).join('; ')}. Half a second has to earn the token R9 did not leave.`);
+});
+
+
+test('the level uses exact chart quantities, with a visible zero baseline rather than a positive sliver', async () => {
+  await loadFonts();
+  const scene = new Scene({async frame() {}}), colours = stage(scene, {style: 'github-dark'}).look;
+  const {axes} = drawAxes(5, 5, colours), zero = axes.c2p(0, 0)[1];
+  const shell = drawShell(colours); scene.add(shell);
+  for (const tokens of [0, .0001, .001, .5, 1, 2.5, 5]) {
+    const level = drawLevel(tokens, 5, colours), expected = axes.c2p(0, tokens)[1];
+    assert.equal(level.key, 'bucket:level');
+    assert.ok(level instanceof Rectangle);
+    assert.ok(Math.abs(level.box()![1] - zero) < 1e-6);
+    assert.ok(Math.abs(level.box()![3] - expected) < 1e-6, `${tokens}: the bar and chart share the exact balance`);
+    assert.ok(Math.abs(level.height() - (expected - zero)) < 1e-6);
+    assert.equal(level.style.fill, colours.emphasis, 'a stable fill hue prevents hollow mid-morph bars');
+    assert.equal(level.style.stroke, colours.emphasis);
+    assert.equal(level.style.strokeWidth, tokens === 0 ? .03 : 0);
+    if (tokens === 0) assert.equal(level.height(), 0, 'zero has no fabricated filled area');
+  }
+  let cases = 0;
+  for (const tokens of [5, 1, 0, .5]) {
+    const level = drawLevel(tokens, 5, colours); scene.add(level);
+    for (const width of [358, 848, 1280]) {
+      assert.ok(await paintedPixels(scene, level, width) > 0, `${tokens}/${width}: the real level indicator contributes native pixels`);
+      if (tokens === 0) {
+        level.setStyle({strokeWidth: 0});
+        try {assert.equal(await paintedPixels(scene, level, width), 0, 'zero area contributes no fill pixels without its explicit baseline');}
+        finally {level.setStyle({strokeWidth: .03});}
+      }
+      cases++;
+    }
+    scene.remove(level);
+  }
+  const legacy = new Rectangle({width: .94, height: .001, fill: colours.emphasis, stroke: 'none'}).moveTo([SHELL_X, zero], [0, -1]);
+  scene.add(legacy);
+  for (const width of [358, 848, 1280]) assert.equal(await paintedPixels(scene, legacy, width), 0, 'the former claimed-visible sliver really contributes no pixels');
+  assert.equal(cases, 12);
+});
+
+test('positive to zero to positive morphs retain filled positive balances and the same Rectangle carrier', async () => {
+  const animate = async (hollow = false) => {
+    const seen: {height: number; fill: string; fillOpacity: number; opacity: number; same: boolean}[] = [];
+    let carrier: Rectangle;
+    class Gauge extends Scene {
+      override async construct() {
+        const colours = stage(this, {style: 'github-dark'}).look;
+        carrier = drawLevel(1, 5, colours); this.add(drawShell(colours), carrier);
+        const empty = drawLevel(0, 5, colours); if (hollow) empty.setStyle({fill: 'none'});
+        await this.play(new Transform(carrier, empty, {runTime: .3, rateFunc: linear}));
+        await this.play(new Transform(carrier, drawLevel(.5, 5, colours), {runTime: .3, rateFunc: linear}));
+      }
+    }
+    await new Gauge({async frame(scene) {
+      const level = scene.find('bucket:level');
+      if (!carrier) {assert.equal(level, undefined, 'only the initial blank frame precedes the carrier'); return;}
+      assert.ok(level instanceof Rectangle);
+      seen.push({height: level.height(), fill: level.style.fill, fillOpacity: level.style.fillOpacity,
+        opacity: level.style.opacity, same: level === carrier});
+    }}).run();
+    return seen;
+  };
+  const assertFilled = (seen: Awaited<ReturnType<typeof animate>>) => {
+    assert.ok(seen.length >= 18, 'both complete transitions are sampled');
+    assert.ok(seen.some(frame => frame.height === 0));
+    assert.ok(seen.some(frame => frame.height > .3 && frame.height < .8), 'positive intermediate frames are actually exercised');
+    for (const frame of seen) {
+      assert.equal(frame.same, true, 'the addressed carrier survives both transitions');
+      if (frame.height > .01) assert.ok(frame.fill !== 'none' && frame.fillOpacity === 1 && frame.opacity === 1, 'a positive intermediate balance must stay filled');
+    }
+  };
+  assertFilled(await animate());
+  const hollowFrames = await animate(true);
+  assert.throws(() => assertFilled(hollowFrames), /positive intermediate balance/);
 });
