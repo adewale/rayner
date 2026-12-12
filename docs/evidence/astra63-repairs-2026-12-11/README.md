@@ -1,6 +1,6 @@
 # Visible subject repairs
 
-The ring-buffer, cache and refusal-rail pairs are unmodified Chromium stage captures at a 390 px browser width. The PostgreSQL pair is an unmodified native raster at 848 px. Each pair retains the same viewpoint. [Capture metadata](captures.json) records image hashes, settings, renderers and original source references. The linked checks also exercise desktop and framed readers.
+The ring-buffer, cache, refusal-rail and Lantern pairs are unmodified Chromium stage captures at a 390 px browser width. The PostgreSQL pair is an unmodified native raster at 848 px. Each pair retains the same viewpoint. [Capture metadata](captures.json) records image hashes, settings, renderers and original source references. The linked checks also exercise desktop and framed readers.
 
 ## Refused ring-buffer input
 
@@ -31,6 +31,18 @@ The Poppy refusal rail underlines the remedy the agent applied. The mark touched
 | [![Sign in descender touching its underline](refusals-rail-before.png)](refusals-rail-before.png) | [![Sign in separated from its unchanged underline](refusals-rail-after.png)](refusals-rail-after.png) |
 
 These raw stage captures were taken in a 390 × 844 browser viewport and retain the same full-stage camera. The [scene keeper](../../../scenes/explainers/poppy-refusals/scene.test.ts) checks all six lit remedy names and their marks over four raster widths, with the old height as an inverse. The [served keeper](../../../test/browser/poppy-refusals-rail.test.ts) checks all nine resting steps at phone and desktop widths and in a phone frame. The old standalone scope/seal views reject; all 27 repaired rows pass. Astra independently verified native masks, complete compact tours and the actual before/after images.
+
+## Lantern's midpoint reference
+
+At the played frame, the dot completely covered the track's middle tick. All three reference ticks now extend equally beyond the dot and the larger ghost outline, keeping the midpoint visible. The dot's size and motion, mark positions, camera and timing stay the same.
+
+| Before: the middle tick is covered | After: its tips remain visible around the dot |
+| --- | --- |
+| [![Lantern dot covering the short midpoint tick](lantern-before.png)](lantern-before.png) | [![The midpoint tick extending above and below the same dot](lantern-after.png)](lantern-after.png) |
+
+These unmodified first-view stage captures use the same 390 × 844 phone viewport and viewpoint. The before image is byte-identical to the failing hosted `nudge` capture at `eef88f60`; the after capture uses `a99e934d`. The displayed SVG fingerprint and character count recompute from the changed drawing. Fractional CSS sizing produces a 358 × 253 PNG; the review's native evidence raster is 358 × 252.
+
+The [scene keeper](../../../scenes/explainers/lantern/scene.test.ts) checks effective tick and dot contributions, the old covered midpoint as an inverse, and the track's frame clearance. The [served keeper](../../../test/browser/lantern-ticks.test.ts) covers both motion settings and all seven phases at phone, desktop and framed phone widths: 42 reader rows. Astra independently repeated played/seek subjects, deliberate tick removal and restoration, native contributions and recomputed motion fingerprints.
 
 ## Tiny PostgreSQL page slices
 

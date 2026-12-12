@@ -217,6 +217,88 @@
         "emphasis: rail:sign-in:name"
       ],
       "error": null
+    },
+    {
+      "image": "lantern-before.png",
+      "sha256": "b953d3b519366fc92850989b96c7c743c49caf39e5f4daf95542ce11e0830c1a",
+      "capture": "Unmodified actual pinned-browser .stage screenshot; no editing or crop",
+      "browser": "156.0.8078.4",
+      "browserRevision": 1248,
+      "canonicalSource": "eef88f60041d469f163ffdd8c65b711e4bee58e2",
+      "picturePath": "scenes/explainers/lantern/picture.ts",
+      "pictureSha256": "21a82f1a062667dcb0b48880e2b122aed0b9f9c2b8d3c3b1f804eab60d113a07",
+      "settings": {
+        "motion": "nudge"
+      },
+      "step": "played",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "framed": false,
+      "viewIndex": 0,
+      "viewBox": "-7578.333 -2269.831 7756.666 5460.677",
+      "stageCssRect": [
+        16,
+        233.1875,
+        374,
+        485.21875
+      ],
+      "pngSize": {
+        "width": 358,
+        "height": 253
+      },
+      "nativeEvidenceRaster": {
+        "width": 358,
+        "height": 252
+      },
+      "computedReadout": {
+        "svgFingerprint": "407f1223",
+        "characters": 1334
+      },
+      "originalEvidence": "out/astra63-repairs/astra-review-lantern/hosted/played.390.png",
+      "note": "Before image is byte-identical to the hosted story5 capture and independent eef replay. After uses same camera and viewport; fingerprints and character count recompute from the changed track."
+    },
+    {
+      "image": "lantern-after.png",
+      "sha256": "47a8bd4bb7ce2feed2e15e29842455ad7de9f680a0d3ffd17aa4b9c3bdd90714",
+      "capture": "Unmodified actual pinned-browser .stage screenshot; no editing or crop",
+      "browser": "156.0.8078.4",
+      "browserRevision": 1248,
+      "canonicalSource": "a99e934db72b81d6d958eab9caacd52e8ff96e25",
+      "picturePath": "scenes/explainers/lantern/picture.ts",
+      "pictureSha256": "1ca1c7860bc2ce8ce53b4e9dbf569883989def4397c10643bf291fbbc8650c07",
+      "settings": {
+        "motion": "nudge"
+      },
+      "step": "played",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "framed": false,
+      "viewIndex": 0,
+      "viewBox": "-7578.333 -2269.831 7756.666 5460.677",
+      "stageCssRect": [
+        16,
+        233.1875,
+        374,
+        485.21875
+      ],
+      "pngSize": {
+        "width": 358,
+        "height": 253
+      },
+      "nativeEvidenceRaster": {
+        "width": 358,
+        "height": 252
+      },
+      "computedReadout": {
+        "svgFingerprint": "03c88c79",
+        "characters": 1337
+      },
+      "originalEvidence": "out/astra63-repairs/astra-review-lantern/after/pinned-1-allpaintscreens-0.png",
+      "note": "Before image is byte-identical to the hosted story5 capture and independent eef replay. After uses same camera and viewport; fingerprints and character count recompute from the changed track."
     }
   ]
 }
