@@ -1,4 +1,4 @@
-import { Circle, Group, Line, Polygon, Rectangle, VMobject, keyed } from '../../../src/index.ts';
+import { Circle, Group, Line, Polygon, Rectangle, keyed } from '../../../src/index.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
 import type { DrawContext } from '../../../explain/index.ts';
 import { emphasised, keyedParts } from '../../../explain/drawing.ts';
@@ -98,13 +98,9 @@ export const paceClock = (s: DrawContext, remaining: number): Mobject => clock(s
 const poly = (points: Vec[], colour: string) => new Polygon(points, { fill: colour, stroke: 'none' });
 const keyedPart = <T extends Mobject>(m: T, k: string): T => keyed(m, k);
 
-/** A key cut for one service: the kit's key with a square plate round its bow, so it reads as a different key at a glance. */
+/** One service key: a square bow, the same round bore, and one two-scope blade. */
 export function serviceKey(s: DrawContext, { at, size, teeth, onPaper = false }: { at: Vec; size: number; teeth: number; onPaper?: boolean }): Group {
-  const bow: Vec = [at[0] - 0.66 * size, at[1]], o = 0.4 * size, i = 0.17 * size, colour = onPaper ? TONE.brassDeep : TONE.brass;
-  const plate = new VMobject({ fill: colour, stroke: 'none', fillRule: 'evenodd' });
-  const square = (h: number): Vec[] => [[bow[0] - h, bow[1] - h], [bow[0] + h, bow[1] - h], [bow[0] + h, bow[1] + h], [bow[0] - h, bow[1] + h]];
-  for (const pts of [square(o), square(i)]) { plate.startNewPath(pts[0]!); for (const p of pts.slice(1)) plate.addLineTo(p); plate.closePath(); }
-  return new Group(key(s, { at, size, teeth, onPaper }), plate);
+  return key(s, { at, size, teeth, onPaper, bow: 'square' });
 }
 
 /** Where each part of a hero ticket centred at `at` sits, and the box a ring round it takes. */
@@ -123,8 +119,7 @@ function partsOf(at: Vec): Record<'seal' | 'key' | 'tab', { at: Vec; w: number; 
  * hung under its body on a cord. Keyed `ticket` (the ticket and its marks) and `ticket:tab`, `ticket:tab:version`.
  */
 function heroTicket(s: DrawContext, at: Vec, o: { teeth: number; mcpKey: boolean; expired: boolean; cracked: boolean; version: string }): Mobject[] {
-  const p = partsOf(at), body: Mobject[] = [ticket(s, { at, keyTeeth: o.teeth }).scale(BIG, { aboutPoint: at })];
-  if (o.mcpKey) body.push(serviceKey(s, { at: p.key.at, size: 0.52 * BIG, teeth: 2, onPaper: true }));
+  const p = partsOf(at), body: Mobject[] = [ticket(s, { at, keyTeeth: o.teeth, keyBow: o.mcpKey ? 'square' : 'round' }).scale(BIG, { aboutPoint: at })];
   if (o.expired) body.push(clock(s, { at: [p.key.at[0] - 0.62, p.key.at[1]], r: 0.36, remaining: 0 }));
   if (o.cracked) {
     const [cx, cy] = p.seal.at;

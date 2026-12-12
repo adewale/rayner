@@ -4,11 +4,14 @@ import { Text, VMobject, toSvgString } from '../../../src/index.ts';
 import { loadFonts, loadProject } from '../../../explain/testing.ts';
 import { routeInkCheck } from '../lib/route-ink/fidelity.ts';
 import Refusals from './scene.ts';
-import { SEAL_AT, RAIL, FIX_NAME } from './picture.ts';
+import { SEAL_AT, RAIL, FIX_NAME, drawWorld, PALETTE } from './picture.ts';
 import type { World } from './model.ts';
 import type { Box, Mobject, Scene } from '../../../src/index.ts';
 import {renderAsync} from '@resvg/resvg-js';
-import {SPACE,STROKE} from '../lib/poppy-kit.ts';
+import {drawContext} from '../../../explain/drawing.ts';
+import {isRefusal} from '../../../explain/index.ts';
+import {STORY,next,start} from './model.ts';
+import {SPACE,STROKE,TONE} from '../lib/poppy-kit.ts';
 
 await loadFonts();
 
@@ -234,4 +237,42 @@ test('the remedy rail keeps all six lit names and their native glyph ink above f
   }}).run();
   assert.equal(resting,9);assert.equal(pairs,8);assert.equal(nativePairs,32);
   assert.deepEqual([...lit].sort(),[...RAIL].sort());assert.deepEqual([...oldIntersections].sort(),['fix','sign-in']);
+});
+
+test('the original MCP overlay hides both coincident round-bow highlights and removing only its square plate reveals them',async()=>{
+  const {readFile}=await import('node:fs/promises'),source=await readFile(new URL('./fixtures/mcp-overlay-before.svg',import.meta.url),'utf8');
+  const remove=(svg:string,ids:string[])=>ids.reduce((input,id)=>{const pattern=new RegExp(`<g id="${id}">[\\s\\S]*?</g>`);assert.equal([...input.matchAll(new RegExp(pattern.source,'g'))].length,1,`${id} exists exactly once`);return input.replace(pattern,'');},svg);
+  for(const width of[848,1280]){
+    const full=source.replace('width="848" height="477"',`width="${width}" height="${Math.round(width*9/16)}"`),noShines=remove(full,['old-round-shine-55','old-round-shine-59']),noPlate=remove(full,['old-square-plate']),withoutBoth=remove(noPlate,['old-round-shine-55','old-round-shine-59']);
+    const [a,b,c,d]=await Promise.all([full,noShines,noPlate,withoutBoth].map(svg=>renderAsync(svg,{font:{loadSystemFonts:false}})));
+    const actual=a!.pixels,hidden=b!.pixels,uncovered=c!.pixels,removed=d!.pixels;
+    assert.equal(actual.equals(hidden),true,'both old highlight carriers together contribute zero native pixels');
+    assert.equal(actual.equals(uncovered),false,'the old square plate is actual foreground ink');
+    assert.equal(uncovered.equals(removed),false,'the round highlights paint when only their occluder is removed');
+  }
+});
+
+
+test('actual MCP and later credential histories paint one square service key with every intended component visible',async()=>{
+  let base:World=start();for(const event of STORY){const after=next(base,event);assert.ok(!isRefusal(after));base=after;}
+  const mcp=next(base,'mcp'),oldCopy=next(base,'old-copy');assert.ok(!isRefusal(mcp)&&!isRefusal(oldCopy));
+  const answered=next(oldCopy,'answer');assert.ok(!isRefusal(answered));let checked=0;
+  for(const [name,state] of [['mcp',mcp],['old-copy,answer',answered]] as const){
+    const scene=new (await import('../../../src/index.ts')).Scene({async frame(){}});scene.colors={...scene.colors,paper:PALETTE.paper};scene.add(drawWorld(state,{},drawContext({palette:PALETTE})));
+    const owners=name==='mcp'?['ticket','agent:mcp-key']:['agent:mcp-key'];
+    for(const ownerKey of owners){
+      const owner=scene.familyMembers().find(part=>part.key===ownerKey)!;assert.ok(owner);
+      const baseColor=ownerKey==='ticket'?TONE.brassDeep:TONE.brass,light=ownerKey==='ticket'?TONE.brass:TONE.brassLight;
+      const components=owner.family().filter((part):part is VMobject=>part instanceof VMobject&&part.hasPoints()&&(part.style.fill===baseColor||part.style.fill===light));
+      assert.equal(components.length,3,`${name}/${ownerKey}: one square bow, one two-tooth blade, one blade highlight`);
+      for(const width of[848,1280]){
+        const full=toSvgString(scene,{width,background:PALETTE.paper}),absent=components.map(component=>railAbsent(scene,component,width));
+        assert.equal(toSvgString(scene,{width}),full,'baseline and removals retain the identical actual paper and camera');
+        const rendered=await Promise.all([full,...absent].map(svg=>renderAsync(svg,{font:{loadSystemFonts:false}}))),pixels=rendered.map(image=>image.pixels);
+        for(const removed of pixels.slice(1))assert.equal(pixels[0]!.equals(removed),false,`${name}/${ownerKey}/${width}: each intended component paints inside the actual complete world`);
+        checked++;
+      }
+    }
+  }
+  assert.equal(checked,6);
 });
