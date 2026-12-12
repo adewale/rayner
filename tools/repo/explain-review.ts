@@ -18,6 +18,7 @@ import { EXPLAINERS, PRODUCT } from '../../scenes/explainers/catalog.ts';
 import {
   reviewScope,
   reviewScenarios,
+  reviewScenarioKey,
   readStoryPlan,
   reviewCodeHash,
   validateReviewedScenarios,
@@ -74,6 +75,7 @@ try {
   const planned = reviewScenarios(plan.scenarios, scope);
   assert.ok(planned.length, 'story shard selects no scenarios');
   const selectedScenes = new Set(planned.map(c => c.scene));
+  const selectedCases = new Set(planned.map(reviewScenarioKey));
   const scenarios = [];
   let liveSeconds = 0;
   for (const entry of EXPLAINERS.filter(entry => selectedScenes.has(entry.id))) {
@@ -86,6 +88,7 @@ try {
     );
     let selected = 0;
     for (const [index, scenario] of project.scenarios.entries()) {
+      if (!selectedCases.has(reviewScenarioKey({scene: entry.id, settings: scenario.values}))) continue;
       selected++;
       const directory = join(review, 'story', entry.id, String(index));
       await mkdir(directory, { recursive: true });

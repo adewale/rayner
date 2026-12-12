@@ -8,7 +8,7 @@ import { Scene } from '../src/index.ts';
 import { Machine } from '../explain/index.ts';
 import { describeExplainer } from '../explain/testing.ts';
 import { fc, params } from './lib/pbt.ts';
-import { reviewScope, reviewScenarios, mergeStoryReviews, reviewCodeHash, readStoryPlan } from '../tools/lib/explain-review-plan.ts';
+import { reviewScope, reviewScenarios, reviewScenarioKey, mergeStoryReviews, reviewCodeHash, readStoryPlan } from '../tools/lib/explain-review-plan.ts';
 import type { PlannedScenario, ReviewReceipt } from '../tools/lib/explain-review-plan.ts';
 import { LIVE_MIN_PX } from '../tools/lib/explain-review-plan.ts';
 import { MIN_PX } from '../tools/lib/explain-check.ts';
@@ -319,26 +319,58 @@ test('the built catalog supplies exact narrow-opening obligations; receipts cann
   } finally { await rm(root, {recursive: true, force: true}); }
 });
 
-test('scene sharding preserves all scenarios once and keeps a scene on one owner', () => {
-  fc.assert(fc.property(fc.array(fc.array(fc.integer({min: 1, max: 10}), {minLength: 1, maxLength: 5}), {minLength: 3, maxLength: 16}), fc.integer({min: 1, max: 8}), (scenes, total) => {
-    const scenarios = scenes.flatMap((counts, i) => counts.map((count, j) => {
+test('scenario sharding preserves every complete case once, source order and deterministic balanced ownership', () => {
+  const item = fc.record({count: fc.integer({min: 1, max: 10}), live: fc.boolean(), logs: fc.integer({min: 0, max: 9})});
+  fc.assert(fc.property(fc.array(fc.array(item, {minLength: 1, maxLength: 5}), {minLength: 3, maxLength: 16}), fc.integer({min: 1, max: 8}), (scenes, total) => {
+    const scenarios: PlannedScenario[] = scenes.flatMap((counts, i) => counts.map(({count, live, logs}, j) => {
       const steps = Array.from({length: count}, (_, k) => `step-${k}`);
-      return {scene: `scene-${i}`, settings: {case: String(j)}, steps, narrowOpenings: narrowObligations(steps)};
+      return {scene: `scene-${i}`, settings: {case: String(j), language: 'en'}, steps, narrowOpenings: narrowObligations(steps),
+        ...(live ? {live: [steps[0]!], liveStates: Array.from({length: logs}, (_, n) => ({step: steps[0]!, sent: [`event-${n}`]}))} : {})};
     }));
     const before = structuredClone(scenarios);
     const parts = Array.from({length: total}, (_, i) => reviewScenarios(scenarios, {part: i + 1, total}));
     assert.equal(parts.flat().length, scenarios.length);
     assert.deepEqual(new Set(parts.flat()), new Set(scenarios));
-    for (const scene of new Set(scenarios.map(c => c.scene)))
-      assert.equal(parts.filter(part => part.some(c => c.scene === scene)).length, 1);
+    for (const scenario of scenarios) assert.equal(parts.filter(part => part.includes(scenario)).length, 1);
+    for (const part of parts) assert.deepEqual(part, scenarios.filter(c => part.includes(c)), 'each owner keeps catalog order');
+    const reordered = [...scenarios].reverse().map(c => ({...c, settings: {language: 'en', case: c.settings.case!}}));
+    for (let i = 0; i < total; i++) assert.deepEqual(
+      reviewScenarios(reordered, {part: i + 1, total}).map(reviewScenarioKey).sort(),
+      parts[i]!.map(reviewScenarioKey).sort(), 'ownership ignores catalog and settings insertion order');
     assert.deepEqual(scenarios, before);
-    const cost = (items: PlannedScenario[]) => items.reduce((sum, c) => sum + c.steps.length * 3, 0);
-    const loads = parts.map(cost), heaviest = Math.max(...scenes.map((_, i) => cost(scenarios.filter(c => c.scene === `scene-${i}`))));
+    const cost = (items: PlannedScenario[]) => items.reduce((sum, c) => sum + c.steps.length * 3 + (c.live?.length ?? 0) * 12, 0);
+    const loads = parts.map(cost), heaviest = Math.max(...scenarios.map(c => cost([c])));
     assert.ok(Math.max(...loads) - Math.min(...loads) <= heaviest);
   }), params(100));
-  const scenarios = ['a', 'b', 'c', 'a'].map(scene => ({scene, settings: {}, steps: ['first'], narrowOpenings: narrowObligations(['first'])}));
-  assert.deepEqual(reviewScenarios(scenarios, {part: 1, total: 2}).map(c => c.scene), ['a', 'a']);
-  assert.deepEqual(reviewScenarios(scenarios, {part: 2, total: 2}).map(c => c.scene), ['b', 'c']);
+  const scenarios = ['a', 'b', 'c', 'a'].map((scene, i) => ({scene, settings: {case: String(i)}, steps: ['first'], narrowOpenings: narrowObligations(['first'])}));
+  assert.deepEqual(reviewScenarios(scenarios, {part: 1, total: 2}), [scenarios[0], scenarios[1]]);
+  assert.deepEqual(reviewScenarios(scenarios, {part: 2, total: 2}), [scenarios[2], scenarios[3]]);
+  assert.equal(reviewScenarioKey({scene: 's', settings: {z: 'last', A: 'first', a: 'second'}}), '["s",[["A","first"],["a","second"],["z","last"]]]');
+  assert.throws(() => reviewScenarios([scenarios[0]!, {...scenarios[0]!}], {part: 1, total: 2}), /duplicate planned scenario/);
+  assert.throws(() => reviewScenarios([{...scenarios[0]!, settings: {when: 'b', mode: 'source'}},
+    {...scenarios[0]!, settings: {mode: 'source', when: 'b'}}], {part: 1, total: 2}), /duplicate planned scenario/);
+  const siblings = Array.from({length: 6}, (_, i) => ({scene: 'heavy', settings: {case: String(i)}, steps: ['first', 'last'], narrowOpenings: narrowObligations(['first', 'last'])}));
+  assert.deepEqual(Array.from({length: 6}, (_, i) => reviewScenarios(siblings, {part: i + 1, total: 6}).length), [1, 1, 1, 1, 1, 1]);
+});
+
+test('scenario shard merge rejects moved, missing and duplicated sibling cases even with repaired counts', () => {
+  const expected: PlannedScenario[] = Array.from({length: 6}, (_, i) => ({scene: 'one-scene', settings: {case: String(i)},
+    steps: ['first', 'final'], narrowOpenings: narrowObligations(['first', 'final']), live: ['final'], liveStates: requiredLive(['final'])}));
+  const good = receipts(expected, 3);
+  assert.equal(mergeStoryReviews(good, expected, 'catalog', 'code').scenarios, 6);
+  for (const defect of ['moved', 'missing', 'duplicate'] as const) {
+    const parts = structuredClone(good), first = parts[0]!, second = parts[1]!;
+    if (defect === 'moved') second.results.push(first.results.shift()!);
+    if (defect === 'missing') first.results.pop();
+    if (defect === 'duplicate') second.results[0] = structuredClone(first.results[0]!);
+    for (const part of parts) {
+      part.scenarios = part.results.length; part.stepWidths = part.results.reduce((n, c) => n + c.steps.length, 0);
+      part.framedStepWidths = part.results.reduce((n, c) => n + c.framedSteps!.length, 0);
+      part.liveStateWidths = part.results.reduce((n, c) => n + c.live!.length, 0);
+      part.framedLiveStateWidths = part.results.reduce((n, c) => n + c.framedLive!.length, 0);
+    }
+    assert.throws(() => mergeStoryReviews(parts, expected, 'catalog', 'code'), /exact scenario inventory/, defect);
+  }
 });
 
 test('the six-shard campaign retains every scenario and both widths, rejecting missing, duplicate and stale parts', () => {

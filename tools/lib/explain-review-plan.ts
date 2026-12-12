@@ -6,7 +6,7 @@ import { buildInputs, importClosure } from './build-inputs.ts';
 import { COMPILED } from './roots.ts';
 import { READ_PX } from '../../app/embed-closeup.ts';
 import type { ExplainerDescription } from '../../explain/testing.ts';
-import { listTree, relativePosix, sha256 } from './hash.ts';
+import { byCodeUnit, listTree, relativePosix, sha256 } from './hash.ts';
 import { MIN_PX, PHONE_VIEWPORT, REVIEW_WIDTHS } from './review-sizes.ts';
 import { LIVE_STATES } from './explain-live-plan.ts';
 export { LIVE_STATES } from './explain-live-plan.ts';
@@ -120,18 +120,21 @@ export function reviewScope(args: readonly string[]): ReviewScope {
   assert.ok(Number.isSafeInteger(part) && Number.isSafeInteger(total) && part <= total, 'invalid story shard');
   return { part, total };
 }
-/** Assign each whole scene once, balancing its independently built step inventory. */
+/** A case's identity is independent of settings object insertion order. */
+export const reviewScenarioKey = (c: {scene: string; settings: Record<string, string>}) =>
+  JSON.stringify([c.scene, Object.entries(c.settings).sort(([a], [b]) => byCodeUnit(a, b))]);
+/** Assign each complete scenario once, balancing its independently built step inventory. */
 export function reviewScenarios(scenarios: PlannedScenario[], scope: ReviewScope): PlannedScenario[] {
-  const weights = new Map<string, number>();
-  for (const c of scenarios) weights.set(c.scene, (weights.get(c.scene) ?? 0) +
-    Math.max(1, c.steps.length * 2 + c.narrowOpenings.filter(o => o.reviewed).length + (c.live?.length ?? 0) * LIVE_STATES * 2));
+  const weighted = scenarios.map(c => ({key: reviewScenarioKey(c), weight:
+    Math.max(1, c.steps.length * 2 + c.narrowOpenings.filter(o => o.reviewed).length + (c.live?.length ?? 0) * LIVE_STATES * 2)}));
+  assert.equal(new Set(weighted.map(c => c.key)).size, scenarios.length, 'duplicate planned scenario');
   const loads = Array<number>(scope.total).fill(0), owners = new Map<string, number>();
-  for (const [scene, weight] of [...weights].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))) {
+  for (const {key, weight} of weighted.sort((a, b) => b.weight - a.weight || byCodeUnit(a.key, b.key))) {
     const part = loads.indexOf(Math.min(...loads));
-    owners.set(scene, part + 1);
+    owners.set(key, part + 1);
     loads[part]! += weight;
   }
-  return scenarios.filter(c => owners.get(c.scene) === scope.part);
+  return scenarios.filter(c => owners.get(reviewScenarioKey(c)) === scope.part);
 }
 export async function readStoryPlan(directory: string, expectedScenes?: readonly string[]) {
   const raw = await readFile(join(directory, 'evidence.json'), 'utf8');
@@ -317,8 +320,6 @@ function validateLiveStates(live: LiveStateReview[] | undefined, steps: readonly
         `${scene}/${s.step} after [${s.sent}]: what the events changed must read at ${READ_PX}px on a phone`);
   }
 }
-const scenarioKey = (c: { scene: string; settings: Record<string, string> }) =>
-  JSON.stringify([c.scene, Object.entries(c.settings).sort()]);
 export function mergeStoryReviews(
   parts: ReviewReceipt[],
   expected: PlannedScenario[],
@@ -349,9 +350,9 @@ export function mergeStoryReviews(
       reviewScenarios(expected, p.scope),
     );
   }
-  const byKey = new Map(ordered.flatMap((p) => p.results).map((c) => [scenarioKey(c), c]));
+  const byKey = new Map(ordered.flatMap((p) => p.results).map((c) => [reviewScenarioKey(c), c]));
   assert.equal(byKey.size, expected.length, 'missing or duplicate scenarios across shards');
-  const results = expected.map((c) => byKey.get(scenarioKey(c))!);
+  const results = expected.map((c) => byKey.get(reviewScenarioKey(c))!);
   validateReviewedScenarios(results, expected);
   return {
     scope: { part: 1, total: 1 },
