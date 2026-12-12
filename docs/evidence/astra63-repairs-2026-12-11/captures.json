@@ -101,6 +101,38 @@
         }
       ],
       "subjectGate": "passed"
+    },
+    {
+      "image": "pg-pie-before.png",
+      "sha256": "0a9ecb0e56a4b462aa313ca390e5c6190853298c5fcc0a1ed0c7209f387d00dc",
+      "capture": "Unmodified native resting-scene SVG raster; renderElements then serializeElement with clips, async @resvg/resvg-js 2.6.2, loadSystemFonts:false; no image editing",
+      "canonicalSource": "bf630ff26445ec9734bc35f8a3934c382d0c2c65",
+      "scene": "pg-page",
+      "settings": {
+        "column": "int4"
+      },
+      "step": "full",
+      "camera": "authored home camera",
+      "width": 848,
+      "height": 477,
+      "renderer": "@resvg/resvg-js 2.6.2",
+      "change": "six emitted separator stroke-width attributes only; all fill curves and other emitted attributes identical"
+    },
+    {
+      "image": "pg-pie-after.png",
+      "sha256": "b5b941dc901faa8e32a97a759cdfc94ea978b381e26eaa57ddfc26d0a16aa166",
+      "capture": "Unmodified native resting-scene SVG raster; renderElements then serializeElement with clips, async @resvg/resvg-js 2.6.2, loadSystemFonts:false; no image editing",
+      "canonicalSource": "e4777f4b9569e0fb17a2b6125092a45f24fe2e47",
+      "scene": "pg-page",
+      "settings": {
+        "column": "int4"
+      },
+      "step": "full",
+      "camera": "authored home camera",
+      "width": 848,
+      "height": 477,
+      "renderer": "@resvg/resvg-js 2.6.2",
+      "change": "six emitted separator stroke-width attributes only; all fill curves and other emitted attributes identical"
     }
   ]
 }

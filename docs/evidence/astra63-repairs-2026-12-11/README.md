@@ -1,6 +1,6 @@
-# Readable values and unobstructed code
+# Visible subject repairs
 
-These unmodified Chromium stage captures show two artwork repairs exposed by composited subject review. Each pair uses the same 390 px browser width and the same reader view. [Capture metadata](captures.json) records image hashes, settings and source references. The assertions below also exercise desktop and framed readers.
+The ring-buffer and cache pairs are unmodified Chromium stage captures at a 390 px browser width. The PostgreSQL pair is an unmodified native raster at 848 px. Each pair retains the same viewpoint. [Capture metadata](captures.json) records image hashes, settings, renderers and original source references. The linked checks also exercise desktop and framed readers.
 
 ## Refused ring-buffer input
 
@@ -21,5 +21,17 @@ The orange outline identifies the added lookup and early return. Its former uppe
 | ![Orange outline crossing the code header's descenders](cache-before.png) | ![Orange outline separated from the intact code header](cache-after.png) |
 
 The [cache scene keeper](../../../scenes/explainers/mr-cache/scene.test.ts) covers selected and adjacent lines in both scenarios, with the former padding as an inverse. Targeted served review passed all 12 rows across both scenarios, both code steps, standalone phone/desktop and framed phone. At the identical phone view, all three header paths change from rejected to painted. The cache captures use isolated served scene copies with `0097b420` helper semantics and the geometry integrated at `0148f44d`.
+
+## Tiny PostgreSQL page slices
+
+The `int4` full-page chart contains a 24-byte page header and 32 bytes of free space. Thick decorative separators covered both narrow data wedges at the top of the pie. A supported `pieStrokeWidth: '0.25px'` setting narrows the captured pen strokes while preserving every filled curve, byte value, angle, label and camera.
+
+| Before: separators obscure the two top wedges | After: the small wedges contribute their own ink |
+| --- | --- |
+| [![Full page pie with wide white separators](pg-pie-before.png)](pg-pie-before.png) | [![Same pie with narrow separators and visible small top wedges](pg-pie-after.png)](pg-pie-after.png) |
+
+Open the raw images at full size to inspect the narrow slices. These native home-view captures bind the before source `bf630ff2` and after source `e4777f4b`; they are separate from the served-reader checks. The [source/native keeper](../../../scenes/explainers/pg-page/scene.test.ts) checks unchanged filled geometry, current pixel contribution and the preserved old wide-border obstruction. The [served keeper](../../../test/browser/pg-page-pie.test.ts) checks all 18 full/why cases across three settings, phone, desktop and framed phone. Astra independently checked the captures and repeated the reader cases under an alternate font layout.
+
+Float-sum's separate repair removes three shorter ticks hidden beneath the three authored ticks. It preserves the authored marks and model values. Its 1280 px native image is identical before and after; lower widths show small antialiasing differences. The [native/model keeper](../../../scenes/explainers/float-sum/scene.test.ts) and [served keeper](../../../test/browser/float-sum-ticks.test.ts) verify the repair. Running the served check with the old source reproduced the 1180 px rejection.
 
 These pairs demonstrate their specific artwork changes. The other audit repairs have their own source, CLI, native, property and interaction controls; the full validation status is recorded on the pull request.
