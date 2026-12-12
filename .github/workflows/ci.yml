@@ -342,6 +342,7 @@ jobs:
   # Main requires each compatibility context by name, but a job skipped by `if` reports only
   # "compatibility", so without this a prose-only pull request could never merge. Scope must
   # have decided full is false: a failed scope leaves these skipped and the contexts missing.
+  # The explicit minimum-Node job reports its own context in both full and prose modes.
   compatibility-prose:
     needs: scope
     if: needs.scope.outputs.full == 'false'
@@ -353,11 +354,99 @@ jobs:
         exclude:  # as in compatibility below
           - os: macos-26
             node: '24.0.0'
+          - os: ubuntu-24.04
+            node: '24.0.0'
     name: compatibility (${{ matrix.os }}, ${{ matrix.node }})
     runs-on: ubuntu-24.04  # reports only; nothing here needs the named platform
     timeout-minutes: 5
     steps:
       - run: echo 'Scope accepted prose-only validation or a complete identical-tree campaign; fresh platform validation is not requested.'
+
+  # The minimum Node standard suite has its own budget; the native lane requires its result.
+  minimum-node-core:
+    needs: [scope, package]
+    if: needs.scope.outputs.full == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0  # retain the fork-base source oracle on every platform
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24.0.0'
+          check-latest: false
+          cache: npm
+      - run: npm ci
+      # The browser is cached by lockfile; --with-deps still installs the system libraries it needs.
+      - name: Keep browsers in a cached folder
+        shell: bash
+        run: echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/ms-playwright" >> "$GITHUB_ENV"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright-core install --with-deps --only-shell chromium
+      - run: npm run check && node tools/repo/ci-tests.ts --expose-gc --test test/*.test.ts test/browser/*.test.ts scenes/*/*/*.test.ts
+
+  minimum-node-browser:
+    name: compatibility (ubuntu-24.04, 24.0.0)
+    needs: [scope, package, minimum-node-core]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Require the selected minimum-Node standard owner
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          FULL: ${{ needs.scope.outputs.full }}
+          PACKAGE_RESULT: ${{ needs.package.result }}
+          CORE_RESULT: ${{ needs['minimum-node-core'].result }}
+        run: |
+          test "$SCOPE_RESULT" = success
+          if test "$FULL" = true; then
+            test "$PACKAGE_RESULT" = success && test "$CORE_RESULT" = success
+          else
+            test "$FULL" = false
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: needs.scope.outputs.full == 'true'
+        with:
+          persist-credentials: false
+          fetch-depth: 0  # retain the fork-base source oracle on every platform
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: needs.scope.outputs.full == 'true'
+        with:
+          node-version: '24.0.0'
+          check-latest: false
+          cache: npm
+      - run: npm ci
+        if: needs.scope.outputs.full == 'true'
+      # The browser is cached by lockfile; --with-deps still installs the system libraries it needs.
+      - name: Keep browsers in a cached folder
+        if: needs.scope.outputs.full == 'true'
+        shell: bash
+        run: echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/ms-playwright" >> "$GITHUB_ENV"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        if: needs.scope.outputs.full == 'true'
+        with:
+          path: ${{ runner.temp }}/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright-core install --with-deps --only-shell chromium
+        if: needs.scope.outputs.full == 'true'
+      - run: npm run check
+        if: needs.scope.outputs.full == 'true'
+      - run: EXPLAIN_BROWSER=1 node tools/repo/ci-tests.ts --test test/explain-cli.test.ts test/browser/explain-review-scene.test.ts
+        if: needs.scope.outputs.full == 'true'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: needs.scope.outputs.full == 'true'
+        with:
+          name: rayner-package-${{ github.sha }}
+          path: out/release/
+      - run: EXPLAIN_BROWSER=1 node tools/repo/ci-tests.ts "$(command -v npm)" run pack:smoke -- --manifest out/release/manifest.json
+        if: needs.scope.outputs.full == 'true'
+        # Install the exact primary candidate, rayner, on Linux and both Mac architectures.
 
   compatibility:
     needs: [scope, package]
@@ -375,8 +464,10 @@ jobs:
         exclude:
           - os: macos-26
             node: '24.0.0'
+          - os: ubuntu-24.04
+            node: '24.0.0'
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30  # types, standard suite, browser checks and installed starter
+    timeout-minutes: 30  # installed starter and native platform browser checks
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -397,12 +488,6 @@ jobs:
           path: ${{ runner.temp }}/ms-playwright
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright-core install --with-deps --only-shell chromium
-      # Pure engine/property assertions have one full owner above. The minimum
-      # Node lane retains standard tests and installed browser smoke for API/warning drift.
-      - if: matrix.os == 'ubuntu-24.04' && matrix.node == '24.0.0'
-        run: npm run check && node tools/repo/ci-tests.ts --expose-gc --test test/*.test.ts test/browser/*.test.ts scenes/*/*/*.test.ts
-      - if: matrix.os == 'ubuntu-24.04' && matrix.node == '24.0.0'
-        run: EXPLAIN_BROWSER=1 node tools/repo/ci-tests.ts --test test/explain-cli.test.ts test/browser/explain-review-scene.test.ts
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: rayner-package-${{ github.sha }}
@@ -428,7 +513,7 @@ jobs:
 
   ci-status:
     if: always() && needs.scope.outputs.full == 'true'
-    needs: [scope, package, check-core, check-browser, check, catalog, story, compatibility]
+    needs: [scope, package, check-core, check-browser, check, catalog, story, minimum-node-core, minimum-node-browser, compatibility]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
