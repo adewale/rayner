@@ -1,5 +1,5 @@
 import { Scene, Text, Group } from '../../../src/index.ts';
-import { stage, settingsOf, answerOf, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, answerOf, having } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import { callout, card, code } from '../../../explain/drawing.ts';
 import {
@@ -89,18 +89,13 @@ export default class IsDigitExplainer extends Scene {
     ],
   } satisfies ExplainerMeta;
   static settings = [
-    {
-      id: 'char',
-      label: 'Character',
-      default: 'super',
-      options: [
-        { value: 'arabic', label: '٣ Arabic-Indic' },
-        { value: 'super', label: '² superscript' },
-        { value: 'half', label: '½ fraction' },
-        { value: 'roman', label: 'Ⅻ Roman' },
-        { value: 'han', label: '三 Chinese' },
-      ],
-    },
+    setting('char', 'Character', [
+      ['arabic', '٣ Arabic-Indic'],
+      ['super', '² superscript'],
+      ['half', '½ fraction'],
+      ['roman', 'Ⅻ Roman'],
+      ['han', '三 Chinese'],
+    ], 'super'),
     {
       id: 'guard',
       label: 'Checked with',

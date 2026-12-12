@@ -1,5 +1,5 @@
 import { Scene, Group } from '../../../src/index.ts';
-import { stage, settingsOf, answerOf, view, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, answerOf, view, having } from '../../../explain/index.ts';
 import { card, code } from '../../../explain/drawing.ts';
 import type { Diagram, PictureNote, View, ExplainerMeta } from '../../../explain/index.ts';
 import { SINGLES, WRAPS, OPENING, OPENING_TYPE, build, nameOf, isSend, isSync, quadrantOf, threads } from './model.ts';
@@ -69,27 +69,9 @@ export default class SendSyncExplainer extends Scene {
     ],
   } satisfies ExplainerMeta;
   static settings = [
-    {
-      id: 'wrapper',
-      label: 'Wrapper',
-      // The default builds the fix for the opening's Cell; Arc<T> alone rebuilds the refused x.
-      default: 'arc-mutex',
-      options: [
-        { value: 'arc', label: 'Arc<T>' },
-        { value: 'mutex', label: 'Mutex<T>' },
-        { value: 'arc-mutex', label: 'Arc<Mutex<T>>' },
-      ],
-    },
-    {
-      id: 'inner',
-      label: 'T',
-      default: 'cell',
-      options: [
-        { value: 'i32', label: 'i32' },
-        { value: 'cell', label: 'Cell<i32>' },
-        { value: 'rc', label: 'Rc<i32>' },
-      ],
-    },
+    // The default fixes the opening's Cell. Arc<T> alone rebuilds the refused x.
+    setting('wrapper', 'Wrapper', [['arc', 'Arc<T>'], ['mutex', 'Mutex<T>'], ['arc-mutex', 'Arc<Mutex<T>>']], 'arc-mutex'),
+    setting('inner', 'T', [['i32', 'i32'], ['cell', 'Cell<i32>'], ['rc', 'Rc<i32>']], 'cell'),
   ] as const;
 
   override async construct() {

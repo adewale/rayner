@@ -2,7 +2,7 @@ import { frames as readerFrames, radar, sideLines, radarKey, CHROMA, SHARE, SIDE
 import type { Curve } from './picture.ts';
 import { Scene, Group, Text } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
-import { stage, settingsOf } from '../../../explain/index.ts';
+import { stage, setting, settingsOf } from '../../../explain/index.ts';
 import { card } from '../../../explain/drawing.ts';
 import type { Diagram, PictureNote, Side, View, ExplainerMeta } from '../../../explain/index.ts';
 import { SHADES, rows, summarize } from './model.ts';
@@ -63,15 +63,7 @@ export default class TailwindGamutExplainer extends Scene {
       default: '500',
       options: SHADES.map((v) => ({ value: v, label: v })),
     },
-    {
-      id: 'screen',
-      label: 'Screen',
-      default: 'srgb',
-      options: [
-        { value: 'srgb', label: 'sRGB' },
-        { value: 'p3', label: 'Display P3' },
-      ],
-    },
+    setting('screen', 'Screen', [['srgb', 'sRGB'], ['p3', 'Display P3']]),
   ] as const;
 
   override async construct() {

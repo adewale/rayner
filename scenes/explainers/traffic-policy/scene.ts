@@ -1,6 +1,6 @@
 import { Scene, Group, keyed } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
-import { stage, settingsOf, regionBox, mermaid, answerOf, view, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, regionBox, mermaid, answerOf, view, having } from '../../../explain/index.ts';
 import { card, code } from '../../../explain/drawing.ts';
 import type { CardRow, CardOptions, Card } from '../../../explain/drawing.ts';
 import type { View, Diagram, PictureNote, Having, ExplainerMeta } from '../../../explain/index.ts';
@@ -162,15 +162,7 @@ export default class TrafficPolicyExplainer extends Scene {
     ],
   } satisfies ExplainerMeta;
   static settings = [
-    {
-      id: 'policy',
-      label: 'externalTrafficPolicy',
-      default: 'local',
-      options: [
-        { value: 'local', label: 'Local' },
-        { value: 'cluster', label: 'Cluster' },
-      ],
-    },
+    setting('policy', 'externalTrafficPolicy', [['local', 'Local'], ['cluster', 'Cluster']]),
     {
       id: 'pods',
       label: 'Pods on nodes 1, 2, 3',

@@ -1,7 +1,7 @@
 import { Scene, Group, Create } from '../../../src/index.ts';
 import { callout, card, code } from '../../../explain/drawing.ts';
 import type { CardRow, CardOptions, Card } from '../../../explain/drawing.ts';
-import { stage, answerOf, settingsOf, regionBox, mermaid, view, having } from '../../../explain/index.ts';
+import { stage, answerOf, setting, settingsOf, regionBox, mermaid, view, having } from '../../../explain/index.ts';
 import type { View, Diagram, Having, ExplainerMeta } from '../../../explain/index.ts';
 import { impot, bareme, tranche, repartition, BAREME, PARAMS, euros, pourcent, partsTexte, NNBSP } from './model.ts';
 import type { Impot } from './model.ts';
@@ -132,27 +132,12 @@ export default class QuotientFamilialExplainer extends Scene {
     ],
   } satisfies ExplainerMeta;
   static settings = [
-    {
-      id: 'enfants',
-      label: 'Enfants à charge',
-      default: '1',
-      options: [
-        { value: '0', label: '0' },
-        { value: '1', label: '1' },
-        { value: '2', label: '2' },
-        { value: '3', label: '3' },
-      ],
-    },
-    {
-      id: 'revenu',
-      label: 'Revenu net imposable',
-      default: '65673.88',
-      options: [
-        { value: '30000', label: euros(30000) },
-        { value: '65673.88', label: euros(65673.88, 2) },
-        { value: '150000', label: euros(150000) },
-      ],
-    },
+    setting('enfants', 'Enfants à charge', [['0', '0'], ['1', '1'], ['2', '2'], ['3', '3']], '1'),
+    setting('revenu', 'Revenu net imposable', [
+      ['30000', euros(30000)],
+      ['65673.88', euros(65673.88, 2)],
+      ['150000', euros(150000)],
+    ], '65673.88'),
   ] as const;
   override async construct() {
     const { enfants, rni } = this.state;
