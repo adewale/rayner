@@ -174,6 +174,8 @@ const INTERNAL_USES: Record<string, { files: string[]; why: string }> = {
   interpolateData: { files: ['explain/labels.ts'], why: 'a label interpolates its own data' },
   matchingFrameFor: { files: ['explain/labels.ts'], why: "a captured label gives a matching transform a frame in its text's units" },
   mergeLeaves: { files: ['explain/diagrams.ts'], why: "a diagram's labels draw as one element" },
+  opaqueFillCovers: { files: ['explain/diagrams.ts'], why: 'captured label paper uses the renderer’s live opaque-fill coverage proof' },
+  paintReach: { files: ['explain/diagrams.ts'], why: 'label paper leaves clearance for the actual glyph and border strokes' },
   replaceChild: { files: ['explain/annotate.ts'], why: 'an annotation swaps a drawn part inside its group' },
   Beat: { files: ['explain/diagrams.ts'], why: "a diagram's reveal and walk build their actions one beat at a time" },
   BeatPlan: { files: ['explain/action.ts', 'explain/diagrams.ts', 'explain/stage.ts'], why: 'what a stage or diagram action is decided to give and do, beat by beat' },
