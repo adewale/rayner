@@ -8,7 +8,7 @@ of the Poppy series. [Explainers with machines](#explainers-with-machines)
 
 ## Test the model before drawing
 
-A loop, a join and several independent variables fit in one model. Start with the operations the system permits. Use `exploreModel` from `rayner/testing` in a test to get one shortest route to each reachable state. Here is the core of the [Latest Search test](../scenes/explainers/latest-search/model.test.ts).
+A loop, a join and several independent variables fit in one model. Start with the operations the system permits. Use `exploreModel` from `rayner/testing` in a test to get one shortest route to each reachable state. Here is the core of the [Latest Search test](https://github.com/adewale/rayner/blob/main/scenes/explainers/latest-search/model.test.ts).
 
 ```ts
 import { exploreModel } from 'rayner/testing';
@@ -154,7 +154,7 @@ player says the story stops there rather than that the model refuses. A bound on
 `rayner check` fails one placed on an event the model refuses anyway, since that is a refusal.
 
 When every event follows the same motion rule, pass one function to the machine.
-For instance, every command in [Just Bash](../scenes/explainers/just-bash/scene.ts) runs on the same chain.
+For instance, every command in [Just Bash](https://github.com/adewale/rayner/blob/main/scenes/explainers/just-bash/scene.ts) runs on the same chain.
 
 ```ts
 transition: t => commandRuns(t.choreograph(chain)),

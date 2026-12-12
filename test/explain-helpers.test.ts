@@ -952,7 +952,7 @@ test('the regions meant to sit side by side never overlap', () => {
 
 test('the explain entry point exports exactly its documented names', async () => {
   assert.deepEqual(Object.keys(await import('../explain/index.ts')).sort(), [
-    'Diagram', 'Machine', 'answerOf', 'having', 'isRefusal', 'mermaid', 'refuse', 'regionBox', 'settingsOf', 'stage', 'tweenState', 'view',
+    'Diagram', 'Machine', 'answerOf', 'having', 'isRefusal', 'mermaid', 'refuse', 'regionBox', 'setting', 'settingsOf', 'stage', 'tweenState', 'view',
   ]);
   // The tooling went to rayner/testing.
   assert.deepEqual(Object.keys(await import('../explain/testing.ts')).sort(), [

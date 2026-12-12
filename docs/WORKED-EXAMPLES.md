@@ -240,7 +240,7 @@ The four-disk setting is there to stop the reader treating that as a trick for t
 The live ending matters because a reader who believes seven is the minimum should be able to try to beat it and fail, with the rules refusing each illegal move and saying why.
 ```
 
-The model is the rules: what a move does, and why the rules refuse one, in the words the reader will see. Its [test](scenes/tutorial/hanoi/model.test.ts) searches every arrangement, confirms that no route beats 7 moves for three disks, 15 for four or 31 for five, and checks that `solve()` takes that many:
+The model is the rules: what a move does, and why the rules refuse one, in the words the reader will see. Its [test](../scenes/tutorial/hanoi/model.test.ts) searches every arrangement, confirms that no route beats 7 moves for three disks, 15 for four or 31 for five, and checks that `solve()` takes that many:
 
 <!-- hanoi/model.ts -->
 ```ts
@@ -278,7 +278,7 @@ export function solve(n: number, from = 'A', to = 'C', spare = 'B'): Move[] {
 export const finished = (t: Tower, n: number) => t.pegs[2]!.length === n;
 ```
 
-The scene is the explanation: each step's words, and which moves it plays. How one arrangement looks is in [`picture.ts`](scenes/tutorial/hanoi/picture.ts). The last step is live: once the tower is on C, the reader's own moves start again from A:
+The scene is the explanation: each step's words, and which moves it plays. How one arrangement looks is in [`picture.ts`](../scenes/tutorial/hanoi/picture.ts). The last step is live: once the tower is on C, the reader's own moves start again from A:
 
 <!-- hanoi/scene.ts -->
 ```ts

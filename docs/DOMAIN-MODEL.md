@@ -15,7 +15,7 @@ A picture projects the state. Animation lets you follow the change. Evidence tel
 
 Give readers the pleasures and familiar cues of a good short film. Cut to a detail, keep a landmark in view, let an object travel where the eye can follow it. Show simultaneous events together when their timing matters. Keep the result, order and identities intelligible in the resting picture and words for anyone using reduced motion.
 
-The player’s segments describe a guided route. A recording would capture one performance of it. The portable page also carries the other choices. For example, [Latest Search](../scenes/explainers/latest-search) can have two unfinished searches behind one blank screen. Either can finish next. The page is a useful observation, but using it as the identity of the state would erase the race.
+The player’s segments describe a guided route. A recording would capture one performance of it. The portable page also carries the other choices. For example, [Latest Search](https://github.com/adewale/rayner/tree/main/scenes/explainers/latest-search) can have two unfinished searches behind one blank screen. Either can finish next. The page is a useful observation, but using it as the identity of the state would erase the race.
 
 ## Iterate on one question
 
@@ -54,7 +54,7 @@ npm run rayner -- see scenes/explainers/latest-search --link '?step=overwrite&se
 npm run rayner -- see scenes/explainers/latest-search --link '?step=reader-guard&sent=start+A,start+B,A+lands'
 ```
 
-The unguarded handler publishes A. The guarded one still shows a blank page. Append `,B+lands` to each query. Both finish on B. Comparing only the final picture would hide a stale publication. The [test](../scenes/explainers/latest-search/model.test.ts) checks these histories against controlled JavaScript promises. It makes no claim about network timing.
+The unguarded handler publishes A. The guarded one still shows a blank page. Append `,B+lands` to each query. Both finish on B. Comparing only the final picture would hide a stale publication. The [test](https://github.com/adewale/rayner/blob/main/scenes/explainers/latest-search/model.test.ts) checks these histories against controlled JavaScript promises. It makes no claim about network timing.
 
 ## State, presentation and a picture
 

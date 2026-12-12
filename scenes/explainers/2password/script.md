@@ -4,7 +4,7 @@
 - **Answer:** The agent handles only an op:// reference, and op puts the value into the app’s environment
 - **Changed condition:** rotate the fictional Cloud API key, then launch the app again. Only the app’s API_KEY changes. The reference, search answers and launch command stay fixed.
 - **Reader's own work:** predict what changes after rotation and compare both environments. Then test how a title typo affects the reference search.
-- **Checked against:** kitlangton/2password at e011177. The in-memory port is checked against upstream find tests. Model tests also compare two vaults and check service-token removal. Questions 1 and 3 use model results. Question 2 cites 1Password’s op run documentation. Neither desktop approvals nor terminal masking were observed live.
+- **Checked against:** kitlangton/2password at e011177. `model.test.ts` compares the in-memory port in `model.ts` with the expected results of upstream’s find tests. It also checks that rotating the key changes only the value the app receives and that the service token stays out of the app’s environment. `answers.ts` computes the answers to questions 1 and 3 from the model. Question 2 draws on 1Password’s op run documentation, linked in `scene.ts`. Neither desktop approvals nor terminal masking were observed live.
 - **Grounding:** read: kitlangton/2password’s code at commit e011177, ported, and the answers its tests assert
 - **Leaves out:** real credentials, service-account mode on screen, terminal output and the app’s subsequent behaviour. The wrapper handles item details even though the agent receives references.
 

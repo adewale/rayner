@@ -4,7 +4,7 @@ Rayner is for connecting explanations to executable, testable accounts of realit
 
 Test a TypeScript model against the system you’re explaining. Rayner draws its state and animates what changes. Readers can follow the story, try their own moves and share the moment that surprised them. The result is one HTML page of steps and a transcript, with no runtime network requests.
 
-**Why does Python leave a marker when you delete a dictionary entry?** If slot 0 looked empty, a search for key 8 would stop there and miss the pear in slot 1. The marker tells the search to keep going. [Try the lookup](https://oshineye.dev/projects/rayner/python-dict) and switch to key 16. The [model test](scenes/explainers/python-dict/model.test.ts) compares the model with CPython’s actual storage.
+**Why does Python leave a marker when you delete a dictionary entry?** If slot 0 looked empty, a search for key 8 would stop there and miss the pear in slot 1. The marker tells the search to keep going. [Try the lookup](https://oshineye.dev/projects/rayner/python-dict) and switch to key 16. The [model test](https://github.com/adewale/rayner/blob/main/scenes/explainers/python-dict/model.test.ts) compares the model with CPython’s actual storage.
 
 [![Step 3 of the Python dict explainer: slot 0 holds D, the deleted marker, so the lookup for key 8 moves on to slot 1 and finds pear. A setting switches the lookup to key 16, and the step list and caption sit beside and below the picture.](https://raw.githubusercontent.com/adewale/rayner/main/docs/images/python-dict-marker.png)](https://oshineye.dev/projects/rayner/python-dict)
 
@@ -60,9 +60,9 @@ In that project use `npx rayner` wherever the checkout uses `npm run rayner --`.
 | Starting point | What to show | Example |
 | --- | --- | --- |
 | A function and example inputs | Predict the result. Change one argument and compare. | [JavaScript sorting](scenes/tutorial/sort) |
-| A recorded execution trace | Pick the events that explain the outcome. Check the model against the recording. | [A burst of requests](scenes/explainers/token-bucket/fixtures/token-bucket-xtime.json) and [the rate limiter](scenes/explainers/token-bucket) |
-| A Mermaid diagram and a sequence of changes | Follow one message at a time through the [captured diagram](docs/REFERENCE.md#diagrams). | [OAuth with PKCE](scenes/explainers/oauth-pkce) |
-| A before-and-after code diff | Show the edit and trace the same request on both paths. | [A cache changes the request path](scenes/explainers/mr-cache) |
+| A recorded execution trace | Pick the events that explain the outcome. Check the model against the recording. | [A burst of requests](https://github.com/adewale/rayner/blob/main/scenes/explainers/token-bucket/fixtures/token-bucket-xtime.json) and [the rate limiter](https://github.com/adewale/rayner/tree/main/scenes/explainers/token-bucket) |
+| A Mermaid diagram and a sequence of changes | Follow one message at a time through the [captured diagram](docs/REFERENCE.md#diagrams). | [OAuth with PKCE](https://github.com/adewale/rayner/tree/main/scenes/explainers/oauth-pkce) |
+| A before-and-after code diff | Show the edit and trace the same request on both paths. | [A cache changes the request path](https://github.com/adewale/rayner/tree/main/scenes/explainers/mr-cache) |
 
 ## What can a reader do?
 
@@ -84,7 +84,7 @@ Everyone edits the same files. [Choose a check to match your edit](docs/DOMAIN-M
 
 The model test asks whether the program agrees with an independent source. The picture check asks whether drawing the recorded state again gives the same result. Browser review checks what readers can see and operate. A consistent picture can still illustrate a mistaken model or sit beside a misleading caption.
 
-The Sources section tells readers what the author ran, recorded or read, or whether the model has only its own tests. That statement comes from the author. [Checks and limits](docs/REFERENCE.md#checks) explain what Rayner verifies, including [bounded exploration](docs/MACHINES.md#what-check-does-with-a-machine). Our [comparison with simpler pages](bench/premise/README.md) found the same factual benefit when they used the same models and evidence. It did not measure learning.
+The Sources section tells readers what the author ran, recorded or read, or whether the model has only its own tests. That statement comes from the author. [Checks and limits](docs/REFERENCE.md#checks) explain what Rayner verifies, including [bounded exploration](docs/MACHINES.md#what-check-does-with-a-machine). Our [comparison with simpler pages](https://github.com/adewale/rayner/blob/main/bench/premise/README.md) found the same factual benefit when they used the same models and evidence. It did not measure learning.
 
 To investigate a reader’s link locally, pass it to `see`. Append `--json` for an agent. Compare the same revision of the explainer.
 
