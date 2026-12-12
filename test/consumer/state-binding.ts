@@ -26,6 +26,11 @@ class TypedState extends Scene {
       { id: 'count', title: 'Count', line: 'Count.', caption: 'Count.', state: { n: 2 }, draw: (st) => new Rectangle({ width: st.n }) },
       { id: 'name', title: 'Name', line: 'Name.', caption: 'Name.', state: { label: 'three' }, draw: (st) => new Rectangle({ width: st.label.length }) },
     ]);
+    const simple = { id: 'summary', title: 'Summary', line: 'Compare.', caption: 'A small card.' };
+    await s.steps([{ ...simple, state: { Name: 'One', Count: 1, Ready: false } }]);
+    // @ts-expect-error nested objects need an explicit drawing
+    await s.steps([{ ...simple, state: { list: [1, 2] } }]);
+    await s.steps([{ ...simple, state: { list: [1, 2] }, draw: st => new Rectangle({ width: st.list.length }) }]);
     const stillNumber: number = this.state.count;
     void stillNumber;
     // @ts-expect-error local step keys never become persistent model keys

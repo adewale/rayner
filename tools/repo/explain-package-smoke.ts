@@ -107,7 +107,7 @@ try {
   // What the library needs, for scenes, hosts and snapshot replay, and what the command reads at run time.
   for (const file of ['explain/audio.ts', 'src/lettering-outlines.ts', 'explain/diagram-snapshot.ts', 'explain/diagrams.ts', 'dist/vendor/glyph.js', 'vendor/licenses/glyph-MIT.txt', 'LICENSE',
     'dist/tools/explain.js', 'app/embed.ts', 'app/embed-audio.ts', 'app/embed-audio.css', 'app/loader.ts', 'tools/lettering.py', 'tools/lettering-requirements.txt', 'tools/lettering-outline-fonts.sh',
-    'vendor/glyph-math.js', 'vendor/font-data-sfnt.json', 'vendor/glyph.pin.json', 'vendor/lettering/inter.woff2', 'vendor/licenses/LatinModernMath-GUST.txt', 'scenes/tutorial/lru-mru/scene.ts'])
+    'vendor/glyph-math.js', 'vendor/font-data-sfnt.json', 'vendor/glyph.pin.json', 'vendor/lettering/inter.woff2', 'vendor/licenses/LatinModernMath-GUST.txt', 'scenes/tutorial/lru-mru/scene.ts', 'scenes/tutorial/sort/scene.ts'])
     assert.ok(shipped.includes(file), `the archive is missing ${file}`);
   // The shaper ships once, beside the compiled modules that import it.
   assert.ok(!shipped.includes('vendor/glyph.js'), 'the archive ships the shaper twice');
@@ -198,7 +198,7 @@ try {
     `type-checked only ${authored.scenes} scene files, ${authored.tests} tests and ${authored.recipes} recipes`);
 
   await run(process.execPath, [cli, 'init', 'first'], { cwd: folder });
-  // The starter is the tutorial's LRU/MRU explainer. Its model test runs as the tutorial says,
+  // The starter is the tutorial's sorting example. Its model test runs as the tutorial says,
   // and it draws no diagram, so it checks without a browser. check takes the scene to be the export
   // that extends the command's own Scene class, so it passes only if the scene and the command
   // loaded one engine.
@@ -206,8 +206,10 @@ try {
   await run(process.execPath, [cli, 'check', 'first'], { cwd: folder });
   // Evidence references must resolve in the author's project, not the installed package.
   const starter = join(folder, 'first/scene.ts');
-  await writeFile(starter, (await readFile(starter, 'utf8')).replace('static meta = {',
-    `static meta = { claims: [{ says: 'LRU evicts the item used longest ago', test: "first/model.test.ts: LRU matches Wikipedia" }],`));
+  const sourceText = await readFile(starter, 'utf8');
+  assert.match(sourceText, /static meta = \{/);
+  await writeFile(starter, sourceText.replace('static meta = {',
+    `static meta = { claims: [{ says: 'By default, sort() compares strings', test: "first/model.test.ts: the comparison rule predicts" }],`));
   await run(process.execPath, [cli, 'check', 'first'], { cwd: folder });
   // The blank starter: its files type-check against the packed declarations, and check fails it with
   // its to-do list, the script first and the picture last.
@@ -250,20 +252,21 @@ try {
       page.on('pageerror', (error) => errors.push(error.message));
       await page.goto(url);
       await page.waitForSelector('[data-ready=true]');
+      await page.locator('.predict .option', { hasText: 'Middle' }).click();
       await page.getByRole('button', { name: 'Next step', exact: true }).click();
-      await page.waitForFunction(() => document.querySelector('[aria-current=step]')?.getAttribute('data-step') === 'evict');
-      assert.match(await page.locator('.caption').innerText(), /LRU evicts the item used longest ago, A/);
+      await page.waitForFunction(() => document.querySelector('[aria-current=step]')?.getAttribute('data-step') === 'result');
+      assert.match(await page.locator('.caption').innerText(), /By default, sort\(\) compares strings/);
       // meta.id defaults to the starter's folder name, so the page is first.html.
-      await page.goto(url + '/first.html?next=reuse&step=rest');
+      await page.goto(url + '/first.html?order=numeric&step=result');
       await page.waitForSelector('[data-ready=true]');
-      assert.match(await page.locator('.caption').innerText(), /all four repeats miss/);
+      assert.match(await page.locator('.caption').innerText(), /Your function compares numbers instead/);
       const source = join(folder, 'first/scene.ts');
-      await writeFile(source, (await readFile(source, 'utf8')).replace('so all four repeats miss.', 'so every repeat misses.'));
+      await writeFile(source, (await readFile(source, 'utf8')).replace('Your function compares numbers instead.', 'Now compare by value.'));
       // Wait for the watch rebuild before reload; this also covers macOS fs.watch.
       await waitUntil(() => log.includes('Rebuilt'), () => `Installed watch rebuild timed out: ${log}`);
       await page.reload();
       await page.waitForSelector('[data-ready=true]');
-      assert.match(await page.locator('.caption').innerText(), /every repeat misses/);
+      assert.match(await page.locator('.caption').innerText(), /Now compare by value/);
       assert.deepEqual(errors, []);
     } finally {
       try { await browser?.close(); }
@@ -460,7 +463,7 @@ try {
   await run(process.execPath, [cli, 'snapshots', 'my-explainer'], { cwd: folder });
   await writeFile(join(folder, 'describe.ts'), example);
   const walked = (await run(process.execPath, ['describe.ts'], { cwd: folder })).stdout;
-  assert.match(walked, /^After A B C D, request: C D C D · rest: .+\n  changed: .*\bHits\b/m);
+  assert.match(walked, /^Compare function: \(a, b\) => a - b · result: .+\n  changed: .*\bResult\b/m);
 
   console.log(
     'Package gate passed: one tested archive installed plainly, its entry points the only modules it exports and nothing outside its files; the command working from its bin link with PNG authoring and without the diagram add-on (an optional peer), which a diagram to capture asks for by its install line and which then replays morph edits; installed TypeScript consumer, every explainer, its tests and every recipe type-checked against the packed declarations, executable JS bin, external native author, settings, checks, the blank starter type-checked and its to-do list, see, build, optional score audio, describeExplainer and its REFERENCE example, notices, lettering on request, one compiled engine shared by the command and its scenes' +

@@ -355,8 +355,15 @@
   ],
   "examples": [
     {
+      "explaining": "A function on example inputs",
+      "start": "`scenes/tutorial/sort` (what `rayner init` writes)",
+      "shows": "A prediction and a result drawn from the values the function returns",
+      "scenes": ["tutorial/sort"],
+      "names": ["stage", "settingsOf"]
+    },
+    {
       "explaining": "Two algorithms or policies on the same input",
-      "start": "`scenes/tutorial/lru-mru` (what `rayner init` writes)",
+      "start": "`scenes/tutorial/lru-mru`",
       "shows": "One card with a column per policy, read from the model's trace; one scenario that favours each policy; captions tested against the model",
       "scenes": [
         "tutorial/lru-mru"

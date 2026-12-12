@@ -7,9 +7,13 @@ chooses the steps, pictures and motion. Start here for those relationships, then
 the [tutorial](TUTORIAL.md) for a complete explainer and the
 [vocabulary](VOCABULARY.md) for the names.
 
+## Start with one state per step
+
+For a sequence of observations, give `stage(this).steps(...)` a list of steps. A step with `state: { Requests: 4, Hits: 1 }` gets a labelled card and text description automatically. Supply `draw` on any step that needs a different picture. [The tutorial](TUTORIAL.md) uses only local step state.
+
 ## State, presentation and a picture
 
-A scene initializes its two authored inputs as class fields. `scene.state` is the
+A scene with a persistent model and separate presentation initializes its two authored inputs as class fields. `scene.state` is the
 persistent model: tokens left, a door's position, or a cache's contents.
 `scene.shown` is presentation: which chapter is visible or which row is emphasised.
 A view's `draw(state, shown)` makes the picture from both. Changing the model and

@@ -184,3 +184,40 @@ test('a model view is probed with model states alone: a local specimen it refuse
   assert.deepEqual(views.ignoring, ['step "one": total']);
   assert.match(views.ignoringProblems()[0]!, /\(\d+ model states\)/);
 });
+
+test('a step can show its own fields, then hand over to a custom drawing without changing the model', async () => {
+  class Auto extends Scene {
+    override state = { stock: 2 };
+    override async construct() {
+      const base = { title: 'Stock', line: 'Read the stock.', caption: 'Compare the balance.' };
+      await stage(this).steps([
+        { ...base, id: 'ready', state: { Name: 'Pear', Left: this.state.stock, Empty: false } },
+        { ...base, id: 'gone', state: { Left: 0, Empty: true } },
+        { ...base, id: 'custom', state: { row: [3] }, draw: (st, ctx) => words(ctx, st.row[0]!) },
+      ]);
+    }
+  }
+  const trace = new TraceSink(), views = new ViewSink();
+  const scene = new Auto(new FanSink([trace, views]));
+  await scene.run();
+  const steps = trace.steps();
+  assert.equal(steps.length, 3);
+  assert.deepEqual(steps.map(s => s.after), [{ stock: 2 }, { stock: 2 }, { stock: 2 }]);
+  assert.deepEqual(steps[0]!.state, { Name: 'Pear', Left: 2, Empty: false });
+  const cards = steps.slice(0, 2).map(s => (s.derived!.picture as { entries: { items: string[] }[] }).entries.map(e => e.items));
+  assert.deepEqual(cards, [[['Name: Pear', 'Left: 2', 'Empty: false']], [['Left: 0', 'Empty: true']]]);
+  assert.equal(views.checked, 3);
+  assert.deepEqual([...views.problems, ...views.ignoringProblems()], []);
+  assert.ok(scene.mobjects.flatMap(m => m.family()).some(m => m instanceof Text && m.text === 'count 3'));
+});
+
+test('implicit cards refuse an empty picture, empty words and structured data instead of silently stringifying', async () => {
+  for (const state of [{}, { ' ': 1 }, { Value: '' }, { Value: null }, { Value: { n: 2 } }, { Value: [1] }, [1]]) {
+    class Bad extends Scene {
+      override async construct() {
+        await stage(this).steps([{ id: 'sample', title: 'Test', line: 'Look.', caption: 'Test.', state } as any]);
+      }
+    }
+    await assert.rejects(new Bad(new TraceSink()).run(), Array.isArray(state) ? /state must be a JSON object/ : /s\.steps\(\): give the card/);
+  }
+});

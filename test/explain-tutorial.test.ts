@@ -20,16 +20,21 @@ import { withoutNodeWarnings } from './lib/writing-guide.ts';
 
 const DIR = 'scenes/tutorial/lru-mru/';
 
-test('`rayner init` writes the tutorial\'s explainer as it is checked in, with package imports', async () => {
+test('`rayner init` writes the sorting tutorial with package imports and its check catches a wrong rule', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'rayner-init-'));
   try {
-    execFileSync(process.execPath, ['tools/explain.ts', 'init', join(folder, 'lru-mru')], { stdio: 'pipe' });
-    assert.deepEqual((await readdir(join(folder, 'lru-mru'))).sort(), [...STARTER_FILES].sort());
+    execFileSync(process.execPath, ['tools/explain.ts', 'init', join(folder, 'sort')], { stdio: 'pipe' });
+    assert.deepEqual((await readdir(join(folder, 'sort'))).sort(), [...STARTER_FILES].sort());
     for (const file of STARTER_FILES) {
-      const written = readFileSync(join(folder, 'lru-mru', file), 'utf8');
-      assert.equal(written, packageImports(readFileSync(DIR + file, 'utf8')), `${file} is the checked-in file with package imports`);
+      const written = readFileSync(join(folder, 'sort', file), 'utf8');
+      assert.equal(written, packageImports(readFileSync('scenes/tutorial/sort/' + file, 'utf8')), `${file} is the checked-in file with package imports`);
       assert.doesNotMatch(written, /\.\.\/\.\.\/\.\.\//, `${file} has no repository imports`);
     }
+    const model = join(folder, 'sort/model.ts');
+    await writeFile(model, readFileSync(model, 'utf8').replace('numeric ? n : String(n)', 'n'));
+    const broken = checkFolder(join(folder, 'sort'), join(folder, 'checks'));
+    assert.equal(broken.status, 1);
+    assert.match(broken.stderr, /the comparison rule predicts both Node results/);
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
@@ -176,8 +181,7 @@ test('the tutorial\'s "Start your own" prints the command whose to-do list docs/
   try {
     execFileSync(process.execPath, ['tools/explain.ts', 'init', '--blank', join(folder, dir!), '--question', question!], { stdio: 'pipe' });
     assert.equal(checkFolder(join(folder, dir!), join(folder, 'checks')).stderr, printed);
-    // The README's command is the tutorial's.
-    assert.ok(readFileSync('README.md', 'utf8').includes(`npx rayner init --blank ${dir} --question "${question}"\nnpx rayner check ${dir}/scene.ts\n`));
+    assert.ok(writing.includes(`npx rayner init --blank ${dir} --question "${question}"\nnpx rayner check ${dir}/scene.ts --json`));
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
@@ -267,11 +271,11 @@ test('the hand-written captions say what the model does', async () => {
   assert.match(meta('reuse', 'verdict').caption!, /LRU hits 4 times and MRU 0/);
 });
 
-test('the README and the tutorial print each tutorial file exactly as it is checked in, with package imports', () => {
+test('the tutorial and worked examples print their sources exactly as checked in, with package imports', () => {
   const printed = DOCS.flatMap((doc) => docBlocks(ROOT, doc).map((b) => ({ ...b, doc })));
-  // What each guide must print: the tutorial's whole explainer, and the README's Hanoi.
-  for (const file of STARTER_FILES) assert.ok(printed.some((b) => b.doc === 'docs/TUTORIAL.md' && b.file === `lru-mru/${file}`), `docs/TUTORIAL.md prints lru-mru/${file}`);
-  for (const file of ['script.md', 'model.ts', 'scene.ts']) assert.ok(printed.some((b) => b.doc === 'README.md' && b.file === `hanoi/${file}`), `README.md prints hanoi/${file}`);
+  for (const file of STARTER_FILES) assert.ok(printed.some(b => b.doc === 'docs/TUTORIAL.md' && b.file === `sort/${file}`), `missing sort/${file}`);
+  for (const file of STARTER_FILES) assert.ok(printed.some((b) => b.doc === 'docs/WORKED-EXAMPLES.md' && b.file === `lru-mru/${file}`), `docs/WORKED-EXAMPLES.md prints lru-mru/${file}`);
+  for (const file of ['script.md', 'model.ts', 'scene.ts']) assert.ok(printed.some((b) => b.doc === 'docs/WORKED-EXAMPLES.md' && b.file === `hanoi/${file}`), `docs/WORKED-EXAMPLES.md prints hanoi/${file}`);
   for (const b of printed) assert.equal(b.shown, b.source, `${b.doc} prints ${b.file} as checked in; run node tools/repo/docs-code.ts --write`);
 });
 

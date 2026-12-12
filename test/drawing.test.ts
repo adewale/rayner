@@ -422,10 +422,10 @@ test('beats with no options replaces only the words that changed, and settles th
   assert.deepEqual(played.frames, (await frames((c) => poppy.beats(c, undefined, { fresh: [] }))).frames);
 });
 
-test('the tutorial\'s kit example runs as printed: keyed slots, the newest in use, words no smaller than TYPE.small', async () => {
-  const doc = readFileSync(join(ROOT, 'docs/TUTORIAL.md'), 'utf8');
+test('the worked kit example runs as printed: keyed slots, the newest in use, words no smaller than TYPE.small', async () => {
+  const doc = readFileSync(join(ROOT, 'docs/WORKED-EXAMPLES.md'), 'utf8');
   const printed = /<!-- kit example, run by test\/drawing\.test\.ts -->\n```ts\n([\s\S]*?)```/.exec(doc)?.[1];
-  assert.ok(printed, 'docs/TUTORIAL.md prints the kit example');
+  assert.ok(printed, 'docs/WORKED-EXAMPLES.md prints the kit example');
   // As printed, with each entry point the library's own module.
   const source = printed.replace(/from '(rayner(?:\/[\w-]+)?)'/g, (_all, entry: string) => `from ${JSON.stringify(pathToFileURL(join(ROOT, entryPoints(ROOT).get(entry)! + '.ts')).href)}`);
   const folder = await mkdtemp(join(tmpdir(), 'rayner-kit-'));

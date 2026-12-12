@@ -3,7 +3,7 @@ import { ROOT } from './roots.ts';
 import { packageImports as toPackageImports } from './entry-points.ts';
 
 /** `rayner init` writes the tutorial's explainer (docs/TUTORIAL.md): its script, scene, model and the model's test. */
-export const STARTER = join(ROOT, 'scenes/tutorial/lru-mru');
+export const STARTER = join(ROOT, 'scenes/tutorial/sort');
 export const STARTER_FILES = ['script.md', 'scene.ts', 'model.ts', 'model.test.ts'] as const;
 
 /**

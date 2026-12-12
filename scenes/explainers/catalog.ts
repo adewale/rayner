@@ -13,11 +13,9 @@ export const PRODUCT = {
   /** The project's home, where every page's footer mark links (app/embed-share.ts). */
   home: HOME,
   /** The one summary and audience: README.md's opening paragraph is `${summary} ${audience}`, and the gallery's (test/explain-gallery.test.ts). */
-  summary: 'Rayner makes an explanation of what this version of this system does, drawn from a model checked against that system where it can be, with a short receipt the person who commissioned it can review.',
-  audience: 'It is for the person who commissions an explainer of a protocol, an algorithm or a data structure, and for the agent or person who writes it.',
-  /** README.md's second paragraph, and the gallery's. Its last sentence is `The result is ${PUBLISHES}.` */
-  description:
-    `The writer models the system in TypeScript and tests the model against the real system where it can: run live, recorded once, or read from its specification. Rayner checks pictures against that model with documented limits on visual fidelity and state exploration. The page states the author's declared grounding; its build receipt identifies the inputs and output. The result is ${PUBLISHES}.`,
+  summary: 'Rayner is for connecting explanations to executable, testable accounts of reality.',
+  audience: 'Use it to show someone why a program behaves as it does and let them try a different input.',
+  description: `Write a small model in TypeScript. Test its predictions against the system you’re explaining. Rayner draws each step from the state you give it. The result is ${PUBLISHES}.`,
   /** What a build publishes, as the description says it: catalog.json's `facts.publishes`. */
   publishes: PUBLISHES[0]!.toUpperCase() + PUBLISHES.slice(1) + '.',
   requirements: 'Node 24 or later to write, check and build. Chromium for rayner review and to capture Mermaid diagrams. Authoring targets Ubuntu and macOS.',

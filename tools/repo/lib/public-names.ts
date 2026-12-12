@@ -1,7 +1,7 @@
 // The export rule as data (docs/ENGINE.md, "Public names" and "What stays in the public API"). Every
 // public name of every entry point needs a reason to be public, and the reason is computed where it can be:
 //
-//   used      an explainer, a tutorial scene, the tutorial's printed kit example or a recipe imports
+//   used      an explainer, a tutorial scene, the worked examples’ printed kit example or a recipe imports
 //             it and uses it, found from their imports. Nothing is written down.
 //   tooling   it lives in rayner/testing, and test/public-names.json says who outside a scene
 //             uses it and for what (`tooling`): an author's tests and tools. Every name in that entry
@@ -74,8 +74,8 @@ export interface Ledger {
 
 /** The tooling entry point: each name in it is public as tooling only with a written reason, and only there. */
 export const TOOLING = new Set(['rayner/testing']);
-/** The tutorial's printed examples that a test runs: the code block after each such marker counts as a user. */
-export const TUTORIAL = 'docs/TUTORIAL.md';
+/** Examples from the guide that a test runs: the code block after each such marker counts as a user. */
+export const WORKED_EXAMPLES = 'docs/WORKED-EXAMPLES.md';
 const PRINTED = /<!-- [^>]*run by test\/[\w.-]+\.test\.ts -->\n```ts\n([\s\S]*?)```/g;
 
 export function readLedger(root = ROOT): Ledger {
@@ -96,19 +96,19 @@ export async function publicNames(root = ROOT): Promise<Map<string, string[]>> {
 
 /**
  * The scenes, examples and recipes whose imports count as use, with their files: each explainer, each
- * tutorial scene, the tutorial's printed examples a test runs (one user, `docs/TUTORIAL.md`) and each recipe.
+ * tutorial scene, the printed examples a test runs (one user, `docs/WORKED-EXAMPLES.md`) and each recipe.
  */
 export function users(root = ROOT): Map<string, string[]> {
   const out = new Map<string, string[]>();
   for (const [dir, prefix] of [['scenes/explainers', ''], ['scenes/tutorial', 'tutorial/']] as const)
     for (const id of readdirSync(join(root, dir)).sort())
       if (existsSync(join(root, dir, id, 'scene.ts'))) out.set(prefix + id, closure(join(root, dir, id, 'scene.ts'), join(root, 'scenes')));
-  const printed = [...readFileSync(join(root, TUTORIAL), 'utf8').matchAll(PRINTED)].map(([, code], i) => {
-    const file = join(root, `${TUTORIAL}#example-${i + 1}.ts`);
+  const printed = [...readFileSync(join(root, WORKED_EXAMPLES), 'utf8').matchAll(PRINTED)].map(([, code], i) => {
+    const file = join(root, `${WORKED_EXAMPLES}#example-${i + 1}.ts`);
     parsed.set(file, ts.createSourceFile(file, code!, ts.ScriptTarget.Latest, true));
     return file;
   });
-  if (printed.length) out.set(TUTORIAL, printed);
+  if (printed.length) out.set(WORKED_EXAMPLES, printed);
   for (const file of readdirSync(join(root, 'recipes')).sort())
     if (file.endsWith('.ts')) out.set(`recipes/${file}`, closure(join(root, 'recipes', file), join(root, 'recipes')));
   return out;
@@ -375,7 +375,7 @@ export async function problems(ledger: Ledger, root = ROOT, u: Usage = usage(roo
 const tick = (s: string) => `\`${s}\``;
 /** A feature row's "used by": each item with the explainers that use it, then the items none uses yet. */
 export function usedBy(row: FeatureRow, u: Usage): string {
-  const scenesOnly = (xs: string[]) => xs.filter((x) => !x.startsWith('recipes/') && x !== TUTORIAL);
+  const scenesOnly = (xs: string[]) => xs.filter((x) => !x.startsWith('recipes/') && x !== WORKED_EXAMPLES);
   const used: string[] = [], unused: string[] = [];
   for (const item of row.items) {
     const label = item.label ?? item.name!;

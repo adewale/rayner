@@ -77,7 +77,7 @@ export async function main(args: string[], io: CommandIO): Promise<void> {
       await writeFile(join(dir, file), packageImports(await readFile(join(from, file), 'utf8')));
     print(flags.machine
       ? `Created ${join(dir, 'script.md')}, the intent to write first, and ${join(dir, 'scene.ts')}, a machine explainer: its picture in picture.ts, its model in model.ts (next refuses with a reason), the model's test in model.test.ts, and the review's subjects in scene.review.json`
-      : `Created ${join(dir, 'script.md')}, the intent to write first, and ${join(dir, 'scene.ts')}, with its model in model.ts and the model's test in model.test.ts`);
+      : `Created ${dir}. Edit the inputs in model.ts and the steps in scene.ts. Run rayner preview ${JSON.stringify(input)} --watch.`);
     return;
   }
   const preparing = command === 'snapshots' || command === 'preview';

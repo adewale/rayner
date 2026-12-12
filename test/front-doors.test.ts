@@ -72,7 +72,10 @@ test('PRODUCT’s install line names the version this checkout describes, so a r
 test('the quick start builds and installs the one archive of the version this checkout describes', () => {
   const readme = read('README.md'), start = readme.indexOf('## Quick start\n');
   const section = readme.slice(start, readme.indexOf('\n## ', start + 1));
-  const block = /```sh\n([\s\S]*?)```/.exec(section)![1]!;
+  const [first, review, block] = [...section.matchAll(/```sh\n([\s\S]*?)```/g)].map(m => m[1]!);
+  assert.ok(first?.includes('npm ci\nnpm run rayner -- init sort\nnpm run rayner -- preview sort --watch'));
+  assert.equal(review?.trim(), 'npm run rayner -- review sort --out public/sort.html');
+  assert.ok(block);
   assert.match(block, /\(cd rayner && npm ci && npm pack\)/);
   assert.ok(block.includes(`npm install --save-dev ../rayner/rayner-${version}.tgz\n`), block);
   assert.equal((block.match(/\.tgz/g) ?? []).length, 1, 'one archive');

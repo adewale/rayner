@@ -662,7 +662,7 @@ A passing `check` does not say the captions are true. That part is yours. Print 
 npx rayner see sort-as-text/scene.ts answer --scenario compare=numbers
 ```
 
-`see` prints one step's picture drawn in text, then its title, line and caption. Run it for `ask`, `answer` and `add`, with `compare=none` and `compare=numbers`, and ask of each sentence whether the other scenario would make it false. [The tutorial's step 8](TUTORIAL.md#8-break-a-caption) shows a false caption that passes every check.
+`see` prints one step's picture drawn in text, then its title, line and caption. Run it for `ask`, `answer` and `add`, with `compare=none` and `compare=numbers`, and ask of each sentence whether the other scenario would make it false. [The tutorial](TUTORIAL.md#tell-the-reader-what-you-checked) shows a false caption that passes every check.
 
 ## 10. Review it, and hand it over
 

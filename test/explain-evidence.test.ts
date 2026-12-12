@@ -152,7 +152,7 @@ test('evidence resolves inside the canonical folder, including internal symlinks
 });
 
 test('every explainer’s Checked against line names its evidence by files in its own folder, each there', async () => {
-  const dirs = [...EXPLAINERS.map((e) => `scenes/explainers/${e.id}`), 'scenes/tutorial/door', 'scenes/tutorial/hanoi', 'scenes/tutorial/lru-mru', 'scenes/tutorial/sort-as-text'];
+  const dirs = [...EXPLAINERS.map((e) => `scenes/explainers/${e.id}`), 'scenes/tutorial/door', 'scenes/tutorial/hanoi', 'scenes/tutorial/lru-mru', 'scenes/tutorial/sort', 'scenes/tutorial/sort-as-text'];
   const named: string[] = [];
   for (const dir of dirs) {
     const file = join(dir, 'script.md');

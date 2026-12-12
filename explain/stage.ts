@@ -90,8 +90,21 @@ export interface StagedStep<S extends object = Record<string, unknown>> {
    */
   describe?: (state: S) => string;
 }
-/** A staged step of each of the state types `S` holds: a list element whose step is one of several. */
-type StepOf<S> = S extends object ? StagedStep<S> : never;
+/** A step can omit its drawing when all the state fields fit a labelled card. */
+type CardStep<S extends object> = Omit<StagedStep<S>, 'draw'> & { draw?: never };
+type StepOf<S> = S extends object
+  ? StagedStep<S> | (S extends Record<keyof S, string | number | boolean> ? CardStep<S> : never)
+  : never;
+
+/** The keys are the labels. Keep all the values in the checked view and its text description. */
+function stateCard(state: object, context: DrawContext): Card {
+  const rows = Object.entries(state);
+  if (!rows.length || rows.some(([label, value]) =>
+    !label.trim() || !['string', 'number', 'boolean'].includes(typeof value) || !String(value).trim()))
+    throw new TypeError('s.steps(): give the card named, non-empty text, number or boolean fields, or supply draw(state, context)');
+  return card(context, rows, { size: 0.64 });
+}
+
 /** Options for `stage.steps`: `kind` puts every step on that path (default 'main'). */
 export interface StagedStepsOptions { kind?: StepKind }
 /** A picture's text and each part's box, rounded: what a redraw must reproduce. */
@@ -720,7 +733,8 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
       });
     },
     /**
-     * Present steps in turn: each clears the stage and fades in a view of its own local state;
+     * Present steps in turn. Omit draw for a card of named strings, numbers or booleans.
+     * Each step clears the stage and fades in a view of its own local state;
      * `rayner check` holds it to its draw as it holds every view. The scene's model is unchanged.
      * `kind: 'short'` marks the steps as the reader's short path before the main one; each step's
      * own `kind` overrides the list's. Each step is typed by its own state, so one list can hold
@@ -728,7 +742,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
      * are theirs, not the scene's model type; the trace records each as `StepRecord.state`.
      */
     async steps<T extends readonly object[] | []>(list: { readonly [K in keyof T]: StepOf<T[K]> }, { kind: listKind = 'main' }: StagedStepsOptions = {}): Promise<void> {
-      for (const step of list as readonly StagedStep<object>[]) {
+      for (const step of list as readonly StepOf<object>[]) {
         const kind = step.kind ?? listKind;
         const begun = await scene.step(step.id, {
           title: step.title, line: step.line, caption: step.caption,
@@ -739,7 +753,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         setStepState(begun, state);
         const context = this.drawing;
         const picture = new View(scene, (st: object) => {
-          const drawn = step.draw(st, context);
+          const drawn = step.draw === undefined ? stateCard(st, context) : step.draw(st, context);
           if (kind === 'short') keyed(drawn, 'reader-picture');
           return drawn;
         }, { place: false, drawing: context }, state);
