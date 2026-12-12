@@ -1,10 +1,13 @@
 // Canonical ER companions are separate captured parts, not arbitrary preceding paper.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Scene, Rectangle, Text, VMobject} from '../src/index.ts';
+import {Scene, Rectangle, Text, VMobject, Group} from '../src/index.ts';
 import type {Box, Style} from '../src/index.ts';
 import {Diagram} from '../explain/diagrams.ts';
-import {labelOf} from '../explain/labels.ts';
+import {labelOf, labelFramingBox} from '../explain/labels.ts';
+import {paintReach} from '../src/svg.ts';
+import {pad, unionBoxes} from '../src/box.ts';
+import {stepLayouts, closeUps, viewBox} from '../app/embed-closeup.ts';
 import {loadFonts} from '../explain/testing.ts';
 import type {DiagramSnapshot, SnapshotPart, SnapshotShape} from '../explain/diagram-snapshot.ts';
 import {fixedSnapshot} from './lib/random-snapshot.ts';
@@ -83,6 +86,77 @@ test('a certified sibling covering the entire requested gap reuses only that cap
   assert.equal(diagram.get(id).family().filter(part => part instanceof Rectangle).length, 0);
 });
 
+test('close-up framing includes certified full paper through copying, prefixing and affine movement', async () => {
+  for (const margin of [.025, .3]) {
+    const {diagram, background, label} = make(source(margin));
+    await diagram.build('frame'); await diagram.reveal([id]);
+    const expected = () => unionBoxes(background!.children.map(m => pad(m.box()!, paintReach(m) + .001)));
+    assert.deepEqual(labelFramingBox(label!.children[0]!), expected());
+    const copy = diagram.picture({}, {prefix: 'other:'}).scale(.7).rotate(margin === .3 ? .1 : 0).shift([1, .2]);
+    const word = copy.family().find(m => labelOf(m)?.text === 'route_id')!;
+    const paper = word.parent!.parent!.children[word.parent!.parent!.children.indexOf(word.parent!) - 1]!;
+    assert.deepEqual(labelFramingBox(word), unionBoxes(paper.children.map(m => pad(m.box()!, paintReach(m) + .001))));
+    let bounds: Box | null = null;
+    class Framed extends Scene {
+      override async construct() {
+        await this.step('paper');
+        const d = new Diagram(this, source(margin).spec, source(margin), {box: [-8, -4.5, 8, 4.5]}, true);
+        this.add(d.root); bounds = labelFramingBox(d.labels(wordId)[0]!); await this.wait(.1);
+      }
+    }
+    const layout = (await stepLayouts(Framed)).get('paper')!;
+    assert.equal(layout.labels.length, 1); assert.ok(bounds);
+    assert.deepEqual(layout.labels[0]!.box, bounds);
+    for (const [w, h] of [[320, 180], [358, 201.375]]) {
+      assert.ok(closeUps(layout, w!, h!).some(z => {
+        const v = viewBox(z, w!, h!), b = bounds!;
+        return v[0] <= b[0] && v[1] <= b[1] && v[2] >= b[2] && v[3] >= b[3];
+      }), 'one complete readable stop includes the full certified paper');
+    }
+  }
+});
+
+test('framing refuses stale physical relations, replacement ink, clips, opacity and unsafe live paint', () => {
+  const changes: [string, (background: Group, part: Group, word: ImportedWord) => void][] = [
+    ['separate owner', (b, p) => {new Group().add(b);}],
+    ['intervening sibling', (b, p) => {p.parent!.insert(p.parent!.children.indexOf(p), new Group());}],
+    ['extra background ink', b => {b.add(new Rectangle());}],
+    ['extra label ink', (b, p) => {p.add(new Rectangle());}],
+    ['replacement word', (b, p, w) => {p.remove(w); p.add(new Text('route_id', {fontSize: .3}).moveTo(w.center()));}],
+    ['replacement border', b => {const old = b.children[1]!; b.remove(old); b.add(new Rectangle({width: 4, height: 3}));}],
+    ['translated paper', b => {b.shift([2, 0]);}],
+    ['local background clip', b => {b.clipBox = b.box()!;}],
+    ['local word clip', (b, p, w) => {w.clipBox = w.box()!;}],
+    ['local label-part clip', (b, p) => {p.clipBox = p.box()!;}],
+    ['faded background', b => {b.setOpacity(.5);}],
+    ['faded word', (b, p, w) => {w.setOpacity(.5);}],
+    ['faded label part', (b, p) => {p.setOpacity(.5);}],
+    ['incomplete word', (b, p, w) => {w.style.drawFraction = .5;}],
+    ['nonpaper background', b => {b.children[0]!.style.fill = '#ff0000';}],
+    ['translucent background', b => {b.children[0]!.style.fillOpacity = .5;}],
+    ['border removed', b => {b.children[1]!.style.stroke = 'none';}],
+    ['actual glyph stroke', (b, p, w) => {w.children[0]!.setStroke(ink, .5);}],
+  ];
+  for (const [name, change] of changes) {
+    const {background, label} = make(source()), word = label!.children[0]!;
+    assert.ok(labelFramingBox(word), `${name}: starts certified`);
+    change(background!, label!, word);
+    assert.equal(labelFramingBox(word), null, name);
+  }
+  const {background, label} = make(source());
+  const owner = label!.parent!, clip = background!.box()!;
+  owner.clipBox = [clip[0], clip[1], clip[2], clip[3] - .01];
+  const framed = labelFramingBox(label!.children[0]!);
+  assert.ok(framed); assert.equal(framed[3], owner.clipBox[3], 'a shared live clip limits actual paper framing');
+  const first = make(source()), second = make(source());
+  assert.ok(labelFramingBox(second.label!.children[0]!));
+  const otherOwner = second.label!.parent!;
+  otherOwner.remove(second.background!);
+  otherOwner.insert(otherOwner.children.indexOf(second.label!), first.background!);
+  assert.equal(labelFramingBox(second.label!.children[0]!), null, 'identical keys and geometry from another constructor do not establish a source pair');
+});
+type ImportedWord = NonNullable<ReturnType<typeof make>['label']>['children'][number];
+
 test('uncertified sibling identities, paint, marker semantics and real glyph strokes retain the ordinary full gap', () => {
   const variants: {name: string; change: (snapshot: DiagramSnapshot) => void}[] = [];
   const add = (name: string, change: (snapshot: DiagramSnapshot) => void) => variants.push({name, change});
@@ -127,6 +201,7 @@ test('uncertified sibling identities, paint, marker semantics and real glyph str
     const generated = owned.children.find(part => part instanceof Rectangle);
     assert.ok(generated, `${variant.name}: keep the ordinary before-word fallback`);
     const text = owned.children.find(part => labelOf(part))!;
+    assert.equal(labelFramingBox(text), null, `${variant.name}: no uncertified framing relation`);
     fullGap(generated.box()!, text.box()!, text.height() / glyphHeight);
     const gaps = [...diagram.parts.values()].flatMap(part => part.mob.children).filter(part => part instanceof Rectangle);
     assert.equal(gaps.length, owned.children.filter(part => labelOf(part)).length, `${variant.name}: every logical word keeps its fallback`);

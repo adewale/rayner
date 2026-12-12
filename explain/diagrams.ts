@@ -17,7 +17,7 @@ import type { Beat, BeatPlan } from '../src/animation.ts';
 import { Text } from '../src/text.ts';
 import { action } from './action.ts';
 import type { Action } from './action.ts';
-import { ImportedLabel, labelOf } from './labels.ts';
+import { ImportedLabel, labelOf, bindLabelFraming } from './labels.ts';
 import type { Scene, Mobject, Box, Vec, Style, ScheduledAnimation } from '../src/index.ts';
 import { center, unionBoxes, pad } from '../src/box.ts';
 import { paintsFill, paintsStroke, mergeLeaves } from '../src/mobject.ts';
@@ -549,13 +549,19 @@ export class Diagram {
           if (stablePaper && hasLabelPaper(captured, label, requested, snapshot.palette.paper)) continue;
           const companion = stablePaper && snapshot.family === 'er'
             ? labelBackground(previous, info, captured, label, owner, this.#root, snapshot.palette.paper) : undefined;
-          if (companion && paperCovers(companion, requested, snapshot.palette.paper, this.#root)) continue;
+          if (companion && paperCovers(companion, requested, snapshot.palette.paper, this.#root)) {
+            bindLabelFraming(mob, previous!.mob, companion, snapshot.palette.paper);
+            continue;
+          }
           const paper = new Rectangle({
             width: b[2] - b[0] + gap * 2, height: b[3] - b[1] + gap * 2,
             fill: snapshot.palette.paper, stroke: 'none',
           }).moveTo(center(b));
           // Keep the plate with the label through reveals, dimming and focus.
-          if (companion) previous!.mob.insert(0, paper);
+          if (companion) {
+            previous!.mob.insert(0, paper);
+            bindLabelFraming(mob, previous!.mob, companion, snapshot.palette.paper);
+          }
           else {
             const before = captured[stablePaper ? labelPaperIndex(captured, label, snapshot.palette.paper) : captured.indexOf(label)]!;
             (paper as GapPaper)[labelGap] = labels.indexOf(label);

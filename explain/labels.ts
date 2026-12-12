@@ -5,8 +5,9 @@
 
 import { Group, Text, VMobject } from '../src/index.ts';
 import type { Box, Mobject, Vec } from '../src/index.ts';
-import { matchingFrameFor, interpolateData } from '../src/mobject.ts';
-import { pad, unionBoxes } from '../src/box.ts';
+import { matchingFrameFor, interpolateData, paintsFill, paintsStroke } from '../src/mobject.ts';
+import { intersect, pad, unionBoxes } from '../src/box.ts';
+import { opaqueFillCovers, paintReach } from '../src/svg.ts';
 import { textRun, advanceBox } from '../src/text.ts';
 import type { TextShaping } from '../src/text-context.ts';
 import { SVG_PX_PER_UNIT } from './diagram-snapshot.ts';
@@ -36,6 +37,58 @@ export function labelCompanions(label: Mobject, byKey: ReadonlyMap<string, Mobje
     return companion ? [companion] : [];
   }
   return [];
+}
+
+// Primitive certificates survive Mobject.copy(), unlike references to the original
+// siblings. Only Diagram's canonical ER source certificate creates this relation.
+// The player still checks the physical siblings and their live ink, not their keys.
+const framingPair = Symbol('label framing pair'), framingBorder = Symbol('label framing border'), framingPaper = Symbol('label framing paper');
+type FramingPart = Mobject & {[framingPair]?: symbol; [framingBorder]?: number; [framingPaper]?: string};
+export function bindLabelFraming(label: Mobject, background: Mobject, border: Mobject, paper: string): void {
+  const pair = Symbol();
+  (label as FramingPart)[framingPair] = pair;
+  (background as FramingPart)[framingPair] = pair;
+  (background as FramingPart)[framingBorder] = background.children.indexOf(border);
+  (background as FramingPart)[framingPaper] = paper;
+  for (const m of [...label.children, ...background.children]) (m as FramingPart)[framingPair] = pair;
+}
+
+/** Complete, live paper framing for a constructor-certified ER word. This is
+ * planning only: unlike legend companions, it must not hide paper at clipped stops.
+ * Local clips and faded or unsafe paint refuse; a shared frame limits live bounds.
+ */
+export function labelFramingBox(label: Mobject): Box | null {
+  const part = label.parent as FramingPart | null, owner = part?.parent;
+  if (!part?.[framingPair] || !owner || part.children.length !== 1 || part.children[0] !== label ||
+      (label as FramingPart)[framingPair] !== part[framingPair] || part.style.opacity !== 1 ||
+      (part.style.drawFraction ?? 1) !== 1 || part.clipBox || label.clipBox || !labelOf(label)) return null;
+  const background = owner.children[owner.children.indexOf(part) - 1] as FramingPart | undefined;
+  if (!background || background.parent !== owner || background[framingPair] !== part[framingPair] || background.clipBox) return null;
+  const index = background[framingBorder], paper = background[framingPaper];
+  if ((index !== 0 && index !== 1) || background.children.length !== index + 1 || !paper) return null;
+  // Only drawable glyph descendants count; an ImportedLabel's basis and Group's
+  // default stroke are not painted. Local glyph clips make this association refuse.
+  const glyphs = label.family();
+  if (glyphs.some(m => m.clipBox || m.style.opacity !== 1 || (m.style.drawFraction ?? 1) !== 1)) return null;
+  const ink = unionBoxes(glyphs.flatMap(m => m instanceof VMobject && m.hasPoints() &&
+    (paintsFill(m.style) || paintsStroke(m.style)) && m.box() ? [pad(m.box()!, paintReach(m))] : []));
+  if (!ink) return null;
+  const border = background.children[index]!;
+  if (!paintsStroke(border.style) || !opaqueFillCovers(border, ink, paper)) return null;
+  const boxes: Box[] = [];
+  for (const m of background.children) {
+    if ((m as FramingPart)[framingPair] !== part[framingPair] || m.clipBox || !opaqueFillCovers(m, ink, paper)) return null;
+    let box = pad(m.box()!, paintReach(m) + .001);
+    // The siblings share the same authored frame, but its live clip still limits
+    // the paper that is actually present. Never frame clipped-away decoration.
+    for (let at: Mobject | null = m.parent; at; at = at.parent) if (at.clipBox) {
+      const seen = intersect(box, at.clipBox);
+      if (!seen) return null;
+      box = seen;
+    }
+    boxes.push(box);
+  }
+  return unionBoxes(boxes);
 }
 
 /** Reader framing and clipping share the actual outline bounds, including text
