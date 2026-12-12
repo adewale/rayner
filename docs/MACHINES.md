@@ -52,7 +52,6 @@ const machine = new Machine(this, {
   events: events(chart),                  // one button each in the player
   next: (state, event) => machineAt(send(chart, state.config, event).config), // the tested model
   views: [main],                          // pictures of this.state, synced after each event
-  match: { by: 'key', text: 'whole' },    // keyed parts keep their identity (the default)
 });
 this.state = machine.spec.start;
 await machine.sendSequence(['POWER_ON', 'START', 'FROTH']);
@@ -90,8 +89,12 @@ event reached. A replayed machine therefore seeks, traces and records like any o
 | `limit` | A positive finite integer: the most states exploration visits from one origin (default 256) |
 | `observe(state)` | Optional pure JSON observation the picture must distinguish. Defaults to the full model; equal observations may share a description, while different observations must have distinguishable accessible descriptions. It never changes exploration or which events and transitions are checked |
 
-The scene's initialized model field gives `new Machine(this, spec)` its state type `S`.
-Write a shared transition directly in the constructor so TypeScript infers its event and states.
+In the [door example](../scenes/tutorial/door/scene.ts), TypeScript infers the state and
+event types from the initialized scene, the event list and the model’s `next` function.
+A typo in `machine.send('unlock')` is caught before playback. Keep explicit types
+when a model leaves an input unconstrained, for example when `next` ignores its event.
+
+Write a shared transition directly in the constructor to use those same types.
 The constructor expands that shorthand into the event map used by `machine.spec`.
 An explicitly typed `MachineSpec<S, E>` uses that map form.
 A scene whose machine drives

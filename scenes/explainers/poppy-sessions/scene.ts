@@ -92,7 +92,7 @@ export default class Sessions extends Scene {
         return [...moved, ...arrived, ...(punches.length ? [new AnimationGroup(punches, { lagRatio: 0.3 })] : [])];
       }, { fresh: ['verdict:', 'ticket', 'hole', 'tear', 'link'], lead: ['chain:'] });
     };
-    const machine = new Machine<SealWorld, Tamper>(this, {
+    const machine = new Machine(this, {
       start: this.state,
       events: TAMPERS,
       labels: {

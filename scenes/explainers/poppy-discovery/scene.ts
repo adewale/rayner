@@ -94,7 +94,7 @@ export default class PoppyDiscovery extends Scene {
       ]);
     };
 
-    const machine = new Machine<World, DiscoveryEvent>(this, {
+    const machine = new Machine(this, {
       start: this.state,
       events: EVENTS,
       labels: {

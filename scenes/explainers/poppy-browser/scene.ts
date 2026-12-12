@@ -88,7 +88,7 @@ export default class PoppyBrowser extends Scene {
       return shortCode(last.code);
     };
 
-    const machine = new Machine<World, JoinEvent>(this, {
+    const machine = new Machine(this, {
       start: this.state,
       events: JOIN_EVENTS,
       labels: {

@@ -8,7 +8,7 @@ import type { CardRow, CardOptions } from '../../../explain/drawing.ts';
 import { exec, FILE, PIPELINE } from './model.ts';
 import type { Shell } from './model.ts';
 import { sessionOfShells, sessionNextShell, scriptBound, BASH_EVENTS } from './model.ts';
-import type { ShellSession, BashEvent } from './model.ts';
+import type { ShellSession } from './model.ts';
 const STYLE = 'chalkboard';
 const q = (v: string) => JSON.stringify(v);
 /** The word a diagram's mark gives its parts by default, in this explainer's language. */
@@ -360,7 +360,7 @@ export default class BashExplainer extends Scene {
           ],
           { at: BOTTOM, size: 0.3, lit: sh.story == null ? null : { lines: sh.story }, key: 'story' },
         ));
-    const machine = new Machine<BashState, BashEvent>(this, {
+    const machine = new Machine(this, {
       start,
       events: BASH_EVENTS,
       // What the player's buttons say: the script's lines as the reader would run them.

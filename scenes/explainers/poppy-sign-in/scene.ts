@@ -233,7 +233,7 @@ export default class SignIn extends Scene {
     };
 
     const collectLabel = device ? 'Agent polls' : 'Code comes back';
-    const machine = new Machine<World, SignInEvent>(this, {
+    const machine = new Machine(this, {
       start: this.state,
       events: SIGN_IN_EVENTS,
       labels: {

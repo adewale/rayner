@@ -270,7 +270,7 @@ export default class MontyHall extends Scene {
       return new Succession([fold, gone, new Transform(open, c.to(key), { runTime: 0.4 })]);
     };
     const together = (anims: ScheduledAnimation[]) => new AnimationGroup(anims);
-    const machine = new Machine<MontyState, RoundEvent>(this, {
+    const machine = new Machine(this, {
       start,
       events: ROUND_EVENTS,
       next: (st, event) => roundNext(round(st), event),

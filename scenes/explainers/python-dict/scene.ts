@@ -94,7 +94,7 @@ export default class PythonDict extends Scene {
       const start = dictStart(policy);
       this.state = { ...start };
       const pictures = s.view((st, _shown, drawing) => picture(drawing, stateView(st)));
-      const machine = new Machine<DictState, DictEvent>(this, {
+      const machine = new Machine(this, {
         start,
         events: DICT_EVENTS,
         next: dictNext,

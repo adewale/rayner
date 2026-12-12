@@ -109,7 +109,7 @@ export default class StateMachineExplainer extends Scene {
       k.from(`socket:${field}`) && (k.from(`socket:${field}`) as Text).text !== (k.to(`socket:${field}`) as Text).text
         ? [new Succession([k.leave(`socket:${field}`, { runTime: runTime / 2 }), k.enter(`socket:${field}`, {}, { runTime: runTime / 2 })])]
         : [];
-    const machine = new Machine<SocketState, SocketEvent>(this, {
+    const machine = new Machine(this, {
       start,
       events: SOCKET_EVENTS,
       next: socketNext,

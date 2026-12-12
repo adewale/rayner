@@ -118,7 +118,7 @@ export default class Coverage extends Scene {
           return beats(c, () => [], { fresh: FRESH });
       }
     };
-    const machine = new Machine<World, CoverageEvent>(this, {
+    const machine = new Machine(this, {
       start: this.state,
       events: COVERAGE_EVENTS,
       labels: {

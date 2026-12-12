@@ -97,7 +97,7 @@ export default class LatestSearchExplainer extends Scene {
     /** One machine per rule, each with its own timeline view: the race's events, under that rule's handler. */
     const raceMachine = (guarded: boolean) => {
       const timeline = s.view((st, _shown, drawing) => raceTimeline(drawing, isRace(st) ? st : raceStart(guarded)));
-      const machine = new Machine<LatestSearchState, RaceEvent>(this, {
+      const machine = new Machine(this, {
         start: raceStart(guarded),
         events: RACE_EVENTS,
         next: (st, event) => raceNext(raceOf(st), event),
@@ -138,7 +138,7 @@ export default class LatestSearchExplainer extends Scene {
       return card(drawing, [['Result', result ? TYPED[result] : 'Nothing published yet']],
         { title: 'Published page', at: 'full', width: 12, size: 0.65 });
     }, { place: false });
-    const pageMachine = new Machine<LatestSearchState, RaceEvent>(this, {
+    const pageMachine = new Machine(this, {
       start: raceStart(true), events: RACE_EVENTS, next: (st, event) => raceNext(raceOf(st), event),
       observe: st => raceOf(st).page, views: [page], runTime: 0.6,
     });

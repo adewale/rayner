@@ -84,7 +84,7 @@ export default class RingBufferExplainer extends Scene {
     await s.clear();
     const overview = s.view((st, _shown, drawing) => drawOverview(st, drawing));
     await s.enter(overview, { describe: () => sayOverview(this.state) });
-    const overviewMachine = new Machine<RingState, RingEvent>(this, {
+    const overviewMachine = new Machine(this, {
       start: this.state, events: ['push', 'pop'], next: ringNext, views: [overview], runTime: 0.4,
       bound: (st, event) => event === 'push' && st.next > 9 ? 'This story pushes the values 1 to 9' : undefined,
     });
@@ -192,7 +192,7 @@ export default class RingBufferExplainer extends Scene {
       out.push(c.enter(`ring:tray:${after.tray!.label}`, {}, { runTime: 0.3 }));
       return [together(out)];
     };
-    const machine = new Machine<RingState, RingEvent>(this, {
+    const machine = new Machine(this, {
       start,
       events: ['push', 'pop'],
       next: ringNext,

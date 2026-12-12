@@ -114,7 +114,7 @@ export default class Conversations extends Scene {
       for (const k of c.keys('to')) if (!c.has(k, 'from') || moved(k) || k === 'turn') back.push(c.enter(k, {}, { runTime: 0.4 }));
       return new Succession([...(out.length ? [new AnimationGroup(out)] : []), c.rest({ runTime: 0.7 }), ...(back.length ? [new AnimationGroup(back)] : [])]);
     };
-    const machine = new Machine<World, TableEvent>(this, {
+    const machine = new Machine(this, {
       start: this.state,
       events: TABLE_EVENTS,
       labels: {

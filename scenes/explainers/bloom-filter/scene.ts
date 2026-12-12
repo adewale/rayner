@@ -2,7 +2,7 @@ import { Scene, Group, Text, FadeIn, keyed } from '../../../src/index.ts';
 import { setting, settingsOf, stage, having, Machine } from '../../../explain/index.ts';
 import type { DrawContext, ExplainerMeta } from '../../../explain/index.ts';
 import { bloomStory, locations, saturation, ROW_EVENTS, rowStart, rowNext } from './model.ts';
-import type { Row, RowEvent } from './model.ts';
+import type { Row } from './model.ts';
 import { label } from '../../../explain/drawing.ts';
 import { drawBits, drawPipeline, drawRow, takenLabel } from './picture.ts';
 import { counted, grouped, listed, numberWord, ordinal, percent } from '../lib/format.ts';
@@ -214,7 +214,7 @@ export default class BloomFilter extends Scene {
     await s.clear({ runTime: 0.18 });
     this.state = start;
     const row = s.view((st, _shown, drawing) => drawRow(drawing, st));
-    const machine = new Machine<Row, RowEvent>(this, {
+    const machine = new Machine(this, {
       start,
       events: ROW_EVENTS,
       labels: { 'take eel': 'Take eel', 'take owl': 'Take owl', 'check wolf': 'Check wolf', 'check owl': 'Check owl', 'check cat': 'Check cat', 'clear dog': 'Clear dog’s bits' },

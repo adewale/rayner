@@ -284,7 +284,7 @@ The scene is the explanation: each step's words, and which moves it plays. How o
 ```ts
 import { Scene } from 'rayner';
 import { stage, setting, settingsOf, Machine } from 'rayner/explain';
-import { MOVES, finished, next, solve, start, type Move, type Tower } from './model.ts';
+import { MOVES, finished, next, solve, start } from './model.ts';
 import { drawTower, lift, sayTower } from './picture.ts';
 
 export default class Hanoi extends Scene {
@@ -296,7 +296,7 @@ export default class Hanoi extends Scene {
     const n = this.state.pegs[0]!.length, moves = solve(n), half = (moves.length - 1) / 2;
     const s = stage(this, { headingSize: 0.54 });
     const tower = s.view((t, _, drawing) => drawTower(t, drawing), 'center');
-    const machine = new Machine<Tower, Move>(this, {
+    const machine = new Machine(this, {
       start: this.state, events: MOVES, next, views: [tower], runTime: 1,
       end: t => finished(t, n) ? 'the tower is on C' : undefined,
       transition: t => lift(t.choreograph(tower), t.before.pegs['ABC'.indexOf(t.event[0]!)]!.at(-1)!),

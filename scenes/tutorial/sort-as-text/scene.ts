@@ -2,7 +2,7 @@ import { Scene } from '../../../src/index.ts';
 import { Machine, answerOf, setting, settingsOf, stage } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import { beats, flight } from '../../../explain/drawing.ts';
-import { EVENTS, bound, next, sorted, start, type SortEvent, type State } from './model.ts';
+import { EVENTS, bound, next, sorted, start, type State } from './model.ts';
 import { drawSort } from './picture.ts';
 
 const PLACES = ['First', 'Between 1 and 9', 'Last'];
@@ -23,7 +23,7 @@ export default class SortAsText extends Scene {
     // The reader's buttons: each puts a number on the end of the array. Its sorted box flies down
     // from just under where the number joins the array, along the gap between the rows and down into
     // its place, over no other number, after the boxes it passes have made room.
-    const machine = new Machine<State, SortEvent>(this, {
+    const machine = new Machine(this, {
       start: { ...this.state, sorted: true },
       events: EVENTS,
       next,
