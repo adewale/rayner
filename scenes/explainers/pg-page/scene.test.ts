@@ -111,7 +111,7 @@ test('original wide rough separators hide both tiny full-page fills at the real 
   await loadFonts(); let checked = 0;
   for (const snapshot of legacy) {
     const scene = new Scene({async frame(){}}), diagram = new Diagram(scene, snapshot.spec, snapshot, {box:[-7.55,-4.25,7.55,3]});
-    await diagram.build('all');
+    await diagram.reveal('rest');
     for (const key of ['slice:Page header','slice:Free space']) {
       assert.equal(await wedgeRecordContributes(scene, key, 848, snapshot.palette.paper), false, `${snapshot.spec.source.split('title ')[1]!.split('\n')[0]}/${key} reproduces the original obstruction`); checked++;
     }
