@@ -160,7 +160,7 @@ export default class ForkExplainer extends Scene {
     this.state.unbuilt = { rate: UNBUILT, r10: slow.ok ? 200 : 429, found: Number(slow.found.toFixed(2)) };
     this.state.runs = [...sentenceState().runs, runOf(UNBUILT, false)];
     // The question mark goes and the row of answers comes in under the offered rates.
-    await this.play(unbuiltRow.sync({ staged: false, runTime: 0.6 }));
+    await unbuiltRow.sync({ staged: false, runTime: 0.6 });
 
     // 3. Why no reader meets that row: a link picks one of the scenarios the build made, or gets the default.
     // A link naming a listed rate opens it; any other is refused with the message the page's settings
@@ -210,7 +210,7 @@ export default class ForkExplainer extends Scene {
       marks: Object.fromEntries(sh.lanternMarked ? [['Worker', { color: s.look.emphasis, as: 'renders on request' }]] : []),
     }));
     this.shown.lanternMarked = true;
-    await this.play(lanternView.sync({ runTime: 0.45 }));
+    await lanternView.sync({ runTime: 0.45 });
     // What the Worker did, beside it: GET /frame.svg?scene=&step= or &t=, rendered when asked.
     const worker = lantern.get('Worker').box()!;
     await s.enter(
@@ -265,7 +265,7 @@ export default class ForkExplainer extends Scene {
     let flowView: View = s.diagramView(flow, drawFlow(flow));
     const showFlow = async (change: Partial<FlowShown>, runTime = 0.45) => {
       this.shown.flow = { ...having(this.shown, 'flow').flow, ...change };
-      await this.play(flowView.sync({ runTime }));
+      await flowView.sync({ runTime });
     };
     await showFlow({ deleted: GONE });
     await showFlow({ deleted: [] }, 0.35);

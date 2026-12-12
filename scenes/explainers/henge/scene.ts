@@ -156,7 +156,7 @@ export default class Henge extends Scene {
     const sweep = s.view((st, _shown, drawing) => year(having(st, 'longitude'), dayAt, drawing));
     s.opening(sweep);
     await s.enter(sweep, { runTime: 0.24, describe: () => yearWords(having(this.state, 'longitude'), dayAt) });
-    await this.play(sweep.tween((t) => ({ ...start, longitude: start.longitude + (270 - start.longitude) * t }), { runTime: 4.5, rateFunc: linear }));
+    await sweep.tween((t) => ({ ...start, longitude: start.longitude + (270 - start.longitude) * t }), { runTime: 4.5, rateFunc: linear });
 
     await s.steps(crossingsStep);
     await s.steps(details);
@@ -179,7 +179,7 @@ export default class Henge extends Scene {
     // The phone opens on the camera's window and its legend; the sky's lines run on past the window, under the paper.
     s.opening(...streetLook.current.family().filter((part) => ['henge-look-window', 'henge-look-legend', 'henge-look-sides', 'henge-look-sun'].includes(part.key ?? '')));
     await s.enter(streetLook, { runTime: 0.24, describe: () => lookWords(having(this.state, 'pitch'), names) });
-    await this.play(streetLook.tween((t) => ({ ...eye(t) }), { runTime: 5 }));
+    await streetLook.tween((t) => ({ ...eye(t) }), { runTime: 5 });
 
     await s.steps(after);
   }

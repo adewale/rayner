@@ -102,7 +102,7 @@ export default class Statecharts extends Scene {
     };
     const morph = async (next: Chapter) => {
       show(next);
-      await this.play(main.sync({ match: byKey, staged: false, runTime: 1.2 }));
+      await main.sync({ match: byKey, staged: false, runTime: 1.2 });
     };
     // The two charts a reader could drive, as Machines: each event is the model's send(), and
     // rayner check draws every configuration the events reach. The parent step replays a brew
@@ -154,7 +154,7 @@ export default class Statecharts extends Scene {
     const replay = async (machine: typeof brew, chapter: 'parent' | 'frother', events: readonly string[]) => {
       show(chapter);
       this.state = machine.spec.start;
-      await this.play(main.sync({ match: byKey, staged: chapter === 'frother', runTime: 1.2 }));
+      await main.sync({ match: byKey, staged: chapter === 'frother', runTime: 1.2 });
       await this.play(machine.sendSequence(events));
     };
 

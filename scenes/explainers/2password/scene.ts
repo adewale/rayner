@@ -97,7 +97,7 @@ export default class PasswordExplainer extends Scene {
     });
     const showBoundary = async (change: Partial<BoundaryShown>) => {
       this.shown.boundary = { ...having(this.shown, 'boundary').boundary, ...change };
-      await this.play(boundaryView.sync());
+      await boundaryView.sync();
     };
     const handled: [string, string][] = [
       ['Agent', 'Find'],
@@ -146,7 +146,7 @@ export default class PasswordExplainer extends Scene {
       columns: 'queries',
       focus: [1 + items.indexOf(items.find((i) => i.title === match.title)!), 1 + items.indexOf(near)],
     } satisfies ListingShown;
-    await this.play(listing.sync());
+    await listing.sync();
     this.state.matches = Object.fromEntries(
       QUERIES.map((q) => [q, items.filter((i) => matches(q, i.title)).map((i) => i.title)]),
     );
@@ -196,7 +196,7 @@ export default class PasswordExplainer extends Scene {
         { id: 'message:T->A#0', text: `secret values: ${leaked || 'none'}`, side: 'below' },
       ],
     } satisfies SequenceShown;
-    await this.play(sequenceView.sync());
+    await sequenceView.sync();
     this.state.leaked = leaked;
 
     await this.step('run', {
@@ -238,7 +238,7 @@ export default class PasswordExplainer extends Scene {
       new FadeIn(child),
     );
     this.shown.commandFocus = 1;
-    await this.play(command.sync());
+    await command.sync();
     this.state.argv = launched.argv;
     this.state.childEnv = launched.childEnv;
   }

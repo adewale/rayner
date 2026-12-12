@@ -245,7 +245,7 @@ export default class MontyHall extends Scene {
     };
     const morph = async (next: Chapter, runTime = 1.1) => {
       shown(next);
-      await this.play(main.sync({ match: byKey, staged: false, runTime }));
+      await main.sync({ match: byKey, staged: false, runTime });
     };
     const at = (id: Chapter, state: MontyFacts) => {
       this.state = JSON.parse(JSON.stringify(state));

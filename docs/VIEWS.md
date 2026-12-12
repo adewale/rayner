@@ -68,7 +68,7 @@ Every way to change the picture changes the state and lets the views draw it. Th
 | Move a value continuously, the picture right at every frame | `v.tween((t) => stateAt(t))`, or `tweenState(scene, stateAt, { views })` for several views | A sync morphs between two endpoint pictures; a tween sets the state at every frame and redraws, so a dot on a circle stays on it ([following one number](CHOREOGRAPHY.md#following-one-number)). great-circle, henge |
 | Author an event's motion part by part | The transition's `t.choreograph(v)`, and `c.follow` for parts that follow one number | It names the keyed parts of the view's picture now and of its picture of the next state, animates them in your order, and `rest()` moves the parts no call named to their places, so the transition still ends on the state's picture ([authored transitions](MACHINES.md#refused-events-bounds-and-authored-transitions)) |
 
-A sync, a tween, a machine's `send` and `sendSequence`, and the stage's and diagrams' verbs are all [actions](REFERENCE.md#actions), so they play the same way: awaited, or together in one play, `this.play(v.sync(), d.walk(hops))`, or in turn in a `Succession`. Each plays once, and a step that ends with one made in it and never played fails, so an action cannot be left unplayed by mistake. They differ in when they read the state: a sync, a tween and a machine's events draw the state as it is when their turn comes, while a stage or diagram verb is decided when it is called, so what it shows does not follow a change of state made after the call: draw state in a view.
+For one change, await the [action](REFERENCE.md#actions) directly, as in `await v.sync()`. To show two changes together, use `await this.play(v.sync(), d.walk(hops))`. A sync or tween draws when it plays. A machine schedules an event for a specific state and applies it when its turn comes. Stage and diagram verbs take their inputs when called. Use a view when the picture should follow a later change of state.
 
 A machine's schedule is built before it plays, so its events change the state at their turns inside it, with an animation of its own that only machines use; a scene's own code changes the state by assignment.
 
@@ -297,7 +297,7 @@ const flow = s.diagramView(d, (_st, sh) => {
   return { marks: { ...d.trail(f.walked), ...Object.fromEntries(f.marked.map((id) => [id, { color: s.look.bad, as: 'rejected' }])) } };
 });
 this.shown.flow = { marked: ['Reject'], walked: [] };
-await this.play(flow.sync());
+await flow.sync();
 ```
 
 A diagram shown by a view keeps its live parts off the stage (its `d.presentation` is
@@ -352,7 +352,7 @@ const draw = await s.prepareDiagrams(sources);
 const diagram = view(this, st => draw(sources[st.branch]!), { place: false });
 s.keep(diagram);
 this.state.branch = 1;
-await this.play(diagram.sync());
+await diagram.sync();
 ```
 
 The returned function also takes a second argument with `marks`, `notes`, `dim` and `prefix`,

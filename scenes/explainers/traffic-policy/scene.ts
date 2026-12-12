@@ -206,7 +206,7 @@ export default class TrafficPolicyExplainer extends Scene {
     const showCluster = async (change: Partial<ClusterShown>) => {
       clusterView ??= s.diagramView(d, drawCluster(d));
       this.shown.cluster = { ...having(this.shown, 'cluster').cluster, ...change };
-      await this.play(clusterView.sync());
+      await clusterView.sync();
     };
     const nextSlate = async () => {
       await s.clearOverlays();

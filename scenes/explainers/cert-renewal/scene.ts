@@ -262,7 +262,7 @@ export default class CertRenewalExplainer extends Scene {
         view: v,
         show: async (change: Partial<DiagramShown>) => {
           this.shown[name] = { ...having(this.shown, name)[name], ...change };
-          await this.play(v.sync());
+          await v.sync();
         },
       };
     };
@@ -337,7 +337,7 @@ export default class CertRenewalExplainer extends Scene {
       });
     const showCode = async (change: CodeShown) => {
       this.shown.code = change;
-      await this.play(codeView.sync());
+      await codeView.sync();
     };
     await s.enter(codeView, { runTime: 0.4 });
     const chartView = diagramOf(chart, 'chart');

@@ -98,7 +98,7 @@ export default class GitExplainer extends Scene {
     };
     const focus = async (code: { v: View }, name: string, lines: [number, number]) => {
       this.shown.focus = { ...(this.shown.focus ?? {}), [name]: lines };
-      await this.play(code.v.sync({ match: 'index', runTime: 0.4 }));
+      await code.v.sync({ match: 'index', runTime: 0.4 });
     };
 
     // ── blob: the bytes that are hashed ────────────────────────────────
@@ -163,7 +163,7 @@ export default class GitExplainer extends Scene {
     };
     const mark = async (marks: NonNullable<GitShown['diagram']>['marks'], runTime = 0.45) => {
       this.shown.diagram = { ...having(this.shown, 'diagram').diagram, marks };
-      await this.play(diagramView!.sync({ match: 'index', runTime }));
+      await diagramView!.sync({ match: 'index', runTime });
     };
     // Notes beside the diagram's parts, each its own view of the state, as Diagram.note draws and places one;
     // each describes itself and says what it emphasises.
@@ -301,7 +301,7 @@ export default class GitExplainer extends Scene {
     await s.enter(rows, { runTime: 0.5, describe: rowsInWords });
     // Redrawn with commit two's row under it, morphed by shape: what is the same stays, the rest grows in.
     this.state.rows = { commits: [rowOf('commit one', c1), rowOf('commit two', c2)], shared };
-    await this.play(rows.sync({ match: 'shapes', staged: false, runTime: 1.2 }));
+    await rows.sync({ match: 'shapes', staged: false, runTime: 1.2 });
     const [grown] = lastMatches(this, 1);
     if (grown!.removed !== 0 || grown!.morphed !== 0) throw new Error('The morph did not keep commit one’s row whole');
     // The diagram's marks come first, so commit one's redrawn row has settled before anything copies from it.
@@ -321,7 +321,7 @@ export default class GitExplainer extends Scene {
       s.keep(same, { describe: rowsInWords });
       this.add(same);
       this.shown.copied = true;
-      await this.play(same.sync({ match: 'index', runTime: 0.9 }));
+      await same.sync({ match: 'index', runTime: 0.9 });
     }
 
     // ── head: the branch moves; HEAD follows it ─────────────────────────

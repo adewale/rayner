@@ -308,7 +308,7 @@ this.shown.lit = null;
 const block = view(this, (_st, sh, drawing) => code(drawing, SOURCE, { at: 'main', lit: sh.lit ?? null, key: 'block' }), { drawing: s.drawing, place: false });
 await s.enter(block);
 this.shown.lit = { lines: 1, as: 'update' };
-await this.play(block.sync());
+await block.sync();
 ```
 
 An edit to code is the same: put the lines in the state, with `added` for what the edit introduced, and sync (`ical-recurrence`'s stored event).
@@ -577,7 +577,7 @@ These are the engine's own features, imported from `rayner` (views and machines 
 <!-- generated from test/public-names.json by `node tools/repo/public-names.ts --write`: engine features -->
 | Feature | What a scene uses | Guide | Used by |
 | --- | --- | --- | --- |
-| Matching transforms | `new Transform(a, b, { match })`: `'text'`, `'shapes'` (`shapeKey()`), `'key'` or `{ by: 'key', text, unkeyed, fallback }` (keyed components), or your own key; `summary()`, `pairs`, `removed`, `added` | [Matching](MATCHING.md) | `match: 'text'`: `exgit`, `float-sum`, `ring-buffer`, `trust-proxy`; `match: 'shapes'`: `exgit`, `glyph`; `match: 'key'`: `cache-policies`, `monty-hall`, `periodic-groups`, `poppy-conversations`, `seasons`, `statecharts`, `string-length`; `summary()`: `glyph` |
+| Matching transforms | `new Transform(a, b, { match })`: `'text'`, `'shapes'` (`shapeKey()`), `'key'` or `{ by: 'key', text, unkeyed, fallback }` (keyed components), or your own key; `summary()`, `pairs`, `removed`, `added` | [Matching](MATCHING.md) | `match: 'text'`: `exgit`, `float-sum`, `ring-buffer`, `trust-proxy`; `match: 'shapes'`: `exgit`, `glyph`; `match: 'key'`: `monty-hall`, `periodic-groups`, `poppy-conversations`, `seasons`, `statecharts`, `string-length`; `summary()`: `glyph` |
 | Diff-driven code morph | `new TransformDiff(before, after, { hunks })` and its `plan`; `diffLines`, `parseUnifiedDiff` for hunks | [Diff-driven](MATCHING.md#diff-driven) | `TransformDiff`: `mr-cache`, `unified-diff`; `hunks`: `unified-diff`; `diffLines`: `ical-recurrence`; `parseUnifiedDiff`: `unified-diff` |
 | Camera | `s.focus(target)`, `s.focus('all')` | [Camera](CAMERA.md) | `s.focus`: `lantern`, `pen-and-pencil`, `seasons` |
 | Emphasis that stays | `SurroundingRectangle`, `Cross`, `Brace`, `BraceLabel`, `Circumscribe({ keep: true })` | [Emphasis](EMPHASIS.md) | `SurroundingRectangle`: `glyph`, `mr-cache`, `ring-buffer`, `state-machine`, `string-length`, `unified-diff`; `Cross`: `fork`, `latest-search`, `token-bucket`; `Brace`: `float-sum`, `galton-board`, `unified-diff`; `BraceLabel`: `exgit`, `glyph`; `Circumscribe`: `mr-cache`; `tip()`: `unified-diff`; `putAtTip()`: `float-sum`, `galton-board`, `unified-diff` |

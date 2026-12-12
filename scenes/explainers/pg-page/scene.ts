@@ -335,7 +335,7 @@ export default class PgPageExplainer extends Scene {
       marks: Object.fromEntries(having(sh, 'pie').pie.marked.map((id) => [id, { color: whyPie.emphasis, as: 'too small for another row' }])),
     }));
     this.shown.pie = { marked: ['slice:Free space'] };
-    await this.play(pieView.sync({ runTime: 0.45 }));
+    await pieView.sync({ runTime: 0.45 });
     // The arithmetic, from the full page's row count, the row's cost and what the why step records.
     const why = cardOf(
       ['empty', 'full', 'row', 'why'],

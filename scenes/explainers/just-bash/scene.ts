@@ -66,7 +66,7 @@ export default class BashExplainer extends Scene {
     const shownOf = (name: DiagramName) => having(this.shown, name)[name];
     const show = async <K extends keyof BashShown>(v: View, name: K, value: BashShown[K], runTime = 0.45) => {
       this.shown = { ...this.shown, [name]: value };
-      await this.play(v.sync({ runTime }));
+      await v.sync({ runTime });
     };
     /** A code panel as s.code draws it, its lit bar on `shown[name]`. */
     const codePanel = async (lines: readonly string[], opts: { at: Box | 'side'; size: number }, name: CodeName) => {

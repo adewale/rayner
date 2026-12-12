@@ -341,7 +341,7 @@ export default class TokenBucketExplainer extends Scene {
         ...(index === 0 ? { predict: { options: ['200', '429'], answer: String(code7) } } : {}),
       });
       // Ask the program, one request at a time; the code's focus bar moves with each call.
-      for (let i = from; i < to; i++) await this.play(machine.send('request'));
+      for (let i = from; i < to; i++) await machine.send('request');
       // What a phone reader is shown first: R5's 200 beside R6's 429, then what R7 found.
       if (index === 0) s.opening(part(chips, 'request:R5'), part(chips, 'request:R6'), names[4]!, names[5]!);
       // R7 (its climb, dot, drop and tag) and R6's tag, where the climb to R7 starts, are read together.

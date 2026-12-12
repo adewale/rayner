@@ -68,7 +68,7 @@ In that project use `npx rayner` wherever the checkout uses `npm run rayner --`.
 
 Watch a story one beat at a time. Predict the next result. Inspect the state. Change a condition and compare outcomes. In [Latest Search](https://oshineye.dev/projects/rayner/latest-search), can you get the **right final result** and still show a stale answer along the way? [Construct a counterexample](docs/DOMAIN-MODEL.md#a-difference-you-can-investigate), share the moment it happens and explain it to someone else.
 
-The progress bar follows one route. The model can loop, revisit a state or have several things in flight. Animation helps readers track the same object through a change, see what happened together and stay oriented when the picture changes. [From a card to an animated model](docs/DOMAIN-MODEL.md) shows how to choose the simplest useful picture.
+The progress bar follows one route. The model can loop, revisit a state or have several things in flight. A [view](docs/VIEWS.md) keeps the same objects in sight as their state changes. Animate changes together when readers need to see their relationship. [From a card to an animated model](docs/DOMAIN-MODEL.md) shows how to choose the simplest useful picture.
 
 ## How are you working?
 

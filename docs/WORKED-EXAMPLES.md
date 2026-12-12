@@ -134,7 +134,7 @@ export default class LruMru extends Scene {
     const show = async (n: number, lit: 'Evicted' | 'Hits') => {
       this.state = shown(n);
       this.shown = { lit };
-      await this.play(cache.sync());
+      await cache.sync();
     };
 
     const [lruOut, mruOut] = [trace.lru[3]!.evicted, trace.mru[3]!.evicted];

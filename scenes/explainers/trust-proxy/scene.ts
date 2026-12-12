@@ -294,7 +294,7 @@ export default class TrustProxyExplainer extends Scene {
     let netView = s.diagramView(d, drawNet);
     const showNet = async (change: Partial<NetShown>) => {
       this.shown.network = { ...having(this.shown, 'network').network, ...change };
-      await this.play(netView.sync());
+      await netView.sync();
     };
     /** The network hidden: its view fades with what it marks, and that leaves `shown`. */
     const hideNet = async () => {
@@ -444,9 +444,9 @@ export default class TrustProxyExplainer extends Scene {
     s.keep(result, { describe: () => outcomeWords(having(this.state, 'outcome').outcome, having(this.state, 'sender').sender.name) });
     await this.play(new FadeIn(order), new FadeIn(result));
     this.state.marked = 'order';
-    await this.play(order.sync({ match: 'text', staged: false, runTime: 0.4 }));
+    await order.sync({ match: 'text', staged: false, runTime: 0.4 });
     this.state.marked = 'result';
-    await this.play(result.sync({ match: 'text', staged: false, runTime: 0.4 }));
+    await result.sync({ match: 'text', staged: false, runTime: 0.4 });
 
     // ------------------------------------------------------------------ routes
     // The same attacker on both routes, each address tied to its source by the route (positions() in the
@@ -654,7 +654,7 @@ export default class TrustProxyExplainer extends Scene {
     );
     for (const k of REQUEST_KEYS.keys()) {
       this.state.columnsMarked = k + 1;
-      await this.play(requestColumns.sync({ match: 'text', staged: false, runTime: 0.4 }));
+      await requestColumns.sync({ match: 'text', staged: false, runTime: 0.4 });
     }
 
     // ------------------------------------------------------------------ why

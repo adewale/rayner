@@ -193,7 +193,7 @@ export default class GtfsExplainer extends Scene {
     };
     const markEr = async (v: View, marks: ErMarks) => {
       this.shown.er = marks;
-      await this.play(v.sync());
+      await v.sync();
     };
 
     // ------------------------------------------------------------------ day-before
@@ -367,7 +367,7 @@ export default class GtfsExplainer extends Scene {
       lines: removedBy.length ? exceptionLine : [2, calendar.length],
       as: removedBy.length ? 'applies on this date' : 'decides this date',
     } satisfies TablesFocus;
-    await this.play(tables.sync());
+    await tables.sync();
     this.state.today = today;
     // Each service's verdict for the date, and the trips that run: the date and trips are the day step's, still in the state.
     const verdicts = s.view((st, _shown, drawing) => {
