@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { query, result } from './answers.ts';
-import { find, closeness, distance, run, ITEMS } from './model.ts';
+import { find, closeness, distance, run, ITEMS, ROTATED } from './model.ts';
 
 test('the first check’s query matches no title and suggests none', () => {
   assert.equal(query, 'cloud key');
@@ -61,4 +61,16 @@ test('2password run strips the service token only when op holds one', () => {
   assert.ok('OP_SERVICE_ACCOUNT_TOKEN' in service.opEnv);
   for (const r of [service, desktop])
     assert.deepEqual(r.childEnv, { PATH: '/usr/bin', API_KEY: 'secret-cloud-api' });
+});
+
+test('rotating the key changes only the value the next app receives', () => {
+  const launch = (items: typeof ITEMS) => {
+    const found = find(['cloud api', 'databse'], items);
+    return { found, ...run('desktop', { API_KEY: found.matches[0]!.ref }, ['app'], items) };
+  };
+  const first = launch(ITEMS), second = launch(ROTATED);
+  assert.equal(first.childEnv.API_KEY, 'secret-cloud-api');
+  assert.equal(first.opEnv.API_KEY, 'op://Personal/Cloud API/credential');
+  assert.deepEqual(second, { ...first, childEnv: { ...first.childEnv, API_KEY: 'secret-cloud-new' } });
+  assert.deepEqual(launch(ITEMS), first);
 });

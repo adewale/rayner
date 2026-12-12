@@ -276,3 +276,9 @@ test('actual MCP and later credential histories paint one square service key wit
   }
   assert.equal(checked,6);
 });
+
+test('prediction: the expired access token has a valid refresh path', async () => {
+  const project = await loadProject(Refusals, import.meta.dirname);
+  for (const { trace } of project.scenarios)
+    assert.equal(trace.steps.find(s => s.step === 'turned-back')!.meta.predict?.answer, 'Refresh');
+});

@@ -25,7 +25,7 @@ export function frames(font: FontName): [StagedStep<WidthState>, StagedStep<Shap
       id: 'reader-width',
       title: `Same words, same size: ${w.sans.toFixed(2)} or ${w.mono.toFixed(2)} units wide`,
       line: `Which letters make up the ${Math.abs(w.mono - w.sans).toFixed(2)}-unit difference?`,
-      caption: `At size ${size}, “${word}” is ${widths[0]!.toFixed(2)} units wide in ${name(font)} and ${widths[1]!.toFixed(2)} in ${name(other)}. The same characters start from the same left edge at the same size. The rulers disagree because the fonts assign different spacing. Which letters account for most of the difference?`,
+      caption: `At size ${size}, “${word}” is ${widths[0]!.toFixed(2)} units wide in ${name(font)} and ${widths[1]!.toFixed(2)} in ${name(other)}. Both rows begin at the same place. The ruler measures how far the pen travels, including the blank space between words. Compare the narrow strokes with the capital H.`,
       state: { font, other, word, widths },
       draw: (st, s) => {
         const g = new Group();

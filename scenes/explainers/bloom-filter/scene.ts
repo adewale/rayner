@@ -1,5 +1,5 @@
 import { Scene, Group, Text, FadeIn, keyed } from '../../../src/index.ts';
-import { settingsOf, stage, having, Machine, view } from '../../../explain/index.ts';
+import { setting, settingsOf, stage, having, Machine, view } from '../../../explain/index.ts';
 import type { DrawContext, ExplainerMeta } from '../../../explain/index.ts';
 import { bloomStory, locations, saturation, ROW_EVENTS, rowStart, rowNext } from './model.ts';
 import type { Row, RowEvent } from './model.ts';
@@ -35,17 +35,7 @@ export default class BloomFilter extends Scene {
       { says: 'From then on every name finds three 1s', test: 'model.test.ts: a full row says maybe to every name' },
     ],
   } satisfies ExplainerMeta;
-  static settings = [
-    {
-      id: 'bits',
-      label: 'Filter memory',
-      default: '16',
-      options: [
-        { value: '16', label: '16 bits' },
-        { value: '32', label: '32 bits' },
-      ],
-    },
-  ] as const;
+  static settings = [setting('bits', 'Filter memory', [['16', '16 bits'], ['32', '32 bits']])];
   override async construct() {
     const size = Number(settingsOf(this, BloomFilter).bits) as 16 | 32,
       m = bloomStory(size),
@@ -73,7 +63,7 @@ export default class BloomFilter extends Scene {
         id: 'question',
         title: 'Is this name taken? Can we skip the database?',
         line: `cat and dog are taken. ${size} bits in memory will try to answer first.`,
-        caption: `A sign-up form checks each name a person types against the accounts database, one database read per check, and a read for a free name finds nothing. A row of ${size} bits kept in memory, all 0 to start, will sit in front of the database and try to answer “not taken” without the read.`,
+        caption: `You type a username. If it’s free, could we tell without reading the database? Start with ${size} empty bits. Watch which names change them.`,
       },
       {
         id: 'insert',
@@ -215,12 +205,11 @@ export default class BloomFilter extends Scene {
     // The reader's own row: cat and dog taken again, and buttons that take eel or owl, check wolf, owl
     // or cat, and clear dog's bits as dog leaves. Every event is the model's (rowNext), and check draws
     // every row the buttons reach. The step takes eel, so the reader starts from a row with three names.
-    const start = rowStart(size),
-      withEel = rowNext(start, 'take eel') as Row;
+    const start = rowStart(size);
     await this.step('try', {
-      title: 'Your turn: take names, check names',
-      line: 'Take eel or owl, check a name, or clear dog’s bits.',
-      caption: `cat and dog are taken again, and eel takes bits ${listed(withEel.owners.flatMap((o, j) => (o.includes('eel') ? [j] : [])))}. Check wolf, owl or cat to see which bits each lands on and whether the filter says maybe or definitely not. Then let dog leave: clearing its bits back to 0 also clears any bit another name set, so a check can turn away a name that is still taken.`,
+      title: 'Can you fool the filter twice?',
+      line: 'Check wolf. Then clear dog’s bits and check cat. Did the filter miss a taken name?',
+      caption: `Start with cat and dog. Now eel sets bits ${listed(locations('eel', size))}. Check wolf and trace each 1 to its owners. The filter sees only bits. Clear dog’s bits, then check cat. Try the other memory size. When does removing one name hide another?`,
     });
     await s.clear({ runTime: 0.18 });
     this.state = start;

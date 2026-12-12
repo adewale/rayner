@@ -1,9 +1,9 @@
 import { Scene, FadeOut, Create } from '../../../src/index.ts';
 import type { Box, Group } from '../../../src/index.ts';
-import { stage, settingsOf, regionBox, mermaid, answerOf, view, having } from '../../../explain/index.ts';
-import type { Diagram, View, Having, ExplainerMeta } from '../../../explain/index.ts';
-import { callout, card } from '../../../explain/drawing.ts';
-import type { CardRow, CardOptions, Card } from '../../../explain/drawing.ts';
+import { stage, setting, settingsOf, regionBox, mermaid, answerOf, view, having } from '../../../explain/index.ts';
+import type { Diagram, View, ExplainerMeta } from '../../../explain/index.ts';
+import { callout } from '../../../explain/drawing.ts';
+import { stateCards } from '../lib/state-cards.ts';
 import {
   BLCKSZ,
   COLUMNS,
@@ -108,17 +108,8 @@ export default class PgPageExplainer extends Scene {
     ],
   } satisfies ExplainerMeta;
   static settings = [
-    {
-      id: 'column',
-      label: 'Column',
-      default: 'int4',
-      options: [
-        { value: 'int4', label: 'int4' },
-        { value: 'int8', label: 'int8 (bigint)' },
-        { value: 'int4-text', label: 'int4 + text' },
-      ],
-    },
-  ] as const;
+    setting('column', 'Column', [['int4', 'int4'], ['int8', 'int8 (bigint)'], ['int4-text', 'int4 + text']]),
+  ];
 
   override async construct() {
     const answer = answerOf(this);
@@ -134,26 +125,7 @@ export default class PgPageExplainer extends Scene {
 
     /** The parts of the state the steps so far have recorded. */
     const st = <K extends keyof PgState>(...needs: [K, ...K[]]) => having(this.state, ...needs);
-    /**
-     * A card drawn from the state: a view that builds it from `rows(state)`, so check holds it to the state.
-     * `needs` names the parts of the state it reads.
-     */
-    const cardOf = <K extends keyof PgState>(
-      needs: readonly [K, ...K[]],
-      rows: (st: Having<PgState, K>) => readonly CardRow[],
-      opts: CardOptions | ((st: Having<PgState, K>) => CardOptions),
-    ): View<Card> =>
-      view(
-        this,
-        (state, _shown, drawing) => {
-          const st = having(state, ...needs);
-          return card(drawing, rows(st), typeof opts === 'function' ? opts(st) : opts);
-        },
-        { drawing: s.drawing, place: false },
-      );
-    /** Enter a card view as s.card enters a card, described as the card describes itself. */
-    const enterCard = (card: View<Card>) => s.enter(card, { runTime: 0.35, shift: [0, -0.08] });
-
+    const { cardOf, enterCard } = stateCards(this, s);
     // ------------------------------------------------------------------ the question, on an empty page
     // The page's outline, header and size are the same in every scenario (picture.ts).
     const { outline, header, headerLabel, pageSize } = drawPage(colours);
@@ -164,13 +136,13 @@ export default class PgPageExplainer extends Scene {
         : '.');
     const valueBytes = (x: Scenario) => (x.column.endsWith('text') ? `${x.tuple.data - TEXT_CHARS - 1} + ${TEXT_CHARS + 1}` : `${x.tuple.data}`);
     await this.step('page', {
-      title: `Do ${narrow.label} rows fit more on a page than ${wide.label} rows?`,
-      line: `Predict: ${narrow.label} saves 4 bytes a row. How many more rows fit in this page?`,
+      title: `Will more rows fit if we switch to ${narrow.label}?`,
+      line: `Each integer shrinks by 4 bytes. How many extra rows fit?`,
       // The model's full pages: how many more narrow rows than wide ones, answered where the tuples are swapped.
       predict: { options: ['None', '1 to 10', '11 to 30', 'More than 30'], answer: [0, 10, 30, Infinity].findIndex((top) => narrow.page.rows - wide.page.rows <= top), reveal: 'swap' },
       // bufpage.h:121-122 "pd_lower - offset to start of free space", "pd_upper - offset to end of free space";
       // bufpage.c:55-57 PageInit sets pd_lower = SizeOfPageHeaderData and pd_upper = pageSize - specialSize (0 for a table).
-      caption: `Postgres stores a table in pages of ${BLCKSZ} bytes, and every page starts with a ${PAGE_HEADER}-byte header, so an empty page has ${BLCKSZ - PAGE_HEADER} bytes free. A common way to save space is to declare an integer column int4 rather than int8 (bigint): 4 bytes a value instead of 8${isText ? `, here followed by an ${TEXT_CHARS}-character text column` : ''}. Predict how many more ${narrow.label} rows than ${wide.label} rows fit on one page.`,
+      caption: `An int8 value takes 8 bytes. The same number fits in 4 as an int4${isText ? `. Both rows also contain an ${TEXT_CHARS}-character text field` : ''}. Does the whole row shrink by 4 bytes too? Our Postgres pages are ${BLCKSZ} bytes and every page starts with a ${PAGE_HEADER}-byte header, leaving ${BLCKSZ - PAGE_HEADER} bytes for rows.`,
     });
     this.state.empty = { lower: PAGE_HEADER, upper: BLCKSZ, free: BLCKSZ - PAGE_HEADER };
     // The two value sizes the question compares, narrow integer first.

@@ -1,8 +1,8 @@
 import { AnimationGroup, Scene } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import { answerOf, isRefusal, settingsOf, stage, Machine, view } from '../../../explain/index.ts';
-import type { ExplainerMeta, Setting, Transition } from '../../../explain/index.ts';
-import { beats, flight } from '../lib/poppy-kit.ts';
+import { answerOf, setting, settingsOf, stage, Machine, view } from '../../../explain/index.ts';
+import type { ExplainerMeta, Transition } from '../../../explain/index.ts';
+import { beats, flight, storyStates } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
 import { OTHER_USER, STORY, TAMPERS, next, start } from './model.ts';
 import type { SealWorld, Tamper, Verdict } from './model.ts';
@@ -32,27 +32,18 @@ export default class Sessions extends Scene {
     ],
   } satisfies ExplainerMeta;
   static settings = [
-    {
-      id: 'company',
-      label: 'The Company remembers',
-      default: 'remembers',
-      options: [
-        { value: 'remembers', label: 'jtis and keys (optional)' },
-        { value: 'required', label: 'nothing optional' },
-      ],
-    },
-  ] as const satisfies readonly Setting[];
+    setting('company', 'The Company remembers', [
+      ['remembers', 'jtis and keys (optional)'],
+      ['required', 'nothing optional'],
+    ]),
+  ];
   override state: SealWorld = start(settingsOf(this, Sessions).company);
   override shown: Shown = { links: 0 };
 
   override async construct() {
     const policy = settingsOf(this, Sessions).company, remembers = policy === 'remembers';
     // The world after each tamper of the story, from the model, so the words say what it computed.
-    const after = STORY.reduce<SealWorld[]>((worlds, t) => {
-      const world = next(worlds.at(-1)!, t);
-      if (isRefusal(world)) throw new Error(`the story's ${t} is refused: ${world.reason}`);
-      return [...worlds, world];
-    }, [start(policy)]);
+    const after = storyStates(this.state, STORY, next);
     const verdict = (t: Tamper): Verdict => after[STORY.indexOf(t) + 1]!.last!.verdict;
     const sent = verdict('send'), url = verdict('url'), replay = verdict('replay'), leaked = verdict('other-user');
 
@@ -184,7 +175,8 @@ export default class Sessions extends Scene {
 
     await this.step('signer', {
       title: 'The wrong hand on the seal',
-      line: 'Another agent’s seal, or the published key: refused.',
+      line: 'What if the original request arrives again ten seconds later?',
+      predict: { options: ['Accepted', 'Refused'], answer: replay.answer.status === 200 ? 'Accepted' : 'Refused' },
       caption:
         'A thief copies your access token and seals it with its own valid chain. The chain holds, as thief.example’s, but the token was issued to agent.example, so the token check refuses it. Then an agent seals with its published key directly. There is no delegation, so it is refused: a shop that took it would let the published key sign things that name you and a shop.',
     });
@@ -193,9 +185,7 @@ export default class Sessions extends Scene {
     await this.step('clock', {
       title: 'Copies go stale',
       line: remembers ? 'The quick copy is refused by jti, an optional check.' : `Without the optional jti check, the quick copy gets ${replay.answer.status}.`,
-      caption: remembers
-        ? 'Ten seconds later an exact copy arrives. This shop remembers jtis, an optional check, so it refuses the copy; a shop that does not would answer 200 inside the 60-second window. Two minutes later, iat refuses a copy anywhere. At 07:00 a thief signs a fresh request with your leaked key, and the delegation that expired at 06:00 refuses it.'
-        : `Ten seconds later an exact copy arrives, and this shop answers ${replay.answer.status}: it skips the optional jti check, and inside the 60-second window an exact copy can repeat the same request. Two minutes later, iat refuses a copy anywhere. At 07:00 a thief signs a fresh request with your leaked key, and the delegation that expired at 06:00 refuses it.`,
+      caption: `Ten seconds later the same seal arrives again. ${remembers ? 'This shop remembers the request ID (jti) and refuses the copy.' : 'This shop skips the optional jti check and answers ' + replay.answer.status + '.'} Change the shop’s policy and compare. After two minutes both check the signing time (iat) and reject the old header. At 07:00 even a fresh header fails because the delegation expired at 06:00.`,
     });
     await this.play(machine.sendSequence(STORY.slice(5, 7)));
 
@@ -211,16 +201,12 @@ export default class Sessions extends Scene {
     // A detail, where the shop remembers: the other history, in which the leaked key is used before
     // the agent sends. The picture is the model's state after those two tampers, from the start.
     if (remembers) {
-      const first = ['other-user', 'send'].reduce<SealWorld>((w, t) => {
-        const n = next(w, t as Tamper);
-        if (isRefusal(n)) throw new Error(`the detail's ${t} is refused: ${n.reason}`);
-        return n;
-      }, start(policy));
+      const first = storyStates(start(policy), ['other-user', 'send'], next).at(-1)!;
       await this.step('first-use', {
         title: 'If the leaked key comes first',
         line: 'The shop refuses your own request.',
         kind: 'detail',
-        caption: `Suppose the thief uses your leaked key for another User before your agent sends the exchange. This shop accepts that header as the other User, signed out, and notes, an optional check, that the key signed for ${OTHER_USER}. Then your agent's genuine exchange arrives under the same key and is refused: ${first.last!.verdict.answer.reason}. The shop cannot tell which use came first.`,
+        caption: `Suppose the thief uses your leaked key for another User before your agent sends the exchange. This shop accepts that header as the other User, signed out, and notes, an optional check, that the key signed for ${OTHER_USER}. Then your agent's genuine exchange arrives under the same key and is refused: ${first.last!.verdict.answer.reason}. The shop knows which request arrived first. It cannot tell which signer was legitimate.`,
       });
       this.state = first;
       this.shown = { links: 3, take: 2 };
@@ -230,11 +216,7 @@ export default class Sessions extends Scene {
     // The minute-old limit is independent of optional replay memory and the
     // delegation's lifetime. Keep the eight tamper controls, and show this other
     // history as a separately keyed detail, as with the leaked key used first.
-    const late = ['send', 'late'].reduce<SealWorld>((w, event) => {
-      const n = next(w, event as Tamper);
-      if (isRefusal(n)) throw new Error(`the late-copy detail's ${event} is refused: ${n.reason}`);
-      return n;
-    }, start(policy));
+    const late = storyStates(start(policy), ['send', 'late'], next).at(-1)!;
     await this.step('late-copy', {
       title: 'An exact copy, two minutes later',
       line: 'Compare when it was signed with when it arrived.',

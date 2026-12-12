@@ -39,3 +39,22 @@ test('a disk on a smaller disk, or a move from an empty peg, is refused with the
   assert.ok(isRefusal(onSmaller) && onSmaller.reason === 'disk 2 cannot sit on the smaller disk 1');
   assert.ok(isRefusal(fromEmpty) && fromEmpty.reason === 'peg A is empty');
 });
+
+test('when the largest disk moves, the smaller tower waits intact on the spare peg', () => {
+  for (const n of [3, 4, 5]) {
+    for (const [target, spare] of [['C', 'B'], ['B', 'C']] as const) {
+      const moves = solve(n, 'A', target, spare);
+      let state = start(n);
+      const half = 2 ** (n - 1) - 1;
+      for (const move of moves.slice(0, half)) {
+        const after = next(state, move);
+        assert.ok(!isRefusal(after));
+        state = after;
+      }
+      assert.deepEqual(state.pegs[0], [n]);
+      assert.deepEqual(state.pegs['ABC'.indexOf(spare)], start(n - 1).pegs[0]);
+      assert.deepEqual(state.pegs['ABC'.indexOf(target)], []);
+      assert.equal(moves[half], `A→${target}`);
+    }
+  }
+});

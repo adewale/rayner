@@ -221,3 +221,36 @@ test('implicit cards refuse an empty picture, empty words and structured data in
     await assert.rejects(new Bad(new TraceSink()).run(), Array.isArray(state) ? /state must be a JSON object/ : /s\.steps\(\): give the card/);
   }
 });
+
+test('default cards keep the same input visible while the answer appears and changes', async () => {
+  class Example extends Scene {
+    override async construct() {
+      const words = { title: 'The order', line: 'Watch the balance.', caption: 'The original order stays in view.' };
+      await stage(this).steps([
+        { ...words, id: 'ask', state: { Order: 'Pears' } },
+        { ...words, id: 'count', state: { Order: 'Pears', Remaining: 400 } },
+        { ...words, id: 'sold', state: { Order: 'Pears', Remaining: 0 } },
+      ]);
+    }
+  }
+  const anchors: number[][] = [], ends: string[][] = [];
+  const texts = (scene: Scene) => scene.familyMembers().filter((m): m is Text => m instanceof Text);
+  await new Example({
+    async stepEnd(scene) {
+      ends.push(texts(scene).map(t => t.text));
+    },
+    async frame(scene) {
+      if (!ends.length) return;
+      const stable = texts(scene).filter(t => t.text === 'Pears');
+      assert.equal(stable.length, 1);
+      assert.equal(stable[0]!.style.opacity, 1);
+      anchors.push([...stable[0]!.anchorPoint()]);
+    },
+  }).run();
+  assert.ok(anchors.length > 4);
+  assert.ok(anchors.every(a => a.every((x, i) => Math.abs(x - anchors[0]![i]!) < 1e-5)));
+  assert.equal(ends.length, 3);
+  assert.ok(!ends[0]!.includes('Remaining'));
+  assert.ok(ends[1]!.includes('400'));
+  assert.ok(ends[2]!.includes('0') && !ends[2]!.includes('400'));
+});

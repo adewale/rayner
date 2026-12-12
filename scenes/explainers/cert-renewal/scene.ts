@@ -266,19 +266,18 @@ export default class CertRenewalExplainer extends Scene {
         },
       };
     };
-    const mine = summarize(rule, key),
-      theirs = summarize(other, key),
-      byRule = { [rule]: mine, [other]: theirs } as Record<Rule, typeof mine>;
+    const f30 = summarize('fixed30', key), frac = summarize('fraction', key);
+    const byRule = { fixed30: f30, fraction: frac }, mine = byRule[rule], theirs = byRule[other];
     const window = windowFor(key),
       span = short ? 'two weeks' : 'a year',
-      perWindow = (r: Rule) => simulate(r, life.hours, window);
+      run = simulate(rule, life.hours, window), alternative = simulate(other, life.hours, window);
 
     // ------------------------------------------------------------------ limit
     const adjective = life.label.replace(/ (day|hour)s$/, '-$1');
     await this.step('limit', {
       title: 'Public certificates shrink from 398 days to 47',
       line: `${BR_PHASES[0].days} days, then ${BR_PHASES[1].days} from ${BR_PHASES[1].from.slice(0, 4)}, ${BR_PHASES[2].days} from ${BR_PHASES[2].from.slice(0, 4)} and ${BR_PHASES[3].days} from ${BR_PHASES[3].from.slice(0, 4)}.`,
-      caption: `The CA/Browser Forum caps how long a public TLS certificate may last: ${BR_PHASES[0].days} days until 15 March 2026, ${BR_PHASES[1].days} from then, ${BR_PHASES[2].days} from March 2027 and ${BR_PHASES[3].days} from March 2029. A renewal margin that used to occupy a small part of the lifetime can now exceed the whole lifetime. What should a job do when its certificate lasts less than the configured margin?`,
+      caption: `Your renewal job starts thirty days before expiry. What happens when the certificate lasts less than thirty days? Follow the CA/Browser Forum’s limits for public TLS certificates. ${BR_PHASES[0].days} days until 15 March 2026, ${BR_PHASES[1].days} from then, ${BR_PHASES[2].days} from March 2027 and ${BR_PHASES[3].days} from March 2029. These are upper limits. An issuer can offer a shorter lifetime.`,
     });
     await s.clear();
     const line = await s.show({ source: BR_SOURCE }, { box: regionBox('full', { top: 3.1 }) });
@@ -318,7 +317,7 @@ export default class CertRenewalExplainer extends Scene {
       // How far through its life the 30-day rule renews this certificate, from the model's due point.
       predict: {
         options: ['Under half way through', 'Half to three quarters through', 'Over three quarters through', 'At once, from issue'],
-        answer: dueOffset('fixed30', LIFETIMES[key].hours) < 0 ? 3 : [0.5, 0.75, Infinity].findIndex((top) => 1 - FIXED_INTERVAL / LIFETIMES[key].hours < top),
+        answer: f30.due === 0 ? 3 : [0.5, 0.75, Infinity].findIndex((top) => f30.due / life.hours < top),
       },
       caption: `Certbot 3.3 renews when the certificate expires within renew_before_expiry, 30 days unless the renewal file sets it. Let’s Encrypt dates a certificate ${+(BACKDATE * 60).toFixed(1)} minutes before it issues it, so a 90-day one falls due just before the twice-daily run at day ${days(ninety.renewsAt)}, which replaces it.`,
     });
@@ -403,18 +402,18 @@ export default class CertRenewalExplainer extends Scene {
 
     // --------------------------------------------------------------- new-rule
     const payoff =
-      byRule.fixed30.due === 0
-        ? `Thirty days outlasts a ${adjective} certificate: under the old rule every run tries to renew; the new one waits until ${at(byRule.fraction.due, short)}.`
-        : byRule.fixed30.due === byRule.fraction.due
-          ? `On a ${adjective} certificate both fall due at ${at(byRule.fraction.due, short)}.`
-          : `On a ${adjective} certificate the old rule falls due at ${at(byRule.fixed30.due, short)}, the new one at ${at(byRule.fraction.due, short)}.`;
+      f30.due === 0
+        ? `Thirty days outlasts a ${adjective} certificate: under the old rule every run tries to renew; the new one waits until ${at(frac.due, short)}.`
+        : f30.due === frac.due
+          ? `On a ${adjective} certificate both fall due at ${at(frac.due, short)}.`
+          : `On a ${adjective} certificate the old rule falls due at ${at(f30.due, short)}, the new one at ${at(frac.due, short)}.`;
     // The scenario's own lifetime, with the replacement each rule makes: the answer to the old-rule step's prediction.
     const share = short ? 'half' : 'two thirds',
-      both = byRule.fixed30.renewsAt === byRule.fraction.renewsAt,
+      both = f30.renewsAt === frac.renewsAt,
       // The default's due time, and the run that renews when that run comes noticeably later.
       byRun =
-        byRule.fraction.renewsAt + BACKDATE - byRule.fraction.due >= 1
-          ? `, renewed by the run at ${at(byRule.fraction.renewsAt, short)}`
+        frac.renewsAt + BACKDATE - frac.due >= 1
+          ? `, renewed by the run at ${at(frac.renewsAt, short)}`
           : '';
     const replacements = gantt(
       [
@@ -422,8 +421,8 @@ export default class CertRenewalExplainer extends Scene {
           `One ${adjective} certificate`,
           [
             { label: 'First', id: 'c1', start: 0, hours: life.hours },
-            { label: `30-day rule, ${at(byRule.fixed30.renewsAt, short)}`, id: 'fixed30', start: byRule.fixed30.renewsAt, hours: life.hours },
-            { label: `Default, ${at(byRule.fraction.renewsAt, short)}`, id: 'fraction', start: byRule.fraction.renewsAt, hours: life.hours },
+            { label: `30-day rule, ${at(f30.renewsAt, short)}`, id: 'fixed30', start: f30.renewsAt, hours: life.hours },
+            { label: `Default, ${at(frac.renewsAt, short)}`, id: 'fraction', start: frac.renewsAt, hours: life.hours },
           ],
         ],
       ],
@@ -432,8 +431,8 @@ export default class CertRenewalExplainer extends Scene {
     await this.step('new-rule', {
       title: `Certbot 4.1 renews ${short ? 'half way' : 'two thirds of the way'} through a ${adjective} certificate`,
       line: both
-        ? `${upperFirst(share)} of ${life.label} is ${at(byRule.fraction.due, short)}, where the 30-day rule renews too.`
-        : `${upperFirst(share)} of ${life.label} is ${at(byRule.fraction.due, short)}${byRun}; the 30-day rule renews at ${at(byRule.fixed30.renewsAt, short)}.`,
+        ? `${upperFirst(share)} of ${life.label} is ${at(frac.due, short)}, where the 30-day rule renews too.`
+        : `${upperFirst(share)} of ${life.label} is ${at(frac.due, short)}${byRun}; the 30-day rule renews at ${at(f30.renewsAt, short)}.`,
       caption: `Certbot 4.1 changed the rule: ${answer}. With renew_before_expiry unset, it renews two thirds of the way through, or half way under ten days, unless the CA’s ARI answer (RFC 9773) sets the window. A fraction scales with the lifetime; a fixed margin does not. ${payoff}`,
     });
     // The margin picture gives way to the replacements each rule makes, in the chart's place above the code.
@@ -444,14 +443,14 @@ export default class CertRenewalExplainer extends Scene {
     await diagramOf(replaced, 'replaced').show({ marked: [`task:${rule}`] });
     this.state.newRule = {
       lifetime: key,
-      fixed30: { due: byRule.fixed30.due, renewsAt: byRule.fixed30.renewsAt },
-      fraction: { due: byRule.fraction.due, renewsAt: byRule.fraction.renewsAt },
+      fixed30: { due: f30.due, renewsAt: f30.renewsAt },
+      fraction: { due: frac.due, renewsAt: frac.renewsAt },
     };
 
     // ------------------------------------------------------------------- year
     // A strip per rule: a tick at each certificate's issue, a red mark at each refused run.
     // (A gantt of overlapping certificates piles their labels into the label column.)
-    const count = (r: Rule) => perWindow(r).issued.length - 1;
+    const count = run.issued.length - 1, altCount = alternative.issued.length - 1;
     const dueWords = (r: Rule) => {
       const c = byRule[r];
       if (r === 'fixed30' && c.due === 0) return 'due from issue, since 30 days is longer than its life';
@@ -484,13 +483,17 @@ export default class CertRenewalExplainer extends Scene {
     const yearRun = (st: CertState) => having(st, 'year').year,
       otherRun = (st: CertState) => ({ ...yearRun(st), ...having(st, 'otherRule').otherRule });
     const limitedGaps = (() => {
-      const run = perWindow(rule),
-        after = run.issued.filter((t) => run.refused.length && t > run.refused[0]!);
+      const after = run.issued.filter((t) => run.refused.length && t > run.refused[0]!);
       const lengths = after.slice(1).map((t, i) => t - after[i]!);
       return lengths.length ? [Math.min(...lengths), Math.max(...lengths)] : null;
     })();
     await this.step('year', {
-      title: `${life.label} under ${RULES[rule].short}: ${count(rule)} renewals in ${span}`,
+      predict: {
+        prompt: `Switch to ${RULES[other].short} for the same ${span}. How many successful renewals compared with this rule?`,
+        options: ['More', 'Fewer', 'The same'],
+        answer: count === altCount ? 'The same' : altCount > count ? 'More' : 'Fewer',
+      },
+      title: `${life.label} under ${RULES[rule].short}: ${count} renewals in ${span}`,
       line:
         limitedGaps && mine.firstRefused != null
           ? `Every run renews until hour ${mine.firstRefused}; then most are refused.`
@@ -504,8 +507,7 @@ export default class CertRenewalExplainer extends Scene {
     await s.clear();
     this.state.year = {
       rule,
-      issued: perWindow(rule).issued,
-      refused: perWindow(rule).refused,
+      ...run,
       renewalsPerYear: mine.renewalsPerYear,
       lifetime: key,
       window,
@@ -518,9 +520,7 @@ export default class CertRenewalExplainer extends Scene {
     });
 
     // ------------------------------------------------------------- other-rule
-    const f30 = byRule.fixed30,
-      frac = byRule.fraction,
-      ratio = f30.renewalsPerYear / frac.renewalsPerYear;
+    const ratio = f30.renewalsPerYear / frac.renewalsPerYear;
     const same = f30.renewalsPerYear === frac.renewalsPerYear,
       compare = ratio === 2 ? 'twice as often' : `${ratio.toFixed(1)} times as often`;
     const otherOutcome =
@@ -529,8 +529,8 @@ export default class CertRenewalExplainer extends Scene {
         : `${replacedBy(other)} replaces it`;
     await this.step('other-rule', {
       title: same
-        ? `${RULES[other].name}: the same ${count(other)} renewals`
-        : `${RULES[other].name}: ${count(other)} renewals instead`,
+        ? `${RULES[other].name}: the same ${altCount} renewals`
+        : `${RULES[other].name}: ${altCount} renewals instead`,
       line: same
         ? `Over 365 days both rules renew ${f30.renewalsPerYear} times.`
         : `In 365 days: ${f30.renewalsPerYear} under ${RULES.fixed30.short}, ${frac.renewalsPerYear} under ${RULES.fraction.short}.`,
@@ -542,8 +542,7 @@ export default class CertRenewalExplainer extends Scene {
     });
     this.state.otherRule = {
       rule: other,
-      issued: perWindow(other).issued,
-      refused: perWindow(other).refused,
+      ...alternative,
       renewalsPerYear: theirs.renewalsPerYear,
     };
     // The lower strip is drawn to the year's axis: the lifetime and window come from the year step's run.
@@ -562,7 +561,7 @@ export default class CertRenewalExplainer extends Scene {
         ? `${LIMIT.burst} per 7 days, one back every ${EMISSION} h; ${mine.refusedPerYear} refused in 365 days.`
         : `Room for ${mine.retries} twice-daily runs; ${RULES[other].short} leaves ${length(theirs.slack, short)}.`,
       caption: limited
-        ? `Let’s Encrypt allows ${LIMIT.burst} certificates for the same names in 7 days and gives one back every ${EMISSION} hours. After ${perWindow(rule).issued.filter((t) => t < mine.firstRefused!).length - 1} renewals the run at hour ${mine.firstRefused} is refused; in 365 days ${mine.refusedPerYear} runs are refused and ${mine.renewalsPerYear} renew.`
+        ? `Let’s Encrypt allows ${LIMIT.burst} certificates for the same names in 7 days and gives one back every ${EMISSION} hours. After ${run.issued.filter((t) => t < mine.firstRefused!).length - 1} renewals the run at hour ${mine.firstRefused} is refused; in 365 days ${mine.refusedPerYear} runs are refused and ${mine.renewalsPerYear} renew.`
         : `When a renewal falls due the certificate still has ${length(mine.slack, short)} to run, time for ${mine.retries} twice-daily runs to try again if the CA or the challenge fails. ${upperFirst(RULES[other].short)} leaves ${length(theirs.slack, short)}${theirs.firstRefused != null ? `, but renews at every run until Let’s Encrypt refuses it at hour ${theirs.firstRefused}` : ''}.`,
     });
     await s.clear();

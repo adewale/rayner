@@ -1,7 +1,7 @@
 import { Scene, Group, Create } from '../../../src/index.ts';
 import { callout, card, code } from '../../../explain/drawing.ts';
 import type { CardRow, CardOptions, Card } from '../../../explain/drawing.ts';
-import { stage, settingsOf, regionBox, mermaid, view, having } from '../../../explain/index.ts';
+import { stage, answerOf, settingsOf, regionBox, mermaid, view, having } from '../../../explain/index.ts';
 import type { View, Diagram, Having, ExplainerMeta } from '../../../explain/index.ts';
 import { impot, bareme, tranche, repartition, BAREME, PARAMS, euros, pourcent, partsTexte, NNBSP } from './model.ts';
 import type { Impot } from './model.ts';
@@ -25,10 +25,7 @@ const deux = `${nb}:`,
 const mono = (t: string) => t.replace(/\u202f/g, '\u00a0');
 const ENFANTS = ['sans enfant', 'un enfant', 'deux enfants', 'trois enfants'];
 const eur2 = (x: number) => euros(x, 2);
-const tauxTexte = (q: number) => pourcent(BAREME[2024][tranche(q)]!.rate);
-
-/** The script's one-sentence answer, stated in the multiplie step of every scenario. */
-const REPONSE = `Diviser change l’impôt parce que le barème est progressif${deux} chaque part repart du bas du barème, donc moins d’euros atteignent les tranches les plus taxées que sur le revenu entier`;
+const tauxUnique = BAREME[2024][1]!.rate;
 // around(1 470 − 0,4525 × impôt) is 0 once the impôt passes 1 469,5 / 0,4525 = 3 247,51 €.
 const FIN_DECOTE = Math.ceil((PARAMS[2024].decoteSeuil - 0.5) / PARAMS[2024].decoteTaux);
 const RANG = ['1er enfant', '2e enfant', '3e enfant'];
@@ -377,7 +374,12 @@ export default class QuotientFamilialExplainer extends Scene {
       pHaut = rep[haut]!.parts;
     await this.step('tranches', {
       title: pHaut > 0 ? `Par parts, ${euros(pHaut)} atteignent la tranche à ${tHaut}, contre ${euros(wHaut)}` : `Par parts, aucun euro n’atteint la tranche à ${tHaut}`,
-      line: `Les deux barres font ${rniTexte}${deux} en haut le revenu entier, en bas les ${partsTexte(r.parts)} parts.`,
+      line: `Comparez les zones à 0${nb}% sur les deux barres de ${rniTexte}.`,
+      predict: {
+        prompt: `Avec un seul taux sur chaque euro, les parts changeraient-elles l’impôt brut${nb}?`,
+        options: ['Oui', 'Non'],
+        answer: eur2(r.quotient * tauxUnique * r.parts) === eur2(rni * tauxUnique) ? 'Non' : 'Oui',
+      },
       caption:
         `Les deux barres contiennent les mêmes ${rniTexte}, rangés par tranche du barème. En haut, le barème s’applique au revenu entier${deux} ${eur2(wHaut)} dépassent ${euros(BAREME[2024][haut]!.from)} et tombent dans la tranche à ${tHaut}. ` +
         `En bas, il s’applique à chacune des ${partsTexte(r.parts)} parts${deux} chaque quotient de ${eur2(r.quotient)} repart du bas du barème, et ${pHaut > 0 ? `${eur2(pHaut)} seulement atteignent la tranche à ${tHaut}` : `aucun euro n’atteint la tranche à ${tHaut}`}. ` +
@@ -417,7 +419,7 @@ export default class QuotientFamilialExplainer extends Scene {
     await this.step('multiplie', {
       title: `Réponse${deux} ${euros(r.brut)} par parts, ${euros(enGros)} sur le revenu entier`,
       line: `Barres${deux} ${partsTexte(r.parts)} × l’impôt d’une part, par tranche${pv} ligne${deux} le barème sur le revenu entier.`,
-      caption: `${REPONSE}. Sur le revenu entier, ${rniTexte} monte jusqu’à la tranche à ${tauxTexte(rni)} et paierait ${eur2(enGros)}${deux} c’est la ligne. Par parts, chaque quotient de ${eur2(r.quotient)} s’arrête à la tranche à ${tauxTexte(r.quotient)}, et ${eur2(r.parPart)} × ${partsTexte(r.parts)} = ${eur2(r.brut)}${deux} ce sont les barres.`,
+      caption: `Avec un taux unique de ${pourcent(tauxUnique)}, les deux calculs donnent ${eur2(rni * tauxUnique)}. ${answerOf(this)}. La ligne montre ${eur2(enGros)} sur le revenu entier. Les barres donnent ${eur2(r.parPart)} × ${partsTexte(r.parts)} = ${eur2(r.brut)}.`,
     });
     await s.clearOverlays();
     await showFlow({ current: [], walked: [], dim: ['RNI', 'QUOT', 'BAR', 'FOIS'] });

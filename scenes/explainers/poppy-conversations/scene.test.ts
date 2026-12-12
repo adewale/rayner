@@ -263,3 +263,9 @@ test('owner and close replacements keep complete endpoint title ink while fading
     assert.equal(checked.get(`${step}:${key}`), frames.size, `${step}: every requested native offset was reached`);
   assert.ok(poison, 'the native glyph shrink control actually ran');
 });
+
+test('prediction: a request to talk to the User cannot open the direct conversation by itself', async () => {
+  const project = await loadProject(Conversations, import.meta.dirname);
+  for (const { trace } of project.scenarios)
+    assert.equal(trace.steps.find(s => s.step === 'person')!.meta.predict?.answer, 'No');
+});

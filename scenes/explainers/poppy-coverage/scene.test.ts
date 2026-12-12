@@ -52,3 +52,9 @@ test('the tasks list passes the desk headings while the shop and agent readouts 
     list.assertClear(`${scenario.values.company} shop task list`, ['feedback', 'what its model reads', 'the shop sees', 'Close my account']);
   }
 });
+
+test('prediction: the same payment suggestion can arrive with or without unrelated requests', async () => {
+  const project = await loadProject(Coverage, import.meta.dirname);
+  for (const { trace, values } of project.scenarios)
+    assert.equal(trace.steps.find(s => s.step === 'report')!.meta.predict?.answer, values.company === 'honest' ? 'Yes' : 'No');
+});

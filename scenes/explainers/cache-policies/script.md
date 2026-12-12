@@ -3,7 +3,7 @@
 - **Reader:** a developer who knows a cache miss needs space and assumes keeping recent items always wins.
 - **Answer:** LRU evicts the item used longest ago; MRU evicts the item used most recently
 - **Changed condition:** after A B C D through three slots, request A B C D again or C D C D. The first gives LRU 0 hits and MRU 3; the second gives LRU 4 and MRU 0.
-- **Reader's own work:** predict the first eviction, switch the request pattern, then send the same further requests to both live caches and inspect their separate orders and counts.
+- **Reader's own work:** predict the first eviction and which policy will win, switch the request pattern, then send the same further requests to both live caches and inspect their separate orders and counts.
 - **Checked against:** the LRU/MRU worked examples and policy definitions in Wikipedia's Cache replacement policies, and Chou and DeWitt (VLDB 1985) for repeated scans. `model.test.ts` compares each policy with an independent insertion-ordered Map implementation on generated streams, checks the worked counts, and checks that neither cache can mutate the other. No outside cache implementation is executed.
 - **Grounding:** read: Cache replacement policies and Chou and DeWitt, VLDB 1985
 - **Leaves out:** latency, recency-tracking cost, concurrent requests and production eviction optimizations. The live demonstration stops at eleven requests; real caches do not.

@@ -325,7 +325,7 @@ export default class SendSyncExplainer extends Scene {
     // Arc<Cell<i32>>: the point leaves "Send only" for "Neither".
     await this.step('arc-cell', {
       title: `Answer: ${arcCell.name} is ${traits(arcCell.send, arcCell.sync)}`,
-      line: 'Arc makes its count thread-safe, not the value inside.',
+      line: 'Arc protects the owner count. Who protects the shared value?',
       // sync.rs:135-147: Arc gives shared ownership of the data but adds no thread safety to it.
       // sync.rs:284, 286: Send and Sync for Arc<T> both need T: Send + Sync.
       caption: `${answer}, and the same holds for Sync. Cloning an Arc gives another owner of the same T, so a clone moved to another thread shares T between threads, and Arc adds no locking around it. ${cellLayer.name} is ${traits(cellLayer.send, cellLayer.sync)}, so ${arcCell.name} is ${traits(arcCell.send, arcCell.sync)}: the point moves from “${QUADRANT[cellLayer.quadrant]}” to “${QUADRANT[arcCell.quadrant]}”, and thread::spawn refuses x.`,
@@ -465,19 +465,11 @@ export default class SendSyncExplainer extends Scene {
           : run.spawnMove
             ? 'thread::spawn accepts x; thread::scope cannot share it'
             : 'thread::scope can share x; thread::spawn cannot take it',
-      line: `Here x is ${traits(run.spawnMove, run.scopeBorrow)}: spawn needs Send, scope Sync.`,
+      line: `Move x: ${yesNo(run.spawnMove)}. Share &x: ${yesNo(run.scopeBorrow)}.`,
       // functions.rs:125-129: spawn needs F: Send + 'static. scoped.rs:201-204: Scope::spawn needs
       // F: Send + 'scope. The Reference (types/closure.md:734): a closure is Send if values it captures
       // by shared reference are Sync and values it captures by move are Send (marker.rs:105, :537).
-      caption: `thread::spawn needs a Send closure, and a move closure that owns x is Send only if ${run.name} is. thread::scope lets threads borrow &x instead, and a closure holding &x is Send only if ${run.name} is Sync. rustc 1.99.1 ${
-        both
-          ? 'accepts both'
-          : none
-            ? 'rejects both'
-            : run.spawnMove
-              ? 'accepts the move and rejects the borrow'
-              : 'accepts the borrow and rejects the move'
-      } for x: ${run.name}.${inner === 'cell' && both ? ' The opening’s Cell can cross once a Mutex guards it.' : ''}`,
+      caption: `The difference here is what the closure carries. A thread needs a Send closure, and a move closure that owns x is Send only if ${run.name} is. Our scoped example carries &x, which requires Sync. rustc 1.99.1 ${run.spawnMove ? 'accepts' : 'rejects'} the move and ${run.scopeBorrow ? 'accepts' : 'rejects'} the borrow. Choose Cell as T and switch between Arc and Arc<Mutex<T>>. Which wrapper changes what the threads can do?`,
     });
     await s.clearOverlays();
     await showChart(q!, {

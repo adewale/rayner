@@ -1,6 +1,6 @@
 import { Scene, Rectangle, Dot, FadeIn, Transform, Animation, toSvgString, renderFrame, StringSink } from '../../../src/index.ts';
 import type { Box, Mobject, Vec } from '../../../src/index.ts';
-import { stage, regionBox, settingsOf, answerOf, view, having } from '../../../explain/index.ts';
+import { stage, regionBox, setting, settingsOf, answerOf, view, having } from '../../../explain/index.ts';
 import type { Diagram, PictureNote, ExplainerMeta } from '../../../explain/index.ts';
 import { START, END, tiny, timelinePicture, checkPicture, playedLabel, seekedLabel, playedPicture, seekPicture, rulerPicture, sinkNote } from './picture.ts';
 import type { Motion, TinyFrame, Still, Seek, TimelineState, CheckState } from './picture.ts';
@@ -223,16 +223,11 @@ export default class LanternExplainer extends Scene {
     ],
   } satisfies ExplainerMeta;
   static settings = [
-    {
-      id: 'motion',
-      label: 'The dot moves by',
-      default: 'nudge',
-      options: [
-        { value: 'blend', label: 'Blending fixed endpoints' },
-        { value: 'nudge', label: 'A nudge each frame' },
-      ],
-    },
-  ] as const;
+    setting('motion', 'The dot moves by', [
+      ['blend', 'Blending fixed endpoints'],
+      ['nudge', 'A nudge each frame'],
+    ], 'nudge'),
+  ];
   override async construct() {
     const answer = answerOf(this);
     const motion = settingsOf(this, LanternExplainer).motion;
@@ -254,15 +249,14 @@ export default class LanternExplainer extends Scene {
       throw new Error('Blending must match playback and the nudge must not; the seek step would be false');
     if (runs.blend.played !== runs.nudge.played)
       throw new Error('Played, both scenes must give the same frame at t; the first step says so');
-    if (run.seekAt !== run.seekAt || run.firstComputed !== run.seekAt || run.computedBefore !== 0)
+    if (run.seekAt !== Math.round(SEEK_T * this.fps) || run.firstComputed !== run.seekAt || run.computedBefore !== 0)
       throw new Error('A seek must compute no frame before t and land on the played frame number');
     if (run.seekAt !== run.seekedAt) throw new Error('A seek must land on the played frame number');
-    const print = fingerprint(run.played),
-      seekPrint = fingerprint(run.seeked);
     /** A frame of the tiny scene as the steps record it: what it shows, and its SVG's fingerprint and length. */
     const still = (frame: Mobject[], svg: string): Still => ({ frame: frameOf(frame), svg: fingerprint(svg), chars: svg.length });
     const played = still(run.playedFrame, run.played),
       seeked = still(run.seekedFrame, run.seeked);
+    const print = played.svg, seekPrint = seeked.svg;
     const t = SEEK_T.toFixed(2);
     const how =
       motion === 'blend'
@@ -280,7 +274,7 @@ export default class LanternExplainer extends Scene {
         id: 'played',
         title: `Played, the dot is halfway at t = ${t} s`,
         line: `A still at t = ${SEEK_T} s skips computing frames 1–${run.seekAt - 1}. Where is its dot?`,
-        caption: `A direct link opens a later picture without playing earlier steps, so Rayner makes it as a still. A box fades in, then a dot moves along a track. ${how} Playback has the dot halfway at t = ${SEEK_T} s. To make the still, Rayner re-runs the scene and counts frames 1–${run.seekAt - 1} without computing them. Predict where its dot will be.`,
+        caption: `You ask Rayner for a still at the instant the dot reaches halfway. ${how} To reach frame ${run.seekAt}, Rayner counts frames 1–${run.seekAt - 1} without computing them. Will the still match playback?`,
         // The played frame, and where the still will be taken; what the still shows is not yet known.
         state: { at, played },
         // Where the seeked dot lands, from the two runs: as played when they match, else short of it.

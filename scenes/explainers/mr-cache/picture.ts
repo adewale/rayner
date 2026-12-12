@@ -6,15 +6,16 @@ import type { StagedStepsOptions } from '../../../explain/index.ts';
 import { counted } from '../lib/format.ts';
 
 
-export function frames(stage: Stage, which: 'hit' | 'miss', answer: string, opts?: StagedStepsOptions): Promise<void> {
+export function frames(stage: Stage, which: 'hit' | 'miss', reads: number, answer: string, opts?: StagedStepsOptions): Promise<void> {
   return stage.steps([
     {
       id: 'reader-request',
       title: 'Does this request need the database?',
-      line: `Predict: a saved copy sits in front of the database. What does a cache ${which} cost?`,
+      line: `Predict: how many database reads does a cache ${which} need?`,
+      predict: { options: ['0', '1', '2'], answer: String(reads) },
       caption:
-        'The handler’s lookup function, getUser, answers each request with one database query, even when the same user was fetched a second ago. The change in this merge request puts a store of saved values, a cache, in front of that query. If the user’s value is already saved, the request is a hit; if not, a miss. Count the database reads for the selected request before and after the change.',
-      state: { request: which, beforeReads: 1, afterReads: which === 'hit' ? 0 : 1 },
+        'You are reviewing a change to getUser. Today a repeat visit one second later costs another database query. The proposed cache checks for a saved user first. A hit finds the user, a miss does not. Count database reads separately from cache operations.',
+      state: { request: which, beforeReads: 1, afterReads: reads },
       draw: (st, s) =>
         new Group(
           flow(s, ['Request', 'Database', 'Response'], { key: 'reader-flow' }),
@@ -28,8 +29,8 @@ export function frames(stage: Stage, which: 'hit' | 'miss', answer: string, opts
       caption:
         which === 'hit'
           ? `${answer}. KV, the cache, already holds this user, so the request returns the saved value with zero database reads. Switch to the miss to see what the saving costs when the value is not there.`
-          : `${answer}. KV, the cache, has no entry for this user, so the request reads the database once, as before, stores the result in KV and returns it. A later request can use the saved value; this one did more work than it would have without the cache.`,
-      state: { request: which, reads: which === 'hit' ? 0 : 1 },
+          : `${answer}. Trace a miss. The request checks KV, queries the database and saves the result in KV. If each visitor has a different user ID and KV starts empty, which operation will this change save?`,
+      state: { request: which, reads },
       draw: (st, s) =>
         new Group(
           flow(s, st.request === 'hit' ? ['Request', 'KV hit', 'Response'] : ['KV miss', 'Database', 'KV write', 'Response'], { key: 'reader-flow' }),

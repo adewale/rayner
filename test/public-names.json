@@ -604,13 +604,13 @@
     },
     {
       "feature": "Scenarios a reader chooses between",
-      "uses": "`static settings = [...] as const`, `settingsOf(this, MyScene)`",
+      "uses": "`setting`, `settingsOf(this, MyScene)`",
       "guide": "[Settings](REFERENCE.md#settings)",
       "scenes": [
         "float-sum"
       ],
       "names": [
-        "settingsOf"
+        "setting", "settingsOf"
       ],
       "patterns": {
         "static settings": "\\bstatic settings\\b"

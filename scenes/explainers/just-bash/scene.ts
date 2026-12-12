@@ -1,19 +1,15 @@
-import { frames as readerFrames, FILE, files, prints, shellsPicture, shellsWords, commandLine, faded } from './picture.ts';
+import { frames as readerFrames, files, prints, shellsPicture, shellsWords, commandLine, faded } from './picture.ts';
 import type { Choreography, Transition, Diagram, PictureNote, View, ExplainerMeta } from '../../../explain/index.ts';
 import { Scene, Text, Transform, AnimationGroup, Succession, FadeIn, FadeOut } from '../../../src/index.ts';
 import type { Animation, Box } from '../../../src/index.ts';
 import { stage, regionBox, answerOf, Machine, view, having } from '../../../explain/index.ts';
 import { card, code } from '../../../explain/drawing.ts';
 import type { CardRow, CardOptions } from '../../../explain/drawing.ts';
-import { exec } from './model.ts';
+import { exec, FILE, PIPELINE } from './model.ts';
 import type { Shell } from './model.ts';
 import { sessionOfShells, sessionNextShell, scriptBound, BASH_EVENTS } from './model.ts';
 import type { ShellSession, BashEvent } from './model.ts';
 const STYLE = 'chalkboard';
-const PIPELINE = [
-  ['echo', 'hello'],
-  ['tr', 'a-z', 'A-Z'],
-] as const;
 const q = (v: string) => JSON.stringify(v);
 /** The word a diagram's mark gives its parts by default, in this explainer's language. */
 const MARKED = 'marked';
@@ -106,7 +102,7 @@ export default class BashExplainer extends Scene {
       title: 'A command line and the empty shell it runs on',
       line: 'Two commands, a pipe and a redirect; the shell starts with no files.',
       caption:
-        'This executable model follows the JustBash example: a pipeline transforms strings and a redirect writes an in-memory filesystem. The shell starts as a plain value with no files.',
+        'This teaching shell passes strings through a pipeline and writes to an in-memory filesystem. It starts empty. The rules here belong to this model. Test your shell library separately before relying on the same behaviour.',
     });
     await s.clear();
     const parts: [string, string][] = [
@@ -324,11 +320,10 @@ export default class BashExplainer extends Scene {
     await show(newCard, 'picked', 'cat stdout', 0.4);
     this.state.cat = result.stdout;
     // ── lesson: the shell as a chain of values ──────────────────────────
-    const viaNew = exec(run.shell, [['cat', FILE]]).stdout,
-      viaOld = exec(old, [['cat', FILE]]).stdout;
+
     await this.step('lesson', {
       title: 'Keep the returned shell: the caller holds both and can cat either',
-      line: `On s1 cat ${prints(viaNew)}, on s0 it ${prints(viaOld)}; s0.fs is still ${JSON.stringify(old.fs)}.`,
+      line: `On s1 cat ${prints(newResult)}, on s0 it ${prints(oldResult)}; s0.fs is still ${JSON.stringify(old.fs)}.`,
       caption:
         'Call the starting shell s0 and the shell exec returned s1. exec gives back the next shell and leaves its input alone, so the caller holds both at once: cat on s1 prints HELLO and cat on s0 prints nothing. Code that passes s1 to the next command sees the file; code that keeps using s0 has lost it, although the command ran.',
     });
@@ -361,8 +356,8 @@ export default class BashExplainer extends Scene {
           [
             `s1 = exec(s0, pipeline, "${FILE}").shell`,
             `catFile = [["cat", "${FILE}"]]`,
-            `exec(s1, catFile).stdout   // ${q(viaNew)}`,
-            `exec(s0, catFile).stdout   // ${q(viaOld)}`,
+            `exec(s1, catFile).stdout   // ${q(newResult)}`,
+            `exec(s0, catFile).stdout   // ${q(oldResult)}`,
             `s0.fs                      // ${JSON.stringify(old.fs)}`,
           ],
           { at: BOTTOM, size: 0.3, lit: sh.story == null ? null : { lines: sh.story }, key: 'story' },

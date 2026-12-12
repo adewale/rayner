@@ -1,6 +1,6 @@
 import { Scene, FadeIn, Text } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
-import { settingsOf, stage, Machine, view } from '../../../explain/index.ts';
+import { setting, settingsOf, stage, Machine, view } from '../../../explain/index.ts';
 import type { DrawContext, StagedStep, ExplainerMeta } from '../../../explain/index.ts';
 import { dictStory, route, EMPTY, DELETED, DICT_EVENTS, dictStart, dictNext } from './model.ts';
 import type { DictTable, DictLookup, DictState, DictEvent, DictPolicy } from './model.ts';
@@ -33,17 +33,7 @@ export default class PythonDict extends Scene {
       { says: 'keeps only', test: 'model.test.ts: dictionary slots and deleted entries match captured CPython 3.12 storage' },
     ],
   } satisfies ExplainerMeta;
-  static settings = [
-    {
-      id: 'key',
-      label: 'Look up key',
-      default: '8',
-      options: [
-        { value: '8', label: '8: pear' },
-        { value: '16', label: '16: plum' },
-      ],
-    },
-  ] as const;
+  static settings = [setting('key', 'Look up key', [['8', '8: pear'], ['16', '16: plum']])];
   override async construct() {
     const key = Number(settingsOf(this, PythonDict).key),
       m = dictStory(key),
@@ -82,7 +72,7 @@ export default class PythonDict extends Scene {
         id: 'question',
         title: `Delete key 0. Can Python still find key ${key}?`,
         line: `Predict: if del d[0] just empties slot 0, what does d[${key}] give?`,
-        caption: `This dict uses an index and a separate entry table: a slot points to the entry holding its key and value. Here slot ${home} points to ${value}’s entry. The – marks a slot that has never been used. Delete key 0 by clearing slot 0 and its entry. Would d[${key}] still find ${value}?`,
+        caption: `You delete one key. Could another value disappear from view? Find ${value} in entry ${entry}. Slot ${home} points to it. A dash means a slot has never been used. Suppose deletion replaced slot 0 with a dash. Would d[${key}] still work?`,
         state: { dict: m.original, result: m.before, key, policy: 'prediction' },
         predict: { options: [value, 'KeyError'], answer: m.broken.found ? m.broken.value! : 'KeyError' },
         view: {
@@ -98,15 +88,8 @@ export default class PythonDict extends Scene {
       },
     ]);
 
-    /**
-     * The dict as a machine: each deletion and lookup is an event of the tested model, and the picture is drawn from
-     * the state alone. The keyed morph between states keeps every slot and entry row the same part, so a deletion
-     * visibly writes D (or, in the counterfactual, a dash) into the slot it found, and dashes into its entry, in place.
-     * `rayner check` explores every state each machine reaches from the intact dict: the clearing one in `broken`,
-     * CPython's in `missing`. There is no story bound: with only deletions and lookups the eight slots never fill.
-     */
-    /** A machine step: the intact dict fades in, then the events play, each a keyed morph to the model's next state. */
-    const play = async (policy: DictPolicy, events: DictEvent[]) => {
+    // Replay identical events under both policies. Keep the second machine for the missing-key lookup.
+    const play = async (policy: DictPolicy) => {
       await s.clear({ runTime: 0.18 });
       const start = dictStart(policy);
       this.state = { ...start };
@@ -116,32 +99,30 @@ export default class PythonDict extends Scene {
         events: DICT_EVENTS,
         next: dictNext,
         views: [pictures],
-        // A slot's entry, a cell or a panel line whose words change is replaced in place, not morphed glyph by glyph.
-        match: { by: 'key', text: 'whole' },
         runTime: ({ event }) => (event.startsWith('del ') ? 1 : 0.8),
       });
       s.keep(pictures, { describe: () => words(pictures.current) });
       s.opening(pictures);
       await this.play(new FadeIn(pictures, { runTime: 0.24 }));
-      await this.play(machine.sendSequence(events));
+      await machine.sendSequence(['del d[0]', `d[${key}]` as DictEvent]);
       return machine;
     };
 
     await this.step('broken', {
       title: `Empty slot 0, and d[${key}] can no longer find ${value}`,
       line: `The search for ${key} starts at slot 0, reads never used, and stops.`,
-      caption: `Suppose deletion emptied slot 0 like this. d[${key}] would raise KeyError, although ${value} is still stored in entry ${entry}: these three keys all start their searches at slot 0. When 0 occupied it, the other keys went into later slots. A lookup retraces that route, and a never-used slot tells it to stop. An emptied slot would end the search early, so deletion leaves a marker that says keep looking.`,
+      caption: `Suppose deletion cleared slot 0. Look at entry ${entry}. It still holds ${value}, yet d[${key}] would raise KeyError. All three searches start at slot 0. A dash says to stop there. An emptied slot would end the search early, so deletion leaves a marker that says keep looking.`,
     });
-    await play('incorrect-clear', ['del d[0]', `d[${key}]` as DictEvent]);
+    await play('incorrect-clear');
 
     await this.step('marker', {
       title: 'CPython leaves D in slot 0, and the search goes on',
       line: 'Predict: key 24 was never stored and starts at slot 0. Where does its search stop, and why?',
       // The route's later slots and the never-used slot it flies over; the answer is where the model's search stops.
       predict: { options: [...new Set([...m.missing.slots.slice(1), ...(offRoute === undefined ? [] : [offRoute])])].sort((a, b) => a - b).map((i) => `slot ${i}`), answer: `slot ${missingStop}` },
-      caption: `In CPython, del d[0] writes a deleted marker, drawn here as D, into slot 0 and empties entry 0. A search treats D as a taken slot whose key never matches: the search for ${key} reads D at slot 0, moves on to slot ${onward.join(', then ')}, and finds ${m.repaired.value}. The arrows under the slots follow the search from each slot it reads to the next.`,
+      caption: `Repeat the same deletion and lookup with CPython’s rule. Entry 0 is still empty. Slot 0 now holds D, a marker whose key never matches. Follow the arrows to slot ${onward.join(', then ')}. The search reaches ${m.repaired.value} again.`,
     });
-    const cpython = await play('CPython marker', ['del d[0]', `d[${key}]` as DictEvent]);
+    const cpython = await play('CPython marker');
 
     // The same dict answers the prediction: d[24] is one more event, so the route and the panel morph from d[key]'s.
     await this.step('missing', {
@@ -153,7 +134,7 @@ export default class PythonDict extends Scene {
           : `Slot ${offRoute} has never been used either, but the arrow from slot ${m.missing.slots[overHop - 1]} to slot ${m.missing.slots[overHop]} flies over it, so the search skips it. `
       }A deleted marker keeps the route open; a never-used slot on the route is the evidence that the key is absent.`,
     });
-    await this.play(cpython.sendSequence(['d[24]']));
+    await cpython.send('d[24]');
 
     await staged([
       {

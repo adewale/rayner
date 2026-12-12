@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Scene } from '../src/index.ts';
 import { NullSink } from '../src/timeline.ts';
 import { traceScene } from '../explain/testing.ts';
-import { resolveSettings, settingsOf } from '../explain/settings.ts';
+import { resolveSettings, setting as choice, settingsOf } from '../explain/settings.ts';
 import { withSettings } from '../explain/testing.ts';
 import { scenariosOf, scenarioName } from '../explain/internal.ts';
 import type { Setting, ExplainerMeta, ExplainerClass } from '../explain/index.ts';
@@ -315,4 +315,20 @@ test('every explainer and tutorial scene declares a static meta that collection 
       const Explainer = (await import(file)).default as ExplainerClass;
       checkExplainerMeta(Explainer.meta);
     }
+});
+
+test('setting preserves link values and order and only defaults to a declared choice', () => {
+  const options = [['20', 'Twenty'], ['2', 'Two']] as const;
+  const first = choice('count', 'How many?', options);
+  assert.deepEqual(first, {
+    id: 'count', label: 'How many?', default: '20',
+    options: [{ value: '20', label: 'Twenty' }, { value: '2', label: 'Two' }],
+  });
+  assert.equal(choice('count', 'How many?', options, '2').default, '2');
+  if (false) {
+    // @ts-expect-error A link value outside the choices is not a valid default.
+    choice('count', 'How many?', options, '1');
+    // @ts-expect-error An empty list has no default.
+    choice('count', 'How many?', []);
+  }
 });

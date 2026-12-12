@@ -217,3 +217,9 @@ test('the issuer arm reaches a cleared register, including a legal-duration seri
   await new LateRegister({ async frame(scene) { poison.frame(scene); } }).run();
   assert.throws(() => poison.assertOrdered(['shop']), /arm reaches its destination while the old register is still painted/);
 });
+
+test('prediction: a timeout cannot stand in for a confirmed missing issuer', async () => {
+  const project = await loadProject(Discovery, import.meta.dirname);
+  for (const { trace } of project.scenarios)
+    assert.equal(trace.steps.find(s => s.step === 'no-issuer')!.meta.predict?.answer, 'No');
+});

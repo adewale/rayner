@@ -74,7 +74,12 @@ export function frames(p: Participant): [StagedStep<TaskFrame>, StagedStep<Sampl
       id: 'reader-task',
       title: `${p} gave up on ${named[n]}`,
       line: `The command was there: ${placed[n]}.`,
-      caption: `The task read: ${task(n).text}. This schematic shows where the command sat; it is not a screenshot of Files. ${observations[n]} The command existed, and ${p} still did not find it. Was ${p} unlucky, or did the same menu lose other people too?`,
+      predict: {
+        prompt: `Was ${p} the only person who gave up on this task?`,
+        options: ['Yes', 'No'],
+        answer: stuck === 1 ? 'Yes' : 'No',
+      },
+      caption: `The task read: ${task(n).text}. This schematic shows where the command sat; it is not a screenshot of Files. ${observations[n]} Now compare the same task across participants.`,
       state: { participant: p, task: n, location: locations[n]! },
       draw: (st, s) =>
         new Group(
@@ -87,7 +92,7 @@ export function frames(p: Participant): [StagedStep<TaskFrame>, StagedStep<Sampl
       id: 'reader-sample',
       title: `${people(stuck, true)} of the six gave up on ${named[n]}`,
       line: `The others: ${rest.join(', ')}.`,
-      caption: `The same task split the six people, graded with the report’s colours; an approach outside the study’s scope counts as neither a success nor a give-up. If a few weaker users caused the trouble, the same names would keep failing. The next step tests that across all eleven tasks.`,
+      caption: `Count the black marks. Gray means the researchers excluded that approach. Now change the question. Across all eleven tasks, do the give-ups cluster around just a few people?`,
       state: {
         task: n,
         outcomes: PARTICIPANTS.map((q) => {

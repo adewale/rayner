@@ -23,5 +23,5 @@ export const questions = {
   2: () =>
     `${number(FIT.fit).replace(/^./, (c) => c.toUpperCase())}: ${listed(FIT.read)}, ${FIT.used} bytes. The third character, ${FIT.next}, is ${number(FIT.nextPoints)} code points and needs ${FIT.nextBytes} bytes, more than the ${FIT.limit - FIT.used} left. Cutting at byte ${FIT.limit} would also split a code point, since each takes three bytes.`,
   3: () =>
-    `Its ${number(HELLO.points)} letters are ${number(HELLO.points)} code points below U+0080, which UTF-8 writes as one byte each, and none of them is a mark or a joiner. So all three counts are ${HELLO.bytes === HELLO.points && HELLO.points === HELLO.characters ? HELLO.bytes : 'different'}, and code that confuses them passes every test written in English.`,
+    `Its ${number(HELLO.points)} letters are ${number(HELLO.points)} code points below U+0080, which UTF-8 writes as one byte each, and none of them is a mark or a joiner. All three counts are ${HELLO.bytes === HELLO.points && HELLO.points === HELLO.characters ? HELLO.bytes : 'different'}. This example cannot distinguish the three rules. Try café. A single é takes two UTF-8 bytes.`,
 };

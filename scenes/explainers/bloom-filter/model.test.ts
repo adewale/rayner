@@ -150,6 +150,12 @@ test('the live row: taking sets a name’s three bits, checking says maybe only 
     const twice=rowNext(withEel,'take eel');
     assert.ok(isRefusal(twice));
     assert.equal(twice.reason,`eel is taken already, and its bits ${listed(locations('eel',size))} are set`);
+    // Both sizes share bit 1 between dog and eel. Clearing dog cannot free the name eel.
+    const damaged=clearBits(withEel,'dog');
+    assert.equal(check(damaged,'eel').check!.maybe,false);
+    const retry=rowNext(damaged,'take eel');
+    assert.ok(isRefusal(retry));
+    assert.match(retry.reason,/eel is taken, but clearing dog/);
     const again=rowNext(cleared,'clear dog');
     assert.ok(isRefusal(again));
     assert.equal(again.reason,'dog’s bits are cleared already: dog has left');

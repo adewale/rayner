@@ -117,6 +117,11 @@ export function frames(stage: Stage, seed: number, opts?: StagedStepsOptions): P
       title: 'If the hand places the boxes, a second drawing moves them',
       line: 'Grey: the first drawing. Dark: the second. Dashed: where the boxes belong.',
       caption: `Each imperfect move changes where the next one begins, so every error is carried into every later corner. Across four boxes the small deviations accumulate: two seeds place the same box as much as ${worst.toFixed(2)} units apart. Could the pen wobble without deciding the next box’s position?`,
+      predict: {
+        prompt: 'Trace one fixed route twice. Will the ink match exactly under magnification?',
+        options: ['Identical strokes', 'Different strokes on the same route'],
+        answer: between > 0 ? 1 : 0,
+      },
       state: { seeds: { first: SEEDS.first, second: SEEDS.second }, apart: apart.map((d) => Number(d.toFixed(3))), fromLayout: fromLayout.map((d) => Number(d.toFixed(3))) },
       draw: (st, s) =>
         new Group(

@@ -1,7 +1,7 @@
 import { frames as readerFrames, ruler, pairLines, WORD, SIZE, measuredRows, advanceCells, letterRow, letterTargets } from './picture.ts';
 import { Scene, Text, Create, FadeIn, shaperFor, Transform } from '../../../src/index.ts';
 import type { MatchSummary, FontName } from '../../../src/index.ts';
-import { stage, settingsOf, having, view } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, having, view } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import { card, callout } from '../../../explain/drawing.ts';
 
@@ -56,17 +56,7 @@ export default class GlyphExplainer extends Scene {
       { says: 'Every glyph pairs with its 60% copy; with the other font, none do', shown: true as const },
     ],
   } satisfies ExplainerMeta;
-  static settings = [
-    {
-      id: 'font',
-      label: 'Embedded font',
-      default: 'sans',
-      options: [
-        { value: 'sans', label: 'Inter' },
-        { value: 'mono', label: 'JetBrains Mono' },
-      ],
-    },
-  ] as const;
+  static settings = [setting('font', 'Embedded font', [['sans', 'Inter'], ['mono', 'JetBrains Mono']])];
   override async construct() {
     const font = this.state.font,
       other: FontName = font === 'sans' ? 'mono' : 'sans',
@@ -82,11 +72,10 @@ export default class GlyphExplainer extends Scene {
     const runs = { [font]: mine, [other]: theirs } as Record<FontName, ReturnType<typeof shape>>;
     const sans = runs.sans,
       mono = runs.mono;
-    const wideAt = sans.advances.indexOf(Math.max(...sans.advances)),
-      narrowAt = sans.advances.indexOf(Math.min(...sans.advances));
+    const wideAt = sans.advances.indexOf(Math.max(...sans.advances));
     // Where the difference comes from, character by character: JetBrains Mono's advance minus Inter's.
     const gains = mono.advances.map((a, i) => a - sans.advances[i]!);
-    const narrowest = sans.advances[narrowAt]!;
+    const narrowest = Math.min(...sans.advances);
     const stems = sans.chars.flatMap((_, i) => (Math.abs(sans.advances[i]! - narrowest) < 1e-6 ? [i] : []));
     const narrow = gains.flatMap((g, i) => (g > 0.2 && !stems.includes(i) ? [i] : []));
     const wider = gains.flatMap((g, i) => (g < 0 ? [i] : []));
@@ -100,7 +89,14 @@ export default class GlyphExplainer extends Scene {
     const total = advance('mono') - advance('sans');
 
     // 1. The puzzle: the same words at the same size, two widths.
-    await s.steps([widthFrame!], { kind: 'short' });
+    await s.steps([{
+      ...widthFrame,
+      predict: {
+        prompt: 'Which changes the line width more when we switch fonts?',
+        options: ['The four l and i letters together', 'The capital H'],
+        answer: Math.abs(sum(stems)) > Math.abs(gains[wideAt]!) ? 0 : 1,
+      },
+    }], { kind: 'short' });
 
     // 2. The answer: each glyph advances the pen by its own width, and each font sets those widths.
     await this.step('measure', {

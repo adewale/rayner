@@ -5,8 +5,8 @@ import type { Refusal } from '../../../explain/index.ts';
 // counts are proved by searching every arrangement of three, four and five disks (model.test.ts),
 // so larger towers rest on the pattern solve() follows, not on a search.
 
-export type Move = 'A→B' | 'A→C' | 'B→A' | 'B→C' | 'C→A' | 'C→B';
-export const MOVES: readonly Move[] = ['A→B', 'A→C', 'B→A', 'B→C', 'C→A', 'C→B'];
+export const MOVES = ['A→B', 'A→C', 'B→A', 'B→C', 'C→A', 'C→B'] as const;
+export type Move = typeof MOVES[number];
 /** Each peg's disks, bottom first; disk 1 is the smallest. */
 export type Tower = { pegs: number[][] };
 

@@ -392,8 +392,8 @@ Replace `sort-as-text/scene.ts` with this:
 <!-- sort-as-text/scene.ts -->
 ```ts
 import { Scene } from 'rayner';
-import { Machine, answerOf, settingsOf, stage, view } from 'rayner/explain';
-import type { ExplainerMeta, Setting } from 'rayner/explain';
+import { Machine, answerOf, setting, settingsOf, stage, view } from 'rayner/explain';
+import type { ExplainerMeta } from 'rayner/explain';
 import { beats, flight } from 'rayner/drawing';
 import { EVENTS, bound, next, sorted, start, type SortEvent, type State } from './model.ts';
 import { drawSort } from './picture.ts';
@@ -404,22 +404,20 @@ export default class SortAsText extends Scene {
   static meta = {
     sources: ['https://tc39.es/ecma262/2025/#sec-sortcompare'],
   } satisfies ExplainerMeta;
-  static settings = [
-    { id: 'compare', label: 'Compare function', default: 'none', options: [{ value: 'none', label: 'none' }, { value: 'numbers', label: '(a, b) => a - b' }] },
-  ] as const satisfies readonly Setting[];
+  static settings = [setting('compare', 'Compare function', [['none', 'none'], ['numbers', '(a, b) => a - b']])];
 
   override state: State = start(settingsOf(this, SortAsText).compare);
 
   override async construct() {
     const s = stage(this);
-    const compare = settingsOf(this, SortAsText).compare;
+    const { compare, values } = this.state;
     const asText = compare === 'none';
     const picture = view(this, (st, _shown, drawing) => drawSort(drawing, st), { drawing: s.drawing });
     // The reader's buttons: each puts a number on the end of the array. Its sorted box flies down
     // from just under where the number joins the array, along the gap between the rows and down into
     // its place, over no other number, after the boxes it passes have made room.
     const machine = new Machine<State, SortEvent>(this, {
-      start: { ...start(compare), sorted: true },
+      start: { ...this.state, sorted: true },
       events: EVENTS,
       next,
       bound,
@@ -431,13 +429,11 @@ export default class SortAsText extends Scene {
       runTime: 2.2,
     });
 
-    const tenGoes = PLACES[sorted(this.state.values, compare).indexOf(10)]!;
+    const tenGoes = PLACES[sorted(values, compare).indexOf(10)]!;
     await this.step('ask', {
       title: 'Where does 10 go?',
       line: 'Predict, then press Next.',
-      caption: asText
-        ? 'You call sort() on [10, 9, 1] and pass no compare function. Where in the sorted array does 10 end up?'
-        : 'You call sort() on [10, 9, 1] and pass the compare function (a, b) => a - b. Where in the sorted array does 10 end up?',
+      caption: `You call [${values.join(', ')}].sort(${asText ? '' : '(a, b) => a - b'}). Where does 10 land?`,
       predict: { options: PLACES, answer: tenGoes },
     });
     await s.enter(picture);
@@ -455,11 +451,10 @@ export default class SortAsText extends Scene {
     await this.step('add', {
       title: asText ? '100 lands before 9' : '100 lands last',
       line: 'Press add: where will each number land?',
-      caption: asText
-        ? 'Add 100 to the end of the array and sort() puts it after 10 and before 9: as text, "100" begins with "10". Press add 2 or add 25, predict where it lands, then watch.'
-        : 'Add 100 to the end of the array and sort() puts it last, the largest number. Press add 2 or add 25, predict where it lands, then watch.',
+      caption: (asText ? 'As text, "100" begins with "10", so it falls between "10" and "9".' : 'As a number, 100 is the largest value.')
+        + ' Will 25 land before or after 9? Try add 25. Switch the comparison rule, then try the same move. Which digit explains the difference?',
     });
-    await this.play(machine.sendSequence(['add 100']));
+    await machine.send('add 100');
   }
 }
 ```
@@ -476,7 +471,7 @@ Read it from the top.
 
 - **`ask`** brings the picture in with `s.enter(picture)`. Its `predict` gives the reader the three buttons. The `answer` is computed from the model, `PLACES[sorted(...).indexOf(10)]`, and never typed, so it changes with the setting: "Between 1 and 9" with no compare function, "Last" with `a - b`. The next step reveals it. `check` fails a prediction whose answer is not one of its options, or that no later step reveals.
 - **`answer`** sets `sorted: true` in the state and calls `picture.sync()`, and the sorted row appears. Its caption takes the script's Answer through `answerOf(this)`, so the sentence is written in one place. Both scenarios' captions say it, which is what `check` looks for.
-- **`add`** plays `machine.sendSequence(['add 100'])`: the scene presses the first button itself, so the reader sees one number land before they try. A machine is live at the step where it last plays, so this is the step where the page shows a button for each event. `check` explores every state those buttons can reach, 16 here, and draws and tests each one.
+- **`add`** plays `machine.send('add 100')`: the scene presses the first button itself, so the reader sees one number land before they try. A machine is live at the step where it last plays, so this is the step where the page shows a button for each event. `check` explores every state those buttons can reach, 16 here, and draws and tests each one.
 
 Save the file. To watch the page while you work on it, run `npx rayner preview sort-as-text/scene.ts --watch` in a second terminal and open http://127.0.0.1:5174/. It rebuilds when you save.
 
@@ -705,7 +700,7 @@ These are this repository's own numbers, from its Git history and pull requests.
 
 | Explainer | Grounding | script.md | model.ts | model.test.ts | scene.ts | picture.ts | Whole folder |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| sort-as-text (this guide) | live | 18 | 40 | 24 | 71 | 29 | 182 |
+| sort-as-text (this guide) | live | 18 | 40 | 24 | 66 | 29 | 177 |
 | galton-board | live | 30 | 115 | 140 | 175 | 140 | 765 |
 | float-sum | live | 30 | 177 | 175 | 181 | 58 | 794 |
 | unified-diff | live | 28 | 152 | 196 | 191 | 46 | 745 |

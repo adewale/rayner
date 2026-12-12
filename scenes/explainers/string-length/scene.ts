@@ -25,7 +25,8 @@ export default class StringLength extends Scene {
       'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Segmenter',
     ],
     claims: [
-      { says: 'including every Devanagari letter', test: 'model.test.ts: the model’s bytes are TextEncoder’s' },
+      { says: 'every code point of this word takes two bytes', test: 'model.test.ts: the page’s words taken apart' },
+      { says: 'including every letter in this example', test: 'model.test.ts: the model’s bytes are TextEncoder’s' },
       { says: 'Only hello has one length', shown: true as const },
     ],
   } satisfies ExplainerMeta;
@@ -43,8 +44,8 @@ export default class StringLength extends Scene {
       {
         id: 'question',
         title: `One word, three lengths: ${hi.bytes}, ${hi.points} and ${hi.characters}`,
-        line: 'A form allows ten characters. Is this word too long?',
-        caption: `A sign-up form limits a name to ten characters, and someone types ${hi.text}, namaste. How long is that? It depends on what is counted: ${hi.bytes} bytes, ${hi.points} code points, or the ${hi.characters} characters a reader sees. None of the three is wrong. ${answerOf(this)}. The next steps take the word apart to find each number.`,
+        line: 'The form accepts this name. Why might storage reject it?',
+        caption: `A name field accepts ten characters. The database allows ten bytes. Someone enters ${hi.text}, namaste. The same input measures ${hi.bytes} bytes, ${hi.points} code points, or the ${hi.characters} characters a reader sees. ${answerOf(this)}. Which limit does the name exceed?`,
         state: { ...base(hi), view: 'whole' } as LengthState,
         draw: (st: LengthState, s: DrawContext) => {
           const chart = bars(s, [
@@ -66,7 +67,7 @@ export default class StringLength extends Scene {
     await this.step('points', {
       title: `${Count(hi.points)} code points: the numbered parts the word is stored as`,
       line: 'Each cell is one code point; U+0928 is its number in Unicode.',
-      caption: `To a program, text is a list of code points, numbers that Unicode assigns to letters and marks: U+0928 is the letter na. This word needs ${count(hi.points)}. Four are letters. One, U+094D, is a joiner: it tells the letter before it to fuse with the next. The last is a vowel mark that sits on a letter. The dotted ring stands for the letter a mark would sit on. Python’s len() counts these: ${hi.points}.`,
+      caption: `Unicode assigns numbers to letters and marks. U+0928 is the letter na. Four cells hold letters. U+094D is a virama, which helps join two letters here. The last cell holds a vowel mark. Dotted rings stand in for the letters that carry marks. Python’s len() counts all ${hi.points} code points.`,
     });
     await s.clear({ runTime: 0.2 });
     this.state = { ...base(hi), view: 'points', shown: shown(hi) };
@@ -85,7 +86,7 @@ export default class StringLength extends Scene {
     await this.step('bytes', {
       title: `${Count(hi.bytes)} bytes: UTF-8 writes each of these code points as three`,
       line: 'Bytes are what a file, a column or a packet holds.',
-      caption: `To store or send the word, each code point is written as bytes. UTF-8 uses one byte for the first 128 code points, which cover English, two for the next couple of thousand, and three for the tens of thousands after those, including every Devanagari letter. So the first code point, ${hi.parts[0]!.hex}, becomes ${hi.parts[0]!.bytes.map((b) => b.toString(16).toUpperCase()).join(' ')}, and the ${count(hi.points)} code points become ${hi.bytes} bytes. A limit set in bytes is the tightest of the three.`,
+      caption: `UTF-8 uses one to four bytes per code point. The code points here each take three bytes, including every letter in this example. So the first code point, ${hi.parts[0]!.hex}, becomes ${hi.parts[0]!.bytes.map((b) => b.toString(16).toUpperCase()).join(' ')}, and the ${count(hi.points)} code points become ${hi.bytes} bytes. Ten bytes cannot hold this name.`,
     });
     this.state = { ...base(hi), view: 'bytes', shown: shown(hi) };
     const stored = byteBoxes(s.drawing, hi, apartX, -1.95, 'cp', 0);
@@ -156,7 +157,7 @@ export default class StringLength extends Scene {
         id: 'table',
         title: 'Five greetings, three counts each',
         line: 'Only hello has one length.',
-        caption: `The same three counts for five greetings. hello is ${rows[0]!.bytes} by any of them, which is why code that confuses them passes its tests in English. Chinese has no marks, so code points and characters agree, but each character takes three bytes. Hebrew and Arabic carry their marks as extra code points. Hindi fuses letters. The further a script is from one letter, one code point, one byte, the further its counts drift apart.`,
+        caption: `A test with hello can hide a bug. All three measurements give ${rows[0]!.bytes}. The Chinese greeting separates bytes from code points. Hebrew and Arabic vowel marks also separate code points from characters. Choose a test word that can tell the counts apart.`,
         state: { ...base(hi), view: 'whole', table: rows } as LengthState,
         draw: (st: LengthState, s: DrawContext) =>
           new Group(table(s, ['In', 'Word', 'Bytes', 'Code points', 'Characters'],

@@ -24,13 +24,13 @@ npm run rayner -- preview sort --watch
 
 Open the URL printed by `preview`. Where will 10 land when JavaScript sorts `[10, 9, 1]`? Make a prediction, step forward, then change the comparison function. The same numbers come out in a different order.
 
-**State → operation → new state → observable difference.** In [the starter](scenes/tutorial/sort/scene.ts), the model computes `result`. A step gives Rayner the values to show. Each field becomes a labelled row in the picture and its text description.
+**State → operation → new state → observable difference.** In [the starter](scenes/tutorial/sort/scene.ts), the model computes `result`. A step gives Rayner the values to show. Each field becomes a labelled row in the picture and its text description. The input stays in place as the keys and result appear.
 
 ```ts
 state: { Input, Keys, Result: result.join(', ') },
 ```
 
-Stop the preview with Ctrl+C. This command runs the model test, checks the pictures, opens the page at phone and desktop widths in [Chromium](docs/REFERENCE.md#finding-chromium) and saves the exact page it reviewed.
+Try editing the caption in `sort/scene.ts` while looking at the result. Save the file and the preview returns to the same step and comparison. Stop the preview with Ctrl+C. This command runs the model test, checks the pictures, opens the page at phone and desktop widths in [Chromium](docs/REFERENCE.md#finding-chromium) and saves the exact page it reviewed.
 
 ```sh
 npm run rayner -- review sort --out public/sort.html

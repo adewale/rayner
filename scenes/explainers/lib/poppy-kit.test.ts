@@ -2,7 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Scene,VMobject,toSvgString} from '../../../src/index.ts';
 import {drawContext} from '../../../explain/drawing.ts';
-import {key,ticket,PALETTE} from './poppy-kit.ts';
+import {refuse} from '../../../explain/index.ts';
+import {key,ticket,PALETTE,storyStates} from './poppy-kit.ts';
 import type {KeyOptions,TicketOptions} from './poppy-kit.ts';
 
 const drawing=drawContext({palette:PALETTE});
@@ -46,4 +47,13 @@ test('both service-key presentations retain the hole and independently visible b
     cases.push([onPaper,facing,width]);
   }
   assert.equal(cases.length,8);
+});
+
+test('storyStates records only the events supplied, stopping at the first refused operation', () => {
+  const start = { count: 0 };
+  const add = ({ count }: typeof start, event: 'add' | 'stop') =>
+    event === 'add' ? { count: count + 1 } : refuse('closed');
+  assert.deepEqual(storyStates(start, [], add), [start]);
+  assert.deepEqual(storyStates(start, ['add', 'add'], add), [{count: 0}, {count: 1}, {count: 2}]);
+  assert.throws(() => storyStates(start, ['add', 'stop', 'add'], add), /stop is refused: closed/);
 });

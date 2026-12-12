@@ -6,7 +6,7 @@ import {
 import type { Strokes } from './picture.ts';
 import { Scene, Create, FadeOut, LaggedStart, keyed } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
-import { stage, settingsOf, Diagram, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, Diagram, having } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import { code, dimension, callout } from '../../../explain/drawing.ts';
 import {
@@ -83,16 +83,8 @@ export default class PenAndPencil extends Scene {
     ],
   } satisfies ExplainerMeta;
   static settings = [
-    {
-      id: 'hand',
-      label: 'Draw the plate',
-      default: 'second',
-      options: [
-        { value: 'first', label: 'First drawing' },
-        { value: 'second', label: 'Second drawing' },
-      ],
-    },
-  ] as const;
+    setting('hand', 'Draw the plate', [['first', 'First drawing'], ['second', 'Second drawing']], 'second'),
+  ];
   override async construct() {
     const which = settingsOf(this, PenAndPencil).hand,
       seed = SEEDS[which as keyof typeof SEEDS],
@@ -196,8 +188,8 @@ export default class PenAndPencil extends Scene {
 
     // 1. The failure on the real timeline: a hand that places its own strokes pushes words out of their boxes.
     await this.step('text', {
-      title: 'Can a wobbling hand draw this timeline and keep its words in their boxes?',
-      line: 'What must be fixed before any ink?',
+      title: 'Why do the words escape their boxes?',
+      line: 'Watch the last box as small errors add up.',
       caption: `The words stayed where the layout placed them, but ${misses.length} of ${wordCountFree} poke out of their boxes. This simulated hand chained imperfect moves, every line setting off from where the previous one stopped. A displaced endpoint became the next line’s starting point. What must be fixed before the ink begins?`,
     });
     await s.clear();
@@ -241,7 +233,7 @@ export default class PenAndPencil extends Scene {
     await this.step('marks', {
       title: 'The hand is given the layout’s marks and nothing else',
       line: 'Blue pencil: the route the chart’s ink follows.',
-      caption: `Agentic Mermaid lays the real timeline out first, sizing each box from its words’ measured widths. The construction pencil traces those fixed outlines, and the ink then follows them. These marks separate where the chart belongs from how its strokes look; they are the same in both drawings. The ${wordCount} words have places to fit before either drawing begins.`,
+      caption: `Find Midnight’s marker before the ink arrives. The pencil traces the layout’s fixed outlines. Remember that ring and the boxes for the ${wordCount} words. They are the same in both drawings.`,
     });
     await drop(width);
     // The mark goes first, then the diagram fades; hide fades the view that shows it.

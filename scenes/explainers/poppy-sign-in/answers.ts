@@ -1,5 +1,6 @@
 // The answers to the script's reader questions, computed from the model: rayner check holds script.md's to these.
 import { isRefusal } from '../../../explain/index.ts';
+import { storyStates } from '../lib/poppy-kit.ts';
 import { AGENT, THIEF } from '../poppy/model.ts';
 import {
   CARDS, LOOKALIKE, ORGANIZATION, SWAPPED, assertionOf, checkResponse, deviceLink, isRejected, next, refresh, start, whatTheCompanySees,
@@ -7,11 +8,7 @@ import {
 import type { Flow, SignInEvent, World } from './model.ts';
 
 const play = (flow: Flow, events: readonly SignInEvent[]): World =>
-  events.reduce<World>((w, e) => {
-    const after = next(w, e);
-    if (isRefusal(after)) throw new Error(`${e}: ${after.reason}`);
-    return after;
-  }, start(flow));
+  storyStates(start(flow), events, next).at(-1)!;
 const reason = (value: unknown) => {
   if (!isRejected(value)) throw new Error('expected the check to reject');
   return value;

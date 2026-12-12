@@ -44,8 +44,9 @@ export default class Statecharts extends Scene {
   override async construct() {
     const s = stage(this, { style: 'github-light', heading: false });
     const playerChart = player(2),
-      coffeeFlat = flatCounts(flatten(coffee())),
-      coffeePlain = flatten(coffee()).transitions.filter((t) => t.from !== 'off' && t.to !== 'off').length,
+      flatCoffee = flatten(coffee()),
+      coffeeFlat = flatCounts(flatCoffee),
+      coffeePlain = flatCoffee.transitions.filter((t) => t.from !== 'off' && t.to !== 'off').length,
       coffeeChart = chartCounts(coffee()),
       frotherFlat = flatCounts(flatten(coffeeWithFrother())),
       frotherChart = chartCounts(coffeeWithFrother()),
@@ -165,10 +166,10 @@ export default class Statecharts extends Scene {
     // 1. A concrete machine, and the change that will hurt it.
     await this.step('machine', {
       title: 'A coffee machine, one box at a time',
-      line: 'Predict: a power button must switch it off from any state. How many arrows does that add?',
+      line: 'Predict: how many arrows let you turn it off from any state and back on again?',
       // The flat machine's transitions beyond the plain cycle's, from the model.
       predict: { options: ['1', '2', '4', '5'], answer: String(coffeeFlat.transitions - coffeePlain) },
-      caption: `This coffee machine is always in exactly one of four boxes: idle, grinding, brewing or ready. Each event moves it along one of ${coffeePlain} arrows: START, GROUND, BREWED and TAKE. The boxes are called states, the arrows transitions, and the whole drawing a state machine. Now give it a power button: the event POWER_OFF switches it off from whichever state it is in, and POWER_ON switches it back on.`,
+      caption: `The coffee machine is always in exactly one of four boxes. Each box is a state, each arrow a transition. Follow START, GROUND, BREWED and TAKE around the cycle. Imagine adding an off state. From how many places should POWER_OFF reach it? Where should POWER_ON go?`,
     });
     main.rebuild();
     s.keep(main, describe);
@@ -178,7 +179,7 @@ export default class Statecharts extends Scene {
     await this.step('copies', {
       title: 'A POWER_OFF copied onto every state, and one copy missed',
       line: 'Predict: the marked arrows all do the same thing. How could one arrow do the job?',
-      caption: `In this hand-copied machine brewing’s POWER_OFF is missing, so the power button does nothing until the brew finishes. In a plain state machine an arrow leaves one state: idle, grinding, brewing and ready each need their own POWER_OFF and off a POWER_ON, ${coffeeFlat.transitions - coffeePlain} more arrows and ${coffeeFlat.transitions} in all. A state added later would need its own copy. One event leading from several states to the same place is the first of two signs in a flat machine.`,
+      caption: `Try switching off while brewing. That arrow is missing, so the button does nothing. The full design needs four POWER_OFF arrows and one POWER_ON, adding ${coffeeFlat.transitions - coffeePlain} to the original ${coffeePlain}. How would you keep the next state from inheriting the same bug?`,
     });
     await morph('copies');
 
@@ -204,7 +205,7 @@ export default class Statecharts extends Scene {
     // 5. Regions: the grid's own words move into two small machines.
     await this.step('regions', {
       title: 'Split the box on into two small machines, called regions',
-      line: 'Predict: can a statechart do anything a state machine can’t?',
+      line: 'Predict: will the flat player and the chart ever disagree during this run?',
       // No, when the flattened player ends every event of the run in the chart's own configuration, as the next step's rows show.
       predict: {
         options: ['Yes', 'No'],
@@ -224,10 +225,10 @@ export default class Statecharts extends Scene {
 
     // 6. Same behaviour, smaller drawing.
     await this.step('flatten', {
-      title: 'No: flattened, a statechart is an ordinary state machine',
+      title: 'No. Both players reach the same states after each event',
       line: 'Flatten the player and send the same events through both machines.',
       caption:
-        'Each row sends the next event to the statechart and to its flat version, and both end in the same states. At run time the player is still in one combination of playback and volume. Only the drawing changes: the statechart describes each feature separately, while the flat machine repeats it for the combinations. The possible combinations still exist; writing their shared behaviour once is what saves space.',
+        'Read across each row after the same event. Both players agree on playback and volume. Only the drawing changes. The chart saves space by describing each feature once, even though all the combinations remain possible.',
     });
     await fresh('flatten');
     this.state = { current: null } satisfies Model;

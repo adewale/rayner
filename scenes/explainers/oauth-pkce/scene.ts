@@ -1,7 +1,7 @@
 import { Scene, Text, Arrow, Dot, AnimationGroup, Succession, FadeIn } from '../../../src/index.ts';
 import type { Choreography, Transition, Diagram, PictureNote, Stage, View, ExplainerMeta } from '../../../explain/index.ts';
 import type { ScheduledAnimation } from '../../../src/index.ts';
-import { stage, settingsOf, regionBox, Machine, view, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, regionBox, Machine, view, having } from '../../../explain/index.ts';
 import { card } from '../../../explain/drawing.ts';
 import { pkceChallenge, sha256 } from './model.ts';
 import { pkceFlow, theftFlow, lanes, readable, signInStart, signInNext, SIGN_IN_EVENTS, VERIFIER, GUESS, type Message, type SignIn, type SignInEvent } from './model.ts';
@@ -63,7 +63,7 @@ export default class OAuthExplainer extends Scene {
     sources: ['https://www.rfc-editor.org/rfc/rfc7636', 'https://www.rfc-editor.org/rfc/rfc6749'],
     claims: [
       { says: 'which never passes through the redirect', test: 'model.test.ts: the verifier travels only in the client’s token request' },
-      { says: 'gets only the code', test: 'model.test.ts: the verifier travels only in the client’s token request' },
+      { says: 'The verifier stayed with the client', test: 'model.test.ts: the verifier travels only in the client’s token request' },
       { says: 'goes only in the client’s own TLS request', test: 'model.test.ts: the verifier travels only in the client’s token request' },
       {
         says: 'in every order of these messages the malicious app never gets a token',
@@ -71,17 +71,7 @@ export default class OAuthExplainer extends Scene {
       },
     ],
   } satisfies ExplainerMeta;
-  static settings = [
-    {
-      id: 'attacker',
-      label: 'Replay the theft against PKCE',
-      default: 'yes',
-      options: [
-        { value: 'yes', label: 'Yes' },
-        { value: 'no', label: 'No' },
-      ],
-    },
-  ] as const;
+  static settings = [setting('attacker', 'Replay the theft against PKCE', [['yes', 'Yes'], ['no', 'No']])];
   override async construct() {
     const attacker = settingsOf(this, OAuthExplainer).attacker === 'yes';
     const digest = sha256(VERIFIER),
@@ -90,7 +80,7 @@ export default class OAuthExplainer extends Scene {
 
     // 1. The theft, before any fix: the code alone buys a token.
     await this.step('stolen', {
-      title: 'Another app can catch the redirect and redeem its code',
+      title: 'Without PKCE, a stolen code can buy a token',
       line: 'Predict: the thief has the code and public request fields. What could stop it?',
       caption:
         'A mobile or desktop app often gets its authorization code back as a redirect to a custom URI scheme. Another app on the device can register the same scheme, and the operating system may hand it the redirect and its code (RFC 7636 §1). This public client has no client secret. The thief knows the ordinary token-request fields, such as the client ID and redirect URI, so presenting the stolen code gets it an access token in this unprotected exchange.',
@@ -210,13 +200,14 @@ export default class OAuthExplainer extends Scene {
     // Short enough to read whole in one phone close-up.
     await revealMarked([authorize], CHALLENGE, 'carries the challenge', say(authorize, 'challenge + S256; verifier not sent', CHALLENGE));
 
+    const reply = flow.find(m => m.to === 'X' && m.channel === 'tls');
     await this.step('code', {
       title: 'The redirect carries a short-lived code bound to the challenge',
       line: attacker
         ? 'Predict: the malicious app catches this code again. What happens when it redeems it?'
-        : 'An interceptor gets only the code; the verifier is not in it.',
-      caption:
-        'The server stores the challenge with a short-lived code and redirects the browser back to the client. Because the verifier has not travelled, an app that catches this redirect gets the code and nothing else, and the code still has to be exchanged for an access token.',
+        : 'Can you spot the one value missing from the redirect?',
+      ...(reply ? { predict: { options: ['Access token', 'invalid_grant'], answer: reply.text } } : {}),
+      caption: 'The server binds a short-lived code to the challenge. An app reading the redirect can see the code. Even knowing the public challenge leaves it one secret short. The verifier stayed with the client.',
     });
     await revealMarked([redirect], CODE, 'carries the code', say(redirect, 'code bound to the challenge', CODE));
 
@@ -229,7 +220,7 @@ export default class OAuthExplainer extends Scene {
       });
       const bad = pkceChallenge(GUESS);
       this.state.attackerChallenge = bad;
-      this.state.attackerAccepted = flow.find((m) => m.to === 'X' && m.channel === 'tls')!.text === 'Access token';
+      this.state.attackerAccepted = reply!.text === 'Access token';
       const attack = [caught!, guess!, refused!];
       // The server's check, said where it happens: the guess as sent, then the answer.
       await revealMarked(attack, s.look.bad, 'attack', say(refused!, `S256(guess) = ${prefix(bad)} ≠ ${prefix(challenge)}`, s.look.bad));
@@ -256,7 +247,7 @@ export default class OAuthExplainer extends Scene {
     // 7. The same sign-in redrawn by channel instead of by time: one lane another app can read, one it cannot.
     await this.step('channels', {
       title: 'The code crosses the browser; the verifier does not',
-      line: 'Red lane: what another app can read. Green: the client’s own TLS.',
+      line: 'Trace the verifier. Which lane does it use?',
       caption:
         'Drawn by channel, the sign-in uses two routes. The challenge and the code pass through the browser and the system redirect, the red lane, where another app can read them. The verifier goes only in the client’s own TLS request, the green lane, with the code. Reading the challenge does not help a thief: finding a verifier whose S256 equals it is infeasible. The protection lasts while the verifier stays secret: an attacker who reads the app’s memory gets both.',
     });

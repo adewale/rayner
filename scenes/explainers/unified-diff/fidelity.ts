@@ -35,5 +35,9 @@ export function check(trace: Trace, values: Record<string, string>): void {
     assert.equal(meta('result').line, 'git apply: “error: patch failed: app.ini:2”');
     assert.match(String(meta('search').caption), /The frame returns to line 2, the line Git will name/);
   }
-  assert.match(String(meta('wrong').caption), /at line 2 and Git applies it without a word: to \[admin\], though the author changed \[web\]/);
+  assert.match(String(meta('result').predict?.prompt), /The author edited \[web\]/);
+  assert.equal(meta('result').predict?.answer, sectionAt(LOOKALIKE, wrong.placements[0]!.at));
+  assert.match(String(meta('wrong').caption), /\[admin\] already matches at line 2, so Git stops looking\. \[web\] still has two workers/);
+  assert.match(String(meta('wrong').caption), /three lines of context this hunk would include \[web\] itself and Git would refuse it here/);
+  assert.equal(meta('wrong').title, 'A patch can apply cleanly in the wrong place');
 }

@@ -1,10 +1,10 @@
 import type { Evidence, Box } from '../../../src/index.ts';
 import { Scene, FadeIn, FadeOut } from '../../../src/index.ts';
-import { stage, settingsOf, regionBox, answerOf, view, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, regionBox, answerOf, view, having } from '../../../explain/index.ts';
 import type { Diagram, Side, View, ExplainerMeta } from '../../../explain/index.ts';
 import type { CodeBlock } from '../../../explain/drawing.ts';
-import { Repo, AUTHOR, parseTree } from './model.ts';
-import { objectLines, reachable } from './objects.ts';
+import { type Repo, parseTree } from './model.ts';
+import { objectLines, secondCommit } from './objects.ts';
 import { short, blobCells, blobIdRow, rowWords, codePanel, hashArrow, abbrevBrace, commitRows, sharedBlob, idLabel, changedId, pairCounts } from './picture.ts';
 import type { RowState } from './picture.ts';
 
@@ -77,22 +77,11 @@ export default class GitExplainer extends Scene {
       { says: 'Changed bytes change every id above them', test: 'model.test.ts: Git writes only the objects whose bytes are new' },
     ],
   } satisfies ExplainerMeta;
-  static settings = [
-    {
-      id: 'change',
-      label: 'The second commit',
-      default: 'add',
-      options: [
-        { value: 'add', label: 'Add world.txt' },
-        { value: 'edit', label: 'Edit hello.txt' },
-      ],
-    },
-  ] as const;
+  static settings = [setting('change', 'The second commit', [['add', 'Add world.txt'], ['edit', 'Edit hello.txt']])];
   override async construct() {
     const answer = answerOf(this);
     const which = settingsOf(this, GitExplainer).change,
       add = which === 'add',
-      repo = new Repo(),
       s = stage(this, { headingSize: 0.6, style: STYLE }),
       emphasis = s.look.emphasis,
       colours = s.look;
@@ -113,16 +102,17 @@ export default class GitExplainer extends Scene {
     };
 
     // ── blob: the bytes that are hashed ────────────────────────────────
-    const hello = repo.blob('hello\n');
+    const { repo, hello, t1, c1, nextBlob, t2, c2, written: fresh } = secondCommit(which);
+    if (!nextBlob) throw new Error('Both illustrated changes must write a blob');
+    const written = fresh.length;
+    const reused = parseTree(repo.objects[t2]!.bytes).some(([, , id]) => id === hello);
     const object = repo.objects[hello]!,
       header = new TextEncoder().encode(`${object.type} ${object.bytes.length}\0`),
       all = [...header, ...object.bytes];
     await this.step('blob', {
       title: `Git hashes ${all.length} bytes to name this blob`,
-      line: add
-        ? 'Predict: a second commit adds world.txt. Does Git store these bytes again?'
-        : 'Predict: a second commit edits hello.txt to “hello again”. What must Git write?',
-      caption: `A Git commit records a snapshot of the whole project, which sounds as if each commit copies all its files. Look at what Git stores for one file. hello.txt holds hello and a newline; Git puts a header with the type and length in front of those bytes and hashes the lot, and the 40-digit result names a blob. The file’s name is not among the hashed bytes, so any file holding exactly these bytes gets this same id, ${short(hello)}.`,
+      line: 'Does a complete snapshot require another copy of the files?',
+      caption: `Look for “hello.txt” in the bytes Git hashes. You can find hello and a newline, plus a header giving their type and length. Where does Git put the filename? Could another file with these bytes use the same blob, ${short(hello)}?`,
     });
     await s.clear();
     this.state.hello = hello;
@@ -215,7 +205,6 @@ export default class GitExplainer extends Scene {
     });
     // The bytes go; their id is carried into the tree entry that names it, where the tree's bytes take it up.
     await this.play(...[head, body, arrow, how, abbrev].map((m) => new FadeOut(m, { runTime: 0.4 })));
-    const t1 = repo.tree([['100644', 'hello.txt', hello]]);
     this.state.t1 = t1;
     this.state.trees = { [t1]: treeOf(repo, t1) };
     const treeCode = codeView('tree', BOTTOM, (g) => {
@@ -236,9 +225,13 @@ export default class GitExplainer extends Scene {
     await this.step('commit', {
       title: 'A commit names a tree; a branch names a commit',
       line: 'main → commit → tree → blob: each holds the next one’s id.',
+      predict: {
+        prompt: `You ${add ? 'add world.txt' : 'edit hello.txt'}. Will the new tree still name the original hello blob?`,
+        options: ['Yes', 'No'],
+        answer: reused ? 'Yes' : 'No',
+      },
       caption: 'The branch main holds a commit’s id, and that commit names a tree. Following the references reaches the snapshot’s file names and contents. The commit describes the whole snapshot by naming objects that other commits can name too, without holding any file’s bytes itself.',
     });
-    const c1 = repo.commit({ tree: t1, author: AUTHOR, message: 'first\n' });
     repo.refs['refs/heads/main'] = c1;
     const C1 = `C1["commit<br/>${short(c1)}"]`;
     const COMMIT = `graph LR\nMain([main])\n${C1}\n${T1}\n${B1}\nMain --> C1\nC1 --> T1\nT1 --> Hello`;
@@ -259,23 +252,10 @@ export default class GitExplainer extends Scene {
     await focus(commitCode, 'commit', [0, 0]);
 
     // ── change: a second commit writes only what is new ────────────────
-    const nextBlob = repo.blob(add ? 'world\n' : 'hello again\n');
-    const t2 = repo.tree(
-      add
-        ? [
-            ['100644', 'hello.txt', hello],
-            ['100644', 'world.txt', nextBlob],
-          ]
-        : [['100644', 'hello.txt', nextBlob]],
-    );
-    const c2 = repo.commit({ tree: t2, parents: [c1], author: AUTHOR, message: 'second\n' });
-    // Objects commit two reaches that commit one does not: what the second commit wrote.
-    const before = reachable(repo, c1),
-      written = reachable(repo, c2).filter((id) => !before.includes(id)).length;
     await this.step('change', {
       title: add
-        ? `Answer: no. Tree two names blob ${short(hello)} again`
-        : `Answer: ${written} new objects, a blob, a tree and a commit`,
+        ? `Answer: yes. Tree two names blob ${short(hello)} again`
+        : `Answer: no. A new blob, a new tree and a new commit`,
       line: add
         ? `${written} new objects: world’s blob, tree two and commit two.`
         : 'Changed bytes change every id above them.',
@@ -307,7 +287,7 @@ export default class GitExplainer extends Scene {
         entries: parseTree(repo.objects[tree]!.bytes).map(([, file, blob]) => ({ file, blob, text: repo.text(blob) })),
       };
     };
-    const shared = add ? 'hello.txt' : null;
+    const shared = reused ? 'hello.txt' : null;
     // The rows the state records: commit one's alone, then both, with the blob they share outlined in each.
     this.state.rows = { commits: [rowOf('commit one', c1)], shared: null };
     const rows = view(this, (state) => commitRows(having(state, 'rows').rows, colours), { place: false });
@@ -437,6 +417,6 @@ export default class GitExplainer extends Scene {
     await mark(['C2', 'T2', 'C1', 'edge:C2->T2#0', 'edge:C2->C1#0'].map((part) => ({ part, tone: 'emphasis', as: 'marked' })));
     await note('parent', 'edge:C2->C1#0', 'parent', 'below');
     await focus(bodyCode, 'body', [0, 1]);
-    Object.assign(this.state, { shared: add });
+    Object.assign(this.state, { shared: reused });
   }
 }

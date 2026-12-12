@@ -87,6 +87,11 @@ export default class GaltonBoard extends Scene {
     await this.step('pile', {
       title: `The middle bin gets ${m.counts[m.most]} balls, each edge bin ${m.counts[0]}`,
       line: `${answerOf(this)}.`,
+      predict: {
+        prompt: `Swap the first two turns of ${FIRST.join('')}. Where does the ball land?`,
+        options: ['Same bin', 'Different bin'],
+        answer: binOf([FIRST[1]!, FIRST[0]!, ...FIRST.slice(2)]) === binOf(FIRST) ? 'Same bin' : 'Different bin',
+      },
       caption: `No ball was steered. Each of the ${m.total} routes carried one ball, and ${m.counts[m.most]} of those routes end in the middle bin while only ${m.counts[0]} ends in each edge bin. ${answerOf(this)}, and since every route is equally likely, a ball is ${m.counts[m.most]! / m.counts[0]!} times as likely to finish in the middle as at the far left.`,
     });
     this.state = { rows, dropped: m.total, counts: m.counts, routes: [] };
@@ -112,8 +117,8 @@ export default class GaltonBoard extends Scene {
     const edge = all[0]!;
     await this.step('paths', {
       title: `One way to reach the edge, ${m.counts[m.most]} ways to reach the middle`,
-      line: 'A bin is a number of rights; a route is one order for them.',
-      caption: `To reach the left edge a ball must go left at all six pegs: one route. To reach the middle it needs three rights and three lefts, in any order, and there are ${m.counts[m.most]} different orders: rights first, lefts first, or mixed. Drawn over the pegs are the one route down the left side and three of the ${m.counts[m.most]} that end in the middle. The pile is a count of orders.`,
+      line: 'Swapping R and L keeps three rights. Make a fourth route to the middle.',
+      caption: `Try a route missing from the list. Any order of three rights and three lefts ends in the middle, so all ${m.counts[m.most]} such routes feed one bin. Now try to reach the far left a second way. A single right would take you out of that bin.`,
     });
     this.state = { rows, dropped: m.total, counts: m.counts, routes: [edge, ...MIDDLE_ROUTES] };
     await this.play(...fadeOut(count, ...counted, lattice));

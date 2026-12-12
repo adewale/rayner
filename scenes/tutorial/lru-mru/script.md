@@ -11,10 +11,10 @@
 
 1. A full cache misses. Which item does each policy evict?
    LRU evicts the item used longest ago; MRU evicts the item used most recently.
-2. Why does LRU miss every request when a loop is one item larger than the cache?
+2. Why does LRU miss all four requests on the second pass through A B C D?
    Each miss evicts the oldest item, which is exactly the item the loop asks for next.
 3. Which policy should manage a buffer for a file scanned over and over that does not fit in memory?
-   MRU: it keeps most of the loop in the cache, while LRU evicts each item just before it is needed again.
+   MRU keeps some items across passes, while LRU evicts each item before it is needed again. Try this with three slots and four items.
 
 ## Why this explainer
 

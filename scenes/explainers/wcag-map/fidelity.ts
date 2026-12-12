@@ -8,6 +8,7 @@ import type { Level, Version } from './model.ts';
 export function check(trace: Trace, values: Record<string, string>): void {
   const level = values.level as Level,
     open = values.guideline!;
+  assert.equal(trace.steps.find(s => s.step === 'reader-focus')!.meta.predict?.answer, level === 'A' ? 'No' : 'Yes');
   if (!LEVELS.includes(level)) throw new Error(`Unknown level ${level}`);
   // The reading path's version picture: the same level's totals in each version, and what 2.1 and 2.2 changed.
   const versions = trace.steps.find((s) => s.step === 'reader-versions')?.state as

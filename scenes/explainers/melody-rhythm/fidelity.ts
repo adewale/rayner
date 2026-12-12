@@ -14,6 +14,8 @@ export function check(trace:Trace,values:Record<string,string>) {
   // One tempo, 96 BPM: the tempo setting changed no conclusion and is gone.
   assert.equal(values.tempo,undefined);
   const m=musicStory(values.timing as Timing,96);
+  assert.equal(trace.steps.find(s=>s.step==='bar')!.meta.predict?.answer,
+    values.timing==='straight'?'Yes':'No');
   for(const step of trace.steps) {
     const clips=step.step==='rhythm'?m.flat:m.clips;
     assertStepState(trace,step.step,{clips,bpm:m.bpm,beatMs:m.beatMs,timing:m.timing,movedStarts:m.movedStarts,movedDurations:m.movedDurations,

@@ -1,7 +1,7 @@
 import { Scene, VMobject, linear } from '../../../src/index.ts';
 import { depthOrder, seenPictures } from '../../../explain/geo.ts';
 import type { Vec } from '../../../src/index.ts';
-import { settingsOf, stage, answerOf, view, having } from '../../../explain/index.ts';
+import { setting, settingsOf, stage, answerOf, view, having } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import { henge, declination, sunset, clock, dayName, REFRACTION, PLACES, OTHER } from './model.ts';
 import type { Seen } from './model.ts';
@@ -51,9 +51,12 @@ export default class Henge extends Scene {
       { says: 'Every evening of 2026 as a chart', test: 'model.test.ts: Henge half Sun and full Sun on every evening of 2026' },
     ],
   } satisfies ExplainerMeta;
-  static settings = [{ id: 'place', label: 'Place', default: 'manhattan', options: [
-    { value: 'manhattan', label: 'Manhattan: 42nd Street, 29° north of west' }, { value: 'chicago', label: 'Chicago: Randolph Street, due west' },
-  ] }] as const;
+  static settings = [
+    setting('place', 'Place', [
+      ['manhattan', 'Manhattan: 42nd Street, 29° north of west'],
+      ['chicago', 'Chicago: Randolph Street, due west'],
+    ]),
+  ];
   override async construct() {
     const answer = answerOf(this);
     const m = this.year, where = m.where, manhattan = m.place === 'manhattan';
@@ -101,8 +104,8 @@ export default class Henge extends Scene {
         state: { bearing: m.bearing, latitude: m.latitude, city: where.city, days: m.seasons.map(({ latitude, declination, azimuth, hourAngle }) => ({ latitude, declination, hourAngle, azimuth })) }, draw: dome },
     ] as const;
     const crossingsStep = [
-      { id: 'crossings', title: `Across the street in ${month(firstHalf!.date)}, back across it in ${month(secondHalf!.date)}`, line: 'Change the place: the street turns, and the crossings move.',
-        caption: `Every evening of 2026 as a chart: across, January to December; up, how far north along the horizon the half Sun sets, from the ephemeris. The line labelled ${where.street} stays at its bearing. The curve crosses it on ${dayName(firstHalf!.date)} and ${dayName(secondHalf!.date)}. ${manhattan ? 'Chicago’s Randolph Street points due west, so the same curve crosses it in March and September.' : 'Manhattan’s 42nd Street points 29° north of west, so the same curve crosses it in May and July.'} The place changes the direction we wait for, not Earth’s motion.`,
+      { id: 'crossings', title: `Across the street in ${month(firstHalf!.date)}, back across it in ${month(secondHalf!.date)}`, line: 'Try a parallel street nearby. Would the dates move? Now change cities.',
+        caption: `Every evening of 2026 as a chart. The sunset curve crosses ${where.street} on ${dayName(firstHalf!.date)} and ${dayName(secondHalf!.date)}. A parallel street at the same location with the same horizon would give the same dates. ${manhattan ? 'Chicago’s Randolph Street points due west, so the sunset crosses it in March and September.' : 'Manhattan’s 42nd Street points 29° north of west, so the sunset crosses it in May and July.'}`,
         state: { bearing: m.bearing, street: where.street, year: m.year, crossings: [firstHalf!, secondHalf!].map((e) => ({ date: e.date, name: dayName(e.date) })) }, draw: annual },
     ] as const;
     const details = [

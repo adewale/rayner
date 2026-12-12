@@ -115,6 +115,7 @@ async function seasonsArithmetic(
   if (spread) assert.equal(Number(spread[1]).toFixed(1), Math.abs(june - december).toFixed(1), year);
   else assert.ok(/flat at 24 h/.test(year) || june === december, `a year with no gap measured: ${year}`);
   // Where the caption names the shortest and longest days, they are the chart's two solstice values.
+  assert.partialDeepStrictEqual(yearStep.meta.predict, { answer: '12 hours' });
   const caption = String(yearStep.meta.caption);
   const named =
     /from ([\d.]+) h at the December solstice to ([\d.]+) h|shortest day, ([\d.]+) h, .* longest, ([\d.]+) h/.exec(caption);

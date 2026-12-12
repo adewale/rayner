@@ -1,6 +1,6 @@
 import { Scene } from '../../../src/index.ts';
-import { Machine, answerOf, settingsOf, stage, view } from '../../../explain/index.ts';
-import type { ExplainerMeta, Setting } from '../../../explain/index.ts';
+import { Machine, answerOf, setting, settingsOf, stage, view } from '../../../explain/index.ts';
+import type { ExplainerMeta } from '../../../explain/index.ts';
 import { beats, flight } from '../../../explain/drawing.ts';
 import { EVENTS, bound, next, sorted, start, type SortEvent, type State } from './model.ts';
 import { drawSort } from './picture.ts';
@@ -11,22 +11,20 @@ export default class SortAsText extends Scene {
   static meta = {
     sources: ['https://tc39.es/ecma262/2025/#sec-sortcompare'],
   } satisfies ExplainerMeta;
-  static settings = [
-    { id: 'compare', label: 'Compare function', default: 'none', options: [{ value: 'none', label: 'none' }, { value: 'numbers', label: '(a, b) => a - b' }] },
-  ] as const satisfies readonly Setting[];
+  static settings = [setting('compare', 'Compare function', [['none', 'none'], ['numbers', '(a, b) => a - b']])];
 
   override state: State = start(settingsOf(this, SortAsText).compare);
 
   override async construct() {
     const s = stage(this);
-    const compare = settingsOf(this, SortAsText).compare;
+    const { compare, values } = this.state;
     const asText = compare === 'none';
     const picture = view(this, (st, _shown, drawing) => drawSort(drawing, st), { drawing: s.drawing });
     // The reader's buttons: each puts a number on the end of the array. Its sorted box flies down
     // from just under where the number joins the array, along the gap between the rows and down into
     // its place, over no other number, after the boxes it passes have made room.
     const machine = new Machine<State, SortEvent>(this, {
-      start: { ...start(compare), sorted: true },
+      start: { ...this.state, sorted: true },
       events: EVENTS,
       next,
       bound,
@@ -38,13 +36,11 @@ export default class SortAsText extends Scene {
       runTime: 2.2,
     });
 
-    const tenGoes = PLACES[sorted(this.state.values, compare).indexOf(10)]!;
+    const tenGoes = PLACES[sorted(values, compare).indexOf(10)]!;
     await this.step('ask', {
       title: 'Where does 10 go?',
       line: 'Predict, then press Next.',
-      caption: asText
-        ? 'You call sort() on [10, 9, 1] and pass no compare function. Where in the sorted array does 10 end up?'
-        : 'You call sort() on [10, 9, 1] and pass the compare function (a, b) => a - b. Where in the sorted array does 10 end up?',
+      caption: `You call [${values.join(', ')}].sort(${asText ? '' : '(a, b) => a - b'}). Where does 10 land?`,
       predict: { options: PLACES, answer: tenGoes },
     });
     await s.enter(picture);
@@ -62,10 +58,9 @@ export default class SortAsText extends Scene {
     await this.step('add', {
       title: asText ? '100 lands before 9' : '100 lands last',
       line: 'Press add: where will each number land?',
-      caption: asText
-        ? 'Add 100 to the end of the array and sort() puts it after 10 and before 9: as text, "100" begins with "10". Press add 2 or add 25, predict where it lands, then watch.'
-        : 'Add 100 to the end of the array and sort() puts it last, the largest number. Press add 2 or add 25, predict where it lands, then watch.',
+      caption: (asText ? 'As text, "100" begins with "10", so it falls between "10" and "9".' : 'As a number, 100 is the largest value.')
+        + ' Will 25 land before or after 9? Try add 25. Switch the comparison rule, then try the same move. Which digit explains the difference?',
     });
-    await this.play(machine.sendSequence(['add 100']));
+    await machine.send('add 100');
   }
 }

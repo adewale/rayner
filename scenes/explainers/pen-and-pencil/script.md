@@ -11,9 +11,9 @@
 ## Check yourself
 
 1. Give the spring hand of the third step the opening’s route instead: a point that moves corner to corner as the opening’s hand did, each line starting where the last one stopped and up to 2° and 3% off. Would words still poke out of their boxes?
-   Yes. The spring keeps the ink close to whatever route it chases, but that route has wandered just as the opening’s boxes did, so the boxes still end up far from where the layout put them. The opening’s drawing was made exactly this way. What keeps the words inside is a route laid out before any ink; the spring only keeps each stroke near its route.
-2. Lower the spring hand’s damping to a quarter of its value, so the pen overshoots at every corner before settling. Would a second drawing then move any box?
-   No. The ink would stray further from its marks, about 0.02 units instead of 0.005 in this model. But each stroke still starts at rest on its own laid-out mark and chases only that mark, so the overshoot never carries into the next stroke, and every box stays where the layout put it.
+   Yes. The spring keeps the ink close to whatever route it chases, but that route has wandered just as the opening’s boxes did, so the boxes still end up far from where the layout put them. The opening’s drawing was made exactly this way. The layout places the words. The spring keeps the ink near that route, even if the route is wrong.
+2. Lower the spring hand’s damping to a quarter of its value, so the pen can overshoot a corner. Would a second drawing then move any box?
+   No. The ink would stray further from its marks, about 0.02 units instead of 0.005 in this model. Each stroke starts at rest on its own mark, so the next stroke resets the error. The boxes keep their layout positions.
 
 ## Why this explainer
 

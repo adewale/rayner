@@ -196,6 +196,8 @@ test('the machine starter is live at its last step, from a state that refuses op
   assert.deepEqual(live.machine.outcome({ door: 'locked' }, 'open'), { refused: 'the door is locked, so unlock it first' });
   assert.deepEqual(live.machine.outcome({ door: 'locked' }, 'unlock'), { next: { door: 'closed' } });
   assertStepState(scenario!.trace, 'locked', { door: 'locked' });
+  // The answer promised at the opening must agree with the independently checked unlock above.
+  assert.equal(scenario!.trace.steps.find(step => step.step === 'door')!.meta.predict?.answer, 'Leaves the door closed');
 });
 
 const SEQ = { loop: [...'ABCDABCD'], reuse: [...'ABCDCDCD'] };

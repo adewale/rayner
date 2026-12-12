@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile, rm, realpath } from 'node:fs/promises';
 import { realpathSync, existsSync, watch } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { serve } from './lib/explain-serve.ts';
+import { serve, watchedPage } from './lib/explain-serve.ts';
 import { collectProject, defaultScenario, sceneSlug } from './lib/explain-project.ts';
 import { buildExplainer, buildLoader } from './lib/explain-build.ts';
 import { BLANK_FILES, MACHINE_STARTER, MACHINE_STARTER_FILES, STARTER, STARTER_FILES, blankStarter, packageImports } from './lib/explain-init.ts';
@@ -203,15 +203,15 @@ export async function main(args: string[], io: CommandIO): Promise<void> {
     `Built ${out} (${Math.round(Buffer.byteLength(result.html) / 1024)} KiB; ${project.scenarios.length} scenarios)`,
   );
   if (command === 'preview') {
-    // The page is served from disk with its header recipe, so a rebuild shows on reload.
-    const { url } = await serve(dirname(out), Number(flags.port ?? '5174'), basename(out));
-  print(
-      `Preview ${url}/ (Ctrl-C to stop; ${flags.watch ? 'rebuilds on save' : 'rerun after edits, or pass --watch'})`,
+    const watched = flags.watch ? watchedPage(result) : undefined;
+    const { url } = await serve(dirname(out), Number(flags.port ?? '5174'), basename(out), watched);
+    print(
+      `Preview ${url}/ (Ctrl-C to stop; ${watched ? 'reloads on save' : 'rerun after edits, or pass --watch'})`,
     );
-    if (flags.watch)
+    if (watched)
       watchAndRebuild(dirname(project.file), out, async () => {
         const next = await collectProject(input, collection);
-        await buildExplainer(next, out);
+        watched.update(await buildExplainer(next, out));
         return `Rebuilt ${slug}: ${next.scenarios.length} scenarios`;
       }, io);
   }

@@ -7,7 +7,10 @@ import type { FidelityRun } from '../../../test/lib/fidelity.ts';
 
 /** Each authored scenario's steps against the program the explainer explains. */
 export async function check(trace: TraceOf<typeof MermaidExplainer>, values: Record<string, string>, { scenario }: FidelityRun): Promise<void> {
-  const { warnings } = having(trace.steps.find((s) => s.step === 'verify')!.after, 'warnings');
+  const { warnings, report } = having(trace.steps.find((s) => s.step === 'verify')!.after, 'warnings', 'report');
+  assert.partialDeepStrictEqual(trace.steps.find(s => s.step === 'source')!.meta.predict, {
+    answer: !report.ok ? 'Reject' : report.warnings.length ? 'Accept with warnings' : 'Accept',
+  });
   assert.equal(warnings.length, values.edit === 'missing' ? 2 : 0);
   // The swapped labels draw the wrong diagram and the verifier still finds nothing.
   assertStepState(trace, 'meaning', { swappedWarnings: 0 });
@@ -25,6 +28,8 @@ export async function check(trace: TraceOf<typeof MermaidExplainer>, values: Rec
     for (const heading of ['1: yes to Database;', '1: yes to Reply;']) assert.ok(shown.includes(heading), shown);
     const body = '2: ok: true; 3: warnings: 0';
     assert.equal(shown.split(body).length - 1, 2, shown);
+    for (const row of ['Database; ' + body + '; 4: Hit test: fail', 'Reply; ' + body + '; 4: Hit test: pass'])
+      assert.ok(shown.includes(row), shown);
   }
   // The default scenario deletes the swapped labels to show what the verifier does flag.
   if (values.edit === 'swapped') assertStepState(trace, 'flagged', { flaggedWarnings: 2 });

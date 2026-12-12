@@ -2,8 +2,8 @@ import { Scene, Transform, AnimationGroup, Succession, Cross } from '../../../sr
 import { rushInto } from '../../../extras/index.ts';
 import type { Choreography, View, Transition, ExplainerMeta } from '../../../explain/index.ts';
 import type { ScheduledAnimation } from '../../../src/index.ts';
-import { stage, settingsOf, answerOf, Machine, view, having } from '../../../explain/index.ts';
-import { story, raceTimeline, raceTracks, raceWords, tickX, trackY } from './picture.ts';
+import { stage, setting, settingsOf, answerOf, Machine, view, having } from '../../../explain/index.ts';
+import { TYPED, story, raceTimeline, raceTracks, raceWords, tickX, trackY } from './picture.ts';
 import type { RaceStep, LatestSearchState } from './picture.ts';
 import { raceStart, raceNext, raceShowsStale, RACE_EVENTS } from './model.ts';
 import type { RaceState, RaceEvent } from './model.ts';
@@ -30,16 +30,11 @@ export default class LatestSearchExplainer extends Scene {
     ],
   } satisfies ExplainerMeta;
   static settings = [
-    {
-      id: 'order',
-      label: 'Which search answers first',
-      default: 'new-first',
-      options: [
-        { value: 'new-first', label: '“cat” answers first' },
-        { value: 'old-first', label: '“ca” answers first' },
-      ],
-    },
-  ] as const;
+    setting('order', 'Which search answers first', [
+      ['new-first', '“cat” answers first'],
+      ['old-first', '“ca” answers first'],
+    ]),
+  ];
   override async construct() {
     const order = settingsOf(this, LatestSearchExplainer).order;
     const s = stage(this, { style: 'github-dark', headingSize: 0.6 });
@@ -114,14 +109,14 @@ export default class LatestSearchExplainer extends Scene {
         transition: transitionOn(timeline),
         runTime: ({ event }) => (event.startsWith('start') ? 0.8 : 1.86),
       });
-      return { timeline, machine };
+      return { timeline, machine, guarded };
     };
     const off = raceMachine(false), on = raceMachine(true);
     /** A step whose timeline a machine plays: the race starts empty and the scenario's events play through it. */
-    const played = async (words: RaceStep, { timeline, machine }: { timeline: View; machine: Machine<LatestSearchState, RaceEvent> }, guarded: boolean) => {
+    const played = async (words: RaceStep, { timeline, machine, guarded }: ReturnType<typeof raceMachine>) => {
       await this.step(words.id, { title: words.title, line: words.line, caption: words.caption, kind: 'short' });
       await s.clear({ runTime: 0.18 });
-      this.state = { ...raceStart(guarded) };
+      this.state = raceStart(guarded);
       timeline.rebuild();
       s.opening(timeline);
       await s.enter(timeline, { runTime: 0.24, describe: () => raceWords(raceOf(this.state)) });
@@ -129,21 +124,24 @@ export default class LatestSearchExplainer extends Scene {
     };
 
     await s.steps([race], { kind: 'short' });
-    await played(overwrite, off, false);
+    await played(overwrite, off);
     await s.steps(middle, { kind: 'short' });
-    await played(guard, on, true);
+    await played(guard, on);
 
     await this.step('page-only', {
       title: 'A blank page can hide a running search',
-      line: 'This view shows only the published result; the buttons still follow the full model.',
-      caption: 'Start A: the page stays blank, but A can now land. Start B before A lands: the page is still blank, and A’s older response will be ignored. The same page can have different work in flight. The timeline above shows that hidden work; here, use the buttons to see what can happen next.',
+      line: 'This view shows only the published result. Can you make A land without ever showing “ca”?',
+      caption: 'Try both orders. Start A (“ca”), then land A. Undo that landing, start B (“cat”) and land A again. Why does the same action now leave a blank page? Check which tickets were current when A landed.',
       kind: 'detail',
     });
     await s.clear();
     this.state = raceStart(true);
     const drawing = s.drawing;
-    const page = view(this, st => card(drawing, [['Result', raceOf(st).page === null ? 'Nothing published yet' : raceOf(st).page === 'A' ? 'ca' : 'cat']],
-      { title: 'Published page', at: 'full', width: 9, size: 0.65 }), { place: false });
+    const page = view(this, st => {
+      const result = raceOf(st).page;
+      return card(drawing, [['Result', result ? TYPED[result] : 'Nothing published yet']],
+        { title: 'Published page', at: 'full', width: 9, size: 0.65 });
+    }, { place: false });
     const pageMachine = new Machine<LatestSearchState, RaceEvent>(this, {
       start: raceStart(true), events: RACE_EVENTS, next: (st, event) => raceNext(raceOf(st), event),
       observe: st => raceOf(st).page, views: [page], runTime: 0.6,

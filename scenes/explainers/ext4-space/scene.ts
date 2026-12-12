@@ -2,7 +2,7 @@ import { Scene, FadeOut } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
 import { stage, settingsOf, regionBox, mermaid, answerOf, view, having } from '../../../explain/index.ts';
 import { card } from '../../../explain/drawing.ts';
-import type { CardRow, CardOptions, Card } from '../../../explain/drawing.ts';
+import { stateCards } from '../lib/state-cards.ts';
 import type { Diagram, View, Having, ExplainerMeta } from '../../../explain/index.ts';
 import {
   BLOCK,
@@ -111,6 +111,7 @@ export default class Ext4SpaceExplainer extends Scene {
     ],
     // Sentences that reach past what one step draws, and the test that holds each.
     claims: [
+      { says: 'disk grew by only 128 MiB', test: 'model.test.ts: the check answers’ words' },
       { says: 'users can write only', shown: true as const },
       { says: 'two bitmaps in every group', test: 'model.test.ts: the model gives dumpe2fs’s counts for every measured size and reserve' },
       { says: 'Every group has two bitmaps', test: 'model.test.ts: the model gives dumpe2fs’s counts for every measured size and reserve' },
@@ -144,28 +145,7 @@ export default class Ext4SpaceExplainer extends Scene {
       l = sp.layout;
     const of = (n: number) => percent(n, l.blocks);
     const ofMeta = (n: number) => percent(n, l.metadata);
-    /**
-     * A card drawn from the state: a view that builds it from `rows(state)`, so check holds it to the state.
-     * `needs` names the parts of the state it reads, which the steps before it have recorded.
-     */
-    const cardOf = <K extends keyof Ext4State>(
-      needs: readonly [K, ...K[]],
-      rows: (st: Having<Ext4State, K>) => readonly CardRow[],
-      opts: CardOptions | ((st: Having<Ext4State, K>) => CardOptions),
-    ): View<Card> =>
-      view(
-        this,
-        (state, _shown, drawing) => {
-          const st = having(state, ...needs);
-          return card(drawing, rows(st), typeof opts === 'function' ? opts(st) : opts);
-        },
-        { drawing: s.drawing, place: false },
-      );
-    /** Enter a card view as s.card enters a card, described as the card describes itself. */
-    const enterCard = async (card: View<Card>) => {
-      await s.enter(card, { runTime: 0.35, shift: [0, -0.08] });
-      return card.current;
-    };
+    const { cardOf, enterCard } = stateCards(this, s);
     /** The state's parts the steps so far have recorded. */
     const st = <K extends keyof Ext4State>(...needs: [K, ...K[]]) => having(this.state, ...needs);
     /** Diagram `d` shown by a view of `shown[name]`, its marks. */
@@ -223,7 +203,7 @@ export default class Ext4SpaceExplainer extends Scene {
       // The larger share of what users cannot write, from the model's layout: root's reserve or the metadata.
       predict: { options: ['Mostly the root reserve', 'Mostly metadata'], answer: sp.root > l.metadata ? 'Mostly the root reserve' : 'Mostly metadata' },
       // Linux super.c:6807-6831 ext4_statfs; measured with statfs on the mounted filesystem.
-      caption: `We ran mkfs.ext4 1.47.3 with no options on an empty ${name} disk, ${grouped(l.blocks)} blocks of ${BLOCK} bytes, mounted it and asked the kernel’s statfs, which df reads. A user other than root can write ${grouped(sp.users)} blocks, which df shows as Avail: ${of(sp.users)} of the disk. The other ${grouped(gone)} blocks, ${of(gone)}, are unavailable to this writer before any user files are added. Does unavailable mean already occupied?`,
+      caption: `Does unavailable mean occupied? We formatted ${grouped(l.blocks)} blocks of ${BLOCK} bytes with mkfs.ext4 1.47.3, using its defaults. After mounting, df showed ${grouped(sp.users)} blocks available to ordinary users. Of the ${grouped(gone)} missing blocks, are more already in use or still free but reserved?`,
     });
     await s.clear();
     this.state.df = { blocks: l.blocks, users: sp.users, gone, pie: openPie };
@@ -253,7 +233,8 @@ export default class Ext4SpaceExplainer extends Scene {
     const ratio = times(sp.root, l.metadata);
     await this.step('reserve', {
       title: `Answer: 5% is held back for root, ${ratio} all the metadata`,
-      line: `Predict: what fills the ${grouped(l.metadata)} blocks of metadata?`,
+      line: `Which takes more of the ${grouped(l.metadata)} metadata blocks?`,
+      predict: { options: ['Inode tables', 'Journal'], answer: l.inodeTables > l.journal ? 0 : 1, reveal: 'journal' },
       // mke2fs.c:2375-2378, 2832-2833; mke2fs.8.in:637-644; Linux super.c:4255-4283, balloc.c:620-665.
       caption: `${answer}. Without -m, mke2fs reserves 5% of the blocks for root, ${grouped(sp.root)} here, free but kept for privileged use. The metadata is ${grouped(l.metadata)} blocks, ${of(l.metadata)}; once mounted the kernel holds back ${grouped(sp.kernel)} more${
         kernelDrawn ? '' : `, ${of(sp.kernel)}, too thin to draw`

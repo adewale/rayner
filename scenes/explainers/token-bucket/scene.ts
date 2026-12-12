@@ -5,7 +5,8 @@ import type { ScheduledAnimation, VMobject } from '../../../src/index.ts';
 import { stage, settingsOf, Machine, view } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
 import type { CodeBlock } from '../../../explain/drawing.ts';
-import { TokenBucket, bucketStart, bucketRequest } from './model.ts';
+import { RATES, RATE_SETTING, TIMES, runAt } from './example.ts';
+import { CAPACITY, bucketStart, bucketRequest } from './model.ts';
 import type { BucketCall as Call, BucketState } from './model.ts';
 import { counted, listed } from '../lib/format.ts';
 import {
@@ -13,16 +14,11 @@ import {
   drawGauge, drawLevel, drawReadout, drawShell, fmt, levelY, missingRing, name, startOf,
 } from './picture.ts';
 
-// Six at once, three within the next second, then one after a four-second quiet spell:
-// long enough at 2 and 4 tokens a second for min(5, …) to throw refill away, not at 1.
-const TIMES = [0, 0, 0, 0, 0, 0, 0.5, 1, 1, 5];
 const GROUPS = [
   [0, 6],
   [6, 9],
   [9, 10],
 ] as const;
-const RATES = [1, 2, 4];
-const CAPACITY = 5;
 const CODE = [
   'function allow(now) {',
   '  tokens = min(5,',
@@ -41,14 +37,6 @@ const REFILL = [1, 3] as const,
 const seconds = (t: number) => (Number.isInteger(t) ? String(t) : t.toFixed(1));
 const perSecond = (r: number) => `${r} token${r > 1 ? 's' : ''} a second`;
 
-/** The ten requests through the model at one refill rate. */
-function runAt(rate: number): Call[] {
-  const bucket = new TokenBucket(rate, CAPACITY);
-  return TIMES.map((at) => {
-    const ok = bucket.allow(at);
-    return { at, ok, found: bucket.tokens + (ok ? 1 : 0), after: bucket.tokens };
-  });
-}
 const START = startOf(CAPACITY);
 /** How the readout and its description write a value of scene.state. */
 const formatState = (v: unknown) =>
@@ -80,18 +68,7 @@ export default class TokenBucketExplainer extends Scene {
       { says: 'R10 is accepted at every rate', test: 'model.test.ts: R10 is accepted at the three offered rates and refused below a fifth of a token a second' },
     ],
   } satisfies ExplainerMeta;
-  static settings = [
-    {
-      id: 'rate',
-      label: 'Refill per second',
-      default: '2',
-      options: [
-        { value: '1', label: '1 token' },
-        { value: '2', label: '2 tokens' },
-        { value: '4', label: '4 tokens' },
-      ],
-    },
-  ] as const;
+  static settings = [RATE_SETTING];
   /** The state readout: a View of scene.state, checked against the trace at every step. */
   readout: View | null = null;
 
@@ -385,7 +362,7 @@ export default class TokenBucketExplainer extends Scene {
     await this.step('trace', {
       title: 'The same ten requests at 1, 2 and 4 tokens a second',
       line: `429s at 4 / s: ${listed(refusedAt(4))}; at 1 / s: ${listed(refusedAt(1))}.`,
-      caption: `Each row runs the same ten requests at its rate; outlined: this scenario. Circles are 200s, crosses 429s. R6 is refused at every rate, since no time passes inside the burst, and R10 is accepted at every rate: after its ${seconds(wait)}-second wait it finds at least ${formatState(Math.min(...RATES.map((r) => runs.get(r)![9]!.found)))} tokens. Below a fifth of a token a second, R10 too would be refused. The bucket’s capacity sets the burst; its rate sets how soon the client can send again.`,
+      caption: `Read down two columns. Circles mean 200, crosses 429. R6 is refused at every rate because the burst leaves no time to refill. R10 is accepted at every rate shown. After waiting ${seconds(wait)} seconds, it finds at least ${formatState(Math.min(...RATES.map((r) => runs.get(r)![9]!.found)))} tokens. Try to break the pattern. Below a fifth of a token per second even R10 would fail. Capacity sets the burst. Rate determines recovery.`,
     });
     // The curves explain refill in earlier steps. End on a large comparison of
     // their outcomes, so a phone reader sees all three rates together.

@@ -183,8 +183,7 @@ export default class TrafficPolicyExplainer extends Scene {
     const answer = answerOf(this);
     const values = this.settings,
       policy = values.policy,
-      key = values.pods,
-      other: Policy = policy === 'local' ? 'cluster' : 'local';
+      key = values.pods;
     const counts = PLACEMENTS[key],
       pods = podsOf(counts),
       n = pods.length,
@@ -234,10 +233,18 @@ export default class TrafficPolicyExplainer extends Scene {
       below = (id: string, text: string): PictureNote => ({ id, text, side: 'below', size: SIZE });
 
     // ------------------------------------------------------------------ topology
+    const localShare = shares(counts, 'local'), clusterShare = shares(counts, 'cluster');
+    const share = policy === 'local' ? localShare : clusterShare;
+    const ranked = byShare(share), even = ranked.length === 1;
     await this.step('topology', {
+      predict: {
+        options: ['Yes', 'No'],
+        answer: even ? 'Yes' : 'No',
+        reveal: 'shares',
+      },
       title: `${n} pods on three nodes behind one load balancer`,
-      line: `Predict: with externalTrafficPolicy ${POLICY[policy]}, which pod gets the most requests?`,
-      caption: `A Service of type LoadBalancer: a cloud load balancer sends outside requests to the nodes, and rules that kube-proxy writes on each node hand every request to a pod. ${placementWords(counts)}. The Service’s externalTrafficPolicy sets which pods a node may pick: under Cluster, the default, any pod in the cluster; under Local, only the pods on that node. This one is set to ${POLICY[policy]}.`,
+      line: `With externalTrafficPolicy ${POLICY[policy]}, will the pods get equal shares?`,
+      caption: `Imagine balancing requests equally across healthy nodes. Does that also balance the pods? In this model kube-proxy’s rules on each node hand every request to a pod. ${placementWords(counts)}. The Service’s externalTrafficPolicy sets which pods a node may pick: under Cluster, the default, any pod in the cluster; under Local, only the pods on that node. This one is set to ${POLICY[policy]}.`,
     });
     await s.clear();
     let d = await s.show({ source: cluster(counts, policy) }, { box: DIAGRAM });
@@ -310,7 +317,6 @@ export default class TrafficPolicyExplainer extends Scene {
     this.state.chainShares = each.map(frac);
 
     const node = nodeShares(counts, policy);
-    const share = shares(counts, policy);
     if (policy === 'cluster') {
       // ---------------------------------------------------------------- second hop
       const hop = secondHop(counts, policy),
@@ -366,8 +372,6 @@ export default class TrafficPolicyExplainer extends Scene {
     }
 
     // ------------------------------------------------------------------ shares
-    const ranked = byShare(share),
-      even = ranked.length === 1;
     const top = ranked[0]!,
       low = ranked.at(-1)!;
     const ratio = value(top[0]) / value(low[0]);
@@ -408,7 +412,6 @@ export default class TrafficPolicyExplainer extends Scene {
 
     // ------------------------------------------------------------------ flow: both policies as bands
     const localNode = nodeShares(counts, 'local'),
-      localShare = shares(counts, 'local'),
       localRanked = byShare(localShare),
       clusterNode = nodeShares(counts, 'cluster');
     const lUneven = localRanked.length > 1,
@@ -420,7 +423,7 @@ export default class TrafficPolicyExplainer extends Scene {
         ? [`${NODES[j]} gets no band`]
         : c === 1
           ? [`${NODES[j]}’s whole ${frac(localNode[j]!)} goes to pod ${pods.find((p) => p.node === j)!.id}`]
-          : [`${NODES[j]} cuts its ${frac(localNode[j]!)} into ${numberWord(c)} bands of ${frac(shares(counts, 'local')[pods.find((p) => p.node === j)!.id]!)}`],
+          : [`${NODES[j]} cuts its ${frac(localNode[j]!)} into ${numberWord(c)} bands of ${frac(localShare[pods.find((p) => p.node === j)!.id]!)}`],
     );
     const cutWords = listed(localCuts);
     await this.step('flow', {
@@ -507,27 +510,21 @@ export default class TrafficPolicyExplainer extends Scene {
     }
 
     // ------------------------------------------------------------------ compare
-    const theirs = shares(counts, other);
-    const local = policy === 'local' ? share : theirs,
-      cl = policy === 'cluster' ? share : theirs;
-    const uneven = byShare(local).length > 1;
-    const lTop = byShare(local)[0]!,
-      lLow = byShare(local).at(-1)!;
     await this.step('compare', {
-      title: uneven
+      title: lUneven
         ? `With ${counts.join(', ')} pods, Local trades even load for the client’s address`
         : `With ${counts.join(', ')} pods, Local keeps both even load and the client’s address`,
       line: `Cluster sends ${inN(secondHop(counts, 'cluster'))} requests to another node; Local sends none.`,
       caption:
         `Cluster spreads requests evenly over the pods, but ${inN(secondHop(counts, 'cluster'))} cross to another node and every pod sees a node’s address. Local keeps each request on its node with the client’s address. ` +
-        (uneven
-          ? `The load balancer weighs nodes, not pods, so pod ${lTop[1][0]} takes ${value(lTop[0]) / value(lLow[0])} times the load of pod ${lLow[1][0]}.`
+        (lUneven
+          ? `The load balancer weighs nodes, not pods, so pod ${lHigh[1][0]} takes ${value(lHigh[0]) / value(lLowest[0])} times the load of pod ${lLowest[1][0]}.`
           : `Here each node with pods runs the same number, so splitting by node splits evenly by pod.`),
     });
     await nextSlate();
     this.state.compare = {
-      cluster: Object.fromEntries(ids.map((id) => [id, frac(cl[id]!)])),
-      local: Object.fromEntries(ids.map((id) => [id, frac(local[id]!)])),
+      cluster: Object.fromEntries(ids.map((id) => [id, frac(clusterShare[id]!)])),
+      local: Object.fromEntries(ids.map((id) => [id, frac(localShare[id]!)])),
     };
     this.state.hops = { cluster: frac(secondHop(counts, 'cluster')), local: frac(secondHop(counts, 'local')) };
     // Each policy's card is a view of its recorded shares and second hop.

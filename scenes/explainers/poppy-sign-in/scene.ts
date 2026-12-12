@@ -1,8 +1,8 @@
 import { AnimationGroup, Scene, Succession, Text, linear } from '../../../src/index.ts';
 import type { Animation, Mobject } from '../../../src/index.ts';
-import { answerOf, isRefusal, settingsOf, stage, Machine, view } from '../../../explain/index.ts';
-import type { Choreography, ExplainerMeta, Setting, Transition } from '../../../explain/index.ts';
-import { MARGIN, beats, flight, pass, route } from '../lib/poppy-kit.ts';
+import { answerOf, setting, settingsOf, stage, Machine, view } from '../../../explain/index.ts';
+import type { Choreography, ExplainerMeta, Transition } from '../../../explain/index.ts';
+import { MARGIN, beats, flight, pass, route, storyStates } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
 import { CARDS, SIGN_IN_EVENTS, STORY, next, start } from './model.ts';
 import type { SignInEvent, World } from './model.ts';
@@ -47,28 +47,14 @@ export default class SignIn extends Scene {
       { says: 'can sign only as itself', test: 'model.test.ts: 4.4: a copied refresh token is useless without the agent’s client assertion' },
     ],
   } satisfies ExplainerMeta;
-  static settings = [
-    {
-      id: 'flow',
-      label: 'Sign in with',
-      default: 'direct',
-      options: [
-        { value: 'direct', label: 'Direct Sign-In' },
-        { value: 'device', label: 'Device Sign-In' },
-      ],
-    },
-  ] as const satisfies readonly Setting[];
+  static settings = [setting('flow', 'Sign in with', [['direct', 'Direct Sign-In'], ['device', 'Device Sign-In']])];
   override state: World = start(settingsOf(this, SignIn).flow);
   override shown: Shown = { password: true };
 
   override async construct() {
     const flow = settingsOf(this, SignIn).flow, device = flow === 'device', story = STORY[flow];
     // The world after each event of the story, from the model, so the words say what it computed.
-    const after = story.reduce<World[]>((worlds, event) => {
-      const world = next(worlds.at(-1)!, event);
-      if (isRefusal(world)) throw new Error(`the story's ${event} is refused: ${world.reason}`);
-      return [...worlds, world];
-    }, [start(flow)]);
+    const after = storyStates(this.state, story, next);
     const at = (i: number) => after[i + 1]!.last!;
     const trick = at(story.indexOf('trick')), thief = at(story.indexOf('thief'));
     if (trick.kind !== 'trick' || thief.kind !== 'thief') throw new Error('the story expected a trick and a thief');
@@ -373,16 +359,17 @@ export default class SignIn extends Scene {
     const again = story.lastIndexOf('ask');
     await this.step('reask', {
       title: 'To do more, ask for everything again',
-      line: 'Both scopes asked again; the old tag still works.',
+      line: 'You tick both boxes. Which tag works before the new tokens arrive?',
+      predict: { options: ['Old tag', 'New tag'], answer: after[again + 2]!.holds!.card === 0 ? 'Old tag' : 'New tag' },
       caption:
-        'The response said orders:read, so the exchange is out of reach. The agent asks you again, and asks for orders:read and orders:write, everything it still needs, not just the missing scope. This time you approve both. Until the new sign-in finishes, the agent keeps the key and tag it has: a sign-in that is pending, or fails, changes nothing it holds.',
+        'Permission to read cannot cover an exchange. This time the agent asks for both permissions together, and you approve both. Pause here and compare the ticked boxes with the key the agent holds.',
     });
     await this.play(replay(again, again + 2));
 
     await this.step('replace', {
       title: 'The new tag replaces the old',
       line: `${CARDS[1]} replaces ${CARDS[0]}, which is not sign-out.`,
-      caption: `The new key has two teeth, one for each scope you approved, and it comes with a new refresh token, ${CARDS[1]}. The new tag replaces the old one, which the agent revokes. Revoking a replaced token does not sign you out: the account stays signed in through the new one.`,
+      caption: `The old tag worked until this response arrived. Now the key has two teeth and the agent holds a new refresh token, ${CARDS[1]}. Revoking the replaced tag leaves the account signed in through the new one.`,
     });
     await this.play(replay(again + 2, again + 3));
 

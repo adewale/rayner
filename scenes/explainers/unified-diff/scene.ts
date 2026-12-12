@@ -1,7 +1,7 @@
 import { Scene, Group, Line, Brace, Create, FadeIn, FadeOut, Succession, SurroundingRectangle, Text, Transform, TransformDiff, parseUnifiedDiff, keyed } from '../../../src/index.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
-import { stage, settingsOf, answerOf, having } from '../../../explain/index.ts';
-import type { DrawContext, ExplainerMeta, Setting } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, answerOf, having } from '../../../explain/index.ts';
+import type { DrawContext, ExplainerMeta } from '../../../explain/index.ts';
 import { emphasised } from '../../../explain/drawing.ts';
 import { AFTER, BEFORE, COPIES, LOOKALIKE, NAME, PATCH, apply, header, newSide, oldSide, placed, report, sectionAt } from './model.ts';
 import type { Hunk, PatchState } from './model.ts';
@@ -37,8 +37,11 @@ export default class UnifiedDiff extends Scene {
     ],
   } satisfies ExplainerMeta;
   static settings = [
-    { id: 'copy', label: 'Since the patch was made, your copy', default: 'moved', options: [{ value: 'moved', label: 'gained two lines at the top' }, { value: 'edited', label: 'had its port changed' }] },
-  ] as const satisfies readonly Setting[];
+    setting('copy', 'Since the patch was made, your copy', [
+      ['moved', 'gained two lines at the top'],
+      ['edited', 'had its port changed'],
+    ]),
+  ];
 
   override async construct() {
     const s = stage(this, { style: 'github-light', headingSize: 0.6 });
@@ -53,7 +56,7 @@ export default class UnifiedDiff extends Scene {
     await this.step('patch', {
       title: 'A patch names lines to remove, lines to add, and lines to find',
       line: 'Minus: remove. Plus: add. No mark: context, left alone.',
-      caption: `This patch changes one setting in ${NAME} and adds another. Lines marked with a minus are removed and lines marked with a plus are added. The two unmarked lines are context: they are not changed, they are there so the change can be found. A block like this, context and all, is a hunk, and the line that starts @@ is its header.`,
+      caption: `You want four workers in [web]. Find the closest clue to that section name in the patch to ${NAME}. The minus and plus lines describe edits. The two unmarked lines help locate them. Together they form a hunk with a header starting @@. Does it say [web] anywhere?`,
     });
     const patch = keyed(codeAt(s.drawing, PATCH.trimEnd().split('\n'), PATCH_AT), 'patch');
     const file = fileAt(s.drawing, BEFORE, FILE_AT, 'file');
@@ -139,7 +142,16 @@ export default class UnifiedDiff extends Scene {
 
     // 6. What Git does and says.
     const said = yours.ok ? report(yours, NAME) : report(yours, NAME, old).slice(-2);
+    const wrong = apply(LOOKALIKE, [hunk]);
+    if (!wrong.ok) throw new Error('the hunk fits the lookalike file');
+    const landed = wrong.placements[0]!;
+    const section = sectionAt(LOOKALIKE, landed.at), target = sectionAt(BEFORE, hunk.oldStart);
     await this.step('result', {
+      predict: {
+        prompt: 'Now both sections match. [admin] starts the match at line 2, [web] at line 6. The author edited [web]. Which section will Git change?',
+        options: ['[web]', '[admin]', 'Neither'],
+        answer: section,
+      },
       title: yours.ok ? `Applied at line ${yours.placements[0]!.at}, and Git says so only if asked` : 'Refused, and the file is left untouched',
       line: yours.ok ? `git apply -v: “${said[0]}”` : `git apply: “${said[0]}”`,
       caption: yours.ok
@@ -167,16 +179,13 @@ export default class UnifiedDiff extends Scene {
     }
 
     // 7. The practical boundary: a copy where the hunk's lines occur in another section, nearer its line.
-    const wrong = apply(LOOKALIKE, [hunk]);
-    if (!wrong.ok) throw new Error('the hunk fits the lookalike file');
-    const landed = wrong.placements[0]!;
     await s.steps([
       {
         id: 'wrong',
         title: 'A patch can apply cleanly in the wrong place',
         line: 'Git matched the lines. It cannot know which section was meant.',
-        caption: `In this copy the ${sectionAt(LOOKALIKE, landed.at)} section comes first and holds the same three lines. The hunk finds its old side at line ${landed.at} and Git applies it without a word: to ${sectionAt(LOOKALIKE, landed.at)}, though the author changed ${sectionAt(BEFORE, hunk.oldStart)}. One line of context was too little to tell the sections apart. With the usual three, the hunk would have carried the ${sectionAt(BEFORE, hunk.oldStart)} line itself and been refused. After applying a patch to a file that has changed, read the result.`,
-        state: { file: [...LOOKALIKE], header: head, tried: landed.tried, at: landed.at, offset: landed.offset, applied: true, report: report(wrong, NAME), result: wrong.file, landed: sectionAt(LOOKALIKE, landed.at), meant: sectionAt(BEFORE, hunk.oldStart) } as PatchState,
+        caption: `Read the section above the outline. ${section} already matches at line ${landed.at}, so Git stops looking. ${target} still has two workers. With three lines of context this hunk would include ${target} itself and Git would refuse it here. Check where an edit landed even when Git reports success.`,
+        state: { file: [...LOOKALIKE], header: head, tried: landed.tried, at: landed.at, offset: landed.offset, applied: true, report: report(wrong, NAME), result: wrong.file, landed: section, meant: target } as PatchState,
         draw: (state: PatchState, s: DrawContext) => {
           const st = having(state, 'result', 'landed', 'meant'), at = st.at ?? 1;
           const shown = fileAt(s, st.result, COPY_AT, 'copy');

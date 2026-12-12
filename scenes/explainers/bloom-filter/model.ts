@@ -126,7 +126,11 @@ export function check(row: Row, word: string): Row {
 export function rowNext(row: Row, event: RowEvent): Row | Refusal {
   const [verb, word] = event.split(' ') as ['take' | 'check' | 'clear', string];
   if (verb === 'check') return check(row, word);
-  if (verb === 'take')
-    return row.taken.includes(word) ? refuse(`${word} is taken already, and its bits ${listed(locations(word, row.size))} are set`) : take(row, word);
+  if (verb === 'take') {
+    if (!row.taken.includes(word)) return take(row, word);
+    return refuse(membership(row.bits, word)
+      ? `${word} is taken already, and its bits ${listed(locations(word, row.size))} are set`
+      : `${word} is taken, but clearing dog’s bits erased part of its record`);
+  }
   return row.taken.includes(word) ? clearBits(row, word) : refuse(`${word}’s bits are cleared already: ${word} has left`);
 }

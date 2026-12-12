@@ -122,13 +122,22 @@ test('5.4: sign-in changes what the agent holds and nothing about the Session; t
 
 test('4.7: the token carries exactly the scopes approved, so read-only approval reads the order and cannot exchange it', () => {
   assert.deepEqual(tokenOf(start(RO)).scopes, RO);
-  assert.deepEqual(answer(agentRequest(play(RO, ['sign-in']), 'order')), { status: 200 });
+  const signedIn = play(RO, ['sign-in']);
+  const read = agentRequest(signedIn, 'order'), write = agentRequest(signedIn, 'exchange');
+  assert.deepEqual(read.token, write.token);
+  assert.notEqual(read.session!.htm, write.session!.htm);
+  assert.notEqual(read.session!.htu, write.session!.htu);
+  assert.deepEqual(answer(read), { status: 200 });
   assert.deepEqual(lastAnswer(play(RO, ['sign-in', 'exchange'])), { status: 403, error: 'insufficient_scope', needs: 'orders:write' });
   assert.deepEqual(lastAnswer(play(RW, ['sign-in', 'exchange'])), { status: 200 });
 });
 
 test('5.5: sign-out ends account access and leaves the Session, its cart and the User ID as they were', () => {
   const w = play(RW, [...STORY]);
+  for (const approval of [RO, RW]) {
+    const final = play(approval, [...STORY]);
+    assert.deepEqual(answer(agentRequest(final, 'exchange')), { status: 401, needs: 'orders:write' });
+  }
   assert.deepEqual(w, { approves: RW, found: true, started: true, cart: true, grant: false, linked: 'signed out', last: { kind: 'revoke' } });
   assert.deepEqual(answer(agentRequest(w, 'order')), { status: 401, needs: 'orders:read' });
   assert.equal(agentRequest(w, 'order').session!.sub, 'usr_Q7c1vK');

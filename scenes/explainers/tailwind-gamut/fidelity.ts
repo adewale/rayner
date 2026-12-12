@@ -15,6 +15,7 @@ export function check(trace: Trace, values: Record<string, string>): void {
     sum = summarize(shade);
 
   assertStepState(trace, 'srgb-edge', { palette: all.map((r) => [r.family, r.L, r.C, r.h]), srgbEdge: all.map((r) => r.srgb) });
+  assert.equal(trace.steps.find(s => s.step === 'palette')!.meta.predict?.answer, shade === '300' ? 'Yes' : 'No');
   assertStepState(trace, 'palette', { outsideSrgb: sum.outsideSrgb, furthest: sum.furthest });
   assertStepState(trace, 'share', { ofSrgb: all.map((r) => r.ofSrgb) });
   assertStepState(trace, 'p3-edge', { outsideP3: [], nearestP3: sum.nearestP3, p3OfSrgb: all.map((r) => r.p3OfSrgb) });

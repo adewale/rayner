@@ -170,3 +170,13 @@ test('the page’s words taken apart: each code point’s bytes and kind, and th
   assert.deepEqual(FIT, { limit: 10, fit: 2, used: 6, read: ['न', 'म'], next: 'स्ते', nextPoints: 4, nextBytes: 12 });
   assert.deepEqual(HELLO, { bytes: 5, points: 5, characters: 5 });
 });
+
+test('hello hides a length bug that both spellings of café expose', () => {
+  for (const [text, bytes, points] of [['hello', 5, 5], ['café', 5, 4], ['cafe\u0301', 6, 5]] as const) {
+    const actual = ask(text);
+    assert.deepEqual(lengths(text), { bytes, points, characters: actual.clusters.length });
+    assert.equal(actual.bytes.length, bytes);
+    assert.equal(actual.points.length, points);
+    assert.equal(actual.clusters.length, text === 'hello' ? 5 : 4);
+  }
+});

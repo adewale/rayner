@@ -11,6 +11,15 @@ export interface Setting {
   default: string;
   options: readonly { value: string; label: string }[];
 }
+/** Ordered link values and reader labels. The first choice is the default unless another is named. */
+export function setting<const Id extends string, const Value extends string>(
+  id: Id, label: string,
+  choices: readonly [readonly [Value, string], ...(readonly [Value, string])[]],
+  initial: NoInfer<Value> = choices[0][0],
+) {
+  return { id, label, default: initial, options: choices.map(([value, label]) => ({ value, label })) };
+}
+
 /** Resolved string values, with literal IDs and options when the declarations are known. */
 export type Settings<Declarations extends readonly Setting[] = readonly Setting[]> = {
   readonly [S in Declarations[number] as S['id']]: S['options'][number]['value'];

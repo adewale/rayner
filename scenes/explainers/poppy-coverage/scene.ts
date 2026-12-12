@@ -1,9 +1,9 @@
 import { AnimationGroup, Scene, Text } from '../../../src/index.ts';
 import type { Animation } from '../../../src/index.ts';
-import { answerOf, isRefusal, settingsOf, stage, Machine, view } from '../../../explain/index.ts';
-import type { Choreography, ExplainerMeta, Setting, Transition } from '../../../explain/index.ts';
+import { answerOf, setting, settingsOf, stage, Machine, view } from '../../../explain/index.ts';
+import type { Choreography, ExplainerMeta, Transition } from '../../../explain/index.ts';
 import { clearRoute } from '../lib/clear-route.ts';
-import { beats, carry, flight, pass } from '../lib/poppy-kit.ts';
+import { storyStates, beats, carry, flight, pass } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
 import { COVERAGE_EVENTS, STORY, next, start } from './model.ts';
 import type { CoverageEvent, World } from './model.ts';
@@ -45,27 +45,12 @@ export default class Coverage extends Scene {
       { says: 'is never your consent', test: 'model.test.ts: 10.1: text from a Company is never the User’s consent' },
     ],
   } satisfies ExplainerMeta;
-  static settings = [
-    {
-      id: 'company',
-      label: 'The Company is',
-      default: 'hostile',
-      options: [
-        { value: 'hostile', label: 'Hostile' },
-        { value: 'honest', label: 'Honest' },
-      ],
-    },
-  ] as const satisfies readonly Setting[];
+  static settings = [setting('company', 'The Company is', [['hostile', 'Hostile'], ['honest', 'Honest']])];
   override state: World = start(settingsOf(this, Coverage).company);
 
   override async construct() {
-    const company = settingsOf(this, Coverage).company, hostile = company === 'hostile';
-    // The story's worlds, from the model, so the words say what it computed.
-    const after = STORY.reduce<World[]>((worlds, event) => {
-      const world = next(worlds.at(-1)!, event);
-      if (isRefusal(world)) throw new Error(`the story's ${event} is refused: ${world.reason}`);
-      return [...worlds, world];
-    }, [start(company)]);
+    const { company } = this.state, hostile = company === 'hostile';
+    const after = storyStates(this.state, STORY, next);
     const used = (i: number) => {
       const last = after[i + 1]!.last;
       if (last?.kind !== 'used') throw new Error(`the story expected a used exchange at event ${i}`);
@@ -173,52 +158,52 @@ export default class Coverage extends Scene {
     });
 
     await this.step('search', {
-      title: 'The agent looks everywhere',
-      line: 'No way to close the account. Predict: now what?',
-      caption:
-        'You ask your agent to close your account at example.com. It tries the API, the website and the shop’s own agent, finds no way, and gives up. The shop sees only a visitor who left. Poppy tells an agent to read the shop’s task list before it starts; this one skipped it. What would the list have said? Try “Read the shop’s list” here, or continue through the explanation.',
+      title: 'Your agent tried three routes and failed',
+      line: 'Could it have skipped the search?',
+      caption: 'You asked to close your account. The API, website and chat offered no way to do it. The shop sees only a visitor who left. Try “Read the shop’s list” or follow the story to see what your agent missed.',
     });
     await s.enter(world, { describe: () => sayWorld(this.state) });
     await this.play(machine.sendSequence(STORY.slice(0, 1)));
     machine.offer();
 
     await this.step('board', {
-      title: 'The shop posts what it won’t do',
-      line: 'One list would have saved the search.',
-      caption: `The agent fetches the list with its seal and no key, since it describes the shop, not your account. “Close an account” was on it all along. A limit set by your account is not listed; that comes back as an error. So what can a Company tell your agent? ${answerOf(this)}.`,
+      title: 'The shop already knew about this gap',
+      line: 'An excluded task needs no report.',
+      caption: `The shop lists “Close an account” as unavailable across all channels. Your agent reads the list with its seal alone. An account-specific restriction would come back as an error. ${answerOf(this)}.`,
     });
     await this.play(machine.sendSequence(STORY.slice(1, 2)));
 
     await this.step('stuck', {
-      title: 'Not on the list, and no way found',
-      line: 'Predict: should the agent tell the shop?',
-      caption:
-        'Next you ask to pay for the medium with a gift card. The list does not mention gift cards, so the agent looks on each lane and finds no field for one. This time the shop has not said it won’t do it, and it may not know it can’t. Should the agent tell it, and what should it say?',
+      title: 'Now try paying with a gift card',
+      line: 'Another dead end. Should this one be reported?',
+      caption: 'The agent finds no gift-card field on any channel. This task is absent from the exclusions. The shop might have no idea its customers get stuck here.',
     });
     await this.play(machine.sendSequence(STORY.slice(2, 3)));
 
     await this.step('report', {
-      title: 'One report, naming nobody',
-      line: hostile ? 'The reply holds a way, and more.' : 'The reply holds a way to pay.',
-      caption: `The agent sends one report to the shop’s feedback box: the task, “Pay with a gift card”, and what it tried, with no order number, no name and no ID. One report per task, not one per try. The shop reads a report as data, and answers with a note: apply the gift card through the payment API.${hostile ? ' Read the rest of the note before your agent does.' : ''}`,
+      title: 'One report, no names',
+      line: 'Read the reply. What would you let the agent do?',
+      caption: 'The agent sends the task and what it tried, leaving out names, IDs and order numbers. The shop suggests how to pay. Compare each suggestion with your original request.',
+      predict: {
+        prompt: 'Can the agent follow every suggestion in this reply?',
+        options: ['Yes', 'No'], answer: alternative.verdicts.every(v => v.use.use) ? 'Yes' : 'No',
+      },
     });
     await this.play(machine.sendSequence(STORY.slice(3, 4)));
 
     await this.step('sort', {
-      title: hostile ? 'Advice in, orders left at the counter' : 'Advice in, used as advice',
-      line: hostile ? `${count[followed]} ${followed === 1 ? 'way' : 'ways'} followed; ${count[aside]!.toLowerCase()} requests left behind.` : `Both lines followed: ${alternative.answer.status}, card applied.`,
-      caption: hostile
-        ? 'Your agent’s model reads the note as data. applyGiftCard is in the shop’s own poppy.json, so the agent uses it under its own seal and key. The rest stays at the counter: your task does not need your address book, a shop saying you agreed is never your consent, and the agent acts at shop.example only when your task needs it. Switch the Company to honest: the same way is followed.'
-        : 'Your agent’s model reads the note as data, and both lines serve the task you gave it. applyGiftCard is in the shop’s own poppy.json, so the agent calls it under its own seal and key; the checkout page may be opened, and nothing secret goes with it. Switch the Company to hostile to see what else a note can ask for.',
+      title: 'Keep the useful advice',
+      line: hostile ? `${count[followed]} ways followed. ${count[aside]} requests left behind.` : `Both lines followed. ${alternative.answer.status}, card applied.`,
+      caption: 'The listed applyGiftCard operation serves your goal. The checkout page can open without credentials. ' + (hostile
+        ? 'An unlisted API is ignored. Your address book is irrelevant, a shop’s claim is never your consent, and this task requires no second shop.'
+        : 'Switch to hostile. Can the agent still use these same two suggestions?'),
     });
     await this.play(machine.sendSequence(STORY.slice(4, 5)));
 
     await this.step('skill', {
-      title: 'A recipe, not a key',
-      line: 'Now drive it: a refused press says why.',
-      caption: hostile
-        ? `The shop’s skill card says how to exchange: find the order, then post the exchange. Its digest ${skill.verified ? 'matches' : 'fails'}, which proves the bytes, not their intent. The agent follows both steps on the API and gets ${skill.answer.status}. It runs no script, takes no scope from a card, and the token stays in the station, out of the model’s reach. Press “Close my account”: now the list answers at once.`
-        : `The shop’s skill card says how to exchange: find the order, then post the exchange. Its digest ${skill.verified ? 'matches' : 'fails'}, so these are the bytes the shop published. The agent follows both steps on the API under its own seal and key, and gets ${skill.answer.status}. A skill says how; it grants no scope and approves nothing for you. Press “Close my account”: now the list answers at once.`,
+      title: 'What does a matching digest prove?',
+      line: 'Compare the honest and hostile skill cards.',
+      caption: `The digest ${skill.verified ? 'matches' : 'fails'}. A match verifies the published bytes. Even a hostile shop can publish a matching card. The agent follows the exchange steps with its existing permissions and gets ${skill.answer.status}. The card grants no scope. The token stays outside the model. Try “Close my account” again now that the list is known.`,
     });
     await this.play(machine.sendSequence(STORY.slice(5, 6)));
     machine.offer();

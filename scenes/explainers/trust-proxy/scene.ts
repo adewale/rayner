@@ -274,8 +274,8 @@ export default class TrustProxyExplainer extends Scene {
       title: trustKey === 'list' ? 'With trust proxy set to an address list, what is req.ip?' : `With trust proxy ${trustKey}, what is req.ip?`,
       line: `Predict: ${ASKED[reqKey]}. Whose address does Express report?`,
       // Whose address req.ip names, from the model Express 5.3.0 is held to; the read step says it.
-      predict: { options: [`The ${req.sender.name}’s real address`, 'A proxy’s address', 'An address written in the header'], answer: (['sender', 'proxy', 'forged'] as Outcome[]).indexOf(mine.outcome), reveal: 'read' },
-      caption: `Requests should reach Express through a CDN, then a load balancer, so every connection Express sees comes from the load balancer, ${ADDR.balancer}. req.ip should still name the sender. ${meaning} But the load balancer also takes internet connections, so an attacker can skip the CDN. Here ${ASKED[reqKey]}: will req.ip be the ${req.sender.name}’s real address, ${req.sender.addr}?`,
+      predict: { options: [`The ${req.sender.name}’s real address`, 'A proxy’s address', 'An address the sender invented'], answer: (['sender', 'proxy', 'forged'] as Outcome[]).indexOf(mine.outcome), reveal: 'read' },
+      caption: `Here every connection Express sees comes from the load balancer, ${ADDR.balancer}. Some requests arrive there through the CDN. Others take a shortcut. ${meaning} For this request the ${req.sender.name}’s real address is ${req.sender.addr}. Will req.ip agree?`,
     });
     await s.clear();
     const d = await s.show({ source: NETWORK }, { box: DIAGRAM });
@@ -477,7 +477,7 @@ export default class TrustProxyExplainer extends Scene {
             ? 'Position 1 is the load balancer on both routes; what comes next differs'
             : 'Position 2 is the CDN edge on one route and the attacker on the other',
       line: `Left: trust proxy ${counted} ${counted === 'true' ? 'trusts every position' : 'counts positions from Express'}. Right: the address list checks each address.`,
-      caption: `The same attacker sends X-Forwarded-For: ${ADDR.forged} through the CDN and straight to the load balancer. Each column lists one route’s addresses, nearest first, numbered from Express. ${countSays} ${listSays}`,
+      caption: `Hold the sender and header (${ADDR.forged}) fixed. Remove one hop, the CDN. Count from Express in each column and see who now occupies the same position. ${countSays} ${listSays}`,
     });
     await s.clearOverlays();
     /** The colours the routes panels and the table are drawn in. */

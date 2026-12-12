@@ -1,8 +1,8 @@
 import { Scene, Group, Brace, MathTex, Create, FadeIn, MoveAlongPath, Transform, keyed } from '../../../src/index.ts';
 import { ArcBetweenPoints } from '../../../extras/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import { stage, settingsOf, answerOf, having } from '../../../explain/index.ts';
-import type { DrawContext, ExplainerMeta, Setting } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, answerOf, having } from '../../../explain/index.ts';
+import type { DrawContext, ExplainerMeta } from '../../../explain/index.ts';
 import { table } from '../../../explain/drawing.ts';
 import { SUMS, others, sumStory } from './model.ts';
 import type { SumState } from './model.ts';
@@ -28,15 +28,13 @@ export default class FloatSum extends Scene {
       'https://docs.oracle.com/cd/E19957-01/806-3568/ncg_goldberg.html',
     ],
     claims: [
-      { says: 'every language that uses the processor’s own floating-point numbers', test: 'model.test.ts: the exact sum of two doubles, rounded to the nearest with ties to even, is what CPython’s float addition gives' },
+      { says: 'binary64 addition', test: 'model.test.ts: the exact sum of two doubles, rounded to the nearest with ties to even, is what CPython’s float addition gives' },
       { says: 'A tie always goes to the tick whose last binary digit is 0', test: 'model.test.ts: exactly halfway between two doubles, the one whose last bit is 0 is chosen' },
       { says: 'only 0.5 + 0.25 is exact', test: 'model.test.ts: the last step’s sums' },
       { says: 'Printing does not show every digit a double holds', test: 'model.test.ts: a typed decimal is stored as the double JavaScript reads it as, and prints back as the shortest decimal that names it' },
     ],
   } satisfies ExplainerMeta;
-  static settings = [
-    { id: 'sum', label: 'Sum', default: 'two-tenths', options: [{ value: 'two-tenths', label: '0.1 + 0.2' }, { value: 'three-tenths', label: '0.1 + 0.3' }] },
-  ] as const satisfies readonly Setting[];
+  static settings = [setting('sum', 'Sum', [['two-tenths', '0.1 + 0.2'], ['three-tenths', '0.1 + 0.3']])];
 
   override async construct() {
     const s = stage(this, { style: 'nord', headingSize: 0.6 });
@@ -54,10 +52,14 @@ export default class FloatSum extends Scene {
       {
         id: 'surprise',
         title: m.equal ? `${sum} == ${expected} is true, but not because the sum is exact` : `${sum} is not ${expected}`,
-        line: `What a language prints for ${sum}, for ${expected}, and for whether they are equal.`,
+        line: 'When does the first rounding happen?',
+        predict: {
+          options: ['Before addition', 'At addition or later'],
+          answer: m.stored.slice(0, 2).every(v => v.exact) ? 'At addition or later' : 'Before addition',
+        },
         caption: m.equal
-          ? `Ask JavaScript or Python whether ${sum} equals ${expected} and it says true, yet 0.1 + 0.2 == 0.3 is false in the same languages. Neither answer is a bug, and every language that uses the processor’s own floating-point numbers gives both. The numbers the machine adds are not quite the ones typed, and the sum is rounded once more. Here the rounding happens to land where ${expected} is kept.`
-          : `Ask JavaScript or Python for ${sum} and it prints ${m.prints}; ask whether that equals ${expected} and it says false. Nothing is broken: every language that uses the processor’s own floating-point numbers says false too. The numbers the machine adds are not quite the ones typed, and the sum is rounded once more.`,
+          ? `JavaScript says ${sum} equals ${expected}, yet 0.1 + 0.2 == 0.3 is false. Both use binary64 addition. Which numbers does the machine actually add?`
+          : `JavaScript prints ${m.prints} for ${sum}. Change the second input to 0.3 and the result looks exact. Both use binary64 addition. Which numbers does the machine actually add?`,
         state: base,
         draw: (st: SumState, s: DrawContext) =>
           new Group(table(s, ['You type', 'It prints'], [

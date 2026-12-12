@@ -1,7 +1,7 @@
 import { Scene, AnimationGroup, Succession, Text, Group, FadeIn, Transform, linear } from '../../../src/index.ts';
 import type { View, Choreography, ExplainerMeta } from '../../../explain/index.ts';
 import type { ScheduledAnimation, Vec, Mobject, Arrow } from '../../../src/index.ts';
-import { stage, settingsOf, regionBox, Machine, view, answerOf } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, regionBox, Machine, view, answerOf } from '../../../explain/index.ts';
 import { card, code } from '../../../explain/drawing.ts';
 import type { CodeBlockOptions } from '../../../explain/drawing.ts';
 import { ringStory, ringStart, ringNext } from './model.ts';
@@ -47,16 +47,8 @@ export default class RingBufferExplainer extends Scene {
     ],
   } satisfies ExplainerMeta;
   static settings = [
-    {
-      id: 'operations',
-      label: 'Operations',
-      default: 'wrap',
-      options: [
-        { value: 'wrap', label: 'Push 5, pop 2, push 2' },
-        { value: 'full', label: 'Push 7 into five slots' },
-      ],
-    },
-  ] as const;
+    setting('operations', 'Operations', [['wrap', 'Push 5, pop 2, push 2'], ['full', 'Push 7 into five slots']]),
+  ];
   /** head, tail and length in the middle of the ring: a View of `this.state`. */
   readout?: View;
   /** The card's Operation and Result values: a View of `this.state`. */
@@ -81,25 +73,29 @@ export default class RingBufferExplainer extends Scene {
     // The queue the ring replaces: an array whose pop moves every value left.
     await readerFrames(s, { kind: 'short' });
     // The reading path keeps the ring and its order together. The implementation below is optional.
-    const overviewStart = this.state, overviewStory = ringStory(which);
+    const story = ringStory(which);
+    const [full, next] = [story[4]!.result, story[5]!];
+    const replays: (readonly RingEvent[])[] = [
+      Array<RingEvent>(SLOTS).fill('push'),
+      ...(which === 'wrap' ? [['pop', 'pop'], ['push', 'push']] as const : [['push'], ['push']] as const),
+    ];
     await this.step('slots', {
-      title: 'Keep the slots still; move head and tail',
-      line: 'H is the next slot to read; T is the next slot to write.',
-      caption: `${answerOf(this)}. Push writes at tail; pop reads at head. Queue order starts at head, so a value can stay in its slot while its place in the queue changes. The diagram keeps the slots, markers and queue order together; Details shows the implementation.`,
-      predict: { prompt: 'After five pushes, where will head and tail point?', options: ['Both at slot 0', 'Head at slot 0, tail at slot 4'], answer: 'Both at slot 0' },
+      title: 'Must every value move when the first leaves?',
+      line: 'Read at H. Write at T. Watch slot 2.',
+      caption: `${answerOf(this)}. Read at head (H) and write at tail (T). Watch 3 when it arrives in slot 2. Can it become first in line without moving?`,
+      predict: { prompt: 'After five pushes, where will head and tail point?', options: ['Both at slot 0', 'Head at slot 0, tail at slot 4'], answer: full.head === full.tail ? 0 : 1 },
     });
     await s.clear();
     const overview = view(this, (st, _shown, drawing) => drawOverview(st, drawing), { drawing: s.drawing, place: false });
     await s.enter(overview, { describe: () => sayOverview(this.state) });
     const overviewMachine = new Machine<RingState, RingEvent>(this, {
-      start: overviewStart, events: ['push', 'pop'], next: ringNext, views: [overview], runTime: 0.4,
+      start: this.state, events: ['push', 'pop'], next: ringNext, views: [overview], runTime: 0.4,
       bound: (st, event) => event === 'push' && st.next > 9 ? 'This story pushes the values 1 to 9' : undefined,
     });
-    const overviewReplays: RingEvent[][] = which === 'wrap' ? [['push', 'push', 'push', 'push', 'push'], ['pop', 'pop'], ['push', 'push']] : [['push', 'push', 'push', 'push', 'push'], ['push'], ['push']];
-    for (let i = 0; i < overviewReplays.length; i++) {
+    for (let i = 0; i < replays.length; i++) {
       await this.step(['fill', 'next', 'result'][i]!, {
         title: i === 0 ? 'Both markers return to 0; length says full' : which === 'wrap' ? i === 1 ? 'Pop 1 and 2; the other values stay put' : 'Answer: reuse slots 0 and 1, with no stored value moved' : i === 1 ? 'Push 6 is refused: every slot is occupied' : 'Push 7 is refused too; the queue is unchanged',
-        line: i === 2 ? `Queue order: ${queueOrder(overviewStory.at(-1)!.result).join(', ')}.` : i === 0 ? 'Length distinguishes a full ring from an empty one.' : 'The slot numbers stay fixed.',
+        line: i === 2 ? `Queue order: ${queueOrder(story.at(-1)!.result).join(', ')}.` : i === 0 ? 'Length distinguishes a full ring from an empty one.' : 'The slot numbers stay fixed.',
         caption: i === 0
           ? 'Five pushes fill slots 0 to 4. Tail wraps to 0, where head already points, but length is now 5. The same marker positions can mean empty or full: the count tells them apart.'
           : which === 'wrap'
@@ -110,7 +106,7 @@ export default class RingBufferExplainer extends Scene {
               ? 'Push 6 finds all five slots occupied. The queue still holds 1, 2, 3, 4, 5, and head and tail stay at slot 0.'
               : 'Push 7 also finds the buffer full. The ring still holds 1 through 5, and the refused values are 6 and 7. Use the pop button to make room, then try push. Open Details to inspect the code.',
       });
-      await overviewMachine.sendSequence(overviewReplays[i]!);
+      await overviewMachine.sendSequence(replays[i]!);
     }
     const shifted = [arrayQueue([1, 2, 3, 4, 5]), arrayQueue([2, 3, 4, 5])];
     await this.step('implementation-slots', {
@@ -118,7 +114,7 @@ export default class RingBufferExplainer extends Scene {
       title: 'Answer: keep the values still, and move two markers instead',
       line: 'Predict: after five pushes, where are head and tail?',
       // Where the model's ring leaves both markers after the fifth push.
-      predict: { options: ['Both at slot 0', 'Head at slot 0, tail at slot 4', 'Head at slot 4, tail at slot 0'], answer: ((r) => [[0, 0], [0, 4], [4, 0]].findIndex(([h, t]) => h === r.head && t === r.tail))(ringStory(which)[4]!.result) },
+      predict: { options: ['Both at slot 0', 'Head at slot 0, tail at slot 4', 'Head at slot 4, tail at slot 0'], answer: ((r) => [[0, 0], [0, 4], [4, 0]].findIndex(([h, t]) => h === r.head && t === r.tail))(full) },
       caption:
         'Keep five fixed slots and remember two positions: head, the slot pop reads next, and tail, the slot push writes next. Push writes at tail and moves tail on; pop reads at head and moves head on. Values stay in their slots while head and tail move, and both wrap back to slot 0 to reuse freed slots. Queue order starts at head, not at the leftmost or lowest-numbered slot. The three fields start at 0.',
     });
@@ -311,17 +307,14 @@ export default class RingBufferExplainer extends Scene {
       },
     });
 
-    const story = ringStory(which);
     // Each group's prediction, answered by the model's run: which values two pops take and whether the rest
     // move, where 6 and 7 land, or what push 6 does to a full ring.
-    const [full, next] = [story[4]!.result, story[5]!];
     const predictions = which === 'wrap'
       ? [
           { options: ['1 and 2 leave; nothing else moves', '1 and 2 leave; 3, 4 and 5 shift left'], answer: next.result.data.every((v, i) => v === null || v === full.data[i]) ? 0 : 1 },
           { options: ['Slots 0 and 1', 'Slots 2 and 3', 'Neither: the ring is full'], answer: ((d) => (d.indexOf(6) === 0 && d.indexOf(7) === 1 ? 0 : d.indexOf(6) === 2 ? 1 : 2))(story.at(-1)!.result.data) },
         ]
       : [{ options: ['Throws Full', 'Overwrites 1', 'Writes past slot 4'], answer: next.error === 'Full' ? 'Throws Full' : 'Overwrites 1' }];
-    const replays: RingEvent[][] = which === 'wrap' ? [['push', 'push', 'push', 'push', 'push'], ['pop', 'pop'], ['push', 'push']] : [['push', 'push', 'push', 'push', 'push'], ['push'], ['push']];
     for (let g = 0; g < replays.length; g++) {
       await this.step(['implementation-fill', 'implementation-next', 'implementation-result'][g]!, {
         kind: 'detail',

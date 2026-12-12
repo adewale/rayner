@@ -1,6 +1,6 @@
 import { Scene, FadeIn, FadeOut, Create, keyed } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
-import { stage, settingsOf, view, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, view, having } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import { emphasised, dimension, callout } from '../../../explain/drawing.ts';
 import { sunlight, daylightYear, noonShare, noonPatch, sunDistance, declinationOn, MID_MONTH } from './model.ts';
@@ -61,18 +61,13 @@ export default class SeasonsExplainer extends Scene {
     ],
   } satisfies ExplainerMeta;
   static settings = [
-    {
-      id: 'place',
-      label: 'Observe from',
-      default: 'london',
-      options: [
-        { value: 'tromso', label: 'Tromsø' },
-        { value: 'london', label: 'London' },
-        { value: 'quito', label: 'Quito' },
-        { value: 'sydney', label: 'Sydney' },
-      ],
-    },
-  ] as const;
+    setting('place', 'Observe from', [
+      ['tromso', 'Tromsø'],
+      ['london', 'London'],
+      ['quito', 'Quito'],
+      ['sydney', 'Sydney'],
+    ], 'london'),
+  ];
   override async construct() {
     const key = settingsOf(this, SeasonsExplainer).place,
       place = this.place,
@@ -88,7 +83,7 @@ export default class SeasonsExplainer extends Scene {
       // The month whose 15th is nearest, from the model's distance.
       predict: { options: ['January', 'April', 'July', 'October'], answer: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][((d) => d.indexOf(Math.min(...d)))(MID_MONTH.map(sunDistance))]! },
       caption:
-        'Earth’s orbit is slightly oval, so it passes nearest the Sun once a year and farthest half a year later. A common guess is that the seasons follow this distance, with summer when Earth is nearest. The oval is drawn far more stretched than it is.',
+        'London and Sydney travel together around the Sun. If distance alone made summer, could one city be in winter while the other basks in summer? The drawing exaggerates the oval orbit.',
     });
     const guess = drawGuess(colours);
     await s.enter(guess, {
@@ -364,6 +359,11 @@ export default class SeasonsExplainer extends Scene {
     const flat = Math.abs(june.daylight - december.daylight) < 0.05;
     await this.step('year', {
       title: `${place.name}’s daylight through the year`,
+      predict: {
+        prompt: `Without axial tilt, how much daylight would ${place.name} get in June?`,
+        options: ['Under 12 hours', '12 hours', 'Over 12 hours'],
+        answer: ['Under 12 hours', '12 hours', 'Over 12 hours'][1 + Math.sign(sunlight(place.lat, 0).daylight - 12)]!,
+      },
       line: polarDay
         ? `By the model, 24 h for ${polarDay} days and 0 h for ${polarNight}; an almanac’s polar night is shorter.`
         : flat
@@ -455,7 +455,7 @@ export default class SeasonsExplainer extends Scene {
       farther = Math.round((farthest / nearest - 1) * 1000) / 10,
       stronger = Math.round(((farthest / nearest) ** 2 - 1) * 100);
     const shares = [juneShare, decShare].sort((a, b) => a - b);
-    const distanceSaid = `Distance still changes incoming sunlight: an equally oriented surface receives about ${stronger}% more in January than in July, before atmospheric absorption. Both hemispheres share this distance change.`;
+    const distanceSaid = `Without tilt, ${place.name} gets ${hours(sunlight(place.lat, 0).daylight)} of daylight year-round. Distance still gives an equally oriented surface about ${stronger}% more light in January than in July.`;
     await this.step('distance', {
       title:
         place.lat !== 0
@@ -467,8 +467,8 @@ export default class SeasonsExplainer extends Scene {
           : `Earth is ${farther}% farther from the Sun in July; ${place.name} still gets ${hours(year[6]!)}.`,
       caption:
         place.lat !== 0
-          ? `${distanceSaid} The tilt moves ${place.name}’s noon sunlight between ${pct(shares[0]!)} and ${pct(shares[1]!)} of overhead. On 15 January ${place.name} gets ${hours(year[0]!)} of daylight and ${latitudeName(-place.lat)}, the purple curve, gets ${hours(mirror[0]!)}; both are the same distance from the Sun that day, so the gap between them comes from the tilt.`
-          : `${distanceSaid} Quito gets ${hours(year[0]!)} in January and in July, and its noon Sun stands at ${degrees(june.altitude)} at both solstices, ${pct(juneShare)} of overhead, so the tilt bar has no length here. On 15 January London gets ${hours(daylightYear(PLACES.london!.lat)[0]!)} and Sydney ${hours(daylightYear(PLACES.sydney!.lat)[0]!)}, at one distance from the Sun.`,
+          ? `${distanceSaid} With tilt restored, compare the curves on 15 January. ${place.name} gets ${hours(year[0]!)} and ${latitudeName(-place.lat)} gets ${hours(mirror[0]!)}. Both share the same distance from the Sun. The daylight gap comes from tilt.`
+          : `${distanceSaid} Even with tilt, the equator has ${hours(year[0]!)} of daylight and the same noon Sun height at both solstices. Compare 15 January in London (${hours(daylightYear(PLACES.london!.lat)[0]!)}) and Sydney (${hours(daylightYear(PLACES.sydney!.lat)[0]!)}).`,
     });
     // `mirror`: the same model at the mirrored latitude, month by month.
     this.state.mirror = mirror;

@@ -27,7 +27,7 @@ const OPTION_HELP: Record<Option, string> = {
   scenario: '--scenario id=value  Select one scenario; repeat for different settings',
   port: '--port <integer>     Local server port, 0–65535 (default 5174; 0 chooses a free port)',
   refresh: '--refresh            Recapture pinned diagrams instead of reusing them',
-  watch: '--watch              Rebuild after source or script changes; reload the browser',
+  watch: '--watch              Reload the current step after source or script changes',
   subjects: '--subjects <path>    Review subjects JSON, instead of <scene>.review.json',
   machine: '--machine            Write the machine starter (a door that locks)',
   blank: '--blank              Write a blank explainer with TODOs for your own question',
@@ -71,7 +71,7 @@ const COMMANDS = {
   },
   preview: {
     args: '<scene>', summary: 'Prepare assets, build, and serve locally',
-    details: 'Prepares diagram and lettering assets, builds the page, then serves it on\nlocalhost. --watch rebuilds on save; reload the browser to see the new page.\n--out names the built HTML (default out/explainers/<id>.html).\npreview does not run check or review. Stop the server with Ctrl-C.',
+    details: 'Prepares diagram and lettering assets, builds the page, then serves it on\nlocalhost. --watch reloads the current link after a successful rebuild.\n--out names the built HTML (default out/explainers/<id>.html).\npreview does not run check or review. Stop the server with Ctrl-C.',
     options: ['out', 'refresh', 'port', 'watch'], examples: ['rayner preview my-explainer/scene.ts --watch', 'rayner preview my-explainer/scene.ts --port 5175'],
   },
   film: {

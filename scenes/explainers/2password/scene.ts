@@ -1,10 +1,11 @@
 import { frames as readerFrames } from './picture.ts';
 import { Scene, Arrow, FadeIn, Create } from '../../../src/index.ts';
-import { stage, regionBox, answerOf, view, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, regionBox, answerOf, view, having } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
 import type { Side, ExplainerMeta } from '../../../explain/index.ts';
 import {
   ITEMS,
+  ROTATED,
   SOURCE,
   SUGGESTION_THRESHOLD,
   PROMPTS_PER_COMMAND,
@@ -49,6 +50,8 @@ export default class PasswordExplainer extends Scene {
     sources: [
       `${SOURCE}/src/discover.ts`,
       `${SOURCE}/src/op.ts`,
+      `${SOURCE}/src/env.ts`,
+      'https://www.1password.dev/cli/reference/commands/run',
       `${SOURCE}/README.md`,
       'https://developer.1password.com/docs/cli/secret-references/',
       'https://developer.1password.com/docs/service-accounts/use-with-1password-cli/',
@@ -57,19 +60,24 @@ export default class PasswordExplainer extends Scene {
     claims: [
       { says: 'The agent handles only an op:// reference', test: 'model.test.ts: 2password find returns references and no field value' },
       { says: 'the agent searches titles, never values', test: 'model.test.ts: compares queries with titles alone' },
+      { says: 'only the app gets a different value', test: 'model.test.ts: rotating the key changes only the value' },
       { says: 'contains every word of', shown: true as const },
       { says: 'every sample value is searched for in the output', shown: true as const },
     ],
   } satisfies ExplainerMeta;
+  static settings = [setting('credential', 'Fictional key', [['original', 'Original'], ['rotated', 'Rotated']])];
   override async construct() {
     const s = stage(this, { headingSize: 0.6, style: STYLE }),
       hot = s.look.emphasis;
-    const found = find(QUERIES),
+    const items = settingsOf(this, PasswordExplainer).credential === 'rotated' ? ROTATED : ITEMS;
+    const found = find(QUERIES, items),
       [hitQuery, missQuery] = QUERIES,
       match = found.matches[0]!,
       suggestion = found.suggestions![0]!;
 
-    await readerFrames(s, answerOf(this), { kind: 'short' });
+    const ref = match.ref;
+    const launched = run('desktop', { API_KEY: ref }, ['app'], items);
+    await readerFrames(s, answerOf(this), launched);
     await this.step('boundary', {
       title: 'To pick a key, the agent searches titles, never values',
       line: `Predict: it asks for “${hitQuery}” and the typo “${missQuery}”. What comes back?`,
@@ -78,7 +86,7 @@ export default class PasswordExplainer extends Scene {
         options: ['A match and a suggestion', 'A match, and nothing for the typo', 'Two matches', 'Nothing at all'],
         answer: found.matches.length > 1 ? 'Two matches' : found.matches.length ? (found.suggestions?.length ? 'A match and a suggestion' : 'A match, and nothing for the typo') : 'Nothing at all',
       },
-      caption: `find chooses items by comparing the query with their titles, so it needs no field values to choose. Here “${hitQuery}” and “${missQuery}” search ${ITEMS.length} sample titles.`,
+      caption: `find chooses items by comparing the query with their titles, so it needs no field values to choose. Here “${hitQuery}” and “${missQuery}” search ${items.length} sample titles.`,
     });
     await s.clear();
     const boundary = await s.show({ source: BOUNDARY }, { box: 'top' });
@@ -107,12 +115,12 @@ export default class PasswordExplainer extends Scene {
       closeness(terms(missQuery), title) >= SUGGESTION_THRESHOLD ? 'close: suggested' : 'not close';
     const listingLines = (columns: ListingShown['columns']) =>
       columns === 'item'
-        ? [pad('title', W) + pad('category', 16) + 'vault', ...ITEMS.map((i) => pad(i.title, W) + pad(i.category, 16) + i.vault)]
+        ? [pad('title', W) + pad('category', 16) + 'vault', ...items.map((i) => pad(i.title, W) + pad(i.category, 16) + i.vault)]
         : [
             pad('title', W) + pad(hitQuery, 16) + missQuery,
-            ...ITEMS.map((i) => pad(i.title, W) + pad(cell(hitQuery, i.title), 16) + spelled(i.title)),
+            ...items.map((i) => pad(i.title, W) + pad(cell(hitQuery, i.title), 16) + spelled(i.title)),
           ];
-    this.shown.listing = { columns: 'item', focus: [1, ITEMS.length] } satisfies ListingShown;
+    this.shown.listing = { columns: 'item', focus: [1, items.length] } satisfies ListingShown;
     const listing = view(
       this,
       (_st, sh, drawing) => {
@@ -128,7 +136,7 @@ export default class PasswordExplainer extends Scene {
     );
     await s.enter(listing, { runTime: 0.4 });
 
-    const near = ITEMS.find((i) => i.title === suggestion.title)!;
+    const near = items.find((i) => i.title === suggestion.title)!;
     const word = near.title.toLowerCase(),
       edits = distance(missQuery, word),
       editWords = counted(edits, 'edit');
@@ -140,23 +148,23 @@ export default class PasswordExplainer extends Scene {
     await showBoundary({ dim: ['Agent', 'Find'] });
     this.shown.listing = {
       columns: 'queries',
-      focus: [1 + ITEMS.indexOf(ITEMS.find((i) => i.title === match.title)!), 1 + ITEMS.indexOf(near)],
+      focus: [1 + items.indexOf(items.find((i) => i.title === match.title)!), 1 + items.indexOf(near)],
     } satisfies ListingShown;
     await this.play(listing.sync());
     this.state.matches = Object.fromEntries(
-      QUERIES.map((q) => [q, ITEMS.filter((i) => matches(q, i.title)).map((i) => i.title)]),
+      QUERIES.map((q) => [q, items.filter((i) => matches(q, i.title)).map((i) => i.title)]),
     );
     this.state.found = found;
 
     // What reached the agent: every sample value, searched for in find's printed result.
-    const values = ITEMS.flatMap((i) => i.fields.map((f) => f.value));
+    const values = items.flatMap((i) => i.fields.map((f) => f.value));
     const printed = JSON.stringify(found),
       leaked = values.filter((v) => printed.includes(v)).length;
     const approvals = PROMPTS_PER_COMMAND.desktop;
     await this.step('references', {
-      title: 'The item details stop at the wrapper; the agent gets references',
+      title: 'The wrapper keeps values out of the reply',
       line: `${found.opCalls.length} op calls; every sample value is searched for in the output.`,
-      caption: `find lists titles, then fetches ${found.fetched.join(' and ')} in one item get, whose reply holds the field values. The wrapper drops those values while decoding the reply and prints only op:// references. Upstream documents one desktop approval for the command.`,
+      caption: `find lists titles, then fetches ${found.fetched.join(' and ')} in one item get, whose reply holds the field values. The wrapper drops those values while decoding the reply and prints references and matching metadata. Upstream documents one desktop approval for the command.`,
     });
     await s.clear();
     const sequence = await s.show(
@@ -195,12 +203,10 @@ export default class PasswordExplainer extends Scene {
     await this.play(sequenceView.sync());
     this.state.leaked = leaked;
 
-    const ref = match.ref;
-    const launched = run('desktop', { API_KEY: ref }, ['app']);
     await this.step('run', {
       title: 'op swaps the reference for the key as it starts the app',
-      line: 'op resolves the API_KEY reference; the app gets its value and PATH.',
-      caption: 'The agent passes the reference to run, and op resolves it as it starts the app: op’s environment holds the reference, the app’s holds the value. The agent’s request never contained the key, but the app can still print what it receives.',
+      line: 'Switch the fictional key. Which environment changes?',
+      caption: 'The same command starts a new app. Compare API_KEY on both sides. The new value appears in the app’s environment. These panels show the model’s environments. Terminal output is separate. The op run documentation says it masks secrets in stdout and stderr by default.',
     });
     await s.clear();
     // The command is a view; the line in focus is in `shown`.

@@ -21,7 +21,7 @@ export async function check(trace: Trace, values: Record<string, string>, { scen
   assertStepState(trace, 'fork', { families: Object.keys(VOCABULARY.en!.families!).length });
   // The rows and the sentence it quotes are the token bucket's own: each offered rate is a
   // token-bucket scenario whose trace answers R10 as the fork scene says, and its last step says
-  // R10 is accepted at every rate.
+  // R10 is accepted at every rate shown.
   const { default: TokenBucketScene } = await import('../token-bucket/scene.ts');
   const bucketProject = await loadProject(TokenBucketScene, 'scenes/explainers/token-bucket');
   const offered = bucketProject.scenarios.map((v) => ({
@@ -30,7 +30,7 @@ export async function check(trace: Trace, values: Record<string, string>, { scen
   }));
   assertStepState(trace, 'sentence', { offered: offered.sort((a, b) => a.rate - b.rate) });
   for (const v of bucketProject.scenarios)
-    assert.match(String(v.trace.steps.find((s) => s.step === 'trace')!.meta.caption), /R10 is accepted at every rate/);
+    assert.match(String(v.trace.steps.find((s) => s.step === 'trace')!.meta.caption), /R10 is accepted at every rate shown/);
   // Independently, at 0.1 tokens a second: R1-R5 spend the bucket, R7-R9 find under one
   // token, and R10 at 5 s finds 5 × 0.1 = 0.5, so it is refused.
   assertStepState(trace, 'untested', { unbuilt: { rate: 0.1, r10: 429, found: 0.5 } });

@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Browser, Page } from 'playwright-core';
@@ -8,7 +8,7 @@ import { run } from '../../tools/explain.ts';
 import { captureCommand } from '../lib/cli-contract.ts';
 import { collectProject } from '../../tools/lib/explain-project.ts';
 import { buildExplainer } from '../../tools/lib/explain-build.ts';
-import { serve } from '../../tools/lib/explain-serve.ts';
+import { serve, watchedPage } from '../../tools/lib/explain-serve.ts';
 import { launch } from '../../tools/lib/browser.ts';
 import { encodeLog, SENT } from '../../app/embed-live.ts';
 
@@ -52,6 +52,34 @@ test('live readouts agree after presses, Undo, Reset and a fresh recorded-log li
     } finally { await page.close(); }
   }
 });
+test('a watched preview reloads the same live link while the file stays offline', options, async () => {
+  const source = join(folder, 'watch.ts'), out = join(folder, 'watch.html');
+  const original = await readFile(join(folder, 'readout-live.ts'), 'utf8');
+  async function build(caption: string) {
+    await writeFile(source, original.replace('Each press adds one.', caption));
+    return buildExplainer(await collectProject(source, { capture: false, write: false }), out);
+  }
+  const first = await build('First edition.');
+  const watched = watchedPage(first);
+  const host = await serve(folder, 0, 'watch.html', watched);
+  const page = await browser.newPage({ reducedMotion: 'reduce' });
+  try {
+    await page.goto(host.url + '/?step=try&sent=up');
+    await settled(page, ['up']);
+    assert.equal(await page.locator('.caption').innerText(), 'First edition.');
+    await page.click('.live-events button[data-event="up"]');
+    await settled(page, ['up', 'up']);
+    const url = page.url();
+    const second = await build('Second edition. Literal </body> in code.');
+    watched.update(second);
+    await page.locator('.caption').filter({ hasText: 'Second edition.' }).waitFor();
+    await settled(page, ['up', 'up']);
+    assert.equal(page.url(), url);
+    assert.equal((await readFile(out, 'utf8')).includes('.rayner-watch'), false);
+    assert.match(await readFile(out + '.headers.json', 'utf8'), /connect-src 'none'/);
+  } finally { await page.close(); host.close(); }
+});
+
 after(async () => {
   if (!enabled) return;
   await browser?.close(); await server?.close();

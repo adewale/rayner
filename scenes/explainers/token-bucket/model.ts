@@ -4,12 +4,13 @@
 // future tokens and no server work. The balance is brought up to date lazily, when a request arrives.
 // Compared with golang.org/x/time/rate v0.15.0 on the explainer's schedule only (oracle/,
 // model.test.ts), not with every feature of that package.
+export const CAPACITY = 5;
 export class TokenBucket {
   tokens: number;
   lastRefill = 0;
   readonly rate: number;
   readonly capacity: number;
-  constructor(rate: number, capacity = 5) {
+  constructor(rate: number, capacity = CAPACITY) {
     this.rate = rate;
     this.capacity = capacity;
     this.tokens = capacity;
@@ -36,7 +37,7 @@ export interface BucketState {
   calls: BucketCall[];
   responses: (200 | 429)[]; balances: number[]; allowed: number; rejected: string[];
 }
-export const bucketStart = (rate: number, capacity = 5): BucketState =>
+export const bucketStart = (rate: number, capacity = CAPACITY): BucketState =>
   ({ rate, capacity, tokens: capacity, lastRefill: 0, calls: [], responses: [], balances: [], allowed: 0, rejected: [] });
 /** The next request, arriving at `at`: allow(at) on the bucket the state describes. */
 export function bucketRequest(st: BucketState, at: number): BucketState {

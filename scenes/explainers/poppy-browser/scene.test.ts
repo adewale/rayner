@@ -104,3 +104,9 @@ test('legend positions are independent of rack length in an explicit legend-visi
   assert.equal(pictures.at(-1)!.company.codes.length, 4, 'the independent fixture has two own rack records');
   for (const legend of legends) assert.deepEqual(legend, legends[0]);
 });
+
+test('prediction: a Session cookie alone is insufficient for reading an order', async () => {
+  const project = await loadProject(PoppyBrowser, import.meta.dirname);
+  for (const { trace, values } of project.scenarios)
+    assert.equal(trace.steps.find(s => s.step === 'submit')!.meta.predict?.answer, values.signin === 'signed-in' ? 'Yes' : 'No');
+});

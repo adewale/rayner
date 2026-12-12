@@ -11,7 +11,7 @@ import {
   Circumscribe,
 } from '../../../src/index.ts';
 import type { Box, Mobject } from '../../../src/index.ts';
-import { stage, settingsOf, answerOf, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, answerOf, having } from '../../../explain/index.ts';
 import type { Side, ExplainerMeta } from '../../../explain/index.ts';
 // The merge request: the two texts TransformDiff animates, which
 // fidelity.ts holds to the real git diff.
@@ -55,7 +55,7 @@ const ADDED = '#2ea043',
 
 // How the flow diagram is shown, apart from its source: the hops walked, its notes and what stays
 // undimmed. That is `shown`, not the model; its view draws it, and each change is a sync.
-type FlowState = { walked: [string, string][]; notes: { id: string; text: string; side: Side }[]; dim: string[] | null };
+type FlowState = { walked: readonly (readonly [string, string])[]; notes: { id: string; text: string; side: Side }[]; dim: string[] | null };
 /** How many database reads the change leaves, then the request followed and its reads. */
 type CacheState = { databaseReads?: string; request?: 'hit' | 'miss'; reads?: number };
 
@@ -76,22 +76,13 @@ export default class CacheMRExplainer extends Scene {
       { says: 'so only a miss reaches D1', shown: true as const },
     ],
   } satisfies ExplainerMeta;
-  static settings = [
-    {
-      id: 'request',
-      label: 'Follow a request',
-      default: 'hit',
-      options: [
-        { value: 'hit', label: 'Cache hit' },
-        { value: 'miss', label: 'Cache miss' },
-      ],
-    },
-  ] as const;
+  static settings = [setting('request', 'Follow a request', [['hit', 'Cache hit'], ['miss', 'Cache miss']])];
   override async construct() {
     const which = settingsOf(this, CacheMRExplainer).request,
       s = stage(this, { headingSize: 0.6, style: STYLE });
 
-    await readerFrames(s, which, answerOf(this), { kind: 'short' });
+    const path = PATH[which], reads = path.filter(([, to]) => to === 'D1').length;
+    await readerFrames(s, which, reads, answerOf(this), { kind: 'short' });
     await this.step('before', {
       kind: 'detail',
       title: 'Before: every request reads D1',
@@ -240,19 +231,18 @@ export default class CacheMRExplainer extends Scene {
           ? 'Walked through the edited diagram and code, the hit takes KV’s hit branch: lines 2 and 3 read KV and line 4 returns what it found, before line 5’s D1 query. The two rows put both paths side by side: the miss row carries the read this request avoids and the 300-second write it does not need.'
           : 'Walked through the edited diagram and code, the miss finds nothing at line 4 and runs on: lines 5 and 6 read D1 as before the change, lines 7 to 9 write the row to KV for 300 seconds, and line 10 returns it. A later lookup for the same user can take the hit row until that entry expires, although KV can take 60 seconds or longer to show a new write in other locations.',
     });
-    const path = PATH[which];
     await showFlow({ notes: [], dim: [...new Set(path.flat())] });
     await flow.walk(path);
-    await showFlow({ walked: path.map(([a, b]) => [a, b] as [string, string]) });
+    await showFlow({ walked: path });
     // A hit runs the lookup and returns; a miss runs the lookup too, then the lines outlined here.
     const [a, b] = which === 'hit' ? [1, 3] : [4, 9];
     const ran = s.keep(new SurroundingRectangle(linesBox(after, a, b), outline), {
       describe: `Lines ${a + 1} to ${b + 1}, ${which === 'hit' ? 'the ones this request runs' : 'the ones only a miss runs'}, outlined`,
     });
     await this.play(new Create(ran, { runTime: 0.5 }));
-    await showFlow({ notes: [{ id: 'D1', text: which === 'hit' ? '0 reads' : '1 read', side: 'below' }] });
+    await showFlow({ notes: [{ id: 'D1', text: counted(reads, 'read'), side: 'below' }] });
     this.state.request = which;
-    this.state.reads = which === 'hit' ? 0 : 1;
+    this.state.reads = reads;
     // Keep the comparison together. The preceding walk follows the captured
     // program path; its result now replaces the detailed diagram/code view.
     await s.clear();

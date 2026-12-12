@@ -1,6 +1,6 @@
 import { Scene } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
-import { stage, settingsOf, mermaid, answerOf, view, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, mermaid, answerOf, view, having } from '../../../explain/index.ts';
 import { card, code } from '../../../explain/drawing.ts';
 import type { Diagram, View, ExplainerMeta } from '../../../explain/index.ts';
 import { SAMPLE_FEED } from './feed.ts';
@@ -165,26 +165,13 @@ export default class GtfsExplainer extends Scene {
     ],
   } satisfies ExplainerMeta;
   static settings = [
-    {
-      id: 'date',
-      label: 'Date',
-      default: '2007-06-04',
-      options: [
-        { value: '2007-06-04', label: 'Mon 4 June 2007' },
-        { value: '2007-06-05', label: 'Tue 5 June 2007' },
-        { value: '2007-06-09', label: 'Sat 9 June 2007' },
-      ],
-    },
-    {
-      id: 'stop',
-      label: 'Stop',
-      default: 'airport',
-      options: [
-        { value: 'airport', label: 'Nye County Airport' },
-        { value: 'stagecoach', label: 'Stagecoach Hotel & Casino' },
-      ],
-    },
-  ] as const;
+    setting('date', 'Date', [
+      ['2007-06-04', 'Mon 4 June 2007'],
+      ['2007-06-05', 'Tue 5 June 2007'],
+      ['2007-06-09', 'Sat 9 June 2007'],
+    ]),
+    setting('stop', 'Stop', [['airport', 'Nye County Airport'], ['stagecoach', 'Stagecoach Hotel & Casino']]),
+  ];
 
   override async construct() {
     const answer = answerOf(this);
@@ -225,9 +212,9 @@ export default class GtfsExplainer extends Scene {
       title: `On ${longDate(before)}, the sample feed runs ${of(was.length)}`,
       line: `Predict: how many trips run the next day, ${longDate(date)}?`,
       predict: { options: ['0 trips', '4 trips', '7 trips', '11 trips'], answer: `${tripsToday.length} trips` },
-      caption: `Google’s sample GTFS feed describes an invented Demo Transit Authority with ${FEED.routes.length} bus routes. The left count is the route list; the right count is how many trips run on this date. On ${shortDate(before)} ${
+      caption: `You can still find the route in the timetable. Will anything leave tomorrow? Google’s sample feed has ${FEED.routes.length} routes on the left. The right count tracks trips in service. On ${shortDate(before)} ${
         wasServices.length === 2 ? 'both timetables run' : wasServices.length ? `only ${wasServices[0]} runs` : 'neither runs'
-      }. Change the date without changing the route list: what will happen to the active trips?`,
+      }. Advance one day and watch which count changes.`,
     });
     this.state.dayBefore = { date: before, running: was.map((t) => t.trip_id!) };
     await s.enter(view(this, (st, _shown, drawing) => {
@@ -321,9 +308,11 @@ export default class GtfsExplainer extends Scene {
         : x.calendar
           ? 'calendar.txt only'
           : 'calendar_dates.txt only';
+    const today = servicesOn(FEED, date);
+    const removedBy = today.filter((x) => x.exception === 2).map((x) => x.serviceId);
     await this.step('service', {
       title: `AB1 runs only on the dates its service, ${ab1Row.service_id}, runs`,
-      line: `Predict: which rows of the two tables decide ${longDate(date)}?`,
+      line: `Which rows of the two tables decide ${longDate(date)}?`,
       // reference.md:261, :356-357, :361, :363.
       caption: `A trip’s service_id must match a row of calendar.txt, of calendar_dates.txt, or both. calendar.txt gives a weekday pattern within a date range; calendar_dates.txt adds or removes a date. Several trips can share a service_id, so one exception stops them together without deleting their route. ${answer}: a route row promises nothing by itself. Here ${services
         .map((x) => `${x.id} (${x.trips} trips) is in ${where(x).replace(' only', ' alone')}`)
@@ -339,16 +328,14 @@ export default class GtfsExplainer extends Scene {
     await column((st) => having(st, 'services').services.flatMap((x) => [{ head: `${x.id}, ${x.trips} trips` }, `In ${where(x)}`]));
 
     // ------------------------------------------------------------------ evaluate
-    const today = servicesOn(FEED, date);
     const running = today.filter((x) => x.runs).map((x) => x.serviceId);
     const day = weekday(date);
-    const removed = today.filter((x) => x.exception === 2);
     await this.step('evaluate', {
       title: running.length
         ? `On ${longDate(date)}, ${listed(running)} ${running.length > 1 ? 'run' : 'runs'}`
         : `On ${longDate(date)}, no service runs`,
-      line: removed.length
-        ? `An exception_type 2 row removes ${listed(removed.map((x) => x.serviceId))}, overriding the ${day} column.`
+      line: removedBy.length
+        ? `An exception_type 2 row removes ${listed(removedBy)}, overriding the ${day} column.`
         : `The ${day} column decides; no exception row matches this date.`,
       // reference.md:338-346 (weekday columns, range with end_date included) and :361-363 (exceptions).
       caption: `${longDate(date)} lies between start_date and end_date for ${today.every((x) => x.inRange) ? (today.length === 2 ? 'both services' : 'every service') : 'some services'}. ${today
@@ -381,8 +368,8 @@ export default class GtfsExplainer extends Scene {
     await s.enter(tables, { runTime: 0.4 });
     const exceptionLine = 1 + calendar.length + 1 + exceptions.findIndex((l) => l.split(',')[1] === date);
     this.shown.tablesFocus = {
-      lines: removed.length ? exceptionLine : [2, calendar.length],
-      as: removed.length ? 'applies on this date' : 'decides this date',
+      lines: removedBy.length ? exceptionLine : [2, calendar.length],
+      as: removedBy.length ? 'applies on this date' : 'decides this date',
     } satisfies TablesFocus;
     await this.play(tables.sync());
     this.state.today = today;
@@ -492,7 +479,6 @@ export default class GtfsExplainer extends Scene {
       : '';
     // On a date an exception empties, show what calendar.txt alone would have sent from the stop.
     const usual = stopDay(FEED, stopId, date, { byCalendar: true });
-    const removedBy = today.filter((x) => x.exception === 2).map((x) => x.serviceId);
     // A staged step: the stage is cleared and the card drawn from the stop's day, the calendar-only day when that
     // is empty, and the date the card is titled with.
     await s.steps([

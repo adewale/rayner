@@ -1,7 +1,8 @@
 import { Scene, AnimationGroup, FadeIn, linear, keyed } from '../../../src/index.ts';
 import type { View, ExplainerMeta } from '../../../explain/index.ts';
-import { stage, settingsOf, answerOf, view } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, answerOf, view } from '../../../explain/index.ts';
 import {
+  position,
   POSITIONS,
   CAPACITY,
   NIST_UP_TO,
@@ -71,19 +72,14 @@ export default class PeriodicGroupsExplainer extends Scene {
     ],
   } satisfies ExplainerMeta;
   static settings = [
-    {
-      id: 'element',
-      label: 'Follow an element',
-      default: 'na',
-      options: [
-        { value: 'na', label: 'Sodium' },
-        { value: 'cl', label: 'Chlorine' },
-        { value: 'fe', label: 'Iron' },
-        { value: 'cu', label: 'Copper' },
-        { value: 'he', label: 'Helium' },
-      ],
-    },
-  ] as const;
+    setting('element', 'Follow an element', [
+      ['na', 'Sodium'],
+      ['cl', 'Chlorine'],
+      ['fe', 'Iron'],
+      ['cu', 'Copper'],
+      ['he', 'Helium'],
+    ]),
+  ];
   table: View | null = null;
   notes: View | null = null;
 
@@ -203,15 +199,20 @@ export default class PeriodicGroupsExplainer extends Scene {
     const landingRun = `${Name}’s last electron: ${ordinal(last.electrons)} of a run of ${CAPACITY[last.l]}, column ${sum}`;
     await this.step('stack', {
       title: 'Stack runs of one length in the same columns',
-      line: 'Runs of 2 at the left, 10 in the middle, 6 at the right, 14 in two rows below.',
-      caption: `Slide every run of 6 to the right edge and every run of 10 into the middle, and lift the runs of 14 below, keeping 18 columns. Rows 2 and 3 lack a run of 10, leaving a gap. ${answer}. ${
+      line: 'Follow helium. Stacking by width puts its two electrons over beryllium.',
+      predict: {
+        prompt: 'Which element sits below helium in the finished table?',
+        options: ['Beryllium', 'Neon'],
+        answer: position(2).group === position(10).group ? 'Neon' : 'Beryllium',
+      },
+      caption: `Slide every run of 6 to the right edge and every run of 10 into the middle. The detached 14 still count toward 32. Rows 2 and 3 lack the middle run. ${answer}. ${
         (
           {
             na: 'Sodium’s 11th electron starts a run of 2, so it lands in column 1.',
             cl: `Chlorine’s 17th electron is the 5th in a run of 6, which starts after 2 + 10 columns: column ${landed}.`,
             fe: `Iron’s 26th electron is the 6th in a run of 10, which starts after 2 columns: column ${landed}.`,
             cu: `Copper’s 29th electron is the 9th in a run of 10: column 2 + 9 = ${landed}.`,
-            he: 'Helium’s 2nd electron lands in column 2, over beryllium, yet helium is in group 18; step 4 says why.',
+            he: 'Should helium’s two electrons decide its column?',
           } satisfies Record<Choice, string>
         )[choice]
       }`,
@@ -233,7 +234,7 @@ export default class PeriodicGroupsExplainer extends Scene {
     await this.step('names', {
       title: 'The runs have names; helium needs one move',
       line: 's holds 2, p holds 6, d holds 10 and f holds 14 electrons.',
-      caption: `Each run is a subshell, named by its shell number and a letter for its length: s holds 2, p 6, d 10 and f 14. By the filling rule, ${name}’s runs read ${configText(filling)}. Widths alone leave helium over beryllium; the table puts it over neon because its 1s² completes shell 1, as 2s² 2p⁶ completes neon’s shell 2. That grouping is chemistry we bring; sliding cells does not prove it.`,
+      caption: `Each run is a subshell, named by its shell number and a letter for its length: s holds 2, p 6, d 10 and f 14. By the filling rule, ${name}’s runs read ${configText(filling)}. Widths alone leave helium over beryllium; the table puts it over neon because its 1s² completes shell 1, as 2s² 2p⁶ completes neon’s shell 2. The widths explain the gaps. Helium shows where we also need chemistry.`,
     });
     this.state = { ...base, note: 'names', blocks: true, lit: POSITIONS.length, strip: 'named', helium: 'over-ne', capacity: CAPACITY };
     await this.play(both(1.2));

@@ -221,8 +221,13 @@ export default class TailwindGamutExplainer extends Scene {
     // ------------------------------------------------------------------ palette
     await this.step('palette', {
       title: `${out} of the ${n} ${shade} shades lie outside sRGB`,
-      line: 'Predict: measured against its own spoke’s edge, which colour is furthest out?',
-      caption: `Most of these colours lie outside sRGB, so an sRGB screen shows them less vivid than written. Tailwind’s own chroma for each colour is drawn over the edge: ${out} of ${n} lie outside, and only ${listed(sum.insideSrgb)} fit. Raw chroma puts ${sum.furthest.family}-${shade} furthest out, ${sum.furthest.value.toFixed(3)} past its edge, a sliver at this scale. But each spoke’s edge sits at a different chroma. As a share of its own edge, which colour goes furthest?`,
+      line: 'Keep the palette fixed. Change how you measure the overshoot.',
+      predict: {
+        prompt: `Will ${sum.furthest.family} still lead as a percentage of its own sRGB limit?`,
+        options: ['Yes', 'No'],
+        answer: sum.mostOfSrgb.family === sum.furthest.family ? 'Yes' : 'No',
+      },
+      caption: `Most of these colours lie outside sRGB, so an sRGB screen shows them less vivid than written. Tailwind’s own chroma for each colour is drawn over the edge: ${out} of ${n} lie outside, and only ${listed(sum.insideSrgb)} fit. In raw chroma, ${sum.furthest.family}-${shade} overshoots most, by ${sum.furthest.value.toFixed(3)}. Each spoke has its own limit, so a smaller overshoot can take up a larger share.`,
     });
     await nextSlate(d);
     await d.reveal(['curve:tw']);
@@ -301,7 +306,7 @@ export default class TailwindGamutExplainer extends Scene {
       await this.step('srgb-screen', {
           title: `On an sRGB screen, the ${out} land on its edge`,
         line: `Chroma drops to the edge; ${lost.family}-${shade} loses most, ${lost.from.toFixed(3)} to ${lost.to.toFixed(3)}.`,
-        caption: `CSS Color 4 says a colour outside the screen’s gamut must be mapped into it. Its binary search lowers chroma at fixed lightness and hue until clipping changes the colour by under 0.02, then clips; hue moves by up to ${sum.hueShift.value}°. All ${out} land on the edge. ${lost.family}-${shade} loses most chroma: ${lost.from.toFixed(3)} to ${lost.to.toFixed(3)}.`,
+        caption: `The authored colours stayed fixed. In this model, binary search lowers chroma at fixed lightness and hue, then clips. Hue moves by up to ${sum.hueShift.value}°. These numbers describe the mapping, not a measurement of your screen. ${lost.family}-${shade} loses most chroma: ${lost.from.toFixed(3)} to ${lost.to.toFixed(3)}.`,
       });
       await nextSlate(d);
       await d.morph(
@@ -337,7 +342,7 @@ export default class TailwindGamutExplainer extends Scene {
       await this.step('p3-screen', {
           title: `On a Display P3 screen, all ${n} show as written`,
         line: `Ring 100 is now the P3 edge; sRGB’s falls to ${pct(sum.srgbOfP3.lo.value)}–${pct(sum.srgbOfP3.hi.value)} of it.`,
-        caption: `Now each spoke is measured against the Display P3 edge, the new 100 ring. CSS Color 4’s gamut mapping leaves a colour inside the screen’s gamut unchanged, so a P3 screen shows all ${n} as written. The sRGB edge falls to ${pct(sum.srgbOfP3.lo.value)}–${pct(sum.srgbOfP3.hi.value)} of P3’s; ${near.family} comes closest, at ${pct(near.value)}.`,
+        caption: `Now each spoke is measured against the Display P3 edge, the new 100 ring. All ${n} colours fit without changing any Tailwind value. This models the P3 gamut and cannot establish how your display is calibrated. The sRGB edge falls to ${pct(sum.srgbOfP3.lo.value)}–${pct(sum.srgbOfP3.hi.value)} of P3’s; ${near.family} comes closest, at ${pct(near.value)}.`,
       });
       await nextSlate(d);
       await d.morph(

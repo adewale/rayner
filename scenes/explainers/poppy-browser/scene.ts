@@ -1,11 +1,11 @@
 import { clearRoute } from '../lib/clear-route.ts';
 import { AnimationGroup, Group, Rectangle, Scene, Text } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import { answerOf, isRefusal, settingsOf, stage, Machine, view } from '../../../explain/index.ts';
-import type { ExplainerMeta, Setting, DrawContext, Transition } from '../../../explain/index.ts';
-import { TONE, beats, carry, codeSlip, cookie, flight, pass } from '../lib/poppy-kit.ts';
+import { answerOf, setting, settingsOf, stage, Machine, view } from '../../../explain/index.ts';
+import type { ExplainerMeta, DrawContext, Transition } from '../../../explain/index.ts';
+import { storyStates, TONE, beats, carry, codeSlip, cookie, flight, pass } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
-import { ATTACK_CODE, JOIN_EVENTS, PHISH_CODE, bound, end, next, start, storyOf } from './model.ts';
+import { ATTACK_CODE, JOIN_EVENTS, PHISH_CODE, bound, end, next, start, storyOf, websiteAllows } from './model.ts';
 import type { JoinEvent, SignIn, World } from './model.ts';
 import {
   ATTACK_Y, COUNTER_X, EVIL_HALF_AT, EVIL_OUT, EVIL_SIDE_X, JOIN_AT, MESSAGE_AT, MESSAGE_FROM, PAGE_AT, PALETTE, ROAD_A_FROM, ROAD_B, ROAD_B_FROM, SEAL_AT, SESSION_AT, SHOWN_START, SIDE_X, WIN_RIGHT,
@@ -68,29 +68,19 @@ export default class PoppyBrowser extends Scene {
     ],
   } satisfies ExplainerMeta;
   static settings = [
-    {
-      id: 'signin',
-      label: 'Your agent is',
-      default: 'signed-in',
-      options: [
-        { value: 'signed-in', label: 'Signed in' },
-        { value: 'signed-out', label: 'Signed out' },
-        { value: 'no-scope', label: 'Signed in, no browser scope' },
-      ],
-    },
-  ] as const satisfies readonly Setting[];
+    setting('signin', 'Your agent is', [
+      ['signed-in', 'Signed in'],
+      ['signed-out', 'Signed out'],
+      ['no-scope', 'Signed in, no browser scope'],
+    ]),
+  ];
   override state: World = start(SIGN_INS[settingsOf(this, PoppyBrowser).signin]!);
   override shown: Shown = { ...SHOWN_START };
 
   override async construct() {
     const signIn = this.state.signIn, story = storyOf(signIn);
-    // The world after each event of the story, from the model, so the words say what it computed.
-    const after = story.reduce<World[]>((worlds, event) => {
-      const world = next(worlds.at(-1)!, event);
-      if (isRefusal(world)) throw new Error(`the story's ${event} is refused: ${world.reason}`);
-      return [...worlds, world];
-    }, [this.state]);
-    const browsed = after.find((w) => w.last?.event === 'browse')!.last;
+    const after = storyStates(this.state, story, next);
+    const browsed = after[story.indexOf('browse') + 1]!.last;
     if (browsed?.event !== 'browse') throw new Error('the story has no browse');
     const signedIn = browsed.visit.via === 'session';
 
@@ -210,56 +200,57 @@ export default class PoppyBrowser extends Scene {
     });
 
     await this.step('fetch', {
-      title: 'A browser carries cookies, not headers',
-      line: 'The agent’s own fetch carries its seal, never its key.',
-      caption:
-        'Your agent fetches the size guide on example.com with its own HTTP client. The request carries its seal and never its key, so it is signed out even when the agent is signed in. A browser sends cookies, not the agent’s headers, so it needs its own way into the Session, and it must be one the agent controls, not yours. A shop can ask agents not to browse at all (web.disabled), but cannot enforce it.',
+      title: 'Can the browser see your orders?',
+      line: 'The agent’s own page fetch carries its seal, never its key.',
+      caption: 'The agent can fetch the size guide signed out. To use the same Session in its own browser, it needs a cookie. How can the browser get one while the agent keeps its key?',
     });
     await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
     await this.play(machine.sendSequence(story.slice(0, 1)));
 
     await this.step('load', {
-      title: 'The Company tears a ticket in two',
-      line: 'One half to read, one half to keep.',
-      caption: `The browser opens example.com’s join page. The page shows a one-time code, and the same answer leaves a cookie on the browser’s shelf that ties the code to this browser, like one ticket torn in two: the code to read, the cookie to keep. No page can read the cookie. ${answerOf(this)}.`,
+      title: 'A ticket torn in two',
+      line: 'The page shows the code. The browser keeps the cookie.',
+      caption: `The join page at example.com shows a one-time code. The response also sets a cookie that page scripts cannot read. ${answerOf(this)}.`,
     });
     await this.play(machine.sendSequence(story.slice(1, 2)));
 
     const lacking = signIn === 'signed in without the browser scope';
     await this.step('authorize', {
       title: 'Only the agent can stamp the code',
-      line: lacking ? '403: the key lacks poppy:browser-sign-in.' : signIn === 'signed in' ? 'Seal and key go; the browser never sees the key.' : 'Seal alone: the Session, no account.',
-      caption: lacking
-        ? 'The agent reads the code from its own browser and sends it on its own road, with its seal and its key. The key lacks the tooth for poppy:browser-sign-in, so the answer is 403 and the stub stays unstamped. The agent sends the same code again without its key, and the Company stamps it for the Session with no account. The key never touches the browser’s road.'
-        : signIn === 'signed in'
-          ? 'The agent reads the code from its own browser and sends it on its own road, with its seal and its key. The Company checks the seal, finds the key’s tooth for poppy:browser-sign-in, and stamps its stub of the code: this Session, your account, these scopes. 204. The key never touches the browser’s road.'
-          : 'The agent reads the code from its own browser and sends it on its own road, with its seal. It holds no key, so the Company stamps its stub of the code for this Session with no account, and the browser will join signed out. 204. A key, once the agent has one, never touches the browser’s road.',
+      line: lacking ? '403: the key lacks poppy:browser-sign-in.' : signIn === 'signed in' ? 'The browser never sees the key.' : 'The agent sends its seal alone.',
+      caption: 'The agent reads the code from its own browser and sends it with its seal. The key never touches the browser’s road. ' + (lacking
+        ? 'The shop refuses the key because the browser scope is missing. The agent tries again without the key. The shop stamps the code for the Session alone.'
+        : signedIn ? 'The key includes poppy:browser-sign-in. The shop stamps the code for this Session and your account.'
+          : 'The shop stamps the code for the Session alone.'),
     });
-    await this.play(machine.sendSequence(story.slice(2, lacking ? 4 : 3)));
-    const k = lacking ? 4 : 3;
+    const k = story.indexOf('submit');
+    await this.play(machine.sendSequence(story.slice(2, k)));
 
     await this.step('submit', {
       title: 'The halves meet in one browser',
-      line: 'Code and cookie fit; the browser gets the Session’s cookie.',
-      caption:
-        'Now the browser submits the form. The code goes back with the cookie half from its shelf, and the Company checks that the half fits this stub, that the stub is stamped, and that it was not used before; a code works once, whatever the answer. It fits, so the Company sets the Session’s own cookie on the shelf. Only this browser held that half, and only the agent could stamp the stub.',
+      line: 'The browser gets a Session cookie.',
+      caption: 'The form submits the stamped code alongside its matching cookie. Only this browser held that half, and only the agent could stamp the code. Submitting spends it, even if the check fails. This browser had no earlier login.',
+      predict: {
+        prompt: 'Can this browser now see the account’s orders?',
+        options: ['Yes', 'No'], answer: websiteAllows(browsed.visit, 'orders:read', 'applies scopes').allowed ? 'Yes' : 'No',
+      },
     });
     await this.play(machine.sendSequence(story.slice(k, k + 1)));
 
     await this.step('browse', {
-      title: 'The browser browses as the Session',
-      line: signedIn ? 'Signed in to your account, within the key’s scopes.' : 'The same Session, signed out.',
-      caption: signedIn
-        ? 'The browser opens your orders, and its cookie makes the request the Session’s: signed in to account A, within the key’s scopes, whatever cookies it had before. Where a website cannot apply scopes, poppy:browser-sign-in means everything your account can do there; the Company must say so when you approve it, and set web.unscoped in poppy.json. The key itself stayed with the agent.'
-        : 'The browser opens your orders as the Session, signed out: the shop sees the same visitor as the agent’s other requests, and no account. Signing the browser in takes a key with poppy:browser-sign-in. Where a website cannot apply scopes, that scope means everything your account can do there; the Company must say so, and set web.unscoped in poppy.json.',
+      title: signedIn ? 'The browser joins your account' : 'The browser joins signed out',
+      line: 'Try the same join with a different sign-in setting.',
+      caption: (signedIn
+        ? 'Here the cookie links the browser to account A within its approved scopes.'
+        : 'The shop recognises the Session but sees no account. Signing in the browser requires poppy:browser-sign-in.') +
+        ' On a site that cannot enforce scopes, this permission gives full website access. The shop must disclose that at approval and set web.unscoped.',
     });
     await this.play(machine.sendSequence(story.slice(k + 1, k + 2)));
 
     await this.step('logins', {
-      title: 'A join and the login the browser had',
-      line: 'A key replaces the old login; no key leaves it.',
-      caption:
-        'A browser may already be logged in on the website from before. A join without a key leaves that login alone, and scopes do not apply to it. A join with a key signs the browser in to that account in its place, and when the Session’s sign-in ends, by sign-out, disconnection, expiry or a join without a key, the browser is signed out: the earlier login does not come back.',
+      title: 'What if the browser was already signed in?',
+      line: 'Watch what happens to the older login.',
+      caption: 'Joining without a key leaves an independent login alone. Joining with a key replaces it. When that Session’s account access ends, the browser signs out. The earlier login stays gone.',
     });
     // The map fades out whole, then the table fades in whole: no part shrinks, since the two pictures share nothing.
     await this.play(s.clear({ runTime: 0.6 }));
@@ -267,9 +258,8 @@ export default class PoppyBrowser extends Scene {
 
     await this.step('forge', {
       title: 'A stamped code without its cookie',
-      line: 'Stamped by the attacker, but no cookie came with it.',
-      caption:
-        'Now be the attacker. It opens the join page in its own browser and stamps the code in its own Session, signed in to its account. Then a page on evil.example makes your agent’s browser post that code. Had it worked, your agent would shop inside the attacker’s account. It fails: a browser sends no join cookie with a form from another site, and no other host can plant one, so the stub arrives alone.',
+      line: 'A different browser cannot supply the matching half.',
+      caption: 'A form from another site submits a code authorised in another browser. The join cookie stays behind. Without that matching cookie, the shop refuses the join.',
     });
     // And back: the table fades out, and the map, with the attacker's browser now on it, fades in.
     await this.play(s.clear({ runTime: 0.6 }));
@@ -280,9 +270,8 @@ export default class PoppyBrowser extends Scene {
 
     await this.step('phish', {
       title: 'A cookie without a stamp',
-      line: 'Now play the attacker: which half is missing?',
-      caption:
-        'The attacker’s browser holds the cookie for a code, so it sends your agent that code in a message, hoping for a stamp. No check at example.com would stop it; only your agent’s own rule does: it stamps a code only from its own browser’s page. So it declines, and the stub arrives with its half but no stamp. Press the buttons to play agent and attacker yourself, in any order.',
+      line: 'Try both cases. Which check protects each one?',
+      caption: 'A code arrives in a message. The other browser has the matching cookie, but your agent stamps only codes it reads on its own browser’s join page. No check at the shop prevents this. Only your agent’s own rule does. Try the two failures in either order.',
     });
     await this.play(machine.sendSequence(story.slice(k + 3, k + 4)));
   }

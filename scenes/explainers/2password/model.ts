@@ -34,6 +34,10 @@ export const ITEMS: readonly Item[] = [
   item('2', 'Cloud Login', 'LOGIN', 'Work', 'password', 'PASSWORD'),
   item('3', 'Database', 'DATABASE', 'Work', 'password', 'PASSWORD'),
 ];
+/** Same vault, field names and item IDs. Rotate just the fictional Cloud API value. */
+export const ROTATED = ITEMS.map(item => item.title === 'Cloud API'
+  ? { ...item, fields: item.fields.map(field => ({ ...field, value: 'secret-cloud-new' })) }
+  : item);
 export const SUGGESTION_THRESHOLD = 0.6;
 const SUGGESTIONS_PER_MISS = 3;
 /** Not in the code: the README says each command needs one desktop approval, and a service account none. */
@@ -134,6 +138,7 @@ export function run(
   auth: 'desktop' | 'service',
   assignments: Record<string, string>,
   command: readonly string[],
+  items: readonly Item[] = ITEMS,
 ) {
   const service = auth === 'service';
   const argv = ['op', 'run', '--', ...(service ? ['env', '-u', 'OP_SERVICE_ACCOUNT_TOKEN'] : []), ...command];
@@ -145,7 +150,7 @@ export function run(
   const childEnv: Record<string, string> = {};
   for (const [name, value] of Object.entries(opEnv)) {
     if (service && name === 'OP_SERVICE_ACCOUNT_TOKEN') continue;
-    const field = ITEMS.flatMap((i) => i.fields).find((f) => f.reference === value);
+    const field = items.flatMap((i) => i.fields).find((f) => f.reference === value);
     childEnv[name] = field ? field.value : value;
   }
   return { argv, opEnv, childEnv };

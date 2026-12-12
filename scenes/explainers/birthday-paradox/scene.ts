@@ -52,8 +52,8 @@ export default class BirthdayParadox extends Scene {
       {
         id: 'room',
         title: 'Do two of these people share a birthday?',
-        line: 'Predict: what is the chance that a room this size holds a shared birthday?',
-        caption: `A year has 365 days, so a match can seem to need a crowd. Each card is one person. Before searching the dates, guess how likely a shared birthday is in a room this size. The chances on this page assume independent birthdays, and give every day of a 365-day year the same chance, with no 29 February.`,
+        line: `Predict the chance of any match. Would you give the same odds for a match with you?`,
+        caption: `Each card is a person. Before you check the dates, guess how likely a match is among ${n} people. Assume independent birthdays and give every day of a 365-day year the same chance. Leave out 29 February.`,
         state: { people: n, sample: m.sample.first, dates: m.dates },
         // The model's exact chance, by band; the next step gives it.
         predict: { options: ['Under 20%', '20% to 40%', '40% to 60%', 'Over 60%'], answer: [0.2, 0.4, 0.6, Infinity].findIndex((top) => m.chance < top) },
@@ -91,7 +91,7 @@ export default class BirthdayParadox extends Scene {
         id: 'you',
         title: `Your own birthday: only ${m.others} chances to match`,
         line: 'Predict: how many comparisons does the whole room make?',
-        caption: `Mark the first card as you. Each square in the column compares your birthday with one other person’s. You have just one opportunity per person: the chance that someone here shares your birthday is only ${percent(m.one)}, and an even chance would take ${m.evenOthers} other people. But a match elsewhere in the room need not involve you.`,
+        caption: `You’re the first card. Cover every pair that leaves you out. The column now has just ${m.others} comparisons. The chance that someone shares your birthday is only ${percent(m.one)}. Across the whole room, the chance of at least one match was ${percent(m.chance)}. To match your birthday with an even chance would take ${m.evenOthers} other people.`,
         state: { people: n, others: m.others, one: m.one, evenOthers: m.evenOthers },
         predict: { options: [m.others, n, m.pairs, n * n].map(String), answer: String(m.pairs) },
         draw: (st, s) =>

@@ -150,7 +150,7 @@ export default class GnomeFilesExplainer extends Scene {
       title: answer,
       line: `Black cells are give-ups: ${all.length}, in ${lost.length} tasks and ${people === 6 ? 'all six' : people} columns.`,
       // The reasons are the WHY findings above.
-      caption: `No small group accounts for the give-ups: every one of the six gave up at least once, ${listed(once)} once each. All ${all.length} came on menu tasks, though nine of the eleven tasks used menus. The report’s reasons point at where the commands sat: those who quit Undo never opened the Main Menu, those who quit Select All reached for Ctrl+A or dragging, and those who quit Open Item Location had not checked the file’s right-click menu.`,
+      caption: `No single participant explains the pattern. In these sessions every one of the six gave up at least once, ${listed(once)} once each. All ${all.length} give-ups involved menus, but nine of the eleven tasks used menus. Those who gave up on Undo never opened the Main Menu. Would a visible button help? That needs another test.`,
     });
     await s.clear();
     {

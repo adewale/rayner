@@ -24,7 +24,7 @@ Run these commands in a checkout. In an installed project substitute `npx rayner
 | What changed? | Feedback to use |
 | --- | --- |
 | A rule or test input | `node --test sort/model.test.ts`. Try a plausible wrong rule and see the independent test fail. |
-| One line, label or layout | Keep `npm run rayner -- preview sort --watch` running. Reload and inspect the same step. |
+| One line, label or layout | Keep `npm run rayner -- preview sort --watch` running. Save and inspect the same step after the automatic reload. |
 | A reader’s experiment | `npm run rayner -- see sort --link '?order=numeric&step=result'`. Use `--json` for a program or `--out result.svg` for a picture. |
 | Choreography | Play it in the preview. `npm run rayner -- film sort` gives frame strips to inspect identity and timing. |
 | A shared rule or caption | `npm run rayner -- check sort --json` covers the scene’s scenarios. Use `describe sort` for their states and words. |

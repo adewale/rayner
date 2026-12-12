@@ -1,8 +1,8 @@
 import { AnimationGroup, Scene } from '../../../src/index.ts';
-import { answerOf, isRefusal, settingsOf, stage, Machine, view } from '../../../explain/index.ts';
-import type { ExplainerMeta, Setting, Transition } from '../../../explain/index.ts';
-import { beats, carry, flight, pass } from '../lib/poppy-kit.ts';
-import { POPPY_EVENTS, STORY, next, start } from './model.ts';
+import { answerOf, setting, settingsOf, stage, Machine, view } from '../../../explain/index.ts';
+import type { ExplainerMeta, Transition } from '../../../explain/index.ts';
+import { beats, carry, flight, pass, storyStates } from '../lib/poppy-kit.ts';
+import { POPPY_EVENTS, STORY, agentRequest, answer, next, start } from './model.ts';
 import type { PoppyEvent, Scope, World } from './model.ts';
 import { DOCUMENT_ROUTE, LANES, LANE_Y, PALETTE, REQUEST_TOKEN_SCALE, SEAL_AT, THIEF_FROM, documentToken, drawWorld, keyRoute, routeOf, sayWorld } from './picture.ts';
 import type { Lane } from './picture.ts';
@@ -38,31 +38,19 @@ export default class Poppy extends Scene {
       'https://www.rfc-editor.org/rfc/rfc9449',
     ],
     claims: [
-      { says: 'signs every request', test: 'model.test.ts: every request the agent sends carries a Session header' },
+      { says: 'signs each Session request', test: 'model.test.ts: every request the agent sends carries a Session header' },
       { says: 'never grants account access', test: 'model.test.ts: a Session header never grants account access' },
     ],
   } satisfies ExplainerMeta;
   static settings = [
-    {
-      id: 'approve',
-      label: 'You approve',
-      default: 'read-write',
-      options: [
-        { value: 'read-write', label: 'Read and write' },
-        { value: 'read-only', label: 'Read only' },
-      ],
-    },
-  ] as const satisfies readonly Setting[];
+    setting('approve', 'You approve', [['read-write', 'Read and write'], ['read-only', 'Read only']]),
+  ];
   override state: World = start(APPROVALS[settingsOf(this, Poppy).approve]!);
 
   override async construct() {
     const approves = APPROVALS[settingsOf(this, Poppy).approve]!, scopes = approves.join(' and ');
     // The world after each event of the story, from the model, so the words say what it computed.
-    const after = STORY.reduce<World[]>((worlds, event) => {
-      const world = next(worlds.at(-1)!, event);
-      if (isRefusal(world)) throw new Error(`the story's ${event} is refused: ${world.reason}`);
-      return [...worlds, world];
-    }, [start(approves)]);
+    const after = storyStates(this.state, STORY, next);
     const answered = (event: number) => {
       const last = after[event + 1]!.last;
       if (last?.kind !== 'request') throw new Error(`the story expected a request at event ${event}`);
@@ -169,7 +157,7 @@ export default class Poppy extends Scene {
       title: 'One Session, three lanes',
       line: 'The website and the chat join the same Session.',
       caption:
-        'The same seal works on each lane. The agent’s browser joins the Session with a one-time code, so the website sees the same visitor and the same cart. In the chat, the Company’s own agent answers a question about sizes, and each message says whether a person or an AI wrote it. Look at what the Company knows: the Session has not changed.',
+        'A fresh seal identifies the same agent on each lane. The agent’s browser joins the Session with a one-time code, so the website sees the same visitor and the same cart. In the chat, the Company’s own agent answers a question about sizes, and each message says whether a person or an AI wrote it. Look at what the Company knows: the Session has not changed.',
     });
     await this.play(machine.sendSequence(STORY.slice(2, 4)));
 
@@ -182,8 +170,9 @@ export default class Poppy extends Scene {
 
     await this.step('approve', {
       title: 'You hand over a key, not your password',
-      line: 'Standard OAuth, on the Company’s own page.',
-      caption: `The agent sends you to the Company’s sign-in page. You sign in there and approve ${scopes}. The Company gives the agent an access token, drawn as a key with one tooth for each scope you approved. Your password stays with you, and the Company can take this one key back without locking you out. Sign-in does not mention the Session: what the Company knows has not changed.`,
+      line: `You approve ${scopes}. Will the shop accept the exchange now?`,
+      predict: { options: ['Accept', 'Refuse'], answer: both.status === 200 ? 'Accept' : 'Refuse' },
+      caption: `On the shop’s own page you approve ${scopes}. Each tooth on the key stands for one granted scope. The agent gets this key without learning your password. The Session stays separate until a request carries the key.`,
     });
     await this.play(machine.sendSequence(STORY.slice(5, 6)));
 
@@ -191,9 +180,9 @@ export default class Poppy extends Scene {
     await this.step('both', {
       title: made ? 'Seal and key together' : 'A key cut for reading cannot exchange',
       line: made ? `${both.status}: the exchange is made.` : `${both.status}: the key lacks ${both.needs}.`,
-      caption: `The same request now carries both, and the Company joins them: this Session may act on your account, within ${scopes}. ${
+      caption: `The retry carries a fresh seal and a key for ${scopes}. ${
         made
-          ? 'The exchange is made. The seal also covers the key, so the Company can tell that the agent holding the key is the agent that signed.'
+          ? 'This shop accepts the exchange. The seal binds the key to this request. This example stops at the scope check. A separate approval of exact terms would be an extra step.'
           : `That does not cover an exchange, so the answer is ${both.status}, naming ${both.needs}. The Company grants no scope beyond what you approved, so the agent has to ask you again. Switch “You approve” to see the exchange go through.`
       }`,
     });
@@ -206,11 +195,11 @@ export default class Poppy extends Scene {
     });
     await this.play(machine.sendSequence(STORY.slice(7, 8)));
 
+    const retry = answer(agentRequest(after.at(-1)!, 'exchange'));
     await this.step('sign-out', {
       title: 'Take the key back, keep the Session',
-      line: 'Now drive it yourself: a refused press says why.',
-      caption:
-        'The agent gives up its token, and account access ends. The Session carries on, with the same User ID and the same cart. Press the events to drive the protocol yourself, and read why a refused press is refused. One limit: Poppy binds agents that choose to follow it. An agent that types your password into the website looks like you, and the Company cannot tell.',
+      line: `Exchange before sign-out: ${both.status}. A new attempt now: ${retry.status}.`,
+      caption: `The earlier exchange got ${both.status}. Sign-out ends account access. The same User ID and cart remain. A fresh exchange would get ${retry.status}, asking for ${retry.needs}. Switch “You approve” and compare the two answers again. To try it yourself, start with “Read poppy.json”.`,
     });
     await this.play(machine.sendSequence(STORY.slice(8, 9)));
   }

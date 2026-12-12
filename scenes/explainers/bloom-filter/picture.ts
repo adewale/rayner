@@ -137,7 +137,7 @@ export function drawRow(s: DrawContext, row: Row): Group {
   const c = row.check;
   const grid = drawBits(s, row.bits, row.owners, c?.locations ?? [], (j) => !!c && c.locations.includes(j) && !row.bits[j]);
   const query = c
-    ? `Check ${c.word}: bits ${c.locations.join(', ')}`
+    ? `${c.word}: ${c.locations.map(j => `${j}=${row.owners[j]!.join('+') || '0'}`).join(', ')}`
     : row.cleared.length
       ? `${listed(row.cleared)} left: bits ${row.cleared.flatMap((w) => locations(w, row.size)).join(', ')} set to 0`
       : 'Take a name, or check one';

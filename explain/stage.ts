@@ -97,12 +97,19 @@ type StepOf<S> = S extends object
   : never;
 
 /** The keys are the labels. Keep all the values in the checked view and its text description. */
-function stateCard(state: object, context: DrawContext): Card {
+function stateCard(state: object, context: DrawContext, layout?: { width: number; top: number }): Card {
   const rows = Object.entries(state);
   if (!rows.length || rows.some(([label, value]) =>
     !label.trim() || !['string', 'number', 'boolean'].includes(typeof value) || !String(value).trim()))
     throw new TypeError('s.steps(): give the card named, non-empty text, number or boolean fields, or supply draw(state, context)');
-  return card(context, rows, { size: 0.64 });
+  const panel = card(context, rows, { size: 0.64, width: layout?.width });
+  if (layout) panel.shift([0, layout.top - panel.panel.box()![3]]);
+  keyed(panel.panel, 'state:panel');
+  for (const [name, label] of panel.labels) {
+    keyed(label, 'label:' + name);
+    keyed(panel.values.get(name)!, 'value:' + name);
+  }
+  return panel;
 }
 
 /** Options for `stage.steps`: `kind` puts every step on that path (default 'main'). */
@@ -734,7 +741,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     },
     /**
      * Present steps in turn. Omit draw for a card of named strings, numbers or booleans.
-     * Each step clears the stage and fades in a view of its own local state;
+     * Consecutive default cards update in place. Custom drawings start on a clear stage;
      * `rayner check` holds it to its draw as it holds every view. The scene's model is unchanged.
      * `kind: 'short'` marks the steps as the reader's short path before the main one; each step's
      * own `kind` overrides the list's. Each step is typed by its own state, so one list can hold
@@ -742,18 +749,33 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
      * are theirs, not the scene's model type; the trace records each as `StepRecord.state`.
      */
     async steps<T extends readonly object[] | []>(list: { readonly [K in keyof T]: StepOf<T[K]> }, { kind: listKind = 'main' }: StagedStepsOptions = {}): Promise<void> {
-      for (const step of list as readonly StepOf<object>[]) {
+      const steps = list as readonly StepOf<object>[];
+      let previous: Mobject | undefined;
+      let end = 0, layout: { width: number; top: number } | undefined;
+      for (const [i, step] of steps.entries()) {
         const kind = step.kind ?? listKind;
         const begun = await scene.step(step.id, {
           title: step.title, line: step.line, caption: step.caption,
           ...(step.audio ? { audio: step.audio } : {}), ...(kind !== 'main' ? { kind } : {}), ...(step.predict ? { predict: step.predict } : {}),
         });
-        await this.clear({ runTime: 0.18 });
-        const state = cloneJson(step.state, 's.steps()', 'state', ` (step ${JSON.stringify(step.id)})`);
+        const specimen = (part: StepOf<object>) => cloneJson(part.state, 's.steps()', 'state', ` (step ${JSON.stringify(part.id)})`);
+        const state = specimen(step);
+        // Reserve the dimensions of a run of cards, never the future labels or values.
+        // Appending the answer below the input should leave both edges of the input still.
+        if (i >= end) {
+          previous = layout = undefined;
+          end = i;
+          while (end < steps.length && steps[end]!.draw === undefined && (steps[end]!.kind ?? listKind) === kind) end++;
+          if (end > i + 1) {
+            const panels = steps.slice(i, end).map(part => stateCard(specimen(part), this.drawing).panel);
+            layout = { width: Math.max(...panels.map(p => p.width())), top: Math.max(...panels.map(p => p.box()![3])) };
+          }
+        }
+        if (!previous) await this.clear({ runTime: 0.18 });
         setStepState(begun, state);
-        const context = this.drawing;
+        const context = this.drawing, size = layout;
         const picture = new View(scene, (st: object) => {
-          const drawn = step.draw === undefined ? stateCard(st, context) : step.draw(st, context);
+          const drawn = step.draw === undefined ? stateCard(st, context, size) : step.draw(st, context);
           if (kind === 'short') keyed(drawn, 'reader-picture');
           return drawn;
         }, { place: false, drawing: context }, state);
@@ -764,7 +786,15 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         // Describe the drawn labels (or the step's own words for its picture), not the state object or the
         // authored caption; a part that describes itself is described by itself, so its text is not repeated.
         const words = partsSeen(drawing).words.filter(Boolean).join('. ');
-        await this.enter(picture, { runTime: kind === 'short' ? 0.25 : 0.24, describe: step.describe ? step.describe(state) : words });
+        const describe = step.describe ? step.describe(state) : words;
+        if (previous) {
+          await scene.play(new Transform(previous, picture, { match: { by: 'key', text: 'whole' }, runTime: 0.42 }));
+          overlays.delete(previous);
+          scene.remove(previous);
+          this.keep(picture, { describe });
+          scene.add(picture);
+        } else await this.enter(picture, { runTime: kind === 'short' ? 0.25 : 0.24, describe });
+        previous = picture;
       }
     },
   };

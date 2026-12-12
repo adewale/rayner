@@ -1,15 +1,11 @@
 // The answers to the script's reader questions, computed from the model: rayner check holds script.md's to these.
-import { isRefusal } from '../../../explain/index.ts';
+import { storyStates } from '../lib/poppy-kit.ts';
 import { POPPY_JSON } from '../poppy/model.ts';
 import { BROWSER_SIGN_IN, HELP_URL, STORY, joinEffect, next, pageFetch, start, storyOf } from './model.ts';
 import type { JoinEvent, Last, SignIn, SubmitAnswer, Visit, World } from './model.ts';
 
 const play = (signIn: SignIn, events: readonly JoinEvent[]): World =>
-  events.reduce<World>((w, e) => {
-    const after = next(w, e);
-    if (isRefusal(after)) throw new Error(`${e}: ${after.reason}`);
-    return after;
-  }, start(signIn));
+  storyStates(start(signIn), events, next).at(-1)!;
 const lastOf = <E extends Last['event']>(w: World, event: E) => {
   if (w.last?.event !== event) throw new Error(`the last event was not ${event}`);
   return w.last as Extract<Last, { event: E }>;

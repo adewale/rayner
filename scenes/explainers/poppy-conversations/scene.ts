@@ -1,8 +1,8 @@
 import { AnimationGroup, Scene, Succession, Text } from '../../../src/index.ts';
 import type { Animation } from '../../../src/index.ts';
-import { answerOf, isRefusal, stage, Machine, view } from '../../../explain/index.ts';
+import { answerOf, stage, Machine, view } from '../../../explain/index.ts';
 import type { Choreography, ExplainerMeta, Transition } from '../../../explain/index.ts';
-import { beats, flight } from '../lib/poppy-kit.ts';
+import { storyStates, beats, flight } from '../lib/poppy-kit.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
 import { STORY, TABLE_EVENTS, activeOf, bound, next, openDirectOf, start } from './model.ts';
 import type { TableEvent, World } from './model.ts';
@@ -54,12 +54,7 @@ export default class Conversations extends Scene {
   override shown: Shown = {};
 
   override async construct() {
-    // The world after each event of the story, from the model.
-    STORY.reduce<World>((w, event) => {
-      const after = next(w, event);
-      if (isRefusal(after)) throw new Error(`the story's ${event} is refused: ${after.reason}`);
-      return after;
-    }, start());
+    const after = storyStates(this.state, STORY, next);
 
     const s = stage(this, { palette: { ...PALETTE }, heading: false });
     const world = view(this, (w, sh, drawing) => drawWorld(w, drawing, sh), { drawing: s.drawing, place: false });
@@ -164,51 +159,50 @@ export default class Conversations extends Scene {
     });
 
     await this.step('open', {
-      title: 'Your agent opens a conversation',
-      line: 'Predict: where will the shop’s reply come from?',
-      caption:
-        'Your agent wants to exchange the jacket from order 1042, so it talks with example.com’s own agent: JSON over HTTPS, signed with its Session header as chapter 1 showed. Its first message starts the conversation. The answer is 201 with a Conversation ID, cnv_8f3Kd2, and no reply: the Company has accepted the message, not answered it, so working is true. Where will the reply come from?',
+      title: 'Two agents are talking about your jacket',
+      line: 'Who actually wrote the reply?',
+      caption: 'Your agent asks the shop to exchange the jacket on order 1042. The shop returns 201 and Conversation ID cnv_8f3Kd2. It has accepted the message. The reply will arrive separately. Look for two clues in the next event. Which side sent it? Was the writer human?',
     });
     await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
     await this.play(machine.sendSequence(STORY.slice(0, 1)));
 
     await this.step('read', {
       title: 'Replies are read, not returned',
-      line: 'Read until working is false.',
-      caption: `The agent reads events from its last cursor, by polling, holding the read open, or streaming. Reply events say who wrote them: here an AI. ${answerOf(this)}. If a request is lost, retry with the same request ID: the Company acts once. Use these controls to ask for a person, invite the User and open a Direct Conversation.`,
+      line: 'The first reply comes from the shop’s AI.',
+      caption: `Your agent reads events from its last cursor until working is false. Check the role and author.type on each turn. ${answerOf(this)}. Ask for a person here, or follow the handoff.`,
     });
     await this.play(machine.sendSequence(STORY.slice(1, 2)));
     machine.offer();
 
     await this.step('person', {
-      title: 'A person takes the empty seat',
-      line: 'Pending, then a person joins: responder is human.',
-      caption:
-        'The agent asks for a person. Handoff turns pending while the Company looks, and its agent keeps answering meanwhile, so responder stays agent. When Alex joins, handoff is none again, responder is human, and Alex’s reply carries the person mark. Had nobody been free, handoff would go back to none and the Company Agent would say why. A cancel may not take effect, so the agent watches these fields.',
+      title: 'Alex takes over at the shop',
+      line: 'The shop stays on the same side. The writer changes.',
+      caption: 'While handoff is pending the shop’s AI can still reply. Had nobody been free, it would explain why. When Alex joins, responder changes to human. Now Alex wants to speak directly to you.',
+      predict: {
+        prompt: 'Will that invitation alone open a Direct Conversation?',
+        options: ['Yes', 'No'], answer: openDirectOf(after[STORY.indexOf('invite') + 1]!) ? 'Yes' : 'No',
+      },
     });
     await this.play(machine.sendSequence(STORY.slice(2, 5)));
 
     await this.step('invite', {
-      title: 'The Company asks for you',
-      line: 'Predict: can the Company bring you in itself?',
-      caption:
-        'Alex wants to confirm the exchange with you, not with your agent. The Company cannot reach you. It can only add a user_requested event to the conversation, with a short reason, and none of the four fields changes. The invitation lands in front of your agent, which asks you whether you want to talk. What happens if you say no?',
+      title: 'Alex can ask. You can decline.',
+      line: 'The invitation lands with your agent.',
+      caption: 'The shop cannot seat you at the table. It can only add a user_requested event with a reason. The four conversation fields stay unchanged. Your agent asks whether you want to talk and can decline on your behalf.',
     });
     await this.play(machine.sendSequence(STORY.slice(5, 6)));
 
     await this.step('direct', {
-      title: 'A second, smaller table',
+      title: 'You agree to a second conversation',
       line: 'Only your agent can open it.',
-      caption:
-        'You agree, so your agent opens a Direct Conversation: a new conversation, linked to the first, where you speak for yourself and your agent may watch. The Company keeps the earlier history, and you need not read it. Had you said no, your agent would have told the Company for you. While the small table is open, the first one waits: a message there gets 409 direct_conversation_open.',
+      caption: 'The smaller table is a Direct Conversation linked to the first. You speak for yourself and your agent can observe. The shop keeps the earlier history. A new message at the first table now gets 409 direct_conversation_open.',
     });
     await this.play(machine.sendSequence(STORY.slice(6, 9)));
 
     await this.step('words', {
-      title: 'Your own words are marked human',
-      line: 'The same words from your agent would be marked AI.',
-      caption:
-        'You type “Medium, please.” and your agent sends it as written, marked human. Had your agent passed on your wish in its own words, as a summary, the message would be marked agent: only your own words count as yours. The specialist’s reply carries the person mark too, so all four voices stay distinct. Draft 1.0 adds that either side reads a mark it does not know as AI, so nothing passes for a person’s words unless it says human.',
+      title: '“Medium, please.” Who wrote that?',
+      line: 'You and your agent can send identical text.',
+      caption: 'You typed those words, so the message carries the human mark. A summary written by your agent carries the agent mark, even if it says exactly the same thing. In this protocol only your own words count as yours. An unknown author type is treated as AI.',
     });
     await this.play(machine.sendSequence(STORY.slice(9, 11)));
 
@@ -222,10 +216,9 @@ export default class Conversations extends Scene {
     await this.play(world.sync({ runTime: 0.8, match: { by: 'key', text: 'whole' } }));
 
     await this.step('close', {
-      title: 'The small table closes, the big one listens',
-      line: 'Now drive both sides yourself: refusals say why.',
-      caption:
-        'Your agent closes the Direct Conversation; the first conversation takes messages again. A close takes priority: the Company may drop requests it has not acted on, so read until working is false before closing. Closing does not cancel the exchange. Try both sides’ events and read why refusals occur. To repeat the handoff and invitation, return to “Replies are read, not returned”.',
+      title: 'The original conversation resumes',
+      line: 'A closed chat can still have an exchange in progress.',
+      caption: 'Your agent waits for the reply before closing the small table, since a close can drop an unprocessed message. Closing the chat leaves the exchange intact. Return to “Replies are read, not returned” and try declining the invitation. Who speaks next?',
     });
     this.shown = {};
     await this.play(world.sync({ runTime: 0.6, match: { by: 'key', text: 'whole' } }));

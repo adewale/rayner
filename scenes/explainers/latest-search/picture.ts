@@ -9,8 +9,6 @@ import type { StagedStep } from '../../../explain/index.ts';
 /** What the user typed for each search: A is the older keystroke, B the latest. */
 export const TYPED: Record<Query, string> = { A: 'ca', B: 'cat' };
 const q = (query: Query | null) => (query ? `“${TYPED[query]}”` : 'nothing');
-/** The ticket each search takes as it starts: A starts first. */
-const TICKET: Record<Query, number> = { A: 1, B: 2 };
 /** The guarded handler's check, as one line: the last line of the tickets step's code, set at the
  * same size, so it sits in the same place in every step that shows it. */
 const CHECK = 'if (ticket === latest) publish(result)';
@@ -159,11 +157,22 @@ export async function story(order: CompletionOrder, answer: string): Promise<{ r
   const done = off.snapshots.slice(1).map((x) => x.completed.at(-1)!);
   const [first, last] = done as [Query, Query];
   const staleWins = off.snapshots.at(-1)!.shown !== 'B';
-  const latest = TICKET.B;
+  const events: RaceEvent[] = ['start A', 'start B', `${first} lands`, `${last} lands`];
+  // Both machines play these events; their runs must agree with the real promises' runs.
+  const playedOff = raceReplay(false, events), playedOn = raceReplay(true, events);
+  if (JSON.stringify(playedOff.writes) !== JSON.stringify(off.snapshots.at(-1)!.writes) || JSON.stringify(playedOn.writes) !== JSON.stringify(on.snapshots.at(-1)!.writes))
+    throw new Error('the race machine and the promise run disagree');
+
+  const { latest, tickets: { A, B } } = playedOn;
+  if (A === null || B === null) throw new Error('both searches must have started');
+  const tickets = { A, B };
+  // Let the two promise completions decide the predictions, including the ignored landing.
+  const published = (i: number) => on.snapshots[i + 1]!.writes.length > on.snapshots[i]!.writes.length;
+  const prediction = (i: number) => ({ options: ['Published', 'Dropped'], answer: published(i) ? 'Published' : 'Dropped' });
 
   const decisions = done.map((query, i): StagedStep<Decision> => {
-    const ticket = TICKET[query],
-      accepted = ticket === latest,
+    const ticket = tickets[query],
+      accepted = published(i),
       without = off.snapshots[i + 1]!.shown,
       withGuard = on.snapshots[i + 1]!.shown;
     const page =
@@ -177,12 +186,12 @@ export async function story(order: CompletionOrder, answer: string): Promise<{ r
         : `Answer: dropped. ${q(query)} lands with ticket ${ticket}, not the latest ${latest}`,
       line:
         i === 0
-          ? `Predict: ${q(done[1]!)} lands next with ticket ${TICKET[done[1]!]}. Published or dropped?`
+          ? `Predict: ${q(done[1]!)} lands next with ticket ${tickets[done[1]!]}. Published or dropped?`
           : `Latest is still ${latest}: finishing a search does not change it.`,
       caption: `${q(query)} carries ticket ${ticket} and latest is ${latest}, so the guard ${accepted ? 'publishes its results' : 'drops its results'}. ${page}`,
       state: { query, ticket, latest, accepted, off: off.snapshots[i + 1]!, on: on.snapshots[i + 1]! },
       // The next landing's fate under the guard, from its ticket; the next step answers it.
-      ...(i === 0 ? { predict: { options: ['Published', 'Dropped'], answer: TICKET[done[1]!] === latest ? 'Published' : 'Dropped' } } : {}),
+      ...(i === 0 ? { predict: prediction(1) } : {}),
       draw: (st, s) =>
         new Group(
           tile(s, `${q(st.query)}: ticket ${st.ticket}`, { at: [-4, 2], width: 5.4, height: 1.2 }),
@@ -196,18 +205,13 @@ export async function story(order: CompletionOrder, answer: string): Promise<{ r
     };
   });
 
-  const events: RaceEvent[] = ['start A', 'start B', `${first} lands`, `${last} lands`];
-  // Both machines play these events; their runs must agree with the real promises' runs.
-  const playedOff = raceReplay(false, events), playedOn = raceReplay(true, events);
-  if (JSON.stringify(playedOff.writes) !== JSON.stringify(off.snapshots.at(-1)!.writes) || JSON.stringify(playedOn.writes) !== JSON.stringify(on.snapshots.at(-1)!.writes))
-    throw new Error('the race machine and the promise run disagree');
   return {
     events,
     race: {
       id: 'race',
       title: `Type ${q('A')}, then ${q('B')}: two searches race`,
       line: `Predict: ${q(first)} answers first and ${q(last)} last. Which results does the page end on?`,
-      caption: `Each bar is one search, from the keystroke that starts it to the moment its answer lands. ${q('A')} starts first and ${q('B')} second, and the user now wants ${q('B')}. Both are running at once, and they can finish in a different order from the one they started in; here ${q(first)} lands first. The bars show the order of events, not measured time. Both requests succeed in this example. The page starts empty and publishes results as they arrive.`,
+      caption: `You add a “t” while results for ${q('A')} are still on the way. Now you want ${q('B')}. Follow each bar from its keystroke to its answer. ${q(first)} finishes first. The page starts empty and displays each result as it arrives. Both searches succeed. The bars show event order rather than elapsed time.`,
       state: { order, completion: done, lifetimes: off.lifetimes },
       // What the unguarded page ends on, from the model's run of the real promises.
       predict: { options: [q('A'), q('B')], answer: q(off.snapshots.at(-1)!.shown as Query) },
@@ -225,19 +229,15 @@ export async function story(order: CompletionOrder, answer: string): Promise<{ r
       line: staleWins
         ? `Predict: what could tell the handler that ${q('A')} is out of date?`
         : `Predict: had ${q('B')} answered first, what would stop ${q('A')} replacing it?`,
-      caption: `${answer}. ${
-        staleWins
-          ? `The track under the bars is the page. It changes at each landing: ${q(first)} lands first and the page shows it; then ${q(last)} lands and replaces it. The user typed ${q('B')} and is left looking at results for ${q('A')}, outlined.`
-          : `The track under the bars is the page. It changes at each landing: ${q(first)} lands first and the page shows it for a moment, outlined; then ${q(last)} replaces it, so the page ends right by luck. In the other order, ${q('A')} would land on top of ${q('B')}.`
-      }`,
+      caption: `${answer}. Read the page track under the bars. It shows ${q(first)}, then ${q(last)}. Look at the red outline. By the time ${q('A')} appeared you’d already typed ${q('B')}. ${staleWins ? 'The wrong result stays on screen.' : 'Even a correct final result can hide a flash of stale data.'}`,
     },
     middle: [{
       id: 'tickets',
       title: 'Answer: number each search, and publish only the latest',
-      line: `Predict: ${q(first)} lands first with ticket ${TICKET[first]}. Published or dropped?`,
-      caption: `Give each search a ticket from a counter as it starts: ${q('A')} gets 1, ${q('B')} gets 2, and latest is now 2. Finishing changes neither. When a result lands, publish it only if its ticket is still the latest. Starting a newer request makes every older ticket stale; arrival order cannot make an old ticket current again.`,
-      state: { tickets: { A: TICKET.A, B: TICKET.B }, latest },
-      predict: { options: ['Published', 'Dropped'], answer: TICKET[first] === latest ? 'Published' : 'Dropped' },
+      line: `Predict: ${q(first)} lands first with ticket ${tickets[first]}. Published or dropped?`,
+      caption: `Issue tickets when searches start. ${q('A')} takes ${A}, then ${q('B')} takes ${B}. Finishing a search leaves the counter at ${latest}. When a result lands, publish it only if its ticket is still the latest. Starting a newer request makes every older ticket stale.`,
+      state: { tickets, latest },
+      predict: prediction(0),
       draw: (st, s) =>
         new Group(
           tile(s, `${q('A')}: ticket ${st.tickets.A}`, { at: [-4, 2], width: 5.4, height: 1.2 }),
@@ -256,11 +256,7 @@ export async function story(order: CompletionOrder, answer: string): Promise<{ r
         ? `With the guard the page ends on ${q('B')}; without it, on ${q('A')}`
         : `Both rules end on ${q('B')}; the guard also skips the flash of ${q('A')}`,
       line: `Both searches have finished; the user still wants ${q('B')}.`,
-      caption: `${
-        staleWins
-          ? `Without the guard, the page ends on ${q(off.snapshots[2]!.shown)}; with it, on ${q(on.snapshots[2]!.shown)}. Older ${q('A')} lands last and would overwrite ${q('B')}; its ticket is stale, so the guarded page does not change when it lands.`
-          : `Both rules end on ${q(on.snapshots[2]!.shown)}, because ${q('B')} landed last. Without the guard the page showed ${q(off.snapshots[1]!.shown)} first; with it, ${q(on.snapshots[1]!.shown)} until ${q('B')} arrived, so the guarded page does not change when ${q('A')} lands.`
-      } The guard drops stale results without cancelling the old search, which still runs to the end.`,
+      caption: `Watch the two tracks when ${q('A')} lands. Without the guard you see ${q(off.snapshots[1]!.shown)} then ${q(off.snapshots[2]!.shown)}. With it the page ${staleWins ? `stays on ${q(on.snapshots[1]!.shown)}` : `stays blank until ${q(on.snapshots[2]!.shown)} arrives`}. Both requests finish. The guard decides whether to publish a result without cancelling the search.`,
     },
   };
 }

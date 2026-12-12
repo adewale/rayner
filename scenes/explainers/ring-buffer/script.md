@@ -15,7 +15,7 @@
 2. A ring of eight slots takes eight pushes and then eight pops. Where are head and tail, and how does the ring know it is empty?
    Both are at slot 0, just where they were when it was full (head 0, tail 0). Only length, 0 now against 8 then, tells empty from full.
 3. A queue of 1,000 values is drained by 1,000 pops. How many value copies does the array queue make in all, and how many does the ring make?
-   The array makes 499,500: each pop copies every value still behind the front, 999, then 998, down to 0. The ring makes none, because a pop moves only head.
+   The array makes 499,500: each pop copies every value still behind the front, 999, then 998, down to 0. The ring copies no surviving value. A pop clears one slot, advances head and reduces the length.
 
 ## Why this explainer
 

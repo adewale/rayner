@@ -1,5 +1,5 @@
 import { Scene, Text } from '../../../src/index.ts';
-import { stage, settingsOf, having, view } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, having, view } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import { drawContext, label } from '../../../explain/drawing.ts';
 import { SAMPLE, GAP, drawLayout, drawAdvance, drawRulers, drawCuts } from './picture.ts';
@@ -31,16 +31,8 @@ export default class FontMetrics extends Scene {
     ],
   } satisfies ExplainerMeta;
   static settings = [
-    {
-      id: 'widths',
-      label: 'Diagram widths',
-      default: 'natural',
-      options: [
-        { value: 'natural', label: 'Measured in EB Garamond' },
-        { value: 'recorded', label: 'Inter estimates' },
-      ],
-    },
-  ] as const;
+    setting('widths', 'Diagram widths', [['natural', 'Measured in EB Garamond'], ['recorded', 'Inter estimates']]),
+  ];
 
   override async construct() {
     const widths = settingsOf(this, FontMetrics).widths;
@@ -58,15 +50,13 @@ export default class FontMetrics extends Scene {
 
     // Each step's picture is drawn from the measurements its state records, and check redraws it from them.
     // 1. The failure: the marker goes where the measured width ends, and the wrong face is measured.
-    const layout = {
-      layout: { wrong: mono.advance(), actual: phrase().advance() },
-    };
+    const layout = { layout: { wrong: mono.advance(), actual: phrase().advance() } };
     // 2. The answer: a phrase's width is the sum of its glyphs' advances, which belong to the face. The
     // lower row of the opening again, at its size: the ruler's total is the 4.41 the marker used. `pen`:
     // where each glyph starts, and each space's start and advance, which the ticks and dashed cells mark.
     const advance = {
       ...layout,
-      advance: phrase().advance(),
+      advance: layout.layout.actual,
       pen: { starts: run.glyphs.map((g) => g.x), spaces: spaces.map((g) => ({ x: g.x, advance: g.ax })) },
     };
     // 3. The opening's upper row again, with both measurements under it, pen stop by pen stop: the marker's
@@ -91,6 +81,11 @@ export default class FontMetrics extends Scene {
         title: `Measure the wrong face and the marker lands ${(wrong - actual).toFixed(2)} units too far`,
         line: `Same phrase, size and ${GAP}-unit gap; only the measurement changes.`,
         caption: `Both rows draw “${SAMPLE}” in EB Garamond. Each marker adds the same ${GAP}-unit gap, but the upper row placed it using JetBrains Mono’s ${wrong.toFixed(2)}-unit measurement rather than Garamond’s ${actual.toFixed(2)}. That puts it ${(wrong - actual).toFixed(2)} units too far right. Where does the phrase’s width come from?`,
+        predict: {
+          prompt: 'When the pen crosses a space, does the marker move farther right?',
+          options: ['Yes', 'No'],
+          answer: spaces.some(g => g.ax > 0) ? 0 : 1,
+        },
         state: layout,
         draw: (st) => drawLayout(st, pen),
       },
@@ -98,7 +93,7 @@ export default class FontMetrics extends Scene {
         id: 'advance',
         title: 'A phrase’s width is the sum of its glyphs’ advances',
         line: `Ticks: where each glyph hands the pen to the next. Dashed: the ${advance.pen.spaces.length} spaces.`,
-        caption: `Each glyph moves the pen on by its advance, and the next glyph starts where the pen stopped. The dashed cells are spaces, which move the pen without drawing anything. The ruler adds up all ${advance.pen.starts.length} advances, which is how the lower row placed its marker. Measure the face you draw: each face and cut gives the same text its own advances.`,
+        caption: `Each glyph moves the pen on by its advance, and the next glyph starts where the pen stopped. The dashed cells are spaces. They move the pen and the marker without adding ink. The ruler adds up all ${advance.pen.starts.length} advances, which is how the lower row placed its marker. Measure the face you draw: each face and cut gives the same text its own advances.`,
         state: advance,
         describe: (st) => `A tick under “${SAMPLE}” at each of its ${st.pen.starts.length - 1} pen positions, and dashed cells around its ${st.pen.spaces.length} spaces`,
         draw: (st) => drawAdvance(st, pen),

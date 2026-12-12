@@ -25,6 +25,8 @@ test('both scenarios execute all eight independently worked requests and show bo
     const prediction = scenario.trace.steps.find(s => s.step === 'full')!.meta.predict!;
     assert.equal(prediction.answer, 'LRU drops A; MRU drops C');
     assert.ok(prediction.options.includes('LRU drops A; MRU drops C'));
+    const winner = scenario.trace.steps.find(s => s.step === 'evict')!.meta.predict!;
+    assert.equal(winner.answer, pattern === 'loop' ? 'MRU' : 'LRU');
     const sink: Sink = {
       async frame(scene) {
         const current = scene.state as unknown as Comparison, n = current.history.length;

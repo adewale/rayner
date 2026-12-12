@@ -1,13 +1,13 @@
 import { Scene, Group, Text, keyed } from '../../../src/index.ts';
 import type { Box, Mobject } from '../../../src/index.ts';
-import { stage, settingsOf, regionBox, answerOf, view, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, regionBox, answerOf, view, having } from '../../../explain/index.ts';
 import type { Diagram, Side, View, ExplainerMeta } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
 import type { CodeBlock } from '../../../explain/drawing.ts';
 // This explainer has no model of its own: its reports are agentic-mermaid 0.5.1's, for small three-node
 // flowcharts, captured with each diagram's snapshot (the broken source's is written below). It does not
-// establish what Mermaid implementations in general accept, and it does not implement the cache-specific
-// check the ending describes. DECISION_BRANCH_UNLABELED applies to a decision with two or more exits, not to
+// establish what Mermaid implementations in general accept, and the cache-hit check is our own
+// test of these two examples. DECISION_BRANCH_UNLABELED applies to a decision with two or more exits, not to
 // every edge; edge names carry an occurrence count because parallel edges can share endpoints.
 const STYLE = 'blueprint';
 const BAD = 'graph LR\nA{Cached} --> B[Reply]\nA --> C[Database]';
@@ -99,17 +99,12 @@ export default class MermaidExplainer extends Scene {
     ],
   } satisfies ExplainerMeta;
   static settings = [
-    {
-      id: 'edit',
-      label: 'The agent’s first edit',
-      default: 'swapped',
-      options: [
-        { value: 'swapped', label: 'Labels yes to Database' },
-        { value: 'missing', label: 'Leaves out branch labels' },
-        { value: 'complete', label: 'Labels yes to Reply' },
-      ],
-    },
-  ] as const;
+    setting('edit', 'The agent’s first edit', [
+      ['swapped', 'Labels yes to Database'],
+      ['missing', 'Leaves out branch labels'],
+      ['complete', 'Labels yes to Reply'],
+    ]),
+  ];
   override async construct() {
     const answer = answerOf(this);
     const edit = settingsOf(this, MermaidExplainer).edit,
@@ -205,6 +200,10 @@ export default class MermaidExplainer extends Scene {
         : missing
           ? 'Neither exit from Cached carries a label.'
           : 'Yes reaches Reply; no reaches Database.',
+      predict: {
+        options: ['Accept', 'Accept with warnings', 'Reject'],
+        answer: missing ? 'Accept with warnings' : 'Accept',
+      },
       caption: `${swapped ? 'A cache hit follows yes to Database, while no leads straight to Reply. This reverses the intended cache behavior.' : missing ? 'Cached has a path to Reply and another to Database, but their labels do not say which path is a hit.' : 'A cache hit follows yes to Reply, while no leads to Database.'} Agentic Mermaid’s verify(flow) returns a report about the source. Will it accept this diagram?`,
     });
     await show('main', first, 'main');
@@ -341,9 +340,9 @@ export default class MermaidExplainer extends Scene {
     }
 
     await this.step('meaning', {
-      title: swapped ? 'Label them the right way round: the report does not change' : 'Swap the labels, and the report does not change',
-      line: 'Same report beside both. Follow yes: Database above, Reply below.',
-      caption: swapped ? 'Two set_label edits, each naming one edge, put yes on the path to Reply and no on the path to Database. The corrected diagram sits below the backwards one, and both reports say ok: true with no warnings. Following yes out of Cached tells them apart: a hit reaches Database above and Reply below. A check that a cache hit reaches Reply without querying Database would catch the backwards one; this page describes that missing check rather than implementing it.' : `${missing ? 'Two further set_label edits' : `${NAMING} A set_label edit changes the label on one named edge; two of them`} reverse the behavior in the upper diagram: a hit now follows yes to Database, while in the lower one it still reaches Reply. Both reports say ok: true, so structural rules cannot tell which drawing does the cache’s job; following the yes path can.`,
+      title: 'Two clean reports. Which diagram handles a hit?',
+      line: 'Follow yes. Only one path takes a hit straight to Reply.',
+      caption: `${edit === 'complete' ? NAMING + ' ' : ''}Two set_label edits reverse the branches. Both diagrams still get ok: true with no warnings. Try a different test. A cache hit should go straight to Reply. We follow the yes edge in each snapshot and check its destination separately from the verifier.`,
     });
     await s.clear();
     for (const stale of ['sources', 'column', 'ops', 'rerun', 'report', 'flaggedWarnings'] as const) delete this.state[stale];
@@ -398,7 +397,8 @@ export default class MermaidExplainer extends Scene {
         (state) => {
           const st = having(having(state, 'hit'), 'reports');
           const r = st.reports[row];
-          const panel = block([`yes to ${st.hit[row].node}`, `ok: ${r.ok}`, `warnings: ${r.warnings}`], REPORT_SIZE);
+          const target = st.hit[row].node;
+          const panel = block([`yes to ${target}`, `ok: ${r.ok}`, `warnings: ${r.warnings}`, `Hit test: ${target === 'Reply' ? 'pass' : 'fail'}`], REPORT_SIZE);
           panel.moveTo([REPORT_X, row === 'wrong' ? between + 0.1 : between - 0.1], [-1, row === 'wrong' ? -1 : 1]);
           return keyed(panel, `mermaid-report-${row}`);
         },

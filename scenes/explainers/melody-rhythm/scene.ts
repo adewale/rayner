@@ -1,6 +1,6 @@
 import { Scene } from '../../../src/index.ts';
 import type { AudioClip } from '../../../explain/index.ts';
-import { settingsOf, stage } from '../../../explain/index.ts';
+import { setting, settingsOf, stage } from '../../../explain/index.ts';
 import type { DrawContext, ExplainerMeta } from '../../../explain/index.ts';
 import { musicStory, NOTE_NAMES } from './model.ts';
 import { scorePicture } from './picture.ts';
@@ -51,16 +51,11 @@ export default class MelodyRhythm extends Scene {
     ],
   } satisfies ExplainerMeta;
   static settings = [
-    {
-      id: 'timing',
-      label: 'Version B',
-      default: 'syncopated',
-      options: [
-        { value: 'syncopated', label: 'Start two notes half a beat later' },
-        { value: 'straight', label: 'Keep the same timing as A' },
-      ],
-    },
-  ] as const;
+    setting('timing', 'Version B', [
+      ['syncopated', 'Start two notes half a beat later'],
+      ['straight', 'Keep the same timing as A'],
+    ]),
+  ];
   override async construct() {
     const v = settingsOf(this, MelodyRhythm),
       m = musicStory(v.timing, BPM),
@@ -71,8 +66,8 @@ export default class MelodyRhythm extends Scene {
     const steps = [
       {
         id: 'listen',
-        title: 'Eight notes in one order: which version sounds off the beat?',
-        line: different ? 'Listen to both. Predict: where does B pull against the beat?' : 'Listen to both: in this case B is the control.',
+        title: 'Same eight notes. Do they land on the same beats?',
+        line: 'Tap eight steady beats with A. Keep tapping through B. Does a tap fall inside a note?',
         caption: `Each rectangle is a note: left to right is time, height is pitch and width is how long it sounds. Both versions play C D E G E D C C on the same instrument at ${m.bpm} BPM. ${different ? 'Play A, then B. Does one of them seem to pull against the beat somewhere? Where?' : 'Here B’s starts and lengths match A’s exactly; the shifted version of B starts two notes half a beat later.'}`,
         clips: m.clips,
         look: (): Look => ({ bare: true, footer: 'Left to right: time. Higher: a higher pitch.' }),
@@ -93,6 +88,11 @@ export default class MelodyRhythm extends Scene {
         line: different
           ? 'Red outline: G, the note still sounding when bar 2 begins.'
           : 'Red outline: G, which ends exactly as bar 2 begins.',
+        predict: {
+          prompt: 'If every pitch becomes C, will B start a note on the 1 of bar 2?',
+          options: ['Yes', 'No'],
+          answer: onTheOne(m.flat[1]!).length ? 'Yes' : 'No',
+        },
         caption: different
           ? `B lengthens the first E, delaying G; shortening the E after G puts D back on beat 2. ${answer} This shift from strong beats to weaker parts is syncopation.`
           : `Here B has A’s starts and lengths. G ends at the bar line and E starts on the 1, so this control has no shifted starts. ${answer} Only that version starts G late enough to hold it across the bar line.`,
@@ -107,10 +107,10 @@ export default class MelodyRhythm extends Scene {
       {
         id: 'rhythm',
         title: different ? 'With every pitch C, B still skips the 1' : 'With every pitch C, A and B play one rhythm',
-        line: 'Each version keeps its own starts and lengths; only the pitches go.',
+        line: 'Tap again, or trace the dots. Each version keeps its own starts and lengths.',
         caption: different
-          ? 'Could the climb to G be what sounds off? Each version keeps its own starts and lengths, but all pitches are now C. Red dots mark starts between beats. Listen again: with the climb to G gone, B still holds a note across the bar line instead of starting one on the 1. Removing the melody leaves the timing difference intact. The score shows that difference; how strongly you hear its pull can vary.'
-          : 'Every note now plays C, and each version keeps its own starts and lengths; a dot under each note marks where it starts. With the pitches gone, A and B play the identical rhythm, every start on a beat. Choose “Start two notes half a beat later” to hear a note hold across the bar line.',
+          ? 'No. Find the gap between dots at the bar line. Your fifth tap falls inside a held C in B, while A starts a fresh C there. B still skips the 1 even without a change of pitch. Red dots mark starts between beats.'
+          : 'Yes. The fifth dot sits on the bar line in both rows. With all pitches C, A and B play one rhythm, every start on a beat. Switch B to “Start two notes half a beat later” and try the fifth tap again.',
         clips: m.flat,
         look: (st: Music): Look => ({
           accent: true,

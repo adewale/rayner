@@ -3,7 +3,20 @@ import type { Mobject, Style, Vec } from '../../../src/index.ts';
 // The series' measures, words, parts and choreography are rayner/drawing's; this file adds the Poppy palette and objects.
 import { TYPE, STROKE, SPACE, MARGIN, PLATE_HEIGHT, RADIUS as KIT_RADIUS, label, addAll, connector, plate, route, flight, pass, carry, beats as kitBeats, emphasised } from '../../../explain/drawing.ts';
 import type { LabelOptions, Parts, Beat, BeatsOptions, FlightTiming } from '../../../explain/drawing.ts';
-import type { Choreography, DrawContext } from '../../../explain/index.ts';
+import { isRefusal, type Choreography, type DrawContext, type Refusal } from '../../../explain/index.ts';
+
+/** State zero and each subsequent state, using the same model events as the animation. */
+export function storyStates<S extends object, E extends string>(
+  initial: S, events: readonly E[], next: (state: S, event: E) => S | Refusal,
+): S[] {
+  const states = [initial];
+  for (const event of events) {
+    const state = next(states.at(-1)!, event);
+    if (isRefusal(state)) throw new Error(`the story's ${event} is refused: ${state.reason}`);
+    states.push(state);
+  }
+  return states;
+}
 
 /*
  * THE POPPY KIT: the visual system of the Poppy series (Personal Agent Protocol, draft 1.0), as code.

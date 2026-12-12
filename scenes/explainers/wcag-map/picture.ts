@@ -104,12 +104,13 @@ export function frames(stage: Stage, level: Level, guideline: string, answer: st
     {
       id: 'reader-focus',
       title: 'The outline shows which button Tab reached',
-      line: 'Success criterion 2.4.7 Focus Visible asks for the lower drawing; WCAG files it at level AA.',
-      caption: `Press Tab on a payment form and focus moves to Cancel or Pay. In the upper drawing nothing shows which, so pressing Enter is a guess; in the lower one an outline marks Pay. Focus Visible requires that keyboard focus be visible. Whether a site must meet it depends on two choices in its accessibility policy: a conformance level and a WCAG version. ${
-        focus
-          ? `At level ${level}, Focus Visible is on the list.`
-          : `At level ${level}, it is not on the list: it is a level AA criterion.`
-      }`,
+      line: 'Cover the lower drawing. Which button will Enter activate? Now uncover it.',
+      predict: {
+        prompt: `Does WCAG 2.2 level ${level} include 2.4.7 Focus Visible?`,
+        options: ['Yes', 'No'],
+        answer: focus ? 'Yes' : 'No',
+      },
+      caption: 'Tab moves focus to Cancel or Pay. The upper form gives no clue which. On the lower form the outline marks Pay. That outline is one way to make keyboard focus visible. Which levels require it to be visible?',
       // The form both drawings show, and the button Tab reached, which only the lower one outlines.
       state: { level, focusRequired: focus, buttons, focused: 'Pay' },
       draw: (st, s) =>
@@ -126,8 +127,8 @@ export function frames(stage: Stage, level: Level, guideline: string, answer: st
     {
       id: 'reader-levels',
       title: `Level ${level} asks for ${total.total} criteria in WCAG 2.2`,
-      line: 'Each row includes the rows above it.',
-      caption: `Does aiming for AA mean checking the criteria labelled AA? WCAG’s conformance requirements say a level AA page satisfies all the level A and level AA criteria, or offers an alternate version that does, so level AA’s list in WCAG 2.2 is ${a} at level A plus ${tally('2.2', 'AA').total - a} at AA. At level ${level}, the selected level, the list holds ${total.total} criteria, ${selected.length} of them under guideline ${guideline}. A count names the set to evaluate; it is not a conformance result.`,
+      line: `Focus Visible is AA. Level ${level} ${focus ? 'includes it' : 'does not include it'}.`,
+      caption: `Follow the rows up. AA includes all ${a} level A criteria as well as the ${tally('2.2', 'AA').total - a} labelled AA. Missing even one required A criterion rules out AA unless a conforming alternate version is available. Level ${level} includes ${total.total} criteria, ${selected.length} under guideline ${guideline}. Counting them cannot establish conformance.`,
       // `levels`: the table the picture shows, each level with the levels it includes and its WCAG 2.2 count.
       state: {
         level,

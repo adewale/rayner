@@ -2,7 +2,7 @@ import { Scene, VMobject, Succession } from '../../../src/index.ts';
 import type { Viewpoint } from '../../../explain/geo.ts';
 import { depthOrder, seenPictures, latLon, toLatLon, between } from '../../../explain/geo.ts';
 import type { Vec } from '../../../src/index.ts';
-import { stage, settingsOf, answerOf, view } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, answerOf, view } from '../../../explain/index.ts';
 import type { DrawContext, ExplainerMeta } from '../../../explain/index.ts';
 import { greatCircle, pole, london, madrid, haversine, rhumb, tens, RADIUS_KM } from './model.ts';
 import { MERCATOR, TROPICS, mercator, stretched, globe, westward, gnomonic, onEquator, turnWords } from './picture.ts';
@@ -64,7 +64,7 @@ export default class GreatCircle extends Scene {
       { says: 'Every great circle lies in a plane through the eye', test: 'model.test.ts: the gnomonic map draws every great circle straight' },
       { says: 'every shortest route is drawn straight', test: 'model.test.ts: the gnomonic map draws every great circle straight' },
       { says: 'Only on the equator, or on a route running due north or south', test: 'model.test.ts: the ruler line is the shortest only along the equator or a meridian' },
-      { says: 'crosses Hudson Bay and only then turns south', test: 'model.test.ts: the route crosses Great Britain, Ireland, southern Greenland at its highest point, and Hudson Bay' },
+      { says: 'turns south over Greenland and crosses Hudson Bay', test: 'model.test.ts: the route crosses Great Britain, Ireland, southern Greenland at its highest point, and Hudson Bay' },
       { says: 'stretches every place sideways so that compass directions stay true', test: 'model.test.ts: Mercator stretches north–south as much as east–west, so headings stay true' },
       { says: 'Is there a flat map on which every shortest route is a ruler’s line', test: 'model.test.ts: the gnomonic map draws every great circle straight' },
       { says: 'The route never changes; only where you look from does', shown: true },
@@ -72,9 +72,9 @@ export default class GreatCircle extends Scene {
     ],
   } satisfies ExplainerMeta;
 
-  static settings = [{ id: 'second', label: 'Second route', default: 'madrid', options: [
-    { value: 'madrid', label: 'Madrid to New York' }, { value: 'equator', label: 'Two cities on the equator' },
-  ] }] as const;
+  static settings = [
+    setting('second', 'Second route', [['madrid', 'Madrid to New York'], ['equator', 'Two cities on the equator']]),
+  ];
 
   override async construct() {
     const answer = answerOf(this);
@@ -87,7 +87,7 @@ export default class GreatCircle extends Scene {
     ].map(([from, to]) => ({ from: from!, to: to!, km: haversine(from!, to!), rhumbKm: rhumb(from!, to!).km }));
     const before = [
       { id: 'question', title: 'Why does a flight from London to Los Angeles pass over Greenland?', line: 'Predict: which line is shorter, the bent one or the ruler’s?',
-        caption: 'Open the seat-back map on a flight from London to Los Angeles. The line it draws leaves Heathrow heading north-west, climbs past the southern tip of Greenland, crosses Hudson Bay and only then turns south toward California. Los Angeles is far to the south of London, yet the plane goes north. Lay a ruler across the same map from Heathrow to LAX and you get a tidy line heading west-south-west across the Atlantic. Which route is shorter?',
+        caption: 'Los Angeles is south of London. Why does the route on the seat-back map start north-west? It turns south over Greenland and crosses Hudson Bay on its way to California. Compare it with a ruler laid across the map. Which route saves distance?',
         state: { viewpoint: MERCATOR, route: L }, draw: (st: MapState, s: DrawContext) => mercator(st, s, false), opening: ['map'],
         // The shorter route by the model's distances: the great circle's against the rhumb line's.
         predict: { options: ['The bent one', 'The ruler’s line'], answer: L.km < L.rhumbKm ? 'The bent one' : 'The ruler’s line' } },
@@ -103,7 +103,7 @@ export default class GreatCircle extends Scene {
     ];
     const after = [
       { id: 'north', title: `The sheet tips north, so the route peaks at ${Math.round(L.top.lat)}° N`, line: 'Grey: the equator, the one line of latitude that is a great circle.',
-        caption: `That also explains the northward swing. Both cities lie north of the equator, so the sheet through them and the Earth’s centre tips toward the North Pole, and the great circle rises to its highest point between them: ${Math.round(L.top.lat)} degrees north, over southern Greenland. Lines of latitude are not great circles. Every line of latitude except the equator is a smaller circle, centred on the Earth’s axis rather than its middle, so following one wastes distance.`,
+        caption: `The plane through these cities and Earth’s centre tilts north. The arc between them reaches ${Math.round(L.top.lat)} degrees north, over southern Greenland. Could a route along a line of latitude ever be the shortest? The equator is the one parallel whose plane passes through Earth’s centre. Compare the second route.`,
         state: { viewpoint: TILTED, route: L }, draw: (st: GlobeState, s: DrawContext) => globe(st, s, { sheet: true, top: true, equatorLine: true }) },
       second === 'madrid'
         ? { id: 'another', title: `Madrid to New York: due west is ${tens(westKm - M.km)} km longer`, line: 'Blue: Madrid’s line of latitude, a smaller circle. Red: the great circle.',
@@ -116,7 +116,7 @@ export default class GreatCircle extends Scene {
         caption: 'Is there a flat map on which every shortest route is a ruler’s line? Put the eye at the Earth’s centre and project each place onto a flat sheet touching the globe. Every great circle lies in a plane through the eye, which meets the sheet in a straight line. On this gnomonic map every shortest route is drawn straight, like the turned globe’s edge-on view, for every route at once. The price: it cannot show even half the world.',
         state: { viewpoint: GNOMONIC, routes: [L, M] }, draw: gnomonic, opening: ['gnomonic:seen'] },
       { id: 'limits', title: 'The shortcut over Greenland is the shortest way on a round Earth', line: `${tens(L.km)} km on a sphere of radius ${grouped(RADIUS_KM)} km.`,
-        caption: 'The plane flies the great circle because on a round Earth it is the shortest way, and the map draws it bent because a flat map has to stretch a round world. Real flights leave the great circle to ride or avoid the jet stream, to stay within reach of airports and out of closed airspace, and the Earth’s slightly flattened shape changes these distances by a fraction of a per cent. The shortcut over Greenland survives all of them.',
+        caption: 'Compare this map with the previous one. The same shortest route looks curved here and straight there. The calculation minimises distance on a sphere. Winds, available airports and airspace restrictions can make a real flight follow a different route.',
         state: { viewpoint: MERCATOR, route: L }, draw: (st: MapState, s: DrawContext) => mercator(st, s, true) },
     ];
 
@@ -140,7 +140,7 @@ export default class GreatCircle extends Scene {
     await this.step('turn', {
       title: 'Turn the globe: seen edge-on, the route is a straight line',
       line: 'The route never changes; only where you look from does.',
-      caption: 'So why does the string look curved? Turn the globe slowly. The route’s arc flattens, then bends the other way. At one angle your eye lies in the sheet itself, and the route becomes a straight line through the middle of the globe. The route did not change as the globe turned; only where you stood did. The flat map is one more viewpoint, and one you cannot turn.',
+      caption: 'Keep your eye on the route as the globe turns. The arc flattens and bends the other way. Stop when your eye lies in the sheet and the route appears straight. The route did not change as the globe turned; only where you stood did. Can a flat map do the same?',
     });
     await s.clear({ runTime: 0.18 });
     const picture = view(this, (st, _shown, drawing) => globe(st, drawing), { drawing: s.drawing, place: false });

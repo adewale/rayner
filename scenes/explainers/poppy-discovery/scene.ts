@@ -1,11 +1,11 @@
 import { AnimationGroup, Scene, Succession, Text } from '../../../src/index.ts';
 import type { Animation, Mobject } from '../../../src/index.ts';
-import { answerOf, isRefusal, stage, Machine, view } from '../../../explain/index.ts';
+import { answerOf, stage, Machine, view } from '../../../explain/index.ts';
 import type { Choreography, ExplainerMeta, Transition } from '../../../explain/index.ts';
-import { beats, pass, sheet } from '../lib/poppy-kit.ts';
+import { storyStates, beats, pass, sheet } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
-import { EVENTS, GATE_NAME, STORY, next, progress, start } from './model.ts';
-import type { DiscoveryEvent, World } from './model.ts';
+import { EVENTS, GATE_NAME, SERVER_ORDER, STORY, next, progress, start } from './model.ts';
+import type { DiscoveryEvent, Server, World } from './model.ts';
 import { BOARD_SHEET, DOORSTEP, PALETTE, STREET_X, drawWorld, sayWorld } from './picture.ts';
 
 /** Parts that belong to one run of the checks: they go when the reader chooses another server. */
@@ -112,90 +112,88 @@ export default class PoppyDiscovery extends Scene {
       transition: {
         check,
         // Choosing a server is a cut to another shop: the last run's parts go, the fascia's name is replaced.
-        ...Object.fromEntries((['shop', 'copy', 'claim', 'upload', 'small', 'outage', 'uk'] as const).map((e) => [e, (t: Transition<World, DiscoveryEvent>) => {
+        ...Object.fromEntries(SERVER_ORDER.map((e) => [e, (t: Transition<World, DiscoveryEvent>) => {
           const c = t.choreograph(world);
           return beats(c, () => [], { fresh: runParts(c) });
         }])),
       },
     });
 
-    const after = STORY.reduce<World[]>((ws, e) => {
-      const n = next(ws.at(-1)!, e);
-      if (isRefusal(n)) throw new Error(`the story's ${e} is refused: ${n.reason}`);
-      return [...ws, n];
-    }, [start()]);
-    const verdictAt = (i: number) => progress(after[i]!).verdict!;
+    const after = storyStates(this.state, STORY, next);
+    const verdict = (server: Server) => {
+      const result = progress(after.findLast(w => w.server === server)!).verdict;
+      if (!result) throw new Error(`The story stops before the verdict for ${server}`);
+      return result;
+    };
     let played = 0;
     const play = async (n: number) => { await this.play(machine.sendSequence(STORY.slice(played, played + n))); played += n; };
 
     await this.step('stranger', {
-      title: 'Anyone can write a poppy.json',
-      line: 'Predict: how would you forge one?',
-      caption:
-        'Your agent is about to shop at www.example.com. In chapter 1 its first move was to read the shop’s poppy.json, a file that tells it where to send your requests and your tokens. But a JSON file is the easiest thing on the web to forge. Before you go on, think how you would make an agent believe that a file of yours speaks for example.com.',
+      title: 'Anyone can copy the shop’s file',
+      line: 'What makes a poppy.json worth trusting?',
+      caption: 'Your agent needs the shop’s address before it can send requests or tokens. Anyone can copy example.com’s name, logo and poppy.json. What could the agent check that a forger cannot simply copy?',
     });
     await s.enter(world, { describe: () => sayWorld(this.state) });
 
     await this.step('read', {
-      title: 'The file speaks for the host that served it',
-      line: 'It must name that host itself.',
-      caption:
-        'The agent fetches www.example.com/.well-known/poppy.json over HTTPS, and the shop redirects it to the same path on example.com, which is allowed. The file lists the ways in, at least one of them: the shop’s APIs, its website and its own agent, beside sign-in details, tasks and extensions. Its letterhead, organization.domain, says example.com, and the agent checks that this is the host that served it.',
+      title: 'Who served the file?',
+      line: 'Compare the final address with the letterhead.',
+      caption: 'Your agent asks www.example.com for /.well-known/poppy.json over HTTPS. A redirect takes it to the same path on example.com. The file lists ways into the shop and names example.com in organization.domain. That matches the final host.',
     });
     await play(2);
 
     await this.step('handshake', {
-      title: 'A handshake with the issuer',
-      line: 'The domain names its issuer; the issuer names it back.',
-      caption: `Who issues this shop’s tokens? example.com’s protected resource metadata, the signpost, names auth.example.com. The agent then asks the issuer, whose own metadata lists example.com among its domains. Each side points at the other, and from now on the Company is known by its issuer. That is the answer: ${answerOf(this)}. Three forgers now try to get round one check each.`,
+      title: 'Ask the issuer too',
+      line: 'The second arrow matters.',
+      caption: `The shop’s metadata names auth.example.com. The agent checks that issuer’s own register. It lists example.com. ${answerOf(this)}. Now try three forged files.`,
     });
     await play(2);
 
-    const copy = verdictAt(played + 3);
+    const copy = verdict('copy');
+    if (copy.accepted) throw new Error('A copied file passed discovery');
     await this.step('copy', {
       title: 'A copy on a lookalike domain',
-      line: 'Refused: it names example.com, not examp1e.com.',
-      caption: `The first forger copies example.com’s file to examp1e.com and points the API address at its own server. The file is at the right path, over HTTPS, but it still says example.com and examp1e.com served it, so the agent refuses it at the ${copy.accepted ? 'no' : GATE_NAME[copy.gate]} check. Change the letterhead to examp1e.com and every check passes, even under example.com’s name and logo (draft 1.0, 10.3). The file then speaks for examp1e.com, a different Company, and noticing that domain falls to the agent.`,
+      line: 'Compare the letter l with the digit 1.',
+      caption: `The copy still says example.com, but examp1e.com served it. It fails the ${GATE_NAME[copy.gate]} check. A lookalike naming itself could pass under the same logo. It would speak for examp1e.com alone. A familiar logo proves nothing about the domain.`,
     });
     await play(3);
 
     await this.step('claim', {
-      title: 'Claiming the shop’s issuer',
-      line: 'The issuer does not list evil.example.',
-      caption:
-        'A cleverer forger is honest about its domain. evil.example serves a file naming evil.example, and its signpost names auth.example.com as its issuer. Believe that, and evil.example is the same Company as example.com: the agent would send it example.com’s User ID and tokens. But the issuer’s own register does not list evil.example. The handshake is missing its second side, and the agent refuses the file.',
+      title: 'A claim with no return arrow',
+      line: 'Does the issuer list evil.example?',
+      caption: 'evil.example names itself and points at the real shop’s issuer. Trust that one arrow and the agent could send the shop’s User ID and tokens to the wrong place. The register omits evil.example, so the agent stops.',
     });
     await play(5);
 
     await this.step('upload', {
-      title: 'A file uploaded to the real shop',
-      line: 'The path check alone stops it.',
-      caption:
-        'The cleverest forger uploads a file naming example.com to example.com itself, at /uploads/poppy.json, and redirects deals.example’s well-known address to it. The file is served by example.com and names example.com, and example.com’s issuer lists example.com, so every other check would pass. The path check stops it: a redirect may go to any host, but it must end at /.well-known/poppy.json. Whoever controls that path speaks for the shop.',
+      title: 'Right host, wrong path',
+      line: 'Could an uploaded file speak for the whole shop?',
+      caption: 'deals.example redirects the agent to example.com/uploads/poppy.json. The host, letterhead and register all agree. Here every other check would pass. The exact path rule catches it. The final URL must end at the root path /.well-known/poppy.json.',
     });
     await play(2);
 
     await this.step('no-issuer', {
       title: 'A shop with no issuer',
-      line: 'Signed out: the domain is the Company.',
-      caption:
-        'Some shops run no sign-in. corner.example’s metadata answers 404, which means it has no issuer, so there is no listing to ask for. The Company is then known by its own address, https://corner.example, and the agent can use it in signed-out Sessions only. Without an issuer, each domain is a Company of its own.',
+      line: 'A 404 lets the agent continue signed out.',
+      caption: 'At corner.example, the metadata request returns 404. This shop offers signed-out Sessions only. The agent uses the domain itself as the Company identifier. Suppose the metadata request at example.com times out instead.',
+      predict: {
+        prompt: 'May the agent use the domain alone after a timeout?',
+        options: ['Yes', 'No'], answer: verdict('outage').accepted ? 'Yes' : 'No',
+      },
     });
     await play(4);
 
     await this.step('outage', {
-      title: 'An error is not “no issuer”',
-      line: 'The agent stops rather than fall back.',
-      caption:
-        'Today example.com’s metadata times out. A careless agent would treat that like corner.example’s 404 and carry on with https://example.com as the Company. That would change the Company’s identifier, and with it the User ID the agent uses there. So after a timeout, an error status or invalid metadata the agent never falls back to the domain: it stops.',
+      title: 'Silence leaves the issuer unknown',
+      line: 'Changing the Company identifier would change the User ID.',
+      caption: 'A timeout says nothing about whether an issuer exists. Falling back to example.com would silently change the Company from https://auth.example.com to https://example.com. After a timeout, an error status other than 404 or invalid metadata, the agent never falls back to the domain.',
     });
     await play(4);
 
     await this.step('one-company', {
       title: 'Two domains, one Company',
-      line: 'Now choose who serves the file.',
-      caption:
-        'example.co.uk serves its own file and names the same issuer, which lists it too. So it is the same Company as example.com, with the same User ID, Sessions and refresh tokens. Each file also states its protocol version; the agent sends the one it chose as Poppy-Version, and a shop that no longer serves it answers 400 version_unsupported. Choose who serves the file and run the checks.',
+      line: 'Compare example.co.uk with evil.example.',
+      caption: 'Both point to auth.example.com. Only example.co.uk appears in its register, so it shares the Company and User ID of example.com. Try each server and run the checks. At which arrow do the results diverge?',
     });
     await play(5);
   }

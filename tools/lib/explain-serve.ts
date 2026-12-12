@@ -1,5 +1,6 @@
 // Local static host for built explainers. Applies each HTML artifact's generated header recipe.
-import { createServer } from 'node:http';
+import { createServer, type ServerResponse } from 'node:http';
+import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { stat, readFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
@@ -10,18 +11,55 @@ const mime: Record<string, string> = {
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
 };
+// Watch is a preview-server concern. Never add a connection or a second script to the
+// standalone file. Serve HTML and CSP from the same successful build, even during a save.
+type Build = { html: string; receipt: Record<string, unknown> };
+export function watchedPage(initial: Build) {
+  let current = initial;
+  const listeners = new Set<ServerResponse>();
+  const message = () => 'data: ' + JSON.stringify(current.receipt.artifactHash) + '\n\n';
+  return {
+    update(next: Build) {
+      current = next;
+      for (const client of listeners) client.write(message());
+    },
+    listen(res: ServerResponse) {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
+      // Also closes the race between requesting a page and connecting to its event stream.
+      res.write(message());
+      listeners.add(res);
+      res.once('close', () => listeners.delete(res));
+    },
+    page(res: ServerResponse) {
+      const script = `new EventSource('/.rayner-watch').onmessage=e=>{if(JSON.parse(e.data)!==${JSON.stringify(current.receipt.artifactHash)})location.reload()}`;
+      const hash = createHash('sha256').update(script).digest('base64');
+      const policy = (current.receipt.headers as Record<string, string>)['Content-Security-Policy']!;
+      res.setHeader('Content-Security-Policy', policy.replace('script-src ', `script-src 'sha256-${hash}' `).replace("connect-src 'none'", "connect-src 'self'"));
+      res.setHeader('Cache-Control', 'no-store');
+      res.end(current.html.replace(/<\/body>(?=<\/html>\s*$)/, () => `<script>${script}</script></body>`));
+    },
+    close() { for (const client of listeners) client.end(); },
+  };
+}
+
 /** Serve `root` on 127.0.0.1 (port 0 picks a free one); `/` redirects to `index`. */
-export async function serve(root: string, port: number, index: string): Promise<{ url: string; close(): void }> {
+export async function serve(root: string, port: number, index: string, watch?: ReturnType<typeof watchedPage>): Promise<{ url: string; close(): void }> {
   root = resolve(root);
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url!, 'http://127.0.0.1');
       if (url.pathname === '/') {
-        res.writeHead(302, { location: '/' + index });
+        res.writeHead(302, { location: '/' + index + url.search });
         res.end();
         return;
       }
       const path = decodeURIComponent(url.pathname);
+      if (watch && path === '/.rayner-watch') return watch.listen(res);
+      if (watch && path === '/' + index) {
+        res.setHeader('Content-Type', mime['.html']!);
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        return watch.page(res);
+      }
       const file = resolve(root, '.' + path + (path.endsWith('/') ? 'index.html' : ''));
       if (!file.startsWith(root + sep)) {
         res.writeHead(403);
@@ -86,6 +124,6 @@ export async function serve(root: string, port: number, index: string): Promise<
   });
   return {
     url: `http://127.0.0.1:${(server.address() as { port: number }).port}`,
-    close: () => server.close(),
+    close: () => { watch?.close(); server.close(); },
   };
 }

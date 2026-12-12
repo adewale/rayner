@@ -4,7 +4,7 @@ import { Scene, Text, FadeIn } from '../../../src/index.ts';
 import type { EndedStep } from '../../../src/index.ts';
 import { stage, regionBox } from '../../../explain/index.ts';
 import type { Diagram, PictureNote, View, ExplainerMeta } from '../../../explain/index.ts';
-import { TokenBucket } from '../token-bucket/model.ts';
+import { RATE_SETTING, RATES, TIMES, runAt } from '../token-bucket/example.ts';
 import { PLACEMENTS } from '../traffic-policy/model.ts';
 import { drawChoice, drawOffered, drawTimeline, drawUnbuilt, perSecond } from './picture.ts';
 import type { Choice, RateRun, SentenceState, Timing } from './picture.ts';
@@ -20,29 +20,13 @@ const LANTERN =
 // The fork: docs/UPSTREAM.md and the design record's table of what is inherited and what changes.
 const FORK =
   'graph LR\nSettings[Settings]\nCapture[Agentic Mermaid]\nSnaps[Snapshots]\nScene[Scene class]\nClock[Fixed dt clock]\nPage[Embed page]\nFrames[SVG frames]\nImage[PNG stills]\nCheck[rayner check]\nSettings --> Scene\nCapture --> Snaps\nSnaps --> Scene\nScene --> Clock\nClock --> Page\nClock --> Frames\nFrames --> Image\nClock --> Check';
-// scenes/explainers/token-bucket/scene.ts: its one setting, and the ten requests it sends.
+// Show the options the two scenes actually use.
 const SETTINGS = [
-  'static settings = [{',
-  "  id: 'rate', label: 'Refill per second', default: '2',",
-  "  options: [{ value: '1', label: '1 token' },",
-  "            { value: '2', label: '2 tokens' },",
-  "            { value: '4', label: '4 tokens' }],",
-  '}];',
+  'static settings = [setting(',
+  `  '${RATE_SETTING.id}', '${RATE_SETTING.label}',`,
+  ...RATE_SETTING.options.map(({ value, label }, i) => `  ${i ? ' ' : '['}['${value}', '${label}'],`),
+  `  ], '${RATE_SETTING.default}')];`,
 ];
-const TIMES = [0, 0, 0, 0, 0, 0, 0.5, 1, 1, 5];
-/** The token bucket's setting, as SETTINGS lists it; the choice step resolves links against it. */
-const RATE_SETTING = {
-  id: 'rate',
-  label: 'Refill per second',
-  default: '2',
-  options: [
-    { value: '1', label: '1 token' },
-    { value: '2', label: '2 tokens' },
-    { value: '4', label: '4 tokens' },
-  ],
-};
-/** The token bucket's refill options, and a rate it does not offer. */
-const RATES = RATE_SETTING.options.map((o) => Number(o.value));
 const UNBUILT = 0.1;
 // scenes/explainers/traffic-policy/scene.ts: its two settings, externalTrafficPolicy and where the pods run.
 const POLICIES = ['Local', 'Cluster'];
@@ -54,15 +38,6 @@ const GONE = ['Doc', 'Parser', 'Player', 'Worker'];
 // The diagram takes the top three fifths; cards sit under it.
 const ABOVE = regionBox('top', { bottom: -1.1 }),
   BELOW = regionBox('bottom', { top: -1.35 });
-
-/** The ten requests through the token bucket's own model at one refill rate. */
-function runAt(rate: number) {
-  const bucket = new TokenBucket(rate);
-  return TIMES.map((at) => {
-    const ok = bucket.allow(at);
-    return { ok, found: bucket.tokens + (ok ? 1 : 0) };
-  });
-}
 
 // How the flow diagram is shown, apart from its source: the parts marked deleted, the links walked,
 // its notes and what stays undimmed. That is `shown`, not the model; the diagram's view draws it,
@@ -146,10 +121,12 @@ export default class ForkExplainer extends Scene {
 
     // 1. A sentence that is true of every scenario the page offers.
     const sentenceState = () => having(this.state, 'offered', 'runs', 'pending');
+    const slow = r10(UNBUILT);
     await this.step('sentence', {
+      predict: { options: ['Yes', 'No'], answer: slow.ok ? 'Yes' : 'No' },
       title: '“R10 is accepted at every rate”',
       line: `At ${perSecond(UNBUILT)}, a rate the page doesn’t offer, is it still true?`,
-      caption: `The token-bucket page offers ${RATES.join(', ')} tokens a second, the only rates its reader can choose. R10 succeeds in all three, so its caption says “R10 is accepted at every rate”. Would that sentence survive a reader typing ${UNBUILT}?`,
+      caption: `The token-bucket page offers ${RATES.join(', ')} tokens a second, the only rates its reader can choose. The caption says “R10 is accepted at every rate shown”. Drop that final word and you have a stronger claim. Would it survive a test at ${UNBUILT}?`,
     });
     await s.clear();
     this.state.offered = RATES.map((r) => ({ rate: r, r10: r10(r).ok ? 200 : 429 }));
@@ -175,7 +152,6 @@ export default class ForkExplainer extends Scene {
     });
 
     // 2. The answer, from the same model at a rate the page never built.
-    const slow = r10(UNBUILT);
     await this.step('untested', {
       title: `At ${perSecond(UNBUILT)}, R10 finds ${slow.found.toFixed(1)} tokens and is refused`,
       line: 'The sentence holds at every rate the page built and fails at one it never built.',
@@ -189,7 +165,7 @@ export default class ForkExplainer extends Scene {
     // 3. Why no reader meets that row: a link picks one of the scenarios the build made, or gets the default.
     // A link naming a listed rate opens it; any other is refused with the message the page's settings
     // resolver gives, written here from the setting, and fidelity.ts holds both to that resolver.
-    const rates = RATE_SETTING.options.map((o) => o.value);
+    const rates: string[] = RATE_SETTING.options.map((o) => o.value);
     const open = (asked: string) =>
       rates.includes(asked)
         ? { asked, opens: asked }

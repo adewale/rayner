@@ -127,16 +127,9 @@ export default class IsDigitExplainer extends Scene {
     // The code panel is a view of the step's state, with its focus bar and the callout of what the check returns.
     await this.step('guard', {
       title: `A guard: ${guard}() checks ${q(c)} before int()`,
-      line: run.passes
-        ? `Predict: does int(${q(c)}) return a number, or raise ValueError?`
-        : `Predict: had int() run, would int(${q(c)}) return a number, or raise ValueError?`,
-      // What int() does with the character, from the model's CPython answers.
+      line: `Predict: what happens if you call int(${q(c)}) directly?`,
       predict: { options: ['A number', 'ValueError'], answer: parsed ? 'A number' : 'ValueError' },
-      caption: `Python’s int() turns text into a whole number and raises ValueError when it cannot. One way to keep it from raising is a guard: check the text first, and call int() only if the check passes. The check here is the string method ${guard}(). ${q(c)} is a numeral whose Unicode value is ${valueOf(c)}, and ${guard}() returns ${
-        run.passes
-          ? 'True for it, so the next line calls int()'
-          : 'False for it, so the code skips int() and treats the text as not a number'
-      }.`,
+      caption: `The rule is to call int() only if the check passes. Would you trust ${guard}()? ${q(c)} has a Unicode numeric value of ${valueOf(c)}. The guard returns ${run.passes ? 'True, so this code calls int()' : 'False, so this code skips int()'}. Now predict the parser’s own decision.`,
     });
     await s.clear();
     // `char`: the character the guard checks.
@@ -378,7 +371,7 @@ export default class IsDigitExplainer extends Scene {
       title: 'For one character, only isdecimal() matches int()',
       line: 'To test a whole string, call int() and catch ValueError.',
       // functions.rst:1078-1082: int() takes a sign, surrounding whitespace and single underscores.
-      caption: `These rows count characters a check accepts but int() rejects. For single characters, isdecimal() agrees with int(): both accept decimal digits. Whole strings also need syntax rules: int() accepts signs, surrounding spaces and underscores in valid positions. Calling int() and catching ValueError asks the parser itself whether the string is valid.`,
+      caption: `These counts measure how often the guard lets one invalid character through. Now try the opposite mistake. Would you reject “-7” because the minus sign fails isdecimal()? int("-7") returns -7. For a whole string, let the parser decide and catch ValueError.`,
     });
     await s.clear();
     this.state.accepts = Object.fromEntries(PREDICATES.map((k) => [k, accepts(k)]));

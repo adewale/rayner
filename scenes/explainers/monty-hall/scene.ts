@@ -1,7 +1,7 @@
 import { Scene, Group, Text, FadeIn, Transform, AnimationGroup, Succession, keyed } from '../../../src/index.ts';
 import type { Choreography, Transition, ExplainerMeta } from '../../../explain/index.ts';
 import type { ScheduledAnimation, Mobject, Match } from '../../../src/index.ts';
-import { stage, settingsOf, Machine, view, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, Machine, view, having } from '../../../explain/index.ts';
 import { monty, montyExample, threeDoorWorlds, threeDoorCells, oddsAfter, roundStart, roundNext, roundDoor, roundResult, ROUND_EVENTS } from './model.ts';
 import type { Host, Opener, Round, RoundEvent } from './model.ts';
 import { label, tile, stat, emphasised } from '../../../explain/drawing.ts';
@@ -51,16 +51,11 @@ export default class MontyHall extends Scene {
     ],
   } satisfies ExplainerMeta;
   static settings = [
-    {
-      id: 'host',
-      label: 'Host rule',
-      default: 'informed',
-      options: [
-        { value: 'informed', label: 'Knows where the car is; opens a goat at random' },
-        { value: 'random', label: 'Opens a random unchosen door' },
-      ],
-    },
-  ] as const;
+    setting('host', 'Host rule', [
+      ['informed', 'Knows where the car is; opens a goat at random'],
+      ['random', 'Opens a random unchosen door'],
+    ]),
+  ];
   override async construct() {
     const settings = settingsOf(this, MontyHall),
       host = settings.host,
@@ -321,7 +316,7 @@ export default class MontyHall extends Scene {
 
     await this.step('choice', {
       title: `You pick ${X}; the host opens ${B}: a goat`,
-      line: 'Should you switch? That depends on what the host knew and how he chose which door to open.',
+      line: 'Two closed doors. Should you switch? Try the same reveal under both host rules.',
       caption:
         host === 'informed'
           ? `A car is behind one of three doors, and goats are behind the other two. You pick ${X}. The host knows where the car is; he opens ${B}, shows a goat, and offers you ${C}. With two doors still closed, the odds look even.`
@@ -350,7 +345,7 @@ export default class MontyHall extends Scene {
 
     await this.step('rounds', {
       title: `Which of these rounds could open ${B} to a goat?`,
-      line: 'Each cell is one way the round can go, drawn as wide as its chance.',
+      line: `Keep only rounds showing a goat at ${B}. Compare their widths. Does counting cells give the same odds?`,
       caption:
         host === 'informed'
           ? `The strip lays out every round for a pick of ${X}, each as wide as its chance; the car is behind each door a third of the time. Behind ${X}, he tosses a coin between ${others.join(' and ')}: a sixth each. Behind ${C}, ${B} is the only goat you didn’t pick, so he opens it in that whole third; behind ${B}, he must open ${C}. You saw ${B} open to a goat: add up the matching cells’ widths.`
@@ -369,8 +364,8 @@ export default class MontyHall extends Scene {
           : `Wherever the car is, he opens ${B} half the time, so ${X} and ${C} keep equal shares.`,
       caption:
         host === 'informed'
-          ? `Two cells open ${B} to a goat, so the rest are greyed. In one, worth a sixth, the car is behind ${X} and his coin happened to pick ${B}. In the other, worth two sixths, the car is behind ${C} and ${B} was the one goat he could open. Of the ${seen.informed.sixths} sixths left, switching wins ${seen.informed.swapSixths}: ${percent(seen.informed.switchChance)}. Two doors are still closed, and they are not equally likely.`
-          : `Two cells open ${B} to a goat, so the rest are greyed, including the round where ${B} hid the car. In one, the car is behind ${X}; in the other, it is behind ${C}. Each is a sixth, because he tossed a coin in both thirds and nothing forced his hand. Of the ${seen.random.sixths} sixths left, staying and switching win ${percent(seen.random.switchChance)} each.`,
+          ? `Two cells open ${B} to a goat. Counting them equally gives the wrong answer. With the car at ${X}, a coin decided which goat to show. With the car at ${C}, the host had no choice. That cell is twice as wide. Switching wins ${seen.informed.swapSixths} of the ${seen.informed.sixths} surviving sixths (${percent(seen.informed.switchChance)}).`
+          : `Two cells open ${B} to a goat. The cell where ${B} hid the car cannot count. This host tossed a coin wherever the car was. The two surviving cells are equally wide, one sixth each. Switching wins ${seen.random.swapSixths} of the ${seen.random.sixths} surviving sixths (${percent(seen.random.switchChance)}).`,
     });
     await morph('odds', 0.9);
     at('odds', { odds: m, cells: cells[host], opened: B, seen: seen[host] });

@@ -27,7 +27,7 @@ Use `npx rayner` in an installed project or `npm run rayner --` in a checkout. T
 
 - Rule — rerun the model test. For finite models, `exploreModel` from `rayner/testing` finds a shortest path per reachable state. Replay a failing path against the real system. A bounded model cannot establish what the real system always does.
 - Moment — `see <folder> --link '<copied link>' --json` replays local code. Compare `step` with `live` only when they share an origin. Keep private data out of links and logs.
-- Visual edit — `preview <folder> --watch`, reload and play the edited transition. Use `film` to inspect difficult frames.
+- Visual edit — open the precise step in `preview <folder> --watch`. Save the edit and replay the transition after the automatic reload. Check that an unchanged object stays put unless the explanation needs it to move. Use `film` to inspect difficult frames.
 - Shared change — inspect `describe` and run `check --json` for affected explainers. For catalog work follow [test ownership](../../docs/TESTING.md).
 - Delivery — `review <folder> --out public/example.html --json` checks and saves that page. Check its evidence and hand over the reviewed file, one useful replay and any limits.
 

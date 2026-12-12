@@ -264,14 +264,17 @@ try {
       // meta.id defaults to the starter's folder name, so the page is first.html.
       await page.goto(url + '/first.html?order=numeric&step=result');
       await page.waitForSelector('[data-ready=true]');
-      assert.match(await page.locator('.caption').innerText(), /Your function compares numbers instead/);
+      assert.match(await page.locator('.caption').innerText(), /your comparator uses numbers/);
       const source = join(folder, 'first/scene.ts');
-      await writeFile(source, (await readFile(source, 'utf8')).replace('Your function compares numbers instead.', 'Now compare by value.'));
-      // Wait for the watch rebuild before reload; this also covers macOS fs.watch.
+      const previous = await readFile(source, 'utf8');
+      const edit = previous.replace('The quotes have gone because your comparator uses numbers.', 'Now compare by value.');
+      assert.notEqual(edit, previous);
+      await writeFile(source, edit);
+      // Watch reloads the current linked state, including the active comparison.
       await waitUntil(() => log.includes('Rebuilt'), () => `Installed watch rebuild timed out: ${log}`);
-      await page.reload();
-      await page.waitForSelector('[data-ready=true]');
-      assert.match(await page.locator('.caption').innerText(), /Now compare by value/);
+      await page.locator('[data-ready=true] .caption').filter({ hasText: 'Now compare by value' }).waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('order'), 'numeric');
+      assert.equal(new URL(page.url()).searchParams.get('step'), 'result');
       assert.deepEqual(errors, []);
     } finally {
       try { await browser?.close(); }
@@ -425,9 +428,7 @@ try {
         const sceneFile = join(target, 'scene.ts');
         await writeFile(sceneFile, (await readFile(sceneFile, 'utf8')).replace("caption:'Arabic'", "caption:'Arabic after an edit'"));
         await waitFor(() => log.includes('Rebuilt'));
-        await page.reload();
-        await page.waitForSelector('[data-ready=true]');
-        assert.equal(await page.locator('.caption').innerText(), 'Arabic after an edit');
+        await page.locator('[data-ready=true] .caption').filter({ hasText: 'Arabic after an edit' }).waitFor();
       } finally {
         await browser?.close();
         if (preview.exitCode === null && preview.signalCode === null) {

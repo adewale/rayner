@@ -1,10 +1,10 @@
 import { frames, RING, drawSocketCard, branchSpans, drawTrails, drawRing, drawBranch, walkToken, SEND_LINES } from './picture.ts';
 import { Scene, Text, Create, FadeIn, AnimationGroup, Succession } from '../../../src/index.ts';
 import type { ScheduledAnimation } from '../../../src/index.ts';
-import { stage, settingsOf, regionBox, answerOf, Machine, view } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, regionBox, answerOf, Machine, view } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
 import type { Card, CodeBlock } from '../../../explain/drawing.ts';
-import type { View, Choreography, Transition, ExplainerMeta, Setting } from '../../../explain/index.ts';
+import type { View, Choreography, Transition, ExplainerMeta } from '../../../explain/index.ts';
 import { RESULT, BRANCH_LINES, SOCKET_EVENTS, socketNext, socketBound, socketReplay, socketStart } from './model.ts';
 import type { SocketState, SocketEvent } from './model.ts';
 
@@ -36,16 +36,11 @@ export default class StateMachineExplainer extends Scene {
     ],
   } satisfies ExplainerMeta;
   static settings = [
-    {
-      id: 'when',
-      label: 'When send() is called',
-      default: 'connecting',
-      options: [
-        { value: 'connecting', label: 'Right after new WebSocket()' },
-        { value: 'closing', label: 'Right after close()' },
-      ],
-    },
-  ] as const satisfies readonly Setting[];
+    setting('when', 'When send() is called', [
+      ['connecting', 'Right after new WebSocket()'],
+      ['closing', 'Right after close()'],
+    ]),
+  ];
   override state: SocketState = socketStart();
   /** The socket's card, rebuilt from scene.state at every sync. */
   readout!: View<Card>;
@@ -56,7 +51,8 @@ export default class StateMachineExplainer extends Scene {
     // Where the page's machine starts: a new socket, or one whose open handler has sent "hi".
     const start: SocketState = which === 'connecting' ? socketStart() : { ...socketReplay(['server accepts', 'send()']), event: null, result: null, branch: null };
     // The program's send() on the asked-about line, run on the model: what the reader predicts.
-    const asked = socketReplay(which === 'connecting' ? ['send()'] : ['close()', 'send()'], start);
+    const calls: SocketEvent[] = which === 'connecting' ? ['send()'] : ['close()', 'send()'];
+    const asked = socketReplay(calls, start);
     const answer = asked.result === RESULT.threw ? OPTIONS[0]! : asked.result === RESULT.sent ? OPTIONS[1]! : OPTIONS[2]!;
     await frames(s, which, { options: OPTIONS, answer });
 
@@ -182,33 +178,31 @@ export default class StateMachineExplainer extends Scene {
       ),
     });
 
-    await this.play(machine.sendSequence(which === 'connecting' ? ['send()'] : ['close()', 'send()']));
+    await this.play(machine.sendSequence(calls));
     // A phone opens on the check send() failed and the line it ran, which is the answer.
     const ran = which === 'connecting' ? [2, 3, ...BRANCH_LINES.throw] : [8, 9, 10, 11, ...BRANCH_LINES.return];
     s.opening(...ran.map((i) => codeLines()[i]!), branch.current.find(`send:box:${this.state.branch}`)!);
-    let at = this.state;
     if (which === 'connecting') {
       await this.step('open', {
         title: 'The server accepts: OPEN',
         line: 'The open event fires, and send() can work from here.',
-        caption: 'When the server accepts the handshake, the ring walks to OPEN and the open event fires. The open event is the moment readyState becomes OPEN, so it is the first moment send() can send.',
+        caption: 'The handshake succeeds. The ring moves to OPEN and the open event fires. Before sending again, check the message count. Did the server get the earlier attempt?',
       });
       await this.play(machine.sendSequence(['server accepts']));
       await this.step('send', {
         title: 'The same send(), now sent',
         line: 'Press close(), then send(): what happens now?',
-        caption: 'In OPEN the same send() passes both checks and queues the message, and the server gets it. So send from the open handler, or check ws.readyState === WebSocket.OPEN first. Press close(), then send(), and see the other half of the answer.',
+        caption: 'The earlier call threw. This call queues the message in OPEN. Now try close() followed by send(). Compare the message count with the return value. Could you tell from the lack of an error whether the server got another message?',
       });
       await this.play(machine.sendSequence(['send()']));
     } else {
       await this.step('closed', {
         title: 'The server answers: CLOSED',
         line: 'Press send() or close(): neither changes anything now.',
-        caption: 'The server answers the close frame, the ring walks to CLOSED and the close event fires. send() returns quietly here too, so code that must not lose a message checks ws.readyState === WebSocket.OPEN before it sends.',
+        caption: 'The close event fires and the ring moves to CLOSED. Try send() once more. It returns quietly, but the server count stays put. Checking for OPEN before sending helps avoid this silent loss. Delivery still needs its own confirmation.',
       });
       await this.play(machine.sendSequence(['server answers close()']));
     }
-    at = this.state;
-    s.opening(...codeLines(), diagram.current.find('diagram')!, ring.current.find(`socket:ring:${at.ready}`)!, readout.current);
+    s.opening(...codeLines(), diagram.current.find('diagram')!, ring.current.find(`socket:ring:${this.state.ready}`)!, readout.current);
   }
 }

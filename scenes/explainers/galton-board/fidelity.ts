@@ -23,6 +23,7 @@ export function check(trace: Trace): void {
   const meta = (step: string) => trace.steps.find((s) => s.step === step)!.meta;
   // The prediction's answer is the model's fullest bin, and the next step's words give the same counts.
   assert.equal(meta('predict').predict?.answer, m.most === ROWS / 2 ? 'The middle bin' : 'An edge bin');
+  assert.equal(meta('pile').predict?.answer, 'Same bin');
   assert.equal(meta('pile').title, `The middle bin gets ${m.counts[m.most]} balls, each edge bin ${m.counts[0]}`);
   assert.match(String(meta('pile').caption), /20 of those routes end in the middle bin while only 1 ends in each edge bin/);
   assert.match(String(meta('pile').caption), /a ball is 20 times as likely to finish in the middle as at the far left/);
