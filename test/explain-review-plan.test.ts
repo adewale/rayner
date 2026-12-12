@@ -8,7 +8,7 @@ import { Scene } from '../src/index.ts';
 import { Machine } from '../explain/index.ts';
 import { describeExplainer } from '../explain/testing.ts';
 import { fc, params } from './lib/pbt.ts';
-import { reviewScope, reviewScenarios, mergeStoryReviews, reviewCodeHash, readStoryPlan } from '../tools/lib/explain-review-plan.ts';
+import { reviewScope, reviewScenarios, reviewScenarioKey, mergeStoryReviews, reviewCodeHash, readStoryPlan } from '../tools/lib/explain-review-plan.ts';
 import type { PlannedScenario, ReviewReceipt } from '../tools/lib/explain-review-plan.ts';
 import { LIVE_MIN_PX } from '../tools/lib/explain-review-plan.ts';
 import { MIN_PX } from '../tools/lib/explain-check.ts';
@@ -28,6 +28,7 @@ test('story shard arguments accept complete integer scopes and reject malformed 
   assert.throws(() => reviewScope(['--shard', '1/3', 'extra']), /usage/);
 });
 const narrowObligations = (steps: string[]) => steps.map(step => ({step, reviewed: true as const, targets: ['visible subject'], labels: ['Subject label']}));
+const requiredLive = (steps: string[]) => steps.flatMap(step => [['push'], ['pop'], ['push', 'push']].map(sent => ({step, sent})));
 function receipts(expected: PlannedScenario[], total: number): ReviewReceipt[] {
   const parts: ReviewReceipt[] = Array.from({ length: total }, (_, i) => ({
     scope: { part: i + 1, total },
@@ -50,10 +51,10 @@ function receipts(expected: PlannedScenario[], total: number): ReviewReceipt[] {
             targets: ['visible subject'], labels: ['Subject label'], minimumLabelPx: 14}} : {}),
         })),
       ),
-      ...(c.live ? { live: [390, 1180].flatMap((width) => c.live!.flatMap((step) => [['push'], ['pop'], ['push', 'push']].map((sent) => ({
+      ...(c.live ? { live: [390, 1180].flatMap((width) => c.liveStates!.map(({step, sent}) => ({
         step, sent, width, views: 1, targets: ['emphasis: slot'], labels: 3, minimumLabelPx1280: 16,
         ...(width === 390 ? { changedLabelPx: 12 } : {}),
-      })))) } : {}),
+      }))) } : {}),
     });
   }
   for (const p of parts) for (const c of p.results) {
@@ -206,7 +207,7 @@ test('story receipts expire when caption claims, served runtime or review depend
       'tools/repo/explain-review.ts', 'tools/repo/explain-review-merge.ts',
       'tools/lib/explain-story-review.ts', 'tools/lib/explain-raster.ts', 'tools/lib/explain-review-scene.ts',
       'tools/lib/explain-review-plan.ts', 'tools/lib/explain-serve.ts', 'tools/lib/explain-reader-shell.ts', 'tools/lib/explain-check.ts',
-      'tools/lib/explain-live-review.ts', 'tools/lib/review-reader.ts', 'tools/lib/explain-embed-size.ts',
+      'tools/lib/explain-live-review.ts', 'tools/lib/explain-live-plan.ts', 'tools/lib/explain-picture-inventory.ts', 'tools/lib/review-reader.ts', 'tools/lib/explain-embed-size.ts',
       'tools/lib/explain-motion-rules.ts', 'tools/lib/explain-film.ts',
     ]) {
       await mkdir(dirname(join(root, file)), {recursive: true});
@@ -291,7 +292,7 @@ test('the built catalog supplies exact narrow-opening obligations; receipts cann
       {step: 'picture', reviewed: true as const, targets: ['shape'], labels: []},
       {step: 'details', reviewed: false as const, reason: 'detail-step' as const},
     ];
-    const scene = {id: 'example', scenarios: [{}], narrowOpenings: [{settings: {}, steps: narrowOpenings}]};
+    const scene = {id: 'example', scenarios: [{}], liveReviews: [{settings: {}, states: []}], narrowOpenings: [{settings: {}, steps: narrowOpenings}]};
     const writeCatalog = (s: unknown) => writeFile(join(root, 'evidence.json'), JSON.stringify({version: 2, checked: true, totals: {explainers: 1, scenarios: 1, diagrams: 0, styles: 0, families: 0}, scenes: [{diagrams: 0, styles: [], families: [], ...(s as object)}]}));
     await writeFile(join(root, 'example/describe.json'), JSON.stringify({scenarios: [{values: {}, steps: [{step: 'picture'}, {step: 'details'}]}]}));
     await writeCatalog(scene);
@@ -309,32 +310,67 @@ test('the built catalog supplies exact narrow-opening obligations; receipts cann
     broken.narrowOpenings[0]!.steps.pop();
     await writeCatalog(broken);
     await assert.rejects(readStoryPlan(root), /exact narrow-opening step inventory/);
+    const {liveReviews: removedLive, ...noLiveInventory} = scene;
+    await writeCatalog(noLiveInventory);
+    await assert.rejects(readStoryPlan(root), /rebuild catalog with an exact live-state inventory/);
     const {narrowOpenings: removed, ...oldCatalog} = scene;
     await writeCatalog(oldCatalog);
     await assert.rejects(readStoryPlan(root), /without a narrow-opening inventory/);
   } finally { await rm(root, {recursive: true, force: true}); }
 });
 
-test('scene sharding preserves all scenarios once and keeps a scene on one owner', () => {
-  fc.assert(fc.property(fc.array(fc.array(fc.integer({min: 1, max: 10}), {minLength: 1, maxLength: 5}), {minLength: 3, maxLength: 16}), fc.integer({min: 1, max: 8}), (scenes, total) => {
-    const scenarios = scenes.flatMap((counts, i) => counts.map((count, j) => {
+test('scenario sharding preserves every complete case once, source order and deterministic balanced ownership', () => {
+  const item = fc.record({count: fc.integer({min: 1, max: 10}), live: fc.boolean(), logs: fc.integer({min: 0, max: 9})});
+  fc.assert(fc.property(fc.array(fc.array(item, {minLength: 1, maxLength: 5}), {minLength: 3, maxLength: 16}), fc.integer({min: 1, max: 8}), (scenes, total) => {
+    const scenarios: PlannedScenario[] = scenes.flatMap((counts, i) => counts.map(({count, live, logs}, j) => {
       const steps = Array.from({length: count}, (_, k) => `step-${k}`);
-      return {scene: `scene-${i}`, settings: {case: String(j)}, steps, narrowOpenings: narrowObligations(steps)};
+      return {scene: `scene-${i}`, settings: {case: String(j), language: 'en'}, steps, narrowOpenings: narrowObligations(steps),
+        ...(live ? {live: [steps[0]!], liveStates: Array.from({length: logs}, (_, n) => ({step: steps[0]!, sent: [`event-${n}`]}))} : {})};
     }));
     const before = structuredClone(scenarios);
     const parts = Array.from({length: total}, (_, i) => reviewScenarios(scenarios, {part: i + 1, total}));
     assert.equal(parts.flat().length, scenarios.length);
     assert.deepEqual(new Set(parts.flat()), new Set(scenarios));
-    for (const scene of new Set(scenarios.map(c => c.scene)))
-      assert.equal(parts.filter(part => part.some(c => c.scene === scene)).length, 1);
+    for (const scenario of scenarios) assert.equal(parts.filter(part => part.includes(scenario)).length, 1);
+    for (const part of parts) assert.deepEqual(part, scenarios.filter(c => part.includes(c)), 'each owner keeps catalog order');
+    const reordered = [...scenarios].reverse().map(c => ({...c, settings: {language: 'en', case: c.settings.case!}}));
+    for (let i = 0; i < total; i++) assert.deepEqual(
+      reviewScenarios(reordered, {part: i + 1, total}).map(reviewScenarioKey).sort(),
+      parts[i]!.map(reviewScenarioKey).sort(), 'ownership ignores catalog and settings insertion order');
     assert.deepEqual(scenarios, before);
-    const cost = (items: PlannedScenario[]) => items.reduce((sum, c) => sum + c.steps.length * 3, 0);
-    const loads = parts.map(cost), heaviest = Math.max(...scenes.map((_, i) => cost(scenarios.filter(c => c.scene === `scene-${i}`))));
+    const cost = (items: PlannedScenario[]) => items.reduce((sum, c) => sum + c.steps.length * 3 + (c.live?.length ?? 0) * 12, 0);
+    const loads = parts.map(cost), heaviest = Math.max(...scenarios.map(c => cost([c])));
     assert.ok(Math.max(...loads) - Math.min(...loads) <= heaviest);
   }), params(100));
-  const scenarios = ['a', 'b', 'c', 'a'].map(scene => ({scene, settings: {}, steps: ['first'], narrowOpenings: narrowObligations(['first'])}));
-  assert.deepEqual(reviewScenarios(scenarios, {part: 1, total: 2}).map(c => c.scene), ['a', 'a']);
-  assert.deepEqual(reviewScenarios(scenarios, {part: 2, total: 2}).map(c => c.scene), ['b', 'c']);
+  const scenarios = ['a', 'b', 'c', 'a'].map((scene, i) => ({scene, settings: {case: String(i)}, steps: ['first'], narrowOpenings: narrowObligations(['first'])}));
+  assert.deepEqual(reviewScenarios(scenarios, {part: 1, total: 2}), [scenarios[0], scenarios[1]]);
+  assert.deepEqual(reviewScenarios(scenarios, {part: 2, total: 2}), [scenarios[2], scenarios[3]]);
+  assert.equal(reviewScenarioKey({scene: 's', settings: {z: 'last', A: 'first', a: 'second'}}), '["s",[["A","first"],["a","second"],["z","last"]]]');
+  assert.throws(() => reviewScenarios([scenarios[0]!, {...scenarios[0]!}], {part: 1, total: 2}), /duplicate planned scenario/);
+  assert.throws(() => reviewScenarios([{...scenarios[0]!, settings: {when: 'b', mode: 'source'}},
+    {...scenarios[0]!, settings: {mode: 'source', when: 'b'}}], {part: 1, total: 2}), /duplicate planned scenario/);
+  const siblings = Array.from({length: 6}, (_, i) => ({scene: 'heavy', settings: {case: String(i)}, steps: ['first', 'last'], narrowOpenings: narrowObligations(['first', 'last'])}));
+  assert.deepEqual(Array.from({length: 6}, (_, i) => reviewScenarios(siblings, {part: i + 1, total: 6}).length), [1, 1, 1, 1, 1, 1]);
+});
+
+test('scenario shard merge rejects moved, missing and duplicated sibling cases even with repaired counts', () => {
+  const expected: PlannedScenario[] = Array.from({length: 6}, (_, i) => ({scene: 'one-scene', settings: {case: String(i)},
+    steps: ['first', 'final'], narrowOpenings: narrowObligations(['first', 'final']), live: ['final'], liveStates: requiredLive(['final'])}));
+  const good = receipts(expected, 3);
+  assert.equal(mergeStoryReviews(good, expected, 'catalog', 'code').scenarios, 6);
+  for (const defect of ['moved', 'missing', 'duplicate'] as const) {
+    const parts = structuredClone(good), first = parts[0]!, second = parts[1]!;
+    if (defect === 'moved') second.results.push(first.results.shift()!);
+    if (defect === 'missing') first.results.pop();
+    if (defect === 'duplicate') second.results[0] = structuredClone(first.results[0]!);
+    for (const part of parts) {
+      part.scenarios = part.results.length; part.stepWidths = part.results.reduce((n, c) => n + c.steps.length, 0);
+      part.framedStepWidths = part.results.reduce((n, c) => n + c.framedSteps!.length, 0);
+      part.liveStateWidths = part.results.reduce((n, c) => n + c.live!.length, 0);
+      part.framedLiveStateWidths = part.results.reduce((n, c) => n + c.framedLive!.length, 0);
+    }
+    assert.throws(() => mergeStoryReviews(parts, expected, 'catalog', 'code'), /exact scenario inventory/, defect);
+  }
 });
 
 test('the six-shard campaign retains every scenario and both widths, rejecting missing, duplicate and stale parts', () => {
@@ -358,12 +394,19 @@ test('live states: the built description names the live steps; a receipt must vi
   assert.equal(LIVE_MIN_PX, MIN_PX, 'the live-state floor is the check\'s');
   const expected = Array.from({ length: 4 }, (_, i) => ({
     scene: `scene-${i}`, settings: {}, steps: ['first', 'final'], narrowOpenings: narrowObligations(['first', 'final']),
-    ...(i % 2 ? { live: ['final'] } : {}),
+    ...(i % 2 ? { live: ['final'], liveStates: requiredLive(['final']) } : {}),
   }));
   const good = receipts(expected, 2);
   assert.equal(mergeStoryReviews(good, expected, 'catalog', 'code').liveStateWidths, 12);
   const defects: Record<string, (p: ReviewReceipt[]) => void> = {
     'no live review': (p) => { for (const part of p) for (const c of part.results) delete c.live; },
+    'same log omitted at both widths and in the frame': p => {
+      for (const part of p) for (const c of part.results) {
+        c.live = c.live?.filter(s => s.sent.length !== 2);
+        c.framedLive = c.framedLive?.filter(s => s.sent.length !== 2);
+      }
+      for (const part of p) part.framedLiveStateWidths = part.results.reduce((n, c) => n + (c.framedLive?.length ?? 0), 0);
+    },
     'a desktop state missing': (p) => { const c = p.flatMap((part) => part.results).find((r) => r.live)!; c.live = c.live!.filter((s) => !(s.width === 1180 && s.sent.length === 2)); },
     'live states where none is live': (p) => { const c = p.flatMap((part) => part.results).find((r) => !r.live)!; c.live = [{ step: 'final', sent: ['push'], width: 390, views: 1, targets: ['x'], labels: 0, minimumLabelPx1280: null }]; },
     'another step': (p) => { const c = p.flatMap((part) => part.results).find((r) => r.live)!; for (const s of c.live!) s.step = 'first'; },
@@ -389,7 +432,7 @@ test('live states: the built description names the live steps; a receipt must vi
     await mkdir(join(root, 'example'));
     const narrowOpenings = [{ step: 'picture', reviewed: false as const, reason: 'no-opening-subject' as const }, { step: 'press', reviewed: false as const, reason: 'no-opening-subject' as const }];
     await writeFile(join(root, 'evidence.json'), JSON.stringify({ version: 2, checked: true, totals: { explainers: 1, scenarios: 2, diagrams: 0, styles: 0, families: 0 },
-      scenes: [{ id: 'example', diagrams: 0, styles: [], families: [], scenarios: [{ v: 'a' }, { v: 'b' }], narrowOpenings: [{ settings: { v: 'a' }, steps: narrowOpenings }, { settings: { v: 'b' }, steps: narrowOpenings }] }] }));
+      scenes: [{ id: 'example', diagrams: 0, styles: [], families: [], scenarios: [{ v: 'a' }, { v: 'b' }], liveReviews: [{settings: {v: 'a'}, states: [{step: 'press', sent: ['UP']}]}, {settings: {v: 'b'}, states: []}], narrowOpenings: [{ settings: { v: 'a' }, steps: narrowOpenings }, { settings: { v: 'b' }, steps: narrowOpenings }] }] }));
     await writeFile(join(root, 'example/describe.json'), JSON.stringify({ scenarios: [
       { values: { v: 'a' }, steps: [{ step: 'picture' }, { step: 'press' }], machines: [{ events: ['UP'], step: 'press' }, { events: ['DOWN'], step: 'press' }] },
       { values: { v: 'b' }, steps: [{ step: 'picture' }, { step: 'press' }], machines: [{ events: ['UP'] }] },
@@ -400,7 +443,7 @@ test('live states: the built description names the live steps; a receipt must vi
 });
 
 test('shard receipts require framed phone steps and the same sampled live states', () => {
-  const expected: PlannedScenario[] = [{ scene: 'live', settings: {}, steps: ['press'], live: ['press'], narrowOpenings: narrowObligations(['press']) }];
+  const expected: PlannedScenario[] = [{ scene: 'live', settings: {}, steps: ['press'], live: ['press'], liveStates: requiredLive(['press']), narrowOpenings: narrowObligations(['press']) }];
   for (const field of ['framedSteps', 'framedLive'] as const) {
     const parts = receipts(expected, 1);
     parts[0]!.results[0]![field] = [];
@@ -408,6 +451,15 @@ test('shard receipts require framed phone steps and the same sampled live states
     else parts[0]!.framedLiveStateWidths = 0;
     assert.throws(() => mergeStoryReviews(parts, expected, 'catalog', 'code'), /framed/);
   }
+});
+
+test('an exact empty live walk needs no fabricated state rows, and an absent obligation requires a rebuild', () => {
+  const expected: PlannedScenario[] = [{scene: 'terminal', settings: {}, steps: ['offer'], live: ['offer'], liveStates: [], narrowOpenings: narrowObligations(['offer'])}];
+  const parts = receipts(expected, 1);
+  assert.deepEqual(parts[0]!.results[0]!.live, []);
+  assert.equal(mergeStoryReviews(parts, expected, 'catalog', 'code').liveStateWidths, 0);
+  const missing = structuredClone(expected); delete missing[0]!.liveStates;
+  assert.throws(() => mergeStoryReviews(parts, missing, 'catalog', 'code'), /missing exact planned live-state inventory/);
 });
 
 test('the story plan reviews every offered or inferred step where a reader can send an event', async () => {
@@ -434,7 +486,7 @@ test('the story plan reviews every offered or inferred step where a reader can s
   try {
     await mkdir(join(root, 'switches'));
     const steps = ['first', 'second', 'guided', 'finished', 'terminal'].map(step => ({ step, reviewed: false, reason: 'no-opening-subject' }));
-    const scene = { id: 'switches', diagrams: 0, styles: [], families: [], scenarios: [{}], narrowOpenings: [{ settings: {}, steps }] };
+    const scene = { id: 'switches', diagrams: 0, styles: [], families: [], scenarios: [{}], liveReviews: [{settings: {}, states: ['first', 'second', 'guided'].map(step => ({step, sent: ['ON']}))}], narrowOpenings: [{ settings: {}, steps }] };
     await writeFile(join(root, 'evidence.json'), JSON.stringify({ version: 2, checked: true, totals: { explainers: 1, scenarios: 1, diagrams: 0, styles: 0, families: 0 }, scenes: [scene] }));
     await writeFile(join(root, 'switches/describe.json'), JSON.stringify(description));
     const plan = await readStoryPlan(root);

@@ -297,7 +297,7 @@ test('a live origin already in the start\'s sampled prefix still gets its own ex
 test('rayner check draws every reachable state: a picture that cannot tell two states apart fails, named by its shortest events', async () => {
   const good = await exploreMachines(await new (lampScene())(new NullSink()).run(), lampScene());
   assert.equal(good[0]!.phoneWarnings.length, 3);
-  assert.deepEqual(good.map(({ phoneWarnings, ...m }) => m), [{ events: ['UP', 'OFF'], states: 3, presentations: 3, transitions: 6, observations: 3, sampled: false, diagrams: false, problems: [], motion: [] }]);
+  assert.deepEqual(good.map(({ phoneWarnings, ...m }) => m), [{ events: ['UP', 'OFF'], states: 3, presentations: 3, transitions: 6, observations: 3, sampled: false, invariants: {scope: 'sampled-transitions', transitions: 6, checked: {}, held: {}}, diagrams: false, problems: [], motion: [] }]);
   const blind = await exploreMachines(await new (lampScene(true))(new NullSink()).run(), lampScene(true));
   assert.deepEqual(blind[0]!.problems, [
     'after UP: the picture is described exactly as at the start, a different observation',
@@ -550,6 +550,46 @@ test('deliberate defect: a transition that breaks an invariant on the way fails,
   const failed = explored!.problems.filter((p) => p.startsWith('UP: the invariant'));
   assert.equal(failed.length, 1, JSON.stringify(explored!.problems));
   assert.match(failed[0]!, /^UP: the invariant "the box stays on screen" fails ([1-9]|[1-4]\d)% through the transition: the box spans /);
+});
+
+test('sampled invariant coverage checks default morphs and authored transitions, including an intermediate failure', async () => {
+  for (const broken of [false, true]) {
+    class InvariantLamp extends Scene {
+      override state = {right: false};
+      override async construct() {
+        const s = stage(this, {heading: false});
+        const picture = view(this, st => keyed(new Rectangle({width: st.right ? 4 : 1, height: 1}), 'box'));
+        s.keep(picture, {describe: () => this.state.right ? 'right box' : 'left box'});
+        this.add(picture);
+        this.addInvariant('__proto__', () => true);
+        this.addInvariant('outside the intermediate widths', host => {
+          const box = host.find('box')?.box();
+          if (!box) return;
+          return !broken || box[2] - box[0] <= 1.3 || box[2] - box[0] >= 3.7 || 'the box took an intermediate width';
+        });
+        const machine = new Machine(this, {start: this.state, events: ['default', 'authored'], views: [picture], limit: 2, runTime: .2,
+          next: st => ({right: !st.right}),
+          transition: {authored: t => new Transform(picture.current, t.target(picture), {runTime: .2})},
+        });
+        await this.step('offer'); machine.offer(); await this.wait(.1);
+      }
+    }
+    const [report] = await exploreMachines(await new InvariantLamp(new NullSink()).run(), InvariantLamp);
+    assert.ok(report);
+    assert.equal(report.sampled, false, 'the entire two-state graph is exhausted');
+    assert.equal(report.invariants.scope, 'sampled-transitions');
+    assert.equal(report.invariants.transitions, 4);
+    assert.ok(report.invariants.checked['outside the intermediate widths']! >= 24, 'both transition kinds supplied actual sampled frames');
+    assert.ok(report.invariants.held['outside the intermediate widths']! > 0);
+    assert.equal(report.invariants.checked.__proto__, report.invariants.held.__proto__, 'literal invariant names retain their actual frame counts');
+    const failures = report.problems.filter(p => p.includes('the invariant "outside the intermediate widths" fails'));
+    if (broken) {
+      assert.equal(failures.length, 4, JSON.stringify(report.problems));
+      assert.ok(failures.some(p => p.startsWith('default:')));
+      assert.ok(failures.some(p => p.startsWith('authored:')));
+      assert.ok(report.invariants.checked['outside the intermediate widths']! > report.invariants.held['outside the intermediate widths']!);
+    } else assert.deepEqual(report.problems, []);
+  }
 });
 
 test('what is shown may change between a machine\'s events; exploration draws its states under the last', async () => {

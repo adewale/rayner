@@ -1,0 +1,304 @@
+{
+  "captures": [
+    {
+      "picturePath": "scenes/explainers/ring-buffer/picture.ts",
+      "pictureSha256": "5e83cb091b0519d0962aed2cf18cacad08278e86351bfde807786deed19b1e6e",
+      "capture": "unmodified Playwright locator(.stage).screenshot PNG; no image editing",
+      "browser": "156.0.8078.79",
+      "setting": {
+        "operations": "wrap"
+      },
+      "step": "implementation-result",
+      "sent": [
+        "push"
+      ],
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "tourStop": 8,
+      "image": "ring-before.png",
+      "sha256": "fbb97466d6af8e69c6a5b7ae8d106b6343fb1ad621d24d3b1ba206ffdc1aa715",
+      "canonicalSource": "be02fca8a9db2e6d7460a15f91a885d311a87105"
+    },
+    {
+      "picturePath": "scenes/explainers/ring-buffer/picture.ts",
+      "pictureSha256": "53557b896ac9cad1d893eb6c59bfede9dc06ddd77219ae3658092d306714b9a8",
+      "capture": "unmodified Playwright locator(.stage).screenshot PNG; no image editing",
+      "browser": "156.0.8078.79",
+      "setting": {
+        "operations": "wrap"
+      },
+      "step": "implementation-result",
+      "sent": [
+        "push"
+      ],
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "tourStop": 8,
+      "image": "ring-after.png",
+      "sha256": "3a65ef654f96d59a3597af3ac47a5aabe5761931df3be62a209074298042d5f0",
+      "canonicalSource": "4fd6b11fda3ca336888b1ce9c0636953a0598578"
+    },
+    {
+      "image": "cache-before.png",
+      "sha256": "e7d44c7f56ce7651706da0ca6611f96a0bcbbaea2fa4023ed7e9a5fefd8f4624",
+      "capture": "Unmodified Playwright stage screenshot from isolated served scene copies",
+      "browser": "156.0.8078.79",
+      "helperSource": "0097b4201ad9fbcad048c3acbcc3bf2bd131d3b4",
+      "geometryReference": "0097b4201ad9fbcad048c3acbcc3bf2bd131d3b4",
+      "settings": {
+        "request": "hit"
+      },
+      "step": "diff",
+      "viewportWidth": 390,
+      "framed": false,
+      "viewBox": "-5115 -1607.03 5966.666 6107.03",
+      "header": [
+        {
+          "index": 47,
+          "painted": false
+        },
+        {
+          "index": 48,
+          "painted": false
+        },
+        {
+          "index": 49,
+          "painted": false
+        }
+      ],
+      "subjectGate": "rejected"
+    },
+    {
+      "image": "cache-after.png",
+      "sha256": "b1c144bb5b929279ed0b969fab7a43a2110379e53e7afde4e82036bdcc402036",
+      "capture": "Unmodified Playwright stage screenshot from isolated served scene copies",
+      "browser": "156.0.8078.79",
+      "helperSource": "0097b4201ad9fbcad048c3acbcc3bf2bd131d3b4",
+      "geometryReference": "0148f44d0ac951038b6ced3325b42e8dd67d0c7d",
+      "settings": {
+        "request": "hit"
+      },
+      "step": "diff",
+      "viewportWidth": 390,
+      "framed": false,
+      "viewBox": "-5115 -1607.03 5966.666 6107.03",
+      "header": [
+        {
+          "index": 47,
+          "painted": true
+        },
+        {
+          "index": 48,
+          "painted": true
+        },
+        {
+          "index": 49,
+          "painted": true
+        }
+      ],
+      "subjectGate": "passed"
+    },
+    {
+      "image": "pg-pie-before.png",
+      "sha256": "0a9ecb0e56a4b462aa313ca390e5c6190853298c5fcc0a1ed0c7209f387d00dc",
+      "capture": "Unmodified native resting-scene SVG raster; renderElements then serializeElement with clips, async @resvg/resvg-js 2.6.2, loadSystemFonts:false; no image editing",
+      "canonicalSource": "bf630ff26445ec9734bc35f8a3934c382d0c2c65",
+      "scene": "pg-page",
+      "settings": {
+        "column": "int4"
+      },
+      "step": "full",
+      "camera": "authored home camera",
+      "width": 848,
+      "height": 477,
+      "renderer": "@resvg/resvg-js 2.6.2",
+      "change": "six emitted separator stroke-width attributes only; all fill curves and other emitted attributes identical"
+    },
+    {
+      "image": "pg-pie-after.png",
+      "sha256": "b5b941dc901faa8e32a97a759cdfc94ea978b381e26eaa57ddfc26d0a16aa166",
+      "capture": "Unmodified native resting-scene SVG raster; renderElements then serializeElement with clips, async @resvg/resvg-js 2.6.2, loadSystemFonts:false; no image editing",
+      "canonicalSource": "e4777f4b9569e0fb17a2b6125092a45f24fe2e47",
+      "scene": "pg-page",
+      "settings": {
+        "column": "int4"
+      },
+      "step": "full",
+      "camera": "authored home camera",
+      "width": 848,
+      "height": 477,
+      "renderer": "@resvg/resvg-js 2.6.2",
+      "change": "six emitted separator stroke-width attributes only; all fill curves and other emitted attributes identical"
+    },
+    {
+      "image": "refusals-rail-before.png",
+      "sha256": "db88c81b35b86255e056ec7d9ca222bd3cbbfb6e407f132beb5ae0c627c1e620",
+      "capture": "Direct step query, standalone page, matching ready event, reduced motion. Stage locator screenshot, no edits.",
+      "browser": {
+        "path": "/tmp/rayner-pinned/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell",
+        "version": "156.0.8078.4",
+        "source": "CHROMIUM_EXECUTABLE_PATH",
+        "pinned": {
+          "revision": 1248,
+          "version": "156.0.8078.4"
+        },
+        "pinnedInstalled": false,
+        "skipped": []
+      },
+      "fontConfig": "Local DejaVu Sans, installed DejaVu and Liberation families available",
+      "fontConfigSha256": "ee00c2071f2790931a2b5d75506f89ed8760fba1d95ec7add6baa089ec2f3190",
+      "scene": "poppy-refusals",
+      "step": "scope",
+      "settings": {},
+      "canonicalSource": "5c2730f28dccce5b7cc0e838120106821957e790",
+      "sourceHash": "bcf7bb12c3e4045517ecc036a210cda4980eebaa5f382349f4a1aee8f9db146d",
+      "pageSha256": "2ddb2b64d288ce69ae2250e463ed7f9db64037b2bbf39694cdc0a1d1e04e9dc4",
+      "pixels": [
+        358,
+        202
+      ],
+      "stageSizeCSS": [
+        358,
+        201.375
+      ],
+      "viewport": [
+        390,
+        844
+      ],
+      "dpr": 1,
+      "viewBox": "-8000 -4500 16000 9000",
+      "verified": null,
+      "error": "AssertionError [ERR_ASSERTION]: scope at 390px: emphasis: rail:sign-in:name has hidden or clipped ink, or missing or obscured paint; missing from the close-up tour"
+    },
+    {
+      "image": "refusals-rail-after.png",
+      "sha256": "8dab5f05d1720319a94ce9ae272fea562788e48e0b6859fc08ec9bfb3a9595b9",
+      "capture": "Direct step query, standalone page, matching ready event, reduced motion. Stage locator screenshot, no edits.",
+      "browser": {
+        "path": "/tmp/rayner-pinned/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell",
+        "version": "156.0.8078.4",
+        "source": "CHROMIUM_EXECUTABLE_PATH",
+        "pinned": {
+          "revision": 1248,
+          "version": "156.0.8078.4"
+        },
+        "pinnedInstalled": false,
+        "skipped": []
+      },
+      "fontConfig": "Local DejaVu Sans, installed DejaVu and Liberation families available",
+      "fontConfigSha256": "ee00c2071f2790931a2b5d75506f89ed8760fba1d95ec7add6baa089ec2f3190",
+      "scene": "poppy-refusals",
+      "step": "scope",
+      "settings": {},
+      "canonicalSource": "1e4869880929205c5ba7865761efa502a25b812f",
+      "sourceHash": "0a01e3f56e5241e1b9d9085b85f5341d0bae920be4fdb5e54f63b4f3cc5f1d8e",
+      "pageSha256": "f18c771bbe744aecdd760e32d1dbfb41b1d9a6fb2ff305126384c3f1ff9a60e5",
+      "pixels": [
+        358,
+        202
+      ],
+      "stageSizeCSS": [
+        358,
+        201.375
+      ],
+      "viewport": [
+        390,
+        844
+      ],
+      "dpr": 1,
+      "viewBox": "-8000 -4500 16000 9000",
+      "verified": [
+        "emphasis: slip:number",
+        "emphasis: outcome",
+        "emphasis: rail:sign-in:name"
+      ],
+      "error": null
+    },
+    {
+      "image": "lantern-before.png",
+      "sha256": "b953d3b519366fc92850989b96c7c743c49caf39e5f4daf95542ce11e0830c1a",
+      "capture": "Unmodified actual pinned-browser .stage screenshot; no editing or crop",
+      "browser": "156.0.8078.4",
+      "browserRevision": 1248,
+      "canonicalSource": "eef88f60041d469f163ffdd8c65b711e4bee58e2",
+      "picturePath": "scenes/explainers/lantern/picture.ts",
+      "pictureSha256": "21a82f1a062667dcb0b48880e2b122aed0b9f9c2b8d3c3b1f804eab60d113a07",
+      "settings": {
+        "motion": "nudge"
+      },
+      "step": "played",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "framed": false,
+      "viewIndex": 0,
+      "viewBox": "-7578.333 -2269.831 7756.666 5460.677",
+      "stageCssRect": [
+        16,
+        233.1875,
+        374,
+        485.21875
+      ],
+      "pngSize": {
+        "width": 358,
+        "height": 253
+      },
+      "nativeEvidenceRaster": {
+        "width": 358,
+        "height": 252
+      },
+      "computedReadout": {
+        "svgFingerprint": "407f1223",
+        "characters": 1334
+      },
+      "originalEvidence": "out/astra63-repairs/astra-review-lantern/hosted/played.390.png",
+      "note": "Before image is byte-identical to the hosted story5 capture and independent eef replay. After uses same camera and viewport; fingerprints and character count recompute from the changed track."
+    },
+    {
+      "image": "lantern-after.png",
+      "sha256": "47a8bd4bb7ce2feed2e15e29842455ad7de9f680a0d3ffd17aa4b9c3bdd90714",
+      "capture": "Unmodified actual pinned-browser .stage screenshot; no editing or crop",
+      "browser": "156.0.8078.4",
+      "browserRevision": 1248,
+      "canonicalSource": "a99e934db72b81d6d958eab9caacd52e8ff96e25",
+      "picturePath": "scenes/explainers/lantern/picture.ts",
+      "pictureSha256": "1ca1c7860bc2ce8ce53b4e9dbf569883989def4397c10643bf291fbbc8650c07",
+      "settings": {
+        "motion": "nudge"
+      },
+      "step": "played",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "framed": false,
+      "viewIndex": 0,
+      "viewBox": "-7578.333 -2269.831 7756.666 5460.677",
+      "stageCssRect": [
+        16,
+        233.1875,
+        374,
+        485.21875
+      ],
+      "pngSize": {
+        "width": 358,
+        "height": 253
+      },
+      "nativeEvidenceRaster": {
+        "width": 358,
+        "height": 252
+      },
+      "computedReadout": {
+        "svgFingerprint": "03c88c79",
+        "characters": 1337
+      },
+      "originalEvidence": "out/astra63-repairs/astra-review-lantern/after/pinned-1-allpaintscreens-0.png",
+      "note": "Before image is byte-identical to the hosted story5 capture and independent eef replay. After uses same camera and viewport; fingerprints and character count recompute from the changed track."
+    }
+  ]
+}

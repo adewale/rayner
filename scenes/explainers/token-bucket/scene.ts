@@ -160,7 +160,7 @@ export default class TokenBucketExplainer extends Scene {
       }
       if (!tip) return;
       const top = gauge.box()![3];
-      // An empty bucket keeps a sliver 0.001 tall, so it can still be seen.
+      // The exact zero baseline and the line's endpoint agree within geometry rounding.
       return Math.abs(top - tip[1]) <= 0.002 || `the bucket's top is at ${top.toFixed(3)}, the line ends at ${tip[1].toFixed(3)}`;
     });
     const bucketLabel = drawBucketLabel(colours);

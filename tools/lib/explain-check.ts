@@ -662,7 +662,7 @@ export async function exploreMachines(
   Source: SceneClass,
   layouts?: Awaited<ReturnType<typeof stepLayouts>>,
   only?: { events?: readonly string[]; onMotion?: (line: string, finding?: Parameters<typeof keyedMotionLine>[0]) => void },
-): Promise<{ step?: string; events: string[]; states: number; presentations: number; transitions: number; observations: number; sampled: boolean; diagrams: boolean; problems: string[]; motion: string[]; phoneWarnings: string[] }[]> {
+): Promise<{ step?: string; events: string[]; states: number; presentations: number; transitions: number; observations: number; sampled: boolean; diagrams: boolean; problems: string[]; motion: string[]; phoneWarnings: string[]; invariants: TransitionInvariants }[]> {
   const explored: Awaited<ReturnType<typeof exploreMachines>> = [];
   const controls = liveSteps(scene);
   if (!layouts && controls.size) layouts = await stepLayouts(Source);
@@ -690,6 +690,20 @@ export async function exploreMachines(
   return explored;
 }
 
+interface TransitionInvariants {
+  scope: 'sampled-transitions';
+  transitions: number;
+  checked: Record<string, number>;
+  held: Record<string, number>;
+}
+const transitionInvariants = (): TransitionInvariants => ({scope: 'sampled-transitions', transitions: 0, checked: {}, held: {}});
+function addTransitionInvariants(to: TransitionInvariants, from: TransitionInvariants) {
+  to.transitions += from.transitions;
+  for (const kind of ['checked', 'held'] as const) for (const [name, count] of Object.entries(from[kind]))
+    Object.defineProperty(to[kind], name, {value: (Object.hasOwn(to[kind], name) ? to[kind][name]! : 0) + count,
+      enumerable: true, configurable: true, writable: true});
+}
+
 /** One machine explored on `host`, which may still play, as `step` (one offering its controls, or the one it last played in) ends, or as the run ends when it never played; `active` when that step's controls are this machine's, so the reader's origin is explored too; `draw` routes the host's frames. */
 async function exploreMachine(host: Scene, machine: ReturnType<typeof machinesOf>[number], step: string | null, active: boolean, draw: (to?: Sink) => void, tour?: PhoneCloseUps, only?: readonly string[], onMotion?: (line: string, finding?: Parameters<typeof keyedMotionLine>[0]) => void) {
   const diagramsBefore = diagramsOn(host);
@@ -708,7 +722,7 @@ async function exploreMachine(host: Scene, machine: ReturnType<typeof machinesOf
     ...(live ? [{state: live.state, shown: live.from === 'start' ? startShown : baseline,
       origin: `from the state at "${step}", `}] : []),
   ]);
-  const said = new Map<string, { observation: string; at: string }>(), observations = new Set<string>();
+  const said = new Map<string, { observation: string; at: string }>(), observations = new Set<string>(), invariants = transitionInvariants();
   for (const context of inventory.origins) {
     const {state, shown, origin} = context, path = picturePath(context);
     host.shown = shown;
@@ -743,10 +757,11 @@ async function exploreMachine(host: Scene, machine: ReturnType<typeof machinesOf
     const played = await transitionProblems(host, machine, state, path, origin, draw, only, onMotion);
     problems.push(...played.problems);
     motion.push(...played.motion);
+    addTransitionInvariants(invariants, played.invariants);
   }
   host.shown = shownThen;
   const sampled = !inventory.complete;
-  return { events: [...machine.spec.events], states: inventory.states, presentations: inventory.origins.length, transitions: inventory.edges.filter(e => 'next' in e.outcome && (!only || only.includes(e.event))).length, observations: observations.size, sampled, diagrams: diagramsOn(host) > diagramsBefore, problems, motion, phoneWarnings };
+  return { events: [...machine.spec.events], states: inventory.states, presentations: inventory.origins.length, transitions: inventory.edges.filter(e => 'next' in e.outcome && (!only || only.includes(e.event))).length, observations: observations.size, sampled, invariants, diagrams: diagramsOn(host) > diagramsBefore, problems, motion, phoneWarnings };
 }
 
 /**
@@ -826,14 +841,25 @@ async function samePaint(a: string, b: string): Promise<boolean> {
 }
 
 /**
- * Each authored transition from `state`, played on the explored scene as a reader's event plays it:
+ * Each sampled transition, authored or the default morph from `state`, played on the explored scene as a reader's event plays it:
  * the event's state change first, then the transition in a play of its own (`machine.transitionPlay`),
  * made when its turn comes and waiting, as the play lets it, for what it reads. Every invariant is
  * checked on every frame it draws (an InvariantSink, through `draw`), and when it ends the views must
  * show the pictures of the state it reaches, as rendered, so taking them moves nothing.
  */
-async function transitionProblems(scene: Scene, machine: ReturnType<typeof machinesOf>[number], state: object, path: readonly string[], origin: string, draw: (to?: Sink) => void, only?: readonly string[], onMotion?: (line: string, finding?: Parameters<typeof keyedMotionLine>[0]) => void): Promise<{ problems: string[]; motion: string[] }> {
-  const problems: string[] = [], motionProblems: string[] = [];
+async function transitionProblems(scene: Scene, machine: ReturnType<typeof machinesOf>[number], state: object, path: readonly string[], origin: string, draw: (to?: Sink) => void, only?: readonly string[], onMotion?: (line: string, finding?: Parameters<typeof keyedMotionLine>[0]) => void): Promise<{ problems: string[]; motion: string[]; invariants: TransitionInvariants }> {
+  const problems: string[] = [], motionProblems: string[] = [], invariants = transitionInvariants();
+  const recordInvariants = (frames: InvariantSink, at: string, t0: number, duration: number) => {
+    invariants.transitions++;
+    addTransitionInvariants(invariants, {scope: 'sampled-transitions', transitions: 0, checked: Object.fromEntries(frames.checked), held: Object.fromEntries(frames.held)});
+    const failed = new Set<string>();
+    for (const f of frames.failures) {
+      if (failed.has(f.invariant)) continue;
+      failed.add(f.invariant);
+      const through = Math.round(((f.t - t0) / (duration || 1)) * 100);
+      problems.push(`${at}: the invariant "${f.invariant}" fails ${through}% through the transition: ${f.message}`);
+    }
+  };
   const { views, events } = machine.spec;
   const recordMotion = (sink: ReturnType<typeof keyedMotionSink>, at: string) => {
     for (const finding of sink.finish()) {
@@ -854,15 +880,19 @@ async function transitionProblems(scene: Scene, machine: ReturnType<typeof machi
     const motion = machine.transitionPlay(event, state, after);
     const at = `${origin}${path.length ? `after ${path.join(', ')}, ` : ''}${event}`;
     if (!motion) {
-      // No authored transition: the views' own staged morph, which a reader's press plays too. Only its motion is judged here.
+      // No authored transition: check the same invariants during the reader's default morph.
       scene.state = jsonObject(state, 'machine state');
       for (const v of views) v.rebuild();
       scene.state = jsonObject(after, 'machine state');
       machine.present(event, state, after);
       const keyedMotion = keyedMotionSink(() => at);
       await keyedMotion.frame(scene, 0);
-      draw(keyedMotion);
-      try { await keyedMotion.rules.during(scene, () => scene.play(machine.defaultPlay(event, state, after))); } finally { draw(); recordMotion(keyedMotion, at); }
+      const frames = new InvariantSink(), t0 = scene.time;
+      const fallback = machine.defaultPlay(event, state, after);
+      draw(new FanSink([frames, keyedMotion]));
+      try { await keyedMotion.rules.during(scene, () => scene.play(fallback)); }
+      finally { draw(); recordMotion(keyedMotion, at); }
+      recordInvariants(frames, at, t0, scene.time - t0);
       if (machine.spec.result) problems.push(...[...restingTextProblems(scene), ...restingRouteProblems(scene)].map(p => `${at}: ${p}`));
       scene.state = jsonObject(state, 'machine state');
       scene.shown = beforeShown;
@@ -890,14 +920,7 @@ async function transitionProblems(scene: Scene, machine: ReturnType<typeof machi
     const t0 = scene.time;
     draw(new FanSink([frames, keyedMotion]));
     try { await keyedMotion.rules.during(scene, () => scene.play(motion)); } finally { draw(); recordMotion(keyedMotion, at); }
-    // Each invariant's first failing frame, by how far through the transition it is.
-    const failed = new Set<string>();
-    for (const f of frames.failures) {
-      if (failed.has(f.invariant)) continue;
-      failed.add(f.invariant);
-      const through = Math.round(((f.t - t0) / (motion.runTime || 1)) * 100);
-      problems.push(`${at}: the invariant "${f.invariant}" fails ${through}% through the transition: ${f.message}`);
-    }
+    recordInvariants(frames, at, t0, motion.runTime);
     // Compared as rendered marks, since a morph finishes on glyphs without retyping a Text. A transition that
     // ends elsewhere would leave the views there: their next rebuild keeps the place it left them.
     if (!await samePaint(toSvgString(scene, {width: 800, cull: true}), expected)) problems.push(`${at}: the transition ends somewhere other than the picture of the state it reaches`);
@@ -909,7 +932,7 @@ async function transitionProblems(scene: Scene, machine: ReturnType<typeof machi
       for (const v of views) v.rebuild();
     }
   }
-  return { problems, motion: motionProblems };
+  return { problems, motion: motionProblems, invariants };
 }
 
 /**
@@ -1111,7 +1134,7 @@ export async function checkProject(project: Project, out: string): Promise<Recor
       // Each declared invariant and the frames it held on: an invariant that held on no frame is not evidence.
       invariants: Object.fromEntries(invariants.held),
       // Each machine's events and how many states they reach, every one drawn and checked.
-      ...(machines.length ? { machines: machines.map(({ step, events, states, presentations, transitions, observations, sampled, phoneWarnings }) => ({ ...(step ? { step } : {}), events, states, presentations, transitions, observations, ...(sampled ? { sampled } : {}), ...(phoneWarnings.length ? { phoneWarnings } : {}) })) } : {}),
+      ...(machines.length ? { machines: machines.map(({ step, events, states, presentations, transitions, observations, sampled, phoneWarnings, invariants }) => ({ ...(step ? { step } : {}), events, states, presentations, transitions, observations, invariants, ...(sampled ? { sampled } : {}), ...(phoneWarnings.length ? { phoneWarnings } : {}) })) } : {}),
       // How many view pictures, step by step, were compared with what their draw makes of the step's state.
       ...(views.checked ? { viewsChecked: views.checked } : {}),
       labels: labels.size,

@@ -2,7 +2,7 @@
 // the model's test (model.test.ts), the reader questions' answers computed from the model (answers.ts) and the
 // files the script's Checked against line names. See docs/REFERENCE.md, "Checks".
 import { spawn } from 'node:child_process';
-import { access } from 'node:fs/promises';
+import { access, realpath, stat } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep, isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isPlaceholder, normalise, placeholdersIn, stepWords } from '../../explain/internal.ts';
@@ -188,14 +188,16 @@ export async function compareAnswers(
   return { file: shown, compared, problems };
 }
 
-/** Text in backticks that reads as a file path: no spaces, code punctuation or package @, and a slash or a file extension. */
-const PATHLIKE = /^(?![a-z]+:\/\/)[^\s()'"=,;<>`@]+$/;
-const EXTENSION = /\.(?:ts|js|mjs|cjs|json|py|go|mod|sum|md|txt|csv|tsv|html|svg|c|h|rs|toml|ya?ml|xml|ics|sh|geojson|otf|ttf|woff2?|css|php|java|rb)$/;
+/** Slash paths exclude code punctuation, URLs and packages. Bare dotted names use any suffix;
+ * ambiguous member references must be plain prose or explicit expressions such as `math.comb()`.
+ */
+const PATHLIKE = /^(?![a-z]+:\/\/)[^\s()'"=,;<>`@]+$/i;
+const FILENAME = /^[\p{L}\p{N}_.-]*\.[\p{L}\p{N}_-]+$/u;
 /** The backticked file paths in a Checked against line, as written. */
 export function namedPaths(checkedAgainst: string): string[] {
   const paths = [...checkedAgainst.matchAll(/`([^`]+)`/g)]
     .map((m) => m[1]!)
-    .filter((text) => PATHLIKE.test(text) && (text.includes('/') || EXTENSION.test(text)));
+    .filter((text) => PATHLIKE.test(text) && (text.includes('/') || FILENAME.test(text)));
   return [...new Set(paths)];
 }
 export interface CheckedAgainstReport {
@@ -206,14 +208,33 @@ export interface CheckedAgainstReport {
 /** Every backticked relative path in the script's Checked against line must be a file or folder in the explainer's folder. */
 export async function checkedAgainstFiles(sceneFile: string, checkedAgainst: unknown): Promise<CheckedAgainstReport | undefined> {
   if (typeof checkedAgainst !== 'string') return undefined;
-  const folder = dirname(sceneFile),
+  const folder = resolve(dirname(sceneFile)),
     files = namedPaths(checkedAgainst),
     problems: string[] = [];
+  const canonicalFolder = await realpath(folder);
+  const outside = (root: string, target: string) => {
+    const part = relative(root, target);
+    return isAbsolute(part) || part === '..' || part.startsWith('..' + sep);
+  };
   for (const path of files) {
-    const target = resolve(folder, path);
-    if (isAbsolute(path) || relative(folder, target).startsWith('..' + sep) || relative(folder, target) === '..')
+    if (isAbsolute(path) || outside(folder, resolve(folder, path)))
       problems.push(`\`${path}\` is outside the explainer's folder; name a file in it, relative to script.md`);
-    else if (!(await exists(target))) problems.push(`\`${path}\` is not in the explainer's folder (${relative(process.cwd(), folder) || '.'})`);
+    else {
+      try {
+        // Preserve the authored lookup: resolving `..` before following a symlink changes its
+        // target, and normalising a missing component or trailing slash can admit no file at all.
+        const canonical = await realpath(folder + sep + path);
+        if (outside(canonicalFolder, canonical))
+          problems.push(`\`${path}\` resolves outside the explainer's folder; name a file in it, relative to script.md`);
+        else {
+          const type = await stat(canonical);
+          if (!type.isFile() && !type.isDirectory()) problems.push(`\`${path}\` is not a regular file or folder in the explainer's folder`);
+        }
+      } catch (error) {
+        if (!['ENOENT', 'ENOTDIR', 'ELOOP'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
+        problems.push(`\`${path}\` is not in the explainer's folder (${relative(process.cwd(), folder) || '.'})`);
+      }
+    }
   }
   return { files, problems };
 }

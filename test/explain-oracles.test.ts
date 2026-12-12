@@ -69,10 +69,12 @@ test('every skip in an explainer’s tests goes through the oracle helpers, so C
   assert.deepEqual(raw, [], 'use skipOracle (CI runs it) or skipOptionalOracle (a rerun CI does not run) from scenes/explainers/lib/oracle.ts');
 });
 
-test('CI’s check job requires the oracles, and docs/TESTING.md names every explainer whose oracle CI runs or only reruns by hand', () => {
+test('CI’s validation workers require the oracles, and docs/TESTING.md names every explainer whose oracle CI runs or only reruns by hand', () => {
   const ci = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8');
-  const check = /\n  check:\n([\s\S]*?)\n  [a-z-]+:\n/.exec(ci)?.[1] ?? '';
-  assert.match(check, /\n    env:\n(?:      .*\n)*      RAYNER_REQUIRE_ORACLES: '1'/, 'the check job sets RAYNER_REQUIRE_ORACLES=1 for its whole run');
+  for (const owner of ['check-core', 'check-browser']) {
+    const check = new RegExp(`\\n  ${owner}:\\n([\\s\\S]*?)\\n  [a-z-]+:\\n`).exec(ci)?.[1] ?? '';
+    assert.match(check, /\n    env:\n(?:      .*\n)*      RAYNER_REQUIRE_ORACLES: '1'/, `${owner} sets RAYNER_REQUIRE_ORACLES=1 for its whole run`);
+  }
   const docs = readFileSync(join(ROOT, 'docs/TESTING.md'), 'utf8');
   const section = /\n## Oracles CI runs and recordings\n([\s\S]*?)(?:\n## |$)/.exec(docs)?.[1];
   assert.ok(section, 'docs/TESTING.md has a section "Oracles CI runs and recordings"');

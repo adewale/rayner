@@ -16,6 +16,11 @@ export type Verdict = { good: string; bad: string };
 
 /** The tiny scene's frame as a step records it: the box's centre and size, and the dot's place on the track. */
 export interface TinyFrame { box: { center: Vec; width: number; height: number }; dot: number }
+const DOT_RADIUS = 0.55;
+// Tick tips clear the dot and the thumbnail's larger ghost outline, within the same frame.
+const TICK_CLEARANCE = 0.35;
+const TICK_HALF_LENGTH = DOT_RADIUS + TICK_CLEARANCE;
+
 /** The tiny scene's look, shared by its own run and by the thumbnails drawn from a recorded frame. */
 export const tiny = (ink: string, emphasis: string, soft: string) => {
   const look = { stroke: ink, strokeWidth: 0.14, fill: emphasis, fillOpacity: 0.35 };
@@ -23,10 +28,10 @@ export const tiny = (ink: string, emphasis: string, soft: string) => {
     track: () =>
       new Group(
         new Line(START, END, { stroke: soft, strokeWidth: 0.08 }),
-        ...[START, [0, -3] as Vec, END].map((p) => new Line([p[0], p[1] - 0.45], [p[0], p[1] + 0.45], { stroke: soft, strokeWidth: 0.08 })),
+        ...[START, [0, -3] as Vec, END].map((p) => new Line([p[0], p[1] - TICK_HALF_LENGTH], [p[0], p[1] + TICK_HALF_LENGTH], { stroke: soft, strokeWidth: 0.08 })),
       ),
     box: (width: number, height: number, center: Vec) => new Rectangle({ width, height, ...look }).moveTo(center),
-    dot: (x: number) => new Dot({ radius: 0.55, color: ink }).moveTo([x, START[1]]),
+    dot: (x: number) => new Dot({ radius: DOT_RADIUS, color: ink }).moveTo([x, START[1]]),
   };
 };
 /** A recorded frame of the tiny scene, with its SVG's fingerprint and length. */
@@ -61,7 +66,7 @@ export function thumb({ ink, emphasis, soft }: Ink, shot: Still | null, cx: numb
     items.push(art);
     // Where playback has the dot, drawn as an outline over a still that has it elsewhere.
     if (ghost !== undefined)
-      items.push(new Circle({ radius: 0.55 * k + 0.04, stroke: emphasis, strokeWidth: 0.04, fill: 'none' }).moveTo([ghost * k, START[1] * k]));
+      items.push(new Circle({ radius: DOT_RADIUS * k + 0.04, stroke: emphasis, strokeWidth: 0.04, fill: 'none' }).moveTo([ghost * k, START[1] * k]));
   } else items.push(new Text('?', { fontSize: 0.9, color: soft, weight: 'bold' }));
   const g = new Group(...items).moveTo([cx, THUMB_Y]);
   const title = new Text(label, { fontSize: 0.3, color: ink }).moveTo([cx, THUMB_Y + (w * 9) / 32 + 0.4]);

@@ -196,6 +196,8 @@ export type KeyOptions = {
   facing?: 'left' | 'right';
   /** Draw in the deep brass tone, for a key laid on paper (a ticket), where light brass would not read. */
   onPaper?: boolean;
+  /** A square service-key bow with the ordinary round bore. Default round. */
+  bow?: 'round' | 'square';
 };
 
 /**
@@ -203,9 +205,9 @@ export type KeyOptions = {
  * blade, and one tooth hanging from the blade for each scope the User approved, so a key for
  * orders:read and orders:write has two teeth. In BRASS with a light edge along the blade. With
  * `ghost`, the same outline dashed in STEEL: the slot where a key would hang. Size: 2.0 × 0.68
- * units at size 1, bow to the left. One unkeyed Group.
+ * units at size 1, bow to the left. A square bow is 2.06 × 0.8 with the same round bore and no round-rim shine. One unkeyed Group.
  */
-export function key(_s: DrawContext, { at = [0, 0], size = 1, teeth = 1, ghost = false, facing = 'left', onPaper = false }: KeyOptions = {}): Group {
+export function key(_s: DrawContext, { at = [0, 0], size = 1, teeth = 1, ghost = false, facing = 'left', onPaper = false, bow: bowShape = 'round' }: KeyOptions = {}): Group {
   const u = size, f = facing === 'left' ? 1 : -1;
   const p = (x: number, y: number): P => [at[0] + f * x * u, at[1] + y * u];
   const bowC = p(-0.66, 0.0);
@@ -217,7 +219,9 @@ export function key(_s: DrawContext, { at = [0, 0], size = 1, teeth = 1, ghost =
     blade.push(p(cx + w / 2, -0.07), p(cx + w / 2, -0.07 - d + 0.03), p(cx + w / 2 - 0.03, -0.07 - d), p(cx - w / 2, -0.07 - d), p(cx - w / 2, -0.07));
   }
   blade.push(p(-0.24, -0.07), p(-0.24, -0.16), p(-0.37, -0.16));
-  const bow = [ring(bowC, 0.34 * u, 40), ring(bowC, 0.15 * u, 28)];
+  const bow = [bowShape === 'square'
+    ? [p(-1.06, -.4), p(-.26, -.4), p(-.26, .4), p(-1.06, .4)]
+    : ring(bowC, 0.34 * u, 40), ring(bowC, 0.15 * u, 28)];
   if (ghost)
     return new Group(
       shape([blade], { fill: 'none', stroke: TONE.steel, strokeWidth: STROKE.fine, dashArray: `${0.12 * u} ${0.06 * u}`, lineJoin: 'round' }),
@@ -228,7 +232,7 @@ export function key(_s: DrawContext, { at = [0, 0], size = 1, teeth = 1, ghost =
     shape(bow, { fill: base }, true),
     fill(blade, base),
     fill([p(-0.18, 0.05), p(0.86, 0.05), p(0.86, 0.025), p(-0.18, 0.025)], light), // light on the blade's edge
-    shape([arc(bowC, 0.29 * u, Math.PI * 0.55, Math.PI * 0.95, 10).concat(arc(bowC, 0.25 * u, Math.PI * 0.95, Math.PI * 0.55, 10))], { fill: light }),
+    ...(bowShape === 'round' ? [shape([arc(bowC, 0.29 * u, Math.PI * 0.55, Math.PI * 0.95, 10).concat(arc(bowC, 0.25 * u, Math.PI * 0.95, Math.PI * 0.55, 10))], { fill: light })] : []),
   );
 }
 
@@ -382,6 +386,8 @@ export type TicketOptions = {
   foreign?: boolean;
   /** A key clipped to it, with this many teeth; null or absent for a request that carries none. */
   keyTeeth?: number | null;
+  /** Access-token bow shape; ordinary tickets remain round by default. */
+  keyBow?: KeyOptions['bow'];
 };
 
 /** A ticket's size: 2.1 × 0.86 units. */
@@ -393,7 +399,7 @@ export const TICKET = { width: 2.1, height: 0.86 } as const;
  * token, and otherwise two printed lines (the request itself). Size: 2.1 × 0.86 units, always, so a
  * ticket with and without a key are the same object. One unkeyed Group.
  */
-export function ticket(s: DrawContext, { at = [0, 0], foreign = false, keyTeeth = null }: TicketOptions = {}): Group {
+export function ticket(s: DrawContext, { at = [0, 0], foreign = false, keyTeeth = null, keyBow = 'round' }: TicketOptions = {}): Group {
   const { width: w, height: h } = TICKET, [x, y] = at, l = x - w / 2, r = x + w / 2, t = y + h / 2, b = y - h / 2;
   const k = RADIUS.ticket, stub = l + 0.8, bite = 0.12;
   const outline: P[] = [
@@ -405,7 +411,7 @@ export function ticket(s: DrawContext, { at = [0, 0], foreign = false, keyTeeth 
     ...arc([l + k, b + k], k, -Math.PI / 2, -Math.PI, 5),
   ];
   const perforation = [0.21, 0.07, -0.07, -0.21].map((dy) => new Circle({ radius: 0.024, fill: TONE.paperLine, stroke: 'none' }).moveTo([stub, y + dy]));
-  const body = keyTeeth ? [key(s, { at: [stub + 0.66, y + 0.05], size: 0.52, teeth: keyTeeth, onPaper: true })]
+  const body = keyTeeth ? [key(s, { at: [stub + 0.66, y + 0.05], size: 0.52, teeth: keyTeeth, onPaper: true, bow: keyBow })]
     : [0.14, -0.12].map((dy, i) => new Rectangle({ width: i ? 0.56 : 0.9, height: 0.075, fill: TONE.paperLine, stroke: 'none', cornerRadius: 0.03 }).moveTo([stub + 0.22 + (i ? 0.28 : 0.45), y + dy]));
   return new Group(fill(outline, TONE.paper), ...perforation, seal(s, { at: [l + 0.4, y], r: 0.28, foreign }), ...body);
 }

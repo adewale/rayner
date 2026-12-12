@@ -45,17 +45,21 @@ export function pairGrid(
   const at = (row: number, col: number): [number, number] => [x0 + (col + 0.5) * cell, y0 - (row - 0.5) * cell];
   const square = (row: number, col: number, fill: string, opacity: number, size = 0.82) =>
     new Rectangle({ width: cell * size, height: cell * size, fill, fillOpacity: opacity, stroke: 'none' }).moveTo(at(row, col));
-  const squares = new Group();
-  for (let row = 1; row < n; row++) for (let col = 0; col < (you ? 1 : row); col++) squares.add(square(row, col, s.look.emphasis, 0.55));
+  const squares = new Group(), matched = keyed(new Group(), 'birthday-matched-pairs');
+  const matches = new Set(matchedPairs.map(([i, j]) => `${j}/${i}`));
+  // One painted square per pair: a red match replaces its ordinary square. Keep red
+  // squares last, and inside the complete pair subject, rather than hiding its ink.
+  for (let row = 1; row < n; row++) for (let col = 0; col < (you ? 1 : row); col++) {
+    if (matches.has(`${row}/${col}`)) matched.add(square(row, col, s.look.bad, 1, 1.3));
+    else squares.add(square(row, col, s.look.emphasis, 0.55));
+  }
+  squares.add(matched);
   keyed(squares, you ? 'birthday-you-lines' : 'birthday-pair-lines');
   // With `you`, the rest of the room's pairs, faint: the column is one part of the triangle the next step fills.
   const rest = new Group();
   if (you) for (let row = 2; row < n; row++) for (let col = 1; col < row; col++) rest.add(square(row, col, s.look.soft, 0.18));
   keyed(rest, 'birthday-other-pairs');
-  // The pairs whose sampled birthdays are the same date, in red.
-  const matched = new Group(...matchedPairs.map(([i, j]) => square(j!, i!, s.look.bad, 1, 1.3)));
-  keyed(matched, 'birthday-matched-pairs');
-  const g = new Group(rest, squares, matched);
+  const g = new Group(rest, squares);
   g.add(
     keyed(label(s, you ? 'You: card 1' : 'card 1', { at: [x0, y0 + 0.36], color: you ? s.look.bad : s.look.soft, size: TYPE.small }), 'birthday-you').moveTo([x0, y0 + 0.36], [-1, 0]),
     label(s, 'card 2', { at: [x0 - 0.15, at(1, 0)[1]], color: s.look.soft, size: TYPE.small }).moveTo([x0 - 0.15, at(1, 0)[1]], [1, 0]),

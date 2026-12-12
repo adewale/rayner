@@ -1,7 +1,8 @@
 import { measureEmbed, embedSizeProblems } from './explain-embed-size.ts';
 import assert from 'node:assert/strict';
-import { readFile, writeFile, readdir, mkdir, mkdtemp, rm, copyFile } from 'node:fs/promises';
+import { readFile, writeFile, readdir, mkdir, mkdtemp, rm, copyFile, rename } from 'node:fs/promises';
 import { join, resolve, dirname } from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { reviewCodeHash } from './explain-review-plan.ts';
 import { buildExplainer, buildLoader } from './explain-build.ts';
@@ -14,6 +15,12 @@ import { launch, chromiumUsed, describeChromium } from './browser.ts';
 import { reviewStoryScenario } from './explain-story-review.ts';
 import type { StorySubject } from './explain-story-review.ts';
 import { liveSubjects, reviewLiveStates } from './explain-live-review.ts';
+
+async function atomicWrite(file: string, text: string): Promise<void> {
+  const temporary = `${file}.${process.pid}.${randomUUID()}.tmp`;
+  try { await writeFile(temporary, text); await rename(temporary, file); }
+  finally { await rm(temporary, { force: true }); }
+}
 
 /** Independent caption expectations belong beside the author's scene, outside its runtime. */
 export async function reviewSubjects(project: Project, file?: string): Promise<StorySubject[]> {
@@ -51,6 +58,18 @@ export async function reviewSubjects(project: Project, file?: string): Promise<S
  */
 export async function reviewScene(project: Project, directory: string, subjectsFile?: string, artifact?: string,
   log: (line: string) => void = () => {}) {
+  const markers = [resolve(directory, 'review.json'), ...(artifact ? [resolve(artifact) + '.review.json'] : [])];
+  await Promise.all(markers.map(file => rm(file, { force: true })));
+  try { return await performReview(project, directory, subjectsFile, artifact, log); }
+  catch (error) {
+    // Publication writes two individually atomic markers, not a filesystem transaction.
+    await Promise.all(markers.map(file => rm(file, { force: true })));
+    throw error;
+  }
+}
+
+async function performReview(project: Project, directory: string, subjectsFile: string | undefined, artifact: string | undefined,
+  log: (line: string) => void) {
   directory = resolve(directory);
   await mkdir(directory, { recursive: true });
   const receiptFile = join(directory, 'review.json');
@@ -120,7 +139,7 @@ export async function reviewScene(project: Project, directory: string, subjectsF
     const embedFile = retained.replace(/\.html$/, '') + '.embed.json';
     await writeFile(embedFile, JSON.stringify(embedSize, null, 2) + '\n');
     const report = {
-      embedFile, embedSize,
+      reportFile: receiptFile, embedFile, embedSize,
       version: 1, scene: project.Scene.meta?.id ?? 'scene', sourceHash: project.sourceHash,
       buildHash: inputs.hash, reviewCodeHash: reviewer, artifact: retained, artifactHash: receipt.artifactHash, subjectsHash: hash(JSON.stringify(subjects)),
       scenarios: results.length, stepWidths: results.reduce((n, c) => n + c.steps.length, 0),
@@ -132,7 +151,9 @@ export async function reviewScene(project: Project, directory: string, subjectsF
     };
     await rm(join(directory, 'failure.json'), { force: true });
     await rm(join(directory, 'failure.png'), { force: true });
-    await writeFile(receiptFile, JSON.stringify(report, null, 2) + '\n');
+    const json = JSON.stringify(report, null, 2) + '\n';
+    await atomicWrite(receiptFile, json);
+    if (artifact) await atomicWrite(resolve(artifact) + '.review.json', json);
     return report;
   } finally {
     await browser?.close();

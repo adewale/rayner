@@ -21,6 +21,7 @@ import { measureEmbed, embedSizeProblems } from '../lib/explain-embed-size.ts';
 import { serve } from '../lib/explain-serve.ts';
 import { launch } from '../lib/browser.ts';
 import { reviewSubjects } from '../lib/explain-review-scene.ts';
+import { liveReviewPlan } from '../lib/explain-live-plan.ts';
 import { narrowOpeningPlan } from '../lib/explain-story-review.ts';
 import { buildInputs } from '../lib/build-inputs.ts';
 import { catalogFacts } from '../lib/explain-artifacts.ts';
@@ -105,15 +106,18 @@ for (const item of items) {
     JSON.stringify(await sceneInputs(project, inputs.hash), null, 2) + '\n',
   );
   const subjects = await reviewSubjects(project);
-  const narrowOpenings = [];
-  for (const scenario of project.scenarios)
+  const narrowOpenings = [], liveReviews = [];
+  for (const scenario of project.scenarios) {
     narrowOpenings.push({ settings: scenario.values, steps: await narrowOpeningPlan(scenario, subjects) });
+    liveReviews.push({settings: scenario.values, states: await liveReviewPlan(scenario)});
+  }
   evidence.push({
     id: item.id,
     title: project.Scene.meta?.title ?? item.id,
     lang: project.Scene.meta?.lang ?? 'en',
     scenarios: project.scenarios.map((v) => v.values),
     narrowOpenings,
+    liveReviews,
     diagrams: Object.keys(project.store).length,
     styles: [...new Set(Object.values(project.store).map((s) => s.spec.style ?? 'default'))],
     families: [...new Set(Object.values(project.store).map((s) => s.family))],

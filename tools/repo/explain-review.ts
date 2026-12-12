@@ -18,6 +18,7 @@ import { EXPLAINERS, PRODUCT } from '../../scenes/explainers/catalog.ts';
 import {
   reviewScope,
   reviewScenarios,
+  reviewScenarioKey,
   readStoryPlan,
   reviewCodeHash,
   validateReviewedScenarios,
@@ -47,33 +48,50 @@ try {
   browser = await launch();
   const used = chromiumUsed(browser)!;
   console.log(describeChromium(used));
-  page = await browser.newPage({ viewport: DESKTOP_VIEWPORT });
   const errors: string[] = [],
     connections: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
-  });
-  await page.route('**/*', (route) => {
-    const url = route.request().url();
-    if (new URL(url).origin === base) return route.continue();
-    connections.push(url);
-    return route.abort();
-  });
+  const openPage = async () => {
+    assert.equal(page, undefined, 'close the previous review context before opening another');
+    // Browser.newPage owns a context: closing its page releases that mode's
+    // document/image lifetime, while story and live navigation remain together.
+    page = await browser!.newPage({ viewport: DESKTOP_VIEWPORT });
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('crash', () => errors.push('review page crashed'));
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
+    await page.route('**/*', (route) => {
+      const url = route.request().url();
+      if (new URL(url).origin === base) return route.continue();
+      connections.push(url);
+      return route.abort();
+    });
+    return page;
+  };
+  const closePage = async () => {
+    // Report accumulated failures while this mode's URL and screenshot are still available.
+    assert.deepEqual(errors, []);
+    assert.deepEqual(connections, []);
+    await page!.close();
+    page = undefined;
+  };
   await mkdir(review, { recursive: true });
   if (scope.part === 1) {
-    await page.goto(base + '/');
-    await page.evaluate(async () => {
+    const gallery = await openPage();
+    await gallery.goto(base + '/');
+    await gallery.evaluate(async () => {
       for (const image of document.images) image.loading = 'eager';
       await Promise.all([...document.images].map(image => image.decode()));
     });
-    await page.screenshot({ path: join(review, 'gallery.png'), fullPage: true, animations: 'disabled' });
+    await gallery.screenshot({ path: join(review, 'gallery.png'), fullPage: true, animations: 'disabled' });
+    await closePage();
   }
   const plan = await readStoryPlan(built, values.from ? undefined : EXPLAINERS.map(entry => entry.id));
   assert.deepEqual(plan.scenes, EXPLAINERS.filter(entry => plan.scenes.includes(entry.id)).map(entry => entry.id), 'built scenes must match the source inventory order');
   const planned = reviewScenarios(plan.scenarios, scope);
   assert.ok(planned.length, 'story shard selects no scenarios');
   const selectedScenes = new Set(planned.map(c => c.scene));
+  const selectedCases = new Set(planned.map(reviewScenarioKey));
   const scenarios = [];
   let liveSeconds = 0;
   for (const entry of EXPLAINERS.filter(entry => selectedScenes.has(entry.id))) {
@@ -86,13 +104,15 @@ try {
     );
     let selected = 0;
     for (const [index, scenario] of project.scenarios.entries()) {
+      if (!selectedCases.has(reviewScenarioKey({scene: entry.id, settings: scenario.values}))) continue;
       selected++;
       const directory = join(review, 'story', entry.id, String(index));
       await mkdir(directory, { recursive: true });
       const t = chromeFor(project.Scene.meta?.lang);
       const teaching = teachingSteps(scenario.trace.steps);
+      const standalone = await openPage();
       const steps = await reviewStoryScenario(
-        page,
+        standalone,
         `${base}/${entry.id}.html`,
         scenario,
         subjects,
@@ -104,12 +124,15 @@ try {
       );
       // The pictures a reader reaches by pressing a live step's events (docs/MACHINES.md, "The player").
       const liveStarted = performance.now();
-      const live = await reviewLiveStates(page, `${base}/${entry.id}.html`, scenario, await liveSubjects(scenario, project.Scene.meta?.lang), directory);
+      const live = await reviewLiveStates(standalone, `${base}/${entry.id}.html`, scenario, await liveSubjects(scenario, project.Scene.meta?.lang), directory);
       liveSeconds += (performance.now() - liveStarted) / 1000;
+      await closePage();
       const framedDirectory = join(directory, 'framed');
       await mkdir(framedDirectory, { recursive: true });
-      const framedSteps = await reviewStoryScenario(page, `${base}/${entry.id}.html`, scenario, subjects, framedDirectory, undefined, true);
-      const framedLive = await reviewLiveStates(page, `${base}/${entry.id}.html`, scenario, await liveSubjects(scenario, project.Scene.meta?.lang), framedDirectory, true);
+      const framed = await openPage();
+      const framedSteps = await reviewStoryScenario(framed, `${base}/${entry.id}.html`, scenario, subjects, framedDirectory, undefined, true);
+      const framedLive = await reviewLiveStates(framed, `${base}/${entry.id}.html`, scenario, await liveSubjects(scenario, project.Scene.meta?.lang), framedDirectory, true);
+      await closePage();
       scenarios.push({ scene: entry.id, settings: scenario.values, steps, ...(live.length ? { live } : {}), framedSteps, framedLive });
     }
     if (selected) console.log(`${entry.id}: ${selected} selected scenarios, every resting step and visited live state passed both widths`);
@@ -123,18 +146,20 @@ try {
     assert.equal(headers.headers.get('x-frame-options'), null);
 
     if (plan.scenes.length === EXPLAINERS.length) {
-      await page.goto(base + '/embed-lab.html');
-      await page.waitForFunction(() => document.querySelectorAll('iframe').length === 2);
-      const mainFrame = page.mainFrame();
-      for (const frame of page.frames().filter((frame) => frame !== mainFrame))
+      const host = await openPage();
+      await host.goto(base + '/embed-lab.html');
+      await host.waitForFunction(() => document.querySelectorAll('iframe').length === 2);
+      const mainFrame = host.mainFrame();
+      for (const frame of host.frames().filter((frame) => frame !== mainFrame))
         await frame.waitForSelector('[data-ready=true]');
-      await page.waitForFunction(() =>
+      await host.waitForFunction(() =>
         [...document.querySelectorAll('iframe')].every((frame) => {
           const root = frame.contentDocument?.querySelector('#content');
           return root && Math.abs(frame.clientHeight - Math.ceil(root.getBoundingClientRect().height)) <= 1;
         }),
       );
-      await page.screenshot({ path: join(review, 'embed-lab.png'), fullPage: true, animations: 'disabled' });
+      await host.screenshot({ path: join(review, 'embed-lab.png'), fullPage: true, animations: 'disabled' });
+      await closePage();
     }
     // Link previews: site:export --origin checks every explainer page and share page for its Open
     // Graph and Twitter card tags, with absolute https URLs and pictures at the declared size.
@@ -202,6 +227,11 @@ try {
   );
   throw error;
 } finally {
-  await browser?.close();
-  server?.close();
+  try {
+    // Failures keep the active page alive through the outer screenshot/URL catch.
+    await page?.close();
+  } finally {
+    try { await browser?.close(); }
+    finally { server?.close(); }
+  }
 }

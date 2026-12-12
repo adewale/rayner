@@ -340,11 +340,16 @@ picture, and fails if it
   `observe`, that means a different full model; an explicit observation can deliberately hide
   model differences while controls and exploration still keep them distinct.
 
-From every state it reaches, exploration plays every authored transition as a reader's event
-plays it: the state moves to the one the event reaches, then the transition plays in a play of its
-own, made when its turn comes and waiting, as any play lets it, for what it reads (a diagram's
-layout). Each invariant is checked on every frame it draws, and the first frame one fails on is
-reported by how far through the transition it is. The transition must end on the pictures of the
+From every admitted state it reaches, exploration plays each accepted event as a reader's
+event plays it: the state moves to the one the event reaches, then its authored transition or
+default view morph plays in a play of its own, made when its turn comes and waiting, as any
+play lets it, for what it reads (a diagram's layout). Each invariant is checked on every frame
+of both kinds of transition, and the first frame one fails on is reported by how far through
+the transition it is. Each machine report records the `sampled-transitions` scope, transition
+count and per-invariant checked/held frame counts. Checked frames count invocations; held
+frames count explicit `true` results, with absent held entries meaning zero. These counts
+describe the admitted walk;
+a sampled walk does not establish invariants for unvisited states. The transition must end on the pictures of the
 state it reaches, compared as rendered, so taking those pictures moves nothing. A
 transition that ended elsewhere would leave the view there for good, since a rebuilt picture
 keeps its place.
@@ -459,32 +464,34 @@ Back, Reset, and leaving the step. `test/embed-live.test.ts` checks the logic in
 step, the kept prefix, the URL round trip, where the log starts, and that a log's picture is the
 same however it is reached, animated or not.
 
-`rayner review` and the catalog review (`npm run demos:review`, three shards in CI) also open the
+`rayner review` and the catalog review (`npm run demos:review`, six shards in CI) also open the
 live states by their links, at 390 and 1180 px, and check each as they check a resting step;
 [reader review](REFERENCE.md#reader-review) says which states they visit and what they check. The
 pictures one press away are the ones every reader who touches a button sees; breadth first keeps
 each link the shortest that reaches its state, so a failure names the fewest events; and the
 farthest state is where a story's machine ends up (a full ring, the tenth request, both responses
-landed), the picture most likely to crowd. Node exploration is itself bounded by the machine's limit; served-page review visits a further bounded sample. For the nine machines that is 107 states over 21 live steps and every scenario, 214
-visits: the catalog review of those nine explainers took 7 min 13 s, 181 s of it the live states
-(about a minute for each of CI's three shards), and ring-buffer's `rayner review` went from 44 s
-to 75 s. The first state at each width opens as a fresh load of its link and the rest through the
+landed), the picture most likely to crowd. Node exploration is itself bounded by the machine's limit; served-page review includes every distinct legal first-press picture before adding a bounded deeper sample. An earlier nine-machine campaign recorded 107 states over 21 live steps and every scenario, 214
+visits: that catalog review took 7 min 13 s, 181 s of it the live states
+(about a minute for each of its three shards), and ring-buffer's `rayner review` went from 44 s
+to 75 s. Those timings predate the stronger composited-paint review and are not current performance budgets. The first state at each width opens as a fresh load of its link and the rest through the
 history, as Back reaches them, which draws the same picture at a third of the time. A label drawn tiny only in a
 state an event reaches fails it (`test/browser/explain-live-review.test.ts`, the deliberate
 defect); `rayner check` fails the same label first, in Node.
 
-**What a press costs.** Running the scene again to the step is most of a press's cost: the
-events themselves take a few milliseconds each. So the player holds the run at the picture of the
-reader's last log (`runLive` with `keep`, its `session`), and a press that extends that log by one
-event plays only the new event from the held picture, exactly as a fresh run of the longer log
-plays its last event. The first press at a step, Undo, Reset, Back and a link run afresh, and the
+**What a press costs.** The player carries one validated model endpoint for its current live
+origin and event log. An accepted append validates the new event against that endpoint without
+replaying earlier reducer transitions; the event row still recomputes each offered outcome.
+Links and nonappend actions validate their histories afresh. This is separate from animation
+reuse: the player holds the run at the picture of the reader's last log (`runLive` with `keep`,
+its `session`), and an append plays only the new event from that held picture, exactly as a
+fresh run of the longer log plays its last event. The first press at a step, Undo, Reset, Back and a link run afresh, and the
 run they make is held in its turn. A held run whose play was cut short (a press during a play) is
 dropped, since its scene may have stopped part-way; so is the run held when the reader presses
 Undo or Reset, even mid-play, since its picture is past the log they go back to. Leaving the step
 (another step, Next, another scenario) closes the held run, so its scene, paused in the step, is
 freed. The player keeps the eight resting pictures it drew most recently, steps and live states
 together, so Back and a repeated log draw nothing and a long exploration holds a bounded number of
-pictures. One value holds the exploration (`Exploration` in `app/embed-live.ts`: none, or live at
+pictures. This bounds picture count, not history bytes or model size. Encoding and copying logs, browser history, cache keys and rendering-session prefix comparisons still take work proportional to history length. Arbitrary reducers and models have no universal per-press latency or memory bound. The [reader-history benchmark](https://github.com/adewale/rayner/tree/main/bench/live-history) records identical-input Node and Chromium measurements: reduced reducer work, mixed total latency and similar retained browser heap, with commands and limits. One value holds the exploration (`Exploration` in `app/embed-live.ts`: none, or live at
 a step with its log and held run), and one transition (`explore`) changes it for a press, Undo,
 Reset, a link, a held run and leaving. A held run names the step it ran to, and one that arrives
 for another step than the one live, or for a log not on show, is closed, not held. `test/embed-live.test.ts` checks that a held

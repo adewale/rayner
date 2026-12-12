@@ -1,9 +1,9 @@
 import { Circle, Line, Text, Group, Polygon, Dot, Arc, Arrow, Rectangle, Axes, keyed } from '../../../src/index.ts';
-import type { Box, Mobject, Vec } from '../../../src/index.ts';
+import type { Box, Mobject, Vec, Style } from '../../../src/index.ts';
 import type { DrawContext } from '../../../explain/index.ts';
 import { card } from '../../../explain/drawing.ts';
 import { percent } from '../lib/format.ts';
-import { MID_MONTH } from './model.ts';
+import { MID_MONTH, sunlight } from './model.ts';
 
 // How the seasons explainer draws one state: Earth from the side at a solstice, with the place's
 // latitude circle and its noon ray, and the two noon beams set down on one stretch of level ground.
@@ -82,6 +82,11 @@ export const R = 1.75,
   JUNE_C: Vec = [4.3, CY],
   DEC_C: Vec = [-4.3, CY];
 export type Result = { altitude: number; daylight: number };
+/** An absent day/night interval has no cap to paint. Keep its child slot, style and key for
+ * matching and emphasis; a full polar day still has its complete nonempty daylight chord. */
+const latitudeSpan = (span: readonly [Vec, Vec], absent: boolean, style: Style): Group | Line =>
+  absent ? new Group().setStyle(style) : new Line(span[0], span[1], style);
+
 /** The model's state from the June step on: the fields each view reads. */
 export type SeasonState = {
   place: string;
@@ -135,18 +140,18 @@ function drawSeason(month: string, center: Vec, side: 1 | -1, lat: number, name:
     color: AXIS,
   });
   keyed(north, `${month.toLowerCase()}-north`);
-  const equator = new Line(v.at(-1, 0), v.at(1, 0), {
-    stroke: muted,
-    strokeWidth: 0.02,
-    dashArray: '0.08 0.06',
-  });
+  const equatorStyle: Style = { stroke: muted, strokeWidth: 0.02, dashArray: '0.08 0.06' };
+  // At zero latitude the real day/night spans already draw the equator. Keep
+  // the decorative reference's slot, without an identical hidden underlay.
+  const equator = lat === 0 ? new Group().setStyle(equatorStyle)
+    : new Line(v.at(-1, 0), v.at(1, 0), equatorStyle);
   const ch = v.chord(lat);
-  const dayLine = new Line(ch.day[0], ch.day[1], {
+  const dayLine = latitudeSpan(ch.day, result.daylight === 0, {
     stroke: SUN,
     strokeWidth: 0.07,
   });
   keyed(dayLine, `${month.toLowerCase()}-daylight-latitude`);
-  const nightLine = new Line(ch.night[0], ch.night[1], {
+  const nightLine = latitudeSpan(ch.night, result.daylight === 24, {
     stroke: DIMLINE,
     strokeWidth: 0.05,
   });
@@ -538,13 +543,13 @@ export function drawLatitudeCircles(places: readonly { name: string; lat: number
   ] as const) {
     const v = sideView(center, R, side);
     for (const k of places.filter((k) => !k.here)) {
-      const ch = v.chord(k.lat);
+      const ch = v.chord(k.lat), daylight = sunlight(k.lat, side < 0 ? TILT : -TILT).daylight;
       extra.add(
-        new Line(ch.night[0], ch.night[1], {
+        latitudeSpan(ch.night, daylight === 24, {
           stroke: DIMLINE,
           strokeWidth: 0.035,
         }),
-        new Line(ch.day[0], ch.day[1], {
+        latitudeSpan(ch.day, daylight === 0, {
           stroke: SUN,
           strokeWidth: 0.035,
           strokeOpacity: 0.75,

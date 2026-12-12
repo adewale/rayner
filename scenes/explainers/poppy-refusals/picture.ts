@@ -1,4 +1,4 @@
-import { Circle, Group, Line, Polygon, Rectangle, VMobject, keyed } from '../../../src/index.ts';
+import { Circle, Group, Line, Polygon, Rectangle, keyed } from '../../../src/index.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
 import type { DrawContext } from '../../../explain/index.ts';
 import { emphasised, keyedParts } from '../../../explain/drawing.ts';
@@ -84,7 +84,9 @@ export const DELEGATION_ROUTE: Vec[] = [[MARGIN.left, 4.3], SEAL_AT];
 // The slip and the panels below the map.
 const SLIP = { left: MARGIN.left, right: -0.4, top: 0.72, bottom: -1.92 };
 const OUTCOME_Y = -2.32;
-const RAIL_Y = -3.42, RAIL_LABEL_Y = -4.08;
+// Lift the object/name row together so descenders clear its fixed underline.
+const RAIL_Y = -3.42 + SPACE.xs, RAIL_LABEL_Y = -4.08 + SPACE.xs;
+const RAIL_MARK_Y = -4.4;
 
 /** The poppy.json, as a sheet of paper, for the transition that carries a fresh copy to the agent. */
 export const documentToken = (s: DrawContext): Mobject => sheet(s, { width: 0.9, height: 1.15, lines: 3 });
@@ -96,13 +98,9 @@ export const paceClock = (s: DrawContext, remaining: number): Mobject => clock(s
 const poly = (points: Vec[], colour: string) => new Polygon(points, { fill: colour, stroke: 'none' });
 const keyedPart = <T extends Mobject>(m: T, k: string): T => keyed(m, k);
 
-/** A key cut for one service: the kit's key with a square plate round its bow, so it reads as a different key at a glance. */
+/** One service key: a square bow, the same round bore, and one two-scope blade. */
 export function serviceKey(s: DrawContext, { at, size, teeth, onPaper = false }: { at: Vec; size: number; teeth: number; onPaper?: boolean }): Group {
-  const bow: Vec = [at[0] - 0.66 * size, at[1]], o = 0.4 * size, i = 0.17 * size, colour = onPaper ? TONE.brassDeep : TONE.brass;
-  const plate = new VMobject({ fill: colour, stroke: 'none', fillRule: 'evenodd' });
-  const square = (h: number): Vec[] => [[bow[0] - h, bow[1] - h], [bow[0] + h, bow[1] - h], [bow[0] + h, bow[1] + h], [bow[0] - h, bow[1] + h]];
-  for (const pts of [square(o), square(i)]) { plate.startNewPath(pts[0]!); for (const p of pts.slice(1)) plate.addLineTo(p); plate.closePath(); }
-  return new Group(key(s, { at, size, teeth, onPaper }), plate);
+  return key(s, { at, size, teeth, onPaper, bow: 'square' });
 }
 
 /** Where each part of a hero ticket centred at `at` sits, and the box a ring round it takes. */
@@ -121,8 +119,7 @@ function partsOf(at: Vec): Record<'seal' | 'key' | 'tab', { at: Vec; w: number; 
  * hung under its body on a cord. Keyed `ticket` (the ticket and its marks) and `ticket:tab`, `ticket:tab:version`.
  */
 function heroTicket(s: DrawContext, at: Vec, o: { teeth: number; mcpKey: boolean; expired: boolean; cracked: boolean; version: string }): Mobject[] {
-  const p = partsOf(at), body: Mobject[] = [ticket(s, { at, keyTeeth: o.teeth }).scale(BIG, { aboutPoint: at })];
-  if (o.mcpKey) body.push(serviceKey(s, { at: p.key.at, size: 0.52 * BIG, teeth: 2, onPaper: true }));
+  const p = partsOf(at), body: Mobject[] = [ticket(s, { at, keyTeeth: o.teeth, keyBow: o.mcpKey ? 'square' : 'round' }).scale(BIG, { aboutPoint: at })];
   if (o.expired) body.push(clock(s, { at: [p.key.at[0] - 0.62, p.key.at[1]], r: 0.36, remaining: 0 }));
   if (o.cracked) {
     const [cx, cy] = p.seal.at;
@@ -330,7 +327,7 @@ export function drawWorld(w: World, shown: Shown, s: DrawContext): Group {
     const name = parts.add(label(s, FIX_NAME[fix], { at: [x, RAIL_LABEL_Y], bold: lit, color: lit ? TONE.ink : TONE.soft }), `rail:${fix}:name`);
     if (lit) {
       emphasised(name, `the remedy applied: ${FIX_NAME[fix]}`);
-      parts.add(new Rectangle({ width: name.width(), height: 0.07, fill: TONE.ink, stroke: 'none', cornerRadius: 0.02 }).moveTo([x, RAIL_LABEL_Y - 0.32]), `rail:${fix}:mark`);
+      parts.add(new Rectangle({ width: name.width(), height: 0.07, fill: TONE.ink, stroke: 'none', cornerRadius: 0.02 }).moveTo([x, RAIL_MARK_Y]), `rail:${fix}:mark`);
     }
     if (struck) parts.add(poly([[x - 0.5, RAIL_Y - 0.42], [x - 0.42, RAIL_Y - 0.5], [x + 0.5, RAIL_Y + 0.42], [x + 0.42, RAIL_Y + 0.5]], TONE.ink), `rail:${fix}:strike`);
   });

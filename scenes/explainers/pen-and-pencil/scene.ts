@@ -128,7 +128,7 @@ export default class PenAndPencil extends Scene {
     const owned = [grow(chart, MARGIN), grow(titleBox, MARGIN)];
 
     // Chart objects, ink and pencil, with every word's box kept clear (the hatching draws from pencilRand).
-    const { chartPen, chartPencil } = chartObjects(parts, focus, rail, pencilRand);
+    const { chartPen, chartPencil, twistsFrom } = chartObjects(parts, focus, rail, pencilRand);
     const chartInk = chartPen.map((l) => hand(l, HAND, penRand));
     const chartStray = Math.max(ringStray, ...chartInk.map((ink, i) => deviation(ink, chartPen[i]!)));
     const dots = parts.map((p) => p.dot);
@@ -164,7 +164,7 @@ export default class PenAndPencil extends Scene {
 
     // The chart in pencil and ink, then the words.
     const tints = drawTints(chartPencil, strokes);
-    const inked = drawInked(chartInk, dots, pressure, strokes);
+    const inked = drawInked(chartInk, dots, pressure, strokes, twistsFrom);
     const wordGroup = drawWords(letters);
     const sharpenings = Math.floor(strokes.pencil / SHARPEN);
     const objects = parts.length * 3 + 1;
@@ -256,9 +256,10 @@ export default class PenAndPencil extends Scene {
       describe: `The timeline’s layout traced in thin blue construction pencil: ${facts.length} period boxes, ${facts.length} event boxes, their markers and strings, the rail and an empty box where each word will go`,
     });
     keyed(traced, 'construction:marks');
-    const tally = s.keep(
-      keyed(callout(s.drawing, parts[2]!.period.box, `${outlineCount} outlines · ${filledCount} filled shapes · ${wordCount} words`, { side: 'above', gap: 0.45 }), 'construction:tally'),
-    );
+    const count = keyed(callout(s.drawing, parts[2]!.period.box, `${outlineCount} outlines · ${filledCount} filled shapes · ${wordCount} words`, { side: 'above', gap: 0.45 }), 'construction:tally');
+    // The tally stands on blank paper: keep its leader, dot and words without another paper rectangle.
+    count.remove(...count.children.filter(child => child.role === 'backing'));
+    const tally = s.keep(count);
     await this.play(new Create(tally, { runTime: 0.6, lagRatio: 0.15 }));
     s.opening(traced, tally);
     this.state.marks = { outlines: outlineCount, filled: filledCount, words: wordCount };

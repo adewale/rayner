@@ -1,4 +1,4 @@
-import { Group, Arrow, Circle, Text, SurroundingRectangle, Cross, keyed } from '../../../src/index.ts';
+import { Group, Arrow, Circle, Text, SurroundingRectangle, VMobject, keyed } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
 import { keyedParts } from '../../../explain/drawing.ts';
 import { TYPE, label, tile, emphasised } from '../../../explain/drawing.ts';
@@ -117,6 +117,25 @@ const token = (k: Ink, v: number, refused: boolean) => {
   });
   return new Group(ring, new Text(String(v), { fontSize: 0.28, color: k.ink }).moveTo(ring.center()));
 };
+/** A refusal X around the digit: retain its four diagonal arms without striking through the value.
+ * The outer corners are the former cross's, so tray spacing and the authored camera stay the same.
+ */
+function refusalCross(value: Group, k: Ink): VMobject {
+  const ring = value.children[0]!, digit = value.children[1]!;
+  const [left, bottom, right, top] = ring.box()!, [cx, cy] = ring.center();
+  const rx = (right - left) * .95 / 2, ry = (top - bottom) * .95 / 2;
+  const ink = digit.family().flatMap(part => !part.children.length && part.hasPoints() ? [part.box()!] : []);
+  const width = .035;
+  // One antialias pixel at the smallest supported phone (320 px, 16 px gutters), plus half the stroke.
+  const clearance = width / 2 + 16 / (320 - 2 * 16);
+  const dx = Math.max(...ink.flatMap(box => [Math.abs(box[0] - cx), Math.abs(box[2] - cx)])) + clearance;
+  const dy = Math.max(...ink.flatMap(box => [Math.abs(box[1] - cy), Math.abs(box[3] - cy)])) + clearance;
+  const stop = Math.max(dx / rx, dy / ry);
+  const cross = new VMobject({ stroke: k.bad, strokeWidth: width, fill: 'none' });
+  for (const x of [-1, 1]) for (const y of [-1, 1])
+    cross.startNewPath([cx + x * rx, cy + y * ry]).addLineTo([cx + x * rx * stop, cy + y * ry * stop]);
+  return cross;
+}
 /** A pointer at any angle round the ring: its arrow toward the slot there, its word upright beside it. */
 export const pointerAt = (k: Ink, name: 'head' | 'tail', at: number) => {
   const a = at + (name === 'head' ? 0.22 : -0.22),
@@ -184,10 +203,11 @@ export function drawRing(st: RingState, k: Ink): Group {
     all.forEach((value, i) => {
       const j = i - (all.length - shown);
       if (j < 0) return;
-      const bad = new Group(token(k, value, st.tray!.refused)).moveTo([x + j * 0.95, TRAY_Y]);
+      const valueToken = token(k, value, st.tray!.refused);
+      const bad = new Group(valueToken).moveTo([x + j * 0.95, TRAY_Y]);
       if (i === all.length - 1) emphasised(bad, `${st.tray!.label} ${value}`);
       add(bad, `ring:tray:${i}`);
-      if (st.tray!.refused) add(new Cross(bad, { stroke: k.bad, strokeWidth: 0.035, scale: 0.95 }), `ring:tray:${i}:cross`);
+      if (st.tray!.refused) add(refusalCross(valueToken, k), `ring:tray:${i}:cross`);
     });
   }
   return group();

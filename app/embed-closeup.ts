@@ -23,7 +23,7 @@
  */
 import type { Box, Mobject, Scene, SceneClass, Sink } from '../src/index.ts';
 import { center, intersect, overlaps, pad, unionBoxes, paints, paintsStroke, viewOf, dryRun, FRAME, STAGE_BOX, zoomOf } from '../src/internal.ts';
-import { labelOf, labelCompanions, labelPaintBox, readingLabelSize, emphasisOf, newlyEmphasised, openingOf, isFurniture, isHeading } from '../explain/internal.ts';
+import { labelOf, labelCompanions, labelPaintBox, labelFramingBox, readingLabelSize, emphasisOf, newlyEmphasised, openingOf, isFurniture, isHeading } from '../explain/internal.ts';
 import { IDENTITY, ZOOM_MAX, clampZoom } from './embed-zoom.ts';
 import type { Zoom } from './embed-zoom.ts';
 
@@ -197,7 +197,7 @@ function labelsOf(scene: Scene, only?: ReadonlySet<Mobject>): LayoutLabel[] {
     if (label?.text.trim() && (m.style.drawFraction ?? 1) >= 0.95) {
       if (only && !only.has(m)) return;
       const parts = [m, ...labelCompanions(m, byKey)];
-      const b = unionBoxes([m.box(), labelPaintBox(parts)]),
+      const b = unionBoxes([m.box(), labelPaintBox(parts), labelFramingBox(m)]),
         seen = b && meet(b, c);
       if (seen)
         out.push({

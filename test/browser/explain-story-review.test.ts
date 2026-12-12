@@ -5,9 +5,10 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fc, params } from '../lib/pbt.ts';
-import { covered, storyFrames, inspectStoryFrame, reviewStoryScenario, narrowOpeningPlan } from '../../tools/lib/explain-story-review.ts';
+import { covered, storyFrames, inspectStoryFrame, reviewStoryScenario, narrowOpeningPlan, verifyStoryTargets, elementSlots } from '../../tools/lib/explain-story-review.ts';
+import type {StoryFrame, StoryView} from '../../tools/lib/explain-story-review.ts';
 import { collectProject, ROOT } from '../../tools/lib/explain-project.ts';
-import { buildExplainer } from '../../tools/lib/explain-build.ts';
+import { buildExplainer, buildLoader } from '../../tools/lib/explain-build.ts';
 import { serve } from '../../tools/lib/explain-serve.ts';
 import { launch } from '../../tools/lib/browser.ts';
 import { Scene, Text, Line, Group, Rectangle, VMobject, keyed } from '../../src/index.ts';
@@ -88,6 +89,115 @@ test('tour coverage requires every target cell, including holes between views', 
       ],
     }),
   );
+});
+
+test('bounded alias coverage keeps the actual plate stroke extents through carrier order and adjacent tour stops', () => {
+  type Rect = [number, number, number, number];
+  // Independent native geometry from pen-and-pencil's plate: records22/54
+  // share a blue route but have fourteen/thirty-six SVG-unit stroke widths.
+  const author: Rect = [-8000, -4500, 8000, 4500], wide: Rect = [-1945, 1401, -1548, 1795];
+  const route = [
+    'M-1773 1423L-1759 1420L-1745 1418L-1730 1419L-1715 1421L-1700 1425L-1686 1430L-1672 1436L-1660 1442L-1648 1450L-1637 146',
+    '0L-1627 1471L-1617 1483L-1608 1496L-1599 1509L-1592 1523L-1586 1535L-1580 1548L-1575 1561L-1571 1575L-1568 1588L-1566 16',
+    '02L-1565 1616L-1566 1629L-1568 1643L-1572 1657L-1578 1672L-1585 1687L-1593 1702L-1602 1716L-1612 1729L-1624 1741L-1636 1',
+    '750L-1650 1758L-1667 1765L-1685 1770L-1703 1774L-1722 1776L-1741 1778L-1759 1778L-1775 1777L-1790 1774L-1805 1771L-1820 ',
+    '1765L-1834 1759L-1848 1752L-1861 1744L-1872 1735L-1882 1725L-1892 1715L-1900 1703L-1908 1691L-1914 1677L-1920 1663L-1924',
+    ' 1649L-1926 1634L-1928 1619L-1928 1603L-1926 1585L-1923 1567L-1919 1548L-1913 1529L-1907 1512L-1899 1496L-1891 1483L-188',
+    '0 1471L-1867 1462L-1852 1454L-1837 1447L-1822 1441L-1807 1436L-1795 1431L-1786 1428L-1780 1425L-1775 1423L-1773 1422L-17',
+    '71 1422L-1771 1422L-1771 1423L-1771 1425L-1771 1426',
+  ].join('');
+  const make = (reverse: boolean, bounded = true, opening = false) => {
+    const order = reverse ? [54, 22] : [22, 54];
+    const frame: StoryFrame = {records: Array.from({length: 55}, (_, index) => ({id: index, tag: 'path', transform: null, text: null, attrs: {
+      d: index === 22 || index === 54 ? route : '', fill: 'none', stroke: '#5b8fd0', 'stroke-width': index === 54 ? '36' : '14',
+      'stroke-opacity': index === 54 ? '0.35' : '0.85', 'stroke-linejoin': 'round', 'stroke-linecap': 'round',
+    }})), targets: [{name: 'changed: drawing', indices: [22, 54], opening, ...(bounded ? {camera: true} : {})}],
+      camera: [-8, -4.5, 8, 4.5], labels: [], chrome: [], alternatives: [order]};
+    const view = (viewport: Rect = author): StoryView => ({viewport: [...viewport], visibleViewport: [...viewport], visibleScreen: [...viewport],
+      stage: [...viewport], viewBox: viewport.join(' '), omittedLabels: [], ink: order.map(index => ({index, visible: true, complete: true,
+        shown: index === 54 ? [-1946, 1400, -1547, 1796] : [-1935, 1411, -1558, 1785],
+        box: index === 54 ? [...wide] : [-1934, 1412, -1559, 1784], author: [...author], scale: 22.375, painted: true}))});
+    return {frame, view};
+  };
+  let cases = 0;
+  for (const reverse of [false, true]) {
+    const {frame, view} = make(reverse), cut = -1746;
+    const split = () => [view([-8000, -4500, cut, 4500]), view([cut, -4500, 8000, 4500])];
+    const casesForOrder: {name: string; frame: StoryFrame; views: StoryView[]; pass: boolean}[] = [
+      {name: 'whole actual plate', frame, views: [view()], pass: true},
+      {name: 'two adjacent stops', frame, views: split(), pass: true},
+    ];
+    const hidden = view(); hidden.ink.find(p => p.index === 54)!.visible = false;
+    casesForOrder.push({name: 'hidden wide stroke', frame, views: [hidden], pass: false});
+    const unpainted = view(); unpainted.ink.find(p => p.index === 54)!.painted = false;
+    casesForOrder.push({name: 'wide stroke lacks paint', frame, views: [unpainted], pass: false});
+    const missing = view(); missing.ink.forEach(p => p.painted = false);
+    casesForOrder.push({name: 'both carriers lack paint', frame, views: [missing], pass: false});
+    casesForOrder.push({name: 'viewport clips one SVG unit', frame, views: [view([wide[0] + 1, -4500, 8000, 4500])], pass: false});
+    casesForOrder.push({name: 'one-unit gap between stops', frame, views: [view([-8000, -4500, cut, 4500]), view([cut + 1, -4500, 8000, 4500])], pass: false});
+    const clipped = view(), clippedWide = clipped.ink.find(p => p.index === 54)!;
+    clippedWide.complete = false; clippedWide.shown = [-1946, 1400, cut, 1796];
+    casesForOrder.push({name: 'actual wide clip loses an outer strip', frame, views: [clipped], pass: false});
+    const invisible = view(); invisible.ink.forEach(p => p.visible = false);
+    casesForOrder.push({name: 'both carriers hidden', frame, views: [invisible], pass: false});
+    const onlyOpening = make(reverse, true, true);
+    casesForOrder.push({name: 'opening with every carrier', frame: onlyOpening.frame, views: [onlyOpening.view()], pass: true});
+    casesForOrder.push({name: 'opening cannot borrow a later stop', frame: onlyOpening.frame, views: split(), pass: false});
+    const darkOpening = onlyOpening.view(); darkOpening.ink.forEach(p => p.painted = false);
+    casesForOrder.push({name: 'unpainted opening cannot borrow later paint', frame: onlyOpening.frame, views: [darkOpening, onlyOpening.view()], pass: false});
+    const unbounded = make(reverse, false), thinOnly = unbounded.view(); thinOnly.ink.find(p => p.index === 54)!.visible = false;
+    casesForOrder.push({name: 'existing unbounded viewport coverage', frame: unbounded.frame, views: [thinOnly], pass: true});
+    const incomplete = unbounded.view(); incomplete.ink.forEach(p => p.complete = false);
+    casesForOrder.push({name: 'unbounded carriers must be complete', frame: unbounded.frame, views: [incomplete], pass: false});
+    assert.equal(casesForOrder.length, 14);
+    for (const sample of casesForOrder) {
+      if (sample.pass) assert.deepEqual([...verifyStoryTargets(sample.frame, sample.views, 'plate', 390)], ['changed: drawing'], sample.name);
+      else assert.throws(() => verifyStoryTargets(sample.frame, sample.views, 'plate', 390), /missing|hidden|clipped|obscured/, sample.name);
+      assert.deepEqual(sample.views[0]!.ink.find(p => p.index === 54)!.box, wide, 'the original wide obligation never shrinks');
+      assert.equal(sample.frame.records[54]!.attrs['stroke-width'], '36');
+      cases++;
+    }
+  }
+  assert.equal(cases, 28);
+});
+
+test('the actual plate accepts its painted wide alias and rejects a hidden wide stroke', {skip: !process.env.EXPLAIN_BROWSER && 'set EXPLAIN_BROWSER=1 for actual plate alias paint'}, async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'rayner-plate-alias-')), browser = await launch();
+  let server: Awaited<ReturnType<typeof serve>> | undefined;
+  try {
+    const project = await collectProject(join(ROOT, 'scenes/explainers/pen-and-pencil'), {write: false}), scenario = project.scenarios[0]!;
+    await buildExplainer(project, join(directory, 'plate.html'));
+    server = await serve(directory, 0, 'plate.html');
+    const {reviewSubjects} = await import('../../tools/lib/explain-review-scene.ts');
+    const original = (await storyFrames(scenario.Scene, await reviewSubjects(project))).get('plate')!;
+    const aliases = original.alternatives!.find(group => group.length === 2 &&
+      group.map(index => original.records[index]!.attrs['stroke-width']).sort().join(',') === '14,36')!;
+    assert.deepEqual(aliases, [22, 54], 'the source retains the two native coincident stroke records');
+    const wide = aliases.find(index => original.records[index]!.attrs['stroke-width'] === '36')!;
+    const frame = {...original, targets: [{name: 'plate ring', indices: aliases, opening: false, camera: true}]};
+    const page = await browser.newPage({viewport: {width: 390, height: 844}});
+    await page.emulateMedia({reducedMotion: 'reduce'});
+    await page.goto(`${server.url}/plate.html?${new URLSearchParams({...scenario.values, step: 'plate'})}`);
+    await page.waitForSelector('[data-ready=true]'); await page.waitForSelector('.leaving', {state: 'detached'});
+    for (const order of [aliases, [...aliases].reverse()]) {
+      const expected = {...frame, alternatives: [order]}, seen = await inspectStoryFrame(page, expected);
+      assert.ok(seen.ink.find(ink => ink.index === wide)!.visible && seen.ink.find(ink => ink.index === wide)!.painted);
+      assert.deepEqual([...verifyStoryTargets(expected, [seen], 'plate', 390)], ['plate ring']);
+    }
+    const width = await page.locator('.stage').evaluate(stage => stage.clientWidth), slot = elementSlots(frame, width)[wide]!;
+    assert.equal(await page.locator('.stage svg:not(.leaving)').evaluate((svg, index) => {
+      const element = [...svg.children].filter(child => child.tagName.toLowerCase() !== 'defs')[index] as SVGElement;
+      element.style.setProperty('visibility', 'hidden'); return getComputedStyle(element).visibility;
+    }, slot), 'hidden', 'the poison applies under the real reader CSP');
+    const poisoned = await inspectStoryFrame(page, frame);
+    assert.equal(poisoned.ink.find(ink => ink.index === wide)!.visible, false);
+    assert.throws(() => verifyStoryTargets(frame, [poisoned], 'plate', 390), /missing|hidden|obscured/, 'a thin alias cannot fill the missing wide stroke extents');
+    await page.locator('.stage svg:not(.leaving)').evaluate((svg, index) => {
+      ([...svg.children].filter(child => child.tagName.toLowerCase() !== 'defs')[index] as SVGElement).style.removeProperty('visibility');
+    }, slot);
+    const restored = await inspectStoryFrame(page, frame);
+    assert.deepEqual([...verifyStoryTargets(frame, [restored], 'plate', 390)], ['plate ring']);
+  } finally {await browser.close(); server?.close(); await rm(directory, {recursive: true, force: true});}
 });
 
 test('logical story labels reject partially missing glyphs before accepting surviving records', async () => {
@@ -1294,4 +1404,726 @@ emphasises(this,()=>[[outline,'same region, newly focused']]);}}`);
     // A label small enough that even the phone's taller stage needs a tour of several close-ups.
     assert.ok(rows[0]!.views > 1, 'the phone assertion covers the whole tour, not an unzoomed overview');
   } finally { await browser.close(); server?.close(); await rm(dir, {recursive: true, force: true}); }
+});
+
+test('ordinary story subjects require composited glyph cores at desktop, phone, framed and reachable tour stops',
+  {skip: !process.env.EXPLAIN_BROWSER && 'set EXPLAIN_BROWSER=1 for ordinary composited subject checks'}, async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'rayner-ordinary-occlusion-'));
+  const browser = await launch();
+  let server: Awaited<ReturnType<typeof serve>> | undefined;
+  try {
+    await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Circle,Group,Rectangle}from'rayner';import{stage,settingsOf}from'rayner/explain';
+export default class Reading extends Scene{static meta={id:'ordinary-paint',title:'Read the gauge'};
+static settings=[{id:'order',label:'Paint',default:'exposed',options:['exposed','hidden','partial','thin','dim'].map(value=>({value,label:value}))}];
+async construct(){const s=stage(this,{heading:'The gauge'}),order=settingsOf(this).order;await this.step('read',{caption:'The gauge reads SIX.'});
+const label=new Text('SIX',{fontSize:.8,color:'#f53a47'}),card=new Circle({radius:1.5,fill:'#1f3261',stroke:'none'});
+if(order==='dim')label.setOpacity(.25);
+this.add(new Group(...(order==='hidden'?[label,card]:[card,label])),new Rectangle({width:3,height:2,fill:'white',stroke:'none'}).setOpacity(.2));
+if(order==='partial'||order==='thin')this.add(new Rectangle({width:order==='thin'?.08:.7,height:2,fill:'white',stroke:'none'}).moveTo([.25,0]));
+await this.step('tour',{caption:'Read both far apart values.'});await s.clear();
+this.add(new Text('Left',{fontSize:.2}).moveTo([-5,0]),new Text('Right',{fontSize:.2}).moveTo([5,0]),new Rectangle({width:2,height:1,fill:'white',stroke:'none'}).setOpacity(.2).moveTo([5,0]));}}`);
+    const project = await collectProject(dir, {write: false}), exposed = project.scenarios[0]!;
+    const claims = [{step:'read',targets:[{text:'SIX'}]}, {step:'tour',targets:[{text:'Left'},{text:'Right'}]}];
+    await buildExplainer(project, join(dir, 'scene.html'));
+    await buildLoader(join(dir, 'loader.js'));
+    server = await serve(dir, 0, 'scene.html');
+    const url = server.url + '/scene.html', page = await browser.newPage();
+    const rows = await reviewStoryScenario(page, url, exposed, claims);
+    assert.equal(rows.length, 4);
+    assert.ok(rows.find(row => row.step === 'tour' && row.width === 390)!.views > 1, 'the obligation reaches a real detail stop');
+    assert.deepEqual(rows.filter(row => row.step === 'read').map(row => row.targets), [['SIX'], ['SIX']]);
+    const framed = await reviewStoryScenario(page, url, exposed, claims, undefined, undefined, true);
+    assert.equal(framed.length, 2);
+    assert.deepEqual(framed[0]!.targets, ['SIX']);
+    await page.setViewportSize({width:390,height:844});
+    await page.goto(url + '?step=read'); await page.waitForSelector('[data-ready=true]');
+    await page.locator('.leaving').waitFor({state:'detached'});
+    const frame = (await storyFrames(exposed.Scene, claims)).get('read')!;
+    assert.ok(frame.chrome.length, 'the fixture has stage heading records omitted on a phone');
+    assert.ok((await inspectStoryFrame(page, frame)).ink.every(ink => ink.painted), 'omitted chrome keeps the real glyph slots aligned');
+    await assert.rejects(inspectStoryFrame(page, {...frame, targets:[...frame.targets,
+      {name:'omitted heading',indices:frame.chrome,opening:false}]}), /record .* is not drawn on this stage/,
+      'an omitted required record cannot receive vacuous composited credit');
+    const dim = project.scenarios.find(sample => sample.values.order === 'dim')!;
+    assert.equal((await reviewStoryScenario(page, url, dim, claims)).length, 4, 'explicit dimming keeps its own unobscured reference');
+    for (const order of ['hidden', 'partial', 'thin']) {
+      const scenario = project.scenarios.find(sample => sample.values.order === order)!;
+      await assert.rejects(reviewStoryScenario(page, url, scenario, claims), /read at 390px: SIX.*missing or obscured paint/, order);
+      if (order === 'hidden') {
+        await assert.rejects(reviewStoryScenario(page, url, scenario, claims, undefined, undefined, true), /read at 390px: SIX.*missing or obscured paint/);
+        // Independent native snapshots establish that this is zero visible
+        // contribution, not a style/geometry refusal. Never print pixel buffers.
+        const {renderFrame} = await import('../../src/index.ts');
+        const {rasterize} = await import('../../tools/lib/explain-raster.ts');
+        const scene = await renderFrame(scenario.Scene, scenario.trace.steps[0]!.frame1);
+        const hidden = toSvgString(scene, {width:1280});
+        const glyphs = [...hidden.matchAll(/<path\b[^>]*\bfill="#f53a47"[^>]*>/g)].map(match => match[0]);
+        assert.equal(glyphs.length, 3);
+        const removed = glyphs.reduce((svg, glyph) => svg.replace(glyph, ''), hidden);
+        const front = removed.replace('</svg>', glyphs.join('') + '</svg>');
+        const native = await Promise.all([hidden, removed, front].map(async svg => Buffer.from((await rasterize(svg)).pixels)));
+        assert.equal(native[0]!.equals(native[1]!), true, 'covered glyphs contribute no native pixels');
+        assert.equal(native[2]!.equals(native[1]!), false, 'the same glyphs contribute when painted last');
+      }
+    }
+    for (const mode of ['desktop', 'tour'] as const) {
+      const poisoned = await browser.newPage();
+      try {
+        await poisoned.addInitScript(mode => document.addEventListener('rayner:step', event => {
+          const step = (event as CustomEvent).detail.step;
+          if (mode === 'desktop' && (innerWidth !== 1180 || step !== 'read')) return;
+          if (mode === 'tour' && step !== 'tour') return;
+          const svg = document.querySelector('.stage svg:not(.leaving)') as SVGSVGElement;
+          const cover = svg.querySelector('path[fill="white"][opacity="0.2"]') as SVGGraphicsElement;
+          const before = getComputedStyle(cover).opacity;
+          const hide = () => {
+            const v = svg.viewBox.baseVal, box = cover.getBoundingClientRect(), stage = svg.parentElement!.getBoundingClientRect();
+            const reachable = mode === 'desktop' || (v.width < 12000 && box.left < stage.right && box.right > stage.left);
+            cover.style.opacity = reachable ? '1' : '';
+            if (reachable) (window as unknown as {ordinaryControl:string[]}).ordinaryControl = [before, getComputedStyle(cover).opacity];
+          };
+          new MutationObserver(hide).observe(svg, {attributes:true,attributeFilter:['viewBox']}); hide();
+        }), mode);
+        await assert.rejects(reviewStoryScenario(poisoned, url, exposed, claims), mode === 'desktop'
+          ? /read at 1180px: SIX.*missing or obscured paint/
+          : /tour at 390px: Right.*missing from the close-up tour/);
+        assert.deepEqual(await poisoned.evaluate(() => (window as unknown as {ordinaryControl:string[]}).ordinaryControl), ['0.2', '1'], 'the translucent positive control becomes an opaque CSSOM layer at the credited stop');
+      } finally {await poisoned.close();}
+    }
+  } finally {await browser.close(); server?.close(); await rm(dir, {recursive:true,force:true});}
+});
+
+test('live subject review uses the same composited label proof in standalone and framed readers',
+  {skip: !process.env.EXPLAIN_BROWSER && 'set EXPLAIN_BROWSER=1 for live composited subject checks'}, async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'rayner-live-occlusion-'));
+  const browser = await launch();
+  let server: Awaited<ReturnType<typeof serve>> | undefined;
+  try {
+    await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Circle,Group,keyed}from'rayner';import{Machine,view,stage,settingsOf}from'rayner/explain';
+export default class LiveReading extends Scene{static meta={id:'live-paint',title:'Read the response'};state={done:false};
+static settings=[{id:'order',label:'Paint',default:'exposed',options:['exposed','hidden'].map(value=>({value,label:value}))}];
+async construct(){const s=stage(this),hidden=settingsOf(this).order==='hidden';
+const picture=view(this,st=>{const label=new Text(st.done?'SIX':'ONE',{fontSize:.8,color:'#f53a47'}),card=new Circle({radius:1.5,fill:'#1f3261',stroke:'none'});return keyed(new Group(...(hidden?[label,card]:[card,label])),'response');});
+s.keep(picture,{describe:()=>picture.texts.join(' ')});this.add(picture);
+const machine=new Machine(this,{start:this.state,views:[picture],events:['read'],next:st=>st.done?undefined:{done:true},runTime:.2});
+await this.step('offer',{caption:'Read the response.'});machine.offer();await this.wait(.1);}}`);
+    const {liveSubjects, reviewLiveStates} = await import('../../tools/lib/explain-live-review.ts');
+    const project = await collectProject(dir, {write:false});
+    await buildExplainer(project, join(dir, 'scene.html')); await buildLoader(join(dir, 'loader.js'));
+    server = await serve(dir, 0, 'scene.html');
+    const page = await browser.newPage(), url = server.url + '/scene.html';
+    const [exposed, hidden] = project.scenarios;
+    const subjects = await liveSubjects(exposed!);
+    assert.deepEqual(subjects.map(subject => subject.sent), [['read']]);
+    const rows = await reviewLiveStates(page, url, exposed!, subjects);
+    assert.deepEqual(rows.map(row => row.width), [390,1180]);
+    assert.equal((await reviewLiveStates(page, url, exposed!, subjects, undefined, true)).length, 1);
+    const obscured = await liveSubjects(hidden!);
+    for (const framed of [false,true]) await assert.rejects(
+      reviewLiveStates(page, url, hidden!, obscured, undefined, framed),
+      /offer after \[read\] at 390px:.*missing or obscured paint/);
+  } finally {await browser.close(); server?.close(); await rm(dir, {recursive:true,force:true});}
+});
+
+test('composited subjects preserve CSS individual transforms on later occluders and refuse lost ancestor context',
+  {skip: !process.env.EXPLAIN_BROWSER && 'set EXPLAIN_BROWSER=1 for native individual-transform paint checks'}, async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'rayner-individual-transform-'));
+  const browser = await launch();
+  let server: Awaited<ReturnType<typeof serve>> | undefined;
+  try {
+    await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Circle,Group}from'rayner';import{stage}from'rayner/explain';
+export default class Reading extends Scene{static meta={id:'individual-transform',title:'Read SIX'};async construct(){const s=stage(this);
+await s.steps([{id:'read',title:'Read the gauge',caption:'The gauge reads SIX.',state:{answer:'SIX'},
+draw:st=>new Group(new Text(st.answer,{fontSize:.8,color:'#f53a47'}),new Circle({radius:1.5,fill:'#1f3261',stroke:'none'}).moveTo([3.6,0])),describe:st=>st.answer}]);}}`);
+    const project = await collectProject(dir, {write:false}), scenario = project.scenarios[0]!;
+    const claims = [{step:'read',targets:[{text:'SIX'}]}];
+    const frame = (await storyFrames(scenario.Scene, claims)).get('read')!;
+    await buildExplainer(project, join(dir, 'scene.html')); await buildLoader(join(dir, 'loader.js'));
+    server = await serve(dir, 0, 'scene.html');
+    const {rasterize} = await import('../../tools/lib/explain-raster.ts');
+    const url = server.url + '/scene.html';
+    type Mode = 'clear' | 'exposed' | 'translate' | 'rotate' | 'scale' | 'combined' | 'offset' | 'ancestor' | 'offset-ancestor';
+    const apply = (mode: Mode) => {
+      const card = document.querySelector('.stage svg:not(.leaving) path[fill="#1f3261"]') as SVGGraphicsElement;
+      for (const property of ['translate','rotate','scale','transform','transform-origin','transform-box','offset-path','offset-anchor','offset-rotate']) card.style.removeProperty(property);
+      card.style.transformBox = 'fill-box';
+      if (mode === 'translate' || mode === 'combined') card.style.translate = '-3600px 0';
+      if (mode === 'rotate') {card.style.transformOrigin = '-10% 50%'; card.style.rotate = '180deg';}
+      if (mode === 'scale') {card.style.transformOrigin = '100% 50%'; card.style.scale = '3';}
+      if (mode === 'exposed') {card.style.translate = '1200px 0'; card.style.rotate = '90deg'; card.style.scale = '.8'; card.style.transformOrigin = '50% 50%';}
+      if (mode === 'combined') {
+        card.style.transformOrigin = '50% 50%'; card.style.rotate = '90deg'; card.style.scale = '1.1';
+        card.style.transform = 'rotate(-90deg)';
+      }
+      if (mode === 'offset') {card.style.removeProperty('transform-box'); card.style.offsetPath = 'path("M -3600 0 L -3600 1000")'; card.style.offsetRotate = '0deg'; card.style.offsetAnchor = '0px 0px';}
+      if (mode === 'offset-ancestor') {const ancestor = card.closest('.stage')!.parentElement!; ancestor.style.offsetPath = 'path("M 0 0 L 10 0")'; ancestor.style.offsetRotate = '0deg'; ancestor.style.offsetAnchor = '0px 0px';}
+      if (mode === 'ancestor') card.closest('.stage')!.parentElement!.style.translate = '12px 0';
+      const style = getComputedStyle(card);
+      return {translate:style.translate, rotate:style.rotate, scale:style.scale, transform:style.transform, offset:style.offsetPath};
+    };
+    let nativeRows = 0;
+    for (const width of [390,1180]) {
+      const page = await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});
+      try {
+        await page.goto(url + '?step=read'); await page.waitForSelector('[data-ready=true]');
+        await page.locator('.leaving').waitFor({state:'detached'});
+        for (const mode of ['clear','exposed','translate','rotate','scale','combined','offset'] as const) {
+          const applied = await page.evaluate(apply, mode);
+          if (mode !== 'clear') assert.notEqual(applied[mode === 'combined' || mode === 'exposed' ? 'translate' : mode === 'offset' ? 'offset' : mode], 'none', 'CSSOM poison applies under the served CSP');
+          if (mode === 'translate') assert.equal(applied.transform, 'none', 'computed transform alone cannot observe an individual translation');
+          const before = await page.locator('.stage').screenshot({animations:'disabled'});
+          await page.locator('.stage path[fill="#f53a47"]').evaluateAll(paths => {for (const path of paths) (path as SVGElement).style.visibility = 'hidden';});
+          const removed = await page.locator('.stage').screenshot({animations:'disabled'});
+          await page.locator('.stage path[fill="#f53a47"]').evaluateAll(paths => {for (const path of paths) (path as SVGElement).style.visibility = '';});
+          assert.equal(before.equals(removed), mode !== 'clear' && mode !== 'exposed', `${mode}/${width}: independent browser removal establishes actual contribution`);
+          // Lower the browser's effective CTM independently to native SVG, so
+          // the resvg oracle does not share the reviewer's CSS snapshot logic.
+          const snapshots = await page.locator('.stage svg:not(.leaving)').evaluate(node => {
+            const svg = node as SVGSVGElement, clone = svg.cloneNode(true) as SVGSVGElement;
+            const card = svg.querySelector('path[fill="#1f3261"]') as SVGGraphicsElement;
+            const copy = clone.querySelector('path[fill="#1f3261"]')!;
+            const matrix = svg.getScreenCTM()!.inverse().multiply(card.getScreenCTM()!);
+            copy.removeAttribute('style'); copy.setAttribute('transform', `matrix(${matrix.a} ${matrix.b} ${matrix.c} ${matrix.d} ${matrix.e} ${matrix.f})`);
+            clone.setAttribute('width', '1280'); clone.setAttribute('height', '720');
+            const actual = new XMLSerializer().serializeToString(clone);
+            for (const path of clone.querySelectorAll('path[fill="#f53a47"]')) path.remove();
+            return [actual, new XMLSerializer().serializeToString(clone)];
+          });
+          const native = await Promise.all(snapshots.map(async svg => Buffer.from((await rasterize(svg)).pixels)));
+          assert.equal(native[0]!.equals(native[1]!), mode !== 'clear' && mode !== 'exposed', `${mode}/${width}: native removal agrees with the browser`);
+          if (mode === 'offset') await assert.rejects(inspectStoryFrame(page, frame), /unsupported offset-path on story paint/);
+          else {
+            const view = await inspectStoryFrame(page, frame);
+            assert.equal(view.ink.every(ink => ink.painted), mode === 'clear' || mode === 'exposed', `${mode}/${width}: review follows actual occluding paint`);
+            if (mode === 'clear' || mode === 'exposed') assert.ok(verifyStoryTargets(frame, [view], 'read', width).has('SIX'));
+            else assert.throws(() => verifyStoryTargets(frame, [view], 'read', width), /SIX.*missing or obscured paint/);
+          }
+          nativeRows++;
+        }
+      } finally {await page.close();}
+    }
+    assert.equal(nativeRows, 14, 'every transform and exposed control has both browser and native removal evidence at both widths');
+    for (const mode of ['clear','exposed','translate','rotate','scale','combined','offset','ancestor','offset-ancestor'] as const) {
+      const page = await browser.newPage({reducedMotion:'reduce'});
+      try {
+        await page.addInitScript({content: `document.addEventListener('rayner:step',()=>(${apply.toString()})(${JSON.stringify(mode)}))`});
+        if (mode === 'clear' || mode === 'exposed') {
+          assert.equal((await reviewStoryScenario(page, url, scenario, claims)).length, 2);
+          assert.equal((await reviewStoryScenario(page, url, scenario, claims, undefined, undefined, true)).length, 1);
+        } else {
+          const error = mode === 'ancestor' ? /unsupported ancestor translate/ : mode.startsWith('offset') ? /unsupported (?:ancestor )?offset-path/ : /SIX.*missing or obscured paint/;
+          await assert.rejects(reviewStoryScenario(page, url, scenario, claims), error, mode);
+          await assert.rejects(reviewStoryScenario(page, url, scenario, claims, undefined, undefined, true), error, `${mode}/framed`);
+        }
+      } finally {await page.close();}
+    }
+  } finally {await browser.close(); server?.close(); await rm(dir, {recursive:true,force:true});}
+});
+
+test('coincident semantic carriers preserve filled copies and thicker routes while covered and unrelated copies reject',
+  {skip: !process.env.EXPLAIN_BROWSER && 'set EXPLAIN_BROWSER=1 for native coincident carrier review'}, async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'rayner-coincident-carriers-')), browser = await launch();
+  let server: Awaited<ReturnType<typeof serve>> | undefined;
+  try {
+    const modes = ['fill','fill-copy','fill-covered','fill-keyed','fill-nested','fill-frame','fill-shifted','route','route-copy','route-replacement','route-covered','route-endpoints','route-plate','label','label-copy','label-covered','label-keyed','label-partial'];
+    await writeFile(join(dir, 'scene.ts'), `import{Scene,Rectangle,Line,Circle,Text,Group,keyed}from'rayner';import{stage,settingsOf}from'rayner/explain';
+export default class Carriers extends Scene{static meta={id:'carriers',title:'Read the subject'};
+static settings=[{id:'kind',label:'Picture',default:'fill',options:${JSON.stringify(modes)}.map(value=>({value,label:value}))}];
+async construct(){stage(this);const mode=settingsOf(this).kind;await this.step('read',{caption:'The subject is shown.'});
+if(mode.startsWith('fill')){const tile=()=>new Rectangle({width:2,height:1,fill:'#f53a47',stroke:'none'});this.add(mode==='fill-nested'?keyed(new Group(keyed(tile(),'part')),'tile'):keyed(tile(),'tile'));
+if(mode!=='fill'){const copy=mode==='fill-nested'?keyed(new Group(keyed(tile(),'part')),'other'):mode==='fill-keyed'?keyed(tile(),'other'):mode==='fill-shifted'?tile().moveTo([4,0]):tile();if(mode==='fill-frame')copy.role='frame';this.add(copy);}
+if(mode==='fill-covered'||mode==='fill-shifted')this.add(new Rectangle({width:3,height:2,fill:'white',stroke:'none'}));}
+else if(mode.startsWith('route')){this.add(keyed(new Line([-4,0],[4,0],{stroke:'#f53a47',strokeWidth:.12}),'route'));
+if(mode==='route-copy'||mode==='route-replacement'||mode==='route-covered')this.add(new Line([-4,0],[4,0],{stroke:'#f53a47',strokeWidth:mode==='route-copy'?.12:.27}));
+if(mode==='route-endpoints')for(const x of [-4,4])this.add(new Circle({radius:.4,fill:'white',stroke:'none'}).moveTo([x,0]));
+if(mode==='route-plate')this.add(new Rectangle({width:1,height:1,fill:'white',stroke:'none'}));
+if(mode==='route-covered')this.add(new Rectangle({width:10,height:1,fill:'white',stroke:'none'}));}
+else{const label=()=>new Text('SIX',{fontSize:.8,color:'#f53a47'});this.add(keyed(label(),'word'));
+if(mode!=='label'){const copy=label();if(mode==='label-keyed')keyed(copy,'other-word');if(mode==='label-partial')copy.remove(copy.children.at(-1));this.add(copy);}
+if(mode==='label-covered')this.add(new Rectangle({width:4,height:2,fill:'white',stroke:'none'}));}await this.wait(.05);}}`);
+    const project = await collectProject(dir, {write:false});
+    await buildExplainer(project, join(dir, 'scene.html')); await buildLoader(join(dir, 'loader.js'));
+    server = await serve(dir, 0, 'scene.html');
+    const url = server.url + '/scene.html';
+    const {renderFrame} = await import('../../src/index.ts'), {rasterize} = await import('../../tools/lib/explain-raster.ts');
+    let nativeSingle: Buffer | undefined;
+    let compared = 0;
+    for (const scenario of project.scenarios) {
+      const kind = scenario.values.kind!, target = kind.startsWith('fill') ? {key:'tile'} : kind.startsWith('route') ? {key:'route',paint:'stroke' as const} : {text:'SIX'};
+      const claims = [{step:'read',opening:true,targets:[target]}];
+      const frame = (await storyFrames(scenario.Scene, claims)).get('read')!;
+      const page = await browser.newPage({reducedMotion:'reduce'});
+      const fails = kind.endsWith('covered') || ['fill-keyed','fill-nested','fill-frame','fill-shifted','label-keyed','label-partial'].includes(kind);
+      try {
+        if (fails) {
+          await assert.rejects(reviewStoryScenario(page, url, scenario, claims), /missing or obscured paint|missing from the close-up tour/, kind);
+          if (kind.endsWith('covered')) await assert.rejects(reviewStoryScenario(page, url, scenario, claims, undefined, undefined, true), /missing or obscured paint/, `${kind}/framed`);
+        } else {
+          assert.equal((await reviewStoryScenario(page, url, scenario, claims)).length, 2, kind);
+          assert.equal((await reviewStoryScenario(page, url, scenario, claims, undefined, undefined, true)).length, 1, `${kind}/framed`);
+        }
+        if (kind === 'fill' || kind === 'fill-copy') {
+          const scene = await renderFrame(scenario.Scene, scenario.trace.steps[0]!.frame1);
+          const pixels = Buffer.from((await rasterize(toSvgString(scene, {width:1280}))).pixels);
+          if (kind === 'fill') nativeSingle = pixels;
+          else assert.equal(pixels.equals(nativeSingle!), true, 'an exact copy preserves the independent native picture on an integer pixel grid');
+        }
+        if (['fill-copy','route-copy','route-replacement','label-copy'].includes(kind)) assert.ok(frame.alternatives?.length, `${kind} has a source-bound coincidence class`);
+        if (['fill-keyed','fill-nested','fill-frame','fill-shifted','label-keyed','label-partial'].includes(kind)) assert.equal(frame.alternatives?.length ?? 0, 0, `${kind} cannot borrow coincident semantic identity`);
+        if (['fill','fill-copy','fill-covered','route-replacement','route-covered','label-copy','label-covered'].includes(kind)) {
+          for (const width of [390,1180]) {
+            await page.setViewportSize({width,height:900});
+            await page.goto(url + '?kind=' + kind + '&step=read'); await page.waitForSelector('[data-ready=true]'); await page.locator('.leaving').waitFor({state:'detached'});
+            const actual = await page.locator('.stage').screenshot({animations:'disabled'});
+            await page.locator('.stage path[fill="#f53a47"],.stage path[stroke="#f53a47"]').evaluateAll(paths => {for (const path of paths) (path as SVGElement).style.visibility = 'hidden';});
+            const removed = await page.locator('.stage').screenshot({animations:'disabled'});
+            assert.equal(actual.equals(removed), kind.endsWith('covered'), `${kind}/${width}: remove all alternative carriers together`);
+            compared++;
+          }
+          if (kind === 'fill-copy') {
+            await page.goto(url + '?kind=fill-copy&step=read'); await page.waitForSelector('[data-ready=true]'); await page.locator('.leaving').waitFor({state:'detached'});
+            await page.locator('.stage path[fill="#f53a47"]').last().evaluate(node => {(node as SVGElement).style.translate = '4000px 0';});
+            await assert.rejects(inspectStoryFrame(page, frame), /coincident carriers differ in effective transform or clip/,
+              'a source-coincident helper cannot borrow credit after CSS moves it elsewhere');
+          }
+        }
+      } finally {await page.close();}
+    }
+    assert.equal(compared, 14, 'both widths compare seven independent native browser controls');
+  } finally {await browser.close(); server?.close(); await rm(dir, {recursive:true,force:true});}
+});
+
+test('story paint snapshots stay lazy across four decoders and release image and canvas resources',
+  {skip: !process.env.EXPLAIN_BROWSER && 'set EXPLAIN_BROWSER=1 for bounded native paint snapshot checks'}, async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'rayner-lazy-paint-')), browser = await launch();
+  let server: Awaited<ReturnType<typeof serve>> | undefined;
+  try {
+    await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Group,Rectangle,keyed}from'rayner';import{stage}from'rayner/explain';
+export default class Labels extends Scene{static meta={id:'lazy-paint',title:'Eight visible values'};async construct(){stage(this);await this.step('read',{caption:'Read all eight values.'});
+this.add(keyed(new Group(new Rectangle({width:12,height:7,fill:'none',stroke:'#888888'}),...Array.from({length:8},(_,i)=>new Text('Value '+i,{fontSize:.6}).moveTo([i%2?3:-3,2.1-Math.floor(i/2)*1.4]))),'values'),new Rectangle({width:1,height:1,fill:'#ff00ff',stroke:'none'}).moveTo([7,3]));await this.wait(.05);}}`);
+    const project = await collectProject(dir, {write:false}), scenario = project.scenarios[0]!;
+    const frame = (await storyFrames(scenario.Scene, [{step:'read',targets:[{key:'values'}]}])).get('read')!;
+    assert.equal(frame.labels.length, 8);
+    await buildExplainer(project, join(dir, 'scene.html')); server = await serve(dir, 0, 'scene.html');
+    const page = await browser.newPage({viewport:{width:1000,height:800},reducedMotion:'reduce'});
+    await page.addInitScript(() => {
+      const state = {serialized:0,decodes:0,active:0,peak:0,firstDecodeSnapshots:0,maxAhead:0,
+        images:[] as HTMLImageElement[],canvases:[] as HTMLCanvasElement[]};
+      (window as unknown as {paintResources:typeof state}).paintResources = state;
+      document.addEventListener('rayner:step',()=>{
+        const marker=document.querySelector('.stage path[fill="#ff00ff"]') as SVGElement|null;
+        // An inert, stroke:none effect exercises the singleton fallback owner.
+        if(marker)marker.style.vectorEffect='non-scaling-stroke';
+      });
+      const serialize = XMLSerializer.prototype.serializeToString;
+      XMLSerializer.prototype.serializeToString = function(node) {
+        state.serialized++; state.maxAhead = Math.max(state.maxAhead,state.serialized-state.decodes);
+        return serialize.call(this,node);
+      };
+      const create = document.createElement.bind(document);
+      document.createElement = ((name: string,options?: ElementCreationOptions) => {
+        const element = create(name,options);
+        if (element instanceof HTMLCanvasElement) state.canvases.push(element);
+        return element;
+      }) as typeof document.createElement;
+      const decode = HTMLImageElement.prototype.decode;
+      HTMLImageElement.prototype.decode = async function() {
+        const order = state.decodes++;
+        if (!order) state.firstDecodeSnapshots = state.serialized;
+        state.images.push(this); state.active++; state.peak = Math.max(state.peak,state.active);
+        try {
+          await decode.call(this);
+          // Force real asynchronous interleaving while preserving native
+          // decoding and pixels. No elapsed-time expectation owns the bound.
+          for (let n=0;n<1+order%3;n++) await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+        } finally {state.active--;}
+      };
+    });
+    await page.goto(server.url + '/scene.html?step=read'); await page.waitForSelector('[data-ready=true]'); await page.locator('.leaving').waitFor({state:'detached'});
+    const view = await inspectStoryFrame(page, frame);
+    assert.ok(verifyStoryTargets(frame,[view],'read',1000).has('values'), 'interleaved immutable native snapshots preserve all eight glyph cores and the outline');
+    const resources = await page.evaluate(() => {
+      const state = (window as unknown as {paintResources:{serialized:number;decodes:number;active:number;peak:number;firstDecodeSnapshots:number;maxAhead:number;images:HTMLImageElement[];canvases:HTMLCanvasElement[]}}).paintResources;
+      return {...state,images:state.images.length,canvases:state.canvases.length,
+        releasedImages:state.images.filter(image=>!image.hasAttribute('src')).length,
+        releasedCanvases:state.canvases.filter(canvas=>canvas.width===0&&canvas.height===0).length};
+    });
+    assert.equal(resources.firstDecodeSnapshots, 1, 'baseline decoding starts before counterfactual snapshots are serialized');
+    assert.equal(resources.maxAhead, 1, 'the metadata queue never retains eager unstarted SVG snapshots');
+    assert.equal(resources.serialized, 34, 'paired outline snapshots and four identical-crop snapshots per label');
+    assert.equal(resources.decodes, resources.serialized);
+    assert.equal(resources.peak, 4, 'four workers may overlap, but label phases never multiply active decoders');
+    assert.equal(resources.active, 0);
+    assert.equal(resources.images, resources.decodes);
+    assert.equal(resources.canvases, resources.decodes);
+    assert.equal(resources.releasedImages, resources.decodes);
+    assert.equal(resources.releasedCanvases, resources.decodes);
+    const labels = ['Value 0','Value 1'].map(text => frame.labels.find(label => label.text === text)!);
+    assert.ok(labels[1]!.size*Math.min(...labels[1]!.indices.map(index=>view.ink.find(ink=>ink.index===index)!.scale))>=12, 'the untouched neighbor meets the actual 12px reading floor');
+    const crops = await page.locator('.stage svg:not(.leaving)').evaluate((svg, groups) => {
+      const paths = [...svg.children].filter(element => element.tagName.toLowerCase() !== 'defs');
+      return groups.map(indices => {
+        const boxes = indices.map(index => paths[index]!.getBoundingClientRect());
+        const left = Math.min(...boxes.map(box => box.left)), top = Math.min(...boxes.map(box => box.top));
+        return {x:left+scrollX-2,y:top+scrollY-2,width:Math.max(...boxes.map(box=>box.right))-left+4,height:Math.max(...boxes.map(box=>box.bottom))-top+4};
+      });
+    }, labels.map(label => label.indices));
+    const visible = await page.screenshot({clip:crops[0]!,animations:'disabled'}), neighborBefore = await page.screenshot({clip:crops[1]!,animations:'disabled'});
+    await page.locator('.stage svg:not(.leaving)').evaluate((node, {indices,cover}) => {
+      const svg = node as SVGSVGElement, paths = [...svg.children].filter(element => element.tagName.toLowerCase() !== 'defs') as SVGGraphicsElement[];
+      const points = indices.flatMap(index => {
+        const path = paths[index]!, box = path.getBBox(), matrix = svg.getScreenCTM()!.inverse().multiply(path.getScreenCTM()!);
+        return [new DOMPoint(box.x,box.y).matrixTransform(matrix),new DOMPoint(box.x+box.width,box.y+box.height).matrixTransform(matrix)];
+      });
+      const scale = Math.hypot(svg.getScreenCTM()!.a,svg.getScreenCTM()!.b), margin = 4/scale;
+      const left = Math.min(...points.map(point=>point.x))-margin, right = Math.max(...points.map(point=>point.x))+margin,
+        top = Math.min(...points.map(point=>point.y))-margin, bottom = Math.max(...points.map(point=>point.y))+margin;
+      const style = paths[cover]!.style;
+      style.setProperty('d',`path("M ${left} ${top} L ${right} ${top} L ${right} ${bottom} L ${left} ${bottom} Z")`);
+      style.transform='none';style.translate='none';style.rotate='none';style.scale='none';style.clipPath='none';
+    }, {indices:labels[0]!.indices,cover:frame.records.length-1});
+    const covered = await page.screenshot({clip:crops[0]!,animations:'disabled'}), neighborAfter = await page.screenshot({clip:crops[1]!,animations:'disabled'});
+    await page.locator('.stage svg:not(.leaving)').evaluate((svg, indices) => {
+      const paths = [...svg.children].filter(element => element.tagName.toLowerCase() !== 'defs') as SVGElement[];
+      for (const index of indices) paths[index]!.style.visibility='hidden';
+    }, labels[0]!.indices);
+    const removed = await page.screenshot({clip:crops[0]!,animations:'disabled'});
+    await page.locator('.stage svg:not(.leaving)').evaluate((svg, indices) => {
+      const paths = [...svg.children].filter(element => element.tagName.toLowerCase() !== 'defs') as SVGElement[];
+      for (const index of indices) paths[index]!.style.visibility='';
+    }, labels[0]!.indices);
+    assert.equal(covered.equals(removed),true,'a truly opaque cover leaves zero native glyph contribution');
+    assert.equal(visible.equals(covered),false,'the control starts with actual visible glyphs');
+    assert.equal(neighborBefore.equals(neighborAfter),true,'the readable neighboring word keeps identical native pixels');
+    const local = {...frame,targets:labels.map(label=>({name:label.text,indices:label.indices,opening:false}))};
+    const occluded = await inspectStoryFrame(page,local);
+    assert.ok(labels[0]!.indices.every(index=>!occluded.ink.find(ink=>ink.index===index)!.painted));
+    assert.ok(labels[1]!.indices.every(index=>occluded.ink.find(ink=>ink.index===index)!.painted));
+    assert.throws(()=>verifyStoryTargets(local,[occluded],'read',1000),/Value 0.*missing or obscured paint/);
+    await page.evaluate(() => {
+      const state = (window as unknown as {paintResources:{serialized:number;decodes:number;active:number;peak:number;firstDecodeSnapshots:number;maxAhead:number;images:HTMLImageElement[];canvases:HTMLCanvasElement[]}}).paintResources;
+      Object.assign(state,{serialized:0,decodes:0,active:0,peak:0,firstDecodeSnapshots:0,maxAhead:0,images:[],canvases:[]});
+      const decode = HTMLImageElement.prototype.decode;
+      let calls = 0, release: () => void;
+      const afterFailure = new Promise<void>(resolve => {release = resolve;});
+      HTMLImageElement.prototype.decode = async function() {
+        const call = calls++;
+        await decode.call(this);
+        if (call === 2) {
+          requestAnimationFrame(() => release());
+          throw new Error('deliberate native decode failure');
+        }
+        // Hold the other real native decodes until the first failure is known,
+        // so queue shutdown is independent of machine latency.
+        await afterFailure;
+      };
+    });
+    await assert.rejects(inspectStoryFrame(page, frame), /deliberate native decode failure/);
+    const failed = await page.evaluate(async () => {
+      const state = (window as unknown as {paintResources:{decodes:number;active:number;peak:number;images:HTMLImageElement[];canvases:HTMLCanvasElement[]}}).paintResources;
+      const atFailure = {decodes:state.decodes,active:state.active};
+      for (let n=0;n<4;n++) await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+      return {...atFailure,afterDecodes:state.decodes,afterActive:state.active,peak:state.peak,
+        releasedImages:state.images.filter(image=>!image.hasAttribute('src')).length,
+        releasedCanvases:state.canvases.filter(canvas=>canvas.width===0&&canvas.height===0).length};
+    });
+    assert.equal(failed.decodes, 4, 'failure leaves only four in-flight baselines; no counterfactual phase or remaining label is decoded');
+    assert.equal(failed.active, 0, 'the caller receives failure only after bounded in-flight decoders settle');
+    assert.equal(failed.afterActive, 0);
+    assert.equal(failed.afterDecodes, failed.decodes, 'no background worker continues draining jobs after rejection');
+    assert.ok(failed.peak <= 4);
+    assert.equal(failed.releasedImages, failed.decodes);
+    assert.equal(failed.releasedCanvases, failed.decodes);
+  } finally {await browser.close(); server?.close(); await rm(dir, {recursive:true,force:true});}
+});
+
+test('context measurements preserve geometry without paint credit and partial label targets retain every glyph core',
+  {skip: !process.env.EXPLAIN_BROWSER && 'set EXPLAIN_BROWSER=1 for explicit context geometry checks'}, async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'rayner-context-measure-')), browser = await launch();
+  let server: Awaited<ReturnType<typeof serve>> | undefined;
+  try {
+    await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Rectangle,keyed}from'rayner';import{stage}from'rayner/explain';
+export default class Context extends Scene{static meta={id:'context-measure',title:'Read SIX'};async construct(){stage(this);await this.step('read',{caption:'Read the complete word SIX.'});
+const word=new Text('SIX',{fontSize:.8}).moveTo([-2,0]);word.children[0].setStyle({fillRule:'nonzero'});keyed(word.children[0],'labels');
+this.add(word,new Text('MEASURE',{fontSize:.6}).moveTo([3,2]),new Rectangle({width:3,height:1,fill:'#0000ff',stroke:'none'}).setOpacity(.2).moveTo([-2,0]));await this.wait(.05);}}`);
+    const project = await collectProject(dir, {write:false}), scenario = project.scenarios[0]!;
+    const frame = (await storyFrames(scenario.Scene, [{step:'read',targets:[{key:'labels'}]}])).get('read')!;
+    const word = frame.labels.find(label=>label.text==='SIX')!, context = frame.labels.find(label=>label.text==='MEASURE')!;
+    assert.ok(frame.targets[0]!.indices.length < word.indices.length, 'the authored key selects only part of the logical label');
+    const measured = {...frame,measure:frame.labels.flatMap(label=>label.indices)};
+    await buildExplainer(project, join(dir, 'scene.html')); server = await serve(dir, 0, 'scene.html');
+    const page = await browser.newPage({viewport:{width:1000,height:800},reducedMotion:'reduce'});
+    await page.addInitScript(()=>{
+      (window as unknown as {contextDecodes:number}).contextDecodes=0;
+      const decode=HTMLImageElement.prototype.decode;
+      HTMLImageElement.prototype.decode=function(){(window as unknown as {contextDecodes:number}).contextDecodes++;return decode.call(this);};
+    });
+    await page.goto(server.url+'/scene.html?step=read');await page.waitForSelector('[data-ready=true]');await page.locator('.leaving').waitFor({state:'detached'});
+    const view = await inspectStoryFrame(page,measured);
+    assert.equal(await page.evaluate(()=>(window as unknown as {contextDecodes:number}).contextDecodes),4,'one baseline and three full-word snapshots; context adds no raster jobs');
+    assert.deepEqual(new Set(view.ink.map(ink=>ink.index)),new Set(measured.measure),'all context and required logical glyphs retain geometry');
+    assert.ok(word.indices.every(index=>view.ink.find(ink=>ink.index===index)!.painted));
+    assert.ok(context.indices.every(index=>{const ink=view.ink.find(ink=>ink.index===index)!;return ink.visible&&ink.complete&&ink.scale>0&&!ink.painted;}),'measurement-only ink is visible and sized, without narrative paint credit');
+    assert.ok(verifyStoryTargets(frame,[view],'read',1000).has('labels'),'a real subject named labels is still required');
+    const missing = word.indices.find(index=>!frame.targets[0]!.indices.includes(index))!;
+    for (const defect of ['opacity','visibility','display','fill','clip'] as const) {
+      await page.locator('.stage svg:not(.leaving)').evaluate((svg,{index,defect})=>{
+        const paths=[...svg.children].filter(element=>element.tagName.toLowerCase()!=='defs'),style=(paths[index] as SVGElement).style;
+        style.opacity=defect==='opacity'?'0':'';style.visibility=defect==='visibility'?'hidden':'';style.display=defect==='display'?'none':'';
+        style.fill=defect==='fill'?'transparent':'';style.stroke=defect==='fill'?'none':'';style.clipPath=defect==='clip'?'inset(100%)':'';
+      },{index:missing,defect});
+      const partial = await inspectStoryFrame(page,measured);
+      assert.throws(()=>verifyStoryTargets(frame,[partial],'read',1000),/labels.*(?:hidden or clipped ink|missing or obscured paint)/,`${defect}: another glyph may not disappear when the keyed first glyph survives`);
+    }
+    await page.locator('.stage svg:not(.leaving)').evaluate((svg,index)=>{const paths=[...svg.children].filter(element=>element.tagName.toLowerCase()!=='defs'),style=(paths[index] as SVGElement).style;for(const property of ['opacity','visibility','display','fill','stroke','clip-path'])style.removeProperty(property);},missing);
+    await page.locator('.stage path[fill="#0000ff"]').evaluate(node=>{(node as SVGElement).style.opacity='1';});
+    const opaque = await page.locator('.stage').screenshot({animations:'disabled'});
+    await page.locator('.stage svg:not(.leaving)').evaluate((svg,indices)=>{const paths=[...svg.children].filter(element=>element.tagName.toLowerCase()!=='defs');for(const index of indices)(paths[index] as SVGElement).style.visibility='hidden';},word.indices);
+    const removed = await page.locator('.stage').screenshot({animations:'disabled'});
+    assert.equal(opaque.equals(removed),true,'the unclaimed full-stack occluder really removes all native word contribution');
+    await page.locator('.stage svg:not(.leaving)').evaluate((svg,indices)=>{const paths=[...svg.children].filter(element=>element.tagName.toLowerCase()!=='defs');for(const index of indices)(paths[index] as SVGElement).style.visibility='';},word.indices);
+    const covered = await inspectStoryFrame(page,measured);
+    assert.throws(()=>verifyStoryTargets(frame,[covered],'read',1000),/labels.*missing or obscured paint/,'unclaimed layers remain active occluders');
+    assert.ok(context.indices.every(index=>{const ink=covered.ink.find(ink=>ink.index===index)!,before=view.ink.find(ink=>ink.index===index)!;return ink.visible&&ink.complete&&ink.scale===before.scale&&!ink.painted;}));
+    await page.locator('.stage path[fill="#0000ff"]').evaluate(node=>{(node as SVGElement).style.offsetPath='path("M 0 0 L 10 0")';});
+    await assert.rejects(inspectStoryFrame(page,measured),/unsupported offset-path/,'global unsupported-effect checks still include unclaimed layers');
+    const openingClaims = [{step:'read',opening:true,targets:[{key:'labels'}]}];
+    const openingPage = await browser.newPage();
+    await openingPage.addInitScript(()=>{
+      (window as unknown as {contextDecodes:number}).contextDecodes=0;
+      const decode=HTMLImageElement.prototype.decode;
+      HTMLImageElement.prototype.decode=function(){(window as unknown as {contextDecodes:number}).contextDecodes++;return decode.call(this);};
+    });
+    try {
+      const rows = await reviewStoryScenario(openingPage,server.url+'/scene.html',scenario,openingClaims);
+      assert.equal(await openingPage.evaluate(()=>(window as unknown as {contextDecodes:number}).contextDecodes),4,'the fresh desktop reviewer measures context without rasterizing it');
+      const opening = rows.find(row=>row.width===390)!.openingAt320!;
+      assert.ok(opening.reviewed&&opening.minimumLabelPx!>=12,'the complete keyed logical word passes the stronger opening');
+    } finally {await openingPage.close();}
+    const {elementSlots} = await import('../../tools/lib/explain-story-review.ts');
+    const slot = elementSlots(frame,320)[missing]!;
+    for (const defect of ['visibility','fill','scale'] as const) {
+      const poisoned = await browser.newPage();
+      try {
+        await poisoned.addInitScript(({slot,defect})=>document.addEventListener('rayner:step',()=>{
+          if (innerWidth!==320) return;
+          const svg=document.querySelector('.stage svg:not(.leaving)')!,paths=[...svg.children].filter(element=>element.tagName.toLowerCase()!=='defs'),glyph=paths[slot] as SVGGraphicsElement;
+          if(defect==='visibility')glyph.style.visibility='hidden';
+          if(defect==='fill'){glyph.style.fill='transparent';glyph.style.stroke='none';}
+          if(defect==='scale'){glyph.style.transformBox='fill-box';glyph.style.transformOrigin='50% 50%';glyph.style.scale='.35';}
+          const style=getComputedStyle(glyph);
+          (window as unknown as {logicalGlyphPoison:string}).logicalGlyphPoison=defect==='visibility'?style.visibility:defect==='fill'?style.fill:style.scale;
+        }),{slot,defect});
+        await assert.rejects(reviewStoryScenario(poisoned,server.url+'/scene.html',scenario,openingClaims),defect==='scale'
+          ? /SIX reads at .*below 12px/ : /labels.*hidden or clipped ink/,`${defect}: the untargeted logical glyph remains an opening obligation`);
+        assert.notEqual(await poisoned.evaluate(()=>(window as unknown as {logicalGlyphPoison:string}).logicalGlyphPoison),defect==='visibility'?'visible':defect==='fill'?'rgb(255, 255, 255)':'none','CSSOM poison actually applies at 320px');
+      } finally {await poisoned.close();}
+    }
+  } finally {await browser.close();server?.close();await rm(dir,{recursive:true,force:true});}
+});
+
+test('a partial source key validates every original logical glyph before missing siblings can be dropped',async()=>{
+  for(const defect of ['none','opacity','fill','draw','clip'] as const){
+    class Partial extends Scene {
+      override async construct(){
+        await this.step('read');
+        const word=new Text('SIX',{fontSize:.8});word.children[0]!.setStyle({fillRule:'nonzero'});keyed(word.children[0]!,'labels');
+        const sibling=word.children.at(-1)!;
+        if(defect==='opacity')sibling.setOpacity(0);
+        if(defect==='fill')sibling.setStyle({fill:'none',stroke:'none'});
+        if(defect==='draw')sibling.setStyle({drawFraction:0});
+        if(defect==='clip')sibling.clipBox=[9,9,10,10];
+        this.add(word);
+      }
+    }
+    const keyedClaim=[{step:'read',targets:[{key:'labels'}]}],wordClaim=[{step:'read',targets:[{text:'SIX'}]}];
+    if(defect==='none')assert.equal((await storyFrames(Partial,keyedClaim)).size,1);
+    else for(const claim of [keyedClaim,wordClaim])await assert.rejects(storyFrames(Partial,claim),/missing glyph ink|clipped glyph ink/,`${defect}: both declarations require the complete source word`);
+  }
+});
+
+test('live changed-label size uses its actually painted stop rather than a larger covered stop',
+  {skip:!process.env.EXPLAIN_BROWSER&&'set EXPLAIN_BROWSER=1 for required live label size checks'},async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'rayner-live-painted-size-')),browser=await launch();
+  let server:Awaited<ReturnType<typeof serve>>|undefined;
+  try{
+    await writeFile(join(dir,'scene.ts'),`import{Scene,Text,Rectangle,Group,keyed}from'rayner';import{stage,view,Machine}from'rayner/explain';
+export default class Sizes extends Scene{static meta={id:'painted-size',title:'Read the result'};state={done:false};async construct(){const s=stage(this);
+const picture=view(this,st=>keyed(new Group(new Text(st.done?'Result 1':'Result 0',{fontSize:.2}).moveTo([-4,0]),new Text(st.done?'Result 1':'Result 0',{fontSize:.2}).moveTo([-4,0]),new Text('Context',{fontSize:.8}).moveTo([4,0]),new Rectangle({width:2.2,height:.7,fill:'#0000ff',stroke:'none'}).setOpacity(.2).moveTo([-4,0])),'picture'));
+s.keep(picture,{describe:()=>picture.texts.join(' ')});this.add(picture);const machine=new Machine(this,{start:this.state,views:[picture],events:['read'],next:st=>st.done?undefined:{done:true},runTime:.2});
+await this.step('offer',{caption:'Read the result.'});machine.offer();await this.wait(.1);}}`);
+    const {liveSubjects,reviewLiveStates}=await import('../../tools/lib/explain-live-review.ts');
+    const project=await collectProject(dir,{write:false}),scenario=project.scenarios[0]!;
+    await buildExplainer(project,join(dir,'scene.html'));server=await serve(dir,0,'scene.html');
+    const subjects=await liveSubjects(scenario);assert.equal(subjects.length,1);
+    const page=await browser.newPage();
+    const rows=await reviewLiveStates(page,server.url+'/scene.html',scenario,subjects);
+    assert.equal(rows.length,2);assert.ok(rows[0]!.changedLabelPx!>=12,'the clear source tour supplies a readable painted stop');
+    const liveFrame=subjects[0]!.frame,word=liveFrame.labels.find(label=>label.text==='Result 1')!;
+    assert.ok(liveFrame.alternatives?.some(group=>group.includes(word.indices[0]!)),'the coincident word has an authored equivalent carrier');
+    const {elementSlots}=await import('../../tools/lib/explain-story-review.ts');
+    const slots=Object.fromEntries([390,1180].map(width=>[width,word.indices.map(index=>elementSlots(liveFrame,width)[index]!)]));
+    const alias=await browser.newPage();
+    try{
+      await alias.addInitScript(slots=>document.addEventListener('rayner:step',()=>{
+        const svg=document.querySelector('.stage svg:not(.leaving)');if(!svg)return;
+        const paths=[...svg.children].filter(element=>element.tagName.toLowerCase()!=='defs');
+        for(const slot of slots[innerWidth]??[])(paths[slot] as SVGElement).style.visibility='hidden';
+        (window as unknown as {aliasHidden:boolean}).aliasHidden=true;
+      }),slots);
+      const equivalent=await reviewLiveStates(alias,server.url+'/scene.html',scenario,subjects);
+      assert.equal(equivalent.length,2);assert.ok(equivalent[0]!.changedLabelPx!>=12,'required reading size can use the visible semantic equivalent');
+      assert.equal(await alias.evaluate(()=>(window as unknown as {aliasHidden:boolean}).aliasHidden),true);
+    }finally{await alias.close();}
+    const poisoned=await browser.newPage();
+    try{
+      await poisoned.addInitScript(()=>document.addEventListener('rayner:step',()=>{
+        const svg=document.querySelector('.stage svg:not(.leaving)') as SVGSVGElement,cover=svg?.querySelector('path[fill="#0000ff"]') as SVGElement|null;
+        if(!svg||!cover)return;
+        const update=()=>{
+          const enlarged=innerWidth===390&&svg.viewBox.baseVal.width<12000;
+          cover.style.opacity=enlarged?'1':'';
+          if(enlarged)(window as unknown as {paintedSizePoison:boolean}).paintedSizePoison=getComputedStyle(cover).opacity==='1';
+        };
+        new MutationObserver(update).observe(svg,{attributes:true,attributeFilter:['viewBox']});update();
+      }));
+      await assert.rejects(reviewLiveStates(poisoned,server.url+'/scene.html',scenario,subjects),/what the events changed reads under 12 px on a phone/);
+      assert.equal(await poisoned.evaluate(()=>(window as unknown as {paintedSizePoison:boolean}).paintedSizePoison),true,'the cover becomes opaque at the actual enlarged stop');
+    }finally{await poisoned.close();}
+  }finally{await browser.close();server?.close();await rm(dir,{recursive:true,force:true});}
+});
+
+test('support-disjoint batches preserve each native singleton patch and local glyph peak through covers, aliases, transforms and clips',
+  {skip:!process.env.EXPLAIN_BROWSER&&'set EXPLAIN_BROWSER=1 for native batch equivalence checks'},async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'rayner-batch-equivalence-')),browser=await launch();
+  let server:Awaited<ReturnType<typeof serve>>|undefined;
+  try{
+    const modes=['clear','covered','partial','clip','alias','dim','halo','transform','ancestor','ancestor-covered','ancestor-clipped','fallback-filter','fallback-percent','fallback-marker','fallback-clip','fallback-animation','fallback-nonuniform','fallback-rotate','fallback-reflect'];
+    await writeFile(join(dir,'scene.ts'),`import{Scene,Text,Group,Rectangle}from'rayner';import{stage,settingsOf}from'rayner/explain';
+export default class Batches extends Scene{static meta={id:'batch-equivalence',title:'Two independent words'};static settings=[{id:'mode',label:'Picture',default:'clear',options:${JSON.stringify(modes)}.map(value=>({value,label:value}))}];
+async construct(){stage(this);const mode=settingsOf(this).mode;await this.step('read',{caption:'Read Fine and Full.'});
+const fine=new Text('Fine',{fontSize:.7}).setStyle({fill:'none',stroke:'#ffffff',strokeWidth:.001}).moveTo([-3,1.2]);
+if(mode==='dim')fine.setStyle({fill:'#ffffff',stroke:'none'}).setOpacity(.25);if(mode==='clip')fine.clipBox=[-5.5,0,-.5,2.5];
+const full=new Text('Full',{fontSize:.9,color:'#ffffff'}).moveTo([3,-1.2]);if(mode==='halo')full.setStyle({stroke:'#ff0000',strokeWidth:.08,paintOrder:'stroke'});
+this.add(new Group(fine,full,...(mode==='alias'?[fine.copy()]:[])),new Rectangle({width:mode==='partial'?.7:3,height:2,fill:'#0000ff',stroke:'none'}).setOpacity(mode==='covered'||mode==='partial'||mode==='ancestor-covered'?1:.2).moveTo([-3,1.2]),new Rectangle({width:.2,height:.2,fill:'#ff00ff',stroke:'none'}).moveTo([7,3]));await this.wait(.05);}}`);
+    const project=await collectProject(dir,{write:false});await buildExplainer(project,join(dir,'scene.html'));server=await serve(dir,0,'scene.html');
+    let comparisons=0;
+    for(const scenario of project.scenarios){
+      const mode=scenario.values.mode!,frame=(await storyFrames(scenario.Scene,[{step:'read',targets:[{text:'Fine'},{text:'Full'}]}])).get('read')!;
+      const jobs=[...new Map(frame.labels.filter(label=>['Fine','Full'].includes(label.text)).map(label=>{
+        const indices=[...new Set(label.indices.flatMap(index=>frame.alternatives?.find(group=>group.includes(index))??[index]))].sort((a,b)=>a-b);
+        return [indices.join(','),{key:indices.join(','),indices}];
+      })).values()];assert.equal(jobs.length,2);
+      const page=await browser.newPage({viewport:{width:1000,height:800},reducedMotion:'reduce'});
+      try{
+        await page.goto(server.url+'/scene.html?mode='+mode+'&step=read');await page.waitForSelector('[data-ready=true]');await page.locator('.leaving').waitFor({state:'detached'});
+        if(mode==='transform')await page.locator('.stage svg:not(.leaving)').evaluate((svg,indices)=>{
+          const paths=[...svg.children].filter(element=>element.tagName.toLowerCase()!=='defs') as SVGElement[];
+          for(const index of indices){paths[index]!.style.transformBox='fill-box';paths[index]!.style.transformOrigin='50% 50%';paths[index]!.style.transform='rotate(4deg)';paths[index]!.style.translate='80px 0';}
+        },jobs[0]!.indices);
+        if(mode.startsWith('ancestor'))await page.locator('.frame').evaluate((node,clipped)=>{
+          const element=node as HTMLElement;element.style.border='1px solid transparent';element.style.padding='1px';element.style.transformOrigin='0 0';element.style.transform='translate(3px,2px) scale(1.01)';
+          if(clipped){element.style.width='450px';element.style.overflowX='clip';(element.querySelector('.stage') as HTMLElement).style.width='968px';}
+        },mode==='ancestor-clipped');
+        if(mode.startsWith('fallback'))await page.locator('.stage path[fill="#ff00ff"]').evaluate((node,mode)=>{
+          const marker=node as SVGElement;
+          if(mode==='fallback-filter')marker.style.filter='opacity(1)';
+          if(mode==='fallback-percent')marker.style.strokeWidth='2%';
+          if(mode==='fallback-marker')marker.style.markerStart='url(#missing-inert-marker)';
+          if(mode==='fallback-clip')marker.style.clipPath='circle(50%)';
+          if(mode==='fallback-animation')marker.animate([{opacity:1},{opacity:1}],{duration:10000,iterations:Infinity});
+          const parent=marker.closest('.frame') as HTMLElement;
+          if(mode==='fallback-nonuniform')parent.style.transform='scale(1.01,.99)';
+          if(mode==='fallback-rotate')parent.style.transform='rotate(2deg)';
+          if(mode==='fallback-reflect')parent.style.transform='scale(-1,1)';
+        },mode);
+        await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+        await page.locator('.stage svg:not(.leaving)').evaluate((node,jobs)=>{
+          const svg=node as SVGSVGElement,original=[...svg.children].filter(element=>element.tagName.toLowerCase()!=='defs').map(element=>element.getAttribute('d')!);
+          const state={records:[] as {phase:string;keys:string[];region:{left:number;top:number;width:number;height:number};pixels:Uint8ClampedArray}[],jobs,original};
+          (window as unknown as {batchPixels:typeof state}).batchPixels=state;
+          const drawn=new WeakMap<CanvasRenderingContext2D,string>(),draw=CanvasRenderingContext2D.prototype.drawImage,read=CanvasRenderingContext2D.prototype.getImageData;
+          CanvasRenderingContext2D.prototype.drawImage=(function(this:CanvasRenderingContext2D,...args:Parameters<typeof draw>){if(args[0] instanceof HTMLImageElement)drawn.set(this,args[0].src);return Reflect.apply(draw,this,args);}) as typeof draw;
+          CanvasRenderingContext2D.prototype.getImageData=function(...args:Parameters<typeof read>){
+            const result=Reflect.apply(read,this,args) as ImageData,source=drawn.get(this);if(!source)return result;
+            const document=new DOMParser().parseFromString(decodeURIComponent(source.slice(source.indexOf(',')+1)),'image/svg+xml'),root=document.documentElement as unknown as SVGSVGElement;
+            const nested=root.firstElementChild?.tagName.toLowerCase()==='svg',inner=nested?root.firstElementChild!:root,paths=[...inner.children].filter(element=>element.tagName.toLowerCase()!=='defs') as SVGElement[];
+            const used=new Set<number>(),order=paths.map(path=>{const index=original.findIndex((d,i)=>!used.has(i)&&d===path.getAttribute('d'));used.add(index);return index;});
+            const byIndex=new Map(order.map((index,i)=>[index,paths[i]!]));
+            // DOMParser inherits the served page's style CSP. Read serialized
+            // declarations as data, never rely on applying those inline styles.
+            const property=(index:number,name:string)=>{
+              const declaration=(byIndex.get(index)!.getAttribute('style')??'').split(';').find(part=>part.slice(0,part.indexOf(':')).trim()===name);
+              return declaration?.slice(declaration.indexOf(':')+1).trim()??'';
+            };
+            const black=(value:string)=>value==='#000000'||value==='black'||value==='rgb(0, 0, 0)';
+            const masked=jobs.filter(job=>job.indices.every(index=>property(index,'display')!=='none'&&(black(property(index,'fill'))||black(property(index,'stroke')))));
+            const removed=jobs.filter(job=>job.indices.every(index=>property(index,'display')==='none'));
+            const suffix=new Set(order.slice(order.indexOf(original.length-1)+1)),moved=jobs.filter(job=>job.indices.every(index=>suffix.has(index)));
+            const phase=masked.length?'mask':removed.length?'removed':moved.length?'last':'baseline',selected=phase==='mask'?masked:phase==='removed'?removed:phase==='last'?moved:jobs;
+            const box=nested?root.viewBox.baseVal:null,region=box?{left:box.x,top:box.y,width:box.width,height:box.height}:{left:0,top:0,width:result.width,height:result.height};
+            state.records.push({phase,keys:selected.map(job=>job.key),region,pixels:result.data});return result;
+          };
+        },jobs);
+        const batched=await inspectStoryFrame(page,frame);
+        const batchCount=await page.evaluate(()=>{const state=(window as unknown as {batchPixels:{records:unknown[];batch?:unknown[]}}).batchPixels;state.batch=state.records;state.records=[];return state.batch.length;});
+        assert.equal(batchCount,mode.startsWith('fallback')?8:4,`${mode}: ambiguous effects preserve singletons; independent supported words batch`);
+        await page.locator('.stage path[fill="#ff00ff"]').evaluate(node=>{(node as SVGElement).style.vectorEffect='non-scaling-stroke';});
+        const singleton=await inspectStoryFrame(page,frame);
+        assert.deepEqual(batched.ink.map(ink=>[ink.index,ink.painted]),singleton.ink.map(ink=>[ink.index,ink.painted]),`${mode}: independent subject verdicts match`);
+        const compared=await page.evaluate(()=>{
+          type Raster={phase:string;keys:string[];region:{left:number;top:number;width:number;height:number};pixels:Uint8ClampedArray};
+          const state=(window as unknown as {batchPixels:{records:Raster[];batch:Raster[];jobs:{key:string;indices:number[]}[]}}).batchPixels;
+          if(state.records.length!==8)throw new Error('singleton image count '+state.records.length);
+          const same=(a:Uint8ClampedArray,b:Uint8ClampedArray)=>a.length===b.length&&a.every((value,index)=>value===b[index]);
+
+          let count=0;
+          for(const job of state.jobs)for(const phase of ['baseline','removed','last','mask']){
+            const matching=(records:Raster[])=>{
+              const removed=records.find(record=>record.phase==='removed'&&record.keys.includes(job.key));
+              return records.find(record=>record.phase===phase&&(phase==='baseline'?
+                JSON.stringify(record.region)===JSON.stringify(removed?.region):record.keys.includes(job.key)));
+            };
+            const single=matching(state.records),group=matching(state.batch);
+            if(!single||!group)throw new Error('missing '+phase+' '+job.key+' '+JSON.stringify({batch:state.batch.map(r=>({phase:r.phase,keys:r.keys})),single:state.records.map(r=>({phase:r.phase,keys:r.keys}))}));
+            const {region}=single,patch=new Uint8ClampedArray(region.width*region.height*4);
+            if(region.left<group.region.left||region.top<group.region.top||region.left+region.width>group.region.left+group.region.width||region.top+region.height>group.region.top+group.region.height)throw new Error('comparison grid escaped batch');
+            for(let row=0;row<region.height;row++){const start=((region.top-group.region.top+row)*group.region.width+region.left-group.region.left)*4;patch.set(group.pixels.subarray(start,start+region.width*4),row*region.width*4);}
+            if(!same(patch,single.pixels))throw new Error('native pixel mismatch '+phase+' '+job.key);
+            count++;
+          }
+          return count;
+        });
+        assert.equal(compared,8);comparisons+=compared;
+        const fine=frame.labels.find(label=>label.text==='Fine')!,full=frame.labels.find(label=>label.text==='Full')!;
+        assert.ok(full.indices.every(index=>batched.ink.find(ink=>ink.index===index)!.painted)||mode==='ancestor-clipped'||['fallback-nonuniform','fallback-rotate','fallback-reflect'].includes(mode),`${mode}: filled neighbor retains native core`);
+        if(['covered','partial','ancestor-covered'].includes(mode))assert.ok(fine.indices.every(index=>!batched.ink.find(ink=>ink.index===index)!.painted),`${mode}: an obscured subject cannot borrow its clear neighbor's core`);
+        else if(mode!=='ancestor-clipped'&&!['fallback-nonuniform','fallback-rotate','fallback-reflect'].includes(mode))assert.ok(fine.indices.every(index=>batched.ink.find(ink=>ink.index===index)!.painted),`${mode}: its own low peak defines the thin outline's glyph core`);
+      }finally{await page.close();}
+    }
+    assert.equal(comparisons,modes.length*8,'all local singleton phase pixels compared for every subject and fixture');
+  }finally{await browser.close();server?.close();await rm(dir,{recursive:true,force:true});}
+});
+
+test('disjoint ink cannot batch when another changed support enters its comparison rectangle',
+  {skip:!process.env.EXPLAIN_BROWSER&&'set EXPLAIN_BROWSER=1 for batch comparison-hole controls'},async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'rayner-batch-holes-')),browser=await launch();let server:Awaited<ReturnType<typeof serve>>|undefined;
+  try{
+    await writeFile(join(dir,'scene.ts'),`import{Scene,Rectangle,keyed}from'rayner';import{stage}from'rayner/explain';
+export default class Holes extends Scene{static meta={id:'comparison-holes',title:'Independent outlines'};async construct(){stage(this);await this.step('read');
+this.add(keyed(new Rectangle({width:4,height:4,fill:'none',stroke:'#f53a47',strokeWidth:.05}).moveTo([-2,0]),'outer'),keyed(new Rectangle({width:1,height:1,fill:'none',stroke:'#00ff00',strokeWidth:.05}).moveTo([-2,0]),'inner'),new Rectangle({width:4.05,height:4.05,fill:'none',stroke:'#ffffff',strokeWidth:.3}).moveTo([-2,0]));await this.wait(.05);}}`);
+    const project=await collectProject(dir,{write:false}),scenario=project.scenarios[0]!,frame=(await storyFrames(scenario.Scene,[{step:'read',targets:[{key:'outer',paint:'stroke'},{key:'inner',paint:'stroke'}]}])).get('read')!;
+    await buildExplainer(project,join(dir,'scene.html'));server=await serve(dir,0,'scene.html');const page=await browser.newPage({viewport:{width:1000,height:800},reducedMotion:'reduce'});
+    await page.addInitScript(()=>{(window as unknown as {holeDecodes:number}).holeDecodes=0;const decode=HTMLImageElement.prototype.decode;HTMLImageElement.prototype.decode=function(){(window as unknown as {holeDecodes:number}).holeDecodes++;return decode.call(this);};});
+    await page.goto(server.url+'/scene.html?step=read');await page.waitForSelector('[data-ready=true]');await page.locator('.leaving').waitFor({state:'detached'});
+    const before=await page.locator('.stage').screenshot({animations:'disabled'});
+    await page.locator('.stage path[stroke="#f53a47"]').evaluate(node=>{(node as SVGElement).style.visibility='hidden';});
+    const removed=await page.locator('.stage').screenshot({animations:'disabled'});assert.equal(before.equals(removed),true,'the wider white outline truly covers every red pixel');
+    await page.locator('.stage path[stroke="#f53a47"]').evaluate(node=>{(node as SVGElement).style.visibility='';});
+    const view=await inspectStoryFrame(page,frame),red=frame.records.findIndex(record=>record.attrs.stroke==='#f53a47'),green=frame.records.findIndex(record=>record.attrs.stroke==='#00ff00');
+    assert.equal(view.ink.find(ink=>ink.index===red)!.painted,false,'a removed neighbor inside the outline hole cannot invent outer contribution');
+    assert.equal(view.ink.find(ink=>ink.index===green)!.painted,true);
+    assert.equal(await page.evaluate(()=>(window as unknown as {holeDecodes:number}).holeDecodes),4,'overlapping comparison rectangles retain two identically cropped baseline/removal pairs');
+    assert.throws(()=>verifyStoryTargets(frame,[view],'read',1000),/outer.*missing or obscured paint/);
+  }finally{await browser.close();server?.close();await rm(dir,{recursive:true,force:true});}
 });

@@ -3,9 +3,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm, writeFile, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { checkedAgainstFiles, compareAnswers, namedPaths, runModelTest } from '../tools/lib/explain-evidence.ts';
 import { intentMeta, parseIntent } from '../explain/intent.ts';
 import { EXPLAINERS } from '../scenes/explainers/catalog.ts';
@@ -93,10 +94,10 @@ test('answers.ts holds the script’s answer and its reader questions’ answers
   }
 });
 
-test('a backticked path in Checked against must be in the explainer’s folder; code in backticks is not a path', async () => {
+test('backticked filenames and slash paths name local evidence; code expressions, URLs and packages do not', async () => {
   assert.deepEqual(
-    namedPaths('XState in `fixtures/x.json` and `model.test.ts`; `rate.NewLimiter(r, 5).AllowN`, `req.ip`, `hd2ae`, `int(\'²\')`, `oracle/token-bucket/` and https://example.com/a.json'),
-    ['fixtures/x.json', 'model.test.ts', 'oracle/token-bucket/'],
+    namedPaths('XState in `fixtures/x.json` and `model.test.ts`; `rate.NewLimiter(r, 5).AllowN`, `req.ip`, `hd2ae`, `int(\'²\')`, `oracle/token-bucket/`, `gone.parquet`, `sample.custom-suffix`, `./LICENSE`, `.env`, `résumé.données`, `https://example.com/a.json` and `x@1.0`'),
+    ['fixtures/x.json', 'model.test.ts', 'req.ip', 'oracle/token-bucket/', 'gone.parquet', 'sample.custom-suffix', './LICENSE', '.env', 'résumé.données'],
   );
   const dir = await folder({ 'model.test.ts': '', 'fixtures/x.json': '{}', 'oracle/run.py': '' });
   try {
@@ -114,6 +115,40 @@ test('a backticked path in Checked against must be in the explainer’s folder; 
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test('evidence resolves inside the canonical folder, including internal symlinks, and admits only files and folders', async () => {
+  const root = await folder({ 'scene/scene.ts': '', 'scene/ordinary.parquet': 'rows', 'outside.json': '{}' });
+  try {
+    const dir = join(root, 'scene');
+    await mkdir(join(dir, 'evidence'));
+    await symlink('ordinary.parquet', join(dir, 'inside.parquet'));
+    await symlink('../outside.json', join(dir, 'outside.json'));
+    await symlink('evidence', join(dir, 'folder-link'));
+    await symlink('missing.parquet', join(dir, 'broken.parquet'));
+    await mkdir(join(root, 'peer', 'inner'), { recursive: true });
+    await writeFile(join(root, 'peer', 'ordinary.parquet'), 'outside rows');
+    await symlink('../peer/inner', join(dir, 'nested'));
+    const report = (await checkedAgainstFiles(join(dir, 'scene.ts'), '`ordinary.parquet`, `inside.parquet`, `./folder-link`, `outside.json`, `gone.parquet`, `broken.parquet`, `../outside.json`'))!;
+    assert.equal(report.files.length, 7);
+    assert.equal(report.problems.length, 4);
+    assert.match(report.problems[0]!, /^`outside.json` resolves outside/);
+    assert.match(report.problems[1]!, /^`gone.parquet` is not in/);
+    assert.match(report.problems[2]!, /^`broken.parquet` is not in/);
+    assert.match(report.problems[3]!, /^`\.\.\/outside.json` is outside/);
+    await symlink(dir, join(root, 'scene-alias'));
+    assert.deepEqual((await checkedAgainstFiles(join(root, 'scene-alias', 'scene.ts'), '`inside.parquet`, `./folder-link`'))?.problems, []);
+    assert.deepEqual((await checkedAgainstFiles(join(dir, 'scene.ts'), '`evidence/../ordinary.parquet`, `folder-link/../ordinary.parquet`, `evidence/`'))?.problems, []);
+    const literal = (await checkedAgainstFiles(join(dir, 'scene.ts'), '`nested/../ordinary.parquet`, `missing/../ordinary.parquet`, `ordinary.parquet/`'))!;
+    assert.equal(literal.problems.length, 3);
+    assert.match(literal.problems[0]!, /^`nested\/\.\.\/ordinary.parquet` resolves outside/);
+    assert.match(literal.problems[1]!, /^`missing\/\.\.\/ordinary.parquet` is not in/);
+    assert.match(literal.problems[2]!, /^`ordinary.parquet\/` is not in/);
+    if (process.platform !== 'win32') {
+      execFileSync('mkfifo', [join(dir, 'stream.parquet')]);
+      assert.match((await checkedAgainstFiles(join(dir, 'scene.ts'), '`stream.parquet`'))!.problems[0]!, /not a regular file or folder/);
+    }
+  } finally { await rm(root, { recursive: true, force: true }); }
 });
 
 test('every explainer’s Checked against line names its evidence by files in its own folder, each there', async () => {

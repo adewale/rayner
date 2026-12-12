@@ -17,11 +17,12 @@ import type { Beat, BeatPlan } from '../src/animation.ts';
 import { Text } from '../src/text.ts';
 import { action } from './action.ts';
 import type { Action } from './action.ts';
-import { ImportedLabel, labelOf } from './labels.ts';
+import { ImportedLabel, labelOf, bindLabelFraming } from './labels.ts';
 import type { Scene, Mobject, Box, Vec, Style, ScheduledAnimation } from '../src/index.ts';
-import { center, unionBoxes } from '../src/box.ts';
-import { paintsFill, mergeLeaves } from '../src/mobject.ts';
+import { center, unionBoxes, pad } from '../src/box.ts';
+import { paintsFill, paintsStroke, mergeLeaves } from '../src/mobject.ts';
 import { curveCount } from '../src/vmobject.ts';
+import { paintReach, opaqueFillCovers as paperCovers } from '../src/svg.ts';
 import { regionBox, boxCenter, raised, emphasis, dimOpacity, emphasises, selfDescribed } from './look.ts';
 import type { Region } from './look.ts';
 import { resolverOf, diagramKey, diagramFindings, SVG_PX_PER_UNIT } from './diagram-snapshot.ts';
@@ -63,6 +64,60 @@ interface PictureShows {
   walk?: boolean;
 }
 const pictureShows = Symbol('pictureShows');
+/** Which local imported label needs this generated gap. Primitive provenance survives pictures
+ * and copies; captured paper and the immutable snapshot are never marked as generated. */
+const labelGap = Symbol('labelGap');
+type GapPaper = Rectangle & { [labelGap]?: number };
+
+/** Index transforms must pair lettering with lettering even when only one layout needs an
+ * extra paper gap. Stage transparent counterparts only for the morph, at their actual captured
+ * sibling boundaries. The untouched target is still the resting tree adopted by takeOver(). */
+function paperAlignedTarget(source: Group, target: Group, sourcePaper: string, targetPaper: string): Group {
+  const keyedParts = (root: Mobject) => new Map(root.family().flatMap(part => part.key === undefined ? [] : [[part.key, part] as const]));
+  const sourceParts = keyedParts(source), targetParts = keyedParts(target);
+  let staged: Group | undefined, stagedParts: Map<string, Mobject> | undefined;
+  const gapOf = (part: Mobject) => (part as GapPaper)[labelGap];
+  const plan = (part: Mobject) => {
+    const captured: Mobject[] = [], gaps = new Map<string, { at: number; label: number }>();
+    for (const child of part.children) {
+      const label = gapOf(child);
+      if (label === undefined) captured.push(child);
+      else gaps.set(`${label}:${captured.length}`, { label, at: captured.length });
+    }
+    return { captured, gaps, labels: captured.filter((child): child is ImportedLabel => child instanceof ImportedLabel) };
+  };
+  for (const [key, a] of sourceParts) {
+    const b = targetParts.get(key);
+    if (!b) continue;
+    const before = plan(a), after = plan(b);
+    if (!before.gaps.size && !after.gaps.size) continue;
+    // This normalization concerns generated paper only. A different captured schema keeps
+    // the normal transform contract rather than guessing which authored shapes correspond.
+    if (before.captured.length !== after.captured.length || before.labels.length !== after.labels.length ||
+      before.captured.some((child, i) => (child instanceof ImportedLabel) !== (after.captured[i] instanceof ImportedLabel))) continue;
+    const missing = [...new Set([...before.gaps.keys(), ...after.gaps.keys()])]
+      .filter(slot => before.gaps.has(slot) !== after.gaps.has(slot));
+    for (const slot of missing) {
+      if (!staged) { staged = target.copy(); stagedParts = keyedParts(staged); }
+      const coming = before.gaps.has(slot), origin = coming ? before : after, destination = coming ? after : before;
+      const into = coming ? stagedParts!.get(key)! : a, info = origin.gaps.get(slot)!;
+      const label = destination.labels[info.label], bounds = label?.box();
+      if (!label || !bounds) continue;
+      // Constructor gaps are fitted uniformly with their label. emRatio retains the original
+      // glyph-height measure, including a captured text-width/transform, so recover that fit.
+      const fit = label.height() * label.emRatio / label.fontSize;
+      const gap = Math.max(.12, label.fontSize * .6) * fit;
+      const paper: GapPaper = new Rectangle({ width: bounds[2] - bounds[0] + 2 * gap,
+        height: bounds[3] - bounds[1] + 2 * gap, fill: coming ? targetPaper : sourcePaper,
+        stroke: 'none', opacity: 0 }).moveTo(center(bounds));
+      paper[labelGap] = info.label;
+      const sibling = plan(into).captured[info.at];
+      into.insert(sibling ? into.children.indexOf(sibling) : into.children.length, paper);
+    }
+  }
+  return staged ?? target;
+}
+
 /** A note in a diagram's picture: a short label beside part `id`, at a readable size whatever the diagram's scale. */
 export interface PictureNote { id: string; text: string; side?: Side; color?: string; size?: number }
 /**
@@ -331,6 +386,56 @@ function moved(m: Group, k: number, from: Vec, to: Vec): Group {
   target.shift([to[0] - from[0], to[1] - from[1]]);
   return target;
 }
+/** Reuse only preceding captured paper in this label's own immutable paint order.
+ * Later decoration must itself be paper with its boundary/stroke clear of the glyphs;
+ * an intervening route or another label still needs the ordinary paper gap.
+ */
+function hasLabelPaper(captured: readonly Mobject[], label: Mobject, gap: Box, paper: string): boolean {
+  const before = captured.slice(0, captured.indexOf(label));
+  const glyphs = pad(label.box()!, paintReach(label));
+  return before.some((m, i) => paperCovers(m, gap, paper) && before.slice(i + 1).every(part => paperCovers(part, glyphs, paper)));
+}
+
+/** Put a necessary full gap below a final captured bordered-paper decoration, never
+ * below an arbitrary route or the base paper. Both its fill and stroke must be glyph-safe.
+ */
+function labelPaperIndex(captured: readonly Mobject[], label: Mobject, paper: string): number {
+  let index = captured.indexOf(label);
+  while (index > 0) {
+    const part = captured[index - 1]!;
+    if (!(part instanceof VMobject) || !paintsStroke(part.style) || !paperCovers(part, pad(label.box()!, paintReach(label)), paper)) break;
+    index--;
+  }
+  return index;
+}
+
+/** ER capture gives a label's bordered paper its own adjacent chrome part. Only
+ * the exact canonical companion, under the same normalized relation, can receive
+ * its automatic gap. Captured members stay in their original groups and order.
+ */
+function labelBackground(previous: Part | undefined, info: SnapshotPart, captured: readonly Mobject[],
+  label: Mobject, owner: SnapshotPart, root: Group, paper: string): VMobject | undefined {
+  if (!previous || !info.id.startsWith('rel-label:') || info.role !== 'label' || info.kind !== 'text' ||
+      owner.role !== 'relationship' || owner.kind !== 'connector' ||
+      info.from != null || info.to != null || info.route != null ||
+      previous.info.id !== `${info.id}:bg` || previous.info.role !== 'chrome' || previous.info.kind !== 'shape' ||
+      previous.info.owner !== info.owner || owner.id !== `rel:${info.id.slice('rel-label:'.length)}` ||
+      previous.info.markerCarrier || previous.info.from != null || previous.info.to != null || previous.info.route != null ||
+      previous.shapes.length !== 1 || previous.labels.length || previous.mob.children.length !== 1 ||
+      captured.length !== 1 || captured[0] !== label || previous.mob.parent !== root ||
+      previous.mob.clipBox || root.style.opacity !== 1) return undefined;
+  const background = previous.shapes[0]!;
+  if (previous.mob.children[0] !== background || background.clipBox || !paintsStroke(background.style)) return undefined;
+  // ImportedLabel itself is a nonpainting Group. Its default stroke is not glyph ink;
+  // only the actual drawable descendants contribute stroke/cap/miter reach.
+  const glyphInk = unionBoxes(label.family().flatMap(part => part instanceof VMobject && part.hasPoints() &&
+    (paintsFill(part.style) || paintsStroke(part.style)) && part.box() ? [pad(part.box()!, paintReach(part))] : []));
+  if (!glyphInk) return undefined;
+  // The root's fixed viewport is applied after the shared fit below. Its pre-fit
+  // coordinates cannot clip one sibling differently; every local clip is retained/rejected.
+  return paperCovers(background, glyphInk, paper, root) ? background : undefined;
+}
+
 export class Diagram {
   readonly scene: Scene;
   /** The spec it was drawn from (after a morph, the morph's). */
@@ -409,6 +514,7 @@ export class Diagram {
     this.#emphasis = emphasis(snapshot.palette);
     this.dimmed = dimOpacity(snapshot.palette);
     emphasises(scene, () => this.emphasised());
+    let previous: Part | undefined;
     for (const info of partsOf(snapshot)) {
       const mob = new Group();
       this.partIds.set(mob, info.id);
@@ -433,17 +539,34 @@ export class Diagram {
       // glyph: a marked route otherwise remains visible through the counters.
       const owner = info.owner && snapshot.parts.find((p) => p.id === info.owner);
       if (owner && owner.from != null && owner.to != null) {
-        const labels = mob.children.filter((m) => labelOf(m));
+        const captured = [...mob.children], labels = captured.filter((m) => labelOf(m));
         for (const label of labels) {
           const b = label.box();
           if (!b) continue;
           const gap = Math.max(0.12, (labelOf(label)?.fontSize ?? 0) * 0.6);
+          const requested = pad(b, gap);
+          const stablePaper = !info.markerCarrier && !owner.markerCarrier && !info.id.startsWith('card:') && !owner.id.startsWith('card:');
+          if (stablePaper && hasLabelPaper(captured, label, requested, snapshot.palette.paper)) continue;
+          const companion = stablePaper && snapshot.family === 'er'
+            ? labelBackground(previous, info, captured, label, owner, this.#root, snapshot.palette.paper) : undefined;
+          if (companion && paperCovers(companion, requested, snapshot.palette.paper, this.#root)) {
+            bindLabelFraming(mob, previous!.mob, companion, snapshot.palette.paper);
+            continue;
+          }
           const paper = new Rectangle({
             width: b[2] - b[0] + gap * 2, height: b[3] - b[1] + gap * 2,
             fill: snapshot.palette.paper, stroke: 'none',
           }).moveTo(center(b));
           // Keep the plate with the label through reveals, dimming and focus.
-          mob.insert(mob.children.indexOf(label), paper);
+          if (companion) {
+            previous!.mob.insert(0, paper);
+            bindLabelFraming(mob, previous!.mob, companion, snapshot.palette.paper);
+          }
+          else {
+            const before = captured[stablePaper ? labelPaperIndex(captured, label, snapshot.palette.paper) : captured.indexOf(label)]!;
+            (paper as GapPaper)[labelGap] = labels.indexOf(label);
+            mob.insert(mob.children.indexOf(before), paper);
+          }
         }
       }
       let route: VMobject | undefined;
@@ -453,8 +576,10 @@ export class Diagram {
         for (const p of info.route.slice(1)) route.addLineTo(p);
         mob.add(route);
       }
-      this.#parts.set(info.id, { info, mob, shapes, labels, ...(route ? { route } : {}) });
+      const part: Part = { info, mob, shapes, labels, ...(route ? { route } : {}) };
+      this.#parts.set(info.id, part);
       this.#root.add(mob);
+      previous = part;
     }
     // Some renderer labels overhang the declared SVG canvas (notably XY ticks).
     // Fit all artwork as well as that canvas, rather than clipping those labels.
@@ -1318,7 +1443,7 @@ export class Diagram {
           for (const [id, p] of this.#parts)
             if (!p.info.owner && this.#visible.has(id)) {
               const q = target.#parts.get(id);
-              animations.push(q ? new Transform(p.mob, q.mob, { runTime }) : new FadeOut(p.mob, { runTime }));
+              animations.push(q ? new Transform(p.mob, paperAlignedTarget(p.mob, q.mob, this.#snapshot.palette.paper, snapshot!.palette.paper), { runTime }) : new FadeOut(p.mob, { runTime }));
             }
           for (const [id, q] of target.#parts)
             if (!q.info.owner && !this.#visible.has(id)) animations.push(new FadeIn(q.mob, { runTime }));

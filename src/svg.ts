@@ -8,7 +8,9 @@ import type { Box, Mobject, StyleRecord } from './mobject.ts';
 import { mergeLeaves, mobjectId, paintsStroke } from './mobject.ts';
 import type { Scene, Sink } from './scene.ts';
 import { perf } from './perf.ts';
-import { isHex } from './color.ts';
+import { isHex, parseColor } from './color.ts';
+import { center, pad } from './box.ts';
+import type { Vec } from './vec.ts';
 import { FRAME, STAGE_BOX, UNITS } from './units.ts';
 
 /** A length in integer user units. */
@@ -35,6 +37,62 @@ export function paintReach(m: Mobject, cache = new Map<Mobject, number>()): numb
   for (const child of m.children) reach = Math.max(reach, paintReach(child, cache));
   cache.set(m, reach); return reach;
 }
+/** @internal Certify that a live opaque fill covers an entire world box, with
+ * its boundary and stroke clear of it. No construction identity is trusted.
+ * Cubics stay in their control hulls; once subdivision proves every hull misses
+ * the box, their chords preserve winding there, including holes and fill rules.
+ * `paper` additionally requires that exact opaque color. Only the constructor's
+ * shared pre-fit frame may be excluded by `commonFrame`; resting checks omit it.
+ */
+export function opaqueFillCovers(m: Mobject, box: Box, paper?: string, commonFrame?: Mobject): m is VMobject {
+  if (!(m instanceof VMobject) || m.children.length || !isHex(m.style.fill, {alpha: true})) return false;
+  const fill = m.style.fill.toLowerCase(), color = parseColor(fill), background = paper === undefined ? color : isHex(paper) ? parseColor(paper) : null;
+  if (!color || !background || !color.every((v, i) => v === background[i]) ||
+      (fill.length === 5 && fill.at(-1) !== 'f') || (fill.length === 9 && !fill.endsWith('ff')) ||
+      m.style.fillOpacity !== 1 || (m.style.drawFraction ?? 1) !== 1) return false;
+  if (!box.every(Number.isFinite) || box[0] >= box[2] || box[1] >= box[3]) return false;
+  const wanted = pad(box, .001 + paintReach(m));
+  if (!wanted.every(Number.isFinite)) return false;
+  for (let at: Mobject | null = m; at && at !== commonFrame; at = at.parent) {
+    if (at.style.opacity !== 1) return false;
+    const clip = at.clipBox;
+    if (clip && (clip[0] > wanted[0] || clip[1] > wanted[1] || clip[2] < wanted[2] || clip[3] < wanted[3])) return false;
+  }
+  const rings: Vec[][] = [];
+  const mid = (a: Vec, b: Vec): Vec => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const outside = (points: readonly Vec[]) => Math.max(...points.map(p => p[0])) < wanted[0] ||
+    Math.min(...points.map(p => p[0])) > wanted[2] || Math.max(...points.map(p => p[1])) < wanted[1] ||
+    Math.min(...points.map(p => p[1])) > wanted[3];
+  const inside = ([x, y]: Vec) => x >= wanted[0] && x <= wanted[2] && y >= wanted[1] && y <= wanted[3];
+  const boundary = (a: Vec, b: Vec, c: Vec, d: Vec, ring: Vec[], depth = 0): boolean => {
+    if (outside([a, b, c, d])) { ring.push(d); return true; }
+    if (inside(a) || inside(d) || depth === 12) return false;
+    const ab = mid(a, b), bc = mid(b, c), cd = mid(c, d), abc = mid(ab, bc), bcd = mid(bc, cd), half = mid(abc, bcd);
+    return boundary(a, ab, abc, half, ring, depth + 1) && boundary(half, bcd, cd, d, ring, depth + 1);
+  };
+  for (const path of m.subpaths) {
+    if (path.length < 8) continue;
+    if ((path.length - 2) % 6 || !path.every(Number.isFinite)) return false;
+    const first: Vec = [path[0]!, path[1]!], ring = [first];
+    for (let i = 0; i + 7 < path.length; i += 6)
+      if (!boundary([path[i]!, path[i + 1]!], [path[i + 2]!, path[i + 3]!],
+        [path[i + 4]!, path[i + 5]!], [path[i + 6]!, path[i + 7]!], ring)) return false;
+    const last = ring.at(-1)!;
+    // SVG fills implicitly close even an open subpath.
+    if (!boundary(last, last, first, first, ring)) return false;
+    rings.push(ring);
+  }
+  const [x, y] = center(wanted);
+  let winding = 0;
+  for (const ring of rings) for (let i = 1; i < ring.length; i++) {
+    const [x0, y0] = ring[i - 1]!, [x1, y1] = ring[i]!;
+    const side = (x1 - x0) * (y - y0) - (x - x0) * (y1 - y0);
+    if (y0 <= y && y1 > y && side > 0) winding++;
+    if (y0 > y && y1 <= y && side < 0) winding--;
+  }
+  return m.style.fillRule === 'evenodd' ? Math.abs(winding) % 2 === 1 : (m.style.fillRule === undefined || m.style.fillRule === 'nonzero') && winding !== 0;
+}
+
 /** The box of the world on screen: the camera's (`scene.frame`), which the SVG viewBox shows; without one, the whole stage. A new box. */
 export const viewOf = (scene: { frame?: { box(): Box | null } }): Box => [...(scene.frame?.box() ?? STAGE_BOX)] as Box;
 

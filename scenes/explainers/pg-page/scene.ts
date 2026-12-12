@@ -40,6 +40,8 @@ const CONFIG = {
     pieLegendTextSize: '17px',
     pieSectionTextSize: '15px',
     pieTitleTextSize: '18px',
+    // Keep the exact 24-byte header and free-space data wedges visible beneath their decorative borders.
+    pieStrokeWidth: '0.25px',
   },
 };
 const pieTitle = (c: { label: string }) => `One page of ${c.label} rows`;

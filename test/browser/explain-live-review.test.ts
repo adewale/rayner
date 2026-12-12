@@ -13,11 +13,12 @@ import { execFileSync } from 'node:child_process';
 import { Scene } from '../../src/index.ts';
 import { NullSink } from '../../src/timeline.ts';
 import { collectProject, ROOT } from '../../tools/lib/explain-project.ts';
-import { buildExplainer } from '../../tools/lib/explain-build.ts';
+import { buildExplainer, buildLoader } from '../../tools/lib/explain-build.ts';
 import { serve } from '../../tools/lib/explain-serve.ts';
 import { launch } from '../../tools/lib/browser.ts';
-import { liveSubjects, liveVisits, reviewLiveStates } from '../../tools/lib/explain-live-review.ts';
+import { liveSubjects, liveVisits, liveReviewPlan, reviewLiveStates } from '../../tools/lib/explain-live-review.ts';
 import { LIVE_STATES } from '../../tools/lib/explain-review-plan.ts';
+import {liveVisits as plannedVisits, liveReviewPlan as plannedReview, LIVE_STATES as PLANNED_STATES} from '../../tools/lib/explain-live-plan.ts';
 import { reviewScene } from '../../tools/lib/explain-review-scene.ts';
 
 /**
@@ -60,6 +61,9 @@ test('the visited live states: every state one press away, then breadth first, t
     start: { n: 0 }, events: ['UP', 'DOWN', 'STAY'], views: [],
     next: (s, e) => (e === 'UP' ? (s.n < 9 ? { n: s.n + 1 } : undefined) : e === 'DOWN' ? (s.n > 0 ? { n: s.n - 1 } : undefined) : s),
   });
+  assert.equal(liveVisits, plannedVisits, 'the reviewer uses the exact producer sampling function');
+  assert.equal(liveReviewPlan, plannedReview, 'the compatibility export retains the producer plan');
+  assert.equal(LIVE_STATES, PLANNED_STATES, 'the shared sampling policy retains its value');
   const visits = liveVisits(counter as never, { n: 0 });
   assert.deepEqual(visits, [['UP'], ['UP', 'UP'], ['UP', 'UP', 'UP'], ['UP', 'UP', 'UP', 'UP'], ['UP', 'UP', 'UP', 'UP', 'UP'], Array(9).fill('UP')]);
   assert.equal(visits.length, LIVE_STATES);
@@ -67,13 +71,15 @@ test('the visited live states: every state one press away, then breadth first, t
   assert.deepEqual(liveVisits(counter as never, { n: 5 }).slice(0, 2), [['UP'], ['DOWN']]);
   // Every state one press away is visited, however many: ten events, ten neighbours.
   const fan = new Machine<{ at: string }, string>(host({ at: '' }), {
-    start: { at: '' }, events: Array.from({ length: 10 }, (_, i) => `go ${i}`), views: [],
+    start: { at: '' }, limit: 2, events: Array.from({ length: 10 }, (_, i) => `go ${i}`), views: [],
     next: (s, e) => (s.at ? undefined : { at: e }),
   });
   assert.equal(liveVisits(fan as never, { at: '' }).length, 10);
   // A machine whose every event returns to where it is has its first such event pressed once.
   const still = new Machine<{ k: number }, 'NO' | 'SAME'>(host({ k: 0 }), { start: { k: 0 }, events: ['NO', 'SAME'], views: [], next: (s, e) => (e === 'SAME' ? s : undefined) });
   assert.deepEqual(liveVisits(still as never, { k: 0 }), [['SAME']]);
+  const terminal = new Machine(host({k: 0}), {start: {k: 0}, events: ['NO'], views: [], next: () => undefined});
+  assert.deepEqual(liveVisits(terminal as never, {k: 0}), [], 'a machine with no accepted events has no fabricated visit');
   const replies = new Machine<{k: number}, 'RED' | 'BLUE' | 'CLEAR'>(host({k: 0}), {
     start: {k: 0}, events: ['RED', 'BLUE', 'CLEAR'], views: [], next: s => s,
     result: ({event}) => event === 'CLEAR' ? undefined : {color: event},
@@ -81,7 +87,23 @@ test('the visited live states: every state one press away, then breadth first, t
   assert.deepEqual(liveVisits(replies as never, {k: 0}), [['RED'], ['BLUE'], ['CLEAR']], 'distinct immediate replies include clearing back to the opening');
 });
 
-test('both immediate self-loop responses are painted and reviewed at both served widths', options, async () => {
+test('tiny durable budgets retain every distinct first press and transient response before deeper sampling', () => {
+  const host = Object.assign(new Scene(new NullSink()), {state: {at: 'ready'}});
+  const machine = new Machine(host, {start: host.state, events: ['short', 'long', 'same', 'refused'], views: [], limit: 1,
+    next: (s, e) => e === 'refused' ? undefined : {at: e === 'same' ? 'short' : e},
+    result: ({event}) => ({reply: event}),
+  });
+  assert.deepEqual(liveVisits(machine as never, host.state), [['short'], ['long'], ['same']]);
+  assert.equal(machine.explore().states.length, 1, 'the independent browser guarantee leaves Node exploration bounded');
+  const distinct = new Machine(host, {start: host.state, events: ['short', 'long', 'same'], views: [], limit: 2,
+    next: (_s, e) => ({at: e === 'same' ? 'short' : e}),
+  });
+  assert.deepEqual(liveVisits(distinct as never, host.state), [['short'], ['long']], 'equivalent pictures need one representative history');
+});
+
+for (const distinctState of [false, true])
+test(distinctState ? 'both immediate responses beyond a tiny model limit are reviewed at both served widths and in the frame'
+  : 'both immediate self-loop responses are painted and reviewed at both served widths', options, async () => {
   const dir = await mkdtemp(join(tmpdir(), 'rayner-live-responses-'));
   const browser = await launch();
   let server: Awaited<ReturnType<typeof serve>> | undefined;
@@ -89,17 +111,22 @@ test('both immediate self-loop responses are painted and reviewed at both served
     await writeFile(join(dir, 'scene.ts'), `import{Scene,Group,Rectangle,keyed}from'rayner';import{Machine,view,stage}from'rayner/explain';
 export default class Responses extends Scene{static meta={id:'responses'};state={ready:true};shown={result:{color:'#00ff00'}};
 async construct(){const s=stage(this,{heading:false});const picture=view(this,(_st,sh)=>new Group(keyed(new Rectangle({width:2,height:2,fill:sh.result?.color??'#00ff00',stroke:'none'}),'response')));
-s.keep(picture,{describe:()=> 'response'});const machine=new Machine(this,{start:this.state,views:[picture],events:['red','blue'],next:st=>({...st}),runTime:.2,result:({event})=>({color:event==='red'?'#ff0000':'#0000ff'})});
+s.keep(picture,{describe:()=> 'response'});const machine=new Machine(this,{start:this.state,views:[picture],events:['red','blue'],limit:1,next:${distinctState ? "(_st,event)=>({ready:event==='red'})" : 'st=>({...st})'},runTime:.2,result:({event})=>({color:event==='red'?'#ff0000':'#0000ff'})});
 await this.step('offer');machine.offer();await this.wait(.1);}}`);
     const project = await collectProject(dir, {write: false});
     await buildExplainer(project, join(dir, 'responses.html'));
+    await buildLoader(join(dir, 'loader.js'));
     server = await serve(dir, 0, 'responses.html');
     const subjects = await liveSubjects(project.scenarios[0]!);
     assert.deepEqual(subjects.map(s => s.sent), [['red'], ['blue']]);
+    assert.deepEqual(await liveReviewPlan(project.scenarios[0]!), [{step: 'offer', sent: ['red']}, {step: 'offer', sent: ['blue']}]);
     const page = await browser.newPage();
     const reviewed = await reviewLiveStates(page, `${server.url}/responses.html`, project.scenarios[0]!, subjects);
     assert.deepEqual(reviewed.map(r => [r.width, r.sent]), [[390, ['red']], [390, ['blue']], [1180, ['red']], [1180, ['blue']]]);
+    assert.equal(reviewed.length, 4);
     assert.ok(reviewed.every(r => r.targets.length > 0), 'all four independently planned pictures supply visible reader ink');
+    const framed = await reviewLiveStates(page, `${server.url}/responses.html`, project.scenarios[0]!, subjects, undefined, true);
+    assert.deepEqual(framed.map(r => [r.width, r.sent]), [[390, ['red']], [390, ['blue']]]);
   } finally { await browser.close(); server?.close(); await rm(dir, {recursive: true, force: true}); }
 });
 

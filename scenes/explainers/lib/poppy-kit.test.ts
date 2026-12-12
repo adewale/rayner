@@ -1,0 +1,49 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {Scene,VMobject,toSvgString} from '../../../src/index.ts';
+import {drawContext} from '../../../explain/drawing.ts';
+import {key,ticket,PALETTE} from './poppy-kit.ts';
+import type {KeyOptions,TicketOptions} from './poppy-kit.ts';
+
+const drawing=drawContext({palette:PALETTE});
+test('ordinary key and ticket defaults equal the explicit round style across44 drawing vectors',()=>{
+  const vectors:({kind:'key';options:KeyOptions}|{kind:'ticket';options:TicketOptions})[]=[{kind:'key',options:{}},{kind:'ticket',options:{}}];
+  for(const teeth of[0,1,2,5])for(const facing of['left','right'] as const)for(const ghost of[false,true])for(const onPaper of[false,true])vectors.push({kind:'key',options:{at:[1.25,-.75],size:teeth===2?.52:1.2,teeth,facing,ghost,onPaper}});
+  for(const keyTeeth of[null,0,1,2,5])for(const foreign of[false,true])vectors.push({kind:'ticket',options:{at:[-.8,.4],keyTeeth,foreign}});
+  assert.equal(vectors.length,44);
+  for(const vector of vectors){
+    const ordinary=vector.kind==='key'?key(drawing,vector.options):ticket(drawing,vector.options),explicit=vector.kind==='key'?key(drawing,{...vector.options,bow:'round'}):ticket(drawing,{...vector.options,keyBow:'round'});
+    const scene=new Scene({async frame(){}});assert.equal(toSvgString({colors:scene.colors,frame:scene.frame,mobjects:[ordinary]}),toSvgString({colors:scene.colors,frame:scene.frame,mobjects:[explicit]}));
+  }
+});
+test('a square service key has one square bow with the original round bore, one true two-tooth blade and its light edge',()=>{
+  const ordinary=key(drawing,{teeth:2}),square=key(drawing,{teeth:2,bow:'square'});
+  assert.equal(ordinary.children.length,4);assert.equal(square.children.length,3);
+  const components=square.children.map(part=>toSvgString({colors:new Scene({async frame(){}}).colors,frame:new Scene({async frame(){}}).frame,mobjects:[part]}));
+  assert.equal(components[1],toSvgString({colors:new Scene({async frame(){}}).colors,frame:new Scene({async frame(){}}).frame,mobjects:[ordinary.children[1]!]}),'both true teeth and the blade are unchanged');
+  assert.equal(components[2],toSvgString({colors:new Scene({async frame(){}}).colors,frame:new Scene({async frame(){}}).frame,mobjects:[ordinary.children[2]!]}),'the blade highlight remains visible instead of an obscured round-bow arc');
+  const bow=square.children[0] as VMobject,round=ordinary.children[0] as VMobject;
+  assert.deepEqual(bow.box(),[-1.06,-.4,-.26,.4].map(Math.fround));
+  assert.equal(bow.style.fillRule,'evenodd');assert.equal(bow.subpaths.length,2);
+  assert.deepEqual(bow.subpaths[1],round.subpaths[1],'the effective round bore is unchanged');
+  const hole=bow.subpaths[1]!;for(let index=0;index<hole.length;index+=6)assert.ok(Math.abs(Math.hypot(hole[index]!+.66,hole[index+1]!)-.15)<1e-6,'every bore endpoint retains radius.15');
+});
+
+test('both service-key presentations retain the hole and independently visible bow, two-tooth blade and highlight',async()=>{
+  const {renderAsync}=await import('@resvg/resvg-js');
+  const cases=[];
+  for(const onPaper of[false,true])for(const facing of['left','right'] as const)for(const width of[848,1280]){
+    const size=onPaper?.988:.45,at:[number,number]=[1,-.2],picture=key(drawing,{at,size,teeth:2,bow:'square',onPaper,facing}),scene=new Scene({async frame(){}}),background=onPaper?'#f3efe6':'#13203b';scene.add(picture);
+    const full=toSvgString(scene,{width,background}),removed=picture.children.map(component=>{
+      const members=component.family(),alpha=members.map(member=>member.style.opacity);
+      try{members.forEach(member=>member.setStyle({opacity:0},false));return toSvgString(scene,{width,background});}
+      finally{members.forEach((member,index)=>member.setStyle({opacity:alpha[index]!},false));}
+    });
+    const results=await Promise.all([full,...removed].map(svg=>renderAsync(svg,{font:{loadSystemFonts:false}}))),pixels=results.map(result=>result.pixels);
+    assert.equal(pixels.length,4);for(const absent of pixels.slice(1))assert.equal(pixels[0]!.equals(absent),false,'each intended service-key component contributes its own native pixels');
+    const x=at[0]-(facing==='left'?1:-1)*.66*size,height=Math.round(width*9/16),pixel=(Math.floor((4.5-at[1])/9*height)*width+Math.floor((x+8)/16*width))*4;
+    assert.deepEqual([...pixels[0]!.subarray(pixel,pixel+3)],[0,2,4].map(index=>parseInt(background.slice(1+index,3+index),16)),'the round bore exposes the actual paper beneath it');
+    cases.push([onPaper,facing,width]);
+  }
+  assert.equal(cases.length,8);
+});

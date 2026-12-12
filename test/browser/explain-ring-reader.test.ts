@@ -8,11 +8,12 @@ import { Text } from '../../src/index.ts';
 import { isHeading } from '../../explain/stage.ts';
 import { collectProject } from '../../tools/lib/explain-project.ts';
 import type { Project } from '../../tools/lib/explain-project.ts';
-import { buildExplainer } from '../../tools/lib/explain-build.ts';
+import { buildExplainer, buildLoader } from '../../tools/lib/explain-build.ts';
 import { serve } from '../../tools/lib/explain-serve.ts';
 import { launch } from '../../tools/lib/browser.ts';
 import { storyFrames, inspectStoryFrame, covered } from '../../tools/lib/explain-story-review.ts';
 import type { StorySubject } from '../../tools/lib/explain-story-review.ts';
+import { liveSubjects, reviewLiveStates } from '../../tools/lib/explain-live-review.ts';
 
 const enabled = !!process.env.EXPLAIN_BROWSER;
 const options = { skip: enabled ? false : 'set EXPLAIN_BROWSER=1 for served ring-buffer reader checks' };
@@ -33,6 +34,7 @@ before(async () => {
   assert.equal(project.scenarios.length, 2);
   folder = await mkdtemp(join(tmpdir(), 'rayner-ring-reader-'));
   await buildExplainer(project, join(folder, 'ring.html'));
+  await buildLoader(join(folder, 'loader.js'));
   server = await serve(folder, 0, 'ring.html');
   browser = await launch();
 });
@@ -100,4 +102,31 @@ test('both operation scenarios open with the whole array queue: both rows, every
   }
   assert.equal(openings, 4);
   assert.equal(checkedTargets, 64);
+});
+
+
+test('refused push 8 and 9 keep their required numbered tray subjects readable in both scenarios, widths and frame', options, async () => {
+  const page = await browser.newPage();
+  let subjectsChecked = 0, standaloneRows = 0, framedRows = 0;
+  try {
+    for (const scenario of project.scenarios) {
+      const subjects = (await liveSubjects(scenario)).filter(subject => subject.step === 'implementation-result' &&
+        subject.sent.length && subject.sent.every(event => event === 'push'));
+      assert.deepEqual(subjects.map(subject => subject.sent), [['push'], ['push', 'push']], scenario.values.operations);
+      for (const [index, subject] of subjects.entries()) {
+        const value = String(8 + index);
+        const digit = subject.frame.labels.find(label => label.text === value && subject.frame.targets.some(target =>
+          target.name.startsWith('emphasis: ring:tray:') && target.indices.some(i => label.indices.includes(i))));
+        assert.ok(digit, `the latest refused value ${value} remains an independently required label`);
+      }
+      const ordinary = await reviewLiveStates(page, `${server.url}/ring.html`, scenario, subjects);
+      assert.deepEqual(ordinary.map(row => [row.width, row.sent]), [[390, ['push']], [390, ['push', 'push']], [1180, ['push']], [1180, ['push', 'push']]]);
+      const framed = await reviewLiveStates(page, `${server.url}/ring.html`, scenario, subjects, undefined, true);
+      assert.deepEqual(framed.map(row => [row.width, row.sent]), [[390, ['push']], [390, ['push', 'push']]]);
+      subjectsChecked += subjects.length; standaloneRows += ordinary.length; framedRows += framed.length;
+    }
+  } finally { await page.close(); }
+  assert.equal(subjectsChecked, 4);
+  assert.equal(standaloneRows, 8);
+  assert.equal(framedRows, 4);
 });

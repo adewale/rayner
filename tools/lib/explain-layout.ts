@@ -1,7 +1,7 @@
 // The geometric part of Lantern's layout verifier, adapted for Rayner's semantic
 // diagram labels, painted VMobject connectors, clipped camera and label plates.
 import { Arc, Line, Rectangle, VMobject } from '../../src/index.ts';
-import { renderElements } from '../../src/internal.ts';
+import { renderElements, opaqueFillCovers } from '../../src/internal.ts';
 import type { Box, Mobject, Scene, Vec } from '../../src/index.ts';
 import { contains, intersect, nonempty, pad, pointsBox, isHex, mobjectId } from '../../src/internal.ts';
 import { isDiagramConnector, labelOf, isFurniture, isHeading } from '../../explain/internal.ts';
@@ -127,7 +127,14 @@ export function restingRouteProblems(scene: Pick<Scene, 'familyMembers' | 'mobje
     const at = rank(m);
     return boxes.length && Number.isFinite(at) ? [{ m, text: info.text, boxes, rank: at }] : [];
   });
-  const plates = members.filter((m): m is Rectangle => m instanceof Rectangle && opaque(m) && (m.style.drawFraction ?? 1) >= 1 && Number.isFinite(rank(m)));
+  // Candidate paint and order are live, not a construction-time label-paper tag.
+  // Exclude glyphs and stroke-only routes before the route × glyph × plate loop.
+  const plates = members.flatMap(m => {
+    if (!(m instanceof VMobject) || (m.children.length && !(m instanceof Rectangle)) || textAncestor(m) || !record.has(mobjectId(m)) ||
+        m.style.opacity !== 1 || m.style.fillOpacity !== 1 || !isHex(m.style.fill, {alpha: true}) || (m.style.drawFraction ?? 1) < 1) return [];
+    const bounds = m.box(), visiblePlate = bounds && clipped(m, bounds);
+    return visiblePlate ? [{m, at: order.get(mobjectId(m))!, visiblePlate}] : [];
+  });
   const problems = new Set<string>();
   const routes = members.filter((m): m is VMobject => m instanceof VMobject &&
     (m instanceof Line || m instanceof Arc || isDiagramConnector(m)) && !textAncestor(m) && visible(m) && record.has(mobjectId(m)) &&
@@ -145,10 +152,8 @@ export function restingRouteProblems(scene: Pick<Scene, 'familyMembers' | 'mobje
       for (const label of labels) for (const ink of label.boxes) {
         const box = intersect(ink, clip);
         if (!box) continue;
-        if (plates.some((p) => {
-          const visiblePlate = clipped(p, p.box()!);
-          return rank(p) > routeRank && rank(p) < label.rank && !!visiblePlate && contains(visiblePlate, box) && covers(p, box);
-        })) continue;
+        if (plates.some(({m: p, at, visiblePlate}) => at > routeRank && at < label.rank && contains(visiblePlate, box) &&
+          ((p instanceof Rectangle && opaque(p) && (p.style.drawFraction ?? 1) >= 1 && covers(p, box)) || opaqueFillCovers(p, box)))) continue;
         const half = m.style.strokeWidth / 2;
         const footprint = pad(box, half);
         for (let k = 0; k + 7 < path.length; k += 6) {

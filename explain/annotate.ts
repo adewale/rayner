@@ -11,9 +11,13 @@ import { isHex, parseColor } from '../src/color.ts';
 import { selfDescribed } from './look.ts';
 import type { Side } from './diagrams.ts';
 
-const paperFor = (text: Text, fill: string): Rectangle => new Rectangle({
-  width: text.width() + 0.12, height: text.height() + 0.08, fill, stroke: 'none',
-}).moveTo(text.center());
+const paperFor = (text: Text, fill: string): Rectangle => {
+  const paper = new Rectangle({
+    width: text.width() + 0.12, height: text.height() + 0.08, fill, stroke: 'none',
+  }).moveTo(text.center());
+  paper.role = 'backing';
+  return paper;
+};
 
 const sub = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1]];
 const unit = (v: Vec): Vec => {

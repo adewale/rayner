@@ -14,7 +14,7 @@ export { groundingDetails, groundingSentence } from './grounding.ts';
 export { isPlaceholder, placeholdersIn } from './intent.ts';
 export type { Grounding } from './grounding.ts';
 export { diagramsOn, isDiagramConnector } from './diagrams.ts';
-export { labelOf, labelCompanions, labelPaintBox, readingLabelSize } from './labels.ts';
+export { labelOf, labelCompanions, labelPaintBox, labelFramingBox, readingLabelSize } from './labels.ts';
 export { LiveSink, liveBase, liveMachine, liveSteps, logStart, machineSteps, runLive } from './live.ts';
 export { machinesOf, motionObservers, observedValue } from './machine.ts';
 export type { ObserveMotion } from './machine.ts';

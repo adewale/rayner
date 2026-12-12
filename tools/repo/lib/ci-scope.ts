@@ -5,12 +5,12 @@ export function proseOnly(paths: readonly string[]): boolean {
     !executableDocs.has(path) && /^(?:README\.md|FAQ\.md|CHANGELOG\.md|(?:docs|specs|skills)\/[^\n]+\.md)$/.test(path));
 }
 
-// The nine owners a campaign must pass before its result is reused. A successful workflow can
+// The twelve owners a campaign must pass before its result is reused. A successful workflow can
 // contain skipped jobs; reuse requires actual success in every owner, including both Mac
 // architectures and Safari (compatibility (macos-26, 24)). Proof reuse also requires the new
 // package owner explicitly. Branch protection does not require macOS 26, which GitHub's hosted
 // arm64 pool can cancel unrun (docs/RELEASING.md); a merge without it gets a full campaign on main.
-export const requiredJobs = ['package', 'check', 'catalog', 'story', ...['ubuntu-24.04', 'macos-15-intel']
+export const requiredJobs = ['package', 'check-core', 'check-browser', 'check', 'catalog', 'story', 'minimum-node-core', ...['ubuntu-24.04', 'macos-15-intel']
   .flatMap(os => ['24.0.0', '24'].map(node => `compatibility (${os}, ${node})`)), 'compatibility (macos-26, 24)'];
 export function completedCampaign(jobs: {name: string; conclusion: string | null}[]): boolean {
   return requiredJobs.every(name => jobs.filter(job => job.name === name).length === 1 &&

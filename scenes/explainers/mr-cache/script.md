@@ -2,7 +2,7 @@
 
 - **Reader:** a developer reviewing a merge request that puts a key-value cache in front of a database query; reads TypeScript and knows what a database read is, and may assume a cache only ever saves work.
 - **Answer:** A hit saves the database read; a miss still makes it, and adds a cache read and write
-- **Changed condition:** the request followed. A hit runs lines 2 and 3 and returns with zero database reads; a miss runs lines 2 to 6, making the original query plus a KV read and a KV write, so it does more work than before the change.
+- **Changed condition:** the request followed. A hit reads KV and returns with zero database reads; a miss makes the original database query and fills KV, adding a KV read and a KV write, so it does more work than before the change.
 - **Reader's own work:** predict what a hit and a miss cost before the change is shown; switch between the hit and the miss; the three check questions apply the paths to a hit rate, a job that never repeats a lookup, and a user who does not exist.
 - **Checked against:** the real git CLI: `fidelity.ts` diffs the before and after code (`code.ts`) with `git diff --no-index` and holds the diff step's TransformDiff hunks and line counts to it, and checks each scenario's read count and walked path. The code itself is not run against Workers KV or D1; the third check answer is an inference from Cloudflare's KV documentation (`get(key, "json")` resolves with `null` for a missing key) and the code.
 - **Grounding:** live: git diff, run on the before and after code

@@ -35,6 +35,8 @@ export const digitsAt = (s: DrawContext, digits: string, at: Vec, size = DIGITS)
  */
 export function drawLine(s: DrawContext, prints: readonly string[]) {
   const line = new NumberLine({ range: [0, prints.length - 1, 1], length: LENGTH, stroke: s.look.ink, strokeWidth: 0.05 }).shift([LINE_X, LINE_Y]);
+  // The keyed tall marks below are the ticks; the NumberLine's shorter defaults would be hidden duplicates.
+  line.ticks.remove(...line.ticks.children);
   const marks = prints.map((_, i) => keyed(new Line([line.n2p(i)[0], LINE_Y - 0.26], [line.n2p(i)[0], LINE_Y + 0.26], { stroke: s.look.ink, strokeWidth: 0.07 }), `tick:${i}`));
   const [x0, x1] = [line.n2p(0)[0], line.n2p(1)[0]];
   const first = keyed(text(s, prints[0]!, { mono: true }), 'name:0'), second = keyed(centred(s, prints[1]!, [x1, LINE_Y - 1.62], { mono: true }), 'name:1');

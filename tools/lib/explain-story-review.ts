@@ -18,6 +18,7 @@ import { NARROW_PX } from '../../app/embed-closeup.ts';
 import { STEP_TYPE } from '../../app/embed-protocol.ts';
 import type { Project } from './explain-project.ts';
 import { join } from 'node:path';
+import { byCodeUnit } from './hash.ts';
 import { rasterize } from './explain-raster.ts';
 import { readableOpeningLabel, type NarrowOpeningReview, type NarrowOpeningObligation } from './explain-review-plan.ts';
 import { DESKTOP_VIEWPORT, PHONE_VIEWPORT, REVIEW_VIEWPORTS, REVIEW_WIDTHS } from './review-sizes.ts';
@@ -46,6 +47,10 @@ export interface StoryFrame {
    * (ReaderSink in app/embed-zoom.ts), so its elements skip them.
    */
   chrome: number[];
+  /** Coincident interchangeable carriers, bound from source geometry and ownership. */
+  alternatives?: number[][];
+  /** Geometry-only context measurements; these never add narrative paint obligations. */
+  measure?: number[];
 }
 /** Where each record's element is on a stage `width` px wide: its index among the painted elements, or -1 when that stage leaves it out. */
 export function elementSlots(frame: Pick<StoryFrame, 'records' | 'chrome'>, width: number): number[] {
@@ -326,26 +331,31 @@ export async function storyFrame(
     // A surviving half-word cannot stand in for the complete named label.
     // renderElements legitimately drops invisible/clipped leaves, so inspect
     // the logical glyphs before accepting only the surviving records.
-    for (const object of objects)
-      for (const label of object.family().filter((m) => labelOf(m)?.text.trim()))
-        for (const glyph of label.family().filter((m): m is VMobject => m instanceof VMobject && m.hasPoints())) {
-          assert.ok(
-            glyph.style.opacity > 0.01 &&
-              (glyph.style.drawFraction ?? 1) >= 0.95 &&
-              paints(glyph.style),
-            `${name}: ${name} has missing glyph ink`,
-          );
-          const b = glyph.box()!;
-          for (let a: Mobject | null = glyph; a; a = a.parent)
-            if (a.clipBox && !context)
-              assert.ok(
-                b[0] >= a.clipBox[0] - 0.001 &&
-                  b[1] >= a.clipBox[1] - 0.001 &&
-                  b[2] <= a.clipBox[2] + 0.001 &&
-                  b[3] <= a.clipBox[3] + 0.001,
-                `${name}: ${name} has clipped glyph ink`,
-              );
-        }
+    const logicalLabels = new Set<Mobject>();
+    for (const object of objects) {
+      for (const label of object.family().filter(member => labelOf(member)?.text.trim())) logicalLabels.add(label);
+      for (let ancestor = object.parent; ancestor; ancestor = ancestor.parent)
+        if (labelOf(ancestor)?.text.trim()) {logicalLabels.add(ancestor); break;}
+    }
+    for (const label of logicalLabels)
+      for (const glyph of label.family().filter((m): m is VMobject => m instanceof VMobject && m.hasPoints())) {
+        assert.ok(
+          glyph.style.opacity > 0.01 &&
+            (glyph.style.drawFraction ?? 1) >= 0.95 &&
+            paints(glyph.style),
+          `${name}: ${name} has missing glyph ink`,
+        );
+        const b = glyph.box()!;
+        for (let a: Mobject | null = glyph; a; a = a.parent)
+          if (a.clipBox && !context)
+            assert.ok(
+              b[0] >= a.clipBox[0] - 0.001 &&
+                b[1] >= a.clipBox[1] - 0.001 &&
+                b[2] <= a.clipBox[2] + 0.001 &&
+                b[3] <= a.clipBox[3] + 0.001,
+              `${name}: ${name} has clipped glyph ink`,
+            );
+      }
     const ids = new Set(objects.flatMap((m) => m.family().map((f) => mobjectId(f))));
     const geometry = new Set(records.filter((r) => ids.has(r.id)).map((r) => r.attrs.d));
     // Marks/trails can replace a carrier with a separately painted copy.
@@ -391,7 +401,9 @@ export async function storyFrame(
   for (const [index, r] of (hasPrimary ? [] : records).entries()) {
     if (!changed.has(index) || Number(r.attrs.opacity ?? 1) < 0.95) continue;
     const m = byId.get(r.id);
-    if (!m) continue;
+    // Protective annotation paper can be indistinguishable from the stage paper.
+    // It is still rendered, can occlude other subjects, and remains mandatory when named.
+    if (!m || m.role === 'backing') continue;
     let subject = m;
     for (let a: Mobject | null = m; a; a = a.parent) if (labelOf(a)) subject = a;
     if (isFurniture(m, { frame: true }) || added.has(subject)) continue;
@@ -427,10 +439,82 @@ export async function storyFrame(
     const m = byId.get(r.id);
     return m && isHeading(m) ? [index] : [];
   });
-  return { frame: { records, targets, camera: [...scene.frame.box()!], labels, chrome }, memory: { emphasis: now, paint } };
+  // Geometry aliases are replacement carriers, not independent obligations.
+  // Keep different owner keys and different/partial logical labels separate.
+  const canonical = (r: ElementRecord, route = false) => {
+    const attrs = {...r.attrs};
+    delete attrs.opacity;
+    for (const channel of ['fill-opacity', 'stroke-opacity'])
+      if (Number(attrs[channel] ?? 1) > 0) delete attrs[channel];
+    if (route && attrs.fill === 'none') delete attrs['stroke-width'];
+    return [r.tag, Object.entries(attrs).sort(([a], [b]) => byCodeUnit(a, b)), r.transform ?? null, r.tx ?? 0, r.ty ?? 0, r.clipBox ?? null];
+  };
+  const labelIdentity = new Map<number, number>(), logicalLabels = new Map<string, number>();
+  for (const label of labels) {
+    const fingerprint = JSON.stringify([label.text, label.size, label.indices.map(index => canonical(records[index]!))]);
+    if (!logicalLabels.has(fingerprint)) logicalLabels.set(fingerprint, logicalLabels.size);
+    const identity = logicalLabels.get(fingerprint)!;
+    for (const index of label.indices) labelIdentity.set(index, identity);
+  }
+  const coincident = new Map<string, number[]>();
+  records.forEach((record, index) => {
+    const member = byId.get(record.id);
+    if (!realInk(record) || !member || isFurniture(member, {frame: true})) return;
+    const identity = JSON.stringify([canonical(record, !labelIdentity.has(index)), labelIdentity.get(index) ?? null]);
+    const indices = coincident.get(identity) ?? [];
+    indices.push(index); coincident.set(identity, indices);
+  });
+  const alternatives = [...coincident.values()].filter(indices => {
+    if (indices.length < 2) return false;
+    const owners = new Set<string>();
+    for (const index of indices) {
+      const path: string[] = [];
+      for (let member = byId.get(records[index]!.id); member; member = member.parent ?? undefined)
+        if (member.key) path.unshift(member.key);
+      if (path.length) owners.add(JSON.stringify(path));
+    }
+    return owners.size <= 1;
+  });
+  return { frame: { records, targets, camera: [...scene.frame.box()!], labels, chrome,
+    ...(alternatives.length ? {alternatives} : {}) }, memory: { emphasis: now, paint } };
 }
 
 type Rect = [number, number, number, number];
+/** Conservative support for a deliberately small source path language. Unknown
+ * geometry retains the ordinary whole-box obligation. */
+export function orthogonalStrokeSupport(record: ElementRecord): Rect[] | null {
+  const a = record.attrs, width = Number(a['stroke-width']), tx = record.tx ?? 0, ty = record.ty ?? 0;
+  if (record.tag !== 'path' || a.fill !== 'none' || !a.stroke || a.stroke === 'none' ||
+      !Number.isFinite(width) || width <= 0 || !Number.isFinite(tx) || !Number.isFinite(ty) ||
+      record.transform !== null || tx !== 0 || ty !== 0 ||
+      a['stroke-dasharray'] && a['stroke-dasharray'] !== 'none') return null;
+  const cap = a['stroke-linecap'] ?? 'butt', join = a['stroke-linejoin'] ?? 'miter', limit = Number(a['stroke-miterlimit'] ?? 4);
+  if (!['butt', 'round', 'square'].includes(cap) || !['miter', 'round', 'bevel'].includes(join) || !Number.isFinite(limit) || limit < 1) return null;
+  const d = a.d ?? '', tokens = d.match(/[MLZ]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g) ?? [];
+  if (d.replace(/[MLZ]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?|[\s,]+/g, '') || !tokens.length) return null;
+  const extent = width / 2 * Math.max(join === 'miter' ? limit : 1, cap === 'square' ? Math.SQRT2 : 1);
+  if (!Number.isFinite(extent)) return null;
+  const support: Rect[] = [];
+  let point: [number, number] | null = null, start: [number, number] | null = null;
+  for (let i = 0; i < tokens.length;) {
+    const command = tokens[i++];
+    let next: [number, number];
+    if (command === 'Z') { if (!point || !start) return null; next = start; }
+    else if (command === 'M' || command === 'L') {
+      const x = Number(tokens[i++]), y = Number(tokens[i++]);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+      next = [x, y];
+      if (command === 'M') { point = next; start = next; continue; }
+    } else return null;
+    if (!point || point[0] !== next[0] && point[1] !== next[1]) return null;
+    const rect = pad([Math.min(point[0], next[0]) + tx, Math.min(point[1], next[1]) + ty,
+      Math.max(point[0], next[0]) + tx, Math.max(point[1], next[1]) + ty], extent);
+    if (!rect.every(Number.isFinite)) return null;
+    support.push(rect);
+    point = next;
+  }
+  return support.length ? support : null;
+}
 /** Whether actual viewport rectangles cover a target; supports targets spanning several views. */
 export function covered(target: Rect, views: readonly Rect[]): boolean {
   let left = [target];
@@ -449,14 +533,25 @@ export function covered(target: Rect, views: readonly Rect[]): boolean {
   return left.length === 0;
 }
 
+/** A partial reference to a logical label still obliges its complete ink. */
+function storyIndices(frame: StoryFrame, targets = frame.targets): number[] {
+  const indices = new Set(targets.flatMap(target => target.indices));
+  const labels = frame.labels.filter(label => label.indices.some(index => indices.has(index)));
+  return [...new Set([...indices, ...labels.flatMap(label => label.indices)])];
+}
+
 /** Inspect actual DOM paths, rather than projecting an expected box over potentially absent artwork. */
-export async function inspectStoryFrame(page: Page | Frame, frame: StoryFrame) {
+export async function inspectStoryFrame(page: Page | Frame, frame: StoryFrame, composite = true) {
   const width = await page.locator('.stage').evaluate((stage) => stage.clientWidth);
-  const slots = elementSlots(frame, width);
-  return page.locator('.stage svg:not(.leaving)').evaluate((node, { expected, slots, authorBox, units }) => {
+  const slots = elementSlots(frame, width),
+    required = new Set(storyIndices(frame).flatMap(index => frame.alternatives?.find(group => group.includes(index)) ?? [index])),
+    indices = [...new Set([...required, ...(frame.measure ?? [])])];
+  const strokeRecords = indices.filter(index => !frame.labels.some(label => label.indices.includes(index)) && orthogonalStrokeSupport(frame.records[index]!));
+  const view = await page.locator('.stage svg:not(.leaving)').evaluate((node, { expected, slots, indices, authorBox, units, strokeRecords }) => {
     const svg = node as SVGSVGElement,
       stage = svg.parentElement!.getBoundingClientRect();
     const painted = [...svg.children].filter((e) => e.tagName.toLowerCase() !== 'defs') as SVGGraphicsElement[];
+    const strokeRecordSet = new Set(strokeRecords);
     const drawn = slots.filter((s) => s >= 0).length;
     if (painted.length !== drawn)
       throw new Error(`painted record count: ${painted.length}, expected ${drawn}`);
@@ -533,12 +628,38 @@ export async function inspectStoryFrame(page: Page | Frame, frame: StoryFrame) {
       viewportPoints[1]!.x,
       viewportPoints[1]!.y,
     ];
-    const ink = [...new Set(expected.targets.flatMap((t) => t.indices))].map((index) => {
+    const ink = [...new Set(indices.flatMap(index => expected.alternatives?.find(group => group.includes(index)) ?? [index]))].map((index) => {
       const e = elements[index]!,
         b = e.getBBox(),
         matrix = svg.getScreenCTM()!.inverse().multiply(e.getScreenCTM()!);
       const paint = getComputedStyle(e),
         half = paint.stroke !== 'none' && Number(paint.strokeOpacity) > 0 ? parseFloat(paint.strokeWidth) / 2 : 0;
+      const source = expected.records[index]!, rootMatrix = svg.getScreenCTM()!, actualMatrix = e.getScreenCTM()!;
+      const declaredGeometry = strokeRecordSet.has(index) ? document.createElementNS('http://www.w3.org/2000/svg', 'path') : null;
+      declaredGeometry?.style.setProperty('d', `path("${source.attrs.d ?? ''}")`);
+      const authoredD = declaredGeometry?.style.getPropertyValue('d');
+      // Exact attributes alone do not bind CSS d, stroke geometry or transforms.
+      // This certificate intentionally refuses every unsupported effect.
+      let sourceStroke = !!declaredGeometry && source.transform === null && !(source.tx || source.ty) &&
+        ['a', 'b', 'c', 'd', 'e', 'f'].every(key => Number.isFinite(rootMatrix[key as keyof DOMMatrix] as number) && rootMatrix[key as keyof DOMMatrix] === actualMatrix[key as keyof DOMMatrix]) &&
+        rootMatrix.a > 0 && rootMatrix.d > 0 && rootMatrix.b === 0 && rootMatrix.c === 0 &&
+        paint.transform === 'none' && paint.translate === 'none' && paint.rotate === 'none' && paint.scale === 'none' && paint.offsetPath === 'none' &&
+        paint.vectorEffect === 'none' && paint.fill === 'none' && paint.stroke !== 'none' &&
+        /^\d+(?:\.\d+)?px$/.test(paint.strokeWidth) && parseFloat(paint.strokeWidth) === Number(source.attrs['stroke-width']) &&
+        paint.strokeLinecap === (source.attrs['stroke-linecap'] ?? 'butt') && paint.strokeLinejoin === (source.attrs['stroke-linejoin'] ?? 'miter') &&
+        Number(paint.strokeMiterlimit) === Number(source.attrs['stroke-miterlimit'] ?? 4) && paint.strokeDasharray === 'none' &&
+        !!authoredD && authoredD === paint.getPropertyValue('d');
+      for (let ancestor: Element | null = sourceStroke ? e : null; ancestor; ancestor = ancestor.parentElement) {
+        const style = getComputedStyle(ancestor);
+        sourceStroke &&= style.filter === 'none' && style.backdropFilter === 'none' && style.maskImage === 'none' && style.mixBlendMode === 'normal' &&
+          style.markerStart === 'none' && style.markerMid === 'none' && style.markerEnd === 'none' &&
+          style.perspective === 'none' && style.translate === 'none' && style.rotate === 'none' && style.scale === 'none';
+        if (style.transform !== 'none') {
+          const transform = new DOMMatrix(style.transform);
+          sourceStroke &&= transform.is2D && transform.a > 0 && transform.d > 0 && transform.b === 0 && transform.c === 0;
+        }
+        if (ancestor === document.fullscreenElement) break;
+      }
       let box = [b.x - half, b.y - half, b.x + b.width + half, b.y + b.height + half];
       const p = points(box, matrix);
       box = [p[0]!.x, p[0]!.y, p[1]!.x, p[1]!.y];
@@ -580,7 +701,15 @@ export async function inspectStoryFrame(page: Page | Frame, frame: StoryFrame) {
           definition.children.length === 1 &&
           r.tagName.toLowerCase() === 'rect' &&
           definition.getAttribute('clipPathUnits') === 'userSpaceOnUse' &&
-          [definition, r].every((n) => !n.hasAttribute('transform') && getComputedStyle(n).transform === 'none') &&
+          [definition, r].every((n) => {
+            const style = getComputedStyle(n);
+            // getBBox() stays in local coordinates: CSS individual transforms or a
+            // nested clip can change the actual aperture without changing these bounds.
+            return !n.hasAttribute('transform') && style.transform === 'none' &&
+              style.translate === 'none' && style.rotate === 'none' && style.scale === 'none' &&
+              style.offsetPath === 'none' && style.display !== 'none' && style.visibility === 'visible' &&
+              style.clipPath === 'none';
+          }) &&
           Number(r.getAttribute('rx') ?? 0) === 0 &&
           Number(r.getAttribute('ry') ?? 0) === 0 &&
           [clipStyle.rx, clipStyle.ry].every(radius => radius === 'auto' || /^0(?:\.0+)?(?:px|%)?$/.test(radius));
@@ -603,6 +732,7 @@ export async function inspectStoryFrame(page: Page | Frame, frame: StoryFrame) {
         index,
         visible,
         complete,
+        ...(sourceStroke ? {sourceStroke: true} : {}),
         shown: shown as [number, number, number, number],
         box: [box[0]! + epsilon, box[1]! + epsilon, box[2]! - epsilon, box[3]! - epsilon] as [
           number,
@@ -622,9 +752,31 @@ export async function inspectStoryFrame(page: Page | Frame, frame: StoryFrame) {
         })(),
       };
     });
-    return { viewport, visibleViewport, ink, stage: rect(stage), viewBox: svg.getAttribute('viewBox'),
+    return { viewport, visibleViewport, visibleScreen: screen, ink, stage: rect(stage), viewBox: svg.getAttribute('viewBox'),
       omittedLabels: [...new Set(painted.flatMap(e => e.hasAttribute('data-reader-clipped') ? [e.getAttribute('data-reader-clipped')!] : []))] };
-  }, { expected: frame, slots, authorBox: userBox(frame.camera as Box), units: UNITS });
+  }, { expected: frame, slots, indices, authorBox: userBox(frame.camera as Box), units: UNITS, strokeRecords });
+  // Geometry establishes the obligation. The composited image establishes
+  // whether the paths actually contribute at this particular tour stop.
+  // Labels share one core mask; routes need contribution, allowing genuine
+  // endpoint nodes and label plates to cover parts of their stroke.
+  const subjects = storyPaintSubjects(frame);
+  const paint = composite ? await inspectStoryPaint(page, frame, subjects, view.visibleScreen) : [];
+  return { ...view, ink: view.ink.map(ink => ({ ...ink,
+    painted: required.has(ink.index) && (!composite || paint.some(subject => subject.indices.includes(ink.index)) &&
+      paint.filter(subject => subject.indices.includes(ink.index)).every(subject => subject.painted)),
+  })) };
+}
+
+/** Shared paint obligations for ordinary views and stronger narrow openings. */
+function storyPaintSubjects(frame: StoryFrame, targets = frame.targets) {
+  const indices = new Set(targets.flatMap(target => target.indices));
+  const labels = frame.labels.filter(label => label.indices.some(index => indices.has(index)));
+  const labelled = new Set(labels.flatMap(label => label.indices));
+  const aliases = (index: number) => frame.alternatives?.find(group => group.includes(index)) ?? [index];
+  return [
+    ...[...indices].filter(index => !labelled.has(index)).map(index => ({ name: targets.find(target => target.indices.includes(index))!.name, indices: aliases(index) })),
+    ...labels.map(label => ({ name: `label ${label.text}`, indices: [...new Set(label.indices.flatMap(aliases))], label: true })),
+  ];
 }
 
 /** Build-time obligations come from authored main/detail metadata and the
@@ -670,7 +822,7 @@ export function verifyStoryTargets(
   const verified = new Set<string>();
   for (const target of targets) {
     let seen = 0;
-    for (const index of target.indices) {
+    for (const index of storyIndices(frame, [target])) {
       const bounded = target.camera || target.partial?.includes(index);
       const original = opening.ink.find((p) => p.index === index)!;
       // The obligation comes from the authored frame, never from a possibly
@@ -680,25 +832,35 @@ export function verifyStoryTargets(
       const clippedBox = bounded ? intersect(original.box as Rect, expectedClip) : null;
       const box = bounded ? clippedBox && intersect(clippedBox, original.author as Rect) : (original.box as Rect);
       if (!box) continue; // context outside an authored viewport is not newly shown ink
-      const eligible = (target.opening ? [opening] : views).filter((v) => {
-        const ink = v.ink.find((p) => p.index === index);
-        return ink?.visible && (bounded || ink.complete);
-      });
-      assert.ok(eligible.length, `${step} at ${width}px: ${target.name} has hidden or clipped ink; missing from ${target.opening ? 'the opening' : 'the close-up tour'}`);
-      const ink = eligible[0]!.ink.find((p) => p.index === index)!;
+      const alternatives = frame.alternatives?.find(group => group.includes(index)) ?? [index];
+      const visible = (view: StoryView) => view.ink.filter(ink => alternatives.includes(ink.index) &&
+        ink.visible && (ink.painted || !intersect(ink.shown, view.viewport)) && (bounded || ink.complete));
+      // Every credited stop needs actual visible carriers. A thin coincident
+      // stroke must not hide the coverage supplied by its wider painted alias.
+      const eligible = (target.opening ? [opening] : views).map(view => ({view, carriers: visible(view)})).filter(v => v.carriers.length);
+      assert.ok(eligible.length, `${step} at ${width}px: ${target.name} has hidden or clipped ink, or missing or obscured paint; missing from ${target.opening ? 'the opening' : 'the close-up tour'}`);
+      const ink = eligible[0]!.carriers[0]!;
       assert.ok(ink.box[2] > ink.box[0] && ink.box[3] > ink.box[1], `${step}: ${target.name} has empty ink`);
-      const coverage = eligible.map((v) => {
-        if (!bounded) return v.viewport;
-        const shown = v.ink.find((p) => p.index === index)!.shown;
-        return [
-          Math.max(v.viewport[0], shown[0]),
-          Math.max(v.viewport[1], shown[1]),
-          Math.min(v.viewport[2], shown[2]),
-          Math.min(v.viewport[3], shown[3]),
-        ] as Rect;
+      const coverage = eligible.flatMap(({view, carriers}) => {
+        if (!bounded) return [view.viewport];
+        return carriers.map(({shown}) => [
+          Math.max(view.viewport[0], shown[0]),
+          Math.max(view.viewport[1], shown[1]),
+          Math.min(view.viewport[2], shown[2]),
+          Math.min(view.viewport[3], shown[3]),
+        ] as Rect);
       });
+      let coverageProved = covered(box, coverage);
+      const support = !coverageProved && bounded && original.sourceStroke && eligible.every(({carriers}) => carriers.every(ink => ink.sourceStroke)) &&
+        !frame.labels.some(label => label.indices.includes(index)) && alternatives.length === 1
+        ? orthogonalStrokeSupport(frame.records[index]!) : null;
+      if (support) {
+        const supportedCoverage = eligible.flatMap(({view, carriers}) => carriers.map(({shown}) => intersect(shown, view.viewport)).filter((rect): rect is Rect => !!rect));
+        const pieces = support.map(rect => intersect(rect, box)).filter((rect): rect is Rect => !!rect);
+        coverageProved = !!pieces.length && pieces.every(rect => covered(rect, supportedCoverage));
+      }
       assert.ok(
-        covered(box, coverage),
+        coverageProved,
         `${step} at ${width}px: ${target.name} is missing from ${target.opening ? 'the opening' : 'the close-up tour'}: ${JSON.stringify({ box, views: coverage })}`,
       );
       verified.add(target.name);
@@ -710,17 +872,19 @@ export function verifyStoryTargets(
 }
 
 /** Named subjects must contribute pixels and their labels must retain their
- * glyph cores in the actual opening. Small native-browser rasters preserve
+ * glyph cores in the actual reader view. Small native-browser rasters preserve
  * clips, paint order and effective styles without per-glyph screenshots. */
-async function verifyNarrowPaint(page: Page | Frame, frame: StoryFrame, named: { name: string; indices: number[]; label?: boolean }[], step: string) {
+async function inspectStoryPaint(page: Page | Frame, frame: StoryFrame, named: { name: string; indices: number[]; label?: boolean }[], visibleScreen: Rect) {
   // Record indices to painted-element indices: a narrow stage leaves its heading's records out.
   const width = await page.locator('.stage').evaluate((stage) => stage.clientWidth),
     slots = elementSlots(frame, width);
   const subjects = named.map((subject) => ({ ...subject, indices: subject.indices.map((index) => {
-    assert.ok(slots[index]! >= 0, `${step}: ${subject.name} names a record this stage does not draw`);
+    assert.ok(slots[index]! >= 0, `${subject.name} names a record this stage does not draw`);
     return slots[index]!;
   }) }));
-  const missing = await page.locator('.stage svg:not(.leaving)').evaluate(async (node, subjects) => {
+  const alternatives = (frame.alternatives ?? []).filter(group => group.some(index => named.some(subject => subject.indices.includes(index))))
+    .map(group => group.map(index => slots[index]!));
+  const evidence = await page.locator('.stage svg:not(.leaving)').evaluate(async (node, {subjects, visibleScreen, alternatives}) => {
     const svg = node as SVGSVGElement, clone = svg.cloneNode(true) as SVGSVGElement;
     const painted = [...svg.children].filter(element => element.tagName.toLowerCase() !== 'defs');
     // The authored Style model has no mask/filter contract. Letting such an
@@ -728,6 +892,12 @@ async function verifyNarrowPaint(page: Page | Frame, frame: StoryFrame, named: {
     // could make a partly erased word prove its own completeness. Shapes have
     // the same unsupported-effect policy, even though their interiors can be
     // covered by legitimate artwork such as endpoint nodes and label plates.
+    for (const element of [svg, ...svg.querySelectorAll('*')])
+      if (getComputedStyle(element).offsetPath !== 'none') throw new Error('unsupported offset-path on story paint');
+    for (let ancestor = svg.parentElement; ancestor; ancestor = ancestor.parentElement) {
+      if (getComputedStyle(ancestor).offsetPath !== 'none') throw new Error('unsupported ancestor offset-path on story paint');
+      if (ancestor === document.fullscreenElement) break;
+    }
     const effects = new Map<Element, boolean>();
     for (const subject of [...subjects.filter(subject => subject.label), ...subjects.filter(subject => !subject.label)])
       for (const index of subject.indices) {
@@ -737,7 +907,7 @@ async function verifyNarrowPaint(page: Page | Frame, frame: StoryFrame, named: {
         if (['fill', 'stroke'].some(property => {
           const value = paint.getPropertyValue(property);
           return value !== 'none' && !CSS.supports('color', value);
-        })) throw new Error(`${subject.name}: unsupported paint server on a required opening subject`);
+        })) throw new Error(`${subject.name}: unsupported paint server on a required story subject`);
         // CSS can replace a path's d without changing its declared attribute.
         // Normalize the declaration with the browser's CSS parser before
         // comparing, so harmless SVG spacing/command serialization is allowed.
@@ -752,16 +922,37 @@ async function verifyNarrowPaint(page: Page | Frame, frame: StoryFrame, named: {
             const style = getComputedStyle(element);
             effects.set(element, style.maskImage !== 'none' || style.filter !== 'none' || style.backdropFilter !== 'none');
           }
-          if (effects.get(element)) throw new Error(`${subject.name}: unsupported mask/filter on a required opening subject`);
+          if (effects.get(element)) throw new Error(`${subject.name}: unsupported mask/filter on a required story subject`);
         }
       }
+    // The detached SVG has no HTML ancestor transform context. Refuse an
+    // individual ancestor transform rather than silently changing that context.
+    // SVG ancestors, including the root, are captured with the paint below.
+    for (let ancestor = svg.parentElement; ancestor; ancestor = ancestor.parentElement) {
+      const style = getComputedStyle(ancestor);
+      for (const property of ['translate', 'rotate', 'scale']) {
+        const value = style.getPropertyValue(property);
+        if (value && value !== 'none') throw new Error(`unsupported ancestor ${property} on a required story subject`);
+      }
+      if (ancestor === document.fullscreenElement) break;
+    }
+    for (const group of alternatives) {
+      const geometry = group.map(index => {
+        const element = painted[index] as SVGGraphicsElement, matrix = element.getScreenCTM()!, style = getComputedStyle(element);
+        return JSON.stringify([matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f, style.clipPath]);
+      });
+      if (geometry.some(value => value !== geometry[0])) throw new Error('coincident carriers differ in effective transform or clip');
+    }
     const original = [svg, ...svg.querySelectorAll('*')], copies = [clone, ...clone.querySelectorAll('*')];
     // Image SVGs have no access to the reader stylesheet. Capture the effective
     // paint, including CSSOM overrides, before drawing the detached clone.
     const properties = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-opacity', 'stroke-width',
       'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'stroke-dasharray', 'stroke-dashoffset',
       'opacity', 'visibility', 'display', 'clip-path', 'clip-rule', 'filter', 'mask', 'paint-order',
-      'vector-effect', 'transform', 'transform-origin', 'transform-box', 'mix-blend-mode'];
+      'vector-effect', 'd', 'transform', 'translate', 'rotate', 'scale', 'transform-origin', 'transform-box', 'mix-blend-mode'];
+    // Individual transforms do not appear in computed `transform`. Keep them
+    // as properties so Chromium applies translate, rotate, scale and transform
+    // in its own composition order, including on later opaque occluders.
     for (const [index, source] of original.entries()) {
       const target = copies[index] as SVGElement, computed = getComputedStyle(source);
       target.removeAttribute('style');
@@ -778,98 +969,363 @@ async function verifyNarrowPaint(page: Page | Frame, frame: StoryFrame, named: {
     }
     const bounds = svg.parentElement!.getBoundingClientRect(), width = Math.ceil(bounds.width), height = Math.ceil(bounds.height);
     clone.setAttribute('width', String(width)); clone.setAttribute('height', String(height));
-    const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
-    const context = canvas.getContext('2d')!;
-    const raster = async () => {
+    const snapshot = () => new XMLSerializer().serializeToString(clone);
+    type Region = {left: number; top: number; width: number; height: number};
+    const raster = async (source: string, region: Region = {left: 0, top: 0, width, height}) => {
       const image = new Image();
-      image.src = 'data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString(clone));
-      await image.decode(); context.clearRect(0, 0, width, height); context.drawImage(image, 0, 0);
-      return context.getImageData(0, 0, width, height).data;
-    };
-    const baseline = await raster();
-    const elements = [...clone.children].filter(e => e.tagName.toLowerCase() !== 'defs') as SVGElement[];
-    const checked = new Map<string, { delta: Uint8Array; removed: Uint8ClampedArray; contributes: boolean; coreCoverage?: number; unpaintedCore?: number }>();
-    const missing: string[] = [];
-    for (const subject of subjects) {
-      const indices = [...new Set(subject.indices)].sort((a, b) => a - b), key = indices.join(',');
-      let evidence = checked.get(key);
-      if (!evidence) {
-        const old = indices.map(index => elements[index]!.style.display);
-        indices.forEach(index => elements[index]!.style.display = 'none');
-        const removed = await raster(), delta = new Uint8Array(width * height);
-        for (let pixel = 0; pixel < delta.length; pixel++)
-          delta[pixel] = Math.max(
-            Math.abs(baseline[pixel * 4]! - removed[pixel * 4]!),
-            Math.abs(baseline[pixel * 4 + 1]! - removed[pixel * 4 + 1]!),
-            Math.abs(baseline[pixel * 4 + 2]! - removed[pixel * 4 + 2]!),
-            Math.abs(baseline[pixel * 4 + 3]! - removed[pixel * 4 + 3]!),
-          );
-        indices.forEach((index, i) => elements[index]!.style.display = old[i]!);
-        evidence = {delta, removed, contributes: delta.some(value => value > 0)};
-        checked.set(key, evidence);
+      // Crop the immutable image viewport before native SVG rasterization,
+      // rather than asking Chromium to materialize a full desktop bitmap for
+      // every small label. The nested original retains its viewport and the
+      // outer integer viewBox preserves the exact original pixel-grid phase.
+      const patch = region.left || region.top || region.width !== width || region.height !== height
+        ? `<svg xmlns="http://www.w3.org/2000/svg" width="${region.width}" height="${region.height}" viewBox="${region.left} ${region.top} ${region.width} ${region.height}">${source}</svg>` : source;
+      const canvas = document.createElement('canvas');
+      try {
+        image.src = 'data:image/svg+xml,' + encodeURIComponent(patch);
+        await image.decode();
+        // Every asynchronous task owns its immutable SVG and canvas. Drawing at
+        // the original pixel-grid offset clips the readback without rescaling.
+        canvas.width = region.width; canvas.height = region.height;
+        const context = canvas.getContext('2d')!;
+        // Ancestor scrollports clip the real reader independently of the SVG.
+        // Raster evidence must use the same visible screen patch as geometry.
+        context.beginPath();
+        context.rect(visibleScreen[0] - bounds.left - region.left, visibleScreen[1] - bounds.top - region.top,
+          Math.max(0, visibleScreen[2] - visibleScreen[0]), Math.max(0, visibleScreen[3] - visibleScreen[1]));
+        context.clip();
+        context.drawImage(image, 0, 0);
+        return context.getImageData(0, 0, region.width, region.height).data;
+      } finally {
+        image.removeAttribute('src');
+        // getImageData owns a copy, so release the canvas backing surface and
+        // the image resource before the next phase or job. Browser caches can
+        // still retain decoded data; the worker limit is not a cache bound.
+        canvas.width = 0; canvas.height = 0;
       }
-      if (subject.label && evidence.coreCoverage === undefined) {
-        // Paint the actual label last over the same backdrop as a full-strength
-        // reference. A thin opaque crossing can leave antialias traces, so a
-        // nonzero difference alone does not establish meaningful glyph ink.
+    };
+    const elements = [...clone.children].filter(e => e.tagName.toLowerCase() !== 'defs') as SVGElement[];
+    // Full-stage difference arrays per glyph group are expensive on a desktop.
+    // Bound only the readback, with stroke/miter/AA margins, keeping the same
+    // SVG, viewport and native pixel grid on both sides of each comparison.
+    const patches = painted.map(element => {
+      const box = element.getBoundingClientRect(), style = getComputedStyle(element),
+        matrix = (element as SVGGraphicsElement).getScreenCTM()!;
+      const scale = Math.hypot(matrix.a, matrix.b, matrix.c, matrix.d);
+      const stroke = style.stroke !== 'none' ? parseFloat(style.strokeWidth) / 2 : 0;
+      const margin = 2 + stroke * scale * Math.max(1, Number(style.strokeMiterlimit), Math.SQRT2);
+      return {left: Math.max(0, Math.floor(box.left - bounds.left - margin)),
+        top: Math.max(0, Math.floor(box.top - bounds.top - margin)),
+        right: Math.min(width, Math.ceil(box.right - bounds.left + margin)),
+        bottom: Math.min(height, Math.ceil(box.bottom - bounds.top + margin))};
+    });
+    const keyed = subjects.map(subject => {
+      const indices = [...new Set(subject.indices)].sort((a, b) => a - b);
+      return {...subject, indices, key: indices.join(',')};
+    });
+    const unique = new Map<string, typeof keyed[number]>();
+    for (const subject of keyed) if (!unique.has(subject.key) || subject.label) unique.set(subject.key, subject);
+    const tasks = [...unique.values()].map(subject => {
+      const {indices, key} = subject, areas = indices.map(index => patches[index]!);
+      const left = Math.max(0, Math.min(width - 1, ...areas.map(area => area.left))),
+        top = Math.max(0, Math.min(height - 1, ...areas.map(area => area.top)));
+      const region = {left, top, width: Math.max(1, Math.max(...areas.map(area => area.right)) - left),
+        height: Math.max(1, Math.max(...areas.map(area => area.bottom)) - top)};
+      return {key, indices, region, label: subject.label};
+    });
+    // A batch is valid only when every other changed subject's full possible
+    // support misses this subject's entire comparison rectangle. Unknown SVG
+    // effects keep the singleton oracle; they never excuse a subject.
+    type Support = {left: number; top: number; right: number; bottom: number};
+    const finite = (...values: number[]) => values.every(Number.isFinite);
+    const neutral = (style: CSSStyleDeclaration) =>
+      ['transform', 'translate', 'rotate', 'scale', 'perspective'].every(property => {
+        const value = style.getPropertyValue(property);
+        return !value || value === 'none';
+      });
+    const plain = (element: Element) => {
+      const style = getComputedStyle(element);
+      if (style.filter !== 'none' || style.backdropFilter !== 'none' || style.maskImage !== 'none' ||
+          style.mixBlendMode !== 'normal' || style.isolation !== 'auto' ||
+          style.vectorEffect !== 'none' || style.perspective !== 'none' ||
+          style.outlineStyle !== 'none' || style.boxShadow !== 'none' ||
+          !['', '1', 'normal'].includes(style.getPropertyValue('zoom')) ||
+          element.getAnimations().some(animation => animation.playState !== 'finished' && animation.playState !== 'idle')) return false;
+      if (['marker-start', 'marker-mid', 'marker-end'].some(property => {
+        const value = style.getPropertyValue(property);
+        return value && value !== 'none';
+      })) return false;
+      if (['fill', 'stroke'].some(property => {
+        const value = style.getPropertyValue(property);
+        return value !== 'none' && !CSS.supports('color', value);
+      })) return false;
+      if (!['butt', 'round', 'square'].includes(style.strokeLinecap) ||
+          !['miter', 'round', 'bevel'].includes(style.strokeLinejoin) ||
+          !/^[+\-]?(?:\d+(?:\.\d*)?|\.\d+)(?:px)?$/.test(style.strokeWidth) ||
+          !finite(parseFloat(style.strokeWidth), Number(style.strokeMiterlimit)) || Number(style.strokeMiterlimit) < 1) return false;
+      try {
+        if (style.transform !== 'none' && !new DOMMatrix(style.transform).is2D) return false;
+      } catch {return false;}
+      if (style.translate !== 'none' && (!/^[-+\d.px\s]+$/.test(style.translate) || style.translate.split(/\s+/).length > 2) ||
+          style.scale !== 'none' && (!/^[-+\d.\s]+$/.test(style.scale) || style.scale.split(/\s+/).length > 2) ||
+          style.rotate !== 'none' && !/^[-+\d.]+(?:deg|rad|grad|turn)$/.test(style.rotate) ||
+          !/^(?:[-+\d.]+px\s+){1,2}[-+\d.]+px$/.test(style.transformOrigin) ||
+          !['view-box', 'fill-box'].includes(style.transformBox)) return false;
+      return true;
+    };
+    const simpleClip = (element: Element) => {
+      const value = getComputedStyle(element).clipPath;
+      if (value === 'none') return true;
+      const declared = /^url\(#([^)]*)\)$/.exec(element.getAttribute('clip-path') ?? '')?.[1];
+      const reference = /^url\(["']?([^"')]+)["']?\)$/.exec(value)?.[1];
+      if (!declared || !reference) return false;
+      try {
+        const resolved = new URL(reference, document.baseURI), location = new URL(document.URL);
+        if (resolved.hash !== '#' + declared || resolved.origin !== location.origin || resolved.pathname !== location.pathname || resolved.search !== location.search) return false;
+      } catch {return false;}
+      const definition = original.find(node => node.id === declared), rectangle = definition?.firstElementChild as SVGGraphicsElement | null;
+      if (!definition || definition.tagName.toLowerCase() !== 'clippath' || definition.children.length !== 1 ||
+          definition.getAttribute('clipPathUnits') !== 'userSpaceOnUse' || rectangle?.tagName.toLowerCase() !== 'rect') return false;
+      if (![definition, rectangle].every(node => {
+        const style = getComputedStyle(node);
+        return !node.hasAttribute('transform') && neutral(style) && style.clipPath === 'none' &&
+          style.offsetPath === 'none' && style.visibility === 'visible' && style.display !== 'none';
+      })) return false;
+      const style = getComputedStyle(rectangle), box = rectangle.getBBox();
+      return Number(rectangle.getAttribute('rx') ?? 0) === 0 && Number(rectangle.getAttribute('ry') ?? 0) === 0 &&
+        [style.rx, style.ry].every(radius => radius === 'auto' || /^0(?:\.0+)?(?:px|%)?$/.test(radius)) &&
+        finite(box.x, box.y, box.width, box.height);
+    };
+    const uniformAncestor = (style: CSSStyleDeclaration) => {
+      if (['translate', 'rotate', 'scale', 'perspective'].some(property => {
+        const value = style.getPropertyValue(property);
+        return value && value !== 'none';
+      })) return false;
+      try {
+        const matrix = style.transform === 'none' ? new DOMMatrix() : new DOMMatrix(style.transform);
+        return matrix.is2D && finite(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f) &&
+          matrix.a === matrix.d && matrix.a > 0 && matrix.b === 0 && matrix.c === 0;
+      } catch {return false;}
+    };
+    let batchable = original.every(element => {
+      const tag = element.tagName.toLowerCase();
+      return ['svg', 'defs', 'path', 'clippath', 'rect'].includes(tag) &&
+        (tag !== 'svg' || element === svg) &&
+        (tag !== 'rect' || element.parentElement?.tagName.toLowerCase() === 'clippath') && plain(element) && simpleClip(element);
+    }) && neutral(getComputedStyle(svg));
+    for (let ancestor = svg.parentElement; ancestor; ancestor = ancestor.parentElement) {
+      const style = getComputedStyle(ancestor);
+      batchable &&= uniformAncestor(style) && style.filter === 'none' && style.backdropFilter === 'none' &&
+        style.maskImage === 'none' && style.mixBlendMode === 'normal' && style.isolation === 'auto' &&
+        ['', '1', 'normal'].includes(style.getPropertyValue('zoom')) &&
+        !ancestor.getAnimations().some(animation => animation.playState !== 'finished' && animation.playState !== 'idle');
+      if (ancestor === document.fullscreenElement) break;
+    }
+    // Resolve supports in the detached image's exact viewport, not by assuming
+    // that a fractional DOM stage and its integer native bitmap have one CTM.
+    let nativeRoot = new DOMMatrix();
+    // getScreenCTM can return the legacy SVGMatrix without an is2D property.
+    // Style guards above exclude nonplanar transforms; copy its six finite
+    // affine coefficients into an actual DOMMatrix before composing supports.
+    const affine = (matrix: DOMMatrix) => new DOMMatrix([matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f]);
+    const camera = svg.viewBox.baseVal, aspect = svg.preserveAspectRatio.baseVal, screen = svg.getScreenCTM(),
+      screenMatrix = screen && affine(screen);
+    if (!finite(camera.x, camera.y, camera.width, camera.height) || camera.width <= 0 || camera.height <= 0 ||
+        !screenMatrix || screen?.is2D === false || !finite(screenMatrix.a, screenMatrix.b, screenMatrix.c, screenMatrix.d, screenMatrix.e, screenMatrix.f) ||
+        screenMatrix.a * screenMatrix.d - screenMatrix.b * screenMatrix.c === 0) batchable = false;
+    else {
+      let sx = width / camera.width, sy = height / camera.height, ox = 0, oy = 0;
+      if (aspect.align !== 1) {
+        if (aspect.align < 2 || aspect.align > 10 || ![1, 2].includes(aspect.meetOrSlice)) batchable = false;
+        const scale = aspect.meetOrSlice === 2 ? Math.max(sx, sy) : Math.min(sx, sy);
+        sx = sy = scale;
+        ox = (width - camera.width * scale) * ((aspect.align - 2) % 3) / 2;
+        oy = (height - camera.height * scale) * Math.floor((aspect.align - 2) / 3) / 2;
+      }
+      nativeRoot = new DOMMatrix([sx, 0, 0, sy, ox - camera.x * sx, oy - camera.y * sy]);
+    }
+    const supports: Support[] = [];
+    if (batchable) {
+      const inverse = screenMatrix!.inverse();
+      for (const element of painted as SVGGraphicsElement[]) {
+        const screen = element.getScreenCTM();
+        if (!screen || screen.is2D === false) {batchable = false; break;}
+        const box = element.getBBox(), local = inverse.multiply(affine(screen)), matrix = nativeRoot.multiply(local), style = getComputedStyle(element);
+        if (!matrix.is2D || !finite(box.x, box.y, box.width, box.height, matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f) ||
+            matrix.a * matrix.d - matrix.b * matrix.c === 0) {batchable = false; break;}
+        const points = [[box.x, box.y], [box.x + box.width, box.y], [box.x, box.y + box.height], [box.x + box.width, box.y + box.height]]
+          .map(([x, y]) => new DOMPoint(x, y).matrixTransform(matrix));
+        const half = style.stroke !== 'none' && Number(style.strokeOpacity) > 0 ? parseFloat(style.strokeWidth) / 2 : 0;
+        const margin = 2 + half * Math.hypot(matrix.a, matrix.b, matrix.c, matrix.d) * Math.max(Number(style.strokeMiterlimit), Math.SQRT2);
+        const support = {left: Math.floor(Math.min(...points.map(point => point.x)) - margin),
+          top: Math.floor(Math.min(...points.map(point => point.y)) - margin),
+          right: Math.ceil(Math.max(...points.map(point => point.x)) + margin),
+          bottom: Math.ceil(Math.max(...points.map(point => point.y)) + margin)};
+        if (!finite(support.left, support.top, support.right, support.bottom)) {batchable = false; break;}
+        supports.push(support);
+      }
+    }
+    const overlaps = (a: Support, b: Support) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const comparison = (task: typeof tasks[number]): Support => ({left: task.region.left, top: task.region.top,
+      right: task.region.left + task.region.width, bottom: task.region.top + task.region.height});
+    const support = (task: typeof tasks[number]): Support => ({left: Math.min(...task.indices.map(index => supports[index]!.left)),
+      top: Math.min(...task.indices.map(index => supports[index]!.top)), right: Math.max(...task.indices.map(index => supports[index]!.right)),
+      bottom: Math.max(...task.indices.map(index => supports[index]!.bottom))});
+    const groups: (typeof tasks)[] = [];
+    for (const task of tasks) {
+      const area = batchable ? support(task) : null, box = comparison(task);
+      const interior = area && area.left > 0 && area.top > 0 && area.right < width && area.bottom < height &&
+        box.left > 0 && box.top > 0 && box.right < width && box.bottom < height;
+      const group = interior ? groups.find(members => members.every(other => {
+        const otherSupport = support(other), otherBox = comparison(other);
+        return otherSupport.left > 0 && otherSupport.top > 0 && otherSupport.right < width && otherSupport.bottom < height &&
+          otherBox.left > 0 && otherBox.top > 0 && otherBox.right < width && otherBox.bottom < height &&
+          !task.indices.some(index => other.indices.includes(index)) && !overlaps(area, otherBox) && !overlaps(otherSupport, box);
+      })) : undefined;
+      if (group) group.push(task); else groups.push([task]);
+    }
+    const batches = groups.map(members => {
+      const left = Math.min(...members.map(task => task.region.left)), top = Math.min(...members.map(task => task.region.top));
+      return {members, indices: [...new Set(members.flatMap(task => task.indices))].sort((a, b) => a - b),
+        labels: [...new Set(members.filter(task => task.label).flatMap(task => task.indices))].sort((a, b) => a - b),
+        region: {left, top, width: Math.max(...members.map(task => task.region.left + task.region.width)) - left,
+          height: Math.max(...members.map(task => task.region.top + task.region.height)) - top}};
+    });
+    const originalPaint = elements.map(element => ({display: element.style.display,
+      opacity: element.style.opacity, fill: element.style.fill, stroke: element.style.stroke,
+      fillOpacity: element.style.fillOpacity, strokeOpacity: element.style.strokeOpacity}));
+    // Queue metadata, not every full SVG. Each capture restores the shared
+    // detached clone synchronously, before any decoder can yield control.
+    const removedSnapshot = (indices: number[]) => {
+      try {
+        indices.forEach(index => elements[index]!.style.display = 'none');
+        return snapshot();
+      } finally {
+        indices.forEach(index => elements[index]!.style.display = originalPaint[index]!.display);
+      }
+    };
+    const lastSnapshot = (indices: number[]) => {
+      try {
         indices.forEach(index => clone.append(elements[index]!));
-        const last = await raster();
+        return snapshot();
+      } finally {
         elements.forEach(element => clone.append(element));
-        const paintedColor = (value: string) => value !== 'none' && value !== 'transparent' &&
-          !/\/\s*0(?:\.0+)?\s*\)$/.test(value) && !/^(?:rgba|hsla)\([^,]*,[^,]*,[^,]*,\s*0(?:\.0+)?\s*\)$/.test(value);
-        const selected = new Set(indices), old = elements.map(element => ({display: element.style.display,
-          opacity: element.style.opacity, fill: element.style.fill, stroke: element.style.stroke,
-          fillOpacity: element.style.fillOpacity, strokeOpacity: element.style.strokeOpacity}));
+      }
+    };
+    const paintedColor = (value: string) => value !== 'none' && value !== 'transparent' &&
+      !/\/\s*0(?:\.0+)?\s*\)$/.test(value) && !/^(?:rgba|hsla)\([^,]*,[^,]*,[^,]*,\s*0(?:\.0+)?\s*\)$/.test(value);
+    const maskSnapshot = (indices: number[]) => {
+      const selected = new Set(indices);
+      try {
         elements.forEach((element, index) => {
           if (!selected.has(index)) element.style.display = 'none';
           else {
-            // Normalize explicit dimming only for the geometric core mask. The
-            // baseline/removal difference still uses the actual dimmed paint.
             element.style.opacity = '1';
-            // A disabled fill or stroke is not part of the authored glyph core.
             if (Number(element.style.fillOpacity) > 0) element.style.fillOpacity = '1';
             if (Number(element.style.strokeOpacity) > 0) element.style.strokeOpacity = '1';
-            // Keep stroke geometry and paint order active. Removing a halo
-            // changes WebKit's edge rasterization. Black ink over a white
-            // backing stroke separates glyph coverage without that switch.
+            // Keep stroke geometry and paint order active. A white backing
+            // stroke separates a halo from black glyph coverage.
             const filled = paintedColor(element.style.fill) && Number(element.style.fillOpacity) > 0;
             if (filled) element.style.fill = '#000000';
             if (paintedColor(element.style.stroke) && Number(element.style.strokeOpacity) > 0)
               element.style.stroke = filled && element.style.getPropertyValue('paint-order').startsWith('stroke') ? '#ffffff' : '#000000';
           }
         });
-        const mask = await raster();
-        elements.forEach((element, index) => Object.assign(element.style, old[index]!));
-        const coverage = new Uint8Array(evidence.delta.length);
-        let peak = 0;
-        for (let pixel = 0; pixel < coverage.length; pixel++) {
-          // Black coverage counts; a white halo and transparent pixels do not.
-          coverage[pixel] = Math.round(mask[pixel * 4 + 3]! * (255 - mask[pixel * 4]!) / 255);
-          peak = Math.max(peak, coverage[pixel]!);
-        }
-        let core = 0, shown = 0, unpainted = 0;
-        for (let pixel = 0; pixel < evidence.delta.length; pixel++)
-          if (coverage[pixel]! > 0 && coverage[pixel]! >= peak / 2) {
-            const full = Math.max(
-              Math.abs(last[pixel * 4]! - evidence.removed[pixel * 4]!),
-              Math.abs(last[pixel * 4 + 1]! - evidence.removed[pixel * 4 + 1]!),
-              Math.abs(last[pixel * 4 + 2]! - evidence.removed[pixel * 4 + 2]!),
-              Math.abs(last[pixel * 4 + 3]! - evidence.removed[pixel * 4 + 3]!),
-            );
-            core++; if (full <= 0) unpainted++;
-            if (full > 0 && evidence.delta[pixel]! >= full / 2) shown++;
-          }
-        evidence.coreCoverage = core ? shown / core : 0;
-        evidence.unpaintedCore = unpainted;
+        return snapshot();
+      } finally {
+        elements.forEach((element, index) => Object.assign(element.style, originalPaint[index]!));
       }
+    };
+    const patchPixels = (source: Uint8ClampedArray, whole: Region, region: Region) => {
+      const pixels = new Uint8ClampedArray(region.width * region.height * 4);
+      for (let row = 0; row < region.height; row++) {
+        const start = ((region.top - whole.top + row) * whole.width + region.left - whole.left) * 4;
+        pixels.set(source.subarray(start, start + region.width * 4), row * region.width * 4);
+      }
+      return pixels;
+    };
+    const checked = new Map<string, {contributes: boolean; coreCoverage?: number; unpaintedCore?: number}>();
+    let cursor = 0, stopped = false;
+    let firstFailure: unknown;
+    const inspect = async (batch: typeof batches[number]) => {
+      // The existing native-support proof also bounds every carrier's possible
+      // ink in the full image. A strictly off-bitmap singleton has no pixels to
+      // contribute; keep its ordinary negative evidence without decoding SVGs.
+      if (batchable && batch.members.length === 1) {
+        const task = batch.members[0]!;
+        if (task.indices.length && task.indices.every(index => supports[index])) {
+          const area = support(task);
+          if (finite(area.left, area.top, area.right, area.bottom) && area.left < area.right && area.top < area.bottom &&
+              (area.right < 0 || area.bottom < 0 || area.left > width || area.top > height)) {
+            checked.set(task.key, task.label ? {contributes: false, coreCoverage: 0, unpaintedCore: 0} : {contributes: false});
+            return;
+          }
+        }
+      }
+      // Identical native crops keep unrelated clip-edge antialiasing from
+      // masquerading as contribution by the removed subject.
+      const baseline = await raster(snapshot(), batch.region);
+      if (stopped) return;
+      const removedBatch = await raster(removedSnapshot(batch.indices), batch.region);
+      if (stopped) return;
+      let lastBatch: Uint8ClampedArray | undefined, maskBatch: Uint8ClampedArray | undefined;
+      if (batch.labels.length) {
+        lastBatch = await raster(lastSnapshot(batch.labels), batch.region);
+        if (stopped) return;
+        maskBatch = await raster(maskSnapshot(batch.labels), batch.region);
+        if (stopped) return;
+      }
+      for (const task of batch.members) {
+        const {region} = task, actual = patchPixels(baseline, batch.region, region), removed = patchPixels(removedBatch, batch.region, region);
+        const delta = new Uint8Array(region.width * region.height);
+        const difference = (a: Uint8ClampedArray, b: Uint8ClampedArray, pixel: number) => Math.max(
+          Math.abs(a[pixel * 4]! - b[pixel * 4]!), Math.abs(a[pixel * 4 + 1]! - b[pixel * 4 + 1]!),
+          Math.abs(a[pixel * 4 + 2]! - b[pixel * 4 + 2]!), Math.abs(a[pixel * 4 + 3]! - b[pixel * 4 + 3]!),
+        );
+        for (let pixel = 0; pixel < delta.length; pixel++) delta[pixel] = difference(actual, removed, pixel);
+        const evidence: {contributes: boolean; coreCoverage?: number; unpaintedCore?: number} = {contributes: delta.some(value => value > 0)};
+        if (task.label) {
+          const last = patchPixels(lastBatch!, batch.region, region), mask = patchPixels(maskBatch!, batch.region, region);
+          const coverage = new Uint8Array(delta.length);
+          let peak = 0;
+          for (let pixel = 0; pixel < coverage.length; pixel++) {
+            coverage[pixel] = Math.round(mask[pixel * 4 + 3]! * (255 - mask[pixel * 4]!) / 255);
+            peak = Math.max(peak, coverage[pixel]!);
+          }
+          let core = 0, shown = 0, unpainted = 0;
+          for (let pixel = 0; pixel < delta.length; pixel++)
+            if (coverage[pixel]! > 0 && coverage[pixel]! >= peak / 2) {
+              const full = difference(last, removed, pixel);
+              core++; if (full <= 0) unpainted++;
+              if (full > 0 && delta[pixel]! >= full / 2) shown++;
+            }
+          evidence.coreCoverage = core ? shown / core : 0;
+          evidence.unpaintedCore = unpainted;
+        }
+        checked.set(task.key, evidence);
+      }
+    };
+    const worker = async () => {
+      while (!stopped && cursor < batches.length) {
+        try {await inspect(batches[cursor++]!);}
+        catch (error) {
+          if (!stopped) {stopped = true; firstFailure = error;}
+          throw error;
+        }
+      }
+    };
+    // On failure, stop issuing phases/jobs and wait for bounded in-flight
+    // decodes to release their resources before returning the first error.
+    await Promise.allSettled(Array.from({length: Math.min(4, batches.length)}, worker));
+    if (stopped) throw firstFailure;
+    return keyed.map(subject => {
+      const evidence = checked.get(subject.key)!;
       // Ignore antialias edges and at most 1% of core pixels for rounding;
-      // the rest must retain half their unobscured contribution. This rejects
-      // an opaque crossing or missing word without per-glyph renders.
-      if (!evidence.contributes || (subject.label && evidence.coreCoverage! < .99)) missing.push(`${subject.name} (contributes: ${evidence.contributes}, glyph core: ${evidence.coreCoverage ?? 'shape'}, unpainted core: ${evidence.unpaintedCore ?? 'shape'})`);
-    }
-    return missing;
-  }, subjects);
-  assert.deepEqual(missing, [], `${step} at 320px: subjects have missing or obscured paint: ${missing.join(', ')}`);
+      // the rest must retain half their unobscured contribution.
+      return {painted: evidence.contributes && (!subject.label || evidence.coreCoverage! >= .99),
+        detail: `${subject.name} (contributes: ${evidence.contributes}, glyph core: ${evidence.coreCoverage ?? 'shape'}, unpainted core: ${evidence.unpaintedCore ?? 'shape'})`};
+    });
+  }, {subjects, visibleScreen, alternatives});
+  return named.map((subject, index) => ({ ...subject, ...evidence[index]! }));
 }
 
 async function reviewNarrowOpening(
@@ -898,10 +1354,10 @@ async function reviewNarrowOpening(
     false,
     `${step} at 320px: page overflows`,
   );
-  const opening = await inspectStoryFrame(reader, frame),
+  const opening = await inspectStoryFrame(reader, frame, false),
     targets = frame.targets.filter((target) => target.opening);
   const verified = verifyStoryTargets(frame, [opening], step, 320, targets);
-  const indices = new Set(targets.flatMap((target) => target.indices));
+  const indices = new Set(storyIndices(frame, targets));
   const labels = frame.labels.filter((label) => label.indices.some((index) => indices.has(index)));
   let minimumLabelPx: number | null = null;
   for (const label of labels) {
@@ -910,16 +1366,21 @@ async function reviewNarrowOpening(
       Math.min(
         ...label.indices
           .filter((index) => indices.has(index))
-          .map((index) => opening.ink.find((ink) => ink.index === index)!.scale),
+          .map(index => {
+            const carriers = frame.alternatives?.find(group => group.includes(index)) ?? [index];
+            const ink = opening.ink.find(ink => carriers.includes(ink.index) && ink.visible && ink.complete &&
+              covered(ink.box, [opening.viewport]));
+            assert.ok(ink, `${step} at 320px: ${label.text} has no complete visible glyph carrier`);
+            return ink.scale;
+          }),
       );
     assert.ok(readableOpeningLabel(pixels), `${step} at 320px: ${label.text} reads at ${pixels}px, below 12px`);
     minimumLabelPx = minimumLabelPx === null ? pixels : Math.min(minimumLabelPx, pixels);
   }
   assert.ok(verified.size, `${step} at 320px: no opening subject is painted`);
-  await verifyNarrowPaint(reader, frame, [
-    ...targets.map(target => ({name: target.name, indices: target.indices})),
-    ...labels.map(label => ({name: `label ${label.text}`, indices: label.indices.filter(index => indices.has(index)), label: true})),
-  ], step);
+  const paint = await inspectStoryPaint(reader, frame, storyPaintSubjects(frame, targets), opening.visibleScreen);
+  const missing = paint.filter(subject => !subject.painted).map(subject => subject.detail);
+  assert.deepEqual(missing, [], `${step} at 320px: subjects have missing or obscured paint: ${missing.join(', ')}`);
   return {
     reviewed: true,
     width: 320,
@@ -1008,7 +1469,7 @@ export async function reviewStoryScenario(
         `${step.step}: page overflows`,
       );
       const frame = frames.get(step.step)!;
-      const measured = { ...frame, targets: [...frame.targets, { name: 'labels', indices: frame.labels.flatMap(l => l.indices), opening: false }] };
+      const measured = { ...frame, measure: [...(frame.measure ?? []), ...frame.labels.flatMap(label => label.indices)] };
       const opening = await inspectStoryFrame(reader, measured),
         views = [opening];
       if (directory)
