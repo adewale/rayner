@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Text, VMobject } from '../../../src/index.ts';
+import { Text, VMobject, toSvgString } from '../../../src/index.ts';
 import { loadFonts, loadProject } from '../../../explain/testing.ts';
 import { routeInkCheck } from '../lib/route-ink/fidelity.ts';
 import Refusals from './scene.ts';
-import { SEAL_AT } from './picture.ts';
+import { SEAL_AT, RAIL, FIX_NAME } from './picture.ts';
 import type { World } from './model.ts';
+import type { Box, Mobject, Scene } from '../../../src/index.ts';
+import {renderAsync} from '@resvg/resvg-js';
+import {SPACE,STROKE} from '../lib/poppy-kit.ts';
 
 await loadFonts();
 
@@ -168,4 +171,67 @@ test('tickets preserve station ink and lane signs; delegations preserve the stat
   ]);
   assert.equal(trips.size, 8, 'all authored ticket steps and trouble identities were witnessed');
   assert.equal(tickets.size, 14, 'all fourteen authored request journeys paint');
+});
+
+
+/** Drawable paths and their real stroke reach, without Text's advance rectangle. */
+function railInkBounds(object: Mobject): Box {
+  const boxes = object.family().flatMap(part => {
+    if (!(part instanceof VMobject) || !part.hasPoints()) return [];
+    const box = part.box()!, half = part.style.stroke === 'none' ? 0 : part.style.strokeWidth / 2;
+    return [[box[0]-half,box[1]-half,box[2]+half,box[3]+half] as Box];
+  });
+  assert.ok(boxes.length);
+  return [Math.min(...boxes.map(b=>b[0])),Math.min(...boxes.map(b=>b[1])),Math.max(...boxes.map(b=>b[2])),Math.max(...boxes.map(b=>b[3]))];
+}
+function railMask(scene: Scene, object: Mobject, width: number, oldHeight = false): string {
+  const copy = object.copy(); if (oldHeight) copy.shift([0,-SPACE.xs]);
+  for (const part of copy.family()) {
+    if (!(part instanceof VMobject)) continue;
+    part.setStyle({fill:part.style.fill==='none'?'none':'#ffffff',stroke:part.style.stroke==='none'?'none':'#ffffff',opacity:1},false);
+  }
+  return toSvgString({colors:scene.colors,frame:scene.frame,mobjects:[copy]}, {width,background:'#000000'});
+}
+function railAbsent(scene: Scene, object: Mobject, width: number): string {
+  const family=object.family(),alpha=family.map(part=>part.style.opacity);
+  try {family.forEach(part=>part.setStyle({opacity:0},false));return toSvgString(scene,{width});}
+  finally {family.forEach((part,i)=>part.setStyle({opacity:alpha[i]!},false));}
+}
+
+test('the remedy rail keeps all six lit names and their native glyph ink above fixed underlines and within the outcome/frame corridor', async()=>{
+  const project=await loadProject(Refusals,import.meta.dirname);
+  assert.equal(project.scenarios.length,1);assert.equal(project.scenarios[0]!.trace.steps.length,9);
+  const lit=new Set<string>(),oldIntersections=new Set<string>();let resting=0,pairs=0,nativePairs=0;
+  await new project.scenarios[0]!.Scene({skipUntil:Infinity,async frame(){},async stepEnd(scene){
+    resting++;const find=(key:string)=>{const matches=scene.familyMembers().filter(part=>part.key===key);assert.equal(matches.length,1,key);return matches[0]!;};
+    const outcome=scene.familyMembers().find(part=>part.key==='outcome');
+    for(const fix of RAIL){
+      const object=find(`rail:${fix}`),name=find(`rail:${fix}:name`),word=railInkBounds(name),icon=railInkBounds(object);
+      assert.equal((name as Text).text,FIX_NAME[fix]);
+      assert.ok(word[1]>-4.5&&word[3]<4.5&&icon[1]>-4.5&&icon[3]<4.5,'all real rail ink stays inside the authored frame');
+      if(outcome)assert.ok(Math.max(icon[3],word[3])<railInkBounds(outcome)[1],'the whole shifted row remains below the outcome');
+      const strike=scene.familyMembers().find(part=>part.key===`rail:${fix}:strike`);
+      if(strike&&outcome)assert.ok(railInkBounds(strike)[3]<railInkBounds(outcome)[1],'a tempting-remedy strike remains below the outcome');
+      const mark=scene.familyMembers().find(part=>part.key===`rail:${fix}:mark`);if(!mark)continue;
+      lit.add(fix);pairs++;const underline=railInkBounds(mark);
+      assert.ok(Math.abs(mark.center()[1]+4.4)<1e-6,'the underline retains its original absolute height');
+      assert.ok(Math.abs(mark.width()-name.width())<1e-6,'each underline retains the full name width');
+      assert.ok(word[1]-underline[3]>=STROKE.hair,'drawable descenders clear the underline by at least one hair stroke');
+      for(const width of[320,358,848,1280]){
+        // Every mutation is restored and all immutable inputs are serialized before awaiting native work.
+        const full=toSvgString(scene,{width}),withoutName=railAbsent(scene,name,width),withoutMark=railAbsent(scene,mark,width),glyph=railMask(scene,name,width),line=railMask(scene,mark,width),oldGlyph=railMask(scene,name,width,true);
+        const [a,b,c,d,e,f]=await Promise.all([full,withoutName,withoutMark,glyph,line,oldGlyph].map(svg=>renderAsync(svg,{font:{loadSystemFonts:false}})));
+        const actual=a!.pixels,absentName=b!.pixels,absentMark=c!.pixels,wordInk=d!.pixels,markInk=e!.pixels,oldInk=f!.pixels;
+        assert.equal(actual.equals(absentName),false,'the actual lit word independently contributes');
+        assert.equal(actual.equals(absentMark),false,'the actual underline independently contributes');
+        let touching=0,oldTouching=0;
+        for(let pixel=0;pixel<wordInk.length;pixel+=4){if(markInk[pixel]!>0&&wordInk[pixel]!>0)touching++;if(markInk[pixel]!>0&&oldInk[pixel]!>0)oldTouching++;}
+        assert.equal(touching,0,`${fix}/${width}: no glyph antialias pixel meets its underline`);
+        if(fix==='sign-in'||fix==='fix'){assert.ok(oldTouching>0,'the original label height reproduces descender intrusion');oldIntersections.add(fix);}
+        nativePairs++;
+      }
+    }
+  }}).run();
+  assert.equal(resting,9);assert.equal(pairs,8);assert.equal(nativePairs,32);
+  assert.deepEqual([...lit].sort(),[...RAIL].sort());assert.deepEqual([...oldIntersections].sort(),['fix','sign-in']);
 });

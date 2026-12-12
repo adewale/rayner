@@ -84,7 +84,9 @@ export const DELEGATION_ROUTE: Vec[] = [[MARGIN.left, 4.3], SEAL_AT];
 // The slip and the panels below the map.
 const SLIP = { left: MARGIN.left, right: -0.4, top: 0.72, bottom: -1.92 };
 const OUTCOME_Y = -2.32;
-const RAIL_Y = -3.42, RAIL_LABEL_Y = -4.08;
+// Lift the object/name row together so descenders clear its fixed underline.
+const RAIL_Y = -3.42 + SPACE.xs, RAIL_LABEL_Y = -4.08 + SPACE.xs;
+const RAIL_MARK_Y = -4.4;
 
 /** The poppy.json, as a sheet of paper, for the transition that carries a fresh copy to the agent. */
 export const documentToken = (s: DrawContext): Mobject => sheet(s, { width: 0.9, height: 1.15, lines: 3 });
@@ -330,7 +332,7 @@ export function drawWorld(w: World, shown: Shown, s: DrawContext): Group {
     const name = parts.add(label(s, FIX_NAME[fix], { at: [x, RAIL_LABEL_Y], bold: lit, color: lit ? TONE.ink : TONE.soft }), `rail:${fix}:name`);
     if (lit) {
       emphasised(name, `the remedy applied: ${FIX_NAME[fix]}`);
-      parts.add(new Rectangle({ width: name.width(), height: 0.07, fill: TONE.ink, stroke: 'none', cornerRadius: 0.02 }).moveTo([x, RAIL_LABEL_Y - 0.32]), `rail:${fix}:mark`);
+      parts.add(new Rectangle({ width: name.width(), height: 0.07, fill: TONE.ink, stroke: 'none', cornerRadius: 0.02 }).moveTo([x, RAIL_MARK_Y]), `rail:${fix}:mark`);
     }
     if (struck) parts.add(poly([[x - 0.5, RAIL_Y - 0.42], [x - 0.42, RAIL_Y - 0.5], [x + 0.5, RAIL_Y + 0.42], [x + 0.42, RAIL_Y + 0.5]], TONE.ink), `rail:${fix}:strike`);
   });
