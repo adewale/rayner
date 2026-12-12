@@ -1,7 +1,7 @@
 import { AnimationGroup, Scene } from '../../../src/index.ts';
-import { answerOf, setting, settingsOf, stage, Machine, view } from '../../../explain/index.ts';
+import { answerOf, setting, settingsOf, stage, Machine } from '../../../explain/index.ts';
 import type { ExplainerMeta, Transition } from '../../../explain/index.ts';
-import { beats, carry, flight, pass, storyStates } from '../lib/poppy-kit.ts';
+import { beats, carry, flight, pass, storyPlayer } from '../lib/poppy-kit.ts';
 import { POPPY_EVENTS, STORY, agentRequest, answer, next, start } from './model.ts';
 import type { PoppyEvent, Scope, World } from './model.ts';
 import { DOCUMENT_ROUTE, LANES, LANE_Y, PALETTE, REQUEST_TOKEN_SCALE, SEAL_AT, THIEF_FROM, documentToken, drawWorld, keyRoute, routeOf, sayWorld } from './picture.ts';
@@ -48,20 +48,11 @@ export default class Poppy extends Scene {
   override state: World = start(APPROVALS[settingsOf(this, Poppy).approve]!);
 
   override async construct() {
-    const approves = APPROVALS[settingsOf(this, Poppy).approve]!, scopes = approves.join(' and ');
-    // The world after each event of the story, from the model, so the words say what it computed.
-    const after = storyStates(this.state, STORY, next);
-    const answered = (event: number) => {
-      const last = after[event + 1]!.last;
-      if (last?.kind !== 'request') throw new Error(`the story expected a request at event ${event}`);
-      return last.answer;
-    };
-    const challenge = answered(4), both = answered(6), thief = answered(7);
-
+    const scopes = this.state.approves.join(' and ');
     // No heading on the stage: the picture takes the stage's full height, so its words read on a
     // phone; the page prints each step's title and line under the picture.
     const s = stage(this, { palette: { ...PALETTE }, heading: false });
-    const world = view(this, (w, _shown, drawing) => drawWorld(w, drawing), { drawing: s.drawing, place: false });
+    const world = s.view((w, _shown, drawing) => drawWorld(w, drawing));
 
     /** A request leaves the agent: its ticket appears on the agent's seal, follows its lane and stops where it rests. */
     const request = (t: Transition<World, PoppyEvent>) => {
@@ -69,7 +60,7 @@ export default class Poppy extends Scene {
       return beats(c, flight(c, 'ticket', [SEAL_AT, ...routeOf(lane).slice(1, 3)], TOKEN), { then: ['barrier'], lead: LEAD, fresh: FRESH });
     };
     const machine = new Machine<World, PoppyEvent>(this, {
-      start: start(approves),
+      start: this.state,
       // The last picture keeps the signed-out Session; the reader's own errand
       // starts before discovery, so every step of the promised protocol is available.
       liveStart: 'start',
@@ -129,6 +120,13 @@ export default class Poppy extends Scene {
         },
       },
     });
+    const { after, play } = storyPlayer(machine, STORY);
+    const answered = (event: number) => {
+      const last = after[event + 1]!.last;
+      if (last?.kind !== 'request') throw new Error(`the story expected a request at event ${event}`);
+      return last.answer;
+    };
+    const challenge = answered(4), both = answered(6), thief = answered(7);
 
     await this.step('errand', {
       title: 'A stranger at the shop’s door',
@@ -144,14 +142,14 @@ export default class Poppy extends Scene {
       caption:
         'The agent fetches example.com/.well-known/poppy.json. The file lists the ways in: the shop’s APIs, its website, its own agent to chat with, and the page where sign-in happens. The agent checks that the file speaks for the domain that served it, so a copy on another site cannot send it elsewhere. Four lanes now run between the agent and the Company, as Poppy calls the shop.',
     });
-    await this.play(machine.sendSequence(STORY.slice(0, 1)));
+    await play();
 
     await this.step('seal', {
       title: 'The agent seals what it sends',
       line: 'The seal says which agent is asking, and for which User.',
       caption: `The agent adds a medium to the cart. The request carries a Session header, drawn as the wax seal, signed with the agent’s published keys. The Company now knows the agent, a User ID and a Session for the cart. The User ID is a pseudonym made for this Company, so the shop still does not know you. ${answerOf(this)}.`,
     });
-    await this.play(machine.sendSequence(STORY.slice(1, 2)));
+    await play();
 
     await this.step('lanes', {
       title: 'One Session, three lanes',
@@ -159,14 +157,14 @@ export default class Poppy extends Scene {
       caption:
         'A fresh seal identifies the same agent on each lane. The agent’s browser joins the Session with a one-time code, so the website sees the same visitor and the same cart. In the chat, the Company’s own agent answers a question about sizes, and each message says whether a person or an AI wrote it. Look at what the Company knows: the Session has not changed.',
     });
-    await this.play(machine.sendSequence(STORY.slice(2, 4)));
+    await play(2);
 
     await this.step('challenge', {
       title: 'A seal is not a key',
       line: `Exchange refused: ${challenge.status}, it needs ${challenge.needs}.`,
       caption: `Now the errand itself. The exchange would change order 1042, so the request stops short of the Company: ${challenge.status}, naming the permission it needs, ${challenge.needs}. A Session header never grants account access, whatever it says. That takes a second proof, and the agent cannot make that one for itself.`,
     });
-    await this.play(machine.sendSequence(STORY.slice(4, 5)));
+    await play();
 
     await this.step('approve', {
       title: 'You hand over a key, not your password',
@@ -174,7 +172,7 @@ export default class Poppy extends Scene {
       predict: { options: ['Accept', 'Refuse'], answer: both.status === 200 ? 'Accept' : 'Refuse' },
       caption: `On the shop’s own page you approve ${scopes}. Each tooth on the key stands for one granted scope. The agent gets this key without learning your password. The Session stays separate until a request carries the key.`,
     });
-    await this.play(machine.sendSequence(STORY.slice(5, 6)));
+    await play();
 
     const made = both.status === 200;
     await this.step('both', {
@@ -186,14 +184,14 @@ export default class Poppy extends Scene {
           : `That does not cover an exchange, so the answer is ${both.status}, naming ${both.needs}. The Company grants no scope beyond what you approved, so the agent has to ask you again. Switch “You approve” to see the exchange go through.`
       }`,
     });
-    await this.play(machine.sendSequence(STORY.slice(6, 7)));
+    await play();
 
     await this.step('thief', {
       title: 'A stolen key will not turn',
       line: `${thief.status} ${thief.error}: the key belongs to another seal.`,
       caption: `Suppose a thief copies the key. It has to send it under a seal of its own, and the Company sees a key issued to agent.example arriving under another agent’s seal: ${thief.status} ${thief.error}. What the Company knows does not change. A whole request copied in transit could be replayed to the same address for a short time, which is why the agent signs a fresh seal for each request.`,
     });
-    await this.play(machine.sendSequence(STORY.slice(7, 8)));
+    await play();
 
     const retry = answer(agentRequest(after.at(-1)!, 'exchange'));
     await this.step('sign-out', {
@@ -201,6 +199,6 @@ export default class Poppy extends Scene {
       line: `Exchange before sign-out: ${both.status}. A new attempt now: ${retry.status}.`,
       caption: `The earlier exchange got ${both.status}. Sign-out ends account access. The same User ID and cart remain. A fresh exchange would get ${retry.status}, asking for ${retry.needs}. Switch “You approve” and compare the two answers again. To try it yourself, start with “Read poppy.json”.`,
     });
-    await this.play(machine.sendSequence(STORY.slice(8, 9)));
+    await play();
   }
 }

@@ -1,5 +1,5 @@
 import { Scene, Group, Text, FadeIn, keyed } from '../../../src/index.ts';
-import { setting, settingsOf, stage, having, Machine, view } from '../../../explain/index.ts';
+import { setting, settingsOf, stage, having, Machine } from '../../../explain/index.ts';
 import type { DrawContext, ExplainerMeta } from '../../../explain/index.ts';
 import { bloomStory, locations, saturation, ROW_EVENTS, rowStart, rowNext } from './model.ts';
 import type { Row, RowEvent } from './model.ts';
@@ -213,7 +213,7 @@ export default class BloomFilter extends Scene {
     });
     await s.clear({ runTime: 0.18 });
     this.state = start;
-    const row = view(this, (st, _shown, drawing) => drawRow(drawing, st), { drawing: s.drawing, place: false });
+    const row = s.view((st, _shown, drawing) => drawRow(drawing, st));
     const machine = new Machine<Row, RowEvent>(this, {
       start,
       events: ROW_EVENTS,

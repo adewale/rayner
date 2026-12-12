@@ -1,10 +1,10 @@
 import { AnimationGroup, Scene, Succession, Text } from '../../../src/index.ts';
 import type { Animation, Mobject } from '../../../src/index.ts';
-import { answerOf, stage, Machine, view } from '../../../explain/index.ts';
+import { answerOf, stage, Machine } from '../../../explain/index.ts';
 import type { Choreography, ExplainerMeta, Transition } from '../../../explain/index.ts';
-import { storyStates, beats, pass, sheet } from '../lib/poppy-kit.ts';
+import { storyPlayer, beats, pass, sheet } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
-import { EVENTS, GATE_NAME, SERVER_ORDER, STORY, next, progress, start } from './model.ts';
+import { EVENTS, GATE_NAME, STORY, next, progress, start } from './model.ts';
 import type { DiscoveryEvent, Server, World } from './model.ts';
 import { BOARD_SHEET, DOORSTEP, PALETTE, STREET_X, drawWorld, sayWorld } from './picture.ts';
 
@@ -48,7 +48,7 @@ export default class PoppyDiscovery extends Scene {
 
   override async construct() {
     const s = stage(this, { palette: { ...PALETTE }, heading: false });
-    const world = view(this, (w, _shown, drawing) => drawWorld(w, drawing), { drawing: s.drawing, place: false });
+    const world = s.view((w, _shown, drawing) => drawWorld(w, drawing));
 
     /** Parts only the new picture has, brought in one after another in this order, where present. */
     const bring = (c: Choreography, keys: readonly string[], create: readonly string[] = []): Beat[] =>
@@ -95,7 +95,7 @@ export default class PoppyDiscovery extends Scene {
     };
 
     const machine = new Machine<World, DiscoveryEvent>(this, {
-      start: start(),
+      start: this.state,
       events: EVENTS,
       labels: {
         shop: 'Real shop', copy: 'Copy on examp1e.com', claim: 'evil.example claims the issuer', upload: 'Upload via redirect',
@@ -109,24 +109,20 @@ export default class PoppyDiscovery extends Scene {
         view: world, during: 'sheet:token', present: ['url:host', 'url:path', 'shop:name', 'shop:door'], absent: ['sheet'],
       }] : [],
       runTime: ({ event, after }) => (event !== 'check' ? 0.7 : after.ran === 1 ? 1.95 : after.ran === 2 ? 1.35 : 1.55),
-      transition: {
-        check,
+      transition: (t) => {
+        if (t.event === 'check') return check(t);
         // Choosing a server is a cut to another shop: the last run's parts go, the fascia's name is replaced.
-        ...Object.fromEntries(SERVER_ORDER.map((e) => [e, (t: Transition<World, DiscoveryEvent>) => {
-          const c = t.choreograph(world);
-          return beats(c, () => [], { fresh: runParts(c) });
-        }])),
+        const c = t.choreograph(world);
+        return beats(c, () => [], { fresh: runParts(c) });
       },
     });
+    const { after, play } = storyPlayer(machine, STORY);
 
-    const after = storyStates(this.state, STORY, next);
     const verdict = (server: Server) => {
       const result = progress(after.findLast(w => w.server === server)!).verdict;
       if (!result) throw new Error(`The story stops before the verdict for ${server}`);
       return result;
     };
-    let played = 0;
-    const play = async (n: number) => { await this.play(machine.sendSequence(STORY.slice(played, played + n))); played += n; };
 
     await this.step('stranger', {
       title: 'Anyone can copy the shop’s file',

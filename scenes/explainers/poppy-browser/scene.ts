@@ -1,9 +1,9 @@
 import { clearRoute } from '../lib/clear-route.ts';
 import { AnimationGroup, Group, Rectangle, Scene, Text } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import { answerOf, setting, settingsOf, stage, Machine, view } from '../../../explain/index.ts';
+import { answerOf, setting, settingsOf, stage, Machine } from '../../../explain/index.ts';
 import type { ExplainerMeta, DrawContext, Transition } from '../../../explain/index.ts';
-import { storyStates, TONE, beats, carry, codeSlip, cookie, flight, pass } from '../lib/poppy-kit.ts';
+import { storyPlayer, TONE, beats, carry, codeSlip, cookie, flight, pass } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
 import { ATTACK_CODE, JOIN_EVENTS, PHISH_CODE, bound, end, next, start, storyOf, websiteAllows } from './model.ts';
 import type { JoinEvent, SignIn, World } from './model.ts';
@@ -79,13 +79,8 @@ export default class PoppyBrowser extends Scene {
 
   override async construct() {
     const signIn = this.state.signIn, story = storyOf(signIn);
-    const after = storyStates(this.state, story, next);
-    const browsed = after[story.indexOf('browse') + 1]!.last;
-    if (browsed?.event !== 'browse') throw new Error('the story has no browse');
-    const signedIn = browsed.visit.via === 'session';
-
     const s = stage(this, { palette: { ...PALETTE }, heading: false });
-    const world = view(this, (w, sh, drawing) => drawWorld(w, drawing, sh), { drawing: s.drawing, place: false });
+    const world = s.view((w, sh, drawing) => drawWorld(w, drawing, sh));
 
     const codeOf = (t: Pick<Transition<World, JoinEvent>, 'event' | 'after'>) => {
       const last = t.after.last;
@@ -94,7 +89,7 @@ export default class PoppyBrowser extends Scene {
     };
 
     const machine = new Machine<World, JoinEvent>(this, {
-      start: start(signIn),
+      start: this.state,
       events: JOIN_EVENTS,
       labels: {
         fetch: 'Fetch a help page', load: 'Open the join page', authorize: 'Authorize the code', submit: 'Submit the form',
@@ -198,6 +193,10 @@ export default class PoppyBrowser extends Scene {
         },
       },
     });
+    const { after, play } = storyPlayer(machine, story);
+    const browsed = after[story.indexOf('browse') + 1]!.last;
+    if (browsed?.event !== 'browse') throw new Error('the story has no browse');
+    const signedIn = browsed.visit.via === 'session';
 
     await this.step('fetch', {
       title: 'Can the browser see your orders?',
@@ -205,14 +204,14 @@ export default class PoppyBrowser extends Scene {
       caption: 'The agent can fetch the size guide signed out. To use the same Session in its own browser, it needs a cookie. How can the browser get one while the agent keeps its key?',
     });
     await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
-    await this.play(machine.sendSequence(story.slice(0, 1)));
+    await play();
 
     await this.step('load', {
       title: 'A ticket torn in two',
       line: 'The page shows the code. The browser keeps the cookie.',
       caption: `The join page at example.com shows a one-time code. The response also sets a cookie that page scripts cannot read. ${answerOf(this)}.`,
     });
-    await this.play(machine.sendSequence(story.slice(1, 2)));
+    await play();
 
     const lacking = signIn === 'signed in without the browser scope';
     await this.step('authorize', {
@@ -223,8 +222,7 @@ export default class PoppyBrowser extends Scene {
         : signedIn ? 'The key includes poppy:browser-sign-in. The shop stamps the code for this Session and your account.'
           : 'The shop stamps the code for the Session alone.'),
     });
-    const k = story.indexOf('submit');
-    await this.play(machine.sendSequence(story.slice(2, k)));
+    await play(lacking ? 2 : 1);
 
     await this.step('submit', {
       title: 'The halves meet in one browser',
@@ -235,7 +233,7 @@ export default class PoppyBrowser extends Scene {
         options: ['Yes', 'No'], answer: websiteAllows(browsed.visit, 'orders:read', 'applies scopes').allowed ? 'Yes' : 'No',
       },
     });
-    await this.play(machine.sendSequence(story.slice(k, k + 1)));
+    await play();
 
     await this.step('browse', {
       title: signedIn ? 'The browser joins your account' : 'The browser joins signed out',
@@ -245,7 +243,7 @@ export default class PoppyBrowser extends Scene {
         : 'The shop recognises the Session but sees no account. Signing in the browser requires poppy:browser-sign-in.') +
         ' On a site that cannot enforce scopes, this permission gives full website access. The shop must disclose that at approval and set web.unscoped.',
     });
-    await this.play(machine.sendSequence(story.slice(k + 1, k + 2)));
+    await play();
 
     await this.step('logins', {
       title: 'What if the browser was already signed in?',
@@ -253,8 +251,8 @@ export default class PoppyBrowser extends Scene {
       caption: 'Joining without a key leaves an independent login alone. Joining with a key replaces it. When that Session’s account access ends, the browser signs out. The earlier login stays gone.',
     });
     // The map fades out whole, then the table fades in whole: no part shrinks, since the two pictures share nothing.
-    await this.play(s.clear({ runTime: 0.6 }));
-    await this.play(s.enter(drawLogins(s.drawing), { describe: sayLogins(), runTime: 0.7 }));
+    await s.clear({ runTime: 0.6 });
+    await s.enter(drawLogins(s.drawing), { describe: sayLogins(), runTime: 0.7 });
 
     await this.step('forge', {
       title: 'A stamped code without its cookie',
@@ -262,17 +260,17 @@ export default class PoppyBrowser extends Scene {
       caption: 'A form from another site submits a code authorised in another browser. The join cookie stays behind. Without that matching cookie, the shop refuses the join.',
     });
     // And back: the table fades out, and the map, with the attacker's browser now on it, fades in.
-    await this.play(s.clear({ runTime: 0.6 }));
+    await s.clear({ runTime: 0.6 });
     this.shown = { attacker: true };
     world.rebuild();
-    await this.play(s.enter(world, { describe: () => sayWorld(this.state, this.shown), runTime: 0.7 }));
-    await this.play(machine.sendSequence(story.slice(k + 2, k + 3)));
+    await s.enter(world, { describe: () => sayWorld(this.state, this.shown), runTime: 0.7 });
+    await play();
 
     await this.step('phish', {
       title: 'A cookie without a stamp',
       line: 'Try both cases. Which check protects each one?',
       caption: 'A code arrives in a message. The other browser has the matching cookie, but your agent stamps only codes it reads on its own browser’s join page. No check at the shop prevents this. Only your agent’s own rule does. Try the two failures in either order.',
     });
-    await this.play(machine.sendSequence(story.slice(k + 3, k + 4)));
+    await play();
   }
 }

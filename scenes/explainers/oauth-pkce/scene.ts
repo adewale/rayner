@@ -1,7 +1,7 @@
 import { Scene, Text, Arrow, Dot, AnimationGroup, Succession, FadeIn } from '../../../src/index.ts';
-import type { Choreography, Transition, Diagram, PictureNote, Stage, View, ExplainerMeta } from '../../../explain/index.ts';
+import type { Choreography, Diagram, PictureNote, Stage, View, ExplainerMeta } from '../../../explain/index.ts';
 import type { ScheduledAnimation } from '../../../src/index.ts';
-import { stage, setting, settingsOf, regionBox, Machine, view, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, regionBox, Machine, having } from '../../../explain/index.ts';
 import { card } from '../../../explain/drawing.ts';
 import { pkceChallenge, sha256 } from './model.ts';
 import { pkceFlow, theftFlow, lanes, readable, signInStart, signInNext, SIGN_IN_EVENTS, VERIFIER, GUESS, type Message, type SignIn, type SignInEvent } from './model.ts';
@@ -127,9 +127,7 @@ export default class OAuthExplainer extends Scene {
       const dv = having(sh, 'derive').derive;
       return { marks: { ...derive.trail(dv.walked), ...(dv.marked ? { C: CHALLENGE } : {}) } };
     });
-    const values = view(
-      this,
-      (_st, sh, drawing) => {
+    const values = s.view((_st, sh, drawing) => {
         const { lit } = having(sh, 'derive').derive;
         return card(
           drawing,
@@ -140,9 +138,7 @@ export default class OAuthExplainer extends Scene {
           ],
           { at: regionBox('full', { bottom: -3.9, top: -0.4 }), size: 0.27, lit: lit == null ? null : { row: lit }, key: 'values' },
         );
-      },
-      { drawing: s.drawing, place: false },
-    );
+      });
     await s.enter(values, { runTime: 0.35, shift: [0, -0.08] });
     const hops: [string, string][] = [
       ['V', 'H'],
@@ -282,7 +278,7 @@ export default class OAuthExplainer extends Scene {
     this.shown = {};
     /** The sign-in the machine plays: the state from here on. */
     const signIn = (st: OAuthState) => having(st, 'requested');
-    const sheet = view(this, (st, _shown, drawing) => signInPicture(signIn(st), drawing), { drawing: s.drawing, place: false });
+    const sheet = s.view((st, _shown, drawing) => signInPicture(signIn(st), drawing));
     s.keep(sheet, { describe: () => signInWords(signIn(this.state)) });
     // Checked on every frame, and through every transition from every state rayner check reaches: a code bound to a
     // challenge never gives the malicious app a token, in the model or in the picture.
@@ -316,18 +312,13 @@ export default class OAuthExplainer extends Scene {
       views: [sheet],
       // A token request travels there and its answer back (2.6 s); any other message travels once (1.4 s).
       runTime: ({ event }) => (event.endsWith('REDEEMS') ? 2.7 : 1.55),
-      transition: Object.fromEntries(
-        SIGN_IN_EVENTS.map((event) => [
-          event,
-          (t: Transition<OAuthState, SignInEvent>) => {
-            const after = signIn(t.after), c = t.choreograph(sheet);
-            // Each message travels from its sender to its receiver as a dot in the colour of what it carries, drawing
-            // its arrow; then its label comes in, and the notes under the parties follow.
-            const moves = SENDS[event].flatMap((id) => travel(c, id, tokenColor(id, after, s.drawing)));
-            return new Succession([...moves, c.rest({ runTime: 0.4 })]);
-          },
-        ]),
-      ),
+      transition: t => {
+        const after = signIn(t.after), c = t.choreograph(sheet);
+        // Each message travels from its sender to its receiver as a dot in the colour of what it carries, drawing
+        // its arrow; then its label comes in, and the notes under the parties follow.
+        const moves = SENDS[t.event].flatMap((id) => travel(c, id, tokenColor(id, after, s.drawing)));
+        return new Succession([...moves, c.rest({ runTime: 0.4 })]);
+      },
     });
     await this.play(machine.sendSequence(['AUTHORIZE_S256', 'INTERCEPT', 'APP_REDEEMS', 'REDIRECT', 'CLIENT_REDEEMS']));
     // A phone opens on the malicious app's request and the server's refusal.

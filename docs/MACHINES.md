@@ -80,7 +80,7 @@ event reached. A replayed machine therefore seeks, traces and records like any o
 | `next(state, event)` | The model's step, from the model module: a new state, or `refuse(reason)` when the state refuses the event, the reason in the reader's words (`undefined` refuses with no reason) |
 | `bound(state, event)` | Where the story stops though the model would go on: the reason, else `undefined` |
 | `end(state)` | Where the story ends: the reason when `state` is finished, else `undefined`. From a finished state every event the model would take is beyond the story with this reason, and its refusals stay refusals, so a live step that ends finished starts the reader from `start` |
-| `transition` | Authored motion per event ([below](#refused-events-bounds-and-authored-transitions)) |
+| `transition` | One rule for all events or a map for particular events ([below](#refused-events-bounds-and-authored-transitions)) |
 | `result({ event, before, after })` | A transient response for an accepted event, kept as `shown.result` outside durable state identity ([transient responses](#transient-responses)) |
 | `motion({ event, before, after, target })` | Keyed context that must be present, absent or clear of text during a travel beat, checked by `rayner check` ([context during a trip](#context-during-a-trip)) |
 | `views` | The pictures synced after each event, each a [`view(scene, draw)`](VIEWS.md) of this machine's scene; a view of another scene is refused at construction |
@@ -90,8 +90,11 @@ event reached. A replayed machine therefore seeks, traces and records like any o
 | `limit` | A positive finite integer: the most states exploration visits from one origin (default 256) |
 | `observe(state)` | Optional pure JSON observation the picture must distinguish. Defaults to the full model; equal observations may share a description, while different observations must have distinguishable accessible descriptions. It never changes exploration or which events and transitions are checked |
 
-The scene's initialized model field gives `new Machine(this, spec)` its state type `S`. Its `MachineSpec<S, E>` for events `E` types
-`start`, `next`, `bound`, `end`, the transitions and the views by `S`. A scene whose machine drives
+The scene's initialized model field gives `new Machine(this, spec)` its state type `S`.
+Write a shared transition directly in the constructor so TypeScript infers its event and states.
+The constructor expands that shorthand into the event map used by `machine.spec`.
+An explicitly typed `MachineSpec<S, E>` uses that map form.
+A scene whose machine drives
 one chapter of a state that changes shape ([typed state](REFERENCE.md#typed-state-and-shown)) narrows in
 `next` and in its transitions: `next: (st, e) => roundNext(having(st, 'pick'), e)`.
 
@@ -150,7 +153,18 @@ it (token-bucket's client sends ten requests). Exploration does not follow it ei
 player says the story stops there rather than that the model refuses. A bound only bounds:
 `rayner check` fails one placed on an event the model refuses anyway, since that is a refusal.
 
-An event may have authored motion instead of the keyed morph. The transition's `t.choreograph(view)`
+When every event follows the same motion rule, pass one function to the machine.
+For instance, every command in [Just Bash](../scenes/explainers/just-bash/scene.ts) runs on the same chain.
+
+```ts
+transition: t => commandRuns(t.choreograph(chain)),
+```
+
+Rayner supplies `t.event`, `t.before` and `t.after` when that event plays. The model's
+event list determines which events receive the rule. A refused event never plays it.
+For a few exceptions, supply a map instead. Other events keep the default keyed morph.
+
+The transition's `t.choreograph(view)`
 names the keyed parts of a view's picture and of its target, and each call animates some of
 them in the author's order; `rest()` moves every part no call named to its target, so a transition that
 forgets a part still ends on the target. From `ring-buffer`, with the refused push left out:

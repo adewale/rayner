@@ -4,7 +4,7 @@ import type { ScheduledAnimation } from '../../../src/index.ts';
 import { stage, setting, settingsOf, regionBox, answerOf, Machine, view } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
 import type { Card, CodeBlock } from '../../../explain/drawing.ts';
-import type { View, Choreography, Transition, ExplainerMeta } from '../../../explain/index.ts';
+import type { View, Choreography, ExplainerMeta } from '../../../explain/index.ts';
 import { RESULT, BRANCH_LINES, SOCKET_EVENTS, socketNext, socketBound, socketReplay, socketStart } from './model.ts';
 import type { SocketState, SocketEvent } from './model.ts';
 
@@ -70,18 +70,14 @@ export default class StateMachineExplainer extends Scene {
     this.state = { ...start };
     // send()'s code is drawn once; what the socket ran is boxed over it by the branch view.
     // Its lit bar is on the branch the last event ran, so the panel is a view of the state too.
-    const codeView = view(
-      this,
-      (st, _shown, drawing) => {
+    const codeView = s.view((st, _shown, drawing) => {
         const lines = st.branch && BRANCH_LINES[st.branch];
         return code(drawing, SEND_LINES, { at: CODE, size: 0.19, key: 'code', lit: lines ? { lines: [lines[0]!, lines.at(-1)!], as: 'run' } : null });
-      },
-      { drawing: s.drawing, place: false },
-    );
+      });
     await s.enter(codeView, { runTime: 0.4 });
     const codeLines = () => (codeView.current as CodeBlock).code.lines;
     // The card shows the state, not a copy of it: each sync rebuilds it from scene.state.
-    const readout = (this.readout = view(this, (st, _shown, drawing) => drawSocketCard(drawing, st, CARD), { drawing: s.drawing, place: false }));
+    const readout = (this.readout = s.view((st, _shown, drawing) => drawSocketCard(drawing, st, CARD)));
     s.keep(readout);
 
     const spans = branchSpans((codeView.current as CodeBlock).code);
@@ -121,61 +117,56 @@ export default class StateMachineExplainer extends Scene {
       views: [diagram, ring, branch, readout, codeView],
       // An event that moves the socket walks its arrow (3.7 s); one that does not lights send()'s branch (1.4 s).
       runTime: ({ before, after }) => (after.ready !== before.ready ? 3.66 : 1.35),
-      transition: Object.fromEntries(
-        SOCKET_EVENTS.map((event) => [
-          event,
-          (t: Transition<SocketState, SocketEvent>) => {
-            const { before, after } = t;
-            const g = t.choreograph(diagram), o = t.choreograph(ring), c = t.choreograph(branch), k = t.choreograph(readout), p = t.choreograph(codeView);
-            const same = before.branch !== null && before.branch === after.branch;
-            // The last event's lit branch is put back, unless this event runs the same one.
-            const putBack = before.branch && !same ? [c.leave(`send:box:${before.branch}`, { runTime: 0.4 })] : [];
-            // The code's lit bar (always there, unseen when nothing is lit) moves to the branch run, or fades.
-            const bar = before.branch !== after.branch ? [p.morph('code:bar', { runTime: 0.4 })] : [];
-            const rest = (runTime: number) => [g.rest({ runTime }), o.rest({ runTime }), c.rest({ runTime }), k.rest({ runTime }), p.rest({ runTime })];
-            if (after.ready === before.ready) {
-              // The socket stays: the event arrives on the card, send()'s branch lights, and only then
-              // does the card say what the event did.
-              const changed = (['result', 'delivered'] as const).filter(
-                (f) => (k.from(`socket:${f}`) as Text).text !== (k.to(`socket:${f}`) as Text).text,
-              );
-              return new Succession([
-                new AnimationGroup([
-                  ...swap(k, 'event', 0.45),
-                  ...changed.map((f) => k.leave(`socket:${f}`, { runTime: 0.45 })),
-                  k.morph('socket:bar', { runTime: 0.45 }),
-                  ...putBack,
-                  ...(after.branch ? [] : bar),
-                ]),
-                ...(after.branch && !same
-                  ? [new AnimationGroup([...bar, c.enter(`send:box:${after.branch}`, { create: true }, { runTime: 0.5 })])]
-                  : []),
-                new AnimationGroup([...changed.map((f) => k.enter(`socket:${f}`, {}, { runTime: 0.4 })), ...rest(0.4)]),
-              ]);
-            }
-            // The socket moves: the event arrives on the card, the ring leaves its state, a token walks
-            // the arrow and leaves a trail, and the ring lands where the socket now is.
-            const link = d.link(before.ready, after.ready);
-            const resultChanges = (k.from('socket:result') as Text).text !== (k.to('socket:result') as Text).text;
-            // The token rides just above the arrow, so it passes over the arrow's label rather than through it.
-            const walk = g.travel('walk:token', walkToken(d), link.route.copy().shift([0, 0.24]), { appear: 0.18, move: 0.8, leave: 0.18 });
-            return new Succession([
-              // The last event's result leaves as this event arrives; its own comes when the ring lands.
-              new AnimationGroup([...swap(k, 'event', 0.45), k.morph('socket:bar', { runTime: 0.45 }), ...putBack, ...bar, ...(resultChanges ? [k.leave('socket:result', { runTime: 0.45 })] : [])]),
-              o.leave(`socket:ring:${before.ready}`, { runTime: 0.35 }),
-              walk.appear,
-              new AnimationGroup([walk.move, g.morph('diagram', { runTime: 0.8 })]),
-              walk.leave,
-              new AnimationGroup([
-                o.enter(`socket:ring:${after.ready}`, { create: true }, { runTime: 0.8 }),
-                ...swap(k, 'ready', 0.8),
-                ...(resultChanges ? [k.enter('socket:result', {}, { runTime: 0.8 })] : []),
-                ...rest(0.8),
-              ]),
-            ]);
-          },
-        ]),
-      ),
+      transition: t => {
+        const { before, after } = t;
+        const g = t.choreograph(diagram), o = t.choreograph(ring), c = t.choreograph(branch), k = t.choreograph(readout), p = t.choreograph(codeView);
+        const same = before.branch !== null && before.branch === after.branch;
+        // The last event's lit branch is put back, unless this event runs the same one.
+        const putBack = before.branch && !same ? [c.leave(`send:box:${before.branch}`, { runTime: 0.4 })] : [];
+        // The code's lit bar (always there, unseen when nothing is lit) moves to the branch run, or fades.
+        const bar = before.branch !== after.branch ? [p.morph('code:bar', { runTime: 0.4 })] : [];
+        const rest = (runTime: number) => [g.rest({ runTime }), o.rest({ runTime }), c.rest({ runTime }), k.rest({ runTime }), p.rest({ runTime })];
+        if (after.ready === before.ready) {
+          // The socket stays: the event arrives on the card, send()'s branch lights, and only then
+          // does the card say what the event did.
+          const changed = (['result', 'delivered'] as const).filter(
+            (f) => (k.from(`socket:${f}`) as Text).text !== (k.to(`socket:${f}`) as Text).text,
+          );
+          return new Succession([
+            new AnimationGroup([
+              ...swap(k, 'event', 0.45),
+              ...changed.map((f) => k.leave(`socket:${f}`, { runTime: 0.45 })),
+              k.morph('socket:bar', { runTime: 0.45 }),
+              ...putBack,
+              ...(after.branch ? [] : bar),
+            ]),
+            ...(after.branch && !same
+              ? [new AnimationGroup([...bar, c.enter(`send:box:${after.branch}`, { create: true }, { runTime: 0.5 })])]
+              : []),
+            new AnimationGroup([...changed.map((f) => k.enter(`socket:${f}`, {}, { runTime: 0.4 })), ...rest(0.4)]),
+          ]);
+        }
+        // The socket moves: the event arrives on the card, the ring leaves its state, a token walks
+        // the arrow and leaves a trail, and the ring lands where the socket now is.
+        const link = d.link(before.ready, after.ready);
+        const resultChanges = (k.from('socket:result') as Text).text !== (k.to('socket:result') as Text).text;
+        // The token rides just above the arrow, so it passes over the arrow's label rather than through it.
+        const walk = g.travel('walk:token', walkToken(d), link.route.copy().shift([0, 0.24]), { appear: 0.18, move: 0.8, leave: 0.18 });
+        return new Succession([
+          // The last event's result leaves as this event arrives; its own comes when the ring lands.
+          new AnimationGroup([...swap(k, 'event', 0.45), k.morph('socket:bar', { runTime: 0.45 }), ...putBack, ...bar, ...(resultChanges ? [k.leave('socket:result', { runTime: 0.45 })] : [])]),
+          o.leave(`socket:ring:${before.ready}`, { runTime: 0.35 }),
+          walk.appear,
+          new AnimationGroup([walk.move, g.morph('diagram', { runTime: 0.8 })]),
+          walk.leave,
+          new AnimationGroup([
+            o.enter(`socket:ring:${after.ready}`, { create: true }, { runTime: 0.8 }),
+            ...swap(k, 'ready', 0.8),
+            ...(resultChanges ? [k.enter('socket:result', {}, { runTime: 0.8 })] : []),
+            ...rest(0.8),
+          ]),
+        ]);
+      },
     });
 
     await this.play(machine.sendSequence(calls));

@@ -92,7 +92,7 @@ test("MRU matches Wikipedia's example: E replaces D, then D replaces C", () => {
 <!-- lru-mru/scene.ts -->
 ```ts
 import { Scene } from 'rayner';
-import { stage, setting, settingsOf, view } from 'rayner/explain';
+import { stage, setting, settingsOf } from 'rayner/explain';
 import type { ExplainerMeta } from 'rayner/explain';
 import { card } from 'rayner/drawing';
 import { run, type Policy } from './model.ts';
@@ -144,7 +144,7 @@ export default class LruMru extends Scene {
       predict: { options: trace.lru[2]!.cache, answer: lruOut! },
     });
     this.state = shown(3);
-    const cache = view(this, (st, sh, drawing) => {
+    const cache = s.view((st, sh, drawing) => {
       return card(drawing, [
         ['Requests', st.Requests],
         ['Slots', SIZE],
@@ -152,7 +152,7 @@ export default class LruMru extends Scene {
         ['Evicted', ...st.Evicted],
         ['Hits', ...st.Hits],
       ], { columns: ['LRU', 'MRU'], width: 6.8, size: 0.3, lit: sh.lit === null ? null : { row: sh.lit }, key: 'cache' });
-    }, { drawing: s.drawing, place: false });
+    });
     await s.enter(cache, { runTime: 0.35 });
 
     await this.step('evict', { title: 'D evicts opposite ends', line: `LRU drops ${lruOut}, the oldest; MRU drops ${mruOut}, the newest.`, caption: `LRU evicts the item used longest ago, ${lruOut}. MRU evicts the most recent one, ${mruOut}. Now request ${requests[4]}. Which cache still holds it?` });
@@ -203,7 +203,7 @@ export function drawSlots(s: DrawContext, policy: string, cache: readonly string
 - `tile` with `raised: true` draws a slot as a structure's body, in use when `active`. Given a `key`, it keys its two parts, the box and its label, and `addAll` adds them under their own keys. A slot is keyed by its item, so when C moves from newest to second, `view.sync()` slides it there instead of fading one C out and another in.
 - `connector` draws a line through points, with rounded corners when there are any. It is a `Line`, so `rayner check` fails one that crosses a label.
 
-In the scene, `view(this, (st, _shown, drawing) => new Group(drawSlots(drawing, 'LRU', st.lru, 1), drawSlots(drawing, 'MRU', st.mru, -1)), { drawing: s.drawing })` makes it a view of the state, and `check` redraws it from every step's state as it does the card. For motion that explains, such as a request travelling to the cache, `beats` and `flight` author a machine's transition in which changed words are replaced and a token flies its route ([transitions in beats](REFERENCE.md#transitions-in-beats)).
+In the scene, `s.view((st, _shown, drawing) => new Group(drawSlots(drawing, 'LRU', st.lru, 1), drawSlots(drawing, 'MRU', st.mru, -1)), 'center')` makes it a view of the state, and `check` redraws it from every step's state as it does the card. For motion that explains, such as a request travelling to the cache, `beats` and `flight` author a machine's transition in which changed words are replaced and a token flies its route ([transitions in beats](REFERENCE.md#transitions-in-beats)).
 
 ## Explore a puzzle
 
@@ -283,7 +283,7 @@ The scene is the explanation: each step's words, and which moves it plays. How o
 <!-- hanoi/scene.ts -->
 ```ts
 import { Scene } from 'rayner';
-import { stage, setting, settingsOf, Machine, view } from 'rayner/explain';
+import { stage, setting, settingsOf, Machine } from 'rayner/explain';
 import { MOVES, finished, next, solve, start, type Move, type Tower } from './model.ts';
 import { drawTower, lift, sayTower } from './picture.ts';
 
@@ -295,12 +295,11 @@ export default class Hanoi extends Scene {
   override async construct() {
     const n = this.state.pegs[0]!.length, moves = solve(n), half = (moves.length - 1) / 2;
     const s = stage(this, { headingSize: 0.54 });
-    const tower = view(this, (t, _, drawing) => drawTower(t, drawing), { drawing: s.drawing });
+    const tower = s.view((t, _, drawing) => drawTower(t, drawing), 'center');
     const machine = new Machine<Tower, Move>(this, {
       start: this.state, events: MOVES, next, views: [tower], runTime: 1,
       end: t => finished(t, n) ? 'the tower is on C' : undefined,
-      transition: Object.fromEntries(MOVES.map(move => [move, t =>
-        lift(t.choreograph(tower), t.before.pegs['ABC'.indexOf(move[0]!)]!.at(-1)!)])),
+      transition: t => lift(t.choreograph(tower), t.before.pegs['ABC'.indexOf(t.event[0]!)]!.at(-1)!),
     });
 
     await this.step('start', { title: 'From A to C', line: 'How few moves will it take?',

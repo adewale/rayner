@@ -103,9 +103,7 @@ export default class SendSyncExplainer extends Scene {
     const lines = (rows: readonly (string | { text: string; head: true })[], top: number) => columnLines(rows, top, s.look);
     /** A card at the top of the right column, drawn from the state by `rows`: a view check holds to it. */
     const column = async (rows: (st: SendSyncState) => readonly (readonly [string, string])[], title?: string) => {
-      const v = view(
-        this,
-        (state, _shown, drawing) => {
+      const v = s.view((state, _shown, drawing) => {
           const c = card(drawing, rows(state), {
             at: RIGHT,
             align: 'top',
@@ -115,9 +113,7 @@ export default class SendSyncExplainer extends Scene {
           // Left-aligned with the column's lines.
           c.shift([RIGHT[0] + 0.1 - c.box()![0], 0]);
           return c;
-        },
-        { drawing: s.drawing, place: false },
-      );
+        });
       await s.enter(v);
       return v;
     };
@@ -128,7 +124,7 @@ export default class SendSyncExplainer extends Scene {
      */
     const locator = async (here: Quadrant) => {
       this.state.here = here;
-      const map = view(this, (state, _shown, drawing) => quadrantMap(having(state, 'here').here, drawing.look), { drawing: s.drawing, place: false });
+      const map = s.view((state, _shown, drawing) => quadrantMap(having(state, 'here').here, drawing.look));
       await s.enter(map, { describe: () => `Map of the four quadrants, “${QUADRANT[having(this.state, 'here').here]}” filled` });
     };
     // How the chart in view is shown, apart from its source: the note on its point and the point
@@ -160,18 +156,14 @@ export default class SendSyncExplainer extends Scene {
     /** A code panel drawn from a view: the lit lines, and their word, are `shown[name]`. */
     const codePanel = (name: 'opener' | 'rules', source: readonly string[], at: [number, number, number, number]) => {
       this.shown[name] = null satisfies CodeFocus;
-      return view(
-        this,
-        (_st, sh, drawing) => {
+      return s.view((_st, sh, drawing) => {
           return code(drawing, source, {
             at,
             size: SIZE,
             lit: sh[name] ?? null,
             key: name,
           });
-        },
-        { drawing: s.drawing, place: false },
-      );
+        });
     };
     const focusCode = async (panel: View, name: 'opener' | 'rules', focus: CodeFocus) => {
       this.shown[name] = focus;

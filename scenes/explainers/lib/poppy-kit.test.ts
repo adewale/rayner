@@ -2,8 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Scene,VMobject,toSvgString} from '../../../src/index.ts';
 import {drawContext} from '../../../explain/drawing.ts';
-import {refuse} from '../../../explain/index.ts';
-import {key,ticket,PALETTE,storyStates} from './poppy-kit.ts';
+import {Machine,refuse} from '../../../explain/index.ts';
+import {key,ticket,PALETTE,storyPlayer,storyStates} from './poppy-kit.ts';
 import type {KeyOptions,TicketOptions} from './poppy-kit.ts';
 
 const drawing=drawContext({palette:PALETTE});
@@ -56,4 +56,22 @@ test('storyStates records only the events supplied, stopping at the first refuse
   assert.deepEqual(storyStates(start, [], add), [start]);
   assert.deepEqual(storyStates(start, ['add', 'add'], add), [{count: 0}, {count: 1}, {count: 2}]);
   assert.throws(() => storyStates(start, ['add', 'stop', 'add'], add), /stop is refused: closed/);
+  assert.throws(() => storyStates(start, ['stop'], () => undefined), /stop is refused$/);
+});
+
+test('storyPlayer keeps repeated events in order and rejects an oversized group without consuming it', async () => {
+  const scene = new (class extends Scene { override state = { log: '' }; })({ async frame() {} });
+  const machine = new Machine(scene, {
+    start: scene.state, views: [], events: ['a', 'b'],
+    next: (state, event) => ({ log: state.log + event }),
+  });
+  const { after, play } = storyPlayer(machine, ['a', 'a', 'b']);
+  assert.deepEqual(after.map(state => state.log), ['', 'a', 'aa', 'aab']);
+  await play();
+  assert.equal(scene.state.log, 'a');
+  await assert.rejects(play(3), /Cannot play 3 events with 2 left/);
+  assert.equal(scene.state.log, 'a');
+  await play(2);
+  assert.equal(scene.state.log, 'aab');
+  await assert.rejects(play(), /with 0 left/);
 });

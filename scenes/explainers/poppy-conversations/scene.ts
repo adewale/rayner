@@ -1,8 +1,8 @@
 import { AnimationGroup, Scene, Succession, Text } from '../../../src/index.ts';
 import type { Animation } from '../../../src/index.ts';
-import { answerOf, stage, Machine, view } from '../../../explain/index.ts';
+import { answerOf, stage, Machine } from '../../../explain/index.ts';
 import type { Choreography, ExplainerMeta, Transition } from '../../../explain/index.ts';
-import { storyStates, beats, flight } from '../lib/poppy-kit.ts';
+import { storyPlayer, beats, flight } from '../lib/poppy-kit.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
 import { STORY, TABLE_EVENTS, activeOf, bound, next, openDirectOf, start } from './model.ts';
 import type { TableEvent, World } from './model.ts';
@@ -54,10 +54,8 @@ export default class Conversations extends Scene {
   override shown: Shown = {};
 
   override async construct() {
-    const after = storyStates(this.state, STORY, next);
-
     const s = stage(this, { palette: { ...PALETTE }, heading: false });
-    const world = view(this, (w, sh, drawing) => drawWorld(w, drawing, sh), { drawing: s.drawing, place: false });
+    const world = s.view((w, sh, drawing) => drawWorld(w, drawing, sh));
 
     /**
      * What a turn brings with it: the turn, and changed values under "On the table" that say who
@@ -117,7 +115,7 @@ export default class Conversations extends Scene {
       return new Succession([...(out.length ? [new AnimationGroup(out)] : []), c.rest({ runTime: 0.7 }), ...(back.length ? [new AnimationGroup(back)] : [])]);
     };
     const machine = new Machine<World, TableEvent>(this, {
-      start: start(),
+      start: this.state,
       events: TABLE_EVENTS,
       labels: {
         ask: 'Agent writes', you: 'You write', read: 'Read replies', person: 'Ask for a person',
@@ -157,6 +155,7 @@ export default class Conversations extends Scene {
         close: (t) => reflow(t.choreograph(world)),
       },
     });
+    const { after, play } = storyPlayer(machine, STORY);
 
     await this.step('open', {
       title: 'Two agents are talking about your jacket',
@@ -164,14 +163,14 @@ export default class Conversations extends Scene {
       caption: 'Your agent asks the shop to exchange the jacket on order 1042. The shop returns 201 and Conversation ID cnv_8f3Kd2. It has accepted the message. The reply will arrive separately. Look for two clues in the next event. Which side sent it? Was the writer human?',
     });
     await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
-    await this.play(machine.sendSequence(STORY.slice(0, 1)));
+    await play();
 
     await this.step('read', {
       title: 'Replies are read, not returned',
       line: 'The first reply comes from the shop’s AI.',
       caption: `Your agent reads events from its last cursor until working is false. Check the role and author.type on each turn. ${answerOf(this)}. Ask for a person here, or follow the handoff.`,
     });
-    await this.play(machine.sendSequence(STORY.slice(1, 2)));
+    await play();
     machine.offer();
 
     await this.step('person', {
@@ -183,28 +182,28 @@ export default class Conversations extends Scene {
         options: ['Yes', 'No'], answer: openDirectOf(after[STORY.indexOf('invite') + 1]!) ? 'Yes' : 'No',
       },
     });
-    await this.play(machine.sendSequence(STORY.slice(2, 5)));
+    await play(3);
 
     await this.step('invite', {
       title: 'Alex can ask. You can decline.',
       line: 'The invitation lands with your agent.',
       caption: 'The shop cannot seat you at the table. It can only add a user_requested event with a reason. The four conversation fields stay unchanged. Your agent asks whether you want to talk and can decline on your behalf.',
     });
-    await this.play(machine.sendSequence(STORY.slice(5, 6)));
+    await play();
 
     await this.step('direct', {
       title: 'You agree to a second conversation',
       line: 'Only your agent can open it.',
       caption: 'The smaller table is a Direct Conversation linked to the first. You speak for yourself and your agent can observe. The shop keeps the earlier history. A new message at the first table now gets 409 direct_conversation_open.',
     });
-    await this.play(machine.sendSequence(STORY.slice(6, 9)));
+    await play(3);
 
     await this.step('words', {
       title: '“Medium, please.” Who wrote that?',
       line: 'You and your agent can send identical text.',
       caption: 'You typed those words, so the message carries the human mark. A summary written by your agent carries the agent mark, even if it says exactly the same thing. In this protocol only your own words count as yours. An unknown author type is treated as AI.',
     });
-    await this.play(machine.sendSequence(STORY.slice(9, 11)));
+    await play(2);
 
     await this.step('owner', {
       title: 'Who may continue this conversation',
@@ -213,7 +212,7 @@ export default class Conversations extends Scene {
         'Suppose the Company Agent had needed your account. It adds an authorization event; your agent signs you in and carries on in the same conversation with an access token. From then on the conversation belongs to agent.example, User ID usr_Q7c1vK and account A, whatever Session asks. Signed out, the agent gets a challenge to sign in again. Another User ID, or account B, gets 404, as if it did not exist.',
     });
     this.shown = { owner: true };
-    await this.play(world.sync({ runTime: 0.8, match: { by: 'key', text: 'whole' } }));
+    await world.sync({ runTime: 0.8, match: { by: 'key', text: 'whole' } });
 
     await this.step('close', {
       title: 'The original conversation resumes',
@@ -221,8 +220,8 @@ export default class Conversations extends Scene {
       caption: 'Your agent waits for the reply before closing the small table, since a close can drop an unprocessed message. Closing the chat leaves the exchange intact. Return to “Replies are read, not returned” and try declining the invitation. Who speaks next?',
     });
     this.shown = {};
-    await this.play(world.sync({ runTime: 0.6, match: { by: 'key', text: 'whole' } }));
-    await this.play(machine.sendSequence(STORY.slice(11, 12)));
+    await world.sync({ runTime: 0.6, match: { by: 'key', text: 'whole' } });
+    await play();
     machine.offer();
   }
 }

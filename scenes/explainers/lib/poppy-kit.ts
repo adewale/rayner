@@ -3,19 +3,31 @@ import type { Mobject, Style, Vec } from '../../../src/index.ts';
 // The series' measures, words, parts and choreography are rayner/drawing's; this file adds the Poppy palette and objects.
 import { TYPE, STROKE, SPACE, MARGIN, PLATE_HEIGHT, RADIUS as KIT_RADIUS, label, addAll, connector, plate, route, flight, pass, carry, beats as kitBeats, emphasised } from '../../../explain/drawing.ts';
 import type { LabelOptions, Parts, Beat, BeatsOptions, FlightTiming } from '../../../explain/drawing.ts';
-import { isRefusal, type Choreography, type DrawContext, type Refusal } from '../../../explain/index.ts';
+import { isRefusal, type Choreography, type DrawContext, type Machine, type Refusal } from '../../../explain/index.ts';
 
 /** State zero and each subsequent state, using the same model events as the animation. */
 export function storyStates<S extends object, E extends string>(
-  initial: S, events: readonly E[], next: (state: S, event: E) => S | Refusal,
+  initial: S, events: readonly E[], next: (state: S, event: E) => S | Refusal | undefined,
 ): S[] {
   const states = [initial];
   for (const event of events) {
     const state = next(states.at(-1)!, event);
-    if (isRefusal(state)) throw new Error(`the story's ${event} is refused: ${state.reason}`);
+    if (state === undefined || isRefusal(state)) throw new Error(`the story's ${event} is refused${state ? `: ${state.reason}` : ''}`);
     states.push(state);
   }
   return states;
+}
+
+/** Caption lookahead and playback share the machine’s model and one ordered list of events. */
+export function storyPlayer<S extends object, E extends string>(machine: Machine<S, E>, events: readonly E[]) {
+  let played = 0;
+  const play = async (count = 1) => {
+    if (!Number.isInteger(count) || count < 1 || played + count > events.length)
+      throw new RangeError(`Cannot play ${count} events with ${events.length - played} left in the story`);
+    await machine.sendSequence(events.slice(played, played + count));
+    played += count;
+  };
+  return { after: storyStates(machine.spec.start, events, machine.spec.next), play };
 }
 
 /*

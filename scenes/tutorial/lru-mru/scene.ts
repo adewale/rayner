@@ -1,5 +1,5 @@
 import { Scene } from '../../../src/index.ts';
-import { stage, setting, settingsOf, view } from '../../../explain/index.ts';
+import { stage, setting, settingsOf } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import { card } from '../../../explain/drawing.ts';
 import { run, type Policy } from './model.ts';
@@ -51,7 +51,7 @@ export default class LruMru extends Scene {
       predict: { options: trace.lru[2]!.cache, answer: lruOut! },
     });
     this.state = shown(3);
-    const cache = view(this, (st, sh, drawing) => {
+    const cache = s.view((st, sh, drawing) => {
       return card(drawing, [
         ['Requests', st.Requests],
         ['Slots', SIZE],
@@ -59,7 +59,7 @@ export default class LruMru extends Scene {
         ['Evicted', ...st.Evicted],
         ['Hits', ...st.Hits],
       ], { columns: ['LRU', 'MRU'], width: 6.8, size: 0.3, lit: sh.lit === null ? null : { row: sh.lit }, key: 'cache' });
-    }, { drawing: s.drawing, place: false });
+    });
     await s.enter(cache, { runTime: 0.35 });
 
     await this.step('evict', { title: 'D evicts opposite ends', line: `LRU drops ${lruOut}, the oldest; MRU drops ${mruOut}, the newest.`, caption: `LRU evicts the item used longest ago, ${lruOut}. MRU evicts the most recent one, ${mruOut}. Now request ${requests[4]}. Which cache still holds it?` });

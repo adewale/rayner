@@ -1,6 +1,6 @@
 import { Scene, Transform, AnimationGroup, Succession, Cross } from '../../../src/index.ts';
 import { rushInto } from '../../../extras/index.ts';
-import type { Choreography, View, Transition, ExplainerMeta } from '../../../explain/index.ts';
+import type { Choreography, Transition, ExplainerMeta } from '../../../explain/index.ts';
 import type { ScheduledAnimation } from '../../../src/index.ts';
 import { stage, setting, settingsOf, answerOf, Machine, view, having } from '../../../explain/index.ts';
 import { TYPED, story, raceTimeline, raceTracks, raceWords, tickX, trackY } from './picture.ts';
@@ -94,19 +94,15 @@ export default class LatestSearchExplainer extends Scene {
         together([new Transform(grown, bar, { runTime: 0.5 }), c.rest({ runTime: 0.5 })]),
       ]);
     };
-    /** Each event's transition, on the timeline view it plays on. */
-    const transitionOn = (timeline: View) =>
-      Object.fromEntries(RACE_EVENTS.map((e) => [e, (t: Transition<LatestSearchState, RaceEvent>) => (e.startsWith('start') ? start : land)(t, t.choreograph(timeline))]));
-
     /** One machine per rule, each with its own timeline view: the race's events, under that rule's handler. */
     const raceMachine = (guarded: boolean) => {
-      const timeline = view(this, (st, _shown, drawing) => raceTimeline(drawing, isRace(st) ? st : raceStart(guarded)), { drawing: s.drawing, place: false });
+      const timeline = s.view((st, _shown, drawing) => raceTimeline(drawing, isRace(st) ? st : raceStart(guarded)));
       const machine = new Machine<LatestSearchState, RaceEvent>(this, {
         start: raceStart(guarded),
         events: RACE_EVENTS,
         next: (st, event) => raceNext(raceOf(st), event),
         views: [timeline],
-        transition: transitionOn(timeline),
+        transition: t => (t.event.startsWith('start') ? start : land)(t, t.choreograph(timeline)),
         runTime: ({ event }) => (event.startsWith('start') ? 0.8 : 1.86),
       });
       return { timeline, machine, guarded };

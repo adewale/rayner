@@ -1045,3 +1045,32 @@ test('exploreModel follows full states around cycles and joins, obeys story limi
   assert.throws(() => exploreModel({ ...spec, events: ['up', 'up'] }), /twice/);
   assert.throws(() => exploreModel({ ...spec, next: () => ({ box: { n: Infinity } }) }), /finite/);
 });
+
+test('one transition rule follows the declared events, including prototype names, at their turns', async () => {
+  const seen: [string, number, number][] = [];
+  const events = ['name', '__proto__', 'constructor', 'blocked'];
+  await new (class extends Scene {
+    override state = { level: 0 };
+    override async construct() {
+      await this.step('press');
+      const machine = new Machine<Lamp, string>(this, {
+        start: this.state, events, views: [],
+        next: (state, event) => event === 'blocked' ? refuse('blocked') : { level: state.level + 1 },
+        transition(t) {
+          seen.push([t.event, t.before.level, t.after.level]);
+          return new Animation(new Group(), { runTime: 0.2 });
+        },
+      });
+      const rules = machine.spec.transition!;
+      assert.ok(Object.isFrozen(rules));
+      assert.deepEqual(Object.keys(rules), events);
+      events.push('extra');
+      assert.equal(Object.hasOwn(rules, 'extra'), false);
+      assert.deepEqual(machine.outcome(this.state, 'blocked'), { refused: 'blocked' });
+      const sequence = machine.sendSequence(['__proto__', 'name', 'constructor']);
+      assert.deepEqual(seen, []);
+      await sequence;
+    }
+  })(new NullSink()).run();
+  assert.deepEqual(seen, [['__proto__', 0, 1], ['name', 1, 2], ['constructor', 2, 3]]);
+});

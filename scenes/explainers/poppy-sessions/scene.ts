@@ -1,8 +1,8 @@
 import { AnimationGroup, Scene } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import { answerOf, setting, settingsOf, stage, Machine, view } from '../../../explain/index.ts';
+import { answerOf, setting, settingsOf, stage, Machine } from '../../../explain/index.ts';
 import type { ExplainerMeta, Transition } from '../../../explain/index.ts';
-import { beats, flight, storyStates } from '../lib/poppy-kit.ts';
+import { beats, flight, storyPlayer, storyStates } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
 import { OTHER_USER, STORY, TAMPERS, next, start } from './model.ts';
 import type { SealWorld, Tamper, Verdict } from './model.ts';
@@ -41,14 +41,9 @@ export default class Sessions extends Scene {
   override shown: Shown = { links: 0 };
 
   override async construct() {
-    const policy = settingsOf(this, Sessions).company, remembers = policy === 'remembers';
-    // The world after each tamper of the story, from the model, so the words say what it computed.
-    const after = storyStates(this.state, STORY, next);
-    const verdict = (t: Tamper): Verdict => after[STORY.indexOf(t) + 1]!.last!.verdict;
-    const sent = verdict('send'), url = verdict('url'), replay = verdict('replay'), leaked = verdict('other-user');
-
+    const { policy } = this.state, remembers = policy === 'remembers';
     const s = stage(this, { palette: { ...PALETTE }, heading: false });
-    const world = view(this, (w, shown, drawing) => drawWorld(w, shown, drawing), { drawing: s.drawing, place: false });
+    const world = s.view(drawWorld);
     // The wax meets the stamp's foot. The rest of the stamp is a protected graphic:
     // a sheet may rise from below or come level from the side, never through its body.
     this.addInvariant('the ticket enters below the stamp body', (scene) => {
@@ -98,7 +93,7 @@ export default class Sessions extends Scene {
       }, { fresh: ['verdict:', 'ticket', 'hole', 'tear', 'link'], lead: ['chain:'] });
     };
     const machine = new Machine<SealWorld, Tamper>(this, {
-      start: start(policy),
+      start: this.state,
       events: TAMPERS,
       labels: {
         send: 'Send the exchange', replay: 'Copy it 10 s later', url: 'Copy it to another URL', aud: 'Replay from shoes.example',
@@ -129,8 +124,11 @@ export default class Sessions extends Scene {
         const fromWax = before.last?.tamper === 'published' && after.last?.tamper !== 'published';
         return 2.85 + (toWax || fromWax ? 1.05 : 0);
       },
-      transition: Object.fromEntries(TAMPERS.map((t) => [t, check])),
+      transition: check,
     });
+    const { after, play } = storyPlayer(machine, STORY);
+    const verdict = (t: Tamper): Verdict => after[STORY.indexOf(t) + 1]!.last!.verdict;
+    const sent = verdict('send'), url = verdict('url'), replay = verdict('replay'), leaked = verdict('other-user');
 
     await this.step('stranger', {
       title: 'A seal from a stranger',
@@ -164,14 +162,14 @@ export default class Sessions extends Scene {
         remembers ? 'Then two optional checks: a jti it has not seen, and a key that has signed for no other User.' : 'This shop skips the two optional checks, so the once and who rows stay unpunched.'
       } ${sent.answer.status}. Some agents also sign for the network edge with Web Bot Auth; that replaces none of this.`,
     });
-    await this.play(machine.sendSequence(STORY.slice(0, 1)));
+    await play();
 
     await this.step('moved', {
       title: 'Copied to another address',
       line: 'Another URL, or another shop: refused.',
       caption: `A thief copies the whole request, seal and token, to read the order instead: the seal says POST /exchanges, so ${url.answer.status} ${url.answer.error}. Next, shoes.example. Its own poppy.json named example.com’s cart URL, which nobody checks, so the agent signed for that URL with aud shoes.example. Replayed here, every signature is genuine, and aud refuses it. Look at who: you are usr_m4Tz9P there, under another key.`,
     });
-    await this.play(machine.sendSequence(STORY.slice(1, 3)));
+    await play(2);
 
     await this.step('signer', {
       title: 'The wrong hand on the seal',
@@ -180,14 +178,14 @@ export default class Sessions extends Scene {
       caption:
         'A thief copies your access token and seals it with its own valid chain. The chain holds, as thief.example’s, but the token was issued to agent.example, so the token check refuses it. Then an agent seals with its published key directly. There is no delegation, so it is refused: a shop that took it would let the published key sign things that name you and a shop.',
     });
-    await this.play(machine.sendSequence(STORY.slice(3, 5)));
+    await play(2);
 
     await this.step('clock', {
       title: 'Copies go stale',
       line: remembers ? 'The quick copy is refused by jti, an optional check.' : `Without the optional jti check, the quick copy gets ${replay.answer.status}.`,
       caption: `Ten seconds later the same seal arrives again. ${remembers ? 'This shop remembers the request ID (jti) and refuses the copy.' : 'This shop skips the optional jti check and answers ' + replay.answer.status + '.'} Change the shop’s policy and compare. After two minutes both check the signing time (iat) and reject the old header. At 07:00 even a fresh header fails because the delegation expired at 06:00.`,
     });
-    await this.play(machine.sendSequence(STORY.slice(5, 7)));
+    await play(2);
 
     await this.step('one-user', {
       title: 'One key, one User',
@@ -196,7 +194,7 @@ export default class Sessions extends Scene {
         ? 'The agent gives every User ID its own delegated key, so a leaked key exposes one User at one shop. A thief signs with your key for another User; this shop remembers, an optional check, that the key signed for usr_Q7c1vK, and refuses. Press the tampers and predict each check. The details show the leaked key used first, and an exact copy arriving too late.'
         : `The agent gives every User ID its own delegated key, so a leaked key exposes one User at one shop. A thief signs with your key for another User. This shop skips the optional check, so it accepts the header as that User, signed out: ${leaked.answer.status}, naming ${leaked.answer.needs}. No account opens. Press the tampers and predict each check. The detail compares an exact copy's signing and arrival times.`,
     });
-    await this.play(machine.sendSequence(STORY.slice(7, 8)));
+    await play();
 
     // A detail, where the shop remembers: the other history, in which the leaked key is used before
     // the agent sends. The picture is the model's state after those two tampers, from the start.

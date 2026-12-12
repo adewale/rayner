@@ -1,8 +1,8 @@
 import { AnimationGroup, Scene, Succession, Text, linear } from '../../../src/index.ts';
 import type { Animation, Mobject } from '../../../src/index.ts';
-import { answerOf, setting, settingsOf, stage, Machine, view } from '../../../explain/index.ts';
+import { answerOf, setting, settingsOf, stage, Machine } from '../../../explain/index.ts';
 import type { Choreography, ExplainerMeta, Transition } from '../../../explain/index.ts';
-import { MARGIN, beats, flight, pass, route, storyStates } from '../lib/poppy-kit.ts';
+import { MARGIN, beats, flight, pass, route, storyPlayer } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
 import { CARDS, SIGN_IN_EVENTS, STORY, next, start } from './model.ts';
 import type { SignInEvent, World } from './model.ts';
@@ -52,17 +52,9 @@ export default class SignIn extends Scene {
   override shown: Shown = { password: true };
 
   override async construct() {
-    const flow = settingsOf(this, SignIn).flow, device = flow === 'device', story = STORY[flow];
-    // The world after each event of the story, from the model, so the words say what it computed.
-    const after = storyStates(this.state, story, next);
-    const at = (i: number) => after[i + 1]!.last!;
-    const trick = at(story.indexOf('trick')), thief = at(story.indexOf('thief'));
-    if (trick.kind !== 'trick' || thief.kind !== 'thief') throw new Error('the story expected a trick and a thief');
-    const firstKey = at(story.indexOf('collect', story.indexOf('approve-read')));
-    if (firstKey.kind !== 'tokens') throw new Error('the story expected tokens');
-
+    const { flow } = this.state, device = flow === 'device', story = STORY[flow];
     const s = stage(this, { palette: { ...PALETTE }, heading: false });
-    const world = view(this, (w, shown, drawing) => drawWorld(w, shown, drawing), { drawing: s.drawing, place: false });
+    const world = s.view(drawWorld);
 
     type Pt = [number, number];
     type C = Choreography;
@@ -241,7 +233,7 @@ export default class SignIn extends Scene {
     };
 
     const machine = new Machine<World, SignInEvent>(this, {
-      start: start(flow),
+      start: this.state,
       events: SIGN_IN_EVENTS,
       labels: {
         ask: 'Agent asks to sign in', 'approve-all': 'Approve both', 'approve-read': 'Approve reading only',
@@ -288,8 +280,12 @@ export default class SignIn extends Scene {
       runTime: ({ event, after: a }) => (event === 'collect' ? (a.last?.kind === 'tokens' ? 4.45 : 2.8) : event === 'ask' ? 4.1 : 2.35),
       transition,
     });
-    const replay = (from: number, to: number) => machine.sendSequence(story.slice(from, to));
-    const idx = (event: SignInEvent, from = 0) => story.indexOf(event, from);
+    const { after, play } = storyPlayer(machine, story);
+    const at = (i: number) => after[i + 1]!.last!;
+    const trick = at(story.indexOf('trick')), thief = at(story.indexOf('thief'));
+    if (trick.kind !== 'trick' || thief.kind !== 'thief') throw new Error('the story expected a trick and a thief');
+    const firstKey = at(story.indexOf('collect', story.indexOf('approve-read')));
+    if (firstKey.kind !== 'tokens') throw new Error('the story expected tokens');
 
     await this.step('password', {
       title: 'The shortcut: hand over your password',
@@ -299,7 +295,6 @@ export default class SignIn extends Scene {
     });
     await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
 
-    const asked = device ? idx('approve-read') : 1;
     await this.step('ask', device
       ? {
           title: 'The agent shows you a code',
@@ -314,14 +309,14 @@ export default class SignIn extends Scene {
             'Poppy’s way is OAuth. The agent opens example.com’s sign-in page in your browser and asks for the two scopes the exchange needs, orders:read and orders:write, and not addresses. The Company describes each scope and warns that orders:write can’t be undone. The request carries a fingerprint of the agent’s secret PKCE verifier, so only the agent can finish this sign-in, and prompt=consent, so the page appears even for scopes you approved before: a forwarded link cannot get tokens without it.',
         });
     this.shown = { password: false };
-    await this.play(replay(0, asked));
+    await play(device ? 2 : 1);
 
     await this.step('approve', {
       title: 'You sign in there, and approve less',
       line: 'Your password goes to the Company, and no further.',
       caption: `You sign in on the Company’s page, with your password or however example.com allows${device ? ', on your phone; opening the link approves nothing by itself' : ''}. You tick orders:read, to look first, and leave orders:write. You may approve fewer scopes than the agent asked for. That is the whole idea: ${answerOf(this)}.`,
     });
-    await this.play(replay(asked, asked + 1));
+    await play();
 
     const trickStep = async () => {
       await this.step('check', device
@@ -337,10 +332,9 @@ export default class SignIn extends Scene {
             caption:
               'Before your answer comes back, a response arrives at the agent’s address from another Company’s sign-in, with a code in it. Each response names the Company that sent it, in a field called iss, and the agent compares it with the Company it started with: auth.shoes.example is not auth.example.com. The agent rejects it, and what it holds does not change. That keeps another sign-in from being swapped in.',
           });
-      await this.play(replay(idx('trick'), idx('trick') + 1));
+      await play();
     };
     const keyStep = async () => {
-      const first = idx('collect', idx('approve-read'));
       await this.step('key', device
         ? {
             title: 'The next poll brings a key with one tooth',
@@ -352,7 +346,7 @@ export default class SignIn extends Scene {
             line: `The key comes back with one tooth: ${firstKey.granted.join(' ')}.`,
             caption: `Your browser returns to the agent’s own address with a one-time code. The Company sends codes to an address the agent registered, matched exactly, and to nowhere else. The agent takes the code to the Company with its signed client assertion and its PKCE verifier, which must match the fingerprint. Back comes a key cut with one tooth, for ${firstKey.granted.join(' ')}, and a tag that brings new keys.`,
           });
-      await this.play(replay(device ? first : idx('trick') + 1, first + 1));
+      await play();
     };
     if (device) { await keyStep(); await trickStep(); } else { await trickStep(); await keyStep(); }
 
@@ -364,21 +358,21 @@ export default class SignIn extends Scene {
       caption:
         'Permission to read cannot cover an exchange. This time the agent asks for both permissions together, and you approve both. Pause here and compare the ticked boxes with the key the agent holds.',
     });
-    await this.play(replay(again, again + 2));
+    await play(2);
 
     await this.step('replace', {
       title: 'The new tag replaces the old',
       line: `${CARDS[1]} replaces ${CARDS[0]}, which is not sign-out.`,
       caption: `The old tag worked until this response arrived. Now the key has two teeth and the agent holds a new refresh token, ${CARDS[1]}. Revoking the replaced tag leaves the account signed in through the new one.`,
     });
-    await this.play(replay(again + 2, again + 3));
+    await play();
 
     await this.step('thief', {
       title: 'A copied tag opens nothing',
       line: `${thief.error}: the tag was issued to agent.example.`,
       caption: `A refresh token isn’t tied to a Session: any of your Sessions can use the keys it brings. That makes a copy worth stealing, so the Company accepts a refresh token with a client assertion from the agent it was issued to, and refuses it otherwise. A thief can sign only as itself, and gets ${thief.error}.`,
     });
-    await this.play(replay(idx('thief'), idx('thief') + 1));
+    await play();
 
     await this.step('sign-out', {
       title: 'Take the access back, keep your password',
@@ -386,6 +380,6 @@ export default class SignIn extends Scene {
       caption:
         'To sign out, the agent revokes every refresh token it holds for your account, and its Session carries on signed out, cart and all. You could instead disconnect the agent in your account settings and keep your account. An agent with your password could only have been blocked. A second account would get its own Session. Press the events to sign in again, approve less or more, or try the trick.',
     });
-    await this.play(replay(idx('sign-out'), idx('sign-out') + 1));
+    await play();
   }
 }

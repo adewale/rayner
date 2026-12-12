@@ -392,7 +392,7 @@ Replace `sort-as-text/scene.ts` with this:
 <!-- sort-as-text/scene.ts -->
 ```ts
 import { Scene } from 'rayner';
-import { Machine, answerOf, setting, settingsOf, stage, view } from 'rayner/explain';
+import { Machine, answerOf, setting, settingsOf, stage } from 'rayner/explain';
 import type { ExplainerMeta } from 'rayner/explain';
 import { beats, flight } from 'rayner/drawing';
 import { EVENTS, bound, next, sorted, start, type SortEvent, type State } from './model.ts';
@@ -412,7 +412,7 @@ export default class SortAsText extends Scene {
     const s = stage(this);
     const { compare, values } = this.state;
     const asText = compare === 'none';
-    const picture = view(this, (st, _shown, drawing) => drawSort(drawing, st), { drawing: s.drawing });
+    const picture = s.view((st, _shown, drawing) => drawSort(drawing, st), 'center');
     // The reader's buttons: each puts a number on the end of the array. Its sorted box flies down
     // from just under where the number joins the array, along the gap between the rows and down into
     // its place, over no other number, after the boxes it passes have made room.
@@ -422,10 +422,10 @@ export default class SortAsText extends Scene {
       next,
       bound,
       views: [picture],
-      transition: Object.fromEntries(EVENTS.map((event) => [event, (t) => {
-        const n = event.slice(4), c = t.choreograph(picture), [x] = c.to(`array:${n}`).center(), [to] = c.to(`sorted:${n}`).center();
+      transition: t => {
+        const n = t.event.slice(4), c = t.choreograph(picture), [x] = c.to(`array:${n}`).center(), [to] = c.to(`sorted:${n}`).center();
         return beats(c, flight(c, `sorted:${n}`, [[x!, -0.2], [to!, -0.2]]), { fresh: [`sorted:${n}`], lead: ['array:', 'sorted:'] });
-      }])),
+      },
       runTime: 2.2,
     });
 
@@ -461,11 +461,11 @@ export default class SortAsText extends Scene {
 
 Read it from the top.
 
-**Sources and the setting.** `static meta` names the sources, which the page lists. `static settings` declares the changed condition as a setting with two options. `as const` keeps their literal names, and `settingsOf(this, SortAsText).compare` is typed as `'none' | 'numbers'`, with no cast or repeated union. The `state` field calls `start` with that setting, so each scenario begins with its selected comparison even at frame zero. The reader can switch between them, and `check` and `review` visit both. Inside `construct`, `asText` selects the captions for that comparison.
+**Sources and the setting.** `static meta` names the sources, which the page lists. `static settings` declares the changed condition as a setting with two options. `setting` keeps their literal names, and `settingsOf(this, SortAsText).compare` is typed as `'none' | 'numbers'`, with no cast or repeated union. The `state` field calls `start` with that setting, so each scenario begins with its selected comparison even at frame zero. The reader can switch between them, and `check` and `review` visit both. Inside `construct`, `asText` selects the captions for that comparison.
 
-**The stage and the view.** `stage(this)` draws the paper and a heading that follows each step's title and line. The view binds `{ drawing: s.drawing }` to capture the stage’s drawing context. Its draw passes that context and the current model to `drawSort(drawing, st)`. When a step changes the model, `picture.sync()` moves the picture to match. `check` redraws every view from every step's state and fails one that differs, so the picture cannot drift from the state.
+**The stage and the view.** `stage(this)` draws the paper and a heading that follows each step's title and line. `s.view` captures the stage’s colours and lettering. Here `'center'` keeps the centre fixed when the picture changes size. Its draw passes that context and the current model to `drawSort(drawing, st)`. When a step changes the model, `picture.sync()` moves the picture to match. `check` redraws every view from every step's state and fails one that differs, so the picture cannot drift from the state.
 
-**The machine.** A `Machine` is what makes the last step live. It takes the model's `EVENTS`, `next` and `bound`, the state it starts in (the model's start, with the sorted row showing), and the views to redraw. Its `transition` is the motion for one press: the new number's sorted box flies down from where the number joined the array, along the gap between the rows, after the boxes it passes have made room. `beats` and `flight` are the kit's functions for that. `runTime: 2.2` is the transition's length in seconds, and section 8 shows what happens without it.
+**The machine.** A `Machine` is what makes the last step live. It takes the model's `EVENTS`, `next` and `bound`, the state it starts in (the model's start, with the sorted row showing), and the views to redraw. One `transition` handles every press. The new number's sorted box flies down from where the number joined the array, along the gap between the rows, after the boxes it passes have made room. `beats` and `flight` are the kit's functions for that. `runTime: 2.2` is the transition's length in seconds, and section 8 shows what happens without it.
 
 **A step.** `await this.step(name, { title, line, caption })` starts a step, and the lines after it, up to the next `this.step`, are what happens in that step:
 
@@ -569,7 +569,7 @@ The authored transition takes about 2.2 seconds: the boxes make room, the number
 
 <!-- draft: motion sort-as-text/scene.ts -->
 ```diff
-       }])),
+       },
 +      runTime: 2.2,
 ```
 

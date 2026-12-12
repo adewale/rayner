@@ -330,14 +330,10 @@ export default class SeasonsExplainer extends Scene {
     // Four places in two months: a table, one under each globe, each a view of the state's daylight table
     // with this place's row marked.
     const table = (month: 'june' | 'december', title: string, box: ReturnType<typeof tableBox>) => {
-      const card = view(
-        this,
-        (st, _shown, drawing) => {
+      const card = s.view((st, _shown, drawing) => {
           const rows = Object.entries(having(st, 'daylightTable').daylightTable[month]);
           return drawDaylightTable(drawing, rows, title, box, place.name);
-        },
-        { drawing: s.drawing, place: false },
-      );
+        });
       keyed(card, `${month}-daylight-table`);
       return card;
     };
@@ -504,7 +500,7 @@ export default class SeasonsExplainer extends Scene {
     });
     // The January values, said beside their dots on tags that read over the curves: a view of the
     // state's daylight and its mirror.
-    const tags = view(this, (st, _shown, drawing) => drawTags(st, axes, drawing.look.paper), { drawing: s.drawing, place: false });
+    const tags = s.view((st, _shown, drawing) => drawTags(st, axes, drawing.look.paper));
     await s.enter(tags, {
       describe: () => {
         const st = now(),

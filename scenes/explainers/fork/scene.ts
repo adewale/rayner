@@ -283,16 +283,12 @@ export default class ForkExplainer extends Scene {
     this.state.families = FAMILIES;
     // The count of families, said in a note below Capture: drawn from the state. The note describes itself
     // and says what it emphasises.
-    const familiesNote = view(
-      this,
-      (st, _shown, drawing) =>
+    const familiesNote = s.view((st, _shown, drawing) =>
         flow.notePicture('Capture', `${having(st, 'families').families} diagram families, Chromium at build`, {
           side: 'below',
           color: drawing.look.emphasis,
           key: 'fork-families-note',
-        }),
-      { drawing: s.drawing, place: false },
-    );
+        }));
     s.keep(familiesNote);
     this.shown.flow = { ...having(this.shown, 'flow').flow, walked: path, notes: [{ id: 'Page', text: 'no diagram renderer', side: 'above' }] };
     await this.play(

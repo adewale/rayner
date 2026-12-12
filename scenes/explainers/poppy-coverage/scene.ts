@@ -1,9 +1,9 @@
 import { AnimationGroup, Scene, Text } from '../../../src/index.ts';
 import type { Animation } from '../../../src/index.ts';
-import { answerOf, setting, settingsOf, stage, Machine, view } from '../../../explain/index.ts';
+import { answerOf, setting, settingsOf, stage, Machine } from '../../../explain/index.ts';
 import type { Choreography, ExplainerMeta, Transition } from '../../../explain/index.ts';
 import { clearRoute } from '../lib/clear-route.ts';
-import { storyStates, beats, carry, flight, pass } from '../lib/poppy-kit.ts';
+import { storyPlayer, beats, carry, flight, pass } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
 import { COVERAGE_EVENTS, STORY, next, start } from './model.ts';
 import type { CoverageEvent, World } from './model.ts';
@@ -50,19 +50,8 @@ export default class Coverage extends Scene {
 
   override async construct() {
     const { company } = this.state, hostile = company === 'hostile';
-    const after = storyStates(this.state, STORY, next);
-    const used = (i: number) => {
-      const last = after[i + 1]!.last;
-      if (last?.kind !== 'used') throw new Error(`the story expected a used exchange at event ${i}`);
-      return last;
-    };
-    const alternative = used(4), skill = used(5);
-    // What the picture tears the note into: the strips it draws on each side (the reference to an unlisted API is in words only).
-    const strips = stripKeys(after[5]!), count = ['No', 'One', 'Two', 'Three', 'Four', 'Five'];
-    const followed = strips.filter((x) => x.key.startsWith('strip:used:')).length, aside = strips.filter((x) => x.key.startsWith('strip:aside:')).length;
-
     const s = stage(this, { palette: { ...PALETTE }, heading: false });
-    const world = view(this, (w, _shown, drawing) => drawWorld(w, drawing), { drawing: s.drawing, place: false });
+    const world = s.view((w, _shown, drawing) => drawWorld(w, drawing));
 
     /** A beat's timing: short, since each tear or flight is one idea. */
     const T = { appear: 0.2, move: 0.4, leave: 0.2 };
@@ -130,7 +119,7 @@ export default class Coverage extends Scene {
       }
     };
     const machine = new Machine<World, CoverageEvent>(this, {
-      start: start(company),
+      start: this.state,
       events: COVERAGE_EVENTS,
       labels: {
         'read tasks': 'Read the shop’s list', 'close account': 'Close my account', 'gift card': 'Pay by gift card',
@@ -154,8 +143,18 @@ export default class Coverage extends Scene {
         const beat = 0.8, sort = 0.75 + beat + beat + (event === 'use skill' ? 0.75 + (a.company === 'hostile' ? 1.8 : 0) : 0);
         return ({ probe: 2.55, read: 2.2, report: 2.75, sort, told: 0.7 })[kindOf(event, a)];
       },
-      transition: Object.fromEntries(COVERAGE_EVENTS.map((e) => [e, motion])) as Record<CoverageEvent, typeof motion>,
+      transition: motion,
     });
+    const { after, play } = storyPlayer(machine, STORY);
+    const used = (i: number) => {
+      const last = after[i + 1]!.last;
+      if (last?.kind !== 'used') throw new Error(`the story expected a used exchange at event ${i}`);
+      return last;
+    };
+    const alternative = used(4), skill = used(5);
+    // What the picture tears the note into: the strips it draws on each side (the reference to an unlisted API is in words only).
+    const strips = stripKeys(after[5]!), count = ['No', 'One', 'Two', 'Three', 'Four', 'Five'];
+    const followed = strips.filter((x) => x.key.startsWith('strip:used:')).length, aside = strips.filter((x) => x.key.startsWith('strip:aside:')).length;
 
     await this.step('search', {
       title: 'Your agent tried three routes and failed',
@@ -163,7 +162,7 @@ export default class Coverage extends Scene {
       caption: 'You asked to close your account. The API, website and chat offered no way to do it. The shop sees only a visitor who left. Try “Read the shop’s list” or follow the story to see what your agent missed.',
     });
     await s.enter(world, { describe: () => sayWorld(this.state) });
-    await this.play(machine.sendSequence(STORY.slice(0, 1)));
+    await play();
     machine.offer();
 
     await this.step('board', {
@@ -171,14 +170,14 @@ export default class Coverage extends Scene {
       line: 'An excluded task needs no report.',
       caption: `The shop lists “Close an account” as unavailable across all channels. Your agent reads the list with its seal alone. An account-specific restriction would come back as an error. ${answerOf(this)}.`,
     });
-    await this.play(machine.sendSequence(STORY.slice(1, 2)));
+    await play();
 
     await this.step('stuck', {
       title: 'Now try paying with a gift card',
       line: 'Another dead end. Should this one be reported?',
       caption: 'The agent finds no gift-card field on any channel. This task is absent from the exclusions. The shop might have no idea its customers get stuck here.',
     });
-    await this.play(machine.sendSequence(STORY.slice(2, 3)));
+    await play();
 
     await this.step('report', {
       title: 'One report, no names',
@@ -189,7 +188,7 @@ export default class Coverage extends Scene {
         options: ['Yes', 'No'], answer: alternative.verdicts.every(v => v.use.use) ? 'Yes' : 'No',
       },
     });
-    await this.play(machine.sendSequence(STORY.slice(3, 4)));
+    await play();
 
     await this.step('sort', {
       title: 'Keep the useful advice',
@@ -198,14 +197,14 @@ export default class Coverage extends Scene {
         ? 'An unlisted API is ignored. Your address book is irrelevant, a shop’s claim is never your consent, and this task requires no second shop.'
         : 'Switch to hostile. Can the agent still use these same two suggestions?'),
     });
-    await this.play(machine.sendSequence(STORY.slice(4, 5)));
+    await play();
 
     await this.step('skill', {
       title: 'What does a matching digest prove?',
       line: 'Compare the honest and hostile skill cards.',
       caption: `The digest ${skill.verified ? 'matches' : 'fails'}. A match verifies the published bytes. Even a hostile shop can publish a matching card. The agent follows the exchange steps with its existing permissions and gets ${skill.answer.status}. The card grants no scope. The token stays outside the model. Try “Close my account” again now that the list is known.`,
     });
-    await this.play(machine.sendSequence(STORY.slice(5, 6)));
+    await play();
     machine.offer();
   }
 }

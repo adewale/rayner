@@ -1,5 +1,5 @@
 import { Scene, Succession } from '../../../src/index.ts';
-import { stage, Machine, view } from '../../../explain/index.ts';
+import { stage, Machine } from '../../../explain/index.ts';
 import { DOOR_EVENTS, doorNext, doorStart, type DoorEvent, type DoorState } from './model.ts';
 import { drawDoor } from './picture.ts';
 
@@ -10,7 +10,7 @@ export default class DoorMachine extends Scene {
 
   override async construct() {
     const s = stage(this);
-    const door = view(this, (st, _shown, drawing) => drawDoor(st, drawing.look), { drawing: s.drawing });
+    const door = s.view((st, _shown, drawing) => drawDoor(st, drawing.look), 'center');
     const machine = new Machine<DoorState, DoorEvent>(this, {
       start: doorStart(), events: DOOR_EVENTS, next: doorNext, views: [door],
       // Close the panel before its new word appears. All other events use keyed sync.

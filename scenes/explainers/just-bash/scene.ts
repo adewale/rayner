@@ -1,8 +1,8 @@
 import { frames as readerFrames, files, prints, shellsPicture, shellsWords, commandLine, faded } from './picture.ts';
-import type { Choreography, Transition, Diagram, PictureNote, View, ExplainerMeta } from '../../../explain/index.ts';
+import type { Choreography, Diagram, PictureNote, View, ExplainerMeta } from '../../../explain/index.ts';
 import { Scene, Text, Transform, AnimationGroup, Succession, FadeIn, FadeOut } from '../../../src/index.ts';
 import type { Animation, Box } from '../../../src/index.ts';
-import { stage, regionBox, answerOf, Machine, view, having } from '../../../explain/index.ts';
+import { stage, regionBox, answerOf, Machine, having } from '../../../explain/index.ts';
 import { card, code } from '../../../explain/drawing.ts';
 import type { CardRow, CardOptions } from '../../../explain/drawing.ts';
 import { exec, FILE, PIPELINE } from './model.ts';
@@ -70,7 +70,7 @@ export default class BashExplainer extends Scene {
     };
     /** A code panel as s.code draws it, its lit bar on `shown[name]`. */
     const codePanel = async (lines: readonly string[], opts: { at: Box | 'side'; size: number }, name: CodeName) => {
-      const v = view(this, (_st, sh, drawing) => code(drawing, lines, { ...opts, lit: sh[name] == null ? null : { lines: sh[name] }, key: name }), { drawing: s.drawing, place: false });
+      const v = s.view((_st, sh, drawing) => code(drawing, lines, { ...opts, lit: sh[name] == null ? null : { lines: sh[name] }, key: name }));
       await s.enter(v, { runTime: 0.4 });
       return v;
     };
@@ -91,7 +91,7 @@ export default class BashExplainer extends Scene {
     const noted = (v: View, name: DiagramName, note: PictureNote) => showDiagram(v, name, (was) => ({ notes: [...was.notes, note] }));
     /** A card as s.card draws it, its lit row on `shown[name]`. */
     const cardView = async (rows: (st: BashState, sh: BashShown) => readonly CardRow[], opts: Omit<CardOptions, 'lit' | 'key'>, name: CardName) => {
-      const v = view(this, (st, sh, drawing) => card(drawing, rows(st, sh), { ...opts, lit: sh[name] == null ? null : { row: sh[name] }, key: name }), { drawing: s.drawing, place: false });
+      const v = s.view((st, sh, drawing) => card(drawing, rows(st, sh), { ...opts, lit: sh[name] == null ? null : { row: sh[name] }, key: name }));
       await s.enter(v, { runTime: 0.35, shift: [0, -0.08] });
       return v;
     };
@@ -331,7 +331,7 @@ export default class BashExplainer extends Scene {
     // The caller's shells, drawn from the session: each command line is an event of a machine whose model is exec.
     const start = sessionOfShells();
     this.state = { ...start };
-    const chain = view(this, (st, _shown, drawing) => shellsPicture(having(st, 'shells', 'cats'), drawing), { drawing: s.drawing, place: false });
+    const chain = s.view((st, _shown, drawing) => shellsPicture(having(st, 'shells', 'cats'), drawing));
     const session = () => having(this.state, 'shells', 'cats');
     s.keep(chain, { describe: () => shellsWords(session()) });
     // Checked on every frame, and through every transition from every state rayner check reaches: whatever ran, s0
@@ -348,9 +348,7 @@ export default class BashExplainer extends Scene {
     // The script's code, its focus bar on the line the lesson runs next: shown, set between replays. The cat
     // command is named once, so each line fits one of the live step's phone close-ups whole and reads there.
     this.shown = { story: 0 };
-    const story = view(
-      this,
-      (_st, sh, drawing) =>
+    const story = s.view((_st, sh, drawing) =>
         code(
           drawing,
           [
@@ -361,9 +359,7 @@ export default class BashExplainer extends Scene {
             `s0.fs                      // ${JSON.stringify(old.fs)}`,
           ],
           { at: BOTTOM, size: 0.3, lit: sh.story == null ? null : { lines: sh.story }, key: 'story' },
-        ),
-      { drawing: s.drawing, place: false },
-    );
+        ));
     const machine = new Machine<BashState, BashEvent>(this, {
       start,
       events: BASH_EVENTS,
@@ -373,9 +369,7 @@ export default class BashExplainer extends Scene {
       bound: (st, event) => scriptBound(having(st, 'shells', 'cats'), event),
       views: [chain],
       runTime: ({ event }) => (event === 'RUN_PIPELINE' ? 2.15 : 1.3),
-      transition: Object.fromEntries(
-        BASH_EVENTS.map((event) => [event, (t: Transition<BashState, BashEvent>) => commandRuns(t.choreograph(chain))]),
-      ),
+      transition: t => commandRuns(t.choreograph(chain)),
     });
     await s.enter(story, { runTime: 0.4 });
     // The lesson's three calls, in order: the write on s0, whose returned shell is kept, then cat on each shell.

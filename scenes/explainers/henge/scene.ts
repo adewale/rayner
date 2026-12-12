@@ -1,7 +1,7 @@
 import { Scene, VMobject, linear } from '../../../src/index.ts';
 import { depthOrder, seenPictures } from '../../../explain/geo.ts';
 import type { Vec } from '../../../src/index.ts';
-import { setting, settingsOf, stage, answerOf, view, having } from '../../../explain/index.ts';
+import { setting, settingsOf, stage, answerOf, having } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import { henge, declination, sunset, clock, dayName, REFRACTION, PLACES, OTHER } from './model.ts';
 import type { Seen } from './model.ts';
@@ -153,7 +153,7 @@ export default class Henge extends Scene {
     });
     await s.clear({ runTime: 0.18 });
     this.state = { ...start };
-    const sweep = view(this, (st, _shown, drawing) => year(having(st, 'longitude'), dayAt, drawing), { drawing: s.drawing, place: false });
+    const sweep = s.view((st, _shown, drawing) => year(having(st, 'longitude'), dayAt, drawing));
     s.opening(sweep);
     await s.enter(sweep, { runTime: 0.24, describe: () => yearWords(having(this.state, 'longitude'), dayAt) });
     await this.play(sweep.tween((t) => ({ ...start, longitude: start.longitude + (270 - start.longitude) * t }), { runTime: 4.5, rateFunc: linear }));
@@ -175,7 +175,7 @@ export default class Henge extends Scene {
     });
     await s.clear({ runTime: 0.18 });
     this.state = { ...eye(0) };
-    const streetLook = view(this, (st, _shown, drawing) => look(having(st, 'pitch'), drawing.look.paper, names, drawing), { drawing: s.drawing, place: false });
+    const streetLook = s.view((st, _shown, drawing) => look(having(st, 'pitch'), drawing.look.paper, names, drawing));
     // The phone opens on the camera's window and its legend; the sky's lines run on past the window, under the paper.
     s.opening(...streetLook.current.family().filter((part) => ['henge-look-window', 'henge-look-legend', 'henge-look-sides', 'henge-look-sun'].includes(part.key ?? '')));
     await s.enter(streetLook, { runTime: 0.24, describe: () => lookWords(having(this.state, 'pitch'), names) });

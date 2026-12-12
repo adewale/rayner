@@ -1,5 +1,5 @@
 import { Scene, Text, Group } from '../../../src/index.ts';
-import { stage, settingsOf, answerOf, view, having } from '../../../explain/index.ts';
+import { stage, settingsOf, answerOf, having } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import { callout, card, code } from '../../../explain/drawing.ts';
 import {
@@ -140,9 +140,7 @@ export default class IsDigitExplainer extends Scene {
     const GUARD_SIZE = SIZE * 1.5,
       CALLOUT_GAP = 0.35,
       returnsOf = (st: DigitState) => `returns ${TF(having(st, 'guard').guard.passes)}`;
-    const program = view(
-      this,
-      (st, _shown, drawing) => {
+    const program = s.view((st, _shown, drawing) => {
         const { predicate, passes } = having(st, 'guard').guard;
         // The lines that run when the check passes, or the check alone when it fails.
         const block = code(drawing, [`s = "${st.char}"`, `if s.${predicate}():`, '    n = int(s)'], {
@@ -162,9 +160,7 @@ export default class IsDigitExplainer extends Scene {
           size: GUARD_SIZE,
         });
         return new Group(block, returns);
-      },
-      { drawing: s.drawing, place: false },
-    );
+      });
     await s.enter(program, { runTime: 0.4 });
 
     // ------------------------------------------------------------------ int()
@@ -184,9 +180,7 @@ export default class IsDigitExplainer extends Scene {
       return { parsed: 'value' in result, said: `int('${st.char}')  ${'value' in result ? `returns ${result.value}` : 'raises ValueError'}` };
     };
     // The source is the same in every scenario; the branch this character takes is its state's.
-    const transform = view(
-      this,
-      (st, _shown, drawing) =>
+    const transform = s.view((st, _shown, drawing) =>
         code(
           drawing,
           [
@@ -204,12 +198,10 @@ export default class IsDigitExplainer extends Scene {
             lit: { lines: answer(st).parsed ? 6 : 5, as: 'the branch this character takes' },
             key: 'transform',
           },
-        ),
-      { drawing: s.drawing, place: false },
-    );
+        ));
     await s.enter(transform, { runTime: 0.4 });
     // What int() does with it: a view of the state's answer, where the stage's note went.
-    const said = view(this, (st, _shown, drawing) => new Text(answer(st).said, { fontSize: SIZE, color: drawing.look.soft, shaping: drawing.shaping }).moveTo([0, -3.55]), { drawing: s.drawing, place: false });
+    const said = s.view((st, _shown, drawing) => new Text(answer(st).said, { fontSize: SIZE, color: drawing.look.soft, shaping: drawing.shaping }).moveTo([0, -3.55]));
     await s.enter(said, { runTime: 0.3 });
 
     // ------------------------------------------------------------------ the lineup
@@ -301,16 +293,12 @@ export default class IsDigitExplainer extends Scene {
           ]
         : [`# UnicodeData.txt:${c.ucdLine}`, ...rowLines(c)];
     // The quoted lines, the line with the numeric value or fields in focus.
-    const quoted = view(
-      this,
-      (st, _shown, drawing) =>
+    const quoted = s.view((st, _shown, drawing) =>
         code(drawing, having(st, 'ucd').ucd, {
           at: [-WIDE, -0.05, WIDE, TOP],
           size: SIZE,
           lit: { lines: id === 'han' ? 3 : 2, as: id === 'han' ? 'the numeric value' : 'the numeric fields' },
-        }),
-      { drawing: s.drawing, place: false },
-    );
+        }));
     await s.enter(quoted, { runTime: 0.4 });
     const row = quoted.current;
     // The three fields, a view of the state's: each check's field and what the row puts in it.
@@ -323,11 +311,7 @@ export default class IsDigitExplainer extends Scene {
         [id === 'han' ? 'Field 8 (Unihan): isnumeric()' : 'Field 8: isnumeric()', blank(got.numeric)],
       ] as const;
     };
-    const fieldCard = view(
-      this,
-      (st, _shown, drawing) => card(drawing, fieldRows(st), { at: [-7.55, BOTTOM, 7.55, row.panel.box()![1] - 0.3], align: 'top', size: SIZE, width: 10, direction: 'ltr' }),
-      { drawing: s.drawing, place: false },
-    );
+    const fieldCard = s.view((st, _shown, drawing) => card(drawing, fieldRows(st), { at: [-7.55, BOTTOM, 7.55, row.panel.box()![1] - 0.3], align: 'top', size: SIZE, width: 10, direction: 'ltr' }));
     await s.enter(fieldCard, { runTime: 0.35, shift: [0, -0.08] });
 
     // ------------------------------------------------------------------ the nested sets
@@ -379,14 +363,10 @@ export default class IsDigitExplainer extends Scene {
     const countRows = (st: DigitState) =>
       PREDICATES.map((k) => [`${k}() but not int()`, grouped(having(st, 'accepts').accepts[k]!)] as const);
     const MARKED = `${guard}() but not int()`;
-    const counts = view(
-      this,
-      (st, _shown, drawing) =>
+    const counts = s.view((st, _shown, drawing) =>
         card(drawing, countRows(st), {
           at: [-7.55, -0.75, 7.55, 2.4], align: 'top', size: SIZE, width: 11, direction: 'ltr', lit: { row: MARKED, as: 'this scenario’s check' },
-        }),
-      { drawing: s.drawing, place: false },
-    );
+        }));
     await s.enter(counts, { runTime: 0.35, shift: [0, -0.08] });
     // The answer's code right under the counts, the pair centred down the stage.
     await s.code(['try: n = int(s)', 'except ValueError: n = None'], {

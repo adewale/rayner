@@ -1,6 +1,6 @@
 import { Scene, FadeIn, Text } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
-import { setting, settingsOf, stage, Machine, view } from '../../../explain/index.ts';
+import { setting, settingsOf, stage, Machine } from '../../../explain/index.ts';
 import type { DrawContext, StagedStep, ExplainerMeta } from '../../../explain/index.ts';
 import { dictStory, route, EMPTY, DELETED, DICT_EVENTS, dictStart, dictNext } from './model.ts';
 import type { DictTable, DictLookup, DictState, DictEvent, DictPolicy } from './model.ts';
@@ -93,7 +93,7 @@ export default class PythonDict extends Scene {
       await s.clear({ runTime: 0.18 });
       const start = dictStart(policy);
       this.state = { ...start };
-      const pictures = view(this, (st, _shown, drawing) => picture(drawing, stateView(st)), { drawing: s.drawing, place: false });
+      const pictures = s.view((st, _shown, drawing) => picture(drawing, stateView(st)));
       const machine = new Machine<DictState, DictEvent>(this, {
         start,
         events: DICT_EVENTS,

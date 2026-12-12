@@ -347,18 +347,14 @@ export default class Ext4SpaceExplainer extends Scene {
     const steps = JOURNAL_STEPS.map((b) => [`From ${bytesOf(b)}`, bytesOf(journalBlocks(b))] as [string, string]);
     this.state.journal = { journal: l.journal };
     // The table is the same in every scenario; its lit row, in `shown`, is the step this disk's blocks reach.
-    const journalCard = view(
-      this,
-      (state, sh, drawing) =>
+    const journalCard = s.view((state, sh, drawing) =>
         card(drawing, steps, {
           at: CARD,
           size: SIZE,
           title: 'Journal by disk size',
           lit: sh.journalRow == null ? null : { row: sh.journalRow, as: having(state, 'disk').disk.label },
           key: 'journal',
-        }),
-      { drawing: s.drawing, place: false },
-    );
+        }));
     await enterCard(journalCard);
     const row = steps.filter((_, i) => JOURNAL_STEPS[i]! <= st('df').df.blocks).at(-1)!;
     this.shown = { ...this.shown, journalRow: row[0] };

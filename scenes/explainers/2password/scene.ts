@@ -1,6 +1,6 @@
 import { frames as readerFrames } from './picture.ts';
 import { Scene, Arrow, FadeIn, Create } from '../../../src/index.ts';
-import { stage, setting, settingsOf, regionBox, answerOf, view, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, regionBox, answerOf, having } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
 import type { Side, ExplainerMeta } from '../../../explain/index.ts';
 import {
@@ -121,9 +121,7 @@ export default class PasswordExplainer extends Scene {
             ...items.map((i) => pad(i.title, W) + pad(cell(hitQuery, i.title), 16) + spelled(i.title)),
           ];
     this.shown.listing = { columns: 'item', focus: [1, items.length] } satisfies ListingShown;
-    const listing = view(
-      this,
-      (_st, sh, drawing) => {
+    const listing = s.view((_st, sh, drawing) => {
         const l = having(sh, 'listing').listing;
         return code(drawing, listingLines(l.columns), {
           at: [-5.5, -4.25, 5.5, -0.5],
@@ -131,9 +129,7 @@ export default class PasswordExplainer extends Scene {
           lit: { lines: l.focus },
           key: 'listing',
         });
-      },
-      { drawing: s.drawing, place: false },
-    );
+      });
     await s.enter(listing, { runTime: 0.4 });
 
     const near = items.find((i) => i.title === suggestion.title)!;
@@ -211,17 +207,13 @@ export default class PasswordExplainer extends Scene {
     await s.clear();
     // The command is a view; the line in focus is in `shown`.
     this.shown.commandFocus = null;
-    const command = view(
-      this,
-      (_st, sh, drawing) =>
+    const command = s.view((_st, sh, drawing) =>
         code(drawing, [`2password run --env "API_KEY=${ref}" -- app`, `→ ${launched.argv.join(' ')}`], {
           at: regionBox('top', { bottom: 1.2 }),
           size: 0.3,
           lit: sh.commandFocus == null ? null : { lines: sh.commandFocus },
           key: 'command',
-        }),
-      { drawing: s.drawing, place: false },
-    );
+        }));
     await s.enter(command, { runTime: 0.4 });
     const before = s.keep(code(s.drawing, Object.entries(launched.opEnv).map(([k, v]) => `${k}=${v}`), {
       at: regionBox('full', { right: -0.75, top: 0.7 }),

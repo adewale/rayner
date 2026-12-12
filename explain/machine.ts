@@ -45,6 +45,8 @@ export type ObserveMotion = (machine: object, event: string, rules: readonly Mot
 /** @internal Scene-local, scoped registration keeps the native checker out of the browser/player. */
 export const motionObservers = new WeakMap<Scene, ObserveMotion>();
 
+type EventTransition<S extends object, E extends string> = (t: Transition<S, E>) => Animation | AnimationGroup;
+
 export interface MachineSpec<S extends object, E extends string> {
   /** Pure observation the picture must distinguish; it must return a JSON value, which is checked when it runs (typed `unknown` so a value of an interface type is accepted). Omitted means the full model. Never changes exploration identity or which events are checked. */
   observe?: (state: Readonly<S>) => unknown;
@@ -87,7 +89,7 @@ export interface MachineSpec<S extends object, E extends string> {
    * views take the pictures of `after`; `rayner check` plays every reachable transition and fails
    * one that does not end on them, or breaks an invariant on the way.
    */
-  transition?: Partial<Record<E, (t: Transition<S, E>) => Animation | AnimationGroup>>;
+  transition?: Partial<Record<E, EventTransition<S, E>>>;
   /** Keyed context that must be present or absent during an actual travel beat. Evaluated by rayner check at the event's turn. */
   motion?: (t: Pick<Transition<S, E>, 'event' | 'before' | 'after' | 'target'>) => readonly MotionRule[];
   /** Pictures of the scene's state, made with view(scene, draw), synced after each event. */
@@ -166,6 +168,10 @@ export function isRefusal(value: unknown): value is Refusal {
  */
 type MachineModel<S extends object, E extends string> = Readonly<Required<Pick<MachineSpec<S, E>, 'match' | 'runTime' | 'limit'>> & MachineSpec<S, E>>;
 
+// A single rule covers every event. Keep the per-event record on machine.spec for existing readers.
+type MachineInput<S extends object, E extends string> = MachineSpec<S, E> |
+  (Omit<MachineSpec<S, E>, 'transition'> & { transition: EventTransition<S, E> });
+
 // Exploration uses the same rules with or without a scene. A view or an observation
 // can hide distinctions that change the next event, so only full model states identify visits.
 type Rules<S extends object, E extends string> = Pick<MachineSpec<S, E>, 'start' | 'events' | 'next' | 'bound' | 'end' | 'limit'>;
@@ -228,13 +234,13 @@ export function exploreModel<S extends object, E extends string>(spec: Rules<S, 
 export class Machine<S extends object, E extends string> {
   private readonly scene: SceneInputs<S>;
   /** The spec the machine was made with, its defaults filled in. Frozen; its `start` is a fresh copy at every read. */
-  readonly spec: Readonly<Required<Pick<MachineSpec<S, E>, 'match' | 'runTime' | 'limit'>> & MachineSpec<S, E>>;
+  readonly spec: MachineModel<S, E>;
   /** What the scene showed (`scene.shown`, as JSON) when the machine last played; exploration redraws under it. */
   private shownWhenPlayed: string | null = null;
   /** The step this machine last played in; exploration checks it on that step's stage. */
   private playedInStep: string | null = null;
 
-  constructor(scene: SceneInputs<S>, spec: MachineSpec<S, E>) {
+  constructor(scene: SceneInputs<S>, spec: MachineInput<S, E>) {
     // The spec's shape is its type's to check; what a type cannot say is checked here.
     // A scene may read its events from its data (a statechart's arrows), as a list whose type does not carry its length.
     if (spec.motion !== undefined && typeof spec.motion !== 'function') throw new TypeError('new Machine(): motion must be a function of the event and its states');
@@ -469,16 +475,20 @@ export function observedValue<S extends object, E extends string>(machine: Machi
  * labels and transitions are frozen copies too, and whose `start` is copied at construction and again
  * at every read, so neither the caller nor a reader can change what the machine explores.
  */
-function frozenSpec<S extends object, E extends string>(spec: MachineSpec<S, E>): MachineModel<S, E> {
+function frozenSpec<S extends object, E extends string>(spec: MachineInput<S, E>): MachineModel<S, E> {
+  const { transition, ...fields } = spec;
+  const transitions = typeof transition === 'function'
+    ? Object.fromEntries(spec.events.map(event => [event, transition]))
+    : transition;
   const copy = (state: S): S => cloneJson(state, 'new Machine()', 'start') as S;
   const start = copy(spec.start);
-  const kept = { match: { by: 'key', text: 'whole' } as Match, runTime: 0.6, ...spec, limit: spec.limit ?? DEFAULT_LIMIT };
+  const kept = { match: { by: 'key', text: 'whole' } as Match, runTime: 0.6, ...fields, limit: spec.limit ?? DEFAULT_LIMIT };
   return Object.freeze(Object.defineProperties(kept, {
     start: { get: () => copy(start), enumerable: true },
     events: { value: Object.freeze([...spec.events]), enumerable: true },
     views: { value: Object.freeze([...spec.views]), enumerable: true },
     ...(spec.labels ? { labels: { value: Object.freeze({ ...spec.labels }), enumerable: true } } : {}),
-    ...(spec.transition ? { transition: { value: Object.freeze({ ...spec.transition }), enumerable: true } } : {}),
+    ...(transitions ? { transition: { value: Object.freeze({ ...transitions }), enumerable: true } } : {}),
   }));
 }
 

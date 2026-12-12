@@ -184,16 +184,12 @@ export default class QuotientFamilialExplainer extends Scene {
     });
     /** Enter a card view as s.card enters a card, with its row `mark` lit. */
     const enterCard = async ({ rows, opts }: ReturnType<typeof cardOf>, mark?: string, as?: string) => {
-      const v: View<Card> = view(
-        this,
-        (st, _shown, drawing) => {
+      const v: View<Card> = s.view((st, _shown, drawing) => {
           return card(drawing, rows(st).map(([label, value]) => [label, mono(String(value))] as const), {
             ...(typeof opts === 'function' ? opts(st) : opts),
             ...(mark ? { lit: { row: mark, ...(as ? { as } : {}) } } : {}),
           });
-        },
-        { drawing: s.drawing, place: false },
-      );
+        });
       await s.enter(v, { runTime: 0.35, shift: [0, -0.08] });
     };
 
@@ -391,17 +387,13 @@ export default class QuotientFamilialExplainer extends Scene {
     // Two rulers on one scale of euros, each cut at the barème's thresholds and coloured by rate.
     this.state.tranches = rep;
     // Both rulers are one view of the tranches, the income, its parts and its quotient.
-    const regles = view(
-      this,
-      (state, _shown, drawing) => {
+    const regles = s.view((state, _shown, drawing) => {
         const st = having(state, 'tranches', 'parts', 'quotient');
         return new Group(
           drawRegle(st, 'entier', `Revenu entier, ${rniTexteDe(st.rni)}`, -1.5, drawing.look),
           drawRegle(st, 'parts', `Par parts, ${partsTexte(st.parts)} × ${eur2(st.quotient)}`, -2.95, drawing.look),
         );
-      },
-      { drawing: s.drawing, place: false },
-    );
+      });
     const ligne = (cle: 'entier' | 'parts') =>
       st('tranches')
         .tranches.filter((t) => t[cle] > 0)
@@ -620,9 +612,7 @@ export default class QuotientFamilialExplainer extends Scene {
     // panel's left padding, and the panel keys each line by its text, so a line both years share stays.
     const yamlOpts = { at: regionBox('full', { right: 0.2 }), align: 'top', size: 0.21, fitHeight: true } as const;
     this.shown.bareme = 2024;
-    const baremeView = view(
-      this,
-      (_st, sh, drawing) => {
+    const baremeView = s.view((_st, sh, drawing) => {
         const year = having(sh, 'bareme').bareme,
           lines = yaml(year);
         const panel = code(drawing, lines, {
@@ -632,9 +622,7 @@ export default class QuotientFamilialExplainer extends Scene {
           key: 'bareme',
         });
         return panel;
-      },
-      { drawing: s.drawing, place: false },
-    );
+      });
     await s.enter(baremeView, { runTime: 0.4 });
     this.shown.bareme = 2025;
     await this.play(baremeView.sync({ runTime: 0.9 }));

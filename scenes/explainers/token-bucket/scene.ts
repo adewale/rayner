@@ -165,7 +165,7 @@ export default class TokenBucketExplainer extends Scene {
     const chart = view(this, chartPicture, { place: false });
     const chips = view(this, chipsPicture, { place: false });
     // The balance card describes itself, its values as the readout writes them.
-    const readout = view(this, (state, _shown, drawing) => drawReadout(drawing, state, formatState), { drawing: s.drawing, place: false });
+    const readout = s.view((state, _shown, drawing) => drawReadout(drawing, state, formatState));
     this.readout = readout;
     s.keep(readout);
     await s.enter(shell, gauge, bucketLabel, { describe: gaugeSays });
@@ -183,9 +183,7 @@ export default class TokenBucketExplainer extends Scene {
       const last = st.calls.at(-1);
       return !last ? { lines: REFILL, as: 'refill' } : last.ok ? { lines: SPEND, as: 'spend' } : { lines: REFUSE, as: 'refuse' };
     };
-    const codeView = view(
-      this,
-      (st, _shown, drawing) => {
+    const codeView = s.view((st, _shown, drawing) => {
         const panel = code(drawing, CODE, {
           at: [2.15, -2.25, 7.75, 1.55],
           title: `bucket.allow(now), rate = ${rate}`,
@@ -197,9 +195,7 @@ export default class TokenBucketExplainer extends Scene {
         // scene.review.json and the embed tests target it.
         keyed(panel.code.lines[1]!, 'balance:cap');
         return panel;
-      },
-      { drawing: s.drawing, place: false },
-    );
+      });
     await s.enter(codeView, { runTime: 0.4 });
     await this.play(new FadeIn(readout));
 

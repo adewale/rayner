@@ -1,7 +1,7 @@
 import { frames as readerFrames, ruler, pairLines, WORD, SIZE, measuredRows, advanceCells, letterRow, letterTargets } from './picture.ts';
 import { Scene, Text, Create, FadeIn, shaperFor, Transform } from '../../../src/index.ts';
 import type { MatchSummary, FontName } from '../../../src/index.ts';
-import { stage, setting, settingsOf, having, view } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, having } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import { card, callout } from '../../../explain/drawing.ts';
 
@@ -144,7 +144,7 @@ export default class GlyphExplainer extends Scene {
     // how the step shows them (this.shown).
     this.state = { ...measuring };
     this.shown.lit = named(stems);
-    const gainsCard = view(this, (st, sh, drawing) => {
+    const gainsCard = s.view((st, sh, drawing) => {
       const drawn = card(drawing, Object.entries(having(st, 'gains').gains).map(([name, gain]) => [name, signed(gain)]), {
         at: [-4.6, -4.25, 4.6, -1.3],
         title: `${NAME.mono} − ${NAME.sans}: +${total.toFixed(2)} units`,
@@ -153,7 +153,7 @@ export default class GlyphExplainer extends Scene {
       });
       drawn.bar.style.fill = hot;
       return drawn;
-    }, { drawing: s.drawing, place: false });
+    });
     await s.enter(gainsCard, { runTime: 0.35 });
 
     // 3. The same letter, two outlines: the prediction.

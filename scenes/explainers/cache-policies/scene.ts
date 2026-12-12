@@ -1,5 +1,5 @@
 import { Scene, keyed } from '../../../src/index.ts';
-import { Machine, answerOf, setting, settingsOf, stage, view } from '../../../explain/index.ts';
+import { Machine, answerOf, setting, settingsOf, stage } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import { initial, request, run, REQUESTS } from './model.ts';
 import type { Comparison, Key } from './model.ts';
@@ -16,10 +16,9 @@ export default class CachePolicies extends Scene {
     const fourth = run(keys.slice(0, 4)), result = run(keys);
     const answer = fourth.lru.evicted === fourth.mru.evicted
       ? `Both drop ${fourth.lru.evicted}` : `LRU drops ${fourth.lru.evicted}; MRU drops ${fourth.mru.evicted}`;
-    const opts = { drawing: s.drawing, place: false } as const;
     const views = [
-      ...(['lru', 'mru'] as const).map(p => keyed(view(this, (st, _shown, drawing) => drawCache(drawing, p, st[p]), opts), `cache:${p}`)),
-      keyed(view(this, (st, _shown, drawing) => drawRequests(drawing, st), opts), 'cache:stream'),
+      ...(['lru', 'mru'] as const).map(p => keyed(s.view((st, _shown, drawing) => drawCache(drawing, p, st[p])), `cache:${p}`)),
+      keyed(s.view((st, _shown, drawing) => drawRequests(drawing, st)), 'cache:stream'),
     ];
     const match = { by: 'key', text: 'whole' } as const;
     const send = async (events: readonly Key[]) => {

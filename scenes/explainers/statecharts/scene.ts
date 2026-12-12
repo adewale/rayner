@@ -1,5 +1,5 @@
 import { Scene, Group, Dot, FadeIn, AnimationGroup, Succession, CurvedArrow } from '../../../src/index.ts';
-import type { Transition, ExplainerMeta } from '../../../explain/index.ts';
+import type { ExplainerMeta } from '../../../explain/index.ts';
 import type { Match, Box, Mobject, Arrow } from '../../../src/index.ts';
 import { stage, regionBox, view, having, Machine } from '../../../explain/index.ts';
 import { CONTROLS, RUNS, player, coffee, coffeeWithFrother, flatten, run, activeStates, chartCounts, flatCounts, send, drivenStart, drivenNext, events as chartEvents } from './model.ts';
@@ -130,28 +130,23 @@ export default class Statecharts extends Scene {
         match: byKey,
         // 0.35 s to leave, 0.8 s along the arrow, 0.5 s to arrive.
         runTime: 1.65,
-        transition: Object.fromEntries(
-          chartEvents(chart).map((event) => [
-            event,
-            (t: Transition<Model, string>) => {
-              const before = having(t.before, 'config'), after = having(t.after, 'config'), c = t.choreograph(main);
-              const was = followed(before), now = followed(after);
-              const leaving = was.filter((id) => !now.includes(id)), entering = now.filter((id) => !was.includes(id));
-              // One token per state that handled the event, travelling its arrow.
-              const walks = send(chart, before.config, event).sources.map((from, i) =>
-                c.travel(`walk:token:${i}`, new Dot({ radius: 0.11, color: s.look.emphasis }), shaft(c.from(arrowFor(chart, from, event))), { appear: 0.35, move: 0.8, leave: 0.25 }));
-              return new Succession([
-                new AnimationGroup([...leaving.map((id) => c.morph(`c:${id}`, { runTime: 0.35 })), ...walks.map((w) => w.appear)]),
-                new AnimationGroup(walks.map((w) => w.move)),
-                new AnimationGroup([
-                  ...walks.map((w) => w.leave),
-                  ...entering.map((id) => c.morph(`c:${id}`, { runTime: 0.5 })),
-                  c.rest({ runTime: 0.5 }),
-                ]),
-              ]);
-            },
-          ]),
-        ),
+        transition: t => {
+          const before = having(t.before, 'config'), after = having(t.after, 'config'), c = t.choreograph(main);
+          const was = followed(before), now = followed(after);
+          const leaving = was.filter((id) => !now.includes(id)), entering = now.filter((id) => !was.includes(id));
+          // One token per state that handled the event, travelling its arrow.
+          const walks = send(chart, before.config, t.event).sources.map((from, i) =>
+            c.travel(`walk:token:${i}`, new Dot({ radius: 0.11, color: s.look.emphasis }), shaft(c.from(arrowFor(chart, from, t.event))), { appear: 0.35, move: 0.8, leave: 0.25 }));
+          return new Succession([
+            new AnimationGroup([...leaving.map((id) => c.morph(`c:${id}`, { runTime: 0.35 })), ...walks.map((w) => w.appear)]),
+            new AnimationGroup(walks.map((w) => w.move)),
+            new AnimationGroup([
+              ...walks.map((w) => w.leave),
+              ...entering.map((id) => c.morph(`c:${id}`, { runTime: 0.5 })),
+              c.rest({ runTime: 0.5 }),
+            ]),
+          ]);
+        },
       });
     const brew = driven(coffee());
     const frother = driven(coffeeWithFrother());

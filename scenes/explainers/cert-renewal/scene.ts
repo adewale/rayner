@@ -243,7 +243,7 @@ export default class CertRenewalExplainer extends Scene {
       colours = s.look;
     /** A card drawn from the step's state, brought in as `s.card` brings one in; its words are the card's own. */
     const cardOf = async (rowsOf: (st: CertState) => CardRow[], opts: CardOptions) => {
-      const v = view(this, (st, _shown, drawing) => card(drawing, rowsOf(st), opts), { drawing: s.drawing, place: false });
+      const v = s.view((st, _shown, drawing) => card(drawing, rowsOf(st), opts));
       await s.enter(v, { runTime: 0.35, shift: [0, -0.08] });
       return v;
     };
@@ -325,9 +325,7 @@ export default class CertRenewalExplainer extends Scene {
     const chart = await s.show({ source: oneRenewal }, { box: regionBox('top', { bottom: -0.25 }) });
     const codeOpts = { at: regionBox('full', { top: -0.35 }), size: 0.2, fitHeight: true } as const;
     this.shown.code = { version: 'old', focus: [2, 3] } satisfies CodeShown;
-    const codeView = view(
-      this,
-      (_st, sh, drawing) => {
+    const codeView = s.view((_st, sh, drawing) => {
         const c = having(sh, 'code').code;
         const panel = code(drawing, c.version === 'old' ? OLD_CODE : NEW_CODE, {
           ...codeOpts,
@@ -336,9 +334,7 @@ export default class CertRenewalExplainer extends Scene {
           key: 'code',
         });
         return panel;
-      },
-      { drawing: s.drawing, place: false },
-    );
+      });
     const showCode = async (change: CodeShown) => {
       this.shown.code = change;
       await this.play(codeView.sync());
@@ -686,9 +682,7 @@ export default class CertRenewalExplainer extends Scene {
     });
     await s.clear();
     this.shown.ariFocus = (settingFirst ? { lines: [10, 12], as: 'the setting first' } : { lines: [4, 9], as: 'a fresh draw' }) satisfies AriFocus;
-    const ariCode = view(
-      this,
-      (_st, sh, drawing) => {
+    const ariCode = s.view((_st, sh, drawing) => {
         const f = having(sh, 'ariFocus').ariFocus;
         return code(drawing, ARI_CODE, {
           at: regionBox('full', { bottom: -1.0 }),
@@ -696,9 +690,7 @@ export default class CertRenewalExplainer extends Scene {
           lit: f,
           key: 'ari',
         });
-      },
-      { drawing: s.drawing, place: false },
-    );
+      });
     await s.enter(ariCode, { runTime: 0.4 });
     this.state.ari = {
       start: ari.start,

@@ -194,15 +194,11 @@ export default class TrafficPolicyExplainer extends Scene {
       paper = s.look.paper;
     /** A card drawn from the state: a view that builds it from `rows(state)`, so check holds it to the state. */
     const cardOf = (rows: (st: TrafficState) => readonly CardRow[], opts: CardOptions, keys?: (card: Card) => void): View<Card> =>
-      view(
-        this,
-        (state, _shown, drawing) => {
+      s.view((state, _shown, drawing) => {
           const drawn = card(drawing, rows(state), opts);
           keys?.(drawn);
           return drawn;
-        },
-        { drawing: s.drawing, place: false },
-      );
+        });
     /** Both policies' flows, from what the flow step records. */
     const flowPictures = (st: Having<TrafficState, 'flow'>) => ({
       cluster: flowPanel(st.placement, 'cluster', st.flow.cluster, -3.85, ink, paper, st.policy === 'cluster'),
@@ -294,9 +290,7 @@ export default class TrafficPolicyExplainer extends Scene {
     this.state.chainPods = chainPods;
     // The real chain lists KUBE-SEP-<hash> targets; here each target is named by its pod. The panel is
     // a view of the chain the step records: each rule's probability and the pod it jumps to.
-    const chainView = view(
-      this,
-      (state, _shown, drawing) => {
+    const chainView = s.view((state, _shown, drawing) => {
         const st = having(state, 'chain', 'chainPods');
         return code(
           drawing,
@@ -308,9 +302,7 @@ export default class TrafficPolicyExplainer extends Scene {
           ],
           { at: BELOW, size: 0.22 },
         );
-      },
-      { drawing: s.drawing, place: false },
-    );
+      });
     await s.enter(chainView);
     // Each pod in the chain says its share of the node's requests.
     await showCluster({ notes: chainPods.map((id, i) => above(id, frac(each[i]!))) });

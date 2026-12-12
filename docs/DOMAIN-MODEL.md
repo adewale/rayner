@@ -10,7 +10,7 @@ A picture projects the state. Animation lets you follow the change. Evidence tel
 | --- | --- | --- |
 | A few values | Give `stage(this).steps(...)` a `state` such as `{ Requests: 4, Hits: 1 }`. Rayner draws and describes the rows. | [Sorting](../scenes/tutorial/sort) |
 | Shape or position | Supply `draw` on just that step. | [Comparing policies](WORKED-EXAMPLES.md#compare-two-policies) |
-| Following the same objects | Give the parts stable keys in a `view`. Update the model and call `sync()`. | [The sorting animation](../scenes/tutorial/sort-as-text/scene.ts) |
+| Following the same objects | Give the parts stable keys in `s.view(draw)`. Update the model and call `sync()`. | [The sorting animation](../scenes/tutorial/sort-as-text/scene.ts) |
 | Readers choose the next event | Give a `Machine` the model rules and views. Offer it at a step. | [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle) |
 
 Give readers the pleasures and familiar cues of a good short film. Cut to a detail, keep a landmark in view, let an object travel where the eye can follow it. Show simultaneous events together when their timing matters. Keep the result, order and identities intelligible in the resting picture and words for anyone using reduced motion.
@@ -61,15 +61,17 @@ The unguarded handler publishes A. The guarded one still shows a blank page. App
 A scene with a persistent model and separate presentation initializes its two authored inputs as class fields. `scene.state` is the
 persistent model: tokens left, a door's position, or a cache's contents.
 `scene.shown` is presentation: which chapter is visible or which row is emphasised.
-A view's `draw(state, shown)` makes the picture from both. Changing the model and
-playing `view.sync()` makes the picture follow it.
+Use `s.view(draw)` to draw the model on its stage. The function receives the state,
+what is shown and the stage’s drawing context. By default the drawing chooses its
+own coordinates. Use `s.view(draw, 'center')` to keep the centre fixed as a label
+grows. After changing the model, play `view.sync()` to update the picture.
 
 This fragment shows the separation; a complete explainer also has its script and
 tests of the model beside it:
 
 ```ts
 import { Scene, Text } from 'rayner';
-import { stage, view } from 'rayner/explain';
+import { stage } from 'rayner/explain';
 
 type Model = { tokens: number };
 type Shown = { chapter: 'supply' | 'request' };
@@ -80,8 +82,8 @@ export default class Bucket extends Scene {
 
   override async construct() {
     const s = stage(this);
-    const readout = view(this, (state, shown) =>
-      new Text(`${shown.chapter}: ${state.tokens} tokens`, { font: 'mono' }));
+    const readout = s.view((state, shown) =>
+      new Text(`${shown.chapter}: ${state.tokens} tokens`, { font: 'mono' }), 'center');
 
     await this.step('supply', { title: 'Three tokens are available' });
     await s.enter(readout, { describe: () => `${this.state.tokens} tokens available` });

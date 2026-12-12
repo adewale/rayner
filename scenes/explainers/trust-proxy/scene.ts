@@ -252,7 +252,7 @@ export default class TrustProxyExplainer extends Scene {
     const ink = s.look.ink;
     /** A card drawn from the step's state: a view, so check compares it with the state at the end of every step. */
     const cardView = (rowsOf: (st: TrustState) => CardRow[], opts: CardOptions | ((st: TrustState) => CardOptions)) =>
-      view(this, (st, _shown, drawing) => card(drawing, rowsOf(st), typeof opts === 'function' ? opts(st) : opts), { drawing: s.drawing, place: false });
+      s.view((st, _shown, drawing) => card(drawing, rowsOf(st), typeof opts === 'function' ? opts(st) : opts));
     /**
      * Keep each view and fade them in together, in one play, as s.enter would. A card describes itself;
      * `words` says what else a view shows.
@@ -424,9 +424,7 @@ export default class TrustProxyExplainer extends Scene {
       ...(st.marked ? { lit: { row: answerLabel(readOf(st)), as: 'req.ip' } } : {}),
     }));
     /** The result card, and under it whether req.ip is right. */
-    const result = view(
-      this,
-      (st, _shown, drawing) => {
+    const result = s.view((st, _shown, drawing) => {
         const { sender, outcome } = having(st, 'sender', 'outcome');
         const drawn = card(
           drawing,
@@ -441,9 +439,7 @@ export default class TrustProxyExplainer extends Scene {
         );
         const b = drawn.box()!;
         return new Group(drawn, ...wrap(outcomeWords(outcome, sender.name), [b[0] + 0.1, b[1] - 0.2], b[2] - b[0] - 0.2, BIG, outcome === 'sender' ? drawing.look.good : drawing.look.bad));
-      },
-      { drawing: s.drawing, place: false },
-    );
+      });
     s.keep(order);
     s.keep(result, { describe: () => outcomeWords(having(this.state, 'outcome').outcome, having(this.state, 'sender').sender.name) });
     await this.play(new FadeIn(order), new FadeIn(result));
@@ -553,9 +549,7 @@ export default class TrustProxyExplainer extends Scene {
     const left = regionBox(FULL, { right: -0.1 }),
       right = regionBox(FULL, { left: 0.1 });
     this.shown.trustCode = { compile: null, loop: null } satisfies TrustCodeShown;
-    const compile = view(
-      this,
-      (_st, sh, drawing) =>
+    const compile = s.view((_st, sh, drawing) =>
         code(drawing, COMPILE[trustKey === 'true' || trustKey === 'list' ? trustKey : 'number'], {
           at: left,
           align: 'top',
@@ -563,12 +557,8 @@ export default class TrustProxyExplainer extends Scene {
           title: 'express 5.3.0, lib/utils.js, compileTrust',
           lit: having(sh, 'trustCode').trustCode.compile,
           key: 'compile',
-        }),
-      { drawing: s.drawing, place: false },
-    );
-    const loop = view(
-      this,
-      (_st, sh, drawing) =>
+        }));
+    const loop = s.view((_st, sh, drawing) =>
         code(
           drawing,
           [
@@ -591,9 +581,7 @@ export default class TrustProxyExplainer extends Scene {
             lit: having(sh, 'trustCode').trustCode.loop,
             key: 'loop',
           },
-        ),
-      { drawing: s.drawing, place: false },
-    );
+        ));
     await s.enter(compile, loop);
     this.shown.trustCode = {
       compile: { lines: trustKey === 'list' ? [0, 5] : 2, as: 'this setting' },
@@ -643,9 +631,7 @@ export default class TrustProxyExplainer extends Scene {
         outcome: having(st, 'outcomes').outcomes[q],
       }));
     /** A card per request, each with whether its req.ip is right under it. */
-    const requestColumns = view(
-      this,
-      (st, _shown, drawing) => {
+    const requestColumns = s.view((st, _shown, drawing) => {
         const all = requestsOf(st);
         const columns = all.map(
           ({ q, readings }, k) =>
@@ -662,9 +648,7 @@ export default class TrustProxyExplainer extends Scene {
           wrap(outcomeWords(outcome, REQUESTS[q].sender.name), [-7.55 + k * third + 0.2, columns[k]!.box()![1] - 0.15], third - 0.5, BIG, outcome === 'sender' ? drawing.look.good : drawing.look.bad),
         );
         return new Group(...columns, ...verdicts);
-      },
-      { drawing: s.drawing, place: false },
-    );
+      });
     await enterViews([requestColumns], {}, () =>
       requestsOf(this.state).map(({ q, outcome }) => outcomeWords(outcome, REQUESTS[q].sender.name)).join('. '),
     );
@@ -759,9 +743,7 @@ export default class TrustProxyExplainer extends Scene {
     );
     /** One side of the comparison: the scenario's setting (the paths step's, still in the state), or the other one compared. */
     const side = (which: 0 | 1, box: Box, key: string) =>
-      view(
-        this,
-        (st, _shown, drawing) => {
+      s.view((st, _shown, drawing) => {
           const current = st.setting.trust,
             { compare, compareOutcomes } = having(st, 'compare', 'compareOutcomes'),
             t = which === 0 ? current : (Object.keys(compare).find((k) => k !== current) as TrustKey),
@@ -773,9 +755,7 @@ export default class TrustProxyExplainer extends Scene {
             ),
             key,
           );
-        },
-        { drawing: s.drawing, place: false },
-      );
+        });
     // The comparison's six answers are the ranges step's evidence. The
     // network panel behind the preceding quote is context when it is revealed.
     const a = side(0, regionBox(BELOW, { right: -0.1 }), 'ranges-current'),

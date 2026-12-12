@@ -1,6 +1,6 @@
 import { Scene, Group, Text, diffLines } from '../../../src/index.ts';
 import type { Box, MatchKey, Mobject } from '../../../src/index.ts';
-import { stage, setting, settingsOf, answerOf, view, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, answerOf, having } from '../../../explain/index.ts';
 import { card, code } from '../../../explain/drawing.ts';
 import type { Diagram, DrawContext, Side, DiagramPicture, ExplainerMeta } from '../../../explain/index.ts';
 import {
@@ -140,9 +140,7 @@ export default class IcalRecurrenceExplainer extends Scene {
     const widthFor = (st: IcalState) =>
       Math.max(...[SERIES, ...(st.invite || st.change ? [INVITED] : []), ...(st.change ? [stored(st)] : [])].map(naturalWidth));
     this.shown.stored = { added: [], focus: null } satisfies StoredShown;
-    const codeView = view(
-      this,
-      (st, sh, drawing) => {
+    const codeView = s.view((st, sh, drawing) => {
         const shownCode = having(sh, 'stored').stored;
         const panel = code(drawing, lines(stored(st)), {
           ...codeOpts,
@@ -152,9 +150,7 @@ export default class IcalRecurrenceExplainer extends Scene {
           key: 'stored',
         });
         return panel;
-      },
-      { drawing: s.drawing, place: false },
-    );
+      });
     /** The lines of `next` that a line diff from `before` adds: the indices of its hunks' new lines. */
     const addedLines = (before: readonly string[], next: readonly string[]) =>
       diffLines(before, next).flatMap((h) => Array.from({ length: h.newLines }, (_, k) => h.newStart - 1 + k));
@@ -164,9 +160,7 @@ export default class IcalRecurrenceExplainer extends Scene {
     };
     await s.enter(codeView, { runTime: 0.4 });
     // `shown.listMark`: the meeting the list lights and what the description calls it, or none.
-    const list = view(
-      this,
-      (st, shown, drawing) => {
+    const list = s.view((st, shown, drawing) => {
         const mark = shown.listMark;
         return card(drawing, rows(stored(st)), {
           at: LIST,
@@ -176,9 +170,7 @@ export default class IcalRecurrenceExplainer extends Scene {
           title: 'Meetings Alice’s calendar shows',
           lit: mark ?? null,
         });
-      },
-      { drawing: s.drawing, place: false },
-    );
+      });
     await s.enter(list, { runTime: 0.35, shift: [0, -0.08] });
 
     // ------------------------------------------------------------------ invite

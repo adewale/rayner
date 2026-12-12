@@ -1,5 +1,5 @@
 import { Scene } from '../../../src/index.ts';
-import { Machine, answerOf, setting, settingsOf, stage, view } from '../../../explain/index.ts';
+import { Machine, answerOf, setting, settingsOf, stage } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import { beats, flight } from '../../../explain/drawing.ts';
 import { EVENTS, bound, next, sorted, start, type SortEvent, type State } from './model.ts';
@@ -19,7 +19,7 @@ export default class SortAsText extends Scene {
     const s = stage(this);
     const { compare, values } = this.state;
     const asText = compare === 'none';
-    const picture = view(this, (st, _shown, drawing) => drawSort(drawing, st), { drawing: s.drawing });
+    const picture = s.view((st, _shown, drawing) => drawSort(drawing, st), 'center');
     // The reader's buttons: each puts a number on the end of the array. Its sorted box flies down
     // from just under where the number joins the array, along the gap between the rows and down into
     // its place, over no other number, after the boxes it passes have made room.
@@ -29,10 +29,10 @@ export default class SortAsText extends Scene {
       next,
       bound,
       views: [picture],
-      transition: Object.fromEntries(EVENTS.map((event) => [event, (t) => {
-        const n = event.slice(4), c = t.choreograph(picture), [x] = c.to(`array:${n}`).center(), [to] = c.to(`sorted:${n}`).center();
+      transition: t => {
+        const n = t.event.slice(4), c = t.choreograph(picture), [x] = c.to(`array:${n}`).center(), [to] = c.to(`sorted:${n}`).center();
         return beats(c, flight(c, `sorted:${n}`, [[x!, -0.2], [to!, -0.2]]), { fresh: [`sorted:${n}`], lead: ['array:', 'sorted:'] });
-      }])),
+      },
       runTime: 2.2,
     });
 

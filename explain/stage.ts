@@ -1,6 +1,6 @@
 import type { SceneInputs } from '../src/scene.ts';
 import { Mobject, Group, Rectangle, Circle, Text, FadeIn, FadeOut, Transform, keyed } from '../src/index.ts';
-import { View } from './view.ts';
+import { view, View, type ViewPlace } from './view.ts';
 import { cloneJson } from '../src/json.ts';
 import type { Scene, Vec, Box, FadeOptions, Animation, SceneColors } from '../src/index.ts';
 import { setDrawn, keepOnTop, setStepState } from '../src/scene.ts';
@@ -461,6 +461,10 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     scene,
     /** The stage's current detached drawing context. An adopted palette creates a new snapshot. */
     get drawing(): DrawContext { return drawing; },
+    /** Draw in stage coordinates with this stage's current palette and lettering. Pass an anchor to keep that point fixed on redraw. */
+    view<M extends Mobject>(draw: (state: S, shown: Sh, context: DrawContext) => M, place: ViewPlace | false = false): View<M, S, Sh> {
+      return view(scene, draw, { drawing, place });
+    },
     get heading() {
       return heading;
     },

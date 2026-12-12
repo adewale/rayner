@@ -1,5 +1,5 @@
 import { Scene } from '../../../src/index.ts';
-import { stage, setting, settingsOf, Machine, view } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, Machine } from '../../../explain/index.ts';
 import { MOVES, finished, next, solve, start, type Move, type Tower } from './model.ts';
 import { drawTower, lift, sayTower } from './picture.ts';
 
@@ -11,12 +11,11 @@ export default class Hanoi extends Scene {
   override async construct() {
     const n = this.state.pegs[0]!.length, moves = solve(n), half = (moves.length - 1) / 2;
     const s = stage(this, { headingSize: 0.54 });
-    const tower = view(this, (t, _, drawing) => drawTower(t, drawing), { drawing: s.drawing });
+    const tower = s.view((t, _, drawing) => drawTower(t, drawing), 'center');
     const machine = new Machine<Tower, Move>(this, {
       start: this.state, events: MOVES, next, views: [tower], runTime: 1,
       end: t => finished(t, n) ? 'the tower is on C' : undefined,
-      transition: Object.fromEntries(MOVES.map(move => [move, t =>
-        lift(t.choreograph(tower), t.before.pegs['ABC'.indexOf(move[0]!)]!.at(-1)!)])),
+      transition: t => lift(t.choreograph(tower), t.before.pegs['ABC'.indexOf(t.event[0]!)]!.at(-1)!),
     });
 
     await this.step('start', { title: 'From A to C', line: 'How few moves will it take?',

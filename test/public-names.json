@@ -648,16 +648,17 @@
     },
     {
       "feature": "Edited code, the new lines marked",
-      "uses": "a `view` of `code(s.drawing, lines, { added })`, synced after the edit",
+      "uses": "`s.view` over `code(drawing, lines, { added })`, synced after the edit",
       "guide": "[Code spans](CODE.md), [native diff](MATCHING.md#diff-driven)",
       "scenes": [
         "ical-recurrence"
       ],
       "names": [
-        "view",
+        "stage",
         "code"
       ],
       "patterns": {
+        "stage view": "\\bs\\.view\\(",
         "added": "\\badded:"
       }
     },
@@ -948,7 +949,7 @@
     },
     {
       "feature": "A globe turned to face another place",
-      "uses": "`seenFrom(model, between(a, b, t))` in a view, `view.tween(...)`",
+      "uses": "`seenFrom(model, between(a, b, t))` in `s.view`, then `picture.tween(...)`",
       "guide": "[3D](REFERENCE.md#3d-seenfrommodel-viewpoint)",
       "scenes": [
         "great-circle"
@@ -956,9 +957,10 @@
       "names": [
         "seenFrom",
         "between",
-        "view"
+        "stage"
       ],
       "patterns": {
+        "stage view": "\\bs\\.view\\(",
         "view.tween": "\\.tween\\("
       }
     }

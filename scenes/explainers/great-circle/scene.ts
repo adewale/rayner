@@ -2,7 +2,7 @@ import { Scene, VMobject, Succession } from '../../../src/index.ts';
 import type { Viewpoint } from '../../../explain/geo.ts';
 import { depthOrder, seenPictures, latLon, toLatLon, between } from '../../../explain/geo.ts';
 import type { Vec } from '../../../src/index.ts';
-import { stage, setting, settingsOf, answerOf, view } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, answerOf } from '../../../explain/index.ts';
 import type { DrawContext, ExplainerMeta } from '../../../explain/index.ts';
 import { greatCircle, pole, london, madrid, haversine, rhumb, tens, RADIUS_KM } from './model.ts';
 import { MERCATOR, TROPICS, mercator, stretched, globe, westward, gnomonic, onEquator, turnWords } from './picture.ts';
@@ -143,7 +143,7 @@ export default class GreatCircle extends Scene {
       caption: 'Keep your eye on the route as the globe turns. The arc flattens and bends the other way. Stop when your eye lies in the sheet and the route appears straight. The route did not change as the globe turned; only where you stood did. Can a flat map do the same?',
     });
     await s.clear({ runTime: 0.18 });
-    const picture = view(this, (st, _shown, drawing) => globe(st, drawing), { drawing: s.drawing, place: false });
+    const picture = s.view((st, _shown, drawing) => globe(st, drawing));
     s.opening(picture);
     await s.enter(picture, { runTime: 0.24, describe: () => turnWords(this.state.viewpoint, L) });
     const base = { ...this.state };
