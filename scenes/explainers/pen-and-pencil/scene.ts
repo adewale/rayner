@@ -256,9 +256,10 @@ export default class PenAndPencil extends Scene {
       describe: `The timeline’s layout traced in thin blue construction pencil: ${facts.length} period boxes, ${facts.length} event boxes, their markers and strings, the rail and an empty box where each word will go`,
     });
     keyed(traced, 'construction:marks');
-    const tally = s.keep(
-      keyed(callout(s.drawing, parts[2]!.period.box, `${outlineCount} outlines · ${filledCount} filled shapes · ${wordCount} words`, { side: 'above', gap: 0.45 }), 'construction:tally'),
-    );
+    const count = keyed(callout(s.drawing, parts[2]!.period.box, `${outlineCount} outlines · ${filledCount} filled shapes · ${wordCount} words`, { side: 'above', gap: 0.45 }), 'construction:tally');
+    // The tally stands on blank paper: keep its leader, dot and words without another paper rectangle.
+    count.remove(...count.children.filter(child => child.role === 'backing'));
+    const tally = s.keep(count);
     await this.play(new Create(tally, { runTime: 0.6, lagRatio: 0.15 }));
     s.opening(traced, tally);
     this.state.marks = { outlines: outlineCount, filled: filledCount, words: wordCount };
