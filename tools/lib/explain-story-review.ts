@@ -769,23 +769,22 @@ export function verifyStoryTargets(
       const box = bounded ? clippedBox && intersect(clippedBox, original.author as Rect) : (original.box as Rect);
       if (!box) continue; // context outside an authored viewport is not newly shown ink
       const alternatives = frame.alternatives?.find(group => group.includes(index)) ?? [index];
-      const visible = (view: StoryView) => view.ink.find(ink => alternatives.includes(ink.index) &&
+      const visible = (view: StoryView) => view.ink.filter(ink => alternatives.includes(ink.index) &&
         ink.visible && (ink.painted || !intersect(ink.shown, view.viewport)) && (bounded || ink.complete));
-      // Every credited stop needs an actually visible carrier. Coincident
-      // aliases may replace each other; unrelated keys remain separate.
-      const eligible = (target.opening ? [opening] : views).filter(v => visible(v));
+      // Every credited stop needs actual visible carriers. A thin coincident
+      // stroke must not hide the coverage supplied by its wider painted alias.
+      const eligible = (target.opening ? [opening] : views).map(view => ({view, carriers: visible(view)})).filter(v => v.carriers.length);
       assert.ok(eligible.length, `${step} at ${width}px: ${target.name} has hidden or clipped ink, or missing or obscured paint; missing from ${target.opening ? 'the opening' : 'the close-up tour'}`);
-      const ink = visible(eligible[0]!)!;
+      const ink = eligible[0]!.carriers[0]!;
       assert.ok(ink.box[2] > ink.box[0] && ink.box[3] > ink.box[1], `${step}: ${target.name} has empty ink`);
-      const coverage = eligible.map((v) => {
-        if (!bounded) return v.viewport;
-        const shown = visible(v)!.shown;
-        return [
-          Math.max(v.viewport[0], shown[0]),
-          Math.max(v.viewport[1], shown[1]),
-          Math.min(v.viewport[2], shown[2]),
-          Math.min(v.viewport[3], shown[3]),
-        ] as Rect;
+      const coverage = eligible.flatMap(({view, carriers}) => {
+        if (!bounded) return [view.viewport];
+        return carriers.map(({shown}) => [
+          Math.max(view.viewport[0], shown[0]),
+          Math.max(view.viewport[1], shown[1]),
+          Math.min(view.viewport[2], shown[2]),
+          Math.min(view.viewport[3], shown[3]),
+        ] as Rect);
       });
       assert.ok(
         covered(box, coverage),

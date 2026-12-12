@@ -5,7 +5,8 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fc, params } from '../lib/pbt.ts';
-import { covered, storyFrames, inspectStoryFrame, reviewStoryScenario, narrowOpeningPlan, verifyStoryTargets } from '../../tools/lib/explain-story-review.ts';
+import { covered, storyFrames, inspectStoryFrame, reviewStoryScenario, narrowOpeningPlan, verifyStoryTargets, elementSlots } from '../../tools/lib/explain-story-review.ts';
+import type {StoryFrame, StoryView} from '../../tools/lib/explain-story-review.ts';
 import { collectProject, ROOT } from '../../tools/lib/explain-project.ts';
 import { buildExplainer, buildLoader } from '../../tools/lib/explain-build.ts';
 import { serve } from '../../tools/lib/explain-serve.ts';
@@ -88,6 +89,115 @@ test('tour coverage requires every target cell, including holes between views', 
       ],
     }),
   );
+});
+
+test('bounded alias coverage keeps the actual plate stroke extents through carrier order and adjacent tour stops', () => {
+  type Rect = [number, number, number, number];
+  // Independent native geometry from pen-and-pencil's plate: records22/54
+  // share a blue route but have fourteen/thirty-six SVG-unit stroke widths.
+  const author: Rect = [-8000, -4500, 8000, 4500], wide: Rect = [-1945, 1401, -1548, 1795];
+  const route = [
+    'M-1773 1423L-1759 1420L-1745 1418L-1730 1419L-1715 1421L-1700 1425L-1686 1430L-1672 1436L-1660 1442L-1648 1450L-1637 146',
+    '0L-1627 1471L-1617 1483L-1608 1496L-1599 1509L-1592 1523L-1586 1535L-1580 1548L-1575 1561L-1571 1575L-1568 1588L-1566 16',
+    '02L-1565 1616L-1566 1629L-1568 1643L-1572 1657L-1578 1672L-1585 1687L-1593 1702L-1602 1716L-1612 1729L-1624 1741L-1636 1',
+    '750L-1650 1758L-1667 1765L-1685 1770L-1703 1774L-1722 1776L-1741 1778L-1759 1778L-1775 1777L-1790 1774L-1805 1771L-1820 ',
+    '1765L-1834 1759L-1848 1752L-1861 1744L-1872 1735L-1882 1725L-1892 1715L-1900 1703L-1908 1691L-1914 1677L-1920 1663L-1924',
+    ' 1649L-1926 1634L-1928 1619L-1928 1603L-1926 1585L-1923 1567L-1919 1548L-1913 1529L-1907 1512L-1899 1496L-1891 1483L-188',
+    '0 1471L-1867 1462L-1852 1454L-1837 1447L-1822 1441L-1807 1436L-1795 1431L-1786 1428L-1780 1425L-1775 1423L-1773 1422L-17',
+    '71 1422L-1771 1422L-1771 1423L-1771 1425L-1771 1426',
+  ].join('');
+  const make = (reverse: boolean, bounded = true, opening = false) => {
+    const order = reverse ? [54, 22] : [22, 54];
+    const frame: StoryFrame = {records: Array.from({length: 55}, (_, index) => ({id: index, tag: 'path', transform: null, text: null, attrs: {
+      d: index === 22 || index === 54 ? route : '', fill: 'none', stroke: '#5b8fd0', 'stroke-width': index === 54 ? '36' : '14',
+      'stroke-opacity': index === 54 ? '0.35' : '0.85', 'stroke-linejoin': 'round', 'stroke-linecap': 'round',
+    }})), targets: [{name: 'changed: drawing', indices: [22, 54], opening, ...(bounded ? {camera: true} : {})}],
+      camera: [...author], labels: [], chrome: [], alternatives: [order]};
+    const view = (viewport: Rect = author): StoryView => ({viewport: [...viewport], visibleViewport: [...viewport], visibleScreen: [...viewport],
+      stage: [...viewport], viewBox: viewport.join(' '), omittedLabels: [], ink: order.map(index => ({index, visible: true, complete: true,
+        shown: index === 54 ? [-1946, 1400, -1547, 1796] : [-1935, 1411, -1558, 1785],
+        box: index === 54 ? [...wide] : [-1934, 1412, -1559, 1784], author: [...author], scale: 22.375, painted: true}))});
+    return {frame, view};
+  };
+  let cases = 0;
+  for (const reverse of [false, true]) {
+    const {frame, view} = make(reverse), cut = -1746;
+    const split = () => [view([-8000, -4500, cut, 4500]), view([cut, -4500, 8000, 4500])];
+    const casesForOrder: {name: string; frame: StoryFrame; views: StoryView[]; pass: boolean}[] = [
+      {name: 'whole actual plate', frame, views: [view()], pass: true},
+      {name: 'two adjacent stops', frame, views: split(), pass: true},
+    ];
+    const hidden = view(); hidden.ink.find(p => p.index === 54)!.visible = false;
+    casesForOrder.push({name: 'hidden wide stroke', frame, views: [hidden], pass: false});
+    const unpainted = view(); unpainted.ink.find(p => p.index === 54)!.painted = false;
+    casesForOrder.push({name: 'wide stroke lacks paint', frame, views: [unpainted], pass: false});
+    const missing = view(); missing.ink.forEach(p => p.painted = false);
+    casesForOrder.push({name: 'both carriers lack paint', frame, views: [missing], pass: false});
+    casesForOrder.push({name: 'viewport clips one SVG unit', frame, views: [view([wide[0] + 1, -4500, 8000, 4500])], pass: false});
+    casesForOrder.push({name: 'one-unit gap between stops', frame, views: [view([-8000, -4500, cut, 4500]), view([cut + 1, -4500, 8000, 4500])], pass: false});
+    const clipped = view(), clippedWide = clipped.ink.find(p => p.index === 54)!;
+    clippedWide.complete = false; clippedWide.shown = [-1946, 1400, cut, 1796];
+    casesForOrder.push({name: 'actual wide clip loses an outer strip', frame, views: [clipped], pass: false});
+    const invisible = view(); invisible.ink.forEach(p => p.visible = false);
+    casesForOrder.push({name: 'both carriers hidden', frame, views: [invisible], pass: false});
+    const onlyOpening = make(reverse, true, true);
+    casesForOrder.push({name: 'opening with every carrier', frame: onlyOpening.frame, views: [onlyOpening.view()], pass: true});
+    casesForOrder.push({name: 'opening cannot borrow a later stop', frame: onlyOpening.frame, views: split(), pass: false});
+    const darkOpening = onlyOpening.view(); darkOpening.ink.forEach(p => p.painted = false);
+    casesForOrder.push({name: 'unpainted opening cannot borrow later paint', frame: onlyOpening.frame, views: [darkOpening, onlyOpening.view()], pass: false});
+    const unbounded = make(reverse, false), thinOnly = unbounded.view(); thinOnly.ink.find(p => p.index === 54)!.visible = false;
+    casesForOrder.push({name: 'existing unbounded viewport coverage', frame: unbounded.frame, views: [thinOnly], pass: true});
+    const incomplete = unbounded.view(); incomplete.ink.forEach(p => p.complete = false);
+    casesForOrder.push({name: 'unbounded carriers must be complete', frame: unbounded.frame, views: [incomplete], pass: false});
+    assert.equal(casesForOrder.length, 14);
+    for (const sample of casesForOrder) {
+      if (sample.pass) assert.deepEqual([...verifyStoryTargets(sample.frame, sample.views, 'plate', 390)], ['changed: drawing'], sample.name);
+      else assert.throws(() => verifyStoryTargets(sample.frame, sample.views, 'plate', 390), /missing|hidden|clipped|obscured/, sample.name);
+      assert.deepEqual(sample.views[0]!.ink.find(p => p.index === 54)!.box, wide, 'the original wide obligation never shrinks');
+      assert.equal(sample.frame.records[54]!.attrs['stroke-width'], '36');
+      cases++;
+    }
+  }
+  assert.equal(cases, 28);
+});
+
+test('the actual plate accepts its painted wide alias and rejects a hidden wide stroke', {skip: !process.env.EXPLAIN_BROWSER && 'set EXPLAIN_BROWSER=1 for actual plate alias paint'}, async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'rayner-plate-alias-')), browser = await launch();
+  let server: Awaited<ReturnType<typeof serve>> | undefined;
+  try {
+    const project = await collectProject(join(ROOT, 'scenes/explainers/pen-and-pencil'), {write: false}), scenario = project.scenarios[0]!;
+    await buildExplainer(project, join(directory, 'plate.html'));
+    server = await serve(directory, 0, 'plate.html');
+    const {reviewSubjects} = await import('../../tools/lib/explain-review-scene.ts');
+    const original = (await storyFrames(scenario.Scene, await reviewSubjects(project))).get('plate')!;
+    const aliases = original.alternatives!.find(group => group.length === 2 &&
+      group.map(index => original.records[index]!.attrs['stroke-width']).sort().join(',') === '14,36')!;
+    assert.deepEqual(aliases, [22, 54], 'the source retains the two native coincident stroke records');
+    const wide = aliases.find(index => original.records[index]!.attrs['stroke-width'] === '36')!;
+    const frame = {...original, targets: [{name: 'plate ring', indices: aliases, opening: false, camera: true}]};
+    const page = await browser.newPage({viewport: {width: 390, height: 844}});
+    await page.emulateMedia({reducedMotion: 'reduce'});
+    await page.goto(`${server.url}/plate.html?${new URLSearchParams({...scenario.values, step: 'plate'})}`);
+    await page.waitForSelector('[data-ready=true]'); await page.waitForSelector('.leaving', {state: 'detached'});
+    for (const order of [aliases, [...aliases].reverse()]) {
+      const expected = {...frame, alternatives: [order]}, seen = await inspectStoryFrame(page, expected);
+      assert.ok(seen.ink.find(ink => ink.index === wide)!.visible && seen.ink.find(ink => ink.index === wide)!.painted);
+      assert.deepEqual([...verifyStoryTargets(expected, [seen], 'plate', 390)], ['plate ring']);
+    }
+    const width = await page.locator('.stage').evaluate(stage => stage.clientWidth), slot = elementSlots(frame, width)[wide]!;
+    assert.equal(await page.locator('.stage svg:not(.leaving)').evaluate((svg, index) => {
+      const element = [...svg.children].filter(child => child.tagName.toLowerCase() !== 'defs')[index] as SVGElement;
+      element.style.setProperty('visibility', 'hidden'); return getComputedStyle(element).visibility;
+    }, slot), 'hidden', 'the poison applies under the real reader CSP');
+    const poisoned = await inspectStoryFrame(page, frame);
+    assert.equal(poisoned.ink.find(ink => ink.index === wide)!.visible, false);
+    assert.throws(() => verifyStoryTargets(frame, [poisoned], 'plate', 390), /missing|hidden|obscured/, 'a thin alias cannot fill the missing wide stroke extents');
+    await page.locator('.stage svg:not(.leaving)').evaluate((svg, index) => {
+      ([...svg.children].filter(child => child.tagName.toLowerCase() !== 'defs')[index] as SVGElement).style.removeProperty('visibility');
+    }, slot);
+    const restored = await inspectStoryFrame(page, frame);
+    assert.deepEqual([...verifyStoryTargets(frame, [restored], 'plate', 390)], ['plate ring']);
+  } finally {await browser.close(); server?.close(); await rm(directory, {recursive: true, force: true});}
 });
 
 test('logical story labels reject partially missing glyphs before accepting surviving records', async () => {
