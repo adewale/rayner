@@ -1,6 +1,6 @@
 # Visible subject repairs
 
-The ring-buffer and cache pairs are unmodified Chromium stage captures at a 390 px browser width. The PostgreSQL pair is an unmodified native raster at 848 px. Each pair retains the same viewpoint. [Capture metadata](captures.json) records image hashes, settings, renderers and original source references. The linked checks also exercise desktop and framed readers.
+The ring-buffer, cache and refusal-rail pairs are unmodified Chromium stage captures at a 390 px browser width. The PostgreSQL pair is an unmodified native raster at 848 px. Each pair retains the same viewpoint. [Capture metadata](captures.json) records image hashes, settings, renderers and original source references. The linked checks also exercise desktop and framed readers.
 
 ## Refused ring-buffer input
 
@@ -21,6 +21,16 @@ The orange outline identifies the added lookup and early return. Its former uppe
 | ![Orange outline crossing the code header's descenders](cache-before.png) | ![Orange outline separated from the intact code header](cache-after.png) |
 
 The [cache scene keeper](../../../scenes/explainers/mr-cache/scene.test.ts) covers selected and adjacent lines in both scenarios, with the former padding as an inverse. Targeted served review passed all 12 rows across both scenarios, both code steps, standalone phone/desktop and framed phone. At the identical phone view, all three header paths change from rejected to painted. The cache captures use isolated served scene copies with `0097b420` helper semantics and the geometry integrated at `0148f44d`.
+
+## Remedy names and their underlines
+
+The Poppy refusal rail underlines the remedy the agent applied. The mark touched the descenders in **Sign in** and **Re-sign**. Raising the rail's icons, names and strike marks together leaves the underline in its original place and creates a clear gap. Model behavior, captions, remedy meanings and required subjects stay the same.
+
+| Before: the g joins the underline | After: the whole name clears the underline |
+| --- | --- |
+| [![Sign in descender touching its underline](refusals-rail-before.png)](refusals-rail-before.png) | [![Sign in separated from its unchanged underline](refusals-rail-after.png)](refusals-rail-after.png) |
+
+These raw stage captures were taken in a 390 × 844 browser viewport and retain the same full-stage camera. The [scene keeper](../../../scenes/explainers/poppy-refusals/scene.test.ts) checks all six lit remedy names and their marks over four raster widths, with the old height as an inverse. The [served keeper](../../../test/browser/poppy-refusals-rail.test.ts) checks all nine resting steps at phone and desktop widths and in a phone frame. The old standalone scope/seal views reject; all 27 repaired rows pass. Astra independently verified native masks, complete compact tours and the actual before/after images.
 
 ## Tiny PostgreSQL page slices
 
