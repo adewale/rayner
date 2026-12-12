@@ -3,17 +3,13 @@ import assert from 'node:assert/strict';
 import { loadProject, loadFonts } from '../../../explain/testing.ts';
 import Seasons from './scene.ts';
 import { sideOf } from './picture.ts';
-import type { SeasonState } from './picture.ts';
 
 test('latitude emphasis is reproduced by a fresh state drawing in every scenario', async () => {
-  const project = await loadProject(Seasons, 'scenes/explainers/seasons');
-  assert.equal(project.scenarios.length, 4);
   let compared = 0;
-  for (const scenario of project.scenarios) await new scenario.Scene({
-    skipUntil: Infinity, async frame() {},
-    async stepEnd(scene, step) {
+  const project = await loadProject(Seasons, import.meta.dirname, {
+    atRest(scene, step) {
       if (step.name !== 'latitude') return;
-      const state = scene.state as SeasonState;
+      const state = scene.state;
       assert.ok(state.daylightTable);
       for (const month of ['June', 'December'] as const) {
         const displayed = scene.find(`${month.toLowerCase()}-latitude`)!;
@@ -24,7 +20,8 @@ test('latitude emphasis is reproduced by a fresh state drawing in every scenario
         compared++;
       }
     },
-  }).run();
+  });
+  assert.equal(project.scenarios.length, 4);
   assert.equal(compared, 8);
 });
 

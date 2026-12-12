@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadProject } from '../../../explain/testing.ts';
 import { Text } from '../../../src/index.ts';
-import type { Mobject, Scene } from '../../../src/index.ts';
+import type { Mobject } from '../../../src/index.ts';
 import GaltonBoard from './scene.ts';
 import { FIRST, ROWS, binOf, boardStory, routes } from './model.ts';
 import { CHART_H, FLOOR, TALLEST, binX, hops, restAt, routePath } from './picture.ts';
@@ -10,13 +10,9 @@ import { CHART_H, FLOOR, TALLEST, binX, hops, restAt, routePath } from './pictur
 const close = (a: number, b: number, eps = 1e-3) => Math.abs(a - b) < eps;
 
 test('galton-board: the bars are as tall as the model’s counts, the labels say them, and the brace spans the bins it counts', async () => {
-  const project = await loadProject(GaltonBoard, 'scenes/explainers/galton-board');
-  assert.equal(project.scenarios.length, 1);
   const m = boardStory(), seen: string[] = [];
-  await new project.scenarios[0]!.Scene({
-    skipUntil: Infinity,
-    async frame() {},
-    async stepEnd(scene: Scene, step: { name: string }) {
+  const project = await loadProject(GaltonBoard, import.meta.dirname, {
+    atRest(scene, step) {
       const part = (key: string): Mobject => {
         const found = scene.familyMembers().find((p) => p.key === key);
         assert.ok(found, `${step.name}: no part keyed ${key}`);
@@ -49,7 +45,8 @@ test('galton-board: the bars are as tall as the model’s counts, the labels say
         assert.ok(close(a0, binX(ROWS, m.lo) - 0.5, 0.02) && close(a1, binX(ROWS, m.hi) + 0.5, 0.02) && close(b0, FLOOR, 0.02));
       }
     },
-  }).run();
+  });
+  assert.equal(project.scenarios.length, 1);
   assert.deepEqual(seen, ['drop', 'predict', 'pile', 'paths', 'bell', 'edges']);
 });
 

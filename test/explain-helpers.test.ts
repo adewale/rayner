@@ -987,6 +987,40 @@ test('the testing helpers name a missing step, and find no snapshots where none 
   assert.deepEqual(await loadSnapshots('test/fixtures/no-such-explainer'), {});
 });
 
+test('loadProject awaits every resting picture in one run per setting and releases lettering after a failed assertion', async () => {
+  const folder = 'test/fixtures/lettering', seen: string[] = [];
+  let runs = 0;
+  class Counted extends GreekLettering {
+    override async construct() { runs++; await super.construct(); }
+  }
+  takeMissingGlyphs();
+  const project = await loadProject(Counted, folder, {
+    async atRest(scene, step, values) {
+      await new Promise<void>(resolve => setImmediate(resolve));
+      assert.ok(scene instanceof Counted);
+      assert.equal(scene.currentStep, step);
+      new Text('Ελληνικά'); // The pinned faces are still active after the await.
+      assert.ok(Object.isFrozen(values));
+      assert.equal(scene.frameCount, step.frame1);
+      assert.equal(scene.familyMembers().some(m => m instanceof Text && m.text === 'Ελληνικά'), step.name === 'code');
+      seen.push(values.word + '/' + step.name);
+    },
+  });
+  assert.equal(runs, 2);
+  assert.deepEqual(seen, ['logos/word', 'logos/code', 'phos/word', 'phos/code']);
+  assert.deepEqual([...takeMissingGlyphs().keys()], []);
+  const plain = await loadProject(GreekLettering, folder);
+  assert.deepEqual(project.scenarios.map(s => s.trace), plain.scenarios.map(s => s.trace));
+
+  const failure = new Error('picture mismatch');
+  await assert.rejects(loadProject(Counted, folder, {
+    async atRest() { throw failure; },
+  }), error => error === failure);
+  assert.equal(runs, 3, 'a failed check stops before the next scenario');
+  await traceScene(withSettings(GreekLettering, {}));
+  assert.ok(takeMissingGlyphs().has('Ελληνικά'), 'the embedded faces are back after failure');
+});
+
 test('loadProject draws a scene\'s lettering from the scene.lettering.json beside it, and refuses one missing or stale', async () => {
   // Outline lettering: font-metrics' italic and its Garamond measurements need its snapshot, which the class alone lacks.
   await assert.rejects(traceScene(FontMetrics), /new Text\(\): italic text needs meta\.lettering\.styles/);

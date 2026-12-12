@@ -2,19 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadProject } from '../../../explain/testing.ts';
 import { Text } from '../../../src/index.ts';
-import type { Mobject, Scene } from '../../../src/index.ts';
+import type { Mobject } from '../../../src/index.ts';
 import StringLength from './scene.ts';
 import { WORDS, apart, byteHex, cutStory, lengths, word } from './model.ts';
 import { CELL } from './picture.ts';
 
 test('string-length: the cells, bytes and bars on stage are the model’s, and the regrouped cells are the same cells', async () => {
-  const project = await loadProject(StringLength, 'scenes/explainers/string-length');
-  assert.equal(project.scenarios.length, 1);
   const hi = apart(word('namaste').text), he = apart(word('shalom').text), seen: string[] = [];
-  await new project.scenarios[0]!.Scene({
-    skipUntil: Infinity,
-    async frame() {},
-    async stepEnd(scene: Scene, step: { name: string }) {
+  const project = await loadProject(StringLength, import.meta.dirname, {
+    atRest(scene, step) {
       const all = () => scene.familyMembers();
       const part = (key: string): Mobject => {
         const found = all().find((p) => p.key === key);
@@ -87,6 +83,7 @@ test('string-length: the cells, bytes and bars on stage are the model’s, and t
         assert.equal(said('cut:characters'), cutStory(hi.text, 2, 'characters').text);
       }
     },
-  }).run();
+  });
+  assert.equal(project.scenarios.length, 1);
   assert.deepEqual(seen, ['question', 'points', 'bytes', 'characters', 'predict', 'hebrew', 'table', 'cut']);
 });

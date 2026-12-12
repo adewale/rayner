@@ -56,42 +56,35 @@ test('the music comparison preserves pitches and total beats while moving exactl
 });
 
 test('both piano rolls put every played pitch, onset and duration at its stated score coordinates', async () => {
-  const p = await loadProject(MelodyRhythm, 'scenes/explainers/melody-rhythm');
-  // Two versions of B; the tempo setting, which changed no picture's notes, is gone.
-  assert.equal(p.scenarios.length, 2);
-  let pictures = 0,
-    notes = 0;
-  for (const scenario of p.scenarios)
-    await new scenario.Scene(
-      {
-        skipUntil: Infinity,
-        async frame() {},
-        async stepEnd(scene, step) {
-          const flat = step.name === 'rhythm';
-          for (const [lane, id] of ['a', 'b'].entries()) {
-            const shifted = id === 'b' && scenario.values.timing === 'syncopated';
-            const starts = shifted ? [0, 1, 2, 3.5, 4.5, 5, 6, 7] : [0, 1, 2, 3, 4, 5, 6, 7];
-            const duration = shifted ? [1, 1, 1.5, 1, 0.5, 1, 1, 1] : Array(8).fill(1);
-            const names = flat ? Array(8).fill('C') : ['C', 'D', 'E', 'G', 'E', 'D', 'C', 'C'];
-            const heights = flat ? Array(8).fill(0) : [0, 0.5, 1, 1.5, 1, 0.5, 0, 0];
-            for (let i = 0; i < 8; i++) {
-              const group = scene.familyMembers().find((m) => m.key === `note-${id}-${i}`);
-              assert.ok(group, `${step.name}: missing note ${id}/${i}`);
-              const rect = group.family().find((m) => m instanceof Rectangle),
-                text = group.family().find((m) => m instanceof Text);
-              assert.ok(rect instanceof Rectangle && text instanceof Text);
-              const [x, y] = rect.center();
-              assert.ok(Math.abs(x - (-6 + (starts[i]! + duration[i]! / 2) * 1.65)) < 1e-5);
-              assert.ok(Math.abs(y - ((lane === 0 ? 0.25 : -2.5) + heights[i]!)) < 1e-5);
-              assert.ok(Math.abs(rect.width() - (duration[i]! * 1.65 - 0.08)) < 1e-5);
-              assert.equal(text.text, names[i]);
-              notes++;
-            }
-          }
-          pictures++;
-        },
-      },
-    ).run();
+  let pictures = 0, notes = 0;
+  const project = await loadProject(MelodyRhythm, import.meta.dirname, {
+    atRest(scene, step, values) {
+      const flat = step.name === 'rhythm';
+      for (const [lane, id] of ['a', 'b'].entries()) {
+        const shifted = id === 'b' && values.timing === 'syncopated';
+        const starts = shifted ? [0, 1, 2, 3.5, 4.5, 5, 6, 7] : [0, 1, 2, 3, 4, 5, 6, 7];
+        const duration = shifted ? [1, 1, 1.5, 1, 0.5, 1, 1, 1] : Array(8).fill(1);
+        const names = flat ? Array(8).fill('C') : ['C', 'D', 'E', 'G', 'E', 'D', 'C', 'C'];
+        const heights = flat ? Array(8).fill(0) : [0, 0.5, 1, 1.5, 1, 0.5, 0, 0];
+        for (let i = 0; i < 8; i++) {
+          const group = scene.familyMembers().find((m) => m.key === `note-${id}-${i}`);
+          assert.ok(group, `${step.name}: missing note ${id}/${i}`);
+          const rect = group.family().find((m) => m instanceof Rectangle),
+            text = group.family().find((m) => m instanceof Text);
+          assert.ok(rect instanceof Rectangle && text instanceof Text);
+          const [x, y] = rect.center();
+          assert.ok(Math.abs(x - (-6 + (starts[i]! + duration[i]! / 2) * 1.65)) < 1e-5);
+          assert.ok(Math.abs(y - ((lane === 0 ? 0.25 : -2.5) + heights[i]!)) < 1e-5);
+          assert.ok(Math.abs(rect.width() - (duration[i]! * 1.65 - 0.08)) < 1e-5);
+          assert.equal(text.text, names[i]);
+          notes++;
+        }
+      }
+      pictures++;
+    },
+  });
+  // Two versions of B. Tempo changed no picture's notes.
+  assert.equal(project.scenarios.length, 2);
   // Four steps in each of two scenarios, sixteen notes a picture (timing merged into bar, phrase cut).
   assert.equal(pictures, 8);
   assert.equal(notes, 128);

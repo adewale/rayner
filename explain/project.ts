@@ -3,7 +3,7 @@
 // capturing, cutting lettering or checking. The snapshot folder's format is read here once, and
 // the command's tools (tools/lib/explain-project.ts) read it through readSnapshotStore too.
 import type { SnapshotStore } from './diagram-snapshot.ts';
-import type { Scene, SceneClass, SceneState } from '../src/scene.ts';
+import type { EndedStep, Scene, SceneClass, SceneState } from '../src/scene.ts';
 import { bindLettering, letteringOf, pinnedFor, usesOutlineLettering } from '../src/lettering-outlines.ts';
 import type { StoredLetteringSnapshot } from '../src/lettering-outlines.ts';
 import { withLettering } from '../src/lettering.ts';
@@ -61,6 +61,8 @@ export async function loadSnapshots(where: string): Promise<SnapshotStore> {
   return readSnapshotStore((name) => read(`${baseOf(where)}.snapshots/${name}`));
 }
 
+type RestObserver<S extends Scene = Scene> = (scene: S, step: EndedStep, values: Settings) => unknown;
+
 /**
  * Load the explainer at `where` (a scene file, or a folder holding `scene.ts`) for a test, given
  * its scene class: refuse a `meta` key ExplainerMeta does not name, as collection does, adopt the
@@ -70,12 +72,16 @@ export async function loadSnapshots(where: string): Promise<SnapshotStore> {
  * with `meta.lettering` draws from the `scene.lettering.json` beside it, as its page does. A
  * diagram with no pinned snapshot fails, and so does lettering with none: run `rayner snapshots`
  * first. It captures nothing, cuts no lettering and runs none of the checks. Runs under Node.
+ * Optional `atRest` inspects each step's live picture during that trace. It is awaited with
+ * lettering in use. Don't mutate or retain the scene or await another lettered run here.
  *
  *     import Explainer from './scene.ts';
  *     const project = await loadProject(Explainer, import.meta.dirname);
  *     for (const { values, trace } of project.scenarios) check(trace, values);
  */
-export async function loadProject<C extends SceneClass>(Explainer: C, where: string): Promise<ProjectOf<C>> {
+export async function loadProject<C extends SceneClass>(
+  Explainer: C, where: string, { atRest }: { atRest?: RestObserver<InstanceType<C>> } = {},
+): Promise<ProjectOf<C>> {
   const Source: ExplainerClass = Explainer;
   const read = nodeReader(), file = sceneFile(where);
   const declaredMeta = declaredMetaOf(Source) as ExplainerMeta | undefined;
@@ -95,7 +101,10 @@ export async function loadProject<C extends SceneClass>(Explainer: C, where: str
   // a scene with none traces with the embedded faces alone. Either way the runs take their turn
   // (withLettering): another loadProject or lettered run overlapping this one waits, so each traces
   // with its own faces.
-  const scenarios = (await withLettering(faces ?? null, () => traceScenarios(Lettered, snapshots, 'loadProject()'))).map(({ values, Scene, trace }) => ({ values, Scene, trace }));
+  // The project, lettering and setting bindings all subclass the supplied constructor.
+  const runs = await withLettering(faces ?? null, () =>
+    traceScenarios(Lettered, snapshots, 'loadProject()', atRest as RestObserver | undefined));
+  const scenarios = runs.map(({ values, Scene, trace }) => ({ values, Scene, trace }));
   const project: LoadedProject = {
     Scene: Lettered,
     snapshots,
@@ -144,11 +153,11 @@ function adoptScript(Scene: ExplainerClass, file: string, script: string | null)
  * run left, which the command reads its colours and live steps from. loadProject and the rayner
  * command both collect a project's scenarios by it.
  */
-export async function traceScenarios(Explainer: ExplainerClass, snapshots: SnapshotStore, api: string): Promise<(LoadedScenario & { scene: Scene })[]> {
+export async function traceScenarios(Explainer: ExplainerClass, snapshots: SnapshotStore, api: string, atRest?: RestObserver): Promise<(LoadedScenario & { scene: Scene })[]> {
   const out: (LoadedScenario & { scene: Scene })[] = [];
   for (const values of scenariosOf(Explainer)) {
     const Bound = withSettings(bindSnapshots(Explainer, snapshots), values);
-    const { trace, scene } = await traceRun(Bound);
+    const { trace, scene } = await traceRun(Bound, {}, atRest && ((scene, step) => atRest(scene, step, values)));
     checkScenarioSteps(trace, values, api);
     out.push({ values, Scene: Bound, trace, scene });
   }

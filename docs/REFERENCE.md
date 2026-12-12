@@ -732,6 +732,20 @@ test('every scenario says what the model computed', async () => {
 
 The loader reads `scene.snapshots/` and traces every combination of setting options in declaration order. It returns a `LoadedProject`, `{ Scene, snapshots, scenarios, scenario(values?) }`: each scenario is a `LoadedScenario`, `{ values, Scene, trace }`, its `Scene` bound to its values and the snapshots, and `scenario(values)` is the scenario those values choose with every other setting at its default, as a page link chooses one. A scene with `meta.lettering` draws from the `scene.lettering.json` beside it, as its page does: outline lettering (faces, styles, maths, or a script the subset faces lack) is bound to the class from the snapshot, and subset lettering puts its cut faces in place for the scenarios' runs and takes them away after. Every `loadProject` takes its turn with other lettered runs, so overlapping loads each trace with their own faces, and a scene with no lettering with the embedded faces alone. It captures nothing: a diagram with no pinned snapshot fails, and so does lettering with no `scene.lettering.json`, or one pinned for another request, so run `rayner snapshots` first. It runs none of the checks, which are `rayner check`'s. `loadSnapshots(where)` reads the pinned snapshots alone, for a test that builds or inspects one diagram. Both read files, so they run under Node.
 
+For assertions about the picture itself, inspect it during the same run. The loader awaits `atRest` at each step with the scene's lettering in place. Read the live scene and step only during the callback. Save plain observations for later, and finish this load before starting another lettered run.
+
+```ts
+const seen: string[] = [];
+await loadProject(Explainer, import.meta.dirname, {
+  atRest(scene, step, values) {
+    if (step.name !== 'answer') return;
+    assert.ok(scene.find('result'));
+    seen.push(values.mode!);
+  },
+});
+assert.deepEqual(seen, ['fast', 'slow']);
+```
+
 #### Typed traces
 
 A variable typed `SceneClass` can hold an explainer with any model and shown types. On an instance constructed through that variable, use `stateJson()` and `shownJson()` to read the JSON, narrowing a value before using it. Tracing an erased constructor returns a plain `Trace`.
