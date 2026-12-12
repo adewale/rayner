@@ -1,5 +1,6 @@
 /** Two independent replacement policies, with recency stored newest first. */
-export type Key = 'A' | 'B' | 'C' | 'D';
+export const KEYS = ['A', 'B', 'C', 'D'] as const;
+export type Key = typeof KEYS[number];
 export type Policy = 'lru' | 'mru';
 export interface Cache { order: Key[]; hits: number; misses: number; evicted: Key | null; hit: boolean | null }
 export interface Comparison { lru: Cache; mru: Cache; history: Key[] }
@@ -21,4 +22,7 @@ export function request(before: Comparison, key: Key): Comparison {
   return { lru: requestCache('lru', before.lru, key), mru: requestCache('mru', before.mru, key), history: [...before.history, key] };
 }
 export function run(keys: readonly Key[]): Comparison { return keys.reduce(request, initial()); }
-export const REQUESTS = { loop: [...'ABCDABCD'] as Key[], reuse: [...'ABCDCDCD'] as Key[] };
+export const REQUESTS = {
+  loop: [...KEYS, ...KEYS],
+  reuse: [...KEYS, 'C', 'D', 'C', 'D'],
+} satisfies Record<string, Key[]>;
