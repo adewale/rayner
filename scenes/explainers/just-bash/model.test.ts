@@ -1,3 +1,4 @@
+import { exploreModel } from '../../../explain/testing.ts';
 import { test } from 'node:test';
 import { isRefusal } from '../../../explain/index.ts';
 import assert from 'node:assert/strict';
@@ -56,20 +57,7 @@ const after = (s: ShellSession, e: BashEvent): ShellSession | undefined => {
 
 /** Every session the script's command lines reach from the empty shell, with the shortest events to each. */
 function reachable(): { state: ShellSession; path: BashEvent[] }[] {
-  const seen = new Map<string, { state: ShellSession; path: BashEvent[] }>();
-  const queue = [{ state: sessionOfShells(), path: [] as BashEvent[] }];
-  while (queue.length) {
-    const at = queue.shift()!;
-    if (seen.has(JSON.stringify(at.state))) continue;
-    seen.set(JSON.stringify(at.state), at);
-    for (const e of BASH_EVENTS) {
-      // The machine's bound first: the script writes once, though exec would go on.
-      if (scriptBound(at.state, e) !== undefined) continue;
-      const next = after(at.state, e);
-      if (next) queue.push({ state: next, path: [...at.path, e] });
-    }
-  }
-  return [...seen.values()];
+  return exploreModel({ start: sessionOfShells(), events: BASH_EVENTS, next: sessionNextShell, bound: scriptBound });
 }
 
 test('in every order of the script’s commands, s0 stays empty and only the kept shell’s cat prints HELLO', () => {

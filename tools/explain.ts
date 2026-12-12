@@ -174,8 +174,9 @@ export async function main(args: string[], io: CommandIO): Promise<void> {
     return defaultScenario(project, values);
   }
   if (command === 'see') {
-    const { see } = await import('./lib/explain-see.ts');
-    print(await see(project, selectedScenario(), step, flags.out));
+    const { see, readLink } = await import('./lib/explain-see.ts');
+    const link = flags.link ? readLink(slug, flags.link) : undefined;
+    print(await see(project, link ? defaultScenario(project, link.settings) : selectedScenario(), link?.step ?? step, flags.out, flags.json, link?.sent));
     return;
   }
   if (command === 'contact-sheet') {

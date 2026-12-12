@@ -1,3 +1,4 @@
+import { exploreModel } from '../../../explain/testing.ts';
 import { test, after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { isRefusal } from '../../../explain/index.ts';
@@ -17,21 +18,8 @@ const STARTS: [string, SocketEvent[]][] = [['a new socket', []], ['an open socke
 /** Every state the live step's buttons reach from `prefix`, with the shortest events that reach it. */
 function reachable(prefix: SocketEvent[]): { events: SocketEvent[]; state: SocketState }[] {
   const start = { ...socketReplay(prefix), event: null, result: null, branch: null };
-  const seen = new Map<string, { events: SocketEvent[]; state: SocketState }>([[JSON.stringify(start), { events: [], state: start }]]);
-  for (const queue = [...seen.values()]; queue.length; ) {
-    const { events, state } = queue.shift()!;
-    for (const event of SOCKET_EVENTS) {
-      const next = socketNext(state, event);
-      if (isRefusal(next) || socketBound(state, event)) continue;
-      const key = JSON.stringify(next);
-      if (!seen.has(key)) {
-        const found = { events: [...events, event], state: next };
-        seen.set(key, found);
-        queue.push(found);
-      }
-    }
-  }
-  return [...seen.values()];
+  return exploreModel({ start, events: SOCKET_EVENTS, next: socketNext, bound: socketBound })
+    .map(({ path, state }) => ({ events: path, state }));
 }
 
 /** What Node's socket should have shown after each of `events`, by the model. */

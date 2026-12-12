@@ -84,6 +84,11 @@ export async function buildStage(doc: string, stage: string, folder: string, roo
   const blank = blankStarter(question);
   const put = (file: string, text: string) => writeFile(join(dir, file), text);
   const script = finished('script.md', root);
+  if (['grounded', 'model', 'tested'].includes(stage)) {
+    const card = "state: { Input: start('none').values.join(', ') }";
+    if (!doc.includes(card)) throw new Error('Show how the new model supplies the input card');
+    await put('scene.ts', replaceOnce(blank['scene.ts'], 'state: start()', card, GUIDE));
+  }
   switch (stage) {
     case 'blank':
       return dir;
@@ -99,7 +104,7 @@ export async function buildStage(doc: string, stage: string, folder: string, roo
       return dir;
     case 'model':
     case 'tested': {
-      // The reader has the script, the model and its test, and still the blank scene init wrote.
+      // The reader has the script, the model and its test, and the input card.
       // At 'model' the model is the guide's first, wrong draft.
       const files: Record<string, string> = Object.fromEntries(['script.md', 'model.ts', 'model.test.ts'].map((f) => [f, finished(f, root)]));
       if (stage === 'model') applyDrafts(doc, stage, files);

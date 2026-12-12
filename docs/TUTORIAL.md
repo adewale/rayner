@@ -127,7 +127,7 @@ A test can catch the wrong order while missing a false caption. For instance, â€
 npm run rayner -- review sort --out public/sort.html
 ```
 
-Review needs [Chromium](REFERENCE.md#finding-chromium). Open the saved file, select the numeric comparator and step forward. Copy the link on a [hosted page](PUBLISHING.md) to give someone else that same state. For an agent, `npm run rayner -- describe sort --out sort.json` includes both scenarios.
+Review needs [Chromium](REFERENCE.md#finding-chromium). Open the saved file, select the numeric comparator and step forward. Copy the link on a [hosted page](PUBLISHING.md) to give someone else that same state. Try `npm run rayner -- see sort --link '?order=numeric&step=result'` against your local version. Add `--json` to give an agent the same step. Ask it to explain why changing the order of the input preserved the result while changing the comparison changed it. [Choose a check for your next edit](DOMAIN-MODEL.md#iterate-on-one-question).
 
 ## Start your own
 

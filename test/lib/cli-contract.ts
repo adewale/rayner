@@ -52,6 +52,8 @@ export async function assertCommandHelp(run: Run): Promise<void> {
     [['describe', 'no-such-scene', '--scenario', 'x=y'], /--scenario is not an option of rayner describe/],
     [['init', 'no-such-scene', '--out', 'ignored'], /--out is not an option of rayner init/],
     [['snapshots', 'no-such-scene', '--out', 'ignored'], /--out is not an option of rayner snapshots/],
+    [['see', 'no-such-scene', 'one', '--link', '?step=two'], /use --link/],
+    [['see', 'no-such-scene', '--link', '?step=x', '--scenario', 'order=y'], /use --link/],
     [['see', 'no-such-scene', '--subjects', 'ignored'], /--subjects is not an option of rayner see/],
     [['contact-sheet', 'no-such-scene', '--refresh'], /--refresh is not an option of rayner contact-sheet/],
     [['contact-sheet', 'no-such-scene', '--out', 'sheet.svg'], /--out names a PNG file/],

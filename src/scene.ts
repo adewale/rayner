@@ -17,7 +17,7 @@ import type { SceneColors } from './color.ts';
 import { perf } from './perf.ts';
 import {textContextOf, withTextContext} from './text-context.ts';
 import { loadFonts } from './fonts.ts';
-import {canonicalJson, cloneJson} from './json.ts';
+import {canonicalJson, cloneJson, deepFreeze} from './json.ts';
 import type {JsonObject} from './json.ts';
 import { Frame } from './frame.ts';
 
@@ -266,12 +266,6 @@ function admitRoots(current: readonly Mobject[], incoming: readonly Mobject[]): 
     for (const member of family) owner.set(member, m);
   }
   return roots;
-}
-
-/** `value` and everything in it, frozen: a step's metadata, once copied. */
-function deepFreeze<T extends object>(value: T): T {
-  for (const v of Object.values(value)) if (v && typeof v === 'object') deepFreeze(v);
-  return Object.freeze(value);
 }
 
 /**

@@ -1,3 +1,4 @@
+import { exploreModel } from '../../../explain/testing.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -280,15 +281,10 @@ test('every refusal says why, and each event is refused or taken as the state de
 
 test('from the start, every reachable state leaves an event to press, for both sign-in types, and the state space is small', () => {
   for (const flow of FLOWS) {
-    const seen = new Map<string, World>([[JSON.stringify(start(flow)), start(flow)]]);
-    for (const queue = [start(flow)]; queue.length; ) {
-      const w = queue.shift()!;
-      const taken = SIGN_IN_EVENTS.map((e) => next(w, e)).filter((n): n is World => !isRefusal(n));
-      assert.ok(taken.length > 0, JSON.stringify(w));
-      for (const n of taken) if (!seen.has(JSON.stringify(n))) { seen.set(JSON.stringify(n), n); queue.push(n); }
-    }
-    assert.ok(seen.size <= 80, `${flow}: ${seen.size} states`);
-    for (const w of seen.values()) {
+    const seen = exploreModel({ start: start(flow), events: SIGN_IN_EVENTS, next });
+    for (const { state: w } of seen) assert.ok(SIGN_IN_EVENTS.some(e => !isRefusal(next(w, e))), JSON.stringify(w));
+    assert.ok(seen.length <= 80, `${flow}: ${seen.length} states`);
+    for (const { state: w } of seen) {
       // 4.7: nothing the agent holds goes beyond what the task asked for.
       assert.ok(!w.holds || w.holds.scopes.every((s) => TASK.includes(s)), JSON.stringify(w));
       // 5.5: signed out means holding nothing.

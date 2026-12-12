@@ -8,6 +8,7 @@ const OPTIONS = {
   help: { type: 'boolean', short: 'h' },
   version: { type: 'boolean' },
   out: { type: 'string' },
+  link: { type: 'string' },
   scenario: { type: 'string', multiple: true },
   port: { type: 'string' },
   refresh: { type: 'boolean' },
@@ -22,6 +23,7 @@ const OPTIONS = {
 type Option = Exclude<keyof typeof OPTIONS, 'help' | 'version'>;
 const OPTION_HELP: Record<Option, string> = {
   out: '--out <path>         Artifact destination (see the command description)',
+  link: '--link <url>         Replay a copied step and its events against local source',
   scenario: '--scenario id=value  Select one scenario; repeat for different settings',
   port: '--port <integer>     Local server port, 0–65535 (default 5174; 0 chooses a free port)',
   refresh: '--refresh            Recapture pinned diagrams instead of reusing them',
@@ -29,7 +31,7 @@ const OPTION_HELP: Record<Option, string> = {
   subjects: '--subjects <path>    Review subjects JSON, instead of <scene>.review.json',
   machine: '--machine            Write the machine starter (a door that locks)',
   blank: '--blank              Write a blank explainer with TODOs for your own question',
-  json: '--json               Print the complete check/review report as JSON',
+  json: '--json               Print the selected step or the check/review report as JSON',
   'embed-sizes': '--embed-sizes        Measure framed heights at 390/640/900px with Chromium',
   question: '--question <text>    With --blank, set the reader’s question in script.md',
 };
@@ -90,7 +92,7 @@ const COMMANDS = {
   see: {
     args: '<scene> [step]', summary: 'Print one resting step as text in the terminal',
     details: 'Prints the resting picture as text, its caption, description and state changes.\nDefaults to the last step of the default scenario. Choose a step by name and\nsettings with --scenario. --out also writes the picture as SVG. Consumes pinned\nassets. Use describe for every scenario and step as JSON.',
-    options: ['out', 'scenario'], examples: ['rayner see my-explainer/scene.ts', 'rayner see my-explainer/scene.ts result --scenario order=numeric --out result.svg'],
+    options: ['out', 'scenario', 'link', 'json'], examples: ['rayner see my-explainer/scene.ts', 'rayner see my-explainer/scene.ts result --scenario order=numeric --out result.svg', 'rayner see door --link "?step=locked&sent=unlock,open" --json'],
   },
   version: { args: '', summary: 'Print the version (also --version)', details: 'Prints the installed Rayner package version.', options: [], examples: ['rayner version'] },
   help: { args: '[command]', summary: 'Show help (also -h or --help)', details: 'Show the workflow, or the usage, options and examples for one command.', options: [], examples: ['rayner help', 'rayner help review', 'rayner review --help'] },
@@ -161,6 +163,8 @@ export function invocation(args: string[]) {
   if (command === 'version') return { command };
   const [input, step] = operands;
   if (!input) throw new TypeError(`rayner ${command} needs ${command === 'init' ? 'a new directory' : 'a scene file or directory'}\n${usage(command)}\nRun rayner ${command} --help for examples`);
+  if (flags.link !== undefined && (!flags.link || step !== undefined || flags.scenario))
+    throw new TypeError('use --link with a copied link instead of a step name or --scenario');
   if (flags.question !== undefined && !flags.blank) throw new TypeError('--question needs rayner init --blank; run rayner init --help');
   if (flags.blank && flags.machine) throw new TypeError('rayner init takes --blank or --machine, not both');
   if (command === 'contact-sheet' && flags.out && extname(flags.out) && extname(flags.out).toLowerCase() !== '.png')

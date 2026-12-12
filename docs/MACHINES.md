@@ -6,6 +6,25 @@ player gives the reader a button per event at each step where the author offers 
 ([the player](#the-player)). Nineteen explainers use machines, including the eight chapters
 of the Poppy series. [Explainers with machines](#explainers-with-machines)
 
+## Test the model before drawing
+
+A loop, a join and several independent variables fit in one model. Start with the operations the system permits. Use `exploreModel` from `rayner/testing` in a test to get one shortest route to each reachable state. Here is the core of the [Latest Search test](../scenes/explainers/latest-search/model.test.ts).
+
+```ts
+import { exploreModel } from 'rayner/testing';
+import { raceStart, RACE_EVENTS, raceNext, raceShowsStale } from './model.ts';
+
+const routes = exploreModel({ start: raceStart(false), events: RACE_EVENTS, next: raceNext });
+const stale = routes.find(r => raceShowsStale(r.state));
+console.log(stale?.path); // ['start A', 'start B', 'A lands']
+```
+
+Try `raceStart(true)`. The same search finds no stale publication. Run the returned events against an independent implementation before generalising. [Replay both pictures](DOMAIN-MODEL.md#a-difference-you-can-investigate).
+
+`exploreModel({ start, events, next, bound?, end?, limit? })` takes the model fields of a `MachineSpec`. It returns `{ state, path }[]` in breadth-first order, starting with an empty path. Ties follow event order. Inputs to the rules are frozen copies of JSON states. The search respects refusals, `bound` and `end`. It throws if another distinct state exists beyond `limit` (default 256). The regular scene report can describe a sample. This test helper requires the complete reachable set within the supplied rules.
+
+Equal full states share one entry even if their paths differ. An `observe` projection never merges them. To test a claim about history, retain what matters in the model, as the search example does with its publication log. One path per state cannot establish what happens eventually on every possible run.
+
 ## Making one
 
 `rayner init --machine <directory>` writes one to start from: a door that opens, closes, locks

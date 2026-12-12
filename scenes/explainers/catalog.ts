@@ -14,8 +14,8 @@ export const PRODUCT = {
   home: HOME,
   /** The one summary and audience: README.md's opening paragraph is `${summary} ${audience}`, and the gallery's (test/explain-gallery.test.ts). */
   summary: 'Rayner is for connecting explanations to executable, testable accounts of reality.',
-  audience: 'Use it to show someone why a program behaves as it does and let them try a different input.',
-  description: `Write a small model in TypeScript. Test its predictions against the system you’re explaining. Rayner draws each step from the state you give it. The result is ${PUBLISHES}.`,
+  audience: 'Give readers a question they can investigate.',
+  description: `Test a TypeScript model against the system you’re explaining. Rayner draws its state and animates what changes. Readers can follow the story, try their own moves and share the moment that surprised them. The result is ${PUBLISHES}.`,
   /** What a build publishes, as the description says it: catalog.json's `facts.publishes`. */
   publishes: PUBLISHES[0]!.toUpperCase() + PUBLISHES.slice(1) + '.',
   requirements: 'Node 24 or later to write, check and build. Chromium for rayner review and to capture Mermaid diagrams. Authoring targets Ubuntu and macOS.',

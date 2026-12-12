@@ -1,19 +1,14 @@
+import { exploreModel } from '../../../explain/testing.ts';
 import test from 'node:test';
 import { isRefusal } from '../../../explain/index.ts';
 import assert from 'node:assert/strict';
-import { MOVES, next, solve, start, type Tower } from './model.ts';
+import { MOVES, next, solve, start } from './model.ts';
 
 /** Every arrangement reachable from the start, and the fewest moves to the finished tower on C. */
 function search(n: number) {
-  const key = (t: Tower) => JSON.stringify(t.pegs), depth = new Map([[key(start(n)), 0]]);
-  for (const queue = [start(n)]; queue.length; ) {
-    const t = queue.shift()!;
-    for (const m of MOVES) {
-      const after = next(t, m);
-      if (!isRefusal(after) && !depth.has(key(after))) { depth.set(key(after), depth.get(key(t))! + 1); queue.push(after); }
-    }
-  }
-  return { arrangements: depth.size, fewest: depth.get(key({ pegs: [[], [], start(n).pegs[0]!] })) };
+  const routes = exploreModel({ start: start(n), events: MOVES, next });
+  const goal = routes.find(r => r.state.pegs[2]!.length === n);
+  return { arrangements: routes.length, fewest: goal?.path.length };
 }
 
 test('no route is shorter than 7 moves for three disks, 15 for four or 31 for five', () => {

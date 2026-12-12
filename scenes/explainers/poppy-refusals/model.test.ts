@@ -1,3 +1,4 @@
+import { exploreModel } from '../../../explain/testing.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isRefusal } from '../../../explain/index.ts';
@@ -270,14 +271,9 @@ test('4.5: once the agent holds a key cut for the MCP server, its sizing call su
 
 test('the scene’s machine (no section): the story replays without a refusal, and every reachable state leaves something to press', () => {
   play(STORY);
-  const seen = new Map<string, World>([[JSON.stringify(start()), start()]]);
-  for (const queue = [start()]; queue.length; ) {
-    const w = queue.shift()!;
-    const taken = REFUSAL_EVENTS.map((e) => next(w, e)).filter((n): n is World => !isRefusal(n));
-    assert.ok(taken.length > 0, JSON.stringify(w));
-    for (const n of taken) if (!seen.has(JSON.stringify(n))) { seen.set(JSON.stringify(n), n); queue.push(n); }
-  }
-  assert.ok(seen.size <= 60, `${seen.size} states`);
+  const seen = exploreModel({ start: start(), events: REFUSAL_EVENTS, next });
+  for (const { state: w } of seen) assert.ok(REFUSAL_EVENTS.some(e => !isRefusal(next(w, e))), JSON.stringify(w));
+  assert.ok(seen.length <= 60, `${seen.length} states`);
   assert.equal(SID, 'Yx2b7Q');
   assert.equal(OPERATIONS.exchange.needs, 'orders:write');
 });

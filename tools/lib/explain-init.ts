@@ -48,54 +48,30 @@ export function blankStarter(question?: string): Record<(typeof BLANK_FILES)[num
 
 TODO: why steps explain this better than a still picture or a paragraph. Rayner does not read this section.
 `,
-    'model.ts': `// The model: the system this explainer is about, as plain TypeScript. It draws nothing, so
-// model.test.ts can run it and compare its answers with the real system's, and scene.ts draws what
-// it gives. Replace this stub with your system's state and rules.
-
-/** One moment of the system: what the reader watches change. */
-export type State = { count: number };
-
-/** Where the system starts. */
+    'model.ts': `export type State = { count: number };
 export const start = (): State => ({ count: 0 });
-
-/** The state after one event. */
-export const next = (state: State): State => ({ count: state.count + 1 });
+export const next = (state: State) => ({ count: state.count + 1 });
 `,
     'model.test.ts': `import test from 'node:test';
 import assert from 'node:assert/strict';
 
-// The oracle test: compare the model with something real, never with itself. Run a reference
-// implementation here each time (Grounding: live), compare with published test vectors (read), or
-// with answers recorded once from the real system, kept in fixtures/ (recorded). Name what it is in
-// script.md's Checked against and Grounding lines. rayner check runs this file first.
-//
-// For example, with a reference implementation run live:
-//   assert.deepEqual(model(input), reference(input));
+// Compare a prediction with an independent result.
 test('the model agrees with the real system', () => {
   assert.fail('TODO: replace this placeholder with a comparison of the model against something real: a reference implementation run live, published test vectors, or a recorded run of the real system');
 });
 `,
-    'scene.ts': `import { Scene, Text } from 'rayner';
-import { stage, view } from 'rayner/explain';
-import { start, type State } from './model.ts';
+    'scene.ts': `import { Scene } from 'rayner';
+import { stage } from 'rayner/explain';
+import { start } from './model.ts';
 
-// The scene explains the model: each step sets this.state from the model, and a view draws it.
-// This one step shows where the model starts. Write its words, draw the state as a picture of
-// your system, and add a step for each change the reader should see.
 export default class Explainer extends Scene {
-  override state: State = start();
-
   override async construct() {
-    const s = stage(this);
-    // A view draws the state. After a step changes this.state, await picture.sync() redraws it.
-    const picture = view(this, (st, _shown, drawing) => new Text(\`count: \${st.count}\`, { fontSize: 0.8, color: drawing.look.ink, shaping: drawing.shaping }), { drawing: s.drawing });
-
-    await this.step('start', {
-      title: 'TODO: what this picture proves',
+    await stage(this).steps([{
+      id: 'start', state: start(),
+      title: 'TODO: what this picture shows',
       line: 'TODO: where to look',
-      caption: 'TODO: what the reader sees, and what follows from it. Some step must say the Answer.',
-    });
-    await s.enter(picture);
+      caption: 'TODO: what the reader can conclude',
+    }]);
   }
 }
 `,

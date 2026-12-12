@@ -1,3 +1,4 @@
+import { exploreModel } from '../../../explain/testing.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -254,16 +255,12 @@ test('the story: honest and hostile Companies end the same: the gift card applie
 test('from the start, every reachable state leaves an event to press, and the state space stays small', () => {
   for (const company of COMPANIES)
     for (const approves of [RW, RO]) {
-      const seen = new Map<string, World>([[JSON.stringify(start(company, approves)), start(company, approves)]]);
-      for (const queue = [start(company, approves)]; queue.length; ) {
-        const w = queue.shift()!;
-        const taken = COVERAGE_EVENTS.map((e) => next(w, e)).filter((n): n is World => !isRefusal(n));
-        if (!(w.board && w.close === 'told' && w.gift === 'paid' && w.skill)) assert.ok(taken.length > 0, JSON.stringify(w));
-        for (const n of taken) if (!seen.has(JSON.stringify(n))) { seen.set(JSON.stringify(n), n); queue.push(n); }
-      }
-      assert.ok(seen.size < 80, `${seen.size} states`);
+      const seen = exploreModel({ start: start(company, approves), events: COVERAGE_EVENTS, next });
+      assert.ok(seen.length < 80, `${seen.length} states`);
       // No reachable state has the agent use anything it was not given: a paid gift card follows a report; a used skill follows the tasks response.
-      for (const w of seen.values()) {
+      for (const { state: w } of seen) {
+        if (!(w.board && w.close === 'told' && w.gift === 'paid' && w.skill))
+          assert.ok(COVERAGE_EVENTS.some(e => !isRefusal(next(w, e))), JSON.stringify(w));
         assert.ok(w.gift !== 'paid' || w.board);
         assert.ok(!w.skill || w.board);
         assert.deepEqual(w.approves, approves);

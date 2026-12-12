@@ -131,6 +131,9 @@
       "TraceSink": {
         "tooling": "an author's test or tool that records each step's timing, state and evidence while it runs a scene its own way"
       },
+      "exploreModel": {
+        "tooling": "a model test that checks each reachable state and gets a shortest event sequence for replay"
+      },
       "describeExplainer": {
         "tooling": "an author's tool or agent that reads the explainer as one JSON object: scenarios, steps, state and pictures in words"
       },

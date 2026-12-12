@@ -1,3 +1,4 @@
+import { exploreModel } from '../../../explain/testing.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isRefusal } from '../../../explain/index.ts';
@@ -25,16 +26,7 @@ const play = (events: readonly TableEvent[], from: World = start()) =>
 const reasonOf = (w: World, e: TableEvent) => { const n = next(w, e); return isRefusal(n) ? n.reason ?? '' : null; };
 /** Every state the events reach from the start, breadth first, stopping where the story's bound does. */
 function reachable(): World[] {
-  const seen = new Map<string, World>([[JSON.stringify(start()), start()]]);
-  for (const queue = [start()]; queue.length; ) {
-    const w = queue.shift()!;
-    for (const e of TABLE_EVENTS) {
-      if (bound(w, e)) continue;
-      const n = next(w, e);
-      if (!isRefusal(n) && !seen.has(JSON.stringify(n))) { seen.set(JSON.stringify(n), n); queue.push(n); }
-    }
-  }
-  return [...seen.values()];
+  return exploreModel({ start: start(), events: TABLE_EVENTS, next, bound }).map(r => r.state);
 }
 const caller = (o: Partial<Caller> = {}): Caller => ({ client: AGENT.clientId, userId: USER_ID, account: null, session: 'Yx2b7Q', ...o });
 

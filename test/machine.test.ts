@@ -9,7 +9,7 @@ import type { Mobject } from '../src/index.ts';
 import { NullSink, renderFrame } from '../src/timeline.ts';
 import { StringSink } from '../src/svg.ts';
 import { SnapshotSink } from '../src/svg.ts';
-import { TraceSink, traceScene, loadFonts } from '../explain/testing.ts';
+import { exploreModel, TraceSink, traceScene, loadFonts } from '../explain/testing.ts';
 import { machinesOf } from '../explain/internal.ts';
 import { stage, having, Machine, refuse, isRefusal, view } from '../explain/index.ts';
 import { SetState } from '../explain/state.ts';
@@ -219,6 +219,8 @@ test('machine exploration distinguishes a closed graph exactly at its limit from
   const growing = new Machine(scene, { start: { level: 0 }, events: ['UP'], next: (s) => ({ level: s.level + 1 }), views: [], limit: 3 });
   assert.deepEqual(growing.reachable(), closed.reachable(), 'identical retained states do not imply identical coverage');
   assert.equal(growing.explore().complete, false);
+  assert.deepEqual(exploreModel(closed.spec), closed.reachable());
+  assert.throws(() => exploreModel(growing.spec), /more than 3 states/);
   const singleton = new Machine(scene, { start: { level: 0 }, events: ['STAY'], next: (s) => s, views: [], limit: 1 });
   assert.deepEqual(singleton.explore(), { states: [{ state: { level: 0 }, path: [] }], complete: true });
 });
@@ -1020,4 +1022,26 @@ test('a kept reader run resets transient results when its first event starts fro
     assert.deepEqual(keptFrames, freshFrames);
     assert.ok(keptFrames.every(words => words.join() === 'Ready'));
   } finally {held.session!.close();}
+});
+
+test('exploreModel follows full states around cycles and joins, obeys story limits and keeps a shortest route', () => {
+  const start = { box: { n: 0 } };
+  const spec = {
+    start, events: ['up', 'jump', 'back', 'skip', 'refuse', 'blocked'],
+    bound: (_: typeof start, e: string) => e === 'blocked' ? 'out of scope' : undefined,
+    end: (s: typeof start) => s.box.n >= 3 ? 'done' : undefined,
+    next(s: typeof start, e: string) {
+      assert.notEqual(e, 'blocked');
+      if (e === 'skip') return;
+      if (e === 'refuse') return refuse('unavailable');
+      return { box: { n: e === 'back' ? 0 : s.box.n + (e === 'jump' ? 2 : 1) } };
+    },
+  };
+  const routes = exploreModel({ ...spec, limit: 5 });
+  assert.deepEqual(routes.map(r => [r.path, r.state.box.n]), [[[], 0], [['up'], 1], [['jump'], 2], [['up', 'jump'], 3], [['jump', 'jump'], 4]]);
+  assert.throws(() => exploreModel({ ...spec, next(s) { s.box.n++; return s; } }), TypeError);
+  assert.equal(start.box.n, 0);
+  assert.throws(() => exploreModel({ ...spec, limit: NaN }), /positive finite/);
+  assert.throws(() => exploreModel({ ...spec, events: ['up', 'up'] }), /twice/);
+  assert.throws(() => exploreModel({ ...spec, next: () => ({ box: { n: Infinity } }) }), /finite/);
 });

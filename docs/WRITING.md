@@ -52,7 +52,7 @@ Before any file, test the subject against four questions. If it fails one, pick 
 
 **Is there something real to check the model against?** The model is your account of the system, and it can be wrong in the same way your understanding is. An oracle catches that. For `sort()` the oracle is Node itself, which is already installed because Rayner runs on it. If you cannot name anything real, you can still write the explainer, but its page will say that nothing outside its own tests checked it, and a reader should trust it less. Section 4 covers the choice.
 
-`sort()` passes all four, and its answer is small enough that the whole explainer is 186 lines ([What it costs](#what-it-costs)).
+`sort()` passes all four, and its answer is small enough that the whole explainer is 182 lines ([What it costs](#what-it-costs)).
 
 ## 2. Start from a blank explainer
 
@@ -239,15 +239,18 @@ export const bound = (state: State, event: SortEvent): string | undefined => {
 };
 ```
 
+The new model takes a comparison rule and stores an array. In the blank `scene.ts` change `state: start()` to `state: { Input: start('none').values.join(', ') }`. You can keep inspecting the input while you work on the rule.
+
 ### The test
 
 Now keep the promise the Checked against line made. Replace the placeholder in `sort-as-text/model.test.ts`:
 
 <!-- sort-as-text/model.test.ts -->
 ```ts
+import { exploreModel } from 'rayner/testing';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ADDS, EVENTS, bound, next, sorted, start, type Compare, type State } from './model.ts';
+import { ADDS, EVENTS, bound, next, sorted, start, type Compare } from './model.ts';
 
 // The oracle: Node's own Array.prototype.sort, run live each time this test runs.
 const real = (values: readonly number[], compare: Compare) => (compare === 'none' ? [...values].sort() : [...values].sort((a, b) => a - b));
@@ -258,12 +261,7 @@ test('the model sorts as Node sorts, with no compare function and with (a, b) =>
 });
 
 test('every array the live step reaches sorts as Node sorts it', () => {
-  const seen: State[] = [];
-  for (const queue = [start('none')]; queue.length; ) {
-    const state = queue.shift()!;
-    seen.push(state);
-    for (const event of EVENTS) if (!bound(state, event)) queue.push(next(state, event));
-  }
+  const seen = exploreModel({ start: start('none'), events: EVENTS, next, bound }).map(r => r.state);
   assert.equal(seen.length, 1 + 3 + 6 + 6, 'each order of adding 2, 25 and 100, or some of them');
   for (const { values } of seen) for (const compare of ['none', 'numbers'] as const) assert.deepEqual(sorted(values, compare), real(values, compare));
 });
@@ -278,7 +276,7 @@ test('the live step adds each number once, at the end of the array', () => {
 `real` is the oracle: it calls Node's `sort()` on a copy of the array. The three tests do different jobs:
 
 1. The first compares `sorted` with `real` on six fixed arrays, under both compare functions. The arrays are the reader's own array, the Check yourself array, numbers of different lengths, negatives and zero, a fraction with a repeated number, and `1e21`, whose string is `"1e+21"`.
-2. The second walks every array the reader can reach with the buttons, using `next` and `bound` as the page will, and compares each with `real`. Its count, `1 + 3 + 6 + 6`, is the start, then each number alone, then each ordered pair, then each order of all three: 16 states. This is the "every array the live step reaches" of the Checked against line.
+2. The second uses [`exploreModel`](MACHINES.md#test-the-model-before-drawing) to walk every array the reader can reach with the buttons, using `next` and `bound` as the page will, and compares each with `real`. Its count, `1 + 3 + 6 + 6`, is the start, then each number alone, then each ordered pair, then each order of all three: 16 states. This is the "every array the live step reaches" of the Checked against line.
 3. The third pins what `next` and `bound` do, including the exact words of the refusal.
 
 `check` runs this file first. You can also run it alone, with `node --test sort-as-text/model.test.ts`, which prints Node's full report.
@@ -327,7 +325,7 @@ Decide that before drawing, from the script:
 
 ### How it is drawn
 
-The blank scene draws its state inline, as one line of text. This picture is longer, so it gets a file of its own. Create `sort-as-text/picture.ts`.
+The blank scene displays the input as a labelled row. This picture is longer, so it gets a file of its own. Create `sort-as-text/picture.ts`.
 
 Four facts make the code below readable:
 
@@ -517,7 +515,7 @@ Each entry names a state of the live step ("after add 2"), the text that is in t
 
 ### A label a phone cannot read
 
-Suppose you copy the blank scene's `new Text(...)` and shrink it so that six numbers fit:
+Suppose you shrink the number labels so that six numbers fit:
 
 <!-- draft: phone sort-as-text/picture.ts -->
 ```diff
@@ -707,7 +705,7 @@ These are this repository's own numbers, from its Git history and pull requests.
 
 | Explainer | Grounding | script.md | model.ts | model.test.ts | scene.ts | picture.ts | Whole folder |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| sort-as-text (this guide) | live | 18 | 40 | 28 | 71 | 29 | 186 |
+| sort-as-text (this guide) | live | 18 | 40 | 24 | 71 | 29 | 182 |
 | galton-board | live | 30 | 115 | 140 | 175 | 140 | 765 |
 | float-sum | live | 30 | 177 | 175 | 181 | 58 | 794 |
 | unified-diff | live | 28 | 152 | 196 | 191 | 46 | 745 |

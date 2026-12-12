@@ -1,8 +1,9 @@
+import { exploreModel } from '../../../explain/testing.ts';
 import { test } from 'node:test';
 import { isRefusal } from '../../../explain/index.ts';
 import assert from 'node:assert/strict';
 import { createSearch, runSearch, SEARCH_CODE, raceStart, raceNext, raceReplay, raceShowsStale, RACE_EVENTS } from './model.ts';
-import type { Lifetime, Query, RaceEvent, RaceState } from './model.ts';
+import type { Lifetime, Query, RaceEvent } from './model.ts';
 
 /** The page after `events`, from createSearch and real promises resolved in that order. */
 async function promiseRun(guarded: boolean, events: readonly RaceEvent[]) {
@@ -101,19 +102,9 @@ test('the pictured ticket check and publish call match the executed handler', ()
 
 test('the race machines reach every interleaving, each as real promises run it; only the unguarded page can show a stale result', async () => {
   for (const guarded of [false, true]) {
-    // Breadth first over raceNext, as rayner check explores it.
-    const seen = new Map<string, RaceState>([[JSON.stringify(raceStart(guarded)), raceStart(guarded)]]);
-    const queue = [raceStart(guarded)];
-    while (queue.length) {
-      const st = queue.shift()!;
-      for (const e of RACE_EVENTS) {
-        const next = raceNext(st, e);
-        if (isRefusal(next) || seen.has(JSON.stringify(next))) continue;
-        seen.set(JSON.stringify(next), next);
-        queue.push(next);
-      }
-    }
-    const states = [...seen.values()];
+    const routes = exploreModel({ start: raceStart(guarded), events: RACE_EVENTS, next: raceNext });
+    const states = routes.map(({ state }) => state);
+    assert.deepEqual(routes.find(r => raceShowsStale(r.state))?.path, guarded ? undefined : ['start A', 'start B', 'A lands']);
     assert.equal(states.length, 10, 'start, A started, then every order of B starting and the two landings');
     // A starts first ("ca" is typed before "cat"), and every response lands after its search started, once.
     const complete = states.filter((st) => st.log.length === 4).map((st) => st.log.join(', ')).sort();

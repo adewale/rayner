@@ -4,6 +4,7 @@
 // rayner/geo and rayner/extras; rayner itself draws a frame outside the page (renderFrame, toSvgString).
 
 export * from '../src/testing.ts';
+export { exploreModel } from './machine.ts';
 export { describeExplainer } from './describe.ts';
 export type { ExplainerDescription, ScenarioDescription, StepDescription, DescribeOptions } from './describe.ts';
 export { withSettings } from './settings.ts';

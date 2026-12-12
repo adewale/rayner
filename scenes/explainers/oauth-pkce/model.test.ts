@@ -1,3 +1,4 @@
+import { exploreModel } from '../../../explain/testing.ts';
 import { test } from 'node:test';
 import { isRefusal } from '../../../explain/index.ts';
 import assert from 'node:assert/strict';
@@ -135,15 +136,9 @@ test('in every order of the sign-in’s messages, only a request without a chall
   }
   assert.ok(orders.some(({ state }) => state.challenge === null && state.app.answer === 'Access token'), 'without a challenge the theft can work');
   // Every state on the way, not only the ends: with the challenge stored, the app never holds a token.
-  const seen = new Map<string, SignIn>(), queue = [signInStart()];
-  while (queue.length) {
-    const state = queue.shift()!;
-    if (seen.has(JSON.stringify(state))) continue;
-    seen.set(JSON.stringify(state), state);
-    for (const e of SIGN_IN_EVENTS) { const s = after(state, e); if (s) queue.push(s); }
-  }
-  assert.equal(seen.size, 20);
-  assert.ok([...seen.values()].every((s) => s.challenge === null || s.app.answer !== 'Access token'));
+  const seen = exploreModel({ start: signInStart(), events: SIGN_IN_EVENTS, next: signInNext });
+  assert.equal(seen.length, 20);
+  assert.ok(seen.every(({ state: s }) => s.challenge === null || s.app.answer !== 'Access token'));
 });
 
 test('the sign-in refuses what the protocol refuses, and agrees with the flows the diagrams draw', () => {

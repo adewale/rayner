@@ -6,6 +6,8 @@ This is the first release meant for authors; 0.1.0 and 0.1.1 were previews. It r
 
 ### Correctness and evidence
 
+- `rayner see --link` replays a reader’s experiment locally. Add `--json` to inspect the authored step and the reader’s result separately. `exploreModel` in `rayner/testing` finds a shortest path to each reachable state and rejects incomplete searches.
+
 - CI file timing handles relative and globbed test paths. The full motion corpus reuses its sample results, default-scene engine fixtures avoid unused scenario preparation, phone/desktop settle waits overlap, and paint-cache comparisons avoid temporary JSON keys while retaining cold-render and paint-invalidation checks.
 - CI now reports 30-second heartbeats and live file timings, validates the shared package candidate before parallel platform checks, reviews the complete catalogue in six story shards, and summarizes unassigned-runner cancellations with targeted retry commands.
 - Dated motion-audit evidence leaves the source tree and stays in its history, at the last commit that carried it; `docs/evidence/archive.json` records one Git object hash per bundle and a test verifies them, with corrections to the archive noted beside it rather than edited into it. Living docs cite only commits a full clone resolves, and permalinks only paths that exist at their commit. The motion corpus edits a frozen copy of the Poppy chapters, so redesigning a chapter cannot move its figures, and its full run requires each frozen baseline to be clean.

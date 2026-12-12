@@ -1,6 +1,7 @@
+import { exploreModel } from '../../../explain/testing.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ADDS, EVENTS, bound, next, sorted, start, type Compare, type State } from './model.ts';
+import { ADDS, EVENTS, bound, next, sorted, start, type Compare } from './model.ts';
 
 // The oracle: Node's own Array.prototype.sort, run live each time this test runs.
 const real = (values: readonly number[], compare: Compare) => (compare === 'none' ? [...values].sort() : [...values].sort((a, b) => a - b));
@@ -11,12 +12,7 @@ test('the model sorts as Node sorts, with no compare function and with (a, b) =>
 });
 
 test('every array the live step reaches sorts as Node sorts it', () => {
-  const seen: State[] = [];
-  for (const queue = [start('none')]; queue.length; ) {
-    const state = queue.shift()!;
-    seen.push(state);
-    for (const event of EVENTS) if (!bound(state, event)) queue.push(next(state, event));
-  }
+  const seen = exploreModel({ start: start('none'), events: EVENTS, next, bound }).map(r => r.state);
   assert.equal(seen.length, 1 + 3 + 6 + 6, 'each order of adding 2, 25 and 100, or some of them');
   for (const { values } of seen) for (const compare of ['none', 'numbers'] as const) assert.deepEqual(sorted(values, compare), real(values, compare));
 });

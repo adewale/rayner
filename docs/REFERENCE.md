@@ -641,6 +641,16 @@ Every scenario is built ahead of time; run `check` or `review` to validate every
 
 A link names a scenario by its values. The page checks them against the scene's settings as it loads: a value that is not one of its setting's options, or a setting the scene does not declare, is refused with the value named, and the page opens the default scenario instead (fork shows a refused link); a malformed declaration fails every command (`static settings:`). For tests and tools, `rayner/testing` has `withSettings(Scene, values)`, which binds a scenario's values, a `Settings`, to a scene class, an `ExplainerClass` (a `Scene` class with its optional `meta` and `settings`), without mutating the class, and refuses values that are not the scene's as the page does; and `loadProject`, which traces every scenario ([an explainer's test](#an-explainers-test)).
 
+## Inspect one moment
+
+`rayner see <scene> [step] [--scenario id=value]` prints one resting step. `--link` takes a copied player URL, its query or a published `/<id>/<step>` URL in place of step and scenario. Quote the link in the shell. The command reads the query locally and runs the **local** source. It never downloads the linked page. Use the same revision. For a renamed HTML file pass just the query. A bad setting, missing step or rejected event fails the command. The player itself can recover to a valid prefix.
+
+```sh
+rayner see door --link '?step=locked&sent=unlock,open' --json --out open.svg
+```
+
+`--json` writes `{ id, values, step }` to stdout with the same `StepDescription` as `describe`. When the link supplies reader events, `step` remains the authored resting step. A separate `live` object gives the log origin (`from`), `sent`, resulting model `state`, `shown`, `derived`, optional `watched`, button `choices` and text `drawing`. Here the story ends locked and the reader leaves the door open. `--out` always saves the requested picture as SVG. The output focuses on one moment. Project collection still loads the scene and its scenarios.
+
 ## Describe
 
 `describeExplainer(Scene, { snapshots?, drawings? })`, from `rayner/testing`, returns the explainer as one JSON-safe object for agents and tools: `schema` (1), `id`, `title`, `lang`, `sources`, `settings`, `answer`, `questions`, `checkedAgainst` and `grounding` (with its `label` and `sentence`) when the scene or its script declares them, and `scenarios`. Each scenario has its setting `values`, its `name` ("Label: option"), its `duration`, its `paper` (the stage's paper colour when the scenario ends, absent for a scene without a stage), its `invariants` (the names of the invariants the scene registered with `addInvariant`, which `rayner check` checks on every frame; absent when none), its `machines` and its `steps`. Its `teaching` lists step IDs in the player's reading order: detail steps are skipped unless all steps are details.
@@ -686,6 +696,7 @@ The package has an entry point per audience. A scene is written with `rayner` (t
 | `toSvgString`, `StringSink` | `rayner` | One SVG frame, with its `SvgOptions`; every frame | [Scene outputs](SCENE-OUTPUTS.md#public-output-apis) |
 | `traceScene`, `TraceSink` | `rayner/testing` | Every step's timing, state before and after, authored `shown`, computed `derived` and evidence, in one run, typed from the scene class (`TraceOf`, `Jsonified`) | [Scene outputs](SCENE-OUTPUTS.md), [fundamentals](ENGINE-FUNDAMENTALS.md#steps-state-and-evidence), [typed traces](#typed-traces) |
 | `loadFonts` | `rayner/testing` | Load the embedded fonts before drawing text outside a scene's run | [Scene](#scene) |
+| `exploreModel` | `rayner/testing` | Each reachable state with a shortest event path, or an error if truncated | [Model tests](MACHINES.md#test-the-model-before-drawing) |
 | `describeExplainer` | `rayner/testing` | The explainer as one JSON object: scenarios, steps, state, pictures in words and as text | [Describe](#describe) |
 | `withSettings` | `rayner/testing` | A scene class bound to one scenario | [Settings](#settings) |
 | `withIntent` | `rayner/testing` | A scene class with its script's intent adopted afresh, as the command adopts it, for a test that runs it directly | [Scene](#scene) |

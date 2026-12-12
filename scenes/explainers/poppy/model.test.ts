@@ -1,3 +1,4 @@
+import { exploreModel } from '../../../explain/testing.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isRefusal } from '../../../explain/index.ts';
@@ -187,16 +188,11 @@ test('sections 6 and 8: the website and the chat join the Session without an acc
 
 test('from the start, every state the events reach leaves an event to press, for both approvals', () => {
   for (const approves of [RW, RO]) {
-    const seen = new Map<string, World>([[JSON.stringify(start(approves)), start(approves)]]);
-    for (const queue = [start(approves)]; queue.length; ) {
-      const w = queue.shift()!;
-      const taken = POPPY_EVENTS.map((e) => next(w, e)).filter((n): n is World => !isRefusal(n));
-      assert.ok(taken.length > 0);
-      for (const n of taken) if (!seen.has(JSON.stringify(n))) { seen.set(JSON.stringify(n), n); queue.push(n); }
-    }
-    assert.ok(seen.size < 200, `${seen.size} states`);
+    const seen = exploreModel({ start: start(approves), events: POPPY_EVENTS, next });
+    for (const { state: w } of seen) assert.ok(POPPY_EVENTS.some(e => !isRefusal(next(w, e))));
+    assert.ok(seen.length < 200, `${seen.length} states`);
     // No reachable state links the Session to the account without the Company having seen a token.
-    for (const w of seen.values()) assert.ok(w.linked !== 'yes' || w.grant, JSON.stringify(w));
+    for (const { state: w } of seen) assert.ok(w.linked !== 'yes' || w.grant, JSON.stringify(w));
   }
   assert.deepEqual([...SCOPES], RW);
 });

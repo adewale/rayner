@@ -104,7 +104,8 @@ test('`rayner init --blank` writes an explainer to write: an unfilled intent hea
     assert.match(intent.questions[0]!.question + intent.questions[0]!.answer, /^TODO: .+TODO: /);
     // The oracle test fails, saying what to do; the scene imports the package and draws the model's state.
     assert.match(read('model.test.ts'), /assert\.fail\('TODO: replace this placeholder with a comparison of the model against something real/);
-    assert.match(read('scene.ts'), /^import \{ Scene, Text \} from 'rayner';\nimport \{ stage, view \} from 'rayner\/explain';\nimport \{ start, type State \} from '\.\/model\.ts';/);
+    assert.match(read('scene.ts'), /^import \{ Scene \} from 'rayner';\nimport \{ stage \} from 'rayner\/explain';\nimport \{ start \} from '\.\/model\.ts';/);
+    assert.match(read('scene.ts'), /id: 'start', state: start\(\)/);
     // --question seeds the title.
     const asked = join(folder, 'asked');
     execFileSync(process.execPath, ['tools/explain.ts', 'init', '--blank', '--question', 'Why does [10, 9, 1].sort() give [1, 10, 9]?', asked], { stdio: 'pipe' });

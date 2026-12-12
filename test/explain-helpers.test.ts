@@ -957,7 +957,7 @@ test('the explain entry point exports exactly its documented names', async () =>
   // The tooling went to rayner/testing.
   assert.deepEqual(Object.keys(await import('../explain/testing.ts')).sort(), [
     'TraceSink', 'assertStepState', 'assertSteps', 'assertViewFollowsState', 'describeExplainer',
-    'diagramFindings', 'diagramOf', 'loadFonts',
+    'diagramFindings', 'diagramOf', 'exploreModel', 'loadFonts',
     'loadProject', 'loadSnapshots', 'pictureWordsAt', 'sampleAnimation', 'traceScene', 'withIntent', 'withSettings',
   ]);
 });

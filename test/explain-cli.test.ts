@@ -334,3 +334,50 @@ test('machine check offers explicit JSON and prints a concise verdict with its r
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test('see replays a player link locally and keeps authored and reader state distinct in JSON and SVG', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'rayner-step-'));
+  const door = ['see', 'scenes/tutorial/door'];
+  try {
+    const path = join(dir, 'open.svg');
+    const result = await sourceCommand([...door, '--link', 'https://example.invalid/door.html?step=locked&sent=unlock,open', '--json', '--out', path]);
+    assert.equal(result.status, 0, result.stderr);
+    const { step, live } = JSON.parse(result.stdout);
+    assert.deepEqual(step.state, { door: 'locked' });
+    assert.deepEqual(live.sent, ['unlock', 'open']);
+    assert.deepEqual(live.state, { door: 'open' });
+    assert.match(live.drawing, /\bopen\b/);
+    assert.deepEqual(live.choices.map((x: { kind: string }) => x.kind), ['refused', 'next', 'refused', 'refused']);
+    const printed = await sourceCommand([...door, '--link', '?step=locked&sent=unlock,open']);
+    assert.ok(printed.stdout.includes(live.drawing));
+    const other = join(dir, 'locked.svg');
+    const initial = await sourceCommand([...door, '--link', 'https://example.invalid/projects/door/locked', '--json', '--out', other]);
+    assert.deepEqual(JSON.parse(initial.stdout).step, step);
+    assert.equal((await readFile(path)).equals(await readFile(other)), false);
+    for (const [link, message] of [
+      ['?step=locked&sent=unlock,unlock', /event 2 .*refused/],
+      ['?step=locked&sent=other', /event 1 .*unknown/],
+      ['?step=door&sent=close', /no reader events/],
+      ['?step=locked&step=door', /duplicate/],
+      ['https://example.invalid/else/locked', /expected a link for door/],
+    ] as const) {
+      const bad = await sourceCommand([...door, '--link', link, '--json']);
+      assert.equal(bad.status, 1, link);
+      assert.match(bad.stderr, message);
+      assert.equal(bad.stdout, '');
+    }
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('the same reader events reveal stale publication under only one rule, from the reset origin', async () => {
+  for (const step of ['overwrite', 'reader-guard']) {
+    const reply = await sourceCommand(['see', 'scenes/explainers/latest-search', '--link',
+      '?order=old-first&step=' + step + '&sent=start+A,start+B,A+lands', '--json']);
+    assert.equal(reply.status, 0, reply.stderr);
+    const data = JSON.parse(reply.stdout);
+    assert.equal(data.values.order, 'old-first');
+    assert.equal(data.live.from, 'start');
+    assert.deepEqual(data.live.state.log, ['start A', 'start B', 'A lands']);
+    assert.equal(data.live.state.page, step === 'overwrite' ? 'A' : null);
+  }
+});

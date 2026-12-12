@@ -76,3 +76,9 @@ export function canonicalJson(value: unknown): string {
     return sorted;
   });
 }
+
+/** `value` and everything in it, frozen: for immutable snapshots of JSON data. */
+export function deepFreeze<T extends object>(value: T): T {
+  for (const v of Object.values(value)) if (v && typeof v === 'object') deepFreeze(v);
+  return Object.freeze(value);
+}

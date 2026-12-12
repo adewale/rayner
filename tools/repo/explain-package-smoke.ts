@@ -198,6 +198,11 @@ try {
     `type-checked only ${authored.scenes} scene files, ${authored.tests} tests and ${authored.recipes} recipes`);
 
   await run(process.execPath, [cli, 'init', 'first'], { cwd: folder });
+  await run(bin, ['init', '--machine', 'door'], { cwd: folder });
+  await run(bin, ['check', 'door'], { cwd: folder });
+  const moment = JSON.parse((await run(bin, ['see', 'door', '--link', '?step=locked&sent=unlock,open', '--json'], { cwd: folder })).stdout);
+  assert.deepEqual(moment.step.state, { door: 'locked' });
+  assert.deepEqual(moment.live.state, { door: 'open' });
   // The starter is the tutorial's sorting example. Its model test runs as the tutorial says,
   // and it draws no diagram, so it checks without a browser. check takes the scene to be the export
   // that extends the command's own Scene class, so it passes only if the scene and the command

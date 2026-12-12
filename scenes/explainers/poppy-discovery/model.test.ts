@@ -1,3 +1,4 @@
+import { exploreModel } from '../../../explain/testing.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isRefusal } from '../../../explain/index.ts';
@@ -290,15 +291,10 @@ test('section 3: the checks run in their fixed order, eight buttons in all, and 
 });
 
 test('section 3: every reachable state leaves an event to press, and the states are few', () => {
-  const seen = new Map<string, World>([[JSON.stringify(start()), start()]]);
-  for (const queue = [start()]; queue.length; ) {
-    const w = queue.shift()!;
-    const taken = EVENTS.map((e) => next(w, e)).filter((n): n is World => !isRefusal(n));
-    assert.ok(taken.length > 0);
-    for (const n of taken) if (!seen.has(JSON.stringify(n))) { seen.set(JSON.stringify(n), n); queue.push(n); }
-  }
+  const seen = exploreModel({ start: start(), events: EVENTS, next });
+  for (const { state: w } of seen) assert.ok(EVENTS.some(e => !isRefusal(next(w, e))));
   // shop, uk and claim reach all four checks (5 states each), small and outage three (4 each), copy two (3), upload one (2).
-  assert.equal(seen.size, 28);
+  assert.equal(seen.length, 28);
 });
 
 test('the story replays without a refusal and ends where the reader can press', () => {

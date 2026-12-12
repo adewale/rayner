@@ -1,15 +1,60 @@
 # Rayner's domain model
 
-An explainer connects three things: a model of a system, a sequence of pictures that
-explain it, and evidence about the agreement between them. The **script** says what
-the reader should learn; the **model** computes what the system does; the **scene**
-chooses the steps, pictures and motion. Start here for those relationships, then use
-the [tutorial](TUTORIAL.md) for a complete explainer and the
-[vocabulary](VOCABULARY.md) for the names.
+**State → operation → new state → observable difference.**
 
-## Start with one state per step
+A picture projects the state. Animation lets you follow the change. Evidence tells you how far to trust the model. Try the [sorting tutorial](TUTORIAL.md), then change only the part that no longer expresses what you mean.
 
-For a sequence of observations, give `stage(this).steps(...)` a list of steps. A step with `state: { Requests: 4, Hits: 1 }` gets a labelled card and text description automatically. Supply `draw` on any step that needs a different picture. [The tutorial](TUTORIAL.md) uses only local step state.
+## Choose the smallest useful picture
+
+| What matters | What to write | Working example |
+| --- | --- | --- |
+| A few values | Give `stage(this).steps(...)` a `state` such as `{ Requests: 4, Hits: 1 }`. Rayner draws and describes the rows. | [Sorting](../scenes/tutorial/sort) |
+| Shape or position | Supply `draw` on just that step. | [Comparing policies](WORKED-EXAMPLES.md#compare-two-policies) |
+| Following the same objects | Give the parts stable keys in a `view`. Update the model and call `sync()`. | [The sorting animation](../scenes/tutorial/sort-as-text/scene.ts) |
+| Readers choose the next event | Give a `Machine` the model rules and views. Offer it at a step. | [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle) |
+
+Give readers the pleasures and familiar cues of a good short film. Cut to a detail, keep a landmark in view, let an object travel where the eye can follow it. Show simultaneous events together when their timing matters. Keep the result, order and identities intelligible in the resting picture and words for anyone using reduced motion.
+
+The player’s segments describe a guided route. A recording would capture one performance of it. The portable page also carries the other choices. For example, [Latest Search](../scenes/explainers/latest-search) can have two unfinished searches behind one blank screen. Either can finish next. The page is a useful observation, but using it as the identity of the state would erase the race.
+
+## Iterate on one question
+
+Run these commands in a checkout. In an installed project substitute `npx rayner` for `npm run rayner --`. Pick the row that answers the question you have now.
+
+| What changed? | Feedback to use |
+| --- | --- |
+| A rule or test input | `node --test sort/model.test.ts`. Try a plausible wrong rule and see the independent test fail. |
+| One line, label or layout | Keep `npm run rayner -- preview sort --watch` running. Reload and inspect the same step. |
+| A reader’s experiment | `npm run rayner -- see sort --link '?order=numeric&step=result'`. Use `--json` for a program or `--out result.svg` for a picture. |
+| Choreography | Play it in the preview. `npm run rayner -- film sort` gives frame strips to inspect identity and timing. |
+| A shared rule or caption | `npm run rayner -- check sort --json` covers the scene’s scenarios. Use `describe sort` for their states and words. |
+| The page you will share | `npm run rayner -- review sort --out public/sort.html` checks the built page in Chromium. |
+
+For pair work agree on one prediction first. The agent can return a counterexample and its shortest replay, and the human can judge whether the picture accounts for it. An autonomous run should keep the input, external expectation, local revision and actual outcome together. Reproduce the failure first, change one thing, replay it, then widen the checks. A batch of generated variations is useful only when the differences matter to the claim.
+
+### A difference you can investigate
+
+Try [Latest Search](https://oshineye.dev/projects/rayner/latest-search). One question can invite several kinds of participation. A reader can stop wherever their question is answered.
+
+| Reader | Invitation |
+| --- | --- |
+| Watch | Follow the two bars from keystroke to reply. |
+| Predict | Which search will be on screen when both finish? Commit before stepping forward. |
+| Inspect | Read each ticket. Which one does the handler consider current? |
+| Change | Switch the reply order. Leave the typing order alone. |
+| Compare | Follow the tracks with and without the guard. When do they first disagree? |
+| Construct | Use the event buttons to make both rules finish on the same result. |
+| Falsify | Can you disprove “If the final result is right, the page never showed a stale answer”? |
+| Explain | Send someone the link just before the last reply. Explain why the earlier search can finish even when its answer is ignored. |
+
+An author or agent can replay the decisive moment locally. Both searches have started and the older reply arrives. Try the same three events under both rules.
+
+```sh
+npm run rayner -- see scenes/explainers/latest-search --link '?step=overwrite&sent=start+A,start+B,A+lands'
+npm run rayner -- see scenes/explainers/latest-search --link '?step=reader-guard&sent=start+A,start+B,A+lands'
+```
+
+The unguarded handler publishes A. The guarded one still shows a blank page. Append `,B+lands` to each query. Both finish on B. Comparing only the final picture would hide a stale publication. The [test](../scenes/explainers/latest-search/model.test.ts) checks these histories against controlled JavaScript promises. It makes no claim about network timing.
 
 ## State, presentation and a picture
 
@@ -118,72 +163,16 @@ await machine.send('close');
 await machine.sendSequence(['lock', 'unlock', 'open']);
 ```
 
-Use `send` when a guided step or an interaction submits one event. Use
-`sendSequence` for a known path through the model, such as a whole demonstration,
-a regression example, or a reader's recorded event list. For example, with the
-scene initialized to that recording's starting state:
-
-```ts
-const recordedEvents = ['close', 'lock', 'unlock', 'open'] as const;
-await machine.sendSequence(recordedEvents);
-```
-
-Both default to the scene's current state. A sequence checks every event against
-the state the preceding event would produce before any of it plays. It does not
-reset to `machine.spec.start`; a supplied `from` describes the state the action
-must play from, rather than resetting the scene to that state. Both return an
-`Action`: await it to play it, or pass it to `play()`, a `Succession` or a group.
-`machine.offer()` makes reader controls available at a step without sending an
+Both start from the current state. A sequence checks every event against
+the preceding result before any motion plays. When replaying a recording,
+initialize the scene to the recorded starting state. A supplied `from` checks
+that assumption. Both methods return an `Action`. Await it or combine it with
+other actions. `machine.offer()` gives the reader controls without sending an
 event. [Machines](MACHINES.md)
 
-The verbs identify the layer doing the work: a model computes a next state, a view
-**draws** it, a sync **animates** the picture to it, and the scene **plays** an action
-on its clock. An event-driven API uses `send` for both individual and sequenced
-events. Calling one `send` and the other `playSequence` would make the same model
-operation sound like two different mechanisms. Animation names such as `FadeIn`,
-`Transform` and `play` still describe motion; domain names such as `request` or
-`close` still describe the system. [Vocabulary decisions](VOCABULARY.md#decisions)
+## What can I publish?
 
-## The CLI workflow and its evidence
-
-The CLI has an implicit workflow, rather than a persistent state machine with
-flags such as `isChecked`. These arrows name what a successful command produces
-for particular inputs:
-
-```mermaid
-flowchart LR
-  fresh[New explainer] -->|init| draft
-  draft[Draft source] -->|snapshots, when needed| prepared[Pinned assets prepared]
-  prepared -->|check| checked[Current check reports]
-  prepared -->|build| built[HTML and build receipt]
-  prepared -->|review: check + build + Chromium| reviewed[Checked and browser-reviewed HTML]
-```
-
-`init` writes the draft's starting files. `snapshots` prepares pinned diagram and
-lettering assets when the scene needs them; ordinary scenes need no capture step.
-`check` runs model tests and scene checks, `build` writes a deliverable, and `review`
-includes both before checking the served page in Chromium. A successful build
-alone does not establish that checks or browser review passed.
-
-```sh
-rayner init my-explainer --blank --question 'When can a request spend a token?'
-rayner preview my-explainer/scene.ts --watch
-# Edit the script, model, tests and scene; the blank starter initially fails checks.
-rayner check my-explainer/scene.ts
-rayner review my-explainer/scene.ts --out public/my-explainer.html
-```
-
-`preview` prepares what is needed, builds and serves the page while you work.
-`see` prints one step in the terminal, `describe` prints every scenario and step as
-JSON, and `contact-sheet` writes one scenario's resting pictures as an image sheet.
-These help an author inspect the work; they do not create a durable qualification
-such as "previewed" or "understood". Commands other than `snapshots` and `preview`
-consume pinned assets and ask for preparation if those assets are missing or stale.
-
-Editing source, snapshots or review expectations can make earlier evidence stale:
-rerun the relevant checks and review for the new inputs. The receipt identifies
-the artifact reviewed, so publish that artifact. The full command options and
-dependency requirements are in the [CLI reference](REFERENCE.md#command-line).
+`preview` prepares assets as you work. `snapshots` explicitly prepares pinned diagrams and lettering for other commands. A build produces HTML and a receipt. A review also checks the scene and its served page. Publish the exact artifact you reviewed. Recheck after changing the source, assets or review expectations. [Command reference](REFERENCE.md#command-line)
 
 For a complete first project, follow the [tutorial](TUTORIAL.md). For the names,
 use the [vocabulary](VOCABULARY.md); for implementation rules, use the

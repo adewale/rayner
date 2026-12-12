@@ -1,3 +1,4 @@
+import { exploreModel } from '../../../explain/testing.ts';
 import test from 'node:test';
 import { isRefusal } from '../../../explain/index.ts';
 import assert from 'node:assert/strict';
@@ -19,14 +20,7 @@ test('an open door closes, a closed door locks or opens, and a locked door only 
 });
 
 test('from the open door, every state is reached, and every state has an event to press', () => {
-  const seen = new Set<Door>([doorStart().door]);
-  for (const queue = [doorStart().door]; queue.length; ) {
-    const door = queue.shift()!;
-    for (const e of DOOR_EVENTS) {
-      const next = doorNext({ door }, e);
-      if (!isRefusal(next) && !seen.has(next.door)) { seen.add(next.door); queue.push(next.door); }
-    }
-  }
-  assert.deepEqual([...seen].sort(), ['closed', 'locked', 'open']);
+  const seen = exploreModel({ start: doorStart(), events: DOOR_EVENTS, next: doorNext }).map(r => r.state.door);
+  assert.deepEqual(seen.sort(), ['closed', 'locked', 'open']);
   for (const door of seen) assert.ok(DOOR_EVENTS.some((e) => !isRefusal(doorNext({ door }, e))), door);
 });

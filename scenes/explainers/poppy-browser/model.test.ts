@@ -1,3 +1,4 @@
+import { exploreModel } from '../../../explain/testing.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isRefusal } from '../../../explain/index.ts';
@@ -306,16 +307,7 @@ test('every refusal says why, and each event is refused or taken as the state de
 
 /** Every state the events reach from a scenario's start, within the story's bounds. */
 function reachable(signIn: SignIn): World[] {
-  const seen = new Map<string, World>([[JSON.stringify(start(signIn)), start(signIn)]]);
-  for (const queue = [start(signIn)]; queue.length; ) {
-    const w = queue.shift()!;
-    for (const e of JOIN_EVENTS) {
-      if (bound(w, e)) continue;
-      const n = next(w, e);
-      if (!isRefusal(n) && !seen.has(JSON.stringify(n))) { seen.set(JSON.stringify(n), n); queue.push(n); }
-    }
-  }
-  return [...seen.values()];
+  return exploreModel({ start: start(signIn), events: JOIN_EVENTS, next, bound }).map(r => r.state);
 }
 
 test('10.6: in no reachable state does a wrong browser join: the attacker’s browser never gets the User’s Session, the agent’s never the attacker’s', () => {

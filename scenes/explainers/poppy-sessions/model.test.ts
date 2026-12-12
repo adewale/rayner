@@ -1,3 +1,4 @@
+import { exploreModel } from '../../../explain/testing.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isRefusal } from '../../../explain/index.ts';
@@ -216,14 +217,9 @@ test('5.3: the late copy is not a button, and the model still refuses it by iat'
 
 test('every state the tampers reach leaves a tamper to press, and there are few of them', () => {
   for (const policy of ['remembers', 'required'] as const) {
-    const seen = new Map<string, SealWorld>([[JSON.stringify(start(policy)), start(policy)]]);
-    for (const queue = [start(policy)]; queue.length; ) {
-      const w = queue.shift()!;
-      const taken = TAMPERS.map((t) => next(w, t)).filter((n): n is SealWorld => !isRefusal(n));
-      assert.ok(taken.length > 0);
-      for (const n of taken) if (!seen.has(JSON.stringify(n))) { seen.set(JSON.stringify(n), n); queue.push(n); }
-    }
-    assert.ok(seen.size < 80, `${policy}: ${seen.size} states`);
+    const seen = exploreModel({ start: start(policy), events: TAMPERS, next });
+    for (const { state: w } of seen) assert.ok(TAMPERS.some(e => !isRefusal(next(w, e))));
+    assert.ok(seen.length < 80, `${policy}: ${seen.length} states`);
   }
 });
 

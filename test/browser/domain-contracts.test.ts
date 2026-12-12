@@ -4,6 +4,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Browser, Page } from 'playwright-core';
+import { run } from '../../tools/explain.ts';
+import { captureCommand } from '../lib/cli-contract.ts';
 import { collectProject } from '../../tools/lib/explain-project.ts';
 import { buildExplainer } from '../../tools/lib/explain-build.ts';
 import { serve } from '../../tools/lib/explain-serve.ts';
@@ -79,6 +81,13 @@ test('the published-page reader preserves hidden event distinctions on desktop a
       assert.equal(await svg(page), blank);
       await page.click('.live-events button[data-event="A lands"]'); await settled(page, ['start A','start B','A lands']);
       assert.equal(await svg(page), blank, 'the older response is suppressed when a newer request exists');
+      const reply = await captureCommand(run)(['see', 'scenes/explainers/latest-search', '--link', page.url(), '--json']);
+      assert.equal(reply.status, 0, reply.stderr);
+      const { live } = JSON.parse(reply.stdout);
+      assert.deepEqual(live.sent, ['start A', 'start B', 'A lands']);
+      assert.equal(live.state.page, null);
+      assert.deepEqual(live.choices.flatMap(({ kind, event }: { kind: string; event: string }) =>
+        kind === 'next' ? [event] : []), ['B lands']);
       await page.goto(url); await settled(page, []);
       await page.click('.live-events button[data-event="start A"]'); await settled(page, ['start A']);
       await page.click('.live-events button[data-event="A lands"]'); await settled(page, ['start A','A lands']);

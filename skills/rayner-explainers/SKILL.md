@@ -5,31 +5,31 @@ description: Author, check and publish Rayner explainers as reader-paced HTML em
 
 # Rayner explainers
 
-Rayner is for connecting explanations to executable, testable accounts of reality. Start from a result the reader finds surprising. If a still picture or a small diff answers the whole question, use that.
+Rayner is for connecting explanations to executable, testable accounts of reality. Keep the question small enough to answer with one concrete run. [Try the starter](../../docs/TUTORIAL.md).
 
 ## Script first
 
-Write the question in the reader’s words. Identify the evidence that would change your answer, the smallest example that demonstrates it and one changed input that tests the reader’s intuition. If someone commissioned the explanation, let them check those choices early. Use [the tutorial](../../docs/TUTORIAL.md) for the starter and [the rubric](../../docs/EXPLAINER-RUBRIC.md) for editorial review.
+**State → operation → new state → observable difference.** What would surprise this reader? What evidence could settle it? Start from a function, recording, Mermaid change or code diff. Write the question, prediction and scope in `script.md`. For an existing explanation, reproduce the reported moment before rewriting anything.
 
-Open on a concrete problem. Spend each step on one inference and leave the evidence in view while the reader thinks. Ask for a prediction before revealing the result. End with a case where the rule changes or stops applying. These choices draw on [Summer of Math Exposition](https://some.3b1b.co/rules) and [Grant Sanderson’s advice](https://3blue1brown.substack.com/p/some4-prizes).
-
-## Test the model
-
-Choose evidence independently of the picture. Run the system, replay recorded answers, or read a versioned source. Say which you did and what you left out. Label a counterfactual separately. Keep private data out of fixtures and shared URLs.
-
-Use a test whose expected value comes from outside the model. Show that a plausible wrong rule fails. Check the caption’s actual claim in every scenario, including exceptions. A passing redraw can repeat the same misconception faithfully. [Writing your own explainer](../../docs/WRITING.md) works through a complete example. For catalog contributions, follow [test ownership](../../docs/TESTING.md) and keep independent expectations for the story and its pictures.
+- **Helping a human author** — preserve their example and voice. Show one edit and its visible consequence. Leave them a link they can replay.
+- **Working together** — agree on the claim and independent expectation. Find a counterexample, share the smallest replay, then let the author judge what needs explaining.
+- **Working independently** — make the expectation and its source explicit before implementing. Check a plausible wrong rule fails. Record the revision, bounds, cases, failures and remaining uncertainty. Never infer a runtime measurement from a diagram, diff or generated example.
 
 ## Choose the smallest picture
 
-Start with `stage(this).steps(...)`. Give each step a stable name, its words and the values to show. Named scalar fields become a card. A recorded trace can supply those fields directly. Supply `draw` for a spatial relationship, a setting for a counterexample, and a [machine](../../docs/MACHINES.md) when the reader needs to choose the next event.
+Start with `stage(this).steps(...)` and named scalar values. Use `draw` for geometry, a keyed `view` for continuity, settings to compare assumptions and a [machine](../../docs/MACHINES.md) for choices. Animate identity, relationships, timing and changes of perspective. Preserve the delight of the movement and the meaning of the resting picture. Watch the motion, then inspect the step with reduced motion.
 
-Use movement only when it explains identity, order or cause. For a diagram, follow the actual route. For an edit, compare the same input before and after. Keep the two things being compared together on a phone. Do not make readers remember the first while searching for the second.
+Use a guided route through the model. Let readers predict, change a condition, construct an example, challenge a claim or explain an exception where useful. Avoid requiring a quiz to proceed. Keep the evidence in view on a phone. [Writing guide](../../docs/WRITING.md) · [Review rubric](../../docs/EXPLAINER-RUBRIC.md)
 
-## Loop
+## Iterate at the scale of the edit
 
-Use the [quick start](https://github.com/adewale/rayner#quick-start). In an installed project, `npx rayner preview <folder> --watch` prepares assets while you edit. Use `npx rayner review <folder> --out public/example.html` to check and save the page. In a checkout use `npm run rayner --` in place of `npx rayner`. Let [the tools](../../docs/REFERENCE.md#checks) report mechanical problems.
+Use `npx rayner` in an installed project or `npm run rayner --` in a checkout. The same files serve all three workflows.
 
-Inspect the saved page at phone width. Look for the evidence the caption needs, check for spoilers and try a changed input. For authored motion, watch the transitions. If the reader can operate the model, share a link after an event and reopen it. Report the evidence, what you inspected and any limitations. A successful review does not establish that someone learned.
+- Rule — rerun the model test. For finite models, `exploreModel` from `rayner/testing` finds a shortest path per reachable state. Replay a failing path against the real system. A bounded model cannot establish what the real system always does.
+- Moment — `see <folder> --link '<copied link>' --json` replays local code. Compare `step` with `live` only when they share an origin. Keep private data out of links and logs.
+- Visual edit — `preview <folder> --watch`, reload and play the edited transition. Use `film` to inspect difficult frames.
+- Shared change — inspect `describe` and run `check --json` for affected explainers. For catalog work follow [test ownership](../../docs/TESTING.md).
+- Delivery — `review <folder> --out public/example.html --json` checks and saves that page. Check its evidence and hand over the reviewed file, one useful replay and any limits.
 
 ## Start from an example
 
