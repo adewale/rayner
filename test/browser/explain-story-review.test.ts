@@ -112,7 +112,7 @@ test('bounded alias coverage keeps the actual plate stroke extents through carri
       d: index === 22 || index === 54 ? route : '', fill: 'none', stroke: '#5b8fd0', 'stroke-width': index === 54 ? '36' : '14',
       'stroke-opacity': index === 54 ? '0.35' : '0.85', 'stroke-linejoin': 'round', 'stroke-linecap': 'round',
     }})), targets: [{name: 'changed: drawing', indices: [22, 54], opening, ...(bounded ? {camera: true} : {})}],
-      camera: [...author], labels: [], chrome: [], alternatives: [order]};
+      camera: [-8, -4.5, 8, 4.5], labels: [], chrome: [], alternatives: [order]};
     const view = (viewport: Rect = author): StoryView => ({viewport: [...viewport], visibleViewport: [...viewport], visibleScreen: [...viewport],
       stage: [...viewport], viewBox: viewport.join(' '), omittedLabels: [], ink: order.map(index => ({index, visible: true, complete: true,
         shown: index === 54 ? [-1946, 1400, -1547, 1796] : [-1935, 1411, -1558, 1785],
