@@ -109,8 +109,8 @@ export default class LatestSearchExplainer extends Scene {
     };
     const off = raceMachine(false), on = raceMachine(true);
     /** A step whose timeline a machine plays: the race starts empty and the scenario's events play through it. */
-    const played = async (words: RaceStep, { timeline, machine, guarded }: ReturnType<typeof raceMachine>) => {
-      await this.step(words.id, { title: words.title, line: words.line, caption: words.caption, kind: 'short' });
+    const played = async ({ id, ...words }: RaceStep, { timeline, machine, guarded }: ReturnType<typeof raceMachine>) => {
+      await this.step(id, { ...words, kind: 'short' });
       await s.clear({ runTime: 0.18 });
       this.state = raceStart(guarded);
       timeline.rebuild();
@@ -136,7 +136,7 @@ export default class LatestSearchExplainer extends Scene {
     const page = view(this, st => {
       const result = raceOf(st).page;
       return card(drawing, [['Result', result ? TYPED[result] : 'Nothing published yet']],
-        { title: 'Published page', at: 'full', width: 9, size: 0.65 });
+        { title: 'Published page', at: 'full', width: 12, size: 0.65 });
     }, { place: false });
     const pageMachine = new Machine<LatestSearchState, RaceEvent>(this, {
       start: raceStart(true), events: RACE_EVENTS, next: (st, event) => raceNext(raceOf(st), event),

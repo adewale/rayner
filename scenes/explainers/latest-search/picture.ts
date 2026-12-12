@@ -89,15 +89,12 @@ export function timeline(s: DrawContext, lifetimes: readonly Life[], tracks: rea
         // A landing inside the span changed nothing here; its dashed line crosses the span, so the words sit before it.
         inside = landings.filter((t) => t > from && (to === null || t < to)),
         end = inside.length ? tickX(Math.min(...inside)) - 0.04 : b;
-      parts.push(
-        keyed(
-          new Group(
-            new Rectangle({ width: b - a, height: 0.9, fill: s.look.paper, stroke: stale ? s.look.bad : s.look.soft, strokeWidth: stale ? 0.055 : 0.025 }).moveTo([(a + b) / 2, y]),
-            label(s, shown ? q(shown) : 'nothing', { at: [(a + end) / 2, y], color: stale ? s.look.bad : shown ? s.look.ink : s.look.soft, size: 0.62 }),
-          ),
-          `${key}:span:${j}`,
-        ),
+      const span = new Group(
+        new Rectangle({ width: b - a, height: 0.9, fill: s.look.paper, stroke: stale ? s.look.bad : s.look.soft, strokeWidth: stale ? 0.055 : 0.025 }).moveTo([(a + b) / 2, y]),
+        label(s, shown ? q(shown) : 'nothing', { at: [(a + end) / 2, y], color: stale ? s.look.bad : shown ? s.look.ink : s.look.soft, size: 0.62 }),
       );
+      if (stale) emphasised(span, `${name}: stale ${shown}`);
+      parts.push(keyed(span, `${key}:span:${j}`));
     });
   });
   return new Group(...parts);
@@ -113,17 +110,8 @@ export function raceTracks(st: RaceState): Track[] {
     : [{ name: 'No guard', page: racePage(st), key: 'timeline-page-off' }];
 }
 /** The race's timeline, drawn from its state alone. */
-export const raceTimeline = (s: DrawContext, st: RaceState) => {
-  const picture = keyed(timeline(s, raceLifetimes(st), raceTracks(st), st.log.length - 1), 'reader-picture');
-  // What the timeline marks, as emphasis the phone's close-ups visit first and review holds to the
-  // caption: each page span outlined in red, a stale result on the page.
-  for (const track of raceTracks(st))
-    track.page.forEach((span, j) => {
-      const m = span.stale ? picture.find(`${track.key}:span:${j}`) : undefined;
-      if (m) emphasised(m, `${track.name}: stale ${span.shown}`);
-    });
-  return picture;
-};
+export const raceTimeline = (s: DrawContext, st: RaceState) =>
+  keyed(timeline(s, raceLifetimes(st), raceTracks(st), st.log.length - 1), 'reader-picture');
 /** The timeline in words: each search's ticks, and what each page shows in turn. */
 export function raceWords(st: RaceState): string {
   const lives = raceLifetimes(st);
@@ -229,7 +217,7 @@ export async function story(order: CompletionOrder, answer: string): Promise<{ r
       line: staleWins
         ? `Predict: what could tell the handler that ${q('A')} is out of date?`
         : `Predict: had ${q('B')} answered first, what would stop ${q('A')} replacing it?`,
-      caption: `${answer}. Read the page track under the bars. It shows ${q(first)}, then ${q(last)}. Look at the red outline. By the time ${q('A')} appeared you’d already typed ${q('B')}. ${staleWins ? 'The wrong result stays on screen.' : 'Even a correct final result can hide a flash of stale data.'}`,
+      caption: `${answer}. Follow the “No guard” row. It shows ${q(first)}, then ${q(last)}. When ${q('A')} appeared, you’d already typed ${q('B')}. ${staleWins ? 'The wrong result stays on screen.' : 'Even a correct final result can hide a flash of stale data.'}`,
     },
     middle: [{
       id: 'tickets',
