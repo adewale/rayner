@@ -644,7 +644,8 @@ the stage and keeps the stage describing it.
   event at once and playing the next keeps every press, and the picture is the log's either way.
 - **Leaving disabled buttons `disabled`.** A disabled button cannot take focus, so a keyboard or
   screen reader user could not learn why an event is refused; `aria-disabled` keeps it in the Tab
-  order with its reason as its description.
+  order with its reason as its description. On keyboard focus or hover, the reason appears
+  below Undo and Reset so both controls stay in reach.
 - **A key per event.** The player's keys are the arrows and `+`, `-` and `0` on the focused stage,
   and a key per event could not be learned for monty-hall's fourteen events.
 - **A trail laid over the diagram as a copy of the link.** The copy's route sat above the

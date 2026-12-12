@@ -522,7 +522,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   liveRow.setAttribute('role', 'group');
   liveRow.setAttribute('aria-label', t.liveControls);
   liveLede.id = 'live-lede';
-  liveEvents.setAttribute('aria-describedby', liveLede.id);
+  liveRow.setAttribute('aria-describedby', liveLede.id);
   undo.type = reset.type = 'button';
   reset.setAttribute('aria-label', t.resetLabel);
   reset.title = t.resetLabel;
@@ -1227,22 +1227,22 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     liveLede.textContent = now.base.from === 'start' ? t.liveFromStart : t.liveFromRest;
     const kept = new Map([...liveEvents.querySelectorAll<HTMLButtonElement>('button')].map((b) => [b.dataset.event!, b] as const));
     const focused = document.activeElement;
-    const buttons = outcomes(now.live.machine, liveState(now)).map((o, i) => {
+    const controls = outcomes(now.live.machine, liveState(now)).map((o, i) => {
       let b = kept.get(o.event);
       if (!b) {
         b = el('button', undefined, 'button event');
         b.type = 'button';
         b.dataset.event = o.event;
-        const why = el('span', undefined, 'reason');
-        b.append(el('span', o.label, 'word'), why);
+        // The description belongs to the button but should not inherit its dimming.
+        el('div', undefined, 'live-choice').append(b, el('span', undefined, 'reason'));
         const event = o.event;
         b.addEventListener('click', () => void sendEvent(event));
       }
       b.dataset.outcome = o.kind;
-      const why = b.querySelector<HTMLElement>('.reason')!, reason = o.kind === 'next' ? '' : reasonText(o);
+      const why = b.nextElementSibling!, reason = o.kind === 'next' ? '' : reasonText(o);
       why.id = `live-reason-${i}`;
       why.textContent = reason;
-      b.querySelector<HTMLElement>('.word')!.textContent = o.label;
+      b.textContent = o.label;
       b.setAttribute('aria-label', o.label);
       if (reason) {
         b.setAttribute('aria-disabled', 'true');
@@ -1251,15 +1251,14 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
         b.removeAttribute('aria-disabled');
         b.removeAttribute('aria-describedby');
       }
-      return b;
+      kept.delete(o.event);
+      return b.parentElement!;
     });
     // Keep unchanged children attached: even reinserting the same button drops native focus.
     // Reconcile order only when needed, and restore focus if an actual move detached its button.
-    for (const [i, button] of buttons.entries()) {
-      if (liveEvents.children[i] !== button) liveEvents.insertBefore(button, liveEvents.children[i] ?? null);
-      kept.delete(button.dataset.event!);
-    }
-    for (const button of kept.values()) button.remove();
+    for (const [i, control] of controls.entries())
+      if (liveEvents.children[i] !== control) liveEvents.insertBefore(control, liveEvents.children[i] ?? null);
+    for (const button of kept.values()) button.parentElement!.remove();
     if (focused instanceof HTMLButtonElement && liveEvents.contains(focused) && document.activeElement !== focused) focused.focus();
     keepInRail();
     // With nothing sent there is nothing to undo or reset; focus on them moves to the first event.
