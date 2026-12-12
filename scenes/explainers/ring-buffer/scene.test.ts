@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { renderAsync } from '@resvg/resvg-js';
 import { Scene, Cross, Text, VMobject, toSvgString } from '../../../src/index.ts';
 import { stage } from '../../../explain/index.ts';
-import { drawRing } from './picture.ts';
+import { drawRing, pointerAt } from './picture.ts';
 import { ringNext, ringStart } from './model.ts';
 import type { RingState, RingEvent } from './model.ts';
 const RingBufferExplainer = withIntent(RingBufferScene, readFileSync('scenes/explainers/ring-buffer/script.md', 'utf8'), 'scenes/explainers/ring-buffer/script.md');
@@ -21,6 +21,37 @@ test('ring-buffer views show the traced state at every step, in both scenarios',
       const pick = (scene: ViewScene) => (scene as unknown as Record<typeof name, StateView | undefined>)[name];
       assert.equal(await viewFollowsState(Ring, pick), 4, `${operations}: ${name} checked at all four steps`);
     }
+  }
+});
+
+test('the active operation and ring labels fit the whole 390px phone picture in both detail replays', async () => {
+  await loadViewFonts();
+  for (const operations of ['wrap', 'full']) {
+    const Ring = viewSettings(RingBufferExplainer, { operations });
+    const checked: string[] = [];
+    await new Ring({
+      skipUntil: Infinity,
+      async frame() {},
+      async stepEnd(scene, step) {
+        if (!step.name.startsWith('implementation-')) return;
+        const { ring, readout, results, code } = scene as RingBufferScene;
+        const pop = operations === 'wrap' && step.name === 'implementation-next';
+        assert.ok(code?.texts.some(line => line.trim() === (pop ? 'data[head] = null;' : 'data[tail] = v;')));
+        for (const view of [ring, readout, results, code]) {
+          assert.ok(view && scene.familyMembers().includes(view));
+          const labels = view.family().filter(m => m instanceof Text);
+          assert.ok(labels.length > 0);
+          for (const label of labels) {
+            const px = label.textSize() * (390 - 2 * 16) / 16;
+            assert.ok(px >= 12, `${operations}/${step.name} “${label.text}” reads ${px.toFixed(1)}px`);
+            const [left, bottom, right, top] = label.box()!;
+            assert.ok(left >= -8 && right <= 8 && bottom >= -4.5 && top <= 4.5, label.text);
+          }
+        }
+        checked.push(step.name);
+      },
+    }).run();
+    assert.deepEqual(checked, ['implementation-slots', 'implementation-fill', 'implementation-next', 'implementation-result']);
   }
 });
 
@@ -42,13 +73,42 @@ test('the reading path asks about five pushes and invites the reader to act at t
   }
 });
 
-// The refusal mark must remain visible without erasing the value the caller lost.
-// Native pixels independently compare the actual digit with that same digit painted last.
 const take = (state: RingState, event: RingEvent): RingState => {
   const next = ringNext(state, event);
   assert.ok('data' in next, `${event} is a legal modeled transition`);
   return next;
 };
+
+test('turning H and T clear the glyphs of the next value and incoming argument at every degree', async () => {
+  await loadViewFonts();
+  const look = stage(new Scene({ async frame() {} })).drawing.look;
+  const glyphs = (text: Text) => text.children.map(g => g.box()).filter(box => box != null);
+  const labels: Text[] = [];
+  let state = ringStart(5);
+  for (let value = 1; value <= 9; value++) {
+    state = take(state, 'push');
+    const ring = drawRing(state, look);
+    for (const key of [`ring:next:${value + 1}`, 'ring:arg', `ring:incoming:${value}`]) {
+      const label = ring.find(key)?.family().find(m => m instanceof Text);
+      assert.ok(label && glyphs(label).length > 0, key);
+      labels.push(label);
+    }
+  }
+  const fixed = labels.flatMap(label => glyphs(label).map(box => ({ box, text: label.text })));
+  assert.equal(labels.length, 27);
+  for (const name of ['head', 'tail'] as const) for (let degree = 0; degree < 360; degree++) {
+    const marker = pointerAt(look, name, degree * Math.PI / 180).family().find(m => m instanceof Text);
+    assert.ok(marker);
+    const ink = glyphs(marker);
+    assert.equal(ink.length, 1);
+    const [l, b, r, t] = ink[0]!;
+    for (const { box, text } of fixed)
+      assert.ok(l >= box[2] || r <= box[0] || b >= box[3] || t <= box[1], `${name} overlaps ${text} at ${degree}°`);
+  }
+});
+
+// The refusal mark must remain visible without erasing the value the caller lost.
+// Native pixels independently compare the actual digit with that same digit painted last.
 const nativePixels = async (svg: string) => (await renderAsync(svg, { font: { loadSystemFonts: false } })).pixels;
 async function digitPaint(scene: Scene, digit: Text, width: number) {
   const actual = await nativePixels(toSvgString(scene, { width }));

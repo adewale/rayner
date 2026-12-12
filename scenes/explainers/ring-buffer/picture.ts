@@ -67,15 +67,14 @@ export function frames(stage: Stage, opts?: StagedStepsOptions): Promise<void> {
 // ---------------------------------------------------------------- the ring, drawn from the machine's state
 
 export const SLOTS = 5,
-  C: Vec = [-4.15, -0.45],
-  R = 2.05,
+  C: Vec = [-4.3, -0.23],
+  R = 1.8,
   SLOT = 0.56,
   /** Where push(v)'s argument waits before it is copied into the ring. */
-  IN: Vec = [-1.15, 2.45];
+  IN: Vec = [-1.25, 2.7];
 const TAIL = '#7fc8b8';
-/** The tray under the ring: its row, below the labels of the pointers at the bottom slots, and where it must end, left of the code. */
-const TRAY_Y = -4.1,
-  TRAY_END = -0.6;
+/** Leave room below the pointer labels for a whole run of five pops. */
+const TRAY_Y = -3.94, TOKEN = 0.46;
 export const angle = (i: number) => Math.PI / 2 - (i * 2 * Math.PI) / SLOTS;
 export const polar = (a: number, r: number): Vec => [C[0] + Math.cos(a) * r, C[1] + Math.sin(a) * r];
 /** The value a push hands the buffer, read back from the operation the model ran ("push 6" -> 6). */
@@ -103,19 +102,19 @@ const stored = (k: Ink, v: number, at: Vec) =>
   new Group(
     new Group(
       new Circle({ radius: SLOT, fill: 'none', stroke: k.ink, strokeWidth: 0.03, opacity: 0 }).moveTo(at),
-      new Text(String(v), { fontSize: 0.44, color: k.ink }).moveTo(at),
+      new Text(String(v), { fontSize: TYPE.title, color: k.ink }).moveTo(at),
     ),
   );
 const token = (k: Ink, v: number, refused: boolean) => {
   const color = refused ? k.bad : k.soft;
   const ring = new Circle({
-    radius: 0.32,
+    radius: TOKEN,
     fill: k.paper,
     stroke: color,
     strokeWidth: 0.03,
     ...(refused ? { dashArray: '0.08 0.06' } : {}),
   });
-  return new Group(ring, new Text(String(v), { fontSize: 0.28, color: k.ink }).moveTo(ring.center()));
+  return new Group(ring, new Text(String(v), { fontSize: TYPE.small, color: k.ink }).moveTo(ring.center()));
 };
 /** A refusal X around the digit: retain its four diagonal arms without striking through the value.
  * The outer corners are the former cross's, so tray spacing and the authored camera stay the same.
@@ -140,15 +139,14 @@ function refusalCross(value: Group, k: Ink): VMobject {
 export const pointerAt = (k: Ink, name: 'head' | 'tail', at: number) => {
   const a = at + (name === 'head' ? 0.22 : -0.22),
     color = name === 'head' ? k.emphasis : TAIL;
-  const start = polar(a, R + 1.12),
+  const start = polar(a, R + 0.91),
     slot = polar(at, R),
     dir = [start[0] - slot[0], start[1] - slot[1]],
     len = Math.hypot(dir[0]!, dir[1]!),
     end: Vec = [slot[0] + (dir[0]! / len) * (SLOT + 0.07), slot[1] + (dir[1]! / len) * (SLOT + 0.07)];
-  // The word sits just past the arrow's tail, near enough the ring that at the top slot it stays inside
-  // the live step's phone close-ups, where it reads 12 px.
-  const label = new Text(name, { fontSize: 0.24, font: 'mono', color, weight: 'bold' }).moveTo(
-    polar(a + (name === 'head' ? 0.06 : -0.06), R + 1.34),
+  // Reuse the overview's H and T markers beside the arrows.
+  const label = new Text(name === 'head' ? 'H' : 'T', { fontSize: TYPE.small, font: 'mono', color, weight: 'bold' }).moveTo(
+    polar(a, R + 1.22),
   );
   return new Group(
     keyed(new Arrow(start, end, { stroke: color, strokeWidth: 0.035, tipLength: 0.16, tipWidth: 0.14 }), `ring:pointer:${name}:arrow`),
@@ -164,7 +162,6 @@ const mark = (k: Ink, i: number, color: string) =>
     stroke: color,
     strokeWidth: 0.045,
   });
-const trayLabelAt = (k: Ink, text: string) => new Text(text, { fontSize: 0.24, color: k.soft, anchor: 'start' }).moveTo([-7.35, TRAY_Y], [-1, 0]);
 
 /**
  * The ring, drawn from the machine's state: every piece keyed, so a transition can move each. What it
@@ -175,7 +172,7 @@ export function drawRing(st: RingState, k: Ink): Group {
   const { add, group } = keyedParts();
   for (let i = 0; i < SLOTS; i++) {
     add(slotCircle(k, st.data[i] != null, st.reused[i]!).moveTo(polar(angle(i), R)), `ring:slot:${i}`);
-    add(new Text(String(i), { fontSize: 0.2, font: 'mono', color: k.soft }).moveTo(polar(angle(i), R - 0.86)), `ring:index:${i}`);
+    add(new Text(String(i), { fontSize: TYPE.small, font: 'mono', color: k.soft }).moveTo(polar(angle(i), R - 1.02)), `ring:index:${i}`);
   }
   st.data.forEach((v, i) => { if (v != null) add(stored(k, v, polar(angle(i), R)), `ring:value:${i}`); });
   add(pointer(k, 'head', st.head), 'ring:pointer:head');
@@ -184,27 +181,17 @@ export function drawRing(st: RingState, k: Ink): Group {
   for (const m of st.marks) add(emphasised(mark(k, m.slot, colour[m.kind]), `outlined: ${m.kind} at slot ${m.slot}`), `ring:mark:${m.slot}`);
   const v = pushArg(st.operation);
   // No argument (a pop): an unseen ring holds the place.
-  add(v == null ? new Group(new Circle({ radius: 0.32, opacity: 0 }).moveTo(IN)) : new Group(token(k, v, false)).moveTo(IN), `ring:incoming:${v ?? 'none'}`);
+  add(v == null ? new Group(new Circle({ radius: TOKEN, opacity: 0 }).moveTo(IN)) : new Group(token(k, v, false)).moveTo(IN), `ring:incoming:${v ?? 'none'}`);
   if (st.operation != null) {
-    add(new Text('push(v)', { fontSize: 0.24, font: 'mono', color: k.soft, anchor: 'end' }).moveTo([IN[0] - 0.5, IN[1]], [1, 0]), 'ring:arg');
-    // The value the next push hands the buffer, so two states that differ only there look different.
-    add(new Text(`next ${st.next}`, { fontSize: 0.2, font: 'mono', color: k.soft, anchor: 'end' }).moveTo([IN[0] - 0.5, IN[1] - 0.36], [1, 0]), `ring:next:${st.next}`);
+    if (v != null) add(new Text('v', { fontSize: TYPE.small, font: 'mono', color: k.soft }).moveTo([IN[0] - 0.8, IN[1]]), 'ring:arg');
+    add(new Text(`Next ${st.next}`, { fontSize: TYPE.small, color: k.soft }).moveTo([-7.8, 2.86], [-1, 0]), `ring:next:${st.next}`);
   }
   if (st.tray) {
-    // The most recent values that fit left of the code; the label counts the rest.
-    const all = st.tray.values;
-    let shown = all.length, label = trayLabelAt(k, st.tray.label);
-    for (; shown > 1; shown--) {
-      label = trayLabelAt(k, shown < all.length ? `${st.tray.label.slice(0, -1)} (+${all.length - shown}):` : st.tray.label);
-      if (label.box()![2] + 0.55 + (shown - 1) * 0.95 + 0.32 <= TRAY_END) break;
-    }
-    const x = label.box()![2] + 0.55;
+    const label = new Text(st.tray.refused ? 'Refused' : 'Popped', { fontSize: TYPE.small, color: k.soft }).moveTo([-7.65, TRAY_Y], [-1, 0]);
     add(label, `ring:tray:${st.tray.label}`);
-    all.forEach((value, i) => {
-      const j = i - (all.length - shown);
-      if (j < 0) return;
+    st.tray.values.forEach((value, i, all) => {
       const valueToken = token(k, value, st.tray!.refused);
-      const bad = new Group(valueToken).moveTo([x + j * 0.95, TRAY_Y]);
+      const bad = new Group(valueToken).moveTo([-5 + i * 0.97, TRAY_Y]);
       if (i === all.length - 1) emphasised(bad, `${st.tray!.label} ${value}`);
       add(bad, `ring:tray:${i}`);
       if (st.tray!.refused) add(refusalCross(valueToken, k), `ring:tray:${i}:cross`);
@@ -218,14 +205,14 @@ export function sayRing(st: RingState): string {
   const why = { push: (i: number) => `in the tail colour, where ${st.data[i]} was just written`, pop: () => 'in the head colour, popped and now empty', refused: () => `in red, where ${st.operation} would have gone` };
   const said = [
     `A ring of five slots: ${st.data.map((v, i) => `slot ${i} ${v == null ? 'empty' : `holds ${v}`}`).join(', ')}`,
-    `The head arrow points at slot ${st.head} and the tail arrow at slot ${st.tail}; the middle reads head ${st.head}, tail ${st.tail}, length ${st.length}`,
+    `The head arrow points at slot ${st.head} and the tail arrow at slot ${st.tail}`,
     ...st.marks.map((m) => `Slot ${m.slot} is outlined ${why[m.kind](m.slot)}`),
   ];
   const v = pushArg(st.operation);
   if (v != null) said.push(`push(v) holds ${v}`);
   if (st.operation != null) said.push(`The next push hands it ${st.next}`);
   if (st.tray?.values.length)
-    said.push(`Under the ring, after “${st.tray.label}”: ${st.tray.values.join(', ')}${st.tray.refused ? ', crossed out' : ''}`);
+    said.push(`Under the ring, ${st.tray.refused ? 'refused' : 'popped'}: ${st.tray.values.join(', ')}${st.tray.refused ? ', crossed out' : ''}`);
   return said.join('. ') + '.';
 }
 

@@ -1,30 +1,28 @@
 import { Scene, AnimationGroup, Succession, Text, Group, FadeIn, Transform, linear } from '../../../src/index.ts';
 import type { View, Choreography, ExplainerMeta } from '../../../explain/index.ts';
 import type { ScheduledAnimation, Vec, Mobject, Arrow } from '../../../src/index.ts';
-import { stage, setting, settingsOf, regionBox, Machine, view, answerOf } from '../../../explain/index.ts';
-import { card, code } from '../../../explain/drawing.ts';
-import type { CodeBlockOptions } from '../../../explain/drawing.ts';
+import { stage, setting, settingsOf, Machine, view, answerOf } from '../../../explain/index.ts';
+import { TYPE, code } from '../../../explain/drawing.ts';
 import { ringStory, ringStart, ringNext } from './model.ts';
 import type { RingState, RingEvent } from './model.ts';
 import { frames as readerFrames, arrayQueue, SLOTS, C, R, SLOT, angle, polar, pushArg, pointer, pointerAt, drawRing, drawOverview, sayOverview, sayRing } from './picture.ts';
 import type { Ink } from './picture.ts';
 
-// RingBuffer from ./model.ts, without the `this.`s.
-const CODE = [
-  'push(v) {',
-  '  if (length === capacity) throw new Full();',
-  '  data[tail] = v;',
-  '  tail = (tail + 1) % capacity;',
-  '  length++;',
-  '}',
-  'pop() {',
-  "  if (length === 0) throw new Error('Empty');",
-  '  const v = data[head];',
-  '  data[head] = null;',
-  '  head = (head + 1) % capacity;',
-  '  length--;',
-  '  return v;',
-  '}',
+// Show the body of the operation in progress, with this ring's capacity in place of this.capacity.
+const PUSH = [
+  `if (length === ${SLOTS})`,
+  '  throw new Full();',
+  'data[tail] = v;',
+  `tail = (tail + 1) % ${SLOTS};`,
+  'length++;',
+];
+const POP = [
+  'if (!length)',
+  "  throw Error('Empty')",
+  'const v = data[head];',
+  'data[head] = null;',
+  `head = (head + 1) % ${SLOTS};`,
+  'length--; return v;',
 ];
 /** The values in queue order: from head, wrapping past the last slot. */
 const queueOrder = (r: { head: number; length: number; data: (number | null)[] }) =>
@@ -49,14 +47,12 @@ export default class RingBufferExplainer extends Scene {
   static settings = [
     setting('operations', 'Operations', [['wrap', 'Push 5, pop 2, push 2'], ['full', 'Push 7 into five slots']]),
   ];
-  /** head, tail and length in the middle of the ring: a View of `this.state`. */
+  /** head, tail and length above the code: a View of `this.state`. */
   readout?: View;
-  /** The card's Operation and Result values: a View of `this.state`. */
+  /** The last operation and its result: a View of `this.state`. */
   results?: View;
   /** The ring itself (slots, values, pointers, outlines, push(v) and the tray): a View of `this.state`. */
   ring?: View;
-  /** The card's panel, labels and lit row: a View of `this.state`. */
-  card?: View;
   /** The code panel and its focus on the last operation's lines: a View of `this.state`. */
   code?: View;
 
@@ -86,7 +82,7 @@ export default class RingBufferExplainer extends Scene {
       predict: { prompt: 'After five pushes, where will head and tail point?', options: ['Both at slot 0', 'Head at slot 0, tail at slot 4'], answer: full.head === full.tail ? 0 : 1 },
     });
     await s.clear();
-    const overview = view(this, (st, _shown, drawing) => drawOverview(st, drawing), { drawing: s.drawing, place: false });
+    const overview = s.view((st, _shown, drawing) => drawOverview(st, drawing));
     await s.enter(overview, { describe: () => sayOverview(this.state) });
     const overviewMachine = new Machine<RingState, RingEvent>(this, {
       start: this.state, events: ['push', 'pop'], next: ringNext, views: [overview], runTime: 0.4,
@@ -138,80 +134,35 @@ export default class RingBufferExplainer extends Scene {
       }
       return checked;
     });
-    // The buffer's own fields, rebuilt from this.state at every sync.
-    const readout = (this.readout = view(
-      this,
-      (st, _shown, drawing) => card(drawing, (['head', 'tail', 'length'] as const).map((k) => [k, st[k]] as const), {
-        size: 0.24, at: [C[0], C[1] + 0.1], width: 1.9, panel: false, key: 'readout',
+    // Keep each field name with its value above the active operation.
+    const readout = (this.readout = view(this, (st) => new Group(
+      ...(['head', 'tail', 'length'] as const).flatMap((name, i) => {
+        const x = -0.25 + i * 2.6;
+        const label = new Text(name, { fontSize: TYPE.small, color: s.look.soft }).moveTo([x, 2.68], [-1, 0]);
+        return [label, new Text(String(st[name]), { fontSize: TYPE.label, color: ink }).moveTo([label.box()![2] + 0.2, 2.68], [-1, 0])];
       }),
-      { drawing: s.drawing, place: false },
-    ));
-    // The fields card describes itself.
-    s.keep(readout);
+    ), { place: false }));
+    s.keep(readout, { describe: () => `Head ${this.state.head}, tail ${this.state.tail}, length ${this.state.length}` });
     await this.play(new FadeIn(ring));
     await this.play(new FadeIn(readout));
-    // The card keeps its panel, title and labels; a View holds its values. The card is drawn from
-    // the state too: its Result row is lit while push is refused with Full.
-    const blankCard = (lit: string | null) =>
-      card(
-        s.drawing,
-        [
-          ['Operation', '–'],
-          ['Result', '–'],
-        ],
-        { at: regionBox('full', { left: -0.25, bottom: 1.0 }), width: 7.4, size: 0.27, lit: lit == null ? null : { row: lit }, key: 'card' },
-      );
-    const placeholders = blankCard(null);
-    const rows = (['Operation', 'Result'] as const).map((label) => ({ label, at: placeholders.values.get(label)!.anchorPoint() }));
-    const resultCard = (this.card = view(
-      this,
-      (st) => {
-        const c = blankCard(st.error != null ? 'Result' : null);
-        for (const label of ['Operation', 'Result']) c.remove(c.values.get(label)!);
-        return c;
-      },
-      { place: false },
-    ));
-    const resultOf = (st: RingState) =>
-      st.error != null
-        ? String(st.error)
-        : Array.isArray(st.returned)
-          ? `returned ${st.returned.join(', ')}`
-          : st.operation != null
-            ? 'ok'
-            : '–';
-    const results = (this.results = view(
-      this,
-      (st) =>
-        new Group(
-          ...rows.map(({ label, at }) =>
-            new Text(label === 'Operation' ? String(st.operation ?? '–') : resultOf(st), {
-              fontSize: 0.27 * 1.04,
-              font: 'mono',
-              color: ink,
-              anchor: 'end',
-            }).moveTo(at, [1, 0]),
-          ),
-        ),
-      { place: false },
-    ));
-    // The card's own values were taken out, so the view's words describe it.
-    s.keep(results, {
-      describe: () =>
-        `A card: Operation: ${String(this.state.operation ?? '–')}, Result: ${resultOf(this.state)}${this.state.error != null ? ' (marked)' : ''}`,
-    });
-    await this.play(new FadeIn(resultCard, { runTime: 0.35, shift: [0, -0.08] }), new FadeIn(results, { runTime: 0.35 }));
-    // The code panel lights the lines the last operation ran: push's first line when it threw
-    // Full, pop's body after a pop, push's body after a push.
-    const litOf = (st: RingState): CodeBlockOptions['lit'] =>
-      st.error != null ? { lines: 1 } : st.operation === 'pop' ? { lines: [8, 12] } : st.operation != null ? { lines: [2, 4] } : null;
-    const codeAt = regionBox('full', { left: -0.25, top: resultCard.box()![1] - 0.25 });
-    const codePanel = (this.code = view(this, (st, _shown, drawing) => code(drawing, CODE, { at: codeAt, size: 0.2, lit: litOf(st), key: 'code' }), { drawing: s.drawing, place: false }));
+    const outcome = (st: RingState) => st.error ?? (st.returned ? `returned ${st.returned.join(', ')}` : 'ok');
+    const summary = (st: RingState) => st.operation ? `${st.operation}: ${outcome(st)}` : 'Push into an empty ring';
+    const results = (this.results = view(this, (st) => new Text(summary(st), {
+      fontSize: TYPE.label, color: st.error ? s.look.bad : ink, weight: 'bold',
+    }).moveTo([3.5, 1.84]), { place: false }));
+    await s.enter(results, { describe: () => summary(this.state), runTime: 0.35 });
+    const codePanel = (this.code = s.view((st, _shown, drawing) => {
+      const lines = st.operation === 'pop' ? POP : PUSH;
+      return code(drawing, lines, {
+        at: [-0.55, -4.25, 7.55, 1.28], align: 'top', width: 8.1, size: TYPE.small, key: 'code',
+        lit: st.operation ? { lines: st.error ? [0, 1] : [2, lines.length - 1] } : null,
+      });
+    }));
     await s.enter(codePanel, { runTime: 0.4 });
 
     // The reader could press push or pop; each press is one model step, its motion authored below.
     // A transition morphs the ring's parts in turn; anything it does not name lands at the end.
-    const fields = () => together([readout.sync({ runTime: 0.45 }), results.sync({ match: 'text', staged: false, runTime: 0.45 }), resultCard.sync({ runTime: 0.45 })]);
+    const fields = () => together([readout.sync({ match: 'index', runTime: 0.45 }), results.sync({ match: 'text', staged: false, runTime: 0.45 })]);
     /** The code's lit bar moves to the lines this operation runs, as it begins. */
     const focus = () => codePanel.sync({ runTime: 0.4 });
     /** One angle drives a pointer round the ring, the short way, drawn afresh at each sampled angle. */
@@ -226,7 +177,8 @@ export default class RingBufferExplainer extends Scene {
       if (!keepMarks) for (const m of before.marks) if (!after.marks.some((n) => n.slot === m.slot && n.kind === m.kind)) out.push(c.leave(`ring:mark:${m.slot}`, { runTime: 0.3 }));
       const was = `ring:incoming:${pushArg(before.operation) ?? 'none'}`, now = `ring:incoming:${pushArg(after.operation) ?? 'none'}`;
       if (was !== now) out.push(c.leave(was, { runTime: 0.4 }), c.enter(now, {}, { runTime: 0.4 }));
-      if (!c.has('ring:arg', 'from')) out.push(c.enter('ring:arg', {}, { runTime: 0.3 }));
+      if (!c.has('ring:arg', 'from') && c.has('ring:arg', 'to')) out.push(c.enter('ring:arg', {}, { runTime: 0.3 }));
+      if (c.has('ring:arg', 'from') && !c.has('ring:arg', 'to')) out.push(c.leave('ring:arg', { runTime: 0.3 }));
       out.push(focus());
       return together(out);
     };
@@ -246,7 +198,7 @@ export default class RingBufferExplainer extends Scene {
       next: ringNext,
       // The ring would take 10 and on; this story pushes the values 1 to 9.
       bound: (st, event) => (event === 'push' && st.next > 9 ? 'This story pushes the values 1 to 9' : undefined),
-      views: [ring, readout, results, resultCard, codePanel],
+      views: [ring, readout, results, codePanel],
       // A push takes 1.8 s, a pop 2.1 s and a refused push, which travels, is crossed and is trayed, 3 s.
       runTime: ({ event, after }) => (event === 'pop' ? 2.1 : after.error ? 3 : 1.8),
       transition: {
@@ -338,7 +290,7 @@ export default class RingBufferExplainer extends Scene {
                 ? 'Predict: tail is at 0. Where do push 6 and push 7 go?'
                 : `Read from head, slot ${story.at(-1)!.result.head}: ${queueOrder(story.at(-1)!.result).join(', ')}.`
               : g === 1
-                ? 'The first line of push finds length === capacity, both 5.'
+                ? 'The first line of push finds length === 5.'
                 : 'Head, tail and length still read 0, 0 and 5.',
         caption:
           g === 0
@@ -348,15 +300,14 @@ export default class RingBufferExplainer extends Scene {
                 ? `Each pop copies the value at head out to the tray, clears its slot and moves head on: 1 from slot 0, then 2 from slot 1, and head is at 2. The array queue would have moved ${shifted[0]!.moved} values and then ${shifted[1]!.moved}; the ring moved none. Tail is still at 0, the first of the two outlined slots the pops freed.`
                 : 'Tail wrapped to 0 after the fifth push, so 6 and 7 are copied into slots 0 and 1, the storage two pops gave back, and no stored value moves. Length is back to 5, with head and tail both at 2. Left to right the slots hold 6, 7, 3, 4, 5, but the queue starts at head and wraps past slot 4, so the markers decide the order, not the slot numbers.'
               : g === 1
-                ? 'push checks length === capacity on its first line, so with length 5 it throws Full before writing a slot or moving either marker. The 6 is crossed out short of slot 0 and goes to the refused tray, and head, tail and length do not change.'
+                ? 'Push checks length === 5 on its first line, so with length 5 it throws Full before writing a slot or moving either marker. The 6 is crossed out short of slot 0 and goes to the refused tray, and head, tail and length do not change.'
                 : 'push 7 is refused the same way and joins 6 in the refused tray; the ring still holds 1 to 5. Some ring buffers overwrite the oldest value instead. This one refuses, so no stored value is lost and the caller must handle Full.',
         ...(predictions[g] ? { predict: predictions[g] } : {}),
       });
-      // The code's lit lines and the card's lit Result row are drawn from the state each event leaves.
+      // The active code and result follow the same event.
       await this.play(machine.sendSequence(replays[g]!));
-      // The live step: a phone shows the whole picture after each press, so its close-ups take in every
-      // view the reader drives, not only what the step changed, and each label reads 12 px in one of them.
-      if (g === replays.length - 1) s.opening(ring, readout, results, resultCard, codePanel);
+      // Open on the same whole picture the phone shows after each press.
+      if (g === replays.length - 1) s.opening(ring, readout, results, codePanel);
     }
   }
 }
