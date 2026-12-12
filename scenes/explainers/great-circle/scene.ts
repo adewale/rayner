@@ -60,12 +60,12 @@ export default class GreatCircle extends Scene {
     claims: [
       { says: 'the shortest route between two places always runs along one', test: 'model.test.ts: no route between two places is shorter than the great circle' },
       { says: 'Every point on the string lies on one flat sheet', test: 'model.test.ts: the string lies in one plane through the centre' },
-      { says: 'Every line of latitude except the equator is a smaller circle', test: 'model.test.ts: lines of latitude are smaller circles' },
+      { says: 'Between the equator and either pole, every line of latitude is a smaller circle', test: 'model.test.ts: parallels shrink from the equator to a point at each pole' },
       { says: 'Every great circle lies in a plane through the eye', test: 'model.test.ts: the gnomonic map draws every great circle straight' },
       { says: 'every shortest route is drawn straight', test: 'model.test.ts: the gnomonic map draws every great circle straight' },
       { says: 'Only on the equator, or on a route running due north or south', test: 'model.test.ts: the ruler line is the shortest only along the equator or a meridian' },
       { says: 'turns south over Greenland and crosses Hudson Bay', test: 'model.test.ts: the route crosses Great Britain, Ireland, southern Greenland at its highest point, and Hudson Bay' },
-      { says: 'stretches every place sideways so that compass directions stay true', test: 'model.test.ts: Mercator stretches north–south as much as east–west, so headings stay true' },
+      { says: 'the same scale north–south and east–west at every point on the map', test: 'model.test.ts: Mercator stretches north–south as much as east–west, so headings stay true' },
       { says: 'Is there a flat map on which every shortest route is a ruler’s line', test: 'model.test.ts: the gnomonic map draws every great circle straight' },
       { says: 'The route never changes; only where you look from does', shown: true },
       { says: 'The route did not change as the globe turned; only where you stood did', shown: true },
@@ -94,8 +94,8 @@ export default class GreatCircle extends Scene {
       { id: 'shorter', title: `Answer: the bent line, by ${tens(L.extraKm)} km`, line: 'Red: the plane’s route. Blue dashed: the ruler’s line.',
         caption: `The bent one, by a long way: ${tens(L.km)} kilometres against ${tens(L.rhumbKm)}. The ruler’s line is about ${tens(L.extraKm)} kilometres longer. ${answer}. On the globe the shortest route lies along the circle that a flat plane cuts when it passes through both cities and the centre of the Earth. Look at that circle from inside its plane and it is a straight line.`,
         state: { viewpoint: MERCATOR, route: L }, draw: (st: MapState, s: DrawContext) => mercator(st, s, true) },
-      { id: 'stretch', title: 'Mercator’s map stretches the north sideways', line: 'Each bar is 1,000 km of the same parallel.',
-        caption: `This kind of map, Mercator’s, stretches every place sideways so that compass directions stay true, and the farther from the equator, the more it stretches: about ${L.stretch.from.toFixed(1)} times at London’s latitude, about twice where the route crosses Greenland. The Earth is narrower up there, so a route north takes a shortcut, which the map, drawing that part widest, shows as a detour. The ruler’s line keeps one compass heading: easy to steer, longer to fly.`,
+      { id: 'stretch', title: 'Mercator’s map stretches the north sideways', line: 'Each bar spans 1,000 km at a different latitude.',
+        caption: `Compare the bars. Mercator keeps compass directions true by using the same scale north–south and east–west at every point on the map. A bar at London’s latitude looks ${L.stretch.from.toFixed(1)} times as long as at the equator. Over Greenland it looks about twice as long. Neither pole fits on the map. This stretching makes the shortcut north look like a detour. The ruler’s line keeps one compass heading but covers more distance.`,
         state: { viewpoint: MERCATOR, route: L, km: 1000, stretch: L.stretch }, draw: stretched },
       { id: 'globe', title: 'On a globe, a tight string swings north', line: 'The pale sheet passes through both cities and the Earth’s centre.',
         caption: 'Now hold a globe, pin London and Los Angeles, and pull a string tight between them. A tight string takes the shortest path along the surface, and it swings north of both pins. Every point on the string lies on one flat sheet through London, Los Angeles and the centre of the globe. That sheet cuts the largest circle the sphere can hold, a great circle, and the shortest route between two places always runs along one.',
@@ -103,7 +103,7 @@ export default class GreatCircle extends Scene {
     ];
     const after = [
       { id: 'north', title: `The sheet tips north, so the route peaks at ${Math.round(L.top.lat)}° N`, line: 'Grey: the equator, the one line of latitude that is a great circle.',
-        caption: `The plane through these cities and Earth’s centre tilts north. The arc between them reaches ${Math.round(L.top.lat)} degrees north, over southern Greenland. Could a route along a line of latitude ever be the shortest? The equator is the one parallel whose plane passes through Earth’s centre. Compare the second route.`,
+        caption: `The plane through these cities and Earth’s centre tilts north. The arc between them reaches ${Math.round(L.top.lat)} degrees north, over southern Greenland. Could a route along a line of latitude ever be the shortest? The equator is the one parallel whose plane passes through Earth’s centre. Between the equator and either pole, every line of latitude is a smaller circle. At each pole it shrinks to a point. Compare the second route.`,
         state: { viewpoint: TILTED, route: L }, draw: (st: GlobeState, s: DrawContext) => globe(st, s, { sheet: true, top: true, equatorLine: true }) },
       second === 'madrid'
         ? { id: 'another', title: `Madrid to New York: due west is ${tens(westKm - M.km)} km longer`, line: 'Blue: Madrid’s line of latitude, a smaller circle. Red: the great circle.',

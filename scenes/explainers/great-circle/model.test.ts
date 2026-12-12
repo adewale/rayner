@@ -101,6 +101,9 @@ test('the route crosses Great Britain, Ireland, southern Greenland at its highes
 });
 
 test('Mercator stretches north–south as much as east–west, so headings stay true', () => {
+  assert.equal(stretch(0), 1);
+  assert.equal(northing(-90), -Infinity);
+  assert.equal(northing(90), Infinity);
   fc.assert(fc.property(fc.double({ min: -80, max: 80, noNaN: true }), fc.double({ min: 0, max: 359, noNaN: true }), (lat, heading) => {
     // A short step on the sphere at this heading, and the same step on the map: the map's angle is the heading.
     const step = 1e-4, dLat = step * Math.cos(heading * D), dLon = (step * Math.sin(heading * D)) / Math.cos(lat * D);
@@ -135,8 +138,11 @@ test('the string lies in one plane through the centre', () => {
   }), params(300));
 });
 
-test('lines of latitude are smaller circles', () => {
-  fc.assert(fc.property(fc.integer({ min: -85, max: 85 }), fc.integer({ min: 1, max: 179 }), (lat, dLon) => {
+test('parallels shrink from the equator to a point at each pole', () => {
+  // A quarter turn in longitude covers a quarter of the circumference at the equator, nothing at a pole.
+  for (const lat of [-90, 0, 90])
+    close(haversine({ lat, lon: 0 }, { lat, lon: 90 }), lat === 0 ? Math.PI * RADIUS_KM / 2 : 0, 1e-9, `at ${lat}°`);
+  fc.assert(fc.property(fc.integer({ min: -89, max: 89 }), fc.integer({ min: 1, max: 179 }), (lat, dLon) => {
     fc.pre(lat !== 0);
     // A parallel's radius is R cos φ, smaller than the Earth's; its centre is on the axis, not at the middle.
     assert.ok(RADIUS_KM * Math.cos(lat * D) < RADIUS_KM);
