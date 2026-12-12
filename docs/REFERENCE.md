@@ -82,7 +82,7 @@ export default class Bucket extends Scene {
   override shown: { lit: string | null } = { lit: null };
   override async construct() {
     const s = stage(this);
-    const tokens = view(this, (st, sh, drawing) => card(drawing, [['Tokens', st.tokens]], { lit: sh.lit ? { row: sh.lit } : null, key: 'card' }), { drawing: s.drawing, place: false });
+    const tokens = s.view((st, sh, drawing) => card(drawing, [['Tokens', st.tokens]], { lit: sh.lit ? { row: sh.lit } : null, key: 'card' }));
     await s.enter(tokens);
   }
 }
@@ -210,7 +210,8 @@ With neither `style` nor `palette`, the stage adopts the first diagram's palette
 | `s.opening(...subjects, { keep, zoom }?)` | Name the mobjects a phone's opening close-up should hold together this step ([below](#the-phones-opening-emphasis-and-review-subjects)); with `{ keep: true }` last, for this step and every later one until another kept opening replaces them (none clears them), though a step's own `s.opening` still wins for that step |
 | `s.look` | The colours to draw with, each reading on this paper ([colours](#colours)) |
 | `s.heading` | The heading text |
-| `s.drawing` | A frozen snapshot of the stage’s original palette, colour roles, lettering, layout direction and language. Pass it to the drawing kit or bind it to a view |
+| `s.view(draw, place?)` | Draw the current state in stage coordinates. Pass `'left'`, `'center'` or `'right'` to hold an [anchor](VIEWS.md#placement) fixed on redraw. |
+| `s.drawing` | A frozen snapshot of the stage’s current palette, colour roles, lettering, layout direction and language. Pass it to the drawing kit or bind it to a view |
 | `s.scene` | The scene that owns this stage |
 
 Annotations say a value where it is. Prefer a dimension, pin, legend or callout on the drawing to a card beside it, and `carry` to `clear` when the next step builds on this one. The kit builds each annotation in world coordinates, for a view's or a staged step's draw, or to enter with `s.enter(pin(s.drawing, point, { label }))`. To draw an annotation in rather than fade it, keep it and play a `Create`: `await this.play(new Create(s.keep(callout(s.drawing, target, text)), { runTime: 0.6, lagRatio: 0.15 }))`. An annotation is at its size in the world, so a camera moved closer shows it larger.
@@ -305,7 +306,7 @@ Both are native `Group`s and describe themselves wherever they are drawn, a view
 ```ts
 // The lit line is how the code is shown (this.shown, typed { lit?: { lines: number; as: string } | null }), not the model.
 this.shown.lit = null;
-const block = view(this, (_st, sh, drawing) => code(drawing, SOURCE, { at: 'main', lit: sh.lit ?? null, key: 'block' }), { drawing: s.drawing, place: false });
+const block = s.view((_st, sh, drawing) => code(drawing, SOURCE, { at: 'main', lit: sh.lit ?? null, key: 'block' }));
 await s.enter(block);
 this.shown.lit = { lines: 1, as: 'update' };
 await block.sync();
@@ -316,7 +317,7 @@ An edit to code is the same: put the lines in the state, with `added` for what t
 `columns` lays values side by side under headings, so a phone close-up of one card shows a comparison whole:
 
 ```ts
-const cache = view(this, (st, _shown, drawing) => card(drawing, [['Requests', 'A B C D'], ['Evicted', 'A', 'C'], ['Hits', st.lru, st.mru]], { columns: ['LRU', 'MRU'], width: 6.8, key: 'card' }), { drawing: s.drawing, place: false });
+const cache = s.view((st, _shown, drawing) => card(drawing, [['Requests', 'A B C D'], ['Evicted', 'A', 'C'], ['Hits', st.lru, st.mru]], { columns: ['LRU', 'MRU'], width: 6.8, key: 'card' }));
 ```
 
 A row gives one value per column, or one value that spans them all (Requests above). The headings sit above the first row with a value per column. `lit` lights the whole row. The description names each value by its row and column, "Hits (MRU): 3". A card's `cells` holds each row's values; its `values` keeps each row's last one. The [LRU/MRU tutorial scene](../scenes/tutorial/lru-mru/scene.ts) uses one.
@@ -329,21 +330,21 @@ A row gives one value per column, or one value that spans them all (Requests abo
 - then what the picture shows, positionally: its text, rows or items, and what it measures or points at (a callout's target, a dimension's ends, a pin's point);
 - then one options object: `at` is where the picture stands, `size` its text size, `key` its address.
 
-Use `stage.drawing` inside a scene, or `drawContext({ palette, direction, lang, shaping })` from `rayner/drawing` to draw a picture on its own. The defaults are left-to-right, English and the embedded faces. A view binds a context in its options and supplies it as its draw’s third argument on every redraw. If the stage later adopts a diagram’s palette, newly created views can use the new context and existing views keep their original colours. A native view can draw directly from its model and shown inputs.
+Use `stage.drawing` inside a scene, or `drawContext({ palette, direction, lang, shaping })` from `rayner/drawing` to draw a picture on its own. The defaults are left-to-right, English and the embedded faces. `s.view(draw)` captures this context and passes it as the third argument on every redraw. If the stage later adopts a diagram’s palette, newly created views can use the new context and existing views keep their original colours. A native view can draw directly from its model and shown inputs.
 
 A function whose parts are keyed (`table`, `stat`, `flow`, `bars`, `legend`, `plate`) requires `key`, so two of one kind on a stage never collide. `tile`, `callout`, `dimension` and `pin` take `key` optionally, and key the composite and its parts (the last column) only when given it. A keyed picture keys its parts under its own key, so a scene addresses a part by key (`find`, matching, a choreography's `c.from`), never by a child index. A single part, `label` or `connector`, takes no `key`: it and any mobject a scene draws itself is keyed with `keyed(m, key)` from `rayner`, the one way to key a part, which returns `m`. `m.key` is read-only, and an empty key is refused with a `RangeError`.
 
 ```ts
 import { MARGIN, TYPE, addAll, connector, keyedParts, label, tile, tones } from 'rayner/drawing';
 
-const picture = view(this, (st, _shown, drawing) => {
+const picture = s.view((st, _shown, drawing) => {
   const parts = keyedParts(), t = tones(drawing);
   parts.add(label(drawing, 'Newest first', { at: [MARGIN.left, 2], color: t.soft, align: 'start' }), 'heading');
   st.slots.forEach((item, i) => addAll(parts, tile(drawing, item, { at: [-4 + 2.6 * i, 0.4], width: 2, raised: true, size: TYPE.small, key: `slot:${item}`, active: item === st.used })));
   parts.add(connector(drawing, [[-5.3, -0.8], [5.3, -0.8]]), 'shelf');
   parts.add(label(drawing, st.verdict, { at: [0, -2.2], size: TYPE.title, bold: true }), 'verdict');
   return parts.group();
-}, { drawing: s.drawing });
+}, 'center');
 ```
 
 Each slot is keyed by its item, so `picture.sync()` slides an item to its new slot instead of fading it.

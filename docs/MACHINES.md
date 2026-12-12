@@ -91,7 +91,7 @@ event reached. A replayed machine therefore seeks, traces and records like any o
 
 In the [door example](../scenes/tutorial/door/scene.ts), TypeScript infers the state and
 event types from the initialized scene, the event list and the model’s `next` function.
-A typo in `machine.send('unlock')` is caught before playback. Keep explicit types
+TypeScript catches `machine.send('unlok')` before playback. Keep explicit types
 when a model leaves an input unconstrained, for example when `next` ignores its event.
 
 Write a shared transition directly in the constructor to use those same types.

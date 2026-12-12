@@ -17,7 +17,9 @@ Rayner is for connecting explanations to executable, testable accounts of realit
 
 ## Choose the smallest picture
 
-Start with `stage(this).steps(...)` and named scalar values. Use `draw` for geometry, a keyed `s.view(draw)` for continuity in stage coordinates, settings to compare assumptions and a [machine](../../docs/MACHINES.md) for choices. Animate identity, relationships, timing and changes of perspective. Await a single action directly (`await v.sync()`). Group actions with `this.play` when their timing matters together. Watch the motion, then inspect the step with reduced motion.
+Start with `stage(this).steps(...)` and named scalar values. Use `draw` for geometry. To follow an object across changes, keep its key in `s.view(draw)`. Use settings to compare assumptions. For reader choices, give a [machine](../../docs/MACHINES.md) the model’s event list and `next` function so the story and reader follow the same rules.
+
+Animate identity, relationships, timing and changes of perspective. Await a single action directly (`await v.sync()`). Group actions with `this.play` when their timing matters together. Watch the motion, then inspect the step with reduced motion.
 
 Use a guided route through the model. Let readers predict, change a condition, construct an example, challenge a claim or explain an exception where useful. Avoid requiring a quiz to proceed. Keep the evidence in view on a phone. [Writing guide](../../docs/WRITING.md) · [Review rubric](../../docs/EXPLAINER-RUBRIC.md)
 

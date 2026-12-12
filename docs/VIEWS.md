@@ -1,33 +1,33 @@
 # Views: the picture as a function of state
 
-A readout, a counter or a status line should show the program's state. A `View`
-draws that picture from the state, so the two cannot drift apart:
+Draw a readout from the same state the model changes. A view keeps that drawing
+function. Call `sync()` when the reader should see the change.
 
 ```ts
-import { Scene, Text, FadeIn } from 'rayner';
-import { view } from 'rayner/explain';
-import type { View } from 'rayner/explain';
+import { Scene, Text } from 'rayner';
+import { stage, type View } from 'rayner/explain';
 
 class Ring extends Scene {
   override state = { len: 0, head: 0 };
-  readout!: View<Text>;                    // kept on the scene, so a test can reach it
+  readout!: View<Text>;
+
   override async construct() {
-    this.readout = view(this, (s) => new Text(`len ${s.len}  head ${s.head}`, { font: 'mono' }), { place: 'left' });
-    await this.play(new FadeIn(this.readout));
+    const s = stage(this);
+    await this.step('empty');
+    this.readout = s.view(st => new Text(`len ${st.len}  head ${st.head}`, { font: 'mono' }), 'left');
+    await s.enter(this.readout);
 
     await this.step('push-a');
-    this.state.len = 1;                         // the program changes
-    await this.readout.sync({ match: 'text' });   // the picture follows: 'len 0' -> 'len 1', the rest stays still
+    this.state.len = 1;
+    await this.readout.sync({ match: 'text' });
   }
 }
 ```
 
-This is manim's `always_redraw` in the engine's form. The picture changes only
-when you play `sync()`, and each change is a matching transform from the old
-picture to the new one. `sync()` returns an [action](REFERENCE.md#actions), as a stage
-verb does: await it, or hand it to `play()`, a `Succession` or a group. The draw's arguments are typed from the scene: the scene
-initializes its model and shown fields, and `view(this, draw)`
-infers `draw(state: Model, shown: Shown)` ([typed state](REFERENCE.md#typed-state-and-shown)).
+Only the length changes. The left edge stays fixed, so the reader can follow
+the new value. The scene’s [typed fields](REFERENCE.md#typed-state-and-shown)
+give the drawing function its state and presentation inputs. The stage supplies
+a snapshot of its drawing context as the third argument.
 
 ## How a sync plays
 
@@ -36,10 +36,8 @@ updater makes a seek replay frame by frame ([fundamentals](ENGINE-FUNDAMENTALS.m
 A View registers no updater. A sync plays an ordinary animation whose endpoints are
 fixed when its turn comes:
 
-1. When its turn comes it calls `draw(scene.state, scene.shown)`, which builds the new
-   picture from the state as it is **then**.
-2. It scales and moves the new picture to where the current one is (see
-   [Placement](#placement)).
+1. It calls the drawing function with the state and presentation at that moment.
+2. If you supplied an [anchor](#placement), it fits the new picture to the current one.
 3. It sets up a matching transform from the current picture to the new one, so
    each frame is a pure function of alpha.
 4. When it finishes the View swaps its child for the new picture, so it holds
@@ -106,6 +104,7 @@ advances both on each request.
 ## API
 
 ```ts
+s.view(draw, place?)    // stage coordinates by default, or anchor 'left', 'center' or 'right'
 view(scene: Scene & { state: S, shown: Sh }, draw: (state: S, shown: Sh) => M, opts?): View<M, S, Sh>   // draw(scene.state, scene.shown) at each sync; kept for the checks; a bare View type is a view of any scene
 view(scene, (state, shown, drawing) => M, { drawing: s.drawing, place? })   // the bound DrawContext, snapshotted once, is the draw's third argument on every redraw
 having(state, ...keys)  // the state as the shapes that hold these keys, or a TypeError: for a draw of one chapter (below)
@@ -212,11 +211,11 @@ picture. The View adopts the completed drawing when the eased progress ends at 1
 
 ## Placement
 
-A rebuilt picture goes where the old one was, so a readout whose text grows does
-not drift. This is `Text.setText`'s anchor rule applied to any picture:
+By default `s.view(draw)` uses the coordinates in your drawing. To pin a readout as
+its text changes, pass an anchor such as `s.view(draw, 'left')`. The standalone
+`view(scene, draw, options)` defaults to `place: 'center'`.
 
-- `place: 'left' | 'center' | 'right'` (a `ViewPlace`; default `'center'`, and a readout wants
-  `'left'`), kept as `view.place`, is the point held still: the left edge, centre or right edge of the
+- An anchor holds the left edge, centre or right edge of the
   picture's layout box, at its vertical middle. The layout box counts each `Text`
   by its advance box rather than its ink, as `setText` does, so the anchor does
   not depend on which letters the text holds.
@@ -248,46 +247,51 @@ import { assertViewFollowsState } from 'rayner/testing';
 await assertViewFollowsState(Ring, (scene) => (scene as Ring).readout);
 ```
 
-It fails on a scene that changes state and forgets to sync, and on a picture drawn
-from the wrong fields. It compares text (`pictureText`: every `Text` in the picture,
-in family order), not geometry. On a failure it says, for the step, what the View
-shows and what the state draws.
+This compares the visible text with a fresh draw at the end of each step.
+It catches a forgotten sync when the text should have changed. A draw that reads
+the wrong field every time can still agree with itself. To check the choice of
+field, supply an independent drawing function as the third argument.
 
-Because every View keeps its `draw`, `rayner check` can also redraw a View for any
-state a [`Machine`](MACHINES.md) reaches. A `draw` that reads a variable outside the
-state is caught the same way: the redraw disagrees with what was shown.
+```ts
+await assertViewFollowsState(
+  Ring,
+  scene => (scene as Ring).readout,
+  state => new Text(`len ${state.len}  head ${state.head}`),
+);
+```
+
+Both checks compare the text in family order. They leave geometry to the layout
+checks. `rayner check` also redraws views for the states a [machine](MACHINES.md)
+reaches, which can reveal dependencies on variables outside the recorded state.
 
 ## Cards, code, annotations and notes from state
 
-A card, a code panel, a diagram's marks and notes, and an annotation are never changed in
-place: a picture that changes is drawn by a view, and what it marks comes from the state, or
-from `shown` when it is presentation rather than model. A draw is synchronous and builds its
-picture whole, so each has a builder a draw can call, which puts the mark in the picture and
-lets the part describe itself. The drawing kit builds cards, code panels and annotations
-(`card`, `code` and `callout` from `rayner/drawing`); the stage's `s.card` and `s.code`
-enter the same pictures for a part that does not change. Bind `{ drawing: s.drawing }` to give the draw the stage’s colour roles, lettering, direction and language. The view keeps that snapshot for each sync and historical redraw.
+Use `s.card` or `s.code` for a fixed panel. When a panel changes, draw it in
+`s.view`. A mark can follow a model value or a presentation choice in `shown`.
+Each redraw uses the colours, lettering, direction and language the stage had
+when you created the view.
 
 ```ts
-import { view, having } from 'rayner/explain';
+import { having } from 'rayner/explain';
 import { card, code, callout } from 'rayner/drawing';
 
 // A marked card: the row the state names is lit, and the description says so.
-const counts = view(this, (st, _shown, drawing) =>
-  card(drawing, rows(st), { at: box, lit: { row: st.chosen, as: 'this check' } }), { drawing: s.drawing, place: false });
+const counts = s.view((st, _shown, drawing) =>
+  card(drawing, rows(st), { at: box, lit: { row: st.chosen, as: 'this check' } }));
 await s.enter(counts);                      // no describe: the card describes itself, its lit row too
 
 // A code panel with lit lines, and a callout beside the lit line, from the same state.
-const program = view(this, (st, _shown, drawing) => {
+const program = s.view((st, _shown, drawing) => {
   const panel = code(drawing, lines(st), { at: box, lit: { lines: st.passes ? [1, 2] : 1, as: 'run' } });
   const line = panel.code.lines[1]!.box()!;
   return new Group(panel, callout(drawing, line, `returns ${st.passes}`, { side: 'right', color: st.passes ? drawing.look.good : drawing.look.bad }));
-}, { drawing: s.drawing, place: false });
+});
 
 // A diagram note, placed as a diagram picture places one, from the state's words.
-const note = view(this, (st) => d.notePicture('Capture', `${st.families} families`, { side: 'below' }), { place: false });
+const note = s.view((st) => d.notePicture('Capture', `${st.families} families`, { side: 'below' }));
 
 // The whole diagram with its marks and notes, keyed apart from a second picture of the same diagram.
-const wrong = view(this, (st) => d.picture(marksOf(st), { notes: notesOf(st), prefix: 'wrong:' }), { place: false });
+const wrong = s.view((st) => d.picture(marksOf(st), { notes: notesOf(st), prefix: 'wrong:' }));
 
 // The usual form: the stage shows the diagram by a view of what `shown` marks
 // (the scene's shown type: { flow?: { marked: string[]; walked: [string, string][] } }).
@@ -349,7 +353,7 @@ picture synchronously, including its geometry and description.
 ```ts
 const sources = [{ source: 'graph LR\nA --> B' }, { source: 'graph LR\nA --> C' }];
 const draw = await s.prepareDiagrams(sources);
-const diagram = view(this, st => draw(sources[st.branch]!), { place: false });
+const diagram = s.view(st => draw(sources[st.branch]!));
 s.keep(diagram);
 this.state.branch = 1;
 await diagram.sync();
