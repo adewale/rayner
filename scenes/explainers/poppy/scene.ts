@@ -196,8 +196,8 @@ export default class Poppy extends Scene {
     const retry = answer(agentRequest(after.at(-1)!, 'exchange'));
     await this.step('sign-out', {
       title: 'Take the key back, keep the Session',
-      line: `Exchange before sign-out: ${both.status}. A new attempt now: ${retry.status}.`,
-      caption: `The earlier exchange got ${both.status}. Sign-out ends account access. The same User ID and cart remain. A fresh exchange would get ${retry.status}, asking for ${retry.needs}. Switch “You approve” and compare the two answers again. To try it yourself, start with “Read poppy.json”.`,
+      line: `The shop ${made ? 'accepted' : 'refused'} the exchange (${both.status}). Try again now? ${retry.status}.`,
+      caption: `The earlier answer applies to that request alone. Sign-out leaves the User ID and cart intact. A new exchange carries a fresh seal without a key, so the shop asks for ${retry.needs}. Switch “You approve”. Which answer changes? To check, start with “Read poppy.json”, add to cart and sign in. Exchange the jacket, sign out, then try the exchange again.`,
     });
     await play();
   }

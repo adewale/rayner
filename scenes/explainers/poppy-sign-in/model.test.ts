@@ -223,7 +223,14 @@ test('5.5: you can disconnect the agent in the Company’s account settings, whi
     assert.deepEqual({ holds: w.holds, ended: w.ended, last: w.last }, { holds: null, ended: true, last: { kind: 'disconnect' } });
     assert.equal(reasonOf(w, 'disconnect'), 'no refresh token of agent.example is valid for your account, so there is nothing to disconnect');
     assert.equal(reasonOf(w, 'sign-out'), 'the agent holds no refresh token for your account, so there is nothing to revoke');
-    assert.equal(next(w, 'ask') instanceof Object && !isRefusal(next(w, 'ask')), true, 'you can sign in again if you ask');
+    const ask = next(w, 'ask');
+    assert.ok(ask instanceof Object && !isRefusal(ask), 'you can sign in again if you ask');
+
+    // From the reader’s signed-out starting point, compare both choices on the very same grant.
+    const again = play(flow, [...STORY[flow], 'ask', 'approve-all', 'collect']);
+    assert.deepEqual(refreshTokenOf(again)?.scopes, ['orders:read', 'orders:write']);
+    for (const kind of ['disconnect', 'sign-out'] as const)
+      assert.deepEqual(next(again, kind), { flow, sign: null, holds: null, ended: true, last: { kind } });
   }
 });
 

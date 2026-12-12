@@ -136,7 +136,11 @@ test('5.5: sign-out ends account access and leaves the Session, its cart and the
   const w = play(RW, [...STORY]);
   for (const approval of [RO, RW]) {
     const final = play(approval, [...STORY]);
-    assert.deepEqual(answer(agentRequest(final, 'exchange')), { status: 401, needs: 'orders:write' });
+    const challenge = { status: 401, needs: 'orders:write' };
+    assert.deepEqual(answer(agentRequest(final, 'exchange')), challenge);
+    assert.deepEqual(next(final, 'exchange'), {
+      ...final, last: { kind: 'request', by: 'agent', op: 'exchange', token: false, answer: challenge },
+    });
   }
   assert.deepEqual(w, { approves: RW, found: true, started: true, cart: true, grant: false, linked: 'signed out', last: { kind: 'revoke' } });
   assert.deepEqual(answer(agentRequest(w, 'order')), { status: 401, needs: 'orders:read' });

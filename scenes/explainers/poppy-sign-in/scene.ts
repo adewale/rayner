@@ -232,12 +232,13 @@ export default class SignIn extends Scene {
       }, { fresh: fresh(t) });
     };
 
+    const collectLabel = device ? 'Agent polls' : 'Code comes back';
     const machine = new Machine<World, SignInEvent>(this, {
       start: this.state,
       events: SIGN_IN_EVENTS,
       labels: {
         ask: 'Agent asks to sign in', 'approve-all': 'Approve both', 'approve-read': 'Approve reading only',
-        collect: device ? 'Agent polls' : 'Code comes back', trick: device ? 'Offer a lookalike link' : 'Swap in another sign-in',
+        collect: collectLabel, trick: device ? 'Offer a lookalike link' : 'Swap in another sign-in',
         thief: 'Thief copies the tag', 'sign-out': 'Sign out', disconnect: 'Disconnect in settings',
       },
       next,
@@ -376,9 +377,8 @@ export default class SignIn extends Scene {
 
     await this.step('sign-out', {
       title: 'Take the access back, keep your password',
-      line: 'Now drive it: a refused press says why.',
-      caption:
-        'To sign out, the agent revokes every refresh token it holds for your account, and its Session carries on signed out, cart and all. You could instead disconnect the agent in your account settings and keep your account. An agent with your password could only have been blocked. A second account would get its own Session. Press the events to sign in again, approve less or more, or try the trick.',
+      line: 'Who revokes the tag? Either way, it can’t get another key.',
+      caption: `To sign out, the agent revokes every refresh token it holds for your account. The Session continues signed out. A second account gets its own Session. To revoke the tag yourself, press “Agent asks to sign in”, “Approve both”, “${collectLabel}”, then “Disconnect in settings”. Here that includes the agent’s next failed refresh. Compare with Undo, then “Sign out”. An agent with your password could only have been blocked.`,
     });
     await play();
   }
