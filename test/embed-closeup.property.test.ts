@@ -60,6 +60,36 @@ test('a large title gets a wider readable stop while small labels keep their det
   assert.ok(tour.some(z=>z.k<tour[0]!.k),'the title has a wider stop');
 });
 
+test('a phone skips a pan over blank margins but keeps a stop that reveals even a thin edge', () => {
+  const w = 320, h = 400;
+  const layout: StepLayout = {
+    parts: [[-6.66, -2, 6.66, 2]], lead: 0,
+    labels: [{ box: [-1, 0, 1, 1], size: 0.5 }],
+    opening: { box: [-1, 0, 1, 1], labels: [{ box: [-1, 0, 1, 1], size: 0.5 }] },
+  };
+  const stops = closeUps(layout, w, h);
+  assert.equal(stops.length, 1);
+  assert.equal(stops[0]!.k, 1.2);
+  const first = viewBox(stops[0]!, w, h);
+  assert.ok(Math.abs((first[1] + first[3]) / 2 - 0.5) < 1e-9, 'the authored opening wins');
+  assert.ok(first[1] < -4.5 && first[3] > 4.5, 'both margins are visible');
+
+  // The same scale and almost the same view, but now the opening cuts off the left edge.
+  const shifted = closeUps({ ...layout, opening: { ...layout.opening!, box: [-1, 0, 1.02, 1] } }, w, h);
+  assert.equal(shifted.length, 2);
+  assert.ok(viewBox(shifted[0]!, w, h)[0] > -6.66);
+  assert.ok(viewBox(shifted[1]!, w, h)[0] <= -6.66);
+});
+
+test('a wider opening cannot replace the detail stop that makes smaller text readable', () => {
+  const stops = closeUps({
+    parts: [[-4, -2, 4, 2]], lead: 0,
+    labels: [{ box: [3, 0, 4, 1], size: 0.5 }],
+    opening: { box: [-1, 0, 1, 1], labels: [{ box: [-1, 0, 1, 1], size: 0.7 }] },
+  }, 320, 400);
+  assert.deepEqual(stops.map(z => z.k), [1, 1.2]);
+});
+
 test('an opening includes readable sibling labels inside its named box', async () => {
   class SiblingLabel extends Scene {
     override async construct() {

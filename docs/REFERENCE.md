@@ -264,7 +264,7 @@ A colour name means one colour everywhere: a diagram's `d.emphasis` and the engi
 
 ### The phone's opening, emphasis and review subjects
 
-On a stage under 600 px wide, each step opens on a close-up and offers the rest of its picture as a tour of further close-ups ([controls](#controls-and-accessibility)). Three inputs decide what that tour shows and what `rayner review` insists is on screen. None of them hides anything, moves the camera or changes the picture, and the third is deliberately kept apart from the other two.
+On stages under 600 px wide, each step opens on a close-up. The reader can [tour the rest of the picture](#controls-and-accessibility). The player skips a pan if an earlier stop already showed that entire area at the same or greater magnification. Three inputs guide framing and review.
 
 `s.opening(...subjects)` names the mobjects a caption compares. Pass mobjects (`d.root` for a diagram), rather than boxes or words. A second call in the same step replaces the first. A step boundary forgets its subjects, so an unchanged picture under a new caption needs a fresh opening.
 

@@ -22,7 +22,7 @@
  * close-up's zoom then multiplies the camera's, and Whole picture is the author's frame.
  */
 import type { Box, Mobject, Scene, SceneClass, Sink } from '../src/index.ts';
-import { center, intersect, overlaps, pad, unionBoxes, paints, paintsStroke, viewOf, dryRun, FRAME, STAGE_BOX, zoomOf } from '../src/internal.ts';
+import { center, contains, intersect, overlaps, pad, unionBoxes, paints, paintsStroke, viewOf, dryRun, FRAME, STAGE_BOX, zoomOf } from '../src/internal.ts';
 import { labelOf, labelCompanions, labelPaintBox, labelFramingBox, readingLabelSize, emphasisOf, newlyEmphasised, openingOf, isFurniture, isHeading } from '../explain/internal.ts';
 import { IDENTITY, ZOOM_MAX, clampZoom } from './embed-zoom.ts';
 import type { Zoom } from './embed-zoom.ts';
@@ -537,12 +537,7 @@ export function closeUps(layout: StepLayout | undefined, w: number, h: number, m
       if (complete(shown)) extra.push({ zoom, box: shown });
     }
   }
-  const starts = stressStarts(layout),
-    first: Zoom[] = [],
-    rest: Zoom[] = [];
-  for (const v of [...views.slice(open + 1), ...views.slice(0, open), ...extra])
-    (starts.some(([x, y]) => inside(x, y, v.box)) ? first : rest).push(v.zoom);
-  const opening: Zoom[] = [];
+  const opening: typeof views = [];
   if (layout.opening) {
     const box = meet(pad(layout.opening.box, PAD), STAGE_BOX) ?? layout.opening.box,
       size = layout.opening.labels.length ? Math.min(...layout.opening.labels.map((l) => l.size)) : Infinity,
@@ -554,19 +549,22 @@ export function closeUps(layout: StepLayout | undefined, w: number, h: number, m
         y = oy + (STAGE_BOX[3] - cy) * s,
         zoom = clampZoom({ k: minimum, x: w / 2 - minimum * x, y: h / 2 - minimum * y }, w, h, max),
         shown = viewBox(zoom, w, h);
-      if (inside(box[0], box[1], shown) && inside(box[2], box[3], shown)) opening.push(zoom);
+      if (inside(box[0], box[1], shown) && inside(box[2], box[3], shown)) opening.push({ zoom, box: shown });
     }
   }
 
-  const zooms: Zoom[] = [];
-  // Clamping can land two views in one place; the tour visits it once.
-  for (const z of [...opening, views[open]!.zoom, ...first, ...rest])
-    if (!zooms.some((o) => Math.abs(o.k - z.k) < 1e-6 && Math.abs(o.x - z.x) < 1e-6 && Math.abs(o.y - z.y) < 1e-6))
-      zooms.push(z);
-  const complete: Zoom[] = [];
-  for (const zoom of zooms)
-    if (!complete.some(z => Math.abs(z.k-zoom.k) < 1e-6 && Math.abs(z.x-zoom.x) < 1e-6 && Math.abs(z.y-zoom.y) < 1e-6)) complete.push(zoom);
-  return complete;
+  // Keep the opening. A pan that only moves the letterbox reveals nothing new.
+  // Compare the authored frame at reading scale before emphasis reorders the stops.
+  const tour: typeof views = [];
+  for (const v of [...opening, ...views.slice(open), ...views.slice(0, open), ...extra]) {
+    const visible = meet(v.box, bounds);
+    if (visible && tour.some(t => t.zoom.k >= v.zoom.k && contains(t.box, visible, 1e-9))) continue;
+    tour.push(v);
+  }
+  const starts = stressStarts(layout), first: Zoom[] = [], rest: Zoom[] = [];
+  for (const v of tour)
+    (v === tour[0] || v === views[open] || starts.some(([x, y]) => inside(x, y, v.box)) ? first : rest).push(v.zoom);
+  return [...first, ...rest];
 }
 /**
  * A narrow stage's height over its width for a scenario whose steps have these layouts, on a
