@@ -22,6 +22,7 @@ import {
 } from './model.ts';
 import type { Participant } from './model.ts';
 import { listed, numberWord } from '../lib/format.ts';
+import { checkedBy } from '../lib/claims.ts';
 
 // Sources and the transcription are described in model.ts.
 const REPORT = 'https://blogs.gnome.org/udoijiibike/files/2024/11/Detailed-Report-for-Files-Usability-Test-.pdf';
@@ -80,16 +81,11 @@ export default class GnomeFilesExplainer extends Scene {
 
   static meta = {
     sources: [REPORT, ARTICLE, 'https://technicallywewrite.com/images/2025/01/gnome3.png'],
-    claims: [
-      {
-        says: 'All six gave up at least once, each time on a menu command',
-        test: 'model.test.ts: every participant gave up at least once',
-      },
-      {
-        says: 'every one of the six gave up at least once',
-        test: 'model.test.ts: every participant gave up at least once',
-      },
-    ],
+    claims: checkedBy(
+      'model.test.ts: every participant gave up at least once',
+      'All six gave up at least once, each time on a menu command',
+      'every one of the six gave up at least once',
+    ),
   } satisfies ExplainerMeta;
   static settings = [
     {

@@ -5,6 +5,7 @@ import type { Diagram, PictureNote, View, ExplainerMeta } from '../../../explain
 import { SINGLES, WRAPS, OPENING, OPENING_TYPE, build, nameOf, isSend, isSync, quadrantOf, threads } from './model.ts';
 import type { Wrapper, Quadrant, Layer } from './model.ts';
 import { SIZE, SPOT, QUADRANT, chart, LEFT, RIGHT, ZOOM, valueName, columnLines, quadrantMap } from './picture.ts';
+import { checkedBy } from '../lib/claims.ts';
 
 // Sources, all at rust-lang/rust tag 1.99.1 unless named otherwise; lines are quoted in model.ts
 // and model.test.ts.
@@ -60,8 +61,11 @@ export default class SendSyncExplainer extends Scene {
     // The sentences that reach beyond the scenario on screen, and what holds them. The rule table test reads the
     // impl lines; the evaluator test holds the model to rustc 1.99.1's answers.
     claims: [
-      { says: 'Arc<T> is Send only when T is both Send and Sync', test: 'model.test.ts: the rule table is the standard library’s impl lines' },
-      { says: 'Mutex<T> needs only T: Send', test: 'model.test.ts: the rule table is the standard library’s impl lines' },
+      ...checkedBy(
+        'model.test.ts: the rule table is the standard library’s impl lines',
+        'Arc<T> is Send only when T is both Send and Sync',
+        'Mutex<T> needs only T: Send',
+      ),
       { says: 'a move closure that owns x is Send only if', test: 'model.test.ts: the evaluator gives rustc’s answers' },
       { says: 'every combination occurs', shown: true as const },
       // The quadrant's name, as the chart labels it.

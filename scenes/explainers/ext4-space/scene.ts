@@ -21,6 +21,7 @@ import {
 } from './model.ts';
 import { grouped } from '../lib/format.ts';
 import type { Size, Slice, Space, WholeStage } from './model.ts';
+import { checkedBy } from '../lib/claims.ts';
 
 // Sources: e2fsprogs at tag v1.47.3 and Linux at tag v6.8; lines are quoted in model.ts and
 // model.test.ts, which also freezes mkfs.ext4 1.47.3 runs and a mounted kernel's statfs.
@@ -113,8 +114,11 @@ export default class Ext4SpaceExplainer extends Scene {
     claims: [
       { says: 'disk grew by only 128 MiB', test: 'model.test.ts: the check answers’ words' },
       { says: 'users can write only', shown: true as const },
-      { says: 'two bitmaps in every group', test: 'model.test.ts: the model gives dumpe2fs’s counts for every measured size and reserve' },
-      { says: 'Every group has two bitmaps', test: 'model.test.ts: the model gives dumpe2fs’s counts for every measured size and reserve' },
+      ...checkedBy(
+        'model.test.ts: the model gives dumpe2fs’s counts for every measured size and reserve',
+        'two bitmaps in every group',
+        'Every group has two bitmaps',
+      ),
       { says: 'only the kernel’s', test: 'model.test.ts: the model gives the mounted kernel’s statfs' },
     ],
   } satisfies ExplainerMeta;

@@ -6,6 +6,7 @@ import { dictStory, route, EMPTY, DELETED, DICT_EVENTS, dictStart, dictNext } fr
 import type { DictTable, DictLookup, DictState, DictEvent, DictPolicy } from './model.ts';
 import { picture, stateView, visit, type View } from './picture.ts';
 import { listed } from '../lib/format.ts';
+import { checkedBy } from '../lib/claims.ts';
 
 /** A picture's words, in drawing order: what the stage says it shows. */
 const words = (m: Mobject) => m.family().filter((t): t is Text => t instanceof Text).map((t) => t.text).filter(Boolean).join('. ');
@@ -25,12 +26,18 @@ export default class PythonDict extends Scene {
     ],
     // "Never used" names a slot's state; the tests hold what the sentences say about it.
     claims: [
-      { says: 'never been used', test: 'model.test.ts: a probe route reads each visited slot in turn' },
-      { says: 'never-used slot', test: 'model.test.ts: a probe route reads each visited slot in turn' },
-      { says: 'reads never used, and stops', test: 'model.test.ts: a probe route reads each visited slot in turn' },
-      { says: 'key 24 was never stored', test: 'model.test.ts: dictionary slots and deleted entries match captured CPython 3.12 storage' },
-      { says: 'whose key never matches', test: 'model.test.ts: dictionary slots and deleted entries match captured CPython 3.12 storage' },
-      { says: 'keeps only', test: 'model.test.ts: dictionary slots and deleted entries match captured CPython 3.12 storage' },
+      ...checkedBy(
+        'model.test.ts: a probe route reads each visited slot in turn',
+        'never been used',
+        'never-used slot',
+        'reads never used, and stops',
+      ),
+      ...checkedBy(
+        'model.test.ts: dictionary slots and deleted entries match captured CPython 3.12 storage',
+        'key 24 was never stored',
+        'whose key never matches',
+        'keeps only',
+      ),
     ],
   } satisfies ExplainerMeta;
   static settings = [setting('key', 'Look up key', [['8', '8: pear'], ['16', '16: plum']])];

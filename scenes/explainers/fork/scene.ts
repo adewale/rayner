@@ -8,6 +8,7 @@ import { RATE_SETTING, RATES, TIMES, runAt } from '../token-bucket/example.ts';
 import { PLACEMENTS } from '../traffic-policy/model.ts';
 import { drawChoice, drawOffered, drawTimeline, drawUnbuilt, perSecond } from './picture.ts';
 import type { Choice, RateRun, SentenceState, Timing } from './picture.ts';
+import { checkedBy } from '../lib/claims.ts';
 // This explainer has no model of its own. Its rate rows run the token bucket's model and request schedule,
 // with a 0.1-rate run held beside the three offered rates: it is not a run against a deployed rate limiter.
 // Lantern's Worker is read from its source at commit 2c7bad5, not measured by running it. The traffic-policy
@@ -71,34 +72,19 @@ export default class ForkExplainer extends Scene {
     ],
     // Sentences about every rate, scenario or combination, and the test that holds each.
     claims: [
-      {
-        says: 'R10 is accepted at every rate',
-        test: "test/explain-fidelity.test.ts: every authored scenario exposes the program's answers at step boundaries",
-      },
-      {
-        says: 'the only rates its reader can choose',
-        test: "test/explain-fidelity.test.ts: every authored scenario exposes the program's answers at step boundaries",
-      },
-      {
-        says: 'The sentence holds at every rate the page built',
-        test: "test/explain-fidelity.test.ts: every authored scenario exposes the program's answers at step boundaries",
-      },
-      {
-        says: 'tokens have come back, so R10 gets 429',
-        test: "test/explain-fidelity.test.ts: every authored scenario exposes the program's answers at step boundaries",
-      },
-      {
-        says: 'Rayner builds every scenario before anyone reads it',
-        test: 'test/explain-gates.test.ts: the build makes every combination of options a scenario, rayner check tests each, and a reader can open no other',
-      },
-      {
-        says: 'A reader can choose only a rate the scene lists',
-        test: 'test/explain-gates.test.ts: the build makes every combination of options a scenario, rayner check tests each, and a reader can open no other',
-      },
-      {
-        says: 'Every combination of options is a scenario the build makes and rayner check tests',
-        test: 'test/explain-gates.test.ts: the build makes every combination of options a scenario, rayner check tests each, and a reader can open no other',
-      },
+      ...checkedBy(
+        "test/explain-fidelity.test.ts: every authored scenario exposes the program's answers at step boundaries",
+        'R10 is accepted at every rate',
+        'the only rates its reader can choose',
+        'The sentence holds at every rate the page built',
+        'tokens have come back, so R10 gets 429',
+      ),
+      ...checkedBy(
+        'test/explain-gates.test.ts: the build makes every combination of options a scenario, rayner check tests each, and a reader can open no other',
+        'Rayner builds every scenario before anyone reads it',
+        'A reader can choose only a rate the scene lists',
+        'Every combination of options is a scenario the build makes and rayner check tests',
+      ),
     ],
   } satisfies ExplainerMeta;
   override async construct() {

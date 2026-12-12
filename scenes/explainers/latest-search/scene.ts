@@ -8,6 +8,7 @@ import type { RaceStep, LatestSearchState } from './picture.ts';
 import { raceStart, raceNext, raceShowsStale, RACE_EVENTS } from './model.ts';
 import type { RaceState, RaceEvent } from './model.ts';
 import { card } from '../../../explain/drawing.ts';
+import { checkedBy } from '../lib/claims.ts';
 
 // The story (script.md): the race without a guard first, then the ticket as its fix. Search A is
 // the keystroke "ca", search B the latest keystroke "cat". The two timelines that show the page are
@@ -24,9 +25,12 @@ export default class LatestSearchExplainer extends Scene {
     // Three requests, finishing newest first: only the newest ticket publishes, and the two older ones stay stale.
     claims: [
       { says: 'shows only the published result', shown: true },
-      { says: 'publish only the latest', test: 'model.test.ts: tickets distinguish repeated query text' },
-      { says: 'publish it only if its ticket is still the latest', test: 'model.test.ts: tickets distinguish repeated query text' },
-      { says: 'makes every older ticket stale', test: 'model.test.ts: tickets distinguish repeated query text' },
+      ...checkedBy(
+        'model.test.ts: tickets distinguish repeated query text',
+        'publish only the latest',
+        'publish it only if its ticket is still the latest',
+        'makes every older ticket stale',
+      ),
     ],
   } satisfies ExplainerMeta;
   static settings = [

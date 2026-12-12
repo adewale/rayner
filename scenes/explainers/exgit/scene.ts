@@ -7,6 +7,7 @@ import { type Repo, parseTree } from './model.ts';
 import { objectLines, secondCommit } from './objects.ts';
 import { short, blobCells, blobIdRow, rowWords, codePanel, hashArrow, abbrevBrace, commitRows, sharedBlob, idLabel, changedId, pairCounts } from './picture.ts';
 import type { RowState } from './picture.ts';
+import { checkedBy } from '../lib/claims.ts';
 
 const STYLE = 'catppuccin-mocha';
 const DIAGRAM = regionBox('top', { bottom: -0.85 }),
@@ -72,10 +73,11 @@ export default class GitExplainer extends Scene {
       'https://git-scm.com/book/en/v2/Git-Internals-Git-Objects',
       'https://github.com/ivarvong/lantern/blob/2c7bad5/scenes/lib/gitmodel.ts',
     ],
-    claims: [
-      { says: 'Git writes only the objects whose bytes are new', test: 'model.test.ts: Git writes only the objects whose bytes are new' },
-      { says: 'Changed bytes change every id above them', test: 'model.test.ts: Git writes only the objects whose bytes are new' },
-    ],
+    claims: checkedBy(
+      'model.test.ts: Git writes only the objects whose bytes are new',
+      'Git writes only the objects whose bytes are new',
+      'Changed bytes change every id above them',
+    ),
   } satisfies ExplainerMeta;
   static settings = [setting('change', 'The second commit', [['add', 'Add world.txt'], ['edit', 'Edit hello.txt']])];
   override async construct() {

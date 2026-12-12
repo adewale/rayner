@@ -12,6 +12,7 @@ import {
   drawYearCurve, drawGuides, drawEventMarks, drawLevels, drawJanuaryMarker, drawMirror, drawBars, drawTags,
   type SeasonState,
 } from './picture.ts';
+import { checkedBy } from '../lib/claims.ts';
 
 const PLACES: Record<string, { name: string; lat: number }> = {
   tromso: { name: 'Tromsø', lat: 69.65 },
@@ -50,14 +51,11 @@ export default class SeasonsExplainer extends Scene {
         says: 'Tromsø never enters the night half',
         test: 'model.test.ts: sunlight follows the sunrise equation',
       },
-      {
-        says: 'the equator’s is always cut in half',
-        test: 'model.test.ts: on the equator the day–night line cuts the circle in half',
-      },
-      {
-        says: 'the day–night line always cuts the circle in half',
-        test: 'model.test.ts: on the equator the day–night line cuts the circle in half',
-      },
+      ...checkedBy(
+        'model.test.ts: on the equator the day–night line cuts the circle in half',
+        'the equator’s is always cut in half',
+        'the day–night line always cuts the circle in half',
+      ),
     ],
   } satisfies ExplainerMeta;
   static settings = [

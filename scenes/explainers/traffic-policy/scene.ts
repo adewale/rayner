@@ -27,6 +27,7 @@ import type { PlacementKey, Policy, Q } from './model.ts';
 import { NODES, POLICY, parse, flowPanel } from './picture.ts';
 import type { FlowState } from './picture.ts';
 import { counted, listed, numberWord } from '../lib/format.ts';
+import { checkedBy } from '../lib/claims.ts';
 
 // Sources: kubernetes/kubernetes at tag v1.37.1 and kubernetes/website at commit 0c2509f; the lines each
 // claim rests on are quoted in model.ts and beside the steps below.
@@ -146,14 +147,20 @@ export default class TrafficPolicyExplainer extends Scene {
     ],
     // The sentences that reach beyond the scenario on screen, and the tests that hold them.
     claims: [
-      { says: 'every pod sees a node’s address', test: 'model.test.ts: under Cluster every outside request' },
-      { says: 'kube-proxy marks every outside request for source NAT', test: 'model.test.ts: under Cluster every outside request' },
-      { says: 'hand every request to a pod', test: 'model.test.ts: the shares sum to 1' },
-      { says: 'only the pods on that node', test: 'model.test.ts: the shares sum to 1' },
-      { says: 'each node’s rules list only its own pods', test: 'model.test.ts: the shares sum to 1' },
-      { says: 'Node 1’s rules list only its own pods', test: 'model.test.ts: the shares sum to 1' },
-      { says: 'Node 1 lists only its', test: 'model.test.ts: the shares sum to 1' },
-      { says: 'every node lists all', test: 'model.test.ts: the shares sum to 1' },
+      ...checkedBy(
+        'model.test.ts: under Cluster every outside request',
+        'every pod sees a node’s address',
+        'kube-proxy marks every outside request for source NAT',
+      ),
+      ...checkedBy(
+        'model.test.ts: the shares sum to 1',
+        'hand every request to a pod',
+        'only the pods on that node',
+        'each node’s rules list only its own pods',
+        'Node 1’s rules list only its own pods',
+        'Node 1 lists only its',
+        'every node lists all',
+      ),
       { says: 'always matches', test: 'model.test.ts: then a rule that always matches' },
       { says: 'every pod gets the same', shown: true as const },
       { says: 'every pod bar collects', shown: true as const },

@@ -23,6 +23,7 @@ import {
   scenery,
 } from './model.ts';
 import type { Pt, Box, Layer } from './model.ts';
+import { checkedBy } from '../lib/claims.ts';
 
 const STYLE = 'pen-and-ink';
 const FOCUS = 1; // Midnight
@@ -68,14 +69,11 @@ export default class PenAndPencil extends Scene {
       { says: 'Agentic Mermaid fixes every box first', shown: true as const },
       { says: 'Every box, marker and label has its place before any ink', shown: true as const },
       { says: 'it places every period box, marker and event box', shown: true as const },
-      {
-        says: 'they are the same in both drawings',
-        test: 'scene.test.ts: both drawings trace the same marks',
-      },
-      {
-        says: 'every plank, tag and word lands in the dashed boxes the first drawing used',
-        test: 'scene.test.ts: both drawings trace the same marks',
-      },
+      ...checkedBy(
+        'scene.test.ts: both drawings trace the same marks',
+        'they are the same in both drawings',
+        'every plank, tag and word lands in the dashed boxes the first drawing used',
+      ),
       {
         says: 'every error rode along into the lines after it',
         test: 'model.test.ts: with error, each corner carries the ones before',

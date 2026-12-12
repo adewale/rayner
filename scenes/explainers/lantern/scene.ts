@@ -4,6 +4,7 @@ import { stage, regionBox, setting, settingsOf, answerOf, view, having } from '.
 import type { Diagram, PictureNote, ExplainerMeta } from '../../../explain/index.ts';
 import { START, END, tiny, timelinePicture, checkPicture, playedLabel, seekedLabel, playedPicture, seekPicture, rulerPicture, sinkNote } from './picture.ts';
 import type { Motion, TinyFrame, Still, Seek, TimelineState, CheckState } from './picture.ts';
+import { checkedBy } from '../lib/claims.ts';
 const STYLE = 'hand-drawn';
 
 /**
@@ -188,14 +189,11 @@ export default class LanternExplainer extends Scene {
     ],
     // Each rule the steps state about every run, frame, sink or page, and the test that holds it.
     claims: [
-      {
-        says: 'unless the scene has updaters or is playing a Succession, skips computing the frames before t',
-        test: 'model.test.ts: seek: unless the scene has updaters, a still computes no frame before t',
-      },
-      {
-        says: 'counts frames 1–29 without computing them',
-        test: 'model.test.ts: seek: unless the scene has updaters, a still computes no frame before t',
-      },
+      ...checkedBy(
+        'model.test.ts: seek: unless the scene has updaters, a still computes no frame before t',
+        'unless the scene has updaters or is playing a Succession, skips computing the frames before t',
+        'counts frames 1–29 without computing them',
+      ),
       {
         says: 'the nudged dot never passes its first step',
         test: "test/explain-fidelity.test.ts: every authored scenario exposes the program's answers at step boundaries",

@@ -7,6 +7,7 @@ import type { Host, Opener, Round, RoundEvent } from './model.ts';
 import { label, tile, stat, emphasised } from '../../../explain/drawing.ts';
 import { door, X0, X1, F, SLOT, NAME, HEADS, ALONE, left, strip, heads, type Cell } from './picture.ts';
 import { listed, percent } from '../lib/format.ts';
+import { checkedBy } from '../lib/claims.ts';
 
 const HOSTS: readonly Host[] = ['informed', 'random'];
 const HOST: Record<Host, string> = { informed: 'Host who knows', random: 'Random host' };
@@ -44,8 +45,11 @@ export default class MontyHall extends Scene {
     // Sentences that reach past the strip on screen, and the test that holds each over every first pick.
     claims: [
       { says: 'The strip lays out every round for a pick of', shown: true as const },
-      { says: 'is the only goat you didn’t pick', test: 'model.test.ts: the host who knows always opens the only goat left' },
-      { says: 'the host who knows always opens', test: 'model.test.ts: the host who knows always opens the only goat left' },
+      ...checkedBy(
+        'model.test.ts: the host who knows always opens the only goat left',
+        'is the only goat you didn’t pick',
+        'the host who knows always opens',
+      ),
       { says: 'in only one of them and opens the car in the other', test: 'model.test.ts: the random host opens it in only half those rounds' },
       { says: 'had known where the car was and always shown a goat', test: 'model.test.ts: the host who knows always opens the only goat left' },
     ],

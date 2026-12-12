@@ -6,6 +6,7 @@ import type { Row } from './model.ts';
 import { label } from '../../../explain/drawing.ts';
 import { drawBits, drawPipeline, drawRow, takenLabel } from './picture.ts';
 import { counted, grouped, listed, numberWord, ordinal, percent } from '../lib/format.ts';
+import { checkedBy } from '../lib/claims.ts';
 
 // Two decimals under 1%, so a rate of a few in a thousand does not read 0.0%.
 const pct = (x: number) => percent(x, { under1: { digits: 2 } });
@@ -23,8 +24,11 @@ export default class BloomFilter extends Scene {
     ],
     // Sentences that reach past the three lookups on screen, and the test that holds each for any names and row length.
     claims: [
-      { says: 'the row itself stores only the 1s and keeps no trace of the name', test: 'model.test.ts: insert-only filters never reject an inserted word' },
-      { says: 'its fill shows both names, but the row records only the 1', test: 'model.test.ts: insert-only filters never reject an inserted word' },
+      ...checkedBy(
+        'model.test.ts: insert-only filters never reject an inserted word',
+        'the row itself stores only the 1s and keeps no trace of the name',
+        'its fill shows both names, but the row records only the 1',
+      ),
       { says: 'other names may have set every one of them, so the filter can only say maybe', test: 'model.test.ts: concrete false positives still need storage' },
       { says: 'A taken name always finds its bits set, so the filter never wrongly says “not taken”', test: 'model.test.ts: insert-only filters never reject an inserted word' },
       { says: 'could have been set by other names, so it can only say maybe', test: 'model.test.ts: concrete false positives still need storage' },

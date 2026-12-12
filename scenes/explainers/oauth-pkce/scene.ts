@@ -7,6 +7,7 @@ import { pkceChallenge, sha256 } from './model.ts';
 import { pkceFlow, theftFlow, lanes, readable, signInStart, signInNext, SIGN_IN_EVENTS, VERIFIER, GUESS, type Message, type SignIn, type SignInEvent } from './model.ts';
 import { listed } from '../lib/format.ts';
 import { CHALLENGE, CODE, NAMES, SENDS, channelMap, laneWords, signInPicture, signInWords, tokenColor, type MessageId } from './picture.ts';
+import { checkedBy } from '../lib/claims.ts';
 const STYLE = 'github-light';
 const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 /** A value's first six characters, as the notes say it; the server compares all of them. */
@@ -62,9 +63,12 @@ export default class OAuthExplainer extends Scene {
   static meta = {
     sources: ['https://www.rfc-editor.org/rfc/rfc7636', 'https://www.rfc-editor.org/rfc/rfc6749'],
     claims: [
-      { says: 'which never passes through the redirect', test: 'model.test.ts: the verifier travels only in the client’s token request' },
-      { says: 'The verifier stayed with the client', test: 'model.test.ts: the verifier travels only in the client’s token request' },
-      { says: 'goes only in the client’s own TLS request', test: 'model.test.ts: the verifier travels only in the client’s token request' },
+      ...checkedBy(
+        'model.test.ts: the verifier travels only in the client’s token request',
+        'which never passes through the redirect',
+        'The verifier stayed with the client',
+        'goes only in the client’s own TLS request',
+      ),
       {
         says: 'in every order of these messages the malicious app never gets a token',
         test: 'model.test.ts: in every order of the sign-in’s messages, only a request without a challenge lets the malicious app get a token',

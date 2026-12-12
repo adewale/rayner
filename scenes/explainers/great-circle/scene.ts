@@ -8,6 +8,7 @@ import { greatCircle, pole, london, madrid, haversine, rhumb, tens, RADIUS_KM } 
 import { MERCATOR, TROPICS, mercator, stretched, globe, westward, gnomonic, onEquator, turnWords } from './picture.ts';
 import type { MapState, GlobeState, Pair } from './picture.ts';
 import { grouped } from '../lib/format.ts';
+import { checkedBy } from '../lib/claims.ts';
 
 
 // ---------------------------------------------------------------- viewpoints: state, turned by a view's tween
@@ -61,8 +62,11 @@ export default class GreatCircle extends Scene {
       { says: 'the shortest route between two places always runs along one', test: 'model.test.ts: no route between two places is shorter than the great circle' },
       { says: 'Every point on the string lies on one flat sheet', test: 'model.test.ts: the string lies in one plane through the centre' },
       { says: 'Between the equator and either pole, every line of latitude is a smaller circle', test: 'model.test.ts: parallels shrink from the equator to a point at each pole' },
-      { says: 'Every great circle lies in a plane through the eye', test: 'model.test.ts: the gnomonic map draws every great circle straight' },
-      { says: 'every shortest route is drawn straight', test: 'model.test.ts: the gnomonic map draws every great circle straight' },
+      ...checkedBy(
+        'model.test.ts: the gnomonic map draws every great circle straight',
+        'Every great circle lies in a plane through the eye',
+        'every shortest route is drawn straight',
+      ),
       { says: 'Only on the equator, or on a route running due north or south', test: 'model.test.ts: the ruler line is the shortest only along the equator or a meridian' },
       { says: 'turns south over Greenland and crosses Hudson Bay', test: 'model.test.ts: the route crosses Great Britain, Ireland, southern Greenland at its highest point, and Hudson Bay' },
       { says: 'the same scale north–south and east–west at every point on the map', test: 'model.test.ts: Mercator stretches north–south as much as east–west, so headings stay true' },

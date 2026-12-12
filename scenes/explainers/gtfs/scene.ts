@@ -25,6 +25,7 @@ import {
 import type { Band, Cell, GtfsDate, Row, ServiceDay } from './model.ts';
 import { drawColumn, drawDaySummary, drawWeek, departuresPicture, stopNameIn } from './picture.ts';
 import { listed, numberWord, upperFirst } from '../lib/format.ts';
+import { checkedBy } from '../lib/claims.ts';
 
 // Sources, all at google/transit commit 3c9e7b9: the GTFS Schedule reference (lines quoted in
 // ./model.ts and below) and its sample feed, whose files are copied in ./sample-feed-1.
@@ -159,8 +160,11 @@ export default class GtfsExplainer extends Scene {
     ],
     // The sentences that reach beyond the scenario on screen, and the tests that hold them.
     claims: [
-      { says: 'A route has departures only on dates its trips’ service runs', test: 'model.test.ts: a route has departures only on dates' },
-      { says: 'AB1 runs only on the dates its service', test: 'model.test.ts: a route has departures only on dates' },
+      ...checkedBy(
+        'model.test.ts: a route has departures only on dates',
+        'A route has departures only on dates its trips’ service runs',
+        'AB1 runs only on the dates its service',
+      ),
       { says: 'only FULLW runs', shown: true as const },
     ],
   } satisfies ExplainerMeta;

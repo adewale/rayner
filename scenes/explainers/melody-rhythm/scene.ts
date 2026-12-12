@@ -5,6 +5,7 @@ import type { DrawContext, ExplainerMeta } from '../../../explain/index.ts';
 import { musicStory, NOTE_NAMES } from './model.ts';
 import { scorePicture } from './picture.ts';
 import type { Look } from './picture.ts';
+import { checkedBy } from '../lib/claims.ts';
 
 /** What a step's score is drawn from: its clips, and how many of B's starts moved. */
 interface Music { clips: AudioClip[]; movedStarts: number }
@@ -36,14 +37,11 @@ export default class MelodyRhythm extends Scene {
         says: 'keeps its own starts and lengths',
         test: 'scene.test.ts: the music comparison preserves pitches and total beats',
       },
-      {
-        says: 'A and B play one rhythm',
-        test: 'model.test.ts: the control B starts every note on a beat',
-      },
-      {
-        says: 'every start on a beat',
-        test: 'model.test.ts: the control B starts every note on a beat',
-      },
+      ...checkedBy(
+        'model.test.ts: the control B starts every note on a beat',
+        'A and B play one rhythm',
+        'every start on a beat',
+      ),
       {
         says: 'Only that version starts G late enough',
         test: 'model.test.ts: the shifted B starts none on the 1 of bar 2',

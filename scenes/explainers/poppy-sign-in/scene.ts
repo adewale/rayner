@@ -11,6 +11,7 @@ import {
   codeToken, drawWorld, requestToken, sayWorld, tag as keyTag, tagPunch,
 } from './picture.ts';
 import type { Shown } from './picture.ts';
+import { checkedBy } from '../lib/claims.ts';
 
 /** Parts that belong to the last event: they go before the next event's motion. */
 const FRESH = ['answer:', 'trick', 'barrier', 'thief', 'page:hint', 'page:by', 'page:password', 'sees', 'agent:password'];
@@ -40,10 +41,16 @@ export default class SignIn extends Scene {
     ],
     claims: [
       { says: 'revokes every refresh token', test: 'model.test.ts: 5.5: sign-out revokes every refresh token' },
-      { says: 'it can only block it entirely', test: 'model.test.ts: 10.5: through sign-in the Company sees the agent' },
-      { says: 'could only have been blocked', test: 'model.test.ts: 10.5: through sign-in the Company sees the agent' },
-      { says: 'only the agent can finish this sign-in', test: 'model.test.ts: 4.2: a code is redeemed once, by the agent it was issued to' },
-      { says: 'only the agent can redeem', test: 'model.test.ts: 4.2: a code is redeemed once, by the agent it was issued to' },
+      ...checkedBy(
+        'model.test.ts: 10.5: through sign-in the Company sees the agent',
+        'it can only block it entirely',
+        'could only have been blocked',
+      ),
+      ...checkedBy(
+        'model.test.ts: 4.2: a code is redeemed once, by the agent it was issued to',
+        'only the agent can finish this sign-in',
+        'only the agent can redeem',
+      ),
       { says: 'can sign only as itself', test: 'model.test.ts: 4.4: a copied refresh token is useless without the agent’s client assertion' },
     ],
   } satisfies ExplainerMeta;

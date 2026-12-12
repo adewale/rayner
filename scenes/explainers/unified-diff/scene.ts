@@ -7,6 +7,7 @@ import { AFTER, BEFORE, COPIES, LOOKALIKE, NAME, PATCH, apply, header, newSide, 
 import type { Hunk, PatchState } from './model.ts';
 import { CHAR, PITCH, SIZE, codeAt, fileAt, linesBox, numberAt, rowY, stack, wordsAt } from './picture.ts';
 import { listed } from '../lib/format.ts';
+import { checkedBy } from '../lib/claims.ts';
 
 /** The first row of every block, and where the blocks stand. */
 const TOP = 1.95, LABEL_Y = 2.72;
@@ -29,9 +30,12 @@ export default class UnifiedDiff extends Scene {
       'https://www.gnu.org/software/diffutils/manual/html_node/Detailed-Unified.html',
     ],
     claims: [
-      { says: 'its line numbers only say where to look first', test: 'model.test.ts: a hunk goes where its context and removed lines match the file, and the nearest such place to its line wins' },
-      { says: 'The line numbers were only a first guess', test: 'model.test.ts: a hunk goes where its context and removed lines match the file, and the nearest such place to its line wins' },
-      { says: 'every place three lines could go', test: 'model.test.ts: a hunk goes where its context and removed lines match the file, and the nearest such place to its line wins' },
+      ...checkedBy(
+        'model.test.ts: a hunk goes where its context and removed lines match the file, and the nearest such place to its line wins',
+        'its line numbers only say where to look first',
+        'The line numbers were only a first guess',
+        'every place three lines could go',
+      ),
       { says: 'every line below them has moved down by two', shown: true as const },
       { says: 'Git says so only if asked', test: 'model.test.ts: the page’s files' },
     ],

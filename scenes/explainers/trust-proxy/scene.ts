@@ -26,6 +26,7 @@ import type { Outcome, Position, Reading, RequestKey, TrustKey, Verdict } from '
 import { listed, numberWord } from '../lib/format.ts';
 import { ROUTES, WHO_BOX, answerOf, drawAnswerTable, drawRoutesPanel, wrap } from './picture.ts';
 import type { Cell, Route } from './picture.ts';
+import { checkedBy } from '../lib/claims.ts';
 
 // Sources, each fetched at the pinned tag or commit; the lines each claim rests on are quoted in
 // model.ts and beside the steps below. model.test.ts holds real Express
@@ -204,19 +205,28 @@ export default class TrustProxyExplainer extends Scene {
     claims: [
       { says: 'every connection Express sees comes from the load balancer', test: 'model.test.ts: the proxies’ appends give the headers the Express run received' },
       { says: 'Express sees only X-Forwarded-For', test: 'model.test.ts: forwarded reads the socket, then the header right to left' },
-      { says: 'trust every proxy in front of it', test: 'model.test.ts: true answers the left-most entry' },
-      { says: 'trusts every address', test: 'model.test.ts: true answers the left-most entry' },
-      { says: 'trusts every position', test: 'model.test.ts: true answers the left-most entry' },
-      { says: 'trusts everything', test: 'model.test.ts: true answers the left-most entry' },
-      { says: 'the loop never stops early', test: 'model.test.ts: true answers the left-most entry' },
+      ...checkedBy(
+        'model.test.ts: true answers the left-most entry',
+        'trust every proxy in front of it',
+        'trusts every address',
+        'trusts every position',
+        'trusts everything',
+        'the loop never stops early',
+      ),
       { says: 'tests every address but the last', test: 'model.test.ts: req.ip and req.ips equal real Express 5.3.0 for every setting and request' },
-      { says: 'never looks at the address a', test: 'model.test.ts: a hop count n answers the address at position n, or the last one' },
-      { says: 'Only position counts', test: 'model.test.ts: a hop count n answers the address at position n, or the last one' },
+      ...checkedBy(
+        'model.test.ts: a hop count n answers the address at position n, or the last one',
+        'never looks at the address a',
+        'Only position counts',
+      ),
       { says: 'Express never reads', test: 'model.test.ts: req.ip and req.ips equal real Express 5.3.0 for every setting and request' },
       { says: 'is never read', test: 'model.test.ts: an address list answers the nearest untrusted address' },
-      { says: 'of three requests', test: 'model.test.ts: the scene’s table is the twelve Express answers' },
-      { says: 'only the address list gets all three', test: 'model.test.ts: the scene’s table is the twelve Express answers' },
-      { says: 'every request through the CDN reports the CDN edge', test: 'model.test.ts: the scene’s table is the twelve Express answers' },
+      ...checkedBy(
+        'model.test.ts: the scene’s table is the twelve Express answers',
+        'of three requests',
+        'only the address list gets all three',
+        'every request through the CDN reports the CDN edge',
+      ),
       { says: 'the attacker picks req.ip only by skipping the CDN', test: 'model.test.ts: with 2, an attacker straight at the load balancer chooses req.ip' },
       { says: 'the real sender on every path', test: 'model.test.ts: the scene’s table is the twelve Express answers' },
       { says: 'assumes every path has the same length', test: 'model.test.ts: with 2, an attacker straight at the load balancer chooses req.ip' },

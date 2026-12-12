@@ -8,6 +8,7 @@ import { FIRST, ROWS, binOf, boardStory, routes } from './model.ts';
 import type { BoardState, Turn } from './model.ts';
 import { FLOOR, SIZE, W, ball, binAxes, binX, drawBell, drawBoard, drawCounts, drawLattice, drawPile, hops, routePath, sideWords } from './picture.ts';
 import { percent } from '../lib/format.ts';
+import { checkedBy } from '../lib/claims.ts';
 
 /** The three routes to the middle bin the page draws: rights first, lefts first, and alternating. */
 const MIDDLE_ROUTES: Turn[][] = [[...'RRRLLL'] as Turn[], [...'LLLRRR'] as Turn[], [...'RLRLRL'] as Turn[]];
@@ -22,10 +23,16 @@ export default class GaltonBoard extends Scene {
       'https://docs.python.org/3.12/library/statistics.html#normaldist-objects',
     ],
     claims: [
-      { says: 'At every peg the ball goes left or right', test: 'model.test.ts: every route is listed once' },
-      { says: 'One ball down every route', test: 'model.test.ts: every route is listed once' },
-      { says: 'each as likely as any other', test: 'model.test.ts: at fair pegs a bin’s chance is its share of the routes' },
-      { says: 'every route is equally likely', test: 'model.test.ts: at fair pegs a bin’s chance is its share of the routes' },
+      ...checkedBy(
+        'model.test.ts: every route is listed once',
+        'At every peg the ball goes left or right',
+        'One ball down every route',
+      ),
+      ...checkedBy(
+        'model.test.ts: at fair pegs a bin’s chance is its share of the routes',
+        'each as likely as any other',
+        'every route is equally likely',
+      ),
       { says: 'only 1 ends in each edge bin', test: 'model.test.ts: more routes lead to the middle bins than to the edges' },
       { says: 'The arcs show every hop a ball could make', shown: true as const },
       { says: 'Drop exactly one ball down each of the 64 routes', test: 'model.test.ts: every route is listed once' },

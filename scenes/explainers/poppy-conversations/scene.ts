@@ -8,6 +8,7 @@ import { STORY, TABLE_EVENTS, activeOf, bound, next, openDirectOf, start } from 
 import type { TableEvent, World } from './model.ts';
 import { BACK_OFFICE_X, PALETTE, drawWorld, sayWorld, seatsOf, speakerAt } from './picture.ts';
 import type { Shown } from './picture.ts';
+import { checkedBy } from '../lib/claims.ts';
 
 /** The resting bubble includes a tail towards its writer. Translating that complete footprint
  * towards the seat must stop before the tail or panel reaches the writer's actual mark. */
@@ -46,8 +47,11 @@ export default class Conversations extends Scene {
       { says: 'only your own agent can bring you in', test: 'model.test.ts: 8.10: the Company can only ask for the User' },
       { says: 'only your own words count as yours', test: 'model.test.ts: 8.8: author.type is human only for the User’s own words' },
       { says: 'Had nobody been free', test: 'model.test.ts: 8.9: asking for a person makes handoff pending' },
-      { says: 'It can only add a user_requested event', test: 'model.test.ts: 8.10: the Company can only ask for the User' },
-      { says: 'Only your agent can open it', test: 'model.test.ts: 8.10: the Company can only ask for the User' },
+      ...checkedBy(
+        'model.test.ts: 8.10: the Company can only ask for the User',
+        'It can only add a user_requested event',
+        'Only your agent can open it',
+      ),
     ],
   } satisfies ExplainerMeta;
   override state: World = start();
