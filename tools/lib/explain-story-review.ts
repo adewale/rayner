@@ -1247,6 +1247,20 @@ async function inspectStoryPaint(page: Page | Frame, frame: StoryFrame, named: {
     let cursor = 0, stopped = false;
     let firstFailure: unknown;
     const inspect = async (batch: typeof batches[number]) => {
+      // The existing native-support proof also bounds every carrier's possible
+      // ink in the full image. A strictly off-bitmap singleton has no pixels to
+      // contribute; keep its ordinary negative evidence without decoding SVGs.
+      if (batchable && batch.members.length === 1) {
+        const task = batch.members[0]!;
+        if (task.indices.length && task.indices.every(index => supports[index])) {
+          const area = support(task);
+          if (finite(area.left, area.top, area.right, area.bottom) && area.left < area.right && area.top < area.bottom &&
+              (area.right < 0 || area.bottom < 0 || area.left > width || area.top > height)) {
+            checked.set(task.key, task.label ? {contributes: false, coreCoverage: 0, unpaintedCore: 0} : {contributes: false});
+            return;
+          }
+        }
+      }
       // Identical native crops keep unrelated clip-edge antialiasing from
       // masquerading as contribution by the removed subject.
       const baseline = await raster(snapshot(), batch.region);
