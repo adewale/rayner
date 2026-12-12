@@ -212,7 +212,8 @@ picture. The View adopts the completed drawing when the eased progress ends at 1
 ## Placement
 
 By default `s.view(draw)` uses the coordinates in your drawing. To pin a readout as
-its text changes, pass an anchor such as `s.view(draw, 'left')`. The standalone
+its text changes, pass an anchor such as `s.view(draw, 'left')`. The `ViewPlace`
+type accepts `'left'`, `'center'` or `'right'`. The standalone
 `view(scene, draw, options)` defaults to `place: 'center'`.
 
 - An anchor holds the left edge, centre or right edge of the
