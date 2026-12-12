@@ -34,10 +34,10 @@ test('catalog review CLI reviews only the selected sibling case and retains its 
       [url('tools/lib/explain-story-review.ts')]: `${log}export async function reviewStoryScenario(page,url,scenario,subjects,directory,shell,framed=false){
         log({kind:'story',when:scenario.values.when,framed,directory});
         return(framed?[390]:[390,1180]).flatMap(width=>scenario.trace.steps.map(({step})=>({step,width,views:1,targets:['actual-subject-owner-is-separate'],
-          ...(width===390?{openingAt320:{reviewed:false,reason:'no-opening-subject'}}:{})})));}`, 
+          ...(width===390?{openingAt320:{reviewed:false,reason:'no-opening-subject'}}:{})})));}`,
       [url('tools/lib/explain-live-review.ts')]: `${log}export const liveSubjects=async()=>${JSON.stringify(planned[0]!.liveStates)};
         export async function reviewLiveStates(page,url,scenario,subjects,directory,framed=false){log({kind:'live',when:scenario.values.when,framed,directory});
-          return(framed?[390]:[390,1180]).flatMap(width=>subjects.map(s=>({...s,width,views:1,targets:['actual-paint-owner-is-separate'],labels:0,minimumLabelPx1280:null,...(width===390?{changedLabelPx:null}:{})})));}`, 
+          return(framed?[390]:[390,1180]).flatMap(width=>subjects.map(s=>({...s,width,views:1,targets:['actual-paint-owner-is-separate'],labels:0,minimumLabelPx1280:null,...(width===390?{changedLabelPx:null}:{})})));}`,
     };
     await writeFile(hook, `import{registerHooks}from'node:module';const modules=${JSON.stringify(modules)};registerHooks({load(url,context,next){return Object.hasOwn(modules,url)?{format:'module',shortCircuit:true,source:modules[url]}:next(url,context)}});`);
     const run = spawnSync(process.execPath, ['--import', pathToFileURL(hook).href, join(ROOT, 'tools/repo/explain-review.ts'), '--from', built, '--shard', '2/2'], {cwd: ROOT, encoding: 'utf8', timeout: 30000});
