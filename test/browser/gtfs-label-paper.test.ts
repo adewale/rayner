@@ -36,7 +36,7 @@ test('GTFS route-trip retains its captured border in all six settings at both wi
 }, async () => {
   const folder = await mkdtemp(join(tmpdir(), 'rayner-gtfs-paper-')), browser = await launch();
   let server: Awaited<ReturnType<typeof serve>> | undefined;
-  let standalone = 0, framed = 0, inverses = 0;
+  let standalone = 0, framed = 0, inverses = 0, restores = 0;
   try {
     const project = await collectProject('scenes/explainers/gtfs', {write: false}), subjects = await reviewSubjects(project);
     assert.equal(project.scenarios.length, 6);
@@ -55,6 +55,9 @@ test('GTFS route-trip retains its captured border in all six settings at both wi
       assert.ok(lettering.length > 0, 'the relationship keeps its independent route_id lettering');
       const carriers = [...new Set(route.indices.filter(index => !labels.has(index)).flatMap(index => frame.alternatives?.find(group => group.includes(index)) ?? [index]))];
       assert.ok(carriers.length > 0); assert.ok(carriers.every(index => !labels.has(index)), 'route-only poison preserves all lettering');
+      // The inverse checks this route and its lettering. Keep the complete immutable source
+      // picture and carrier identities, while avoiding rasters of unrelated positive subjects.
+      const inverseFrame = {...frame, targets: [route], measure: lettering};
       for (const inFrame of [false, true]) for (const viewport of inFrame ? [PHONE_VIEWPORT] : REVIEW_VIEWPORTS) {
         const page = await browser.newPage({viewport}), errors: string[] = [];
         page.on('pageerror', error => errors.push(error.message));
@@ -81,24 +84,43 @@ test('GTFS route-trip retains its captured border in all six settings at both wi
           assert.ok(views.some(view => view.ink.some(ink => carriers.includes(ink.index) && ink.visible && ink.painted && intersects(ink.shown, view.viewport))), 'the inverse starts from actual visible route ink');
           const slots = elementSlots(frame, viewport.width);
           const poison = () => reader.evaluate(({carriers, slots}) => {
+            const state = window as unknown as {gtfsRoutePoison?: Map<SVGElement, {value: string; priority: string; effective: string; hadStyle: boolean}>};
+            const saved = state.gtfsRoutePoison ??= new Map();
             const svg = document.querySelector('.stage svg')!;
             const elements = [...svg.children].filter(element => element.tagName.toLowerCase() !== 'defs') as SVGElement[];
             for (const index of carriers) {
               const element = elements[slots[index]!]; if (!element) throw new Error(`missing route carrier ${index}`);
+              if (!saved.has(element)) saved.set(element, {value: element.style.getPropertyValue('opacity'),
+                priority: element.style.getPropertyPriority('opacity'), effective: getComputedStyle(element).opacity, hadStyle: element.hasAttribute('style')});
               element.style.opacity = '0';
               if (getComputedStyle(element).opacity !== '0') throw new Error(`route poison did not apply ${index}`);
             }
           }, {carriers, slots});
-          const hidden = await tour(reader, measured, poison);
+          const hidden = await tour(reader, inverseFrame, poison);
           for (const index of lettering)
             assert.ok(hidden.some(view => view.ink.some(ink => ink.index === index && ink.visible && ink.painted && intersects(ink.shown, view.viewport))), `source glyph ${index} remains painted after route removal`);
           assert.throws(() => verifyStoryTargets(frame, hidden, 'route-trip', viewport.width, [route]), /emphasis: rel:ROUTE-TRIP#0.*(?:hidden|missing|obscured)/);
+          await reader.evaluate(() => {
+            const state = window as unknown as {gtfsRoutePoison?: Map<SVGElement, {value: string; priority: string; effective: string; hadStyle: boolean}>};
+            if (!state.gtfsRoutePoison?.size) throw new Error('no applied route poison to restore');
+            for (const [element, original] of state.gtfsRoutePoison) {
+              if (original.value) element.style.setProperty('opacity', original.value, original.priority);
+              else element.style.removeProperty('opacity');
+              if (!original.hadStyle && !element.style.length) element.removeAttribute('style');
+              if (element.style.getPropertyValue('opacity') !== original.value || element.style.getPropertyPriority('opacity') !== original.priority ||
+                  element.hasAttribute('style') !== original.hadStyle || element.isConnected && getComputedStyle(element).opacity !== original.effective) throw new Error('route opacity was not restored');
+            }
+            state.gtfsRoutePoison.clear();
+          });
+          await settle(reader);
+          assert.ok(verifyStoryTargets(frame, await tour(reader, inverseFrame), 'route-trip', viewport.width, [route]).has(route.name), 'restored route contributes its source ink again');
           assert.deepEqual(errors, []);
           if (inFrame) framed++; else standalone++;
           inverses++;
+          restores++;
         } finally { await page.close(); }
       }
     }
   } finally { await browser.close(); server?.close(); await rm(folder, {recursive: true, force: true}); }
-  assert.equal(standalone, 12); assert.equal(framed, 6); assert.equal(inverses, 18);
+  assert.equal(standalone, 12); assert.equal(framed, 6); assert.equal(inverses, 18); assert.equal(restores, 18);
 });
