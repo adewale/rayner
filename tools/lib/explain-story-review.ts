@@ -480,6 +480,41 @@ export async function storyFrame(
 }
 
 type Rect = [number, number, number, number];
+/** Conservative support for a deliberately small source path language. Unknown
+ * geometry retains the ordinary whole-box obligation. */
+export function orthogonalStrokeSupport(record: ElementRecord): Rect[] | null {
+  const a = record.attrs, width = Number(a['stroke-width']), tx = record.tx ?? 0, ty = record.ty ?? 0;
+  if (record.tag !== 'path' || a.fill !== 'none' || !a.stroke || a.stroke === 'none' ||
+      !Number.isFinite(width) || width <= 0 || !Number.isFinite(tx) || !Number.isFinite(ty) ||
+      record.transform !== null || tx !== 0 || ty !== 0 ||
+      a['stroke-dasharray'] && a['stroke-dasharray'] !== 'none') return null;
+  const cap = a['stroke-linecap'] ?? 'butt', join = a['stroke-linejoin'] ?? 'miter', limit = Number(a['stroke-miterlimit'] ?? 4);
+  if (!['butt', 'round', 'square'].includes(cap) || !['miter', 'round', 'bevel'].includes(join) || !Number.isFinite(limit) || limit < 1) return null;
+  const d = a.d ?? '', tokens = d.match(/[MLZ]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g) ?? [];
+  if (d.replace(/[MLZ]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?|[\s,]+/g, '') || !tokens.length) return null;
+  const extent = width / 2 * Math.max(join === 'miter' ? limit : 1, cap === 'square' ? Math.SQRT2 : 1);
+  if (!Number.isFinite(extent)) return null;
+  const support: Rect[] = [];
+  let point: [number, number] | null = null, start: [number, number] | null = null;
+  for (let i = 0; i < tokens.length;) {
+    const command = tokens[i++];
+    let next: [number, number];
+    if (command === 'Z') { if (!point || !start) return null; next = start; }
+    else if (command === 'M' || command === 'L') {
+      const x = Number(tokens[i++]), y = Number(tokens[i++]);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+      next = [x, y];
+      if (command === 'M') { point = next; start = next; continue; }
+    } else return null;
+    if (!point || point[0] !== next[0] && point[1] !== next[1]) return null;
+    const rect = pad([Math.min(point[0], next[0]) + tx, Math.min(point[1], next[1]) + ty,
+      Math.max(point[0], next[0]) + tx, Math.max(point[1], next[1]) + ty], extent);
+    if (!rect.every(Number.isFinite)) return null;
+    support.push(rect);
+    point = next;
+  }
+  return support.length ? support : null;
+}
 /** Whether actual viewport rectangles cover a target; supports targets spanning several views. */
 export function covered(target: Rect, views: readonly Rect[]): boolean {
   let left = [target];
@@ -511,10 +546,12 @@ export async function inspectStoryFrame(page: Page | Frame, frame: StoryFrame, c
   const slots = elementSlots(frame, width),
     required = new Set(storyIndices(frame).flatMap(index => frame.alternatives?.find(group => group.includes(index)) ?? [index])),
     indices = [...new Set([...required, ...(frame.measure ?? [])])];
-  const view = await page.locator('.stage svg:not(.leaving)').evaluate((node, { expected, slots, indices, authorBox, units }) => {
+  const strokeRecords = indices.filter(index => !frame.labels.some(label => label.indices.includes(index)) && orthogonalStrokeSupport(frame.records[index]!));
+  const view = await page.locator('.stage svg:not(.leaving)').evaluate((node, { expected, slots, indices, authorBox, units, strokeRecords }) => {
     const svg = node as SVGSVGElement,
       stage = svg.parentElement!.getBoundingClientRect();
     const painted = [...svg.children].filter((e) => e.tagName.toLowerCase() !== 'defs') as SVGGraphicsElement[];
+    const strokeRecordSet = new Set(strokeRecords);
     const drawn = slots.filter((s) => s >= 0).length;
     if (painted.length !== drawn)
       throw new Error(`painted record count: ${painted.length}, expected ${drawn}`);
@@ -597,6 +634,32 @@ export async function inspectStoryFrame(page: Page | Frame, frame: StoryFrame, c
         matrix = svg.getScreenCTM()!.inverse().multiply(e.getScreenCTM()!);
       const paint = getComputedStyle(e),
         half = paint.stroke !== 'none' && Number(paint.strokeOpacity) > 0 ? parseFloat(paint.strokeWidth) / 2 : 0;
+      const source = expected.records[index]!, rootMatrix = svg.getScreenCTM()!, actualMatrix = e.getScreenCTM()!;
+      const declaredGeometry = strokeRecordSet.has(index) ? document.createElementNS('http://www.w3.org/2000/svg', 'path') : null;
+      declaredGeometry?.style.setProperty('d', `path("${source.attrs.d ?? ''}")`);
+      const authoredD = declaredGeometry?.style.getPropertyValue('d');
+      // Exact attributes alone do not bind CSS d, stroke geometry or transforms.
+      // This certificate intentionally refuses every unsupported effect.
+      let sourceStroke = !!declaredGeometry && source.transform === null && !(source.tx || source.ty) &&
+        ['a', 'b', 'c', 'd', 'e', 'f'].every(key => Number.isFinite(rootMatrix[key as keyof DOMMatrix] as number) && rootMatrix[key as keyof DOMMatrix] === actualMatrix[key as keyof DOMMatrix]) &&
+        rootMatrix.a > 0 && rootMatrix.d > 0 && rootMatrix.b === 0 && rootMatrix.c === 0 &&
+        paint.transform === 'none' && paint.translate === 'none' && paint.rotate === 'none' && paint.scale === 'none' && paint.offsetPath === 'none' &&
+        paint.vectorEffect === 'none' && paint.fill === 'none' && paint.stroke !== 'none' &&
+        /^\d+(?:\.\d+)?px$/.test(paint.strokeWidth) && parseFloat(paint.strokeWidth) === Number(source.attrs['stroke-width']) &&
+        paint.strokeLinecap === (source.attrs['stroke-linecap'] ?? 'butt') && paint.strokeLinejoin === (source.attrs['stroke-linejoin'] ?? 'miter') &&
+        Number(paint.strokeMiterlimit) === Number(source.attrs['stroke-miterlimit'] ?? 4) && paint.strokeDasharray === 'none' &&
+        !!authoredD && authoredD === paint.getPropertyValue('d');
+      for (let ancestor: Element | null = sourceStroke ? e : null; ancestor; ancestor = ancestor.parentElement) {
+        const style = getComputedStyle(ancestor);
+        sourceStroke &&= style.filter === 'none' && style.backdropFilter === 'none' && style.maskImage === 'none' && style.mixBlendMode === 'normal' &&
+          style.markerStart === 'none' && style.markerMid === 'none' && style.markerEnd === 'none' &&
+          style.perspective === 'none' && style.translate === 'none' && style.rotate === 'none' && style.scale === 'none';
+        if (style.transform !== 'none') {
+          const transform = new DOMMatrix(style.transform);
+          sourceStroke &&= transform.is2D && transform.a > 0 && transform.d > 0 && transform.b === 0 && transform.c === 0;
+        }
+        if (ancestor === document.fullscreenElement) break;
+      }
       let box = [b.x - half, b.y - half, b.x + b.width + half, b.y + b.height + half];
       const p = points(box, matrix);
       box = [p[0]!.x, p[0]!.y, p[1]!.x, p[1]!.y];
@@ -669,6 +732,7 @@ export async function inspectStoryFrame(page: Page | Frame, frame: StoryFrame, c
         index,
         visible,
         complete,
+        ...(sourceStroke ? {sourceStroke: true} : {}),
         shown: shown as [number, number, number, number],
         box: [box[0]! + epsilon, box[1]! + epsilon, box[2]! - epsilon, box[3]! - epsilon] as [
           number,
@@ -690,7 +754,7 @@ export async function inspectStoryFrame(page: Page | Frame, frame: StoryFrame, c
     });
     return { viewport, visibleViewport, visibleScreen: screen, ink, stage: rect(stage), viewBox: svg.getAttribute('viewBox'),
       omittedLabels: [...new Set(painted.flatMap(e => e.hasAttribute('data-reader-clipped') ? [e.getAttribute('data-reader-clipped')!] : []))] };
-  }, { expected: frame, slots, indices, authorBox: userBox(frame.camera as Box), units: UNITS });
+  }, { expected: frame, slots, indices, authorBox: userBox(frame.camera as Box), units: UNITS, strokeRecords });
   // Geometry establishes the obligation. The composited image establishes
   // whether the paths actually contribute at this particular tour stop.
   // Labels share one core mask; routes need contribution, allowing genuine
@@ -786,8 +850,17 @@ export function verifyStoryTargets(
           Math.min(view.viewport[3], shown[3]),
         ] as Rect);
       });
+      let coverageProved = covered(box, coverage);
+      const support = !coverageProved && bounded && original.sourceStroke && eligible.every(({carriers}) => carriers.every(ink => ink.sourceStroke)) &&
+        !frame.labels.some(label => label.indices.includes(index)) && alternatives.length === 1
+        ? orthogonalStrokeSupport(frame.records[index]!) : null;
+      if (support) {
+        const supportedCoverage = eligible.flatMap(({view, carriers}) => carriers.map(({shown}) => intersect(shown, view.viewport)).filter((rect): rect is Rect => !!rect));
+        const pieces = support.map(rect => intersect(rect, box)).filter((rect): rect is Rect => !!rect);
+        coverageProved = !!pieces.length && pieces.every(rect => covered(rect, supportedCoverage));
+      }
       assert.ok(
-        covered(box, coverage),
+        coverageProved,
         `${step} at ${width}px: ${target.name} is missing from ${target.opening ? 'the opening' : 'the close-up tour'}: ${JSON.stringify({ box, views: coverage })}`,
       );
       verified.add(target.name);
