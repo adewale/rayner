@@ -2,9 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadProject, sampleAnimation } from '../../../explain/testing.ts';
 import PenAndPencil from './scene.ts';
-import { Create, Group, Rectangle, Text, toSvgString } from '../../../src/index.ts';
+import {drawInked} from './picture.ts';
+import type {Pt} from './model.ts';
+import { Create, Group, Rectangle, Text, VMobject, Scene as NativeScene, toSvgString } from '../../../src/index.ts';
 import { renderAsync } from '@resvg/resvg-js';
-import type { Scene, VMobject, Mobject } from '../../../src/index.ts';
+import type { Scene, Mobject } from '../../../src/index.ts';
 
 // The marks step says the marks "are the same in both drawings", and the plate step that the second
 // drawing lands in the boxes the first used: the layout's marks owe nothing to the seed.
@@ -108,5 +110,61 @@ test('both construction tallies retain contributing leader, dot and count withou
     }}).run();
     assert.equal(creates, 1);
   }
+  assert.deepEqual(checked, ['first', 'second']);
+});
+
+
+test('rope twists avoid filled markers after consuming every pressure, including crossing and round-cap contacts', async () => {
+  const dot: Pt[] = [[-.1, -.1], [.1, -.1], [.1, .1], [-.1, .1]];
+  const lines: Pt[][] = [
+    [[-.3, 0], [.3, 0]], // another chart stroke is never filtered as a twist
+    [[-.05, 0], [.05, 0]], // wholly under the marker
+    [[-.3, -.3], [.3, .3]], // crosses it with both endpoints outside
+    [[-.3, .114], [.3, .114]], // round stroke reaches its top edge
+    [[-.3, .14], [.3, .14]], // separated from its actual boundary
+    [[.117, .117], [.3, .3]], // outside the rounded corner, despite overlapping coordinate ranges
+    [[.11, .11], [.3, .3]], // round cap touches the corner
+    [[-.3, -.14], [-.15, -.14]],
+  ];
+  const pressure = [.8, 1.1, 1, .9, 1.2, 1, .8, 1.2, 1.1, .9], oldCount = {pencil: 10, pressure: 2}, newCount = {...oldCount};
+  const former = drawInked(lines, [dot], pressure, oldCount), actual = drawInked(lines, [dot], pressure, newCount, 1);
+  assert.deepEqual(newCount, oldCount); assert.equal(newCount.pressure, 2 + lines.length);
+  assert.equal(actual.children.length, former.children.length, 'empty styled slots preserve every following marker and stroke index');
+  const omitted = actual.children.slice(0, -1).flatMap((part, index) => part.hasPoints() ? [] : [index]);
+  assert.deepEqual(omitted, [1, 2, 3, 6]);
+  for (const [index, part] of actual.children.entries()) {
+    assert.deepEqual({...part.style}, {...former.children[index]!.style}, 'pressure and every stroke style remain fixed');
+    if (part.hasPoints()) assert.deepEqual(points(part), points(former.children[index]!));
+  }
+  const native = new NativeScene({async frame() {}}), picture = {frame: native.frame, colors: {...native.colors, paper: '#faf6ec'}, mobjects: [actual]};
+  for (const part of actual.children.filter(part => part.hasPoints())) assert.ok(await contribution(picture, part, svg => svg) > 0);
+  const legacy = {...picture, mobjects: [former]};
+  assert.equal(await contribution(legacy, former.children[1]!, svg => svg), 0, 'a former contained twist has no pixels outside the filled dot');
+  await assert.rejects(async () => {
+    for (const part of former.children) assert.ok(await contribution(legacy, part, svg => svg) > 0, 'every retained twist must paint');
+  }, /every retained twist must paint/);
+  assert.ok(await contribution(legacy, former.children[2]!, svg => svg) > 0, 'omitting a crossing twist intentionally removes visible edge pixels too');
+});
+
+test('both actual plates keep all four marker polygons and the 69 clear rope twists', async () => {
+  const project = await loadProject(PenAndPencil, import.meta.dirname);
+  const checked: string[] = [];
+  for (const scenario of project.scenarios) await new scenario.Scene({skipUntil: Infinity, async frame() {}, async stepEnd(scene, step) {
+    if (step.name !== 'plate') return;
+    const markers = (part: Mobject | undefined) => part?.family().filter((child): child is VMobject => child instanceof VMobject && child.style.fill !== 'none' && child.style.fillOpacity === 1 && child.closed.every(Boolean)) ?? [];
+    const inks = scene.familyMembers().filter((part): part is Group => part instanceof Group && part.children.some(child => child instanceof VMobject && !child.hasPoints()) &&
+      markers(part.children.at(-1)).reduce((count, child) => count + child.subpaths.length, 0) === 4);
+    assert.equal(inks.length, 1, 'one chart group retains its styled empty slots before the four filled markers');
+    const ink = inks[0]!, dots = ink.children.at(-1)!, filled = markers(dots), twists = ink.children.slice(-76, -1);
+    assert.equal(twists.length, 75); assert.equal(twists.filter(part => !part.hasPoints()).length, 6);
+    const clear = twists.filter(part => part.hasPoints()); assert.equal(clear.length, 69);
+    const construction = scene.familyMembers().find(part => part.key === 'construction:marks')!;
+    assert.equal(construction.children.length, 53);
+    assert.equal(filled.length, 4); assert.ok(filled.every(marker => marker.closed.every(Boolean) && marker.style.opacity > .99));
+    for (let i = 0; i < 4; i++) assert.deepEqual([...filled[i]!.subpaths[0]!], [...(construction.children[i * 13 + 10] as VMobject).subpaths[0]!], 'the actual filled marker follows the same unchanged construction points');
+    for (const twist of clear) assert.ok(await contribution(scene, twist, svg => svg) > 0, 'each retained actual twist contributes at the native 1280px stage');
+    for (const marker of filled) assert.ok(await contribution(scene, marker, svg => svg) > 0, 'each of the four actual opaque markers retains native pixels');
+    checked.push(scenario.values.hand!);
+  }}).run();
   assert.deepEqual(checked, ['first', 'second']);
 });

@@ -348,12 +348,13 @@ export function chartObjects(parts: readonly Part[], focus: Part, rail: Box, pen
       [rail[2], ry - 0.025],
     ],
   );
+  const twistsFrom = chartPen.length;
   for (let x = rail[0] + 0.07; x < rail[2]; x += 0.14)
     chartPen.push([
       [x - 0.03, ry - 0.025],
       [x + 0.03, ry + 0.025],
     ]);
-  return { chartPen, chartPencil };
+  return { chartPen, chartPencil, twistsFrom };
 }
 
 /** Words last: Hershey letters fitted into each label's box, and the plate's title in `titleBox`, the sky. */
@@ -400,12 +401,50 @@ export function drawTints(chartPencil: readonly { seg: [Pt, Pt]; tint: string }[
     );
   return tints;
 }
+/** Round-stroked polylines must not enter the filled marker polygons drawn over the rope. */
+function touchesMarker(line: readonly Pt[], width: number, dots: readonly Pt[][]): boolean {
+  const distance = (p: Pt, a: Pt, b: Pt) => {
+    const x = b[0] - a[0], y = b[1] - a[1], length = x * x + y * y;
+    const t = length ? Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / length)) : 0;
+    return Math.hypot(p[0] - a[0] - t * x, p[1] - a[1] - t * y);
+  };
+  const cross = (a: Pt, b: Pt, p: Pt) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+  const meet = (a: Pt, b: Pt, c: Pt, d: Pt) => {
+    if (Math.max(a[0], b[0]) < Math.min(c[0], d[0]) || Math.max(c[0], d[0]) < Math.min(a[0], b[0]) ||
+        Math.max(a[1], b[1]) < Math.min(c[1], d[1]) || Math.max(c[1], d[1]) < Math.min(a[1], b[1])) return false;
+    return cross(a, b, c) * cross(a, b, d) <= 0 && cross(c, d, a) * cross(c, d, b) <= 0;
+  };
+  // Markers have a .01-unit round stroke. Two SVG coordinate roundings
+  // contribute at most .002 units beyond the hand's final sampled geometry.
+  const margin = (width + .01) / 2 + .002;
+  for (const polygon of dots) {
+    const edges = polygon.map((point, index): [Pt, Pt] => [point, polygon[(index + 1) % polygon.length]!]);
+    const inside = (p: Pt) => {
+      let result = false;
+      for (const [a, b] of edges) if ((a[1] > p[1]) !== (b[1] > p[1]) &&
+        p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) result = !result;
+      return result;
+    };
+    if (line.some(inside)) return true;
+    for (let i = 1; i < line.length; i++) for (const [a, b] of edges) {
+      const p = line[i - 1]!, q = line[i]!;
+      if (meet(p, q, a, b) || Math.min(distance(p, a, b), distance(q, a, b), distance(a, p, q), distance(b, p, q)) <= margin) return true;
+    }
+  }
+  return false;
+}
 /** The chart's ink, each line at its pressure, and the markers' dots filled. */
-export const drawInked = (chartInk: readonly Pt[][], dots: readonly Pt[][], pressure: readonly number[], n: Strokes) =>
-  new Group(
-    ...chartInk.map((l) => polylines([l], INK, 0.022 * pressure[n.pressure++]!)),
-    polylines(dots, INK, 0.01, { fill: true }),
+export function drawInked(chartInk: readonly Pt[][], dots: readonly Pt[][], pressure: readonly number[], n: Strokes, twistsFrom = chartInk.length) {
+  return new Group(
+    ...chartInk.map((line, index) => {
+      // Consume pressure and retain each slot before omitting intruding rope
+      // twists. Earlier hand/scenery random streams and every other stroke stay fixed.
+      const width = .022 * pressure[n.pressure++]!;
+      return polylines(index >= twistsFrom && touchesMarker(line, width, dots) ? [] : [line], INK, width);
+    }),
+    polylines(dots, INK, .01, {fill: true}),
   );
+}
 /** The words, in single-stroke letters. */
 export const drawWords = (letters: readonly Pt[][][]) => new Group(...letters.map((l) => polylines(l, INK, 0.02)));
 /** The first drawing's sea strokes and gulls, in grey, to lay over the second. */

@@ -128,7 +128,7 @@ export default class PenAndPencil extends Scene {
     const owned = [grow(chart, MARGIN), grow(titleBox, MARGIN)];
 
     // Chart objects, ink and pencil, with every word's box kept clear (the hatching draws from pencilRand).
-    const { chartPen, chartPencil } = chartObjects(parts, focus, rail, pencilRand);
+    const { chartPen, chartPencil, twistsFrom } = chartObjects(parts, focus, rail, pencilRand);
     const chartInk = chartPen.map((l) => hand(l, HAND, penRand));
     const chartStray = Math.max(ringStray, ...chartInk.map((ink, i) => deviation(ink, chartPen[i]!)));
     const dots = parts.map((p) => p.dot);
@@ -164,7 +164,7 @@ export default class PenAndPencil extends Scene {
 
     // The chart in pencil and ink, then the words.
     const tints = drawTints(chartPencil, strokes);
-    const inked = drawInked(chartInk, dots, pressure, strokes);
+    const inked = drawInked(chartInk, dots, pressure, strokes, twistsFrom);
     const wordGroup = drawWords(letters);
     const sharpenings = Math.floor(strokes.pencil / SHARPEN);
     const objects = parts.length * 3 + 1;
