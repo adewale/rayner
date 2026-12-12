@@ -64,6 +64,60 @@ interface PictureShows {
   walk?: boolean;
 }
 const pictureShows = Symbol('pictureShows');
+/** Which local imported label needs this generated gap. Primitive provenance survives pictures
+ * and copies; captured paper and the immutable snapshot are never marked as generated. */
+const labelGap = Symbol('labelGap');
+type GapPaper = Rectangle & { [labelGap]?: number };
+
+/** Index transforms must pair lettering with lettering even when only one layout needs an
+ * extra paper gap. Stage transparent counterparts only for the morph, at their actual captured
+ * sibling boundaries. The untouched target is still the resting tree adopted by takeOver(). */
+function paperAlignedTarget(source: Group, target: Group, sourcePaper: string, targetPaper: string): Group {
+  const keyedParts = (root: Mobject) => new Map(root.family().flatMap(part => part.key === undefined ? [] : [[part.key, part] as const]));
+  const sourceParts = keyedParts(source), targetParts = keyedParts(target);
+  let staged: Group | undefined, stagedParts: Map<string, Mobject> | undefined;
+  const gapOf = (part: Mobject) => (part as GapPaper)[labelGap];
+  const plan = (part: Mobject) => {
+    const captured: Mobject[] = [], gaps = new Map<string, { at: number; label: number }>();
+    for (const child of part.children) {
+      const label = gapOf(child);
+      if (label === undefined) captured.push(child);
+      else gaps.set(`${label}:${captured.length}`, { label, at: captured.length });
+    }
+    return { captured, gaps, labels: captured.filter((child): child is ImportedLabel => child instanceof ImportedLabel) };
+  };
+  for (const [key, a] of sourceParts) {
+    const b = targetParts.get(key);
+    if (!b) continue;
+    const before = plan(a), after = plan(b);
+    if (!before.gaps.size && !after.gaps.size) continue;
+    // This normalization concerns generated paper only. A different captured schema keeps
+    // the normal transform contract rather than guessing which authored shapes correspond.
+    if (before.captured.length !== after.captured.length || before.labels.length !== after.labels.length ||
+      before.captured.some((child, i) => (child instanceof ImportedLabel) !== (after.captured[i] instanceof ImportedLabel))) continue;
+    const missing = [...new Set([...before.gaps.keys(), ...after.gaps.keys()])]
+      .filter(slot => before.gaps.has(slot) !== after.gaps.has(slot));
+    for (const slot of missing) {
+      if (!staged) { staged = target.copy(); stagedParts = keyedParts(staged); }
+      const coming = before.gaps.has(slot), origin = coming ? before : after, destination = coming ? after : before;
+      const into = coming ? stagedParts!.get(key)! : a, info = origin.gaps.get(slot)!;
+      const label = destination.labels[info.label], bounds = label?.box();
+      if (!label || !bounds) continue;
+      // Constructor gaps are fitted uniformly with their label. emRatio retains the original
+      // glyph-height measure, including a captured text-width/transform, so recover that fit.
+      const fit = label.height() * label.emRatio / label.fontSize;
+      const gap = Math.max(.12, label.fontSize * .6) * fit;
+      const paper: GapPaper = new Rectangle({ width: bounds[2] - bounds[0] + 2 * gap,
+        height: bounds[3] - bounds[1] + 2 * gap, fill: coming ? targetPaper : sourcePaper,
+        stroke: 'none', opacity: 0 }).moveTo(center(bounds));
+      paper[labelGap] = info.label;
+      const sibling = plan(into).captured[info.at];
+      into.insert(sibling ? into.children.indexOf(sibling) : into.children.length, paper);
+    }
+  }
+  return staged ?? target;
+}
+
 /** A note in a diagram's picture: a short label beside part `id`, at a readable size whatever the diagram's scale. */
 export interface PictureNote { id: string; text: string; side?: Side; color?: string; size?: number }
 /**
@@ -504,6 +558,7 @@ export class Diagram {
           if (companion) previous!.mob.insert(0, paper);
           else {
             const before = captured[stablePaper ? labelPaperIndex(captured, label, snapshot.palette.paper) : captured.indexOf(label)]!;
+            (paper as GapPaper)[labelGap] = labels.indexOf(label);
             mob.insert(mob.children.indexOf(before), paper);
           }
         }
@@ -1382,7 +1437,7 @@ export class Diagram {
           for (const [id, p] of this.#parts)
             if (!p.info.owner && this.#visible.has(id)) {
               const q = target.#parts.get(id);
-              animations.push(q ? new Transform(p.mob, q.mob, { runTime }) : new FadeOut(p.mob, { runTime }));
+              animations.push(q ? new Transform(p.mob, paperAlignedTarget(p.mob, q.mob, this.#snapshot.palette.paper, snapshot!.palette.paper), { runTime }) : new FadeOut(p.mob, { runTime }));
             }
           for (const [id, q] of target.#parts)
             if (!q.info.owner && !this.#visible.has(id)) animations.push(new FadeIn(q.mob, { runTime }));
