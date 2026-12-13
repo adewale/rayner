@@ -64,7 +64,7 @@ export default class PoppyBrowser extends Scene {
       { says: 'only the agent could stamp', test: 'model.test.ts: in no reachable state does a wrong browser join' },
       { says: 'Only the agent can stamp the code', test: 'model.test.ts: the Company checks the Session header (5.3), the scope, then the code' },
       { says: 'the browser never sees the key', test: 'model.test.ts: the access token never passes through the browser' },
-      { says: 'only your agent’s own rule does', test: 'model.test.ts: the agent authorizes only a code its own browser loaded' },
+      { says: 'Your agent refuses to stamp a code from a message', test: 'model.test.ts: the agent authorizes only a code its own browser loaded' },
     ],
   } satisfies ExplainerMeta;
   static settings = [
