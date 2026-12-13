@@ -160,7 +160,7 @@ export function halfAndFull(st: HalfFullState, s: DrawContext): Group {
 /** The globe step's state: the place, its street's bearing, where the street meets the ring, and the Sun overhead on some evenings. */
 export interface GlobeState { name: string; latitude: number; longitude: number; bearing: number; meets: { lat: number; lon: number }; suns: readonly { key: string; name: string; lat: number; lon: number }[] }
 const OCEAN = '#eef5fb', LANDLINE = '#8a9a6a';
-const GLOBE: SeenOptions = { at: [-2.85, -0.35], scale: 2.95 };
+const GLOBE: SeenOptions = { at: [-2.6, -0.35], scale: 2.95 };
 const unit = (v: Vec3): Vec3 => { const n = Math.hypot(...v); return [v[0] / n, v[1] / n, v[2] / n]; };
 /** The globe's viewpoint: facing the middle of the street's arc, so the place and the ring's crossing are both in sight. */
 export function globeView(st: Pick<GlobeState, 'latitude' | 'longitude' | 'meets'>): Viewpoint {
@@ -199,7 +199,9 @@ export function globe(st: GlobeState, s: DrawContext): Group {
     const p = latLon(d.lat, d.lon), toward = project(p, vp, 1, GLOBE).at[0] < project(here, vp, 1, GLOBE).at[0] ? -1 : 1;
     g.add(keyed(label(s, d.name, { color: SUN, size: BIG }).moveTo(...at(p, toward * 0.2, -0.3, toward === -1 ? 1 : -1)), `henge-globe-sun:${d.key}`));
   }
-  const words = (text: string, y: number, color: string) => label(s, text, { color, size: BIG }).moveTo([0.95, y], [-1, 0]);
+  // Leave room for both day labels at 320 px, even with Chicago’s longer Day +68 on the left.
+  const keyX = picture.box()![2] + 0.35;
+  const words = (text: string, y: number, color: string) => label(s, text, { color, size: BIG }).moveTo([keyX, y], [-1, 0]);
   g.add(keyed(new Group(
     words('Red: the street,', 1.9, SUMMER),
     words('carried on', 1.2, SUMMER),

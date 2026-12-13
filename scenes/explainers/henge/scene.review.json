@@ -4,7 +4,7 @@
     { "step": "street", "opening": true, "targets": [{ "key": "henge-view-window:0" }, { "key": "henge-view-name:aligned" }, { "key": "henge-view-legend" }] },
     { "step": "evenings", "opening": true, "targets": [{ "key": "henge-view-window:0" }, { "key": "henge-view-name:before" }, { "key": "henge-view-name:aligned" }, { "key": "henge-view-name:after" }, { "key": "henge-view-aside" }] },
     { "step": "overhead", "opening": true, "targets": [{ "key": "henge-map-street" }, { "key": "henge-map-sun" }, { "text": "Sunset" }, { "text": "Sunrise" }] },
-    { "step": "globe", "opening": true, "targets": [{ "key": "henge-globe:seen" }, { "key": "henge-globe-here" }, { "key": "henge-globe-sun:aligned" }, { "key": "henge-globe-key" }] },
+    { "step": "globe", "opening": true, "targets": [{ "key": "henge-globe:seen" }, { "key": "henge-globe-here" }, { "key": "henge-globe-sun:aligned" }, { "key": "henge-globe-sun:other" }, { "key": "henge-globe-key" }] },
     { "step": "tilt", "opening": true, "targets": [{ "key": "henge-orbit" }, { "text": "June" }, { "text": "December" }, { "key": "henge-earth-legend" }] },
     { "step": "sky", "opening": true, "targets": [{ "key": "henge-dome" }, { "text": "December" }, { "text": "Equinox" }, { "text": "June" }, { "key": "henge-dome-horizon" }, { "key": "henge-dome-street" }] },
     { "step": "sweep", "opening": true, "targets": [{ "key": "henge-year" }, { "key": "henge-year-street" }, { "text": "Gold band:" }, { "text": "Street crossings: 2" }] },
