@@ -169,6 +169,7 @@ const INTERNAL_USES: Record<string, { files: string[]; why: string }> = {
   'MotionSink.frames': { files: ['tools/lib/explain-check.ts'], why: 'check reports how many frames its motion check sampled' },
   'View.placed': { files: ['tools/lib/explain-check.ts'], why: 'check redraws a view where it was placed' },
   affine: { files: ['explain/diagram-text.ts'], why: "a captured label takes the SVG's transform" },
+  appendPolyline: { files: ['explain/seen-from.ts'], why: 'projected paths append each polyline in one pass while preserving rounded cubic anchors' },
   curveCount: { files: ['explain/diagrams.ts'], why: 'a link is a route with curves' },
   NonvisualTarget: { files: ['explain/state.ts'], why: 'model writers share an ownership target that the engine excludes from stage admission, including during playback and seeks' },
   interpolateData: { files: ['explain/labels.ts'], why: 'a label interpolates its own data' },
