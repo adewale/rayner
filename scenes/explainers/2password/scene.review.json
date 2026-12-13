@@ -4,7 +4,6 @@
     { "step": "ask", "opening": true, "targets": [{ "key": "reader-picture" }, { "text": "Agent" }, { "text": "Application" }, { "text": "needs API_KEY" }, { "text": "must not read" }] },
     { "step": "reader-boundary", "opening": true, "targets": [{ "key": "reader-picture" }, { "text": "Agent" }, { "text": "op CLI" }, { "text": "Application" }, { "text": "op:// reference" }, { "text": "secret value" }] },
     { "step": "run", "opening": true, "targets": [{ "text": "op's environment" }, { "text": "  op://Personal/Cloud API/credential" }] },
-    { "step": "run", "settings": { "credential": "original" }, "targets": [{ "text": "app's environment" }, { "text": "  secret-cloud-api" }] },
-    { "step": "run", "settings": { "credential": "rotated" }, "targets": [{ "text": "app's environment" }, { "text": "  secret-cloud-new" }] }
+    { "step": "run", "targets": [{ "text": "app's environment" }, { "key": "app-env:code" }] }
   ]
 }

@@ -184,7 +184,7 @@ export default class PasswordExplainer extends Scene {
     });
     const child = code(s.drawing, entries(launched.childEnv), {
       at: regionBox('full', { left: 0.75, top: 0.7 }),
-      title: "app's environment",
+      title: "app's environment", key: 'app-env',
       size: 0.26,
     });
     const yArrow = (before.panel.box()![1] + before.panel.box()![3]) / 2;
