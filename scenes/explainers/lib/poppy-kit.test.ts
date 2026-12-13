@@ -1,9 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Scene,VMobject,toSvgString} from '../../../src/index.ts';
+import {FadeIn,Scene,VMobject,toSvgString} from '../../../src/index.ts';
 import {drawContext} from '../../../explain/drawing.ts';
 import {Machine,refuse} from '../../../explain/index.ts';
-import {key,ticket,PALETTE,storyPlayer,storyStates} from './poppy-kit.ts';
+import {key,ticket,PALETTE,together,storyPlayer,storyStates} from './poppy-kit.ts';
 import type {KeyOptions,TicketOptions} from './poppy-kit.ts';
 
 const drawing=drawContext({palette:PALETTE});
@@ -74,4 +74,44 @@ test('storyPlayer keeps repeated events in order and rejects an oversized group 
   await play(2);
   assert.equal(scene.state.log, 'aab');
   await assert.rejects(play(), /with 0 left/);
+});
+
+test('parallel flights align phases, preserve their order and let longer flights finish', () => {
+  assert.deepEqual(together([]), []);
+  assert.deepEqual(together([[], []]), []);
+  const [a, b, c] = [new VMobject(), new VMobject(), new VMobject()] as const;
+  const phases = together([
+    [new FadeIn(a, {runTime: 0.3}), new FadeIn(b, {runTime: 0.7})],
+    [],
+    [new FadeIn(c, {runTime: 0.5})],
+  ]);
+  assert.equal(phases.length, 2);
+  assert.deepEqual(phases.map(phase => phase.runTime), [0.5, 0.7]);
+  assert.deepEqual(phases.map(phase => phase.targets().length), [2, 1]);
+  assert.equal(phases[0]!.targets()[0], a);
+  assert.equal(phases[0]!.targets()[1], c);
+  assert.equal(phases[1]!.targets()[0], b);
+});
+
+test('grouped lookahead and playback use the same JSON, stop at story bounds and reject refusals', async () => {
+  const scene = new (class extends Scene {
+    override state: { count: number; extra?: string } = { count: 0 };
+  })({ async frame() {} });
+  const machine = new Machine(scene, {
+    views: [], events: ['add', 'stop'],
+    next: (state, event) => event === 'stop' ? refuse('closed') :
+      { count: state.count + ('extra' in state ? 10 : 1), extra: undefined },
+    bound: state => state.count >= 3 ? 'only three' : undefined,
+  });
+  const pair: ('add' | 'stop')[] = ['add', 'add'];
+  const { after, play } = storyPlayer(machine, [pair, 'add']);
+  pair[1] = 'stop';
+  assert.deepEqual(after, [{count: 0}, {count: 1}, {count: 2}, {count: 3}]);
+  assert.deepEqual(scene.state, {count: 0});
+  assert.throws(() => storyPlayer(machine, [['add', 'stop']]), /closed/);
+  assert.throws(() => storyPlayer(machine, [['add', 'add'], 'add', 'add']), /only three/);
+  await play();
+  assert.deepEqual(scene.state, after[2]);
+  await play();
+  assert.deepEqual(scene.state, after[3]);
 });

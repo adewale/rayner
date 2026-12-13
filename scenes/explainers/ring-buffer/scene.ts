@@ -1,12 +1,13 @@
 import { Scene, AnimationGroup, Succession, Text, Group, FadeIn, Transform, linear } from '../../../src/index.ts';
 import type { View, Choreography, ExplainerMeta } from '../../../explain/index.ts';
 import type { ScheduledAnimation, Vec, Mobject, Arrow } from '../../../src/index.ts';
-import { stage, setting, settingsOf, Machine, answerOf, isRefusal } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, Machine, answerOf } from '../../../explain/index.ts';
 import { TYPE, code } from '../../../explain/drawing.ts';
 import { queueOrder, ringStart, ringNext } from './model.ts';
 import type { RingState, RingEvent } from './model.ts';
 import { frames as readerFrames, arrayQueue, outcome, SLOTS, C, R, SLOT, angle, polar, pushArg, pointer, pointerAt, drawRing, drawOverview, sayOverview, sayRing } from './picture.ts';
 import type { Ink } from './picture.ts';
+import { counted } from '../lib/format.ts';
 
 // Show the body of the operation in progress, with this ring's capacity in place of this.capacity.
 const PUSH = [
@@ -75,26 +76,27 @@ export default class RingBufferExplainer extends Scene {
       next: ringNext,
       bound: (st: RingState, event: RingEvent) => event === 'push' && st.next > 9 ? 'This story pushes the values 1 to 9' : undefined,
     };
-    // Only the first prediction needs a preview. Later questions use what the reader saw.
-    const full = fill.reduce((state, event) => {
-      const after = ringNext(state, event);
-      if (isRefusal(after)) throw new Error(after.reason);
-      return after;
-    }, this.state);
+    const overview = s.view((st, _shown, drawing) => drawOverview(st, drawing));
+    const overviewMachine = new Machine(this, { ...rules, views: [overview], runTime: 0.4 });
+    const full = overviewMachine.preview(fill).at(-1)!;
+    const written = full.marks[0]!.slot;
+    const positions = ['Both at slot 0', `Head at slot 0, tail at slot ${full.tail || written}`];
+    const answer = full.head === full.tail ? 0 : 1;
     await this.step('slots', {
       title: 'Must every value move when the first leaves?',
       line: 'Read at H. Write at T. Watch slot 2.',
       caption: `${answerOf(this)}. Read at head (H) and write at tail (T). Watch 3 when it arrives in slot 2. Can it become first in line without moving?`,
-      predict: { prompt: 'After five pushes, where will head and tail point?', options: ['Both at slot 0', 'Head at slot 0, tail at slot 4'], answer: full.head === full.tail ? 0 : 1 },
+      predict: {
+        prompt: `After ${counted(fill.length, 'push', { words: true, plural: 'pushes' })}, where will head and tail point?`,
+        options: positions, answer,
+      },
     });
     await s.clear();
-    const overview = s.view((st, _shown, drawing) => drawOverview(st, drawing));
     await s.enter(overview, { describe: () => sayOverview(this.state) });
-    const overviewMachine = new Machine(this, { ...rules, views: [overview], runTime: 0.4 });
     await this.step('fill', {
-      title: 'Both markers return to 0; length says full',
+      title: `${positions[answer]}. Length is ${full.length}.`,
       line: 'Length distinguishes a full ring from an empty one.',
-      caption: 'Five pushes fill slots 0 to 4. Tail wraps to 0, where head already points, but length is now 5. The same marker positions can mean empty or full: the count tells them apart.',
+      caption: `The last push wrote slot ${written}. Tail advances to ${full.tail}. Head stays at 0. When the final slot fills, tail wraps to 0 and meets head again. The same marker positions can mean empty or full: the count tells them apart.`,
     });
     await overviewMachine.sendSequence(fill);
 

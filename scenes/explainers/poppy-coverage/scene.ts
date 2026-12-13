@@ -1,10 +1,8 @@
 import { AnimationGroup, Scene, Text } from '../../../src/index.ts';
-import type { Animation } from '../../../src/index.ts';
 import { answerOf, setting, settingsOf, stage, Machine } from '../../../explain/index.ts';
 import type { Choreography, ExplainerMeta, Transition } from '../../../explain/index.ts';
 import { clearRoute } from '../lib/clear-route.ts';
-import { POPPY_STAGE, storyPlayer, beats, carry, flight, pass } from '../lib/poppy-kit.ts';
-import type { Beat } from '../lib/poppy-kit.ts';
+import { POPPY_STAGE, storyPlayer, together, beats, carry, flight, pass } from '../lib/poppy-kit.ts';
 import { COVERAGE_EVENTS, STORY, next, start } from './model.ts';
 import type { CoverageEvent, World } from './model.ts';
 import {
@@ -16,12 +14,6 @@ import {
 const FRESH = ['tray:', 'strip:', 'note:', 'ticket', 'barrier:', 'answer:', 'aside:', 'skill:digest', 'board:mark'];
 /** The lanes' lines and names, which light before a ticket sets off. */
 const LEAD = LANES.flatMap((name) => [`lane:${name}:line`, `lane:${name}:name`, `lane:${name}:plate`, `lane:${name}:stop`]);
-
-/** Several flights or passes played side by side: their first beats together, then their second, and so on. */
-const together = (lists: readonly Beat[][]): Beat[] => {
-  const n = Math.max(0, ...lists.map((l) => l.length));
-  return Array.from({ length: n }, (_, i) => new AnimationGroup(lists.map((l) => l[i]).filter((b): b is Beat => !!b) as Animation[]));
-};
 
 // Task coverage (section 9) and content from Companies (10.1, 10.2) as a machine. The story is the
 // model's STORY: the agent searches in vain, reads the shop's list, fails at a gift card, reports
@@ -76,7 +68,7 @@ export default class Coverage extends Scene {
       });
       // The ticket rides the lane as a small token, under the lane's name, and gives way to the full ticket where it docks.
       const sent = flight(c, 'ticket', [SEAL_AT, ...routeOf('api').slice(1, 3)], { ...T, scale: 0.28 })();
-      const ticket = card ? [...sent.slice(0, -1), new AnimationGroup([sent.at(-1) as Animation, c.enter('skill:card', {}, { runTime: 0.2 })])] : sent;
+      const ticket = card ? [...sent.slice(0, -1), new AnimationGroup([sent.at(-1)!, c.enter('skill:card', {}, { runTime: 0.2 })])] : sent;
       // The strips set aside settle on the shop's desk while the ticket goes down the API lane: two places, no crossing.
       return [...laid, ...kept, ...reaching, ...together([left, ticket])];
     };
@@ -145,14 +137,12 @@ export default class Coverage extends Scene {
       transition: motion,
     });
     const { after, play } = storyPlayer(machine, STORY);
-    const used = (i: number) => {
-      const last = after[i + 1]!.last;
-      if (last?.kind !== 'used') throw new Error(`the story expected a used exchange at event ${i}`);
-      return last;
-    };
-    const alternative = used(4), skill = used(5);
+    const reply = after.find(state => state.last?.kind === 'used' && state.last.source === 'alternative')!;
+    const alternative = reply.last, skill = after.find(state => state.last?.kind === 'used' && state.last.source === 'skill')?.last;
+    if (alternative?.kind !== 'used' || skill?.kind !== 'used')
+      throw new Error('the story expected both the reply and the skill to be used');
     // What the picture tears the note into: the strips it draws on each side (the reference to an unlisted API is in words only).
-    const strips = stripKeys(after[5]!), count = ['No', 'One', 'Two', 'Three', 'Four', 'Five'];
+    const strips = stripKeys(reply), count = ['No', 'One', 'Two', 'Three', 'Four', 'Five'];
     const followed = strips.filter((x) => x.key.startsWith('strip:used:')).length, aside = strips.filter((x) => x.key.startsWith('strip:aside:')).length;
 
     await this.step('search', {

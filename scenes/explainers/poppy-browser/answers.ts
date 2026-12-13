@@ -1,15 +1,11 @@
 // The answers to the script's reader questions, computed from the model: rayner check holds script.md's to these.
 import { storyStates } from '../lib/poppy-kit.ts';
 import { POPPY_JSON } from '../poppy/model.ts';
-import { BROWSER_SIGN_IN, HELP_URL, STORY, joinEffect, next, pageFetch, start, storyOf } from './model.ts';
-import type { JoinEvent, Last, SignIn, SubmitAnswer, Visit, World } from './model.ts';
+import { BROWSER_SIGN_IN, HELP_URL, joinEffect, next, pageFetch, start, storyOf } from './model.ts';
+import type { SignIn, SubmitAnswer, Visit } from './model.ts';
 
-const play = (signIn: SignIn, events: readonly JoinEvent[]): World =>
-  storyStates(start(signIn), events, next).at(-1)!;
-const lastOf = <E extends Last['event']>(w: World, event: E) => {
-  if (w.last?.event !== event) throw new Error(`the last event was not ${event}`);
-  return w.last as Extract<Last, { event: E }>;
-};
+const results = (signIn: SignIn) => storyStates(start(signIn), storyOf(signIn), next).map(state => state.last);
+const signedIn = results('signed in');
 const failed = (a: SubmitAnswer) => {
   if (a.status !== 400) throw new Error('the submission was accepted');
   return a.failed.join(', and ');
@@ -18,17 +14,17 @@ const as = (v: Visit) => (v.via === 'session' ? `signed in to ${v.account}, with
 
 export const questions = {
   1: () => {
-    const forged = lastOf(play('signed in', STORY.slice(0, 6)), 'forge');
+    const forged = signedIn.find(result => result?.event === 'forge')!;
     return `An error page and no Session cookie: ${failed(forged.answer)}. The code was authorized, but it arrived without its cookie.`;
   },
   2: () => {
-    const phished = lastOf(play('signed in', STORY), 'phish');
+    const phished = signedIn.find(result => result?.event === 'phish')!;
     return `It declines: ${phished.declined}. The attacker’s browser has the cookie, but it gets an error page, since ${failed(phished.answer)}.`;
   },
   3: () => {
-    const lacking: SignIn = 'signed in without the browser scope', events = storyOf(lacking);
-    const refused = lastOf(play(lacking, events.slice(0, 3)), 'authorize').answer;
-    const visit = lastOf(play(lacking, events.slice(0, 6)), 'browse').visit;
+    const lacking = results('signed in without the browser scope');
+    const refused = lacking.find(result => result?.event === 'authorize')!.answer;
+    const visit = lacking.find(result => result?.event === 'browse')!.visit;
     if (refused.needs !== BROWSER_SIGN_IN) throw new Error('step 2 did not name the browser scope');
     return `${refused.status} ${refused.error}, naming ${refused.needs}. The agent authorizes the same code again without the token, and the browser joins the Session ${as(visit)}.`;
   },

@@ -5,7 +5,7 @@ import type { ScheduledAnimation, VMobject } from '../../../src/index.ts';
 import { stage, settingsOf, Machine } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
 import type { CodeBlock } from '../../../explain/drawing.ts';
-import { RATES, RATE_SETTING, TIMES, replay } from './example.ts';
+import { RATES, RATE_SETTING, TIMES } from './example.ts';
 import { CAPACITY, bucketStart, bucketRequest } from './model.ts';
 import type { BucketState } from './model.ts';
 import { counted, listed } from '../lib/format.ts';
@@ -58,11 +58,6 @@ export default class TokenBucketExplainer extends Scene {
     const { rate } = this.state;
     const s = stage(this, { headingSize: 0.6, style: 'github-dark' });
     const colours = s.look;
-
-    // A dry run of the same model at every rate, so titles and captions can name its answers.
-    const runs = RATES.map(replay);
-    const run = (r: number) => runs.find(st => st.rate === r)!;
-    const { calls: plan, responses } = run(rate);
 
     // ---- descriptions of the drawings, read at every step boundary from the state
     const chartSays = () => {
@@ -118,32 +113,12 @@ export default class TokenBucketExplainer extends Scene {
     });
     const bucketLabel = drawBucketLabel(colours);
 
-    // ------------------------------------------------------------- balance
-    await this.step('balance', {
-      title: 'Ten requests from one client, and a bucket of five tokens',
-      line: 'Predict: R1–R6 arrive at the same instant. How many get 200?',
-      // The model's answers to the burst: how many of R1–R6 it serves.
-      predict: { options: ['4', '5', '6'], answer: String(plan.slice(0, 6).filter((c) => c.ok).length) },
-      caption:
-        'A server limits each client: a request it serves gets 200, OK; one it refuses gets 429, Too Many Requests, telling the client to slow down. A short burst should still get through, so the server keeps the client a balance of at most five tokens: the bucket. Each accepted request spends one token; one that finds less than one, under the 1 token line, gets 429. Ten requests arrive at the times above their boxes.',
-    });
-    await s.clear();
     const gauge = s.view(st => drawGauge(st, colours));
     const chart = s.view(st => drawChart(st, axes, TIMES.length - 1, colours));
     const chips = s.view(st => drawChips(st, TIMES.length, colours));
     // The balance card describes itself, its values as the readout writes them.
     const readout = s.view((state, _shown, drawing) => drawReadout(drawing, state));
     this.readout = readout;
-    s.keep(readout);
-    await s.enter(shell, gauge, bucketLabel, { describe: gaugeSays });
-    s.keep(axes, { describe: chartSays });
-    await this.play(new Create(axes), { runTime: 2 });
-    await s.enter(need, needLabel, { describe: chartSays });
-    // The chart's balance line, dots and tags, drawn from the calls (none yet).
-    this.add(chart);
-    s.keep(chart, { describe: chartSays });
-    s.keep(chips, ...times, ...names, { describe: chipsSay });
-    await this.play(new FadeIn(chips, { runTime: 0.4 }), ...[...times, ...names].map((t) => new FadeIn(t)));
     // The code panel is a view of the state: its bar is on the refill lines before any request,
     // then on the lines that answered the last one, spend or refuse.
     const litOf = (st: BucketState) => {
@@ -163,9 +138,6 @@ export default class TokenBucketExplainer extends Scene {
         keyed(panel.code.lines[1]!, 'balance:cap');
         return panel;
       });
-    await s.enter(codeView, { runTime: 0.4 });
-    await this.play(new FadeIn(readout));
-
     // ---------------------------------------- the machine: one request at a time
     // Each request is one call of allow() on the model, at the time the schedule gives it. The
     // client sends ten, so an eleventh is refused; every balance stays within 0 and the capacity.
@@ -249,6 +221,35 @@ export default class TokenBucketExplainer extends Scene {
       },
     });
 
+    // The same ten arrivals drive predictions and the three rows of the comparison.
+    const requests = TIMES.map(() => 'request' as const);
+    const runs = RATES.map(r => machine.preview(requests, bucketStart(r)).at(-1)!);
+    const run = (r: number) => runs.find(st => st.rate === r)!;
+    const { calls: plan, responses } = run(rate);
+
+    // ------------------------------------------------------------- balance
+    await this.step('balance', {
+      title: 'Ten requests from one client, and a bucket of five tokens',
+      line: 'Predict: R1–R6 arrive at the same instant. How many get 200?',
+      // The model's answers to the burst: how many of R1–R6 it serves.
+      predict: { options: ['4', '5', '6'], answer: String(plan.slice(0, 6).filter((c) => c.ok).length) },
+      caption:
+        'A server limits each client: a request it serves gets 200, OK; one it refuses gets 429, Too Many Requests, telling the client to slow down. A short burst should still get through, so the server keeps the client a balance of at most five tokens: the bucket. Each accepted request spends one token; one that finds less than one, under the 1 token line, gets 429. Ten requests arrive at the times above their boxes.',
+    });
+    await s.clear();
+    s.keep(readout);
+    await s.enter(shell, gauge, bucketLabel, { describe: gaugeSays });
+    s.keep(axes, { describe: chartSays });
+    await this.play(new Create(axes), { runTime: 2 });
+    await s.enter(need, needLabel, { describe: chartSays });
+    // The chart's balance line, dots and tags, drawn from the calls (none yet).
+    this.add(chart);
+    s.keep(chart, { describe: chartSays });
+    s.keep(chips, ...times, ...names, { describe: chipsSay });
+    await this.play(new FadeIn(chips, { runTime: 0.4 }), ...[...times, ...names].map((t) => new FadeIn(t)));
+    await s.enter(codeView, { runTime: 0.4 });
+    await this.play(new FadeIn(readout));
+
     // ---------------------------------------- burst, refill, later: the calls
     const f = (i: number) => fmt(plan[i]!.found);
     const tokens = (n: number) => counted(n, 'token', { digits: 1 });
@@ -270,9 +271,7 @@ export default class TokenBucketExplainer extends Scene {
     const found = runs.map(st => st.calls[9]!.found);
     // The rates at which the same wait would pass five, for the case where this one does not.
     const capped = runs.filter(st => cappedAt(st.calls[8]!, st.calls[9]!, st.rate, st.capacity) !== null).map(st => st.rate);
-    const sendThrough = async (end: number) => {
-      for (let i = this.state.calls.length; i < end; i++) await machine.send('request');
-    };
+    const sendThrough = (end: number) => machine.sendSequence(requests.slice(this.state.calls.length, end));
 
     await this.step('burst', {
       title: 'Answer: five 200s, then a 429',

@@ -1,4 +1,4 @@
-import { Circle, Group, Rectangle, VMobject, keyed } from '../../../src/index.ts';
+import { AnimationGroup, Circle, Group, Rectangle, VMobject, keyed } from '../../../src/index.ts';
 import type { Mobject, Style, Vec } from '../../../src/index.ts';
 // The series' measures, words, parts and choreography are rayner/drawing's; this file adds the Poppy palette and objects.
 import { TYPE, STROKE, SPACE, MARGIN, PLATE_HEIGHT, RADIUS as KIT_RADIUS, label, addAll, connector, plate, route, flight, pass, carry, beats as kitBeats, emphasised } from '../../../explain/drawing.ts';
@@ -18,16 +18,23 @@ export function storyStates<S extends object, E extends string>(
   return states;
 }
 
-/** Caption lookahead and playback share the machine’s model and one ordered list of events. */
-export function storyPlayer<S extends object, E extends string>(machine: Machine<S, E>, events: readonly E[]) {
+/**
+ * Each step plays one event or a group such as a 403 followed by a retry.
+ * Lookahead includes every event, even the intermediate answers within one step.
+ */
+export function storyPlayer<S extends object, E extends string>(machine: Machine<S, E>, steps: readonly (E | readonly E[])[]) {
+  const groups = steps.map(step => typeof step === 'string' ? [step] : [...step]);
+  const after = machine.preview(groups.flat());
   let played = 0;
   const play = async (count = 1) => {
-    if (!Number.isInteger(count) || count < 1 || played + count > events.length)
-      throw new RangeError(`Cannot play ${count} events with ${events.length - played} left in the story`);
-    await machine.sendSequence(events.slice(played, played + count));
+    if (!Number.isInteger(count) || count < 1 || played + count > groups.length) {
+      const unit = groups.some(group => group.length !== 1) ? 'steps' : 'events';
+      throw new RangeError(`Cannot play ${count} ${unit} with ${groups.length - played} left in the story`);
+    }
+    await machine.sendSequence(groups.slice(played, played + count).flat());
     played += count;
   };
-  return { after: storyStates(machine.spec.start, events, machine.spec.next), play };
+  return { after, play };
 }
 
 /*
@@ -129,6 +136,12 @@ export const POPPY_STAGE = { palette: PALETTE, heading: false } as const;
 
 export { TYPE, STROKE, SPACE, MARGIN, PLATE_HEIGHT, label, addAll, route, flight, pass, carry };
 export type { LabelOptions, Parts, Beat, FlightTiming };
+
+/** Start the flights together. Each phase waits for the slowest flight before the next begins. */
+export function together(lists: readonly (readonly Beat[])[]): AnimationGroup[] {
+  const length = Math.max(0, ...lists.map(list => list.length));
+  return Array.from({ length }, (_, i) => new AnimationGroup(lists.flatMap(list => list[i] ?? [])));
+}
 /** Corner radii, in units, named for the series' objects: rayner/drawing's RADIUS. */
 export const RADIUS = { paper: KIT_RADIUS.sharp, ticket: KIT_RADIUS.small, panel: KIT_RADIUS.panel, device: KIT_RADIUS.round } as const;
 

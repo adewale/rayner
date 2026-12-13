@@ -547,10 +547,15 @@ export function ruleOf(w: World): Rule {
   }
 }
 
-/** The events of the story, in order, for each sign-in type: what the steps replay. */
+/** The device's first poll and both flows' second approval share their preceding step. */
+export const stepsOf = (flow: Flow) => [
+  flow === 'device' ? ['ask', 'collect'] as const : 'ask',
+  'approve-read',
+  ...(flow === 'device' ? ['collect', 'trick'] as const : ['trick', 'collect'] as const),
+  ['ask', 'approve-all'], 'collect', 'thief', 'sign-out',
+] as const;
 export const STORY: Record<Flow, readonly SignInEvent[]> = {
-  direct: ['ask', 'approve-read', 'trick', 'collect', 'ask', 'approve-all', 'collect', 'thief', 'sign-out'],
-  device: ['ask', 'collect', 'approve-read', 'collect', 'trick', 'ask', 'approve-all', 'collect', 'thief', 'sign-out'],
+  direct: stepsOf('direct').flat(), device: stepsOf('device').flat(),
 };
 
 /** The Session and User ID, unchanged by everything here (5.4, 5.5): sign-in does not need to know the Session. */

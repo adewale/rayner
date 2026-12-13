@@ -4,7 +4,7 @@ import { answerOf, setting, settingsOf, stage, Machine } from '../../../explain/
 import type { Choreography, ExplainerMeta, Transition } from '../../../explain/index.ts';
 import { POPPY_STAGE, MARGIN, beats, flight, pass, route, storyPlayer } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
-import { CARDS, SIGN_IN_EVENTS, STORY, next, start } from './model.ts';
+import { CARDS, SIGN_IN_EVENTS, stepsOf, next, start } from './model.ts';
 import type { SignInEvent, World } from './model.ts';
 import {
   ADDRESS_AT, DESK, FACE, THIEF_AT,
@@ -59,7 +59,7 @@ export default class SignIn extends Scene {
   override shown: Shown = { password: true };
 
   override async construct() {
-    const { flow } = this.state, device = flow === 'device', story = STORY[flow];
+    const { flow } = this.state, device = flow === 'device', story = stepsOf(flow);
     const s = stage(this, POPPY_STAGE);
     const world = s.view(drawWorld);
 
@@ -98,145 +98,143 @@ export default class SignIn extends Scene {
     });
     const fadeOut = (c: C, keys: readonly string[]) => keys.map((k) => c.leave(k, { runTime: 0.3 }));
     const fadeIn = (c: C, keys: readonly string[]) => keys.map((k) => c.enter(k, {}, { runTime: 0.3 }));
-    // A durable approved field belongs to its sign-in, not to an unrelated attack.
-    const fresh = (t: Transition<World, SignInEvent>) => FRESH.filter(key => key !== 'page:password' ||
-      !t.before.sign?.approved || JSON.stringify(t.before.sign) !== JSON.stringify(t.after.sign));
-    const transition = {
-      // You and the agent take your places by the page (a cross-fade); the request leaves the agent's seal; the page opens.
-      ask: (t: Transition<World, SignInEvent>) => {
-        const c = t.choreograph(world), seal = centre(c, 'agent:seal', 'to'), moved = relaid(c);
-        // A page of another shape (step 1's website before the phone) goes first, so nothing fades in over it.
-        const stale = c.keys('from').filter((k) => (k.startsWith('window:') || k.startsWith('page:')) && !FRESH.some((f) => k.startsWith(f))
-          && (!c.has(k, 'to') || (!(c.from(k) instanceof Text) && Math.abs(c.from(k).width() - c.to(k).width()) > 0.05)));
-        const reopen = stale.filter((k) => c.has(k, 'to'));
-        const swap = (): Beat[] => [new AnimationGroup([...fadeOut(c, moved), ...fadeOut(c, stale)]), ...(moved.length ? [new AnimationGroup(fadeIn(c, moved))] : [])];
-        const opens = pageIn(c), frame = (): Beat[] => (reopen.length ? [new AnimationGroup(fadeIn(c, reopen))] : []);
-        if (device) {
-          // The agent presents the complete printed card above its ring, including
-          // when it has no key yet. Reserve the paper's full width inside the stage.
-          const card = c.to('card');
-          const present: Pt = [Math.max(MARGIN.left + card.width() / 2 + 0.06, seal[0]),
-            c.to('agent:key:slot').box()![3] + card.height() / 2 + 0.06];
-          return beats(c, () => [...swap(), ...pass(c, 'request', request(), toDesk(seal), { appear: 0.25, move: 0.6, leave: 0.25 }), ...fly(c, 'card', [present]), ...frame()], { fresh: fresh(t), then: opens });
+    const transition = (t: Transition<World, SignInEvent>) => {
+      const c = t.choreograph(world);
+      // An approved field belongs to its sign-in and survives unrelated events.
+      const fresh = FRESH.filter(key => key !== 'page:password' ||
+        !t.before.sign?.approved || JSON.stringify(t.before.sign) !== JSON.stringify(t.after.sign));
+      switch (t.event) {
+        // You and the agent take your places by the page (a cross-fade); the request leaves the agent's seal; the page opens.
+        case 'ask': {
+          const seal = centre(c, 'agent:seal', 'to'), moved = relaid(c);
+          // A page of another shape (step 1's website before the phone) goes first, so nothing fades in over it.
+          const stale = c.keys('from').filter((k) => (k.startsWith('window:') || k.startsWith('page:')) && !FRESH.some((f) => k.startsWith(f))
+            && (!c.has(k, 'to') || (!(c.from(k) instanceof Text) && Math.abs(c.from(k).width() - c.to(k).width()) > 0.05)));
+          const reopen = stale.filter((k) => c.has(k, 'to'));
+          const swap = (): Beat[] => [new AnimationGroup([...fadeOut(c, moved), ...fadeOut(c, stale)]), ...(moved.length ? [new AnimationGroup(fadeIn(c, moved))] : [])];
+          const opens = pageIn(c), frame = (): Beat[] => (reopen.length ? [new AnimationGroup(fadeIn(c, reopen))] : []);
+          if (device) {
+            // The agent presents the complete printed card above its ring, including
+            // when it has no key yet. Reserve the paper's full width inside the stage.
+            const card = c.to('card');
+            const present: Pt = [Math.max(MARGIN.left + card.width() / 2 + 0.06, seal[0]),
+              c.to('agent:key:slot').box()![3] + card.height() / 2 + 0.06];
+            return beats(c, () => [...swap(), ...pass(c, 'request', request(), toDesk(seal), { appear: 0.25, move: 0.6, leave: 0.25 }), ...fly(c, 'card', [present]), ...frame()], { fresh, then: opens });
+          }
+          return beats(c, () => [...swap(), ...pass(c, 'request', request(), toAddress(seal), { appear: 0.25, move: 0.9, leave: 0.25 }), ...frame()], { fresh, then: opens });
         }
-        return beats(c, () => [...swap(), ...pass(c, 'request', request(), toAddress(seal), { appear: 0.25, move: 0.9, leave: 0.25 }), ...frame()], { fresh: fresh(t), then: opens });
-      },
-      'approve-all': (t: Transition<World, SignInEvent>) => approve(t),
-      'approve-read': (t: Transition<World, SignInEvent>) => approve(t),
-      // A code comes out of the page to the agent, and with its signature to the desk (or a poll goes there);
-      // then the page closes and both grant products come to the same agent/ring from the desk.
-      collect: (t: Transition<World, SignInEvent>) => {
-        const c = t.choreograph(world), got = t.after.last?.kind === 'tokens', seal = centre(c, 'agent:seal', 'from');
-        // Direct: the code drops out of the bottom of the page to the agent's side and runs on, under the
-        // agent's signature, to the desk. Device: a poll runs to the desk. If tokens come back, the page
-        // closes while the recipient stays put. Earlier credentials remain at its
-        // ring until each replacement actually arrives from the Company.
-        const token = device ? request() : code();
-        const poll = (p: Pt): Pt[] => {
-          // Leave the key slot clear, then turn up into the accessible edge of the counter.
-          const acrossY = Math.min(p[1], c.from('agent:key:slot').box()![1] - token.height() / 2 - 0.06);
-          const dockX = c.has('card', 'from') ? c.from('card').box()![2] + token.width() / 2 + 0.08 : DESK[0];
-          return [p, [p[0], acrossY], [dockX, acrossY], [dockX, DESK[1]]];
-        };
-        const route: Pt[] = device ? poll(seal) : [[-2.4, -0.62], [-3.9, LANE], [seal[0] + 0.55, LANE], [DESK[0] - 0.4, LANE], DESK];
-        return beats(c, () => {
-          const run = pass(c, device ? 'poll' : 'code', token, route, { appear: 0.25, move: device ? 0.6 : 0.9, leave: 0.25 });
-          if (!got) return [...run, ...pass(c, 'poll:back', request(), [...poll(seal)].reverse(), { appear: 0.25, move: 0.5, leave: 0.25 })];
-          const closing = c.keys('from').filter((k) => (k.startsWith('page:') || k.startsWith('window:')) && !c.has(k, 'to'));
-          const moved = relaid(c, ['agent:key', 'tag']);
-          const old = ['agent:key', 'tag'].filter((k) => c.has(k, 'from'));
-          const out: Pt = [...DESK];
-          const gone = new AnimationGroup([run[2]!, ...fadeOut(c, [...closing, ...moved])]);
-          const targetKey = c.to('agent:key'), name = c.to('agent:name').box()!;
-          const clearX = Math.max(out[0], name[2] + targetKey.width() / 2 + 0.08);
-          const retireTag = old.includes('tag') ? c.leave('tag', {runTime: 0.1, rateFunc: linear}) : undefined;
-          const timing = (replacement: Animation | undefined) => ({appear: 0.25, move: 0.6, leave: replacement ? 0.15 : 0.25});
-          // A wordless refresh-token tag approaches the punched gutter and then
-          // hands off to its complete printed tag. It briefly brushes the newly
-          // delivered key's metal bow; the tooth and earlier printing stay clear.
-          const targetTag = c.to('tag'), tagToken = keyTag(s.drawing, {at: [0, 0], value: null, holeRight: device});
-          const hole = tagPunch(targetTag), printed = targetTag.family().find(m=>m instanceof Text&&m.text==='refresh token')!.box()!;
-          const margin = device ? hole[0]-printed[2] : printed[0]-hole[0];
-          // Reserve the printed name's real footprint at the punched attachment.
-          // A wordless carrier fits this gutter instead of sweeping the prior
-          // credential's printing as it approaches a replacement handoff.
-          const paper = tagToken.children[0]!.box()!, initialHole = tagPunch(tagToken);
-          const inward = device ? initialHole[0]-paper[0] : paper[2]-initialHole[0];
-          tagToken.scale(Math.min(1,(margin-0.06)/inward));
-          const offset = tagPunch(tagToken);
-          const tagLanding: Pt = [hole[0] - offset[0], hole[1] - offset[1]];
-          const edgeX = device ? targetTag.box()![2] + tagToken.width() / 2 + 0.08
-            : targetTag.box()![0] - tagToken.width() / 2 - 0.08;
-          const tagRoute: Pt[] = [out, [edgeX, out[1]], [edgeX, tagLanding[1]]];
-          const key = fly(c, 'agent:key', [out, [clearX, out[1]], [clearX, targetKey.center()[1]]], timing(undefined), {replaceInPlace: old.includes('agent:key')}),
-            tag = fly(c, 'tag', tagRoute, timing(retireTag), {retire: retireTag, token: tagToken, destination: tagLanding});
-          return [
-            run[0]!, run[1]!, gone,
-            new AnimationGroup([...fadeIn(c, moved), key[0]!]),
-            key[1]!, new AnimationGroup([key[2]!, tag[0]!]), tag[1]!, tag[2]!,
-          ];
-        }, { fresh: fresh(t), then: got ? ['tag:cord'].filter((k) => c.has(k, 'to') && !c.has(k, 'from')) : [] });
-      },
-      trick: (t: Transition<World, SignInEvent>) => {
-        const c = t.choreograph(world);
-        // Up from below the stage beside the counter, clear of the agent's tag, then across to where it is stopped.
-        return beats(c, flight(c, 'trick', [[2.2, -4.6], [2.2, -2.0]], { move: 0.8 }), { fresh: fresh(t), then: ['barrier'] });
-      },
-      thief: (t: Transition<World, SignInEvent>) => {
-        const c = t.choreograph(world);
-        // The agent may still hold a printed tag below the counter when another sign-in is open.
-        const entryX = THIEF_AT[0] + 1.6;
-        return beats(c, flight(c, 'thief', [[entryX, -4.6], [entryX, THIEF_AT[1]]], { move: 0.7 }), { fresh: fresh(t) });
-      },
-      'sign-out': (t: Transition<World, SignInEvent>) => giveBack(t),
-      disconnect: (t: Transition<World, SignInEvent>) => giveBack(t),
-    };
-    /** Your password goes from your hand straight into the page; then the boxes you tick are ticked. */
-    const approve = (t: Transition<World, SignInEvent>) => {
-      const c = t.choreograph(world), from = centre(c, 'you:password', 'from'), to = centre(c, 'page:password', 'to');
-      return beats(c, () => {
-        // Rise beside the scope rows before entering the field. The person's
-        // card approaches the phone on its left and the browser rows on their right.
-        const halfCard = c.from('you:password').width() / 2 + 0.05;
-        const passX = device
-          ? c.to('page:orders:read:box').box()![0] - halfCard
-          : Math.max(c.from('page:orders:read:line').box()![2], c.from('page:orders:write:line').box()![2]) + halfCard;
-        const side: Pt[] = [from, [passX, from[1]], [passX, to[1]], to];
-        const card = pass(c, 'page:password:flight', c.from('you:password').copy(), side, { appear: 0.2, move: 0.9, leave: 0.25 });
-        return [new AnimationGroup([c.leave('you:password', { runTime: 0.2 }), card[0]!]), card[1]!, new AnimationGroup([card[2]!, c.enter('page:password', {}, { runTime: 0.25 })])];
-      }, { fresh: fresh(t), then: ['page:orders:read:box', 'page:orders:write:box'] });
-    };
-    /** The tag goes back to the Company's desk, and the key with it. */
-    const giveBack = (t: Transition<World, SignInEvent>) => {
-      const c = t.choreograph(world), from = centre(c, 'tag', 'from');
-      const heldDevice = device;
-      // In the stable device composition the station is between the tag and desk.
-      // Release the printed original into the same punched tag, seen in transit.
-      const scale = heldDevice ? 0.25 : 1;
-      const token = keyTag(s.drawing, { at: [0, 0], value: null, holeRight: device }).scale(scale);
-      const punch = tagPunch(c.from('tag')), offset = tagPunch(token);
-      const start: Pt = [punch[0] - offset[0], punch[1] - offset[1]];
-      // The device station and its label leave a paper-width corridor. Pass
-      // below the station, then turn up beyond its right edge before the final
-      // letters. Going below the name instead would leave the camera entirely.
-      const name = c.from('agent:name'), station = c.from('agent:station').box()!;
-      const acrossY = heldDevice ? station[1] - token.height() / 2 - 0.08 : from[1];
-      const dockX = heldDevice ? Math.max(FACE-token.width()/2+0.04, name.box()![2]+token.width()/2+0.06,
-        c.has('card','from') ? c.from('card').box()![2]+token.width()/2+0.06 : -Infinity) : DESK[0];
-      const dockY = DESK[1];
-      const to: Pt = [dockX, dockY];
-      const outsideX = station[2] + token.width() / 2 + 0.075;
-      const via: Pt[] = heldDevice ? [start, [start[0], acrossY], [outsideX, acrossY],
-        [outsideX + 0.04, name.box()![3]], to] : [start, from, [dockX, from[1]], to];
-      const going = ['agent:key', 'tag:cord'].filter((k) => c.has(k, 'from') && !c.has(k, 'to'));
-      const moved = heldDevice ? relaid(c) : [];
-      return beats(c, () => {
-        const back = pass(c, 'tag:return', token, via, { appear: 0.25, move: 0.7, leave: 0.25 });
-        // The agent returns to its empty-key layout as the detached tag crosses.
-        const shift = moved.length ? [new Succession([new AnimationGroup(fadeOut(c, moved)), new AnimationGroup(fadeIn(c, moved))])] : [];
-        return [new AnimationGroup([c.leave('tag', { runTime: 0.25 }), ...going.map((k) => c.leave(k, { runTime: 0.3 })), back[0]!]),
-          new AnimationGroup([back[1]!, ...shift]), back[2]!];
-      }, { fresh: fresh(t) });
+        /** Your password goes from your hand straight into the page; then the boxes you tick are ticked. */
+        case 'approve-all':
+        case 'approve-read': {
+          const from = centre(c, 'you:password', 'from'), to = centre(c, 'page:password', 'to');
+          return beats(c, () => {
+            // Rise beside the scope rows before entering the field. The person's
+            // card approaches the phone on its left and the browser rows on their right.
+            const halfCard = c.from('you:password').width() / 2 + 0.05;
+            const passX = device
+              ? c.to('page:orders:read:box').box()![0] - halfCard
+              : Math.max(c.from('page:orders:read:line').box()![2], c.from('page:orders:write:line').box()![2]) + halfCard;
+            const side: Pt[] = [from, [passX, from[1]], [passX, to[1]], to];
+            const card = pass(c, 'page:password:flight', c.from('you:password').copy(), side, { appear: 0.2, move: 0.9, leave: 0.25 });
+            return [new AnimationGroup([c.leave('you:password', { runTime: 0.2 }), card[0]!]), card[1]!, new AnimationGroup([card[2]!, c.enter('page:password', {}, { runTime: 0.25 })])];
+          }, { fresh, then: ['page:orders:read:box', 'page:orders:write:box'] });
+        }
+        // A code comes out of the page to the agent, and with its signature to the desk (or a poll goes there);
+        // then the page closes and both grant products come to the same agent/ring from the desk.
+        case 'collect': {
+          const got = t.after.last?.kind === 'tokens', seal = centre(c, 'agent:seal', 'from');
+          // Direct: the code drops out of the bottom of the page to the agent's side and runs on, under the
+          // agent's signature, to the desk. Device: a poll runs to the desk. If tokens come back, the page
+          // closes while the recipient stays put. Earlier credentials remain at its
+          // ring until each replacement actually arrives from the Company.
+          const token = device ? request() : code();
+          const poll = (p: Pt): Pt[] => {
+            // Leave the key slot clear, then turn up into the accessible edge of the counter.
+            const acrossY = Math.min(p[1], c.from('agent:key:slot').box()![1] - token.height() / 2 - 0.06);
+            const dockX = c.has('card', 'from') ? c.from('card').box()![2] + token.width() / 2 + 0.08 : DESK[0];
+            return [p, [p[0], acrossY], [dockX, acrossY], [dockX, DESK[1]]];
+          };
+          const route: Pt[] = device ? poll(seal) : [[-2.4, -0.62], [-3.9, LANE], [seal[0] + 0.55, LANE], [DESK[0] - 0.4, LANE], DESK];
+          return beats(c, () => {
+            const run = pass(c, device ? 'poll' : 'code', token, route, { appear: 0.25, move: device ? 0.6 : 0.9, leave: 0.25 });
+            if (!got) return [...run, ...pass(c, 'poll:back', request(), [...poll(seal)].reverse(), { appear: 0.25, move: 0.5, leave: 0.25 })];
+            const closing = c.keys('from').filter((k) => (k.startsWith('page:') || k.startsWith('window:')) && !c.has(k, 'to'));
+            const moved = relaid(c, ['agent:key', 'tag']);
+            const old = ['agent:key', 'tag'].filter((k) => c.has(k, 'from'));
+            const out: Pt = [...DESK];
+            const gone = new AnimationGroup([run[2]!, ...fadeOut(c, [...closing, ...moved])]);
+            const targetKey = c.to('agent:key'), name = c.to('agent:name').box()!;
+            const clearX = Math.max(out[0], name[2] + targetKey.width() / 2 + 0.08);
+            const retireTag = old.includes('tag') ? c.leave('tag', {runTime: 0.1, rateFunc: linear}) : undefined;
+            const timing = (replacement: Animation | undefined) => ({appear: 0.25, move: 0.6, leave: replacement ? 0.15 : 0.25});
+            // A wordless refresh-token tag approaches the punched gutter and then
+            // hands off to its complete printed tag. It briefly brushes the newly
+            // delivered key's metal bow; the tooth and earlier printing stay clear.
+            const targetTag = c.to('tag'), tagToken = keyTag(s.drawing, {at: [0, 0], value: null, holeRight: device});
+            const hole = tagPunch(targetTag), printed = targetTag.family().find(m=>m instanceof Text&&m.text==='refresh token')!.box()!;
+            const margin = device ? hole[0]-printed[2] : printed[0]-hole[0];
+            // Reserve the printed name's real footprint at the punched attachment.
+            // A wordless carrier fits this gutter instead of sweeping the prior
+            // credential's printing as it approaches a replacement handoff.
+            const paper = tagToken.children[0]!.box()!, initialHole = tagPunch(tagToken);
+            const inward = device ? initialHole[0]-paper[0] : paper[2]-initialHole[0];
+            tagToken.scale(Math.min(1,(margin-0.06)/inward));
+            const offset = tagPunch(tagToken);
+            const tagLanding: Pt = [hole[0] - offset[0], hole[1] - offset[1]];
+            const edgeX = device ? targetTag.box()![2] + tagToken.width() / 2 + 0.08
+              : targetTag.box()![0] - tagToken.width() / 2 - 0.08;
+            const tagRoute: Pt[] = [out, [edgeX, out[1]], [edgeX, tagLanding[1]]];
+            const key = fly(c, 'agent:key', [out, [clearX, out[1]], [clearX, targetKey.center()[1]]], timing(undefined), {replaceInPlace: old.includes('agent:key')}),
+              tag = fly(c, 'tag', tagRoute, timing(retireTag), {retire: retireTag, token: tagToken, destination: tagLanding});
+            return [
+              run[0]!, run[1]!, gone,
+              new AnimationGroup([...fadeIn(c, moved), key[0]!]),
+              key[1]!, new AnimationGroup([key[2]!, tag[0]!]), tag[1]!, tag[2]!,
+            ];
+          }, { fresh, then: got ? ['tag:cord'].filter((k) => c.has(k, 'to') && !c.has(k, 'from')) : [] });
+        }
+        case 'trick': {
+          // Up from below the stage beside the counter, clear of the agent's tag, then across to where it is stopped.
+          return beats(c, flight(c, 'trick', [[2.2, -4.6], [2.2, -2.0]], { move: 0.8 }), { fresh, then: ['barrier'] });
+        }
+        case 'thief': {
+          // The agent may still hold a printed tag below the counter when another sign-in is open.
+          const entryX = THIEF_AT[0] + 1.6;
+          return beats(c, flight(c, 'thief', [[entryX, -4.6], [entryX, THIEF_AT[1]]], { move: 0.7 }), { fresh });
+        }
+        /** The tag goes back to the Company's desk, and the key with it. */
+        case 'sign-out':
+        case 'disconnect': {
+          const from = centre(c, 'tag', 'from');
+          // In the stable device composition the station is between the tag and desk.
+          // Release the printed original into the same punched tag, seen in transit.
+          const scale = device ? 0.25 : 1;
+          const token = keyTag(s.drawing, { at: [0, 0], value: null, holeRight: device }).scale(scale);
+          const punch = tagPunch(c.from('tag')), offset = tagPunch(token);
+          const start: Pt = [punch[0] - offset[0], punch[1] - offset[1]];
+          // The device station and its label leave a paper-width corridor. Pass
+          // below the station, then turn up beyond its right edge before the final
+          // letters. Going below the name instead would leave the camera entirely.
+          const name = c.from('agent:name'), station = c.from('agent:station').box()!;
+          const acrossY = device ? station[1] - token.height() / 2 - 0.08 : from[1];
+          const dockX = device ? Math.max(FACE-token.width()/2+0.04, name.box()![2]+token.width()/2+0.06,
+            c.has('card','from') ? c.from('card').box()![2]+token.width()/2+0.06 : -Infinity) : DESK[0];
+          const dockY = DESK[1];
+          const to: Pt = [dockX, dockY];
+          const outsideX = station[2] + token.width() / 2 + 0.075;
+          const via: Pt[] = device ? [start, [start[0], acrossY], [outsideX, acrossY],
+            [outsideX + 0.04, name.box()![3]], to] : [start, from, [dockX, from[1]], to];
+          const going = ['agent:key', 'tag:cord'].filter((k) => c.has(k, 'from') && !c.has(k, 'to'));
+          const moved = device ? relaid(c) : [];
+          return beats(c, () => {
+            const back = pass(c, 'tag:return', token, via, { appear: 0.25, move: 0.7, leave: 0.25 });
+            // The agent returns to its empty-key layout as the detached tag crosses.
+            const shift = moved.length ? [new Succession([new AnimationGroup(fadeOut(c, moved)), new AnimationGroup(fadeIn(c, moved))])] : [];
+            return [new AnimationGroup([c.leave('tag', { runTime: 0.25 }), ...going.map((k) => c.leave(k, { runTime: 0.3 })), back[0]!]),
+              new AnimationGroup([back[1]!, ...shift]), back[2]!];
+          }, { fresh });
+        }
+      }
     };
 
     const collectLabel = device ? 'Agent polls' : 'Code comes back';
@@ -288,11 +286,11 @@ export default class SignIn extends Scene {
       transition,
     });
     const { after, play } = storyPlayer(machine, story);
-    const at = (i: number) => after[i + 1]!.last!;
-    const trick = at(story.indexOf('trick')), thief = at(story.indexOf('thief'));
-    if (trick.kind !== 'trick' || thief.kind !== 'thief') throw new Error('the story expected a trick and a thief');
-    const firstKey = at(story.indexOf('collect', story.indexOf('approve-read')));
-    if (firstKey.kind !== 'tokens') throw new Error('the story expected tokens');
+    const answers = after.map(state => state.last);
+    const trick = answers.find(answer => answer?.kind === 'trick'), thief = answers.find(answer => answer?.kind === 'thief');
+    if (!trick || !thief) throw new Error('the story expected a trick and a thief');
+    const firstKey = answers.find(answer => answer?.kind === 'tokens');
+    if (!firstKey) throw new Error('the story expected tokens');
 
     await this.step('password', {
       title: 'The shortcut: hand over your password',
@@ -316,7 +314,7 @@ export default class SignIn extends Scene {
             'Poppy’s way is OAuth. The agent opens example.com’s sign-in page in your browser and asks for the two scopes the exchange needs, orders:read and orders:write, and not addresses. The Company describes each scope and warns that orders:write can’t be undone. The request carries a fingerprint of the agent’s secret PKCE verifier, so only the agent can finish this sign-in, and prompt=consent, so the page appears even for scopes you approved before: a forwarded link cannot get tokens without it.',
         });
     this.shown = { password: false };
-    await play(device ? 2 : 1);
+    await play();
 
     await this.step('approve', {
       title: 'You sign in there, and approve less',
@@ -342,30 +340,35 @@ export default class SignIn extends Scene {
       await play();
     };
     const keyStep = async () => {
+      const granted = firstKey.granted.join(' ');
       await this.step('key', device
         ? {
             title: 'The next poll brings a key with one tooth',
-            line: `scope: ${firstKey.granted.join(' ')}, less than it asked for.`,
-            caption: `The agent’s next poll, signed with its client assertion, returns a key cut with one tooth, for ${firstKey.granted.join(' ')}, and a refresh token, the tag that brings new keys later without asking you. No code passed through your phone to the agent. The response’s scope says ${firstKey.granted.join(' ')}, so the agent knows it got less than it asked for.`,
+            line: `scope: ${granted}, less than it asked for.`,
+            caption: `The agent’s next poll, signed with its client assertion, returns a key cut with one tooth, for ${granted}, and a refresh token, the tag that brings new keys later without asking you. No code passed through your phone to the agent. The response’s scope says ${granted}, so the agent knows it got less than it asked for.`,
           }
         : {
             title: 'A one-time code only the agent can redeem',
-            line: `The key comes back with one tooth: ${firstKey.granted.join(' ')}.`,
-            caption: `Your browser returns to the agent’s own address with a one-time code. The Company sends codes to an address the agent registered, matched exactly, and to nowhere else. The agent takes the code to the Company with its signed client assertion and its PKCE verifier, which must match the fingerprint. Back comes a key cut with one tooth, for ${firstKey.granted.join(' ')}, and a tag that brings new keys.`,
+            line: `The key comes back with one tooth: ${granted}.`,
+            caption: `Your browser returns to the agent’s own address with a one-time code. The Company sends codes to an address the agent registered, matched exactly, and to nowhere else. The agent takes the code to the Company with its signed client assertion and its PKCE verifier, which must match the fingerprint. Back comes a key cut with one tooth, for ${granted}, and a tag that brings new keys.`,
           });
       await play();
     };
-    if (device) { await keyStep(); await trickStep(); } else { await trickStep(); await keyStep(); }
+    // These two answers arrive in a different order in each flow.
+    for (const answer of answers) {
+      if (answer === firstKey) await keyStep();
+      if (answer === trick) await trickStep();
+    }
 
-    const again = story.lastIndexOf('ask');
+    const prior = after.findLast(state => state.last?.kind === 'approve')!.holds!;
     await this.step('reask', {
       title: 'To do more, ask for everything again',
       line: 'You tick both boxes. Which tag works before the new tokens arrive?',
-      predict: { options: ['Old tag', 'New tag'], answer: after[again + 2]!.holds!.card === 0 ? 'Old tag' : 'New tag' },
+      predict: { options: ['Old tag', 'New tag'], answer: prior.card === 0 ? 'Old tag' : 'New tag' },
       caption:
         'Permission to read cannot cover an exchange. This time the agent asks for both permissions together, and you approve both. Pause here and compare the ticked boxes with the key the agent holds.',
     });
-    await play(2);
+    await play();
 
     await this.step('replace', {
       title: 'The new tag replaces the old',

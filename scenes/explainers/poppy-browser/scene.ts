@@ -3,9 +3,8 @@ import { AnimationGroup, Group, Rectangle, Scene, Text } from '../../../src/inde
 import type { Vec } from '../../../src/index.ts';
 import { answerOf, setting, settingsOf, stage, Machine } from '../../../explain/index.ts';
 import type { ExplainerMeta, DrawContext, Transition } from '../../../explain/index.ts';
-import { POPPY_STAGE, storyPlayer, TONE, beats, carry, codeSlip, cookie, flight, pass } from '../lib/poppy-kit.ts';
-import type { Beat } from '../lib/poppy-kit.ts';
-import { ATTACK_CODE, JOIN_EVENTS, PHISH_CODE, bound, end, newBrowser, next, start, storyOf, submit, websiteAllows } from './model.ts';
+import { POPPY_STAGE, storyPlayer, together, TONE, beats, carry, codeSlip, cookie, flight, pass } from '../lib/poppy-kit.ts';
+import { ATTACK_CODE, JOIN_EVENTS, PHISH_CODE, bound, end, newBrowser, next, start, stepsOf, submit, websiteAllows } from './model.ts';
 import type { JoinEvent, SignIn, World } from './model.ts';
 import {
   ATTACK_Y, COUNTER_X, EVIL_HALF_AT, EVIL_OUT, EVIL_SIDE_X, JOIN_AT, MESSAGE_AT, MESSAGE_FROM, PAGE_AT, ROAD_A_FROM, ROAD_B, ROAD_B_FROM, SEAL_AT, SESSION_AT, SHOWN_START, SIDE_X, WIN_RIGHT,
@@ -21,10 +20,6 @@ const COUNTER_B: Vec = [COUNTER_X, ROAD_B];
 /** Where the submitted code and its cookie half end their trip: side by side at the counter, the half's tear against the stub's. */
 const MEET_HALF: Vec = [COUNTER_X - 0.45, ROAD_B];
 const MEET_STUB: Vec = [MEET_HALF[0] - 0.425 - 1.15, ROAD_B];
-
-/** Several flights at once: their beats played side by side, beat by beat. */
-const together = (...lists: Beat[][]): Beat[] =>
-  Array.from({ length: Math.max(...lists.map((l) => l.length)) }, (_, i) => new AnimationGroup(lists.map((l) => l[i]).filter((b): b is Beat => !!b)));
 
 /** A request from the browser: a plain slip of paper, with no seal, since a browser cannot carry the agent's header; with its cookie, when it sends one. */
 const browserRequest = (s?: DrawContext, withCookie = false) => new Group(
@@ -78,7 +73,7 @@ export default class PoppyBrowser extends Scene {
   override shown: Shown = { ...SHOWN_START };
 
   override async construct() {
-    const signIn = this.state.signIn, story = storyOf(signIn);
+    const { signIn } = this.state;
     const s = stage(this, POPPY_STAGE);
     const world = s.view(drawWorld);
 
@@ -118,82 +113,83 @@ export default class PoppyBrowser extends Scene {
         }));
       },
       runTime: ({ event }) => ({ fetch: 2.2, load: 4.15, authorize: 3.5, submit: 3.35, browse: 1.75, forge: 2.8, phish: 3.35 })[event],
-      transition: {
-        // The agent's own fetch: a ticket with its seal, and no key, on its own road.
-        fetch: (t) => {
-          const c = t.choreograph(world);
-          return beats(c, flight(c, 'ticket', [SEAL_AT, ROAD_A_FROM]), { fresh: FRESH, lead: AGENT_ROAD });
-        },
-        // The browser asks for the join page; the code comes back into the page, then the cookie half down onto the shelf.
-        load: (t) => {
-          const c = t.choreograph(world), id = codeOf(t);
-          // Make room in the rack before the new record occupies its slot.
-          return beats(c, () => [
-            ...pass(c, 'request', browserRequest(), [ROAD_B_FROM, COUNTER_B], { appear: 0.2, move: 0.45, leave: 0.25 }),
-            // The Company keeps its record of the new code before handing out the two halves.
-            new AnimationGroup([c.enter(`row:${id}:stub`, {}, { runTime: 0.3 }), c.enter(`row:${id}:ring`, {}, { runTime: 0.3 })]),
-            ...flight(c, 'page:stub', [[COUNTER_X - 1.2, ROAD_B], PAGE_AT], { appear: 0.2, move: 0.6, leave: 0.25 })(),
-            ...flight(c, 'shelf:join', [MEET_HALF, [SIDE_X, ROAD_B], [SIDE_X, JOIN_AT[1]], JOIN_AT], { appear: 0.2, move: 0.7, leave: 0.25 })(),
-            // A failed form's error page goes before the new code comes into the page, not under it.
-          ], { fresh: [...ISSUE_FRESH, 'page:error'], lead: [...BROWSER_ROAD, 'row:'] });
-        },
-        // The agent reads the code from its own page along its dotted line, then sends it on its own road; the stamp is
-        // pressed on the Company's stub only once the ticket lands, and covers the ring.
-        authorize: (t) => {
-          const c = t.choreograph(world), id = codeOf(t);
-          const read = codeSlip(s.drawing, { code: shortCode(t.after.page ?? '') });
-          const labels = [c.from('browser'), c.from('page:stub'), c.from('agent:name')].flatMap(part => part.family().filter((m): m is Text => m instanceof Text));
-          const from = readingPort(c.from('browser'), c.from('page:stub'), c.from('agent:name'), read);
-          const reading = clearRoute(from, SEAL_AT, read, labels, this.frame.box()!);
-          return beats(c, () => [
-            ...pass(c, 'read', read, reading, { appear: 0.2, move: 0.75, leave: 0.2 }),
-            ...flight(c, 'ticket', [SEAL_AT, ROAD_A_FROM], { appear: 0.2, move: 0.9, leave: 0.2 })(),
-          ], { fresh: FRESH, lead: AGENT_ROAD, then: ['barrier', `row:${id}:stamp`, `row:${id}:key`] });
-        },
-        // The code leaves the page and its cookie half the shelf, in place; both travel the browser's road and are handed
-        // in at the counter. Then the Company's stub shows what came: the half seated against its tear, or a barrier.
-        // On a join, the Session's cookie comes back along the same road to the shelf.
-        submit: (t) => {
-          const c = t.choreograph(world), id = codeOf(t);
-          const joined = t.after.last?.event === 'submit' && t.after.last.answer.status === 303;
-          return beats(c, () => {
-            const stubTrip = carry(c, 'carried', 'page:stub', [PAGE_AT, MEET_STUB], { appear: 0.2, move: 0.8, leave: 0.25 });
-            const halfTrip = pass(c, 'carried:half', c.from('shelf:join').copy(), [JOIN_AT, [SIDE_X, JOIN_AT[1]], [SIDE_X, ROAD_B], MEET_HALF], { appear: 0.2, move: 0.8, leave: 0.25 });
-            const away = c.has('shelf:join', 'to') ? [] : [c.leave('shelf:join', {runTime: 0.2})];
-            const seat = c.has(`row:${id}:half`, 'to') ? [new AnimationGroup([c.enter(`row:${id}:half`, {}, { runTime: 0.3 })])] : [];
-            const back = joined ? flight(c, 'shelf:session', [MEET_HALF, [SIDE_X, ROAD_B], [SIDE_X, SESSION_AT[1]], SESSION_AT], { appear: 0.2, move: 0.6, leave: 0.25 })() : [];
-            return [new AnimationGroup([...away, stubTrip[0]!, halfTrip[0]!]), ...together(stubTrip.slice(1), halfTrip.slice(1)), ...seat, ...back];
-          }, { fresh: FRESH, lead: BROWSER_ROAD, then: [`row:${id}:gap`, `row:${id}:barrier`] });
-        },
-        // The browser opens a page: a slip with its cookie goes to the counter; the page changes once the answer is back.
-        browse: (t) => {
-          const c = t.choreograph(world);
-          return beats(c, () => pass(c, 'request', browserRequest(s.drawing, true), [ROAD_B_FROM, COUNTER_B], { appear: 0.2, move: 0.55, leave: 0.25 }), { fresh: FRESH, lead: BROWSER_ROAD });
-        },
-        // The attacker's stamped stub comes from its own browser, into yours, and is handed in at the counter alone:
-        // then the Company's stub shows the empty outline where the cookie half should be, and a barrier.
-        forge: (t) => {
-          const c = t.choreograph(world), id = shortCode(ATTACK_CODE);
-          const token = codeSlip(s.drawing, { code: shortCode(ATTACK_CODE) });
-          // A refused form stops before the painted stop. Reserve the complete slip footprint,
-          // not just its centre; an earlier crossing of the road remains part of the itinerary.
-          const forgedStop: Vec = [c.to('road:browser:stop').box()![0] - token.width() / 2 - 0.12, ROAD_B];
-          return beats(c, () => pass(c, 'forged', token, [EVIL_OUT, [EVIL_SIDE_X, 0.95], [WIN_RIGHT - 0.6, 0.95], ROAD_B_FROM, forgedStop], { appear: 0.25, move: 1.3, leave: 0.2 }),
-            { fresh: FRESH, lead: BROWSER_ROAD, then: [`row:${id}:gap`, `row:${id}:barrier`] });
-        },
-        // A message brings the attacker's code to your agent along the bottom of the stage and stops beside it, declined.
-        // Then the attacker's own browser sends its cookie half up to the counter: the Company's stub shows it seated, unstamped.
-        phish: (t) => {
-          const c = t.choreograph(world), id = shortCode(PHISH_CODE);
-          return beats(c, () => [
-            ...flight(c, 'message', [MESSAGE_FROM, [MESSAGE_AT[0], MESSAGE_FROM[1]]], { appear: 0.2, move: 0.8, leave: 0.25 })(),
-            ...pass(c, 'carried:half', c.from('evil:half').copy(), [EVIL_HALF_AT, [EVIL_SIDE_X, EVIL_HALF_AT[1]], [EVIL_SIDE_X, ATTACK_Y], [COUNTER_X + 0.35, ATTACK_Y]], { appear: 0.2, move: 0.7, leave: 0.2 }),
-          ], { fresh: FRESH, then: [`row:${id}:half`, `row:${id}:gap`, `row:${id}:barrier`] });
-        },
+      transition: t => {
+        const c = t.choreograph(world);
+        switch (t.event) {
+          // The agent's own fetch: a ticket with its seal, and no key, on its own road.
+          case 'fetch': {
+            return beats(c, flight(c, 'ticket', [SEAL_AT, ROAD_A_FROM]), { fresh: FRESH, lead: AGENT_ROAD });
+          }
+          // The browser asks for the join page; the code comes back into the page, then the cookie half down onto the shelf.
+          case 'load': {
+            const id = codeOf(t);
+            // Make room in the rack before the new record occupies its slot.
+            return beats(c, () => [
+              ...pass(c, 'request', browserRequest(), [ROAD_B_FROM, COUNTER_B], { appear: 0.2, move: 0.45, leave: 0.25 }),
+              // The Company keeps its record of the new code before handing out the two halves.
+              new AnimationGroup([c.enter(`row:${id}:stub`, {}, { runTime: 0.3 }), c.enter(`row:${id}:ring`, {}, { runTime: 0.3 })]),
+              ...flight(c, 'page:stub', [[COUNTER_X - 1.2, ROAD_B], PAGE_AT], { appear: 0.2, move: 0.6, leave: 0.25 })(),
+              ...flight(c, 'shelf:join', [MEET_HALF, [SIDE_X, ROAD_B], [SIDE_X, JOIN_AT[1]], JOIN_AT], { appear: 0.2, move: 0.7, leave: 0.25 })(),
+              // A failed form's error page goes before the new code comes into the page, not under it.
+            ], { fresh: [...ISSUE_FRESH, 'page:error'], lead: [...BROWSER_ROAD, 'row:'] });
+          }
+          // The agent reads the code from its own page along its dotted line, then sends it on its own road; the stamp is
+          // pressed on the Company's stub only once the ticket lands, and covers the ring.
+          case 'authorize': {
+            const id = codeOf(t);
+            const read = codeSlip(s.drawing, { code: shortCode(t.after.page ?? '') });
+            const labels = [c.from('browser'), c.from('page:stub'), c.from('agent:name')].flatMap(part => part.family().filter((m): m is Text => m instanceof Text));
+            const from = readingPort(c.from('browser'), c.from('page:stub'), c.from('agent:name'), read);
+            const reading = clearRoute(from, SEAL_AT, read, labels, this.frame.box()!);
+            return beats(c, () => [
+              ...pass(c, 'read', read, reading, { appear: 0.2, move: 0.75, leave: 0.2 }),
+              ...flight(c, 'ticket', [SEAL_AT, ROAD_A_FROM], { appear: 0.2, move: 0.9, leave: 0.2 })(),
+            ], { fresh: FRESH, lead: AGENT_ROAD, then: ['barrier', `row:${id}:stamp`, `row:${id}:key`] });
+          }
+          // The code leaves the page and its cookie half the shelf, in place; both travel the browser's road and are handed
+          // in at the counter. Then the Company's stub shows what came: the half seated against its tear, or a barrier.
+          // On a join, the Session's cookie comes back along the same road to the shelf.
+          case 'submit': {
+            const id = codeOf(t);
+            const joined = t.after.last?.event === 'submit' && t.after.last.answer.status === 303;
+            return beats(c, () => {
+              const stubTrip = carry(c, 'carried', 'page:stub', [PAGE_AT, MEET_STUB], { appear: 0.2, move: 0.8, leave: 0.25 });
+              const halfTrip = pass(c, 'carried:half', c.from('shelf:join').copy(), [JOIN_AT, [SIDE_X, JOIN_AT[1]], [SIDE_X, ROAD_B], MEET_HALF], { appear: 0.2, move: 0.8, leave: 0.25 });
+              const away = c.has('shelf:join', 'to') ? [] : [c.leave('shelf:join', {runTime: 0.2})];
+              const seat = c.has(`row:${id}:half`, 'to') ? [new AnimationGroup([c.enter(`row:${id}:half`, {}, { runTime: 0.3 })])] : [];
+              const back = joined ? flight(c, 'shelf:session', [MEET_HALF, [SIDE_X, ROAD_B], [SIDE_X, SESSION_AT[1]], SESSION_AT], { appear: 0.2, move: 0.6, leave: 0.25 })() : [];
+              return [new AnimationGroup([...away, stubTrip[0]!, halfTrip[0]!]), ...together([stubTrip.slice(1), halfTrip.slice(1)]), ...seat, ...back];
+            }, { fresh: FRESH, lead: BROWSER_ROAD, then: [`row:${id}:gap`, `row:${id}:barrier`] });
+          }
+          // The browser opens a page: a slip with its cookie goes to the counter; the page changes once the answer is back.
+          case 'browse': {
+            return beats(c, () => pass(c, 'request', browserRequest(s.drawing, true), [ROAD_B_FROM, COUNTER_B], { appear: 0.2, move: 0.55, leave: 0.25 }), { fresh: FRESH, lead: BROWSER_ROAD });
+          }
+          // The attacker's stamped stub comes from its own browser, into yours, and is handed in at the counter alone:
+          // then the Company's stub shows the empty outline where the cookie half should be, and a barrier.
+          case 'forge': {
+            const id = shortCode(ATTACK_CODE);
+            const token = codeSlip(s.drawing, { code: id });
+            // A refused form stops before the painted stop. Reserve the complete slip footprint,
+            // not just its centre; an earlier crossing of the road remains part of the itinerary.
+            const forgedStop: Vec = [c.to('road:browser:stop').box()![0] - token.width() / 2 - 0.12, ROAD_B];
+            return beats(c, () => pass(c, 'forged', token, [EVIL_OUT, [EVIL_SIDE_X, 0.95], [WIN_RIGHT - 0.6, 0.95], ROAD_B_FROM, forgedStop], { appear: 0.25, move: 1.3, leave: 0.2 }),
+              { fresh: FRESH, lead: BROWSER_ROAD, then: [`row:${id}:gap`, `row:${id}:barrier`] });
+          }
+          // A message brings the attacker's code to your agent along the bottom of the stage and stops beside it, declined.
+          // Then the attacker's own browser sends its cookie half up to the counter: the Company's stub shows it seated, unstamped.
+          case 'phish': {
+            const id = shortCode(PHISH_CODE);
+            return beats(c, () => [
+              ...flight(c, 'message', [MESSAGE_FROM, [MESSAGE_AT[0], MESSAGE_FROM[1]]], { appear: 0.2, move: 0.8, leave: 0.25 })(),
+              ...pass(c, 'carried:half', c.from('evil:half').copy(), [EVIL_HALF_AT, [EVIL_SIDE_X, EVIL_HALF_AT[1]], [EVIL_SIDE_X, ATTACK_Y], [COUNTER_X + 0.35, ATTACK_Y]], { appear: 0.2, move: 0.7, leave: 0.2 }),
+            ], { fresh: FRESH, then: [`row:${id}:half`, `row:${id}:gap`, `row:${id}:barrier`] });
+          }
+        }
       },
     });
-    const { after, play } = storyPlayer(machine, story);
-    const browsed = after[story.indexOf('browse') + 1]!.last;
+    const { after, play } = storyPlayer(machine, stepsOf(signIn));
+    const browsed = after.find(state => state.last?.event === 'browse')?.last;
     if (browsed?.event !== 'browse') throw new Error('the story has no browse');
     const signedIn = browsed.visit.via === 'session';
 
@@ -213,11 +209,12 @@ export default class PoppyBrowser extends Scene {
     await play();
 
     // Give both browsers the same unspent code. The first trial is the story's own submission.
-    const at = story.indexOf('submit'), joined = after[at + 1]!.last;
+    const stamped = after.findLast(state => state.last?.event === 'authorize')!;
+    const joined = after.find(state => state.last?.event === 'submit')?.last;
     if (joined?.event !== 'submit' || joined.answer.status !== 303) throw new Error('the original browser did not join');
-    const other = submit(after[at]!.company, newBrowser('fresh browser'), joined.code).answer;
+    const other = submit(stamped.company, newBrowser('fresh browser'), joined.code).answer;
     const code = shortCode(joined.code);
-    const lacking = signIn === 'signed in without the browser scope';
+    const lacking = stamped.dropped;
     await this.step('authorize', {
       title: 'Only the agent can stamp the code',
       line: lacking ? '403: the key lacks poppy:browser-sign-in.' : signIn === 'signed in' ? 'The browser never sees the key.' : 'The agent sends its seal alone.',
@@ -230,7 +227,7 @@ export default class PoppyBrowser extends Scene {
         : signedIn ? 'The key includes poppy:browser-sign-in. The shop stamps the code for this Session and your account.'
           : 'The shop stamps the code for the Session alone.'),
     });
-    await play(lacking ? 2 : 1);
+    await play();
 
     await this.step('submit', {
       title: 'The halves meet in one browser',

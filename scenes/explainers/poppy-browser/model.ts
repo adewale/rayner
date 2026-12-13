@@ -539,8 +539,10 @@ export function next(w: World, event: JoinEvent): World | Refusal {
   }
 }
 
-/** The events of the story, in order: what the steps replay. */
-export const STORY: readonly JoinEvent[] = ['fetch', 'load', 'authorize', 'submit', 'browse', 'forge', 'phish'];
-/** The story with the 403 of the scenario without the browser scope: the agent authorizes twice. */
-export const storyOf = (signIn: SignIn): readonly JoinEvent[] =>
-  signIn === 'signed in without the browser scope' ? ['fetch', 'load', 'authorize', 'authorize', 'submit', 'browse', 'forge', 'phish'] : STORY;
+/** The no-scope case retries in the same step. All other steps play one event. */
+export const stepsOf = (signIn: SignIn) => [
+  'fetch', 'load', signIn === 'signed in without the browser scope' ? ['authorize', 'authorize'] as const : 'authorize',
+  'submit', 'browse', 'forge', 'phish',
+] as const;
+export const storyOf = (signIn: SignIn): readonly JoinEvent[] => stepsOf(signIn).flat();
+export const STORY = storyOf('signed in');

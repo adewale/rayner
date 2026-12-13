@@ -1,14 +1,9 @@
 // The answers to the script's reader questions, computed from the model: rayner check holds script.md's to these.
-import { isRefusal } from '../../../explain/index.ts';
 import { storyStates } from '../lib/poppy-kit.ts';
 import { AGENT, THIEF } from '../poppy/model.ts';
 import {
   CARDS, LOOKALIKE, ORGANIZATION, SWAPPED, assertionOf, checkResponse, deviceLink, isRejected, next, refresh, start, whatTheCompanySees,
 } from './model.ts';
-import type { Flow, SignInEvent, World } from './model.ts';
-
-const play = (flow: Flow, events: readonly SignInEvent[]): World =>
-  storyStates(start(flow), events, next).at(-1)!;
 const reason = (value: unknown) => {
   if (!isRejected(value)) throw new Error('expected the check to reject');
   return value;
@@ -16,11 +11,10 @@ const reason = (value: unknown) => {
 
 /** Question 1: you approve only orders:read; the token response, then the agent asking again. */
 const fewer = () => {
-  const first = play('direct', ['ask', 'approve-read', 'collect']);
+  const first = storyStates(start('direct'), ['ask', 'approve-read', 'collect'], next).at(-1)!;
   if (first.last?.kind !== 'tokens' || !first.last.saysScope) throw new Error('expected a response that says its scope');
-  const again = next(first, 'ask');
-  if (isRefusal(again) || again.last?.kind !== 'ask') throw new Error('expected the agent to ask again');
-  const replaced = play('direct', ['ask', 'approve-read', 'collect', 'ask', 'approve-all', 'collect']);
+  const [, again, , replaced] = storyStates(first, ['ask', 'approve-all', 'collect'], next);
+  if (again?.last?.kind !== 'ask' || replaced?.last?.kind !== 'tokens') throw new Error('expected a second request and grant');
   return { said: first.last.granted.join(' '), asked: again.last.scopes.join(' '), from: CARDS[first.holds!.card], to: CARDS[replaced.holds!.card] };
 };
 
