@@ -1,14 +1,15 @@
 import { table } from '../../../explain/drawing.ts';
 import { answerOf, having } from '../../../explain/index.ts';
-import { Scene, Text, FadeIn } from '../../../src/index.ts';
+import { Scene, Text } from '../../../src/index.ts';
 import type { EndedStep } from '../../../src/index.ts';
 import { stage, regionBox } from '../../../explain/index.ts';
-import type { PictureNote, ExplainerMeta } from '../../../explain/index.ts';
+import type { DiagramPicture, ExplainerMeta } from '../../../explain/index.ts';
 import { RATE_SETTING, RATES, TIMES, runAt } from '../token-bucket/example.ts';
 import { PLACEMENTS } from '../traffic-policy/model.ts';
 import { drawChoice, drawOffered, drawTimeline, drawUnbuilt, perSecond } from './picture.ts';
 import type { Choice, RateRun, SentenceState, Timing } from './picture.ts';
 import { checkedBy } from '../lib/claims.ts';
+import { counted, numberWord } from '../lib/format.ts';
 import { field } from '../lib/field.ts';
 // This explainer has no model of its own. Its rate rows run the token bucket's model and request schedule,
 // with a 0.1-rate run held beside the three offered rates: it is not a run against a deployed rate limiter.
@@ -41,12 +42,6 @@ const GONE = ['Doc', 'Parser', 'Player', 'Worker'];
 const ABOVE = regionBox('top', { bottom: -1.1 }),
   BELOW = regionBox('bottom', { top: -1.35 });
 
-// How the flow diagram is shown, apart from its source: the parts marked deleted, the links walked,
-// its notes and what stays undimmed. That is `shown`, not the model; the diagram's view draws it,
-// and each change is a sync. A morph or a focus takes the live diagram, with `shown` plain. The
-// timing step quotes this step's motion, so its plays keep their run times: 0.45 to mark the deleted
-// parts, 0.35 to clear them before the morph, and the trail and the note in one 0.35 play with the families note.
-type FlowShown = { deleted: string[]; walked: [string, string][]; notes: PictureNote[]; dim: string[] | null };
 /**
  * The opening's runs and the rate the page never built; after the staged steps, the count of
  * diagram families and the timing of the 'fork' step.
@@ -56,12 +51,9 @@ type ForkState = Partial<SentenceState> & {
   families?: number;
   timing?: Timing;
 };
-/** The Worker's mark on Lantern's diagram, and how the flow diagram is shown. */
-type ForkShown = { lanternMarked?: boolean; flow?: FlowShown };
-
 export default class ForkExplainer extends Scene {
   override state: ForkState = {};
-  override shown: ForkShown = {};
+  override shown: DiagramPicture = {};
 
   static meta = {
     sources: [
@@ -93,48 +85,49 @@ export default class ForkExplainer extends Scene {
     const s = stage(this, { headingSize: 0.6, style: STYLE });
     /** The colours the pictures are drawn in. */
     const colours = s.look;
-    const runs = new Map([...RATES, UNBUILT].map((r) => [r, runAt(r)] as const));
-    const r10 = (r: number) => runs.get(r)![TIMES.length - 1]!;
-    // The second and third steps say R10 gets 200 at every offered rate and 429 at the unbuilt one.
-    if (!RATES.every((r) => r10(r).ok) || r10(UNBUILT).ok)
+    // One run per rate drives its answer row, prediction and link destination.
+    const run = (rate: number): RateRun => {
+      const calls = runAt(rate);
+      return {
+        rate,
+        offered: RATES.includes(rate),
+        responses: calls.map(c => c.ok ? 200 : 429),
+        found: Number(calls.at(-1)!.found.toFixed(2)),
+      };
+    };
+    const offered = RATES.map(run), slow = run(UNBUILT);
+    const r10 = (r: RateRun) => r.responses.at(-1)!;
+    if (slow.offered || offered.some(r => r10(r) !== 200) || r10(slow) !== 429)
       throw new Error('R10 must be accepted at every offered rate and refused at the unbuilt one');
-    /** One rate's ten requests as the state records them: each answer, and the balance R10 finds. */
-    const runOf = (rate: number, offered: boolean): RateRun => ({
-      rate,
-      offered,
-      responses: runs.get(rate)!.map((c) => (c.ok ? 200 : 429)),
-      found: Number(r10(rate).found.toFixed(2)),
-    });
 
     // 1. A sentence that is true of every scenario the page offers.
-    const sentenceState = () => having(this.state, 'offered', 'runs', 'pending');
-    const slow = r10(UNBUILT);
+    const sentence = (state: ForkState) => having(state, 'offered', 'runs', 'pending');
     await this.step('sentence', {
-      predict: { options: ['Yes', 'No'], answer: slow.ok ? 'Yes' : 'No' },
+      predict: { options: ['Yes', 'No'], answer: r10(slow) === 200 ? 'Yes' : 'No' },
       title: '“R10 is accepted at every rate”',
       line: `At ${perSecond(UNBUILT)}, a rate the page doesn’t offer, is it still true?`,
       caption: `The token-bucket page offers ${RATES.join(', ')} tokens a second, the only rates its reader can choose. The caption says “R10 is accepted at every rate shown”. Drop that final word and you have a stronger claim. Would it survive a test at ${UNBUILT}?`,
     });
     await s.clear();
-    this.state.offered = RATES.map((r) => ({ rate: r, r10: r10(r).ok ? 200 : 429 }));
-    this.state.runs = RATES.map((r) => runOf(r, true));
+    this.state.offered = offered.map(r => ({ rate: r.rate, r10: r10(r) }));
+    this.state.runs = offered;
     this.state.pending = { rate: UNBUILT };
     // The offered rates' rows, R10's column outlined, with the header and the key: a picture of the runs the state records.
-    const answers = s.view((st) => drawOffered(having(st, 'offered', 'runs', 'pending'), colours));
+    const answers = s.view((st) => drawOffered(sentence(st), colours));
     // Under them, the rate the page never built: a question mark until its run is in the state, then its row.
-    const unbuiltRow = s.view((st) => drawUnbuilt(having(st, 'offered', 'runs', 'pending'), TIMES.length, colours));
+    const unbuiltRow = s.view((st) => drawUnbuilt(sentence(st), TIMES.length, colours));
     await s.enter(answers, {
       describe: () => {
-        const offered = sentenceState().runs.filter((r) => r.offered);
-        return `The token bucket’s ten requests at ${offered.map((r) => perSecond(r.rate)).join(', ')}: ${offered.map((r) => `${r.responses.filter((c) => c !== 200).length} refused`).join(', ')}; R10, outlined, is accepted at each, finding ${offered.map((r) => r.found.toFixed(1)).join(', ')} tokens.`;
+        const offered = sentence(this.state).runs.filter((r) => r.offered);
+        return `The token bucket’s ${counted(TIMES.length, 'request', { words: true })} at ${offered.map((r) => perSecond(r.rate)).join(', ')}: ${offered.map((r) => `${r.responses.filter((c) => c !== 200).length} refused`).join(', ')}; R10, outlined, is accepted at each, finding ${offered.map((r) => r.found.toFixed(1)).join(', ')} tokens.`;
       },
     });
     await s.enter(unbuiltRow, {
       describe: () => {
-        const slow = sentenceState().runs.find((r) => !r.offered);
+        const slow = sentence(this.state).runs.find((r) => !r.offered);
         return slow
-          ? `Added below the three offered rates: the ten requests at ${perSecond(slow.rate)}, not offered, where only ${slow.responses.filter((c) => c === 200).length} are accepted and R10 finds ${slow.found.toFixed(1)} tokens and is refused.`
-          : `Below, a row for ${perSecond(sentenceState().pending.rate)} with a question mark where R10’s answer goes.`;
+          ? `Added below the ${numberWord(sentence(this.state).offered.length)} offered rates: the ${counted(slow.responses.length, 'request', { words: true })} at ${perSecond(slow.rate)}, not offered, where only ${slow.responses.filter((c) => c === 200).length} are accepted and R10 finds ${slow.found.toFixed(1)} tokens and is refused.`
+          : `Below, a row for ${perSecond(sentence(this.state).pending.rate)} with a question mark where R10’s answer goes.`;
       },
     });
 
@@ -142,10 +135,10 @@ export default class ForkExplainer extends Scene {
     await this.step('untested', {
       title: `At ${perSecond(UNBUILT)}, R10 finds ${slow.found.toFixed(1)} tokens and is refused`,
       line: 'The sentence holds at every rate the page built and fails at one it never built.',
-      caption: `At ${perSecond(UNBUILT)}, R10 still needs a whole token. After five seconds only ${slow.found.toFixed(1)} tokens have come back, so R10 gets 429. The caption described the offered inputs, not arbitrary rates. ${answer}.`,
+      caption: `At ${perSecond(UNBUILT)}, R10 still needs a whole token. After ${counted(TIMES.at(-1)!, 'second', { words: true })} only ${slow.found.toFixed(1)} tokens have come back, so R10 gets 429. The caption described the offered inputs, not arbitrary rates. ${answer}.`,
     });
-    this.state.unbuilt = { rate: UNBUILT, r10: slow.ok ? 200 : 429, found: Number(slow.found.toFixed(2)) };
-    this.state.runs = [...sentenceState().runs, runOf(UNBUILT, false)];
+    this.state.unbuilt = { rate: slow.rate, r10: r10(slow), found: slow.found };
+    this.state.runs = [...offered, slow];
     // The question mark goes and the row of answers comes in under the offered rates.
     await unbuiltRow.sync({ staged: false, runTime: 0.6 });
 
@@ -157,25 +150,25 @@ export default class ForkExplainer extends Scene {
       rates.includes(asked)
         ? { asked, opens: asked }
         : { asked, opens: RATE_SETTING.default, refused: `resolveSettings(): ${JSON.stringify(asked)} is not an option of the setting ${JSON.stringify(RATE_SETTING.id)}; it takes ${rates.join(', ')}` };
-    const links = [open('4'), open(String(UNBUILT))];
-    const fallback = links[1]!;
+    const listed = rates.at(-1)!;
+    const links: Choice['links'] = [open(listed), open(String(UNBUILT))];
+    const fallback = links[1];
     const byDefault = perSecond(Number(RATE_SETTING.default));
-    if (!fallback.refused || links[0]!.opens !== '4') throw new Error('A listed rate must open its scenario and 0.1 must be refused');
+    if (!fallback.refused || links[0].opens !== listed) throw new Error('A listed rate must open its scenario and 0.1 must be refused');
     const choice: Choice = {
       setting: RATE_SETTING,
-      scenarios: RATE_SETTING.options.map((o) => ({ rate: o.value, r10: r10(Number(o.value)).ok ? 200 : 429, default: o.value === RATE_SETTING.default })),
+      scenarios: offered.map(r => ({ rate: String(r.rate), r10: r10(r), default: String(r.rate) === RATE_SETTING.default })),
       links,
     };
     // The scenarios the setting makes, the slot a 0.1 scenario would fill, and where each link lands: all from the choice the state records.
-    const choicePicture = (st: { choice: Choice }) => drawChoice(st.choice, colours);
     await s.steps([
       {
         id: 'choice',
         title: `The build made ${RATES.length} scenarios, and a link opens one of them`,
         line: `A link naming ${UNBUILT} matches no scenario, so the page opens the default, ${byDefault}.`,
-        caption: `The rate setting lists ${RATES.length} options, so the build made ${RATES.length} scenarios and rayner check tested each; R10 is accepted in all three. A link names an option: ?rate=4 opens the 4-token scenario. ?rate=${UNBUILT} matches no option, so Rayner refuses it with “${fallback.refused}” and opens the default, ${byDefault}. The last step’s ${UNBUILT} row exists in this explainer, not on the token-bucket page.`,
+        caption: `The rate setting lists ${RATES.length} options, so the build made ${RATES.length} scenarios and rayner check tested each; R10 is accepted in all ${numberWord(offered.length)}. A link names an option: ?${RATE_SETTING.id}=${listed} opens the ${listed}-token scenario. ?${RATE_SETTING.id}=${UNBUILT} matches no option, so Rayner refuses it with “${fallback.refused}” and opens the default, ${byDefault}. The last step’s ${UNBUILT} row exists in this explainer, not on the token-bucket page.`,
         state: { choice },
-        draw: (st) => choicePicture(st),
+        draw: ({ choice }) => drawChoice(choice, colours),
         opening: ['fork-choice-scenarios', 'fork-choice-fallback'],
       },
     ]);
@@ -190,13 +183,9 @@ export default class ForkExplainer extends Scene {
     });
     await s.clear();
     const lantern = await s.show({ source: LANTERN }, { box: regionBox(ABOVE, { right: 3 }) });
-    // The Worker's mark is how the diagram is shown, not the model: it lives in `shown`, and the
-    // diagram is shown by a view that draws it.
-    this.shown.lanternMarked = false;
-    const lanternView = s.diagramView(lantern, (_st, sh) => ({
-      marks: Object.fromEntries(sh.lanternMarked ? [['Worker', { color: s.look.emphasis, as: 'renders on request' }]] : []),
-    }));
-    this.shown.lanternMarked = true;
+    this.shown = {};
+    const lanternView = s.diagramView(lantern, (_, shown) => shown);
+    this.shown.marks = { Worker: { color: s.look.emphasis, as: 'renders on request' } };
     await lanternView.sync({ runTime: 0.45 });
     // What the Worker did, beside it: GET /frame.svg?scene=&step= or &t=, rendered when asked.
     const worker = lantern.get('Worker').box()!;
@@ -240,21 +229,12 @@ export default class ForkExplainer extends Scene {
     // The two architectures, what the fork deleted and the path a page takes are fixed facts of the
     // two code bases, the same in every scenario; the count of diagram families is the describer's own.
     const flow = await s.show({ source: LANTERN }, { box: ABOVE });
-    this.shown.flow = { deleted: [], walked: [], notes: [], dim: null } satisfies FlowShown;
-    const flowView = s.diagramView(flow, (_st, sh) => {
-      const f = field(sh, 'flow');
-      return {
-        marks: { ...flow.trail(f.walked), ...Object.fromEntries(f.deleted.map((id) => [id, { color: s.look.bad, as: 'deleted' }])) },
-        notes: f.notes,
-        dim: f.dim,
-      };
-    });
-    const showFlow = async (change: Partial<FlowShown>, runTime = 0.45) => {
-      this.shown.flow = { ...field(this.shown, 'flow'), ...change };
-      await flowView.sync({ runTime });
-    };
-    await showFlow({ deleted: GONE });
-    await showFlow({ deleted: [] }, 0.35);
+    this.shown = {};
+    const flowView = s.diagramView(flow, (_, shown) => shown);
+    this.shown.marks = Object.fromEntries(GONE.map(id => [id, { color: s.look.bad, as: 'deleted' }]));
+    await flowView.sync({ runTime: 0.45 });
+    this.shown = {};
+    await flowView.sync({ runTime: 0.35 });
     await s.liveDiagram(flow, () => flow.morph({ source: FORK }));
     const path: [string, string][] = [
       ['Settings', 'Scene'],
@@ -273,10 +253,9 @@ export default class ForkExplainer extends Scene {
           color: drawing.look.emphasis,
           key: 'fork-families-note',
         }));
-    s.keep(familiesNote);
-    this.shown.flow = { ...field(this.shown, 'flow'), walked: path, notes: [{ id: 'Page', text: 'no diagram renderer', side: 'above' }] };
+    this.shown = { marks: flow.trail(path), notes: [{ id: 'Page', text: 'no diagram renderer', side: 'above' }] };
     await this.play(
-      new FadeIn(familiesNote, { runTime: 0.35, shift: [0, -0.06] }),
+      s.enter(familiesNote, { runTime: 0.35, shift: [0, -0.06] }),
       flowView.sync({ runTime: 0.35 }),
     );
 
@@ -302,9 +281,11 @@ export default class ForkExplainer extends Scene {
     });
     const { motion, held, words } = timing;
     await s.clearOverlays();
-    await showFlow({ walked: [], notes: [] });
+    this.shown = {};
+    await flowView.sync({ runTime: 0.45 });
     await s.liveDiagram(flow, () => flow.enlarge(['Clock', 'Page', 'Frames', 'Image', 'Check'], { zoom: 0.95 }));
-    await showFlow({ dim: ['Clock', 'Frames', 'Image'] });
+    this.shown.dim = ['Clock', 'Frames', 'Image'];
+    await flowView.sync({ runTime: 0.45 });
     this.state.timing = { motion: Number(motion.toFixed(2)), held: Number(held.toFixed(2)), words };
     // One bar per phase of the 'fork' step, to scale: the timing the state records.
     await s.enter(s.view((st) => drawTimeline(field(st, 'timing'), colours)), {

@@ -1,3 +1,4 @@
+import type { Setting } from '../../../explain/index.ts';
 import { Rectangle, Text, Group, Circle, Cross, Line, Arrow, keyed } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
 import { counted } from '../lib/format.ts';
@@ -9,13 +10,12 @@ export type Ink = { ink: string; soft: string; good: string; bad: string; emphas
 export interface RateRun { rate: number; offered: boolean; responses: number[]; found: number }
 /** The opening steps' state: the offered rates' answers, each rate's run, and the rate the page never built. */
 export interface SentenceState { offered: { rate: number; r10: number }[]; runs: RateRun[]; pending: { rate: number } }
-/** A setting as a scene declares it. */
-interface Setting { id: string; label: string; default: string; options: { value: string; label: string }[] }
+type Link = { asked: string; opens: string; refused?: string };
 /** The token bucket's rate setting, each scenario it makes with R10's answer there, and where two links land. */
 export interface Choice {
   setting: Setting;
   scenarios: { rate: string; r10: number; default: boolean }[];
-  links: { asked: string; opens: string; refused?: string }[];
+  links: [Link, Link];
 }
 /** The 'fork' step on the page: seconds moving, seconds still, and the words its caption holds. */
 export interface Timing { motion: number; held: number; words: number }
@@ -105,8 +105,7 @@ export function drawUnbuilt(st: SentenceState, requests: number, c: Ink): Mobjec
  * along the left side to the default scenario.
  */
 export function drawChoice(choice: Choice, c: Ink): Group {
-  const { setting, scenarios: built, links: asked } = choice;
-  const [listed, refusedLink] = asked as [Choice['links'][number], Choice['links'][number]];
+  const { setting, scenarios: built, links: [listed, refusedLink] } = choice;
   const W = 3.1,
     H = 0.68,
     pitch = 0.8,
@@ -147,8 +146,8 @@ export function drawChoice(choice: Choice, c: Ink): Group {
       arrow(linkX, right + 0.08, at, color),
     );
   const index = (rate: string) => built.findIndex((o) => o.rate === rate);
-  const four = link(`?rate=${listed.asked}`, y(index(listed.opens)), c.ink);
-  const unknown = link(`?rate=${refusedLink.asked}`, slotY, c.bad);
+  const known = link(`?${setting.id}=${listed.asked}`, y(index(listed.opens)), c.ink);
+  const unknown = link(`?${setting.id}=${refusedLink.asked}`, slotY, c.bad);
   const defaultY = y(built.findIndex((o) => o.default));
   const tag = new Text('the default scenario', { fontSize: 0.3, color: c.emphasis, anchor: 'start' }).moveTo([right + 0.3, defaultY], [-1, 0]);
   // Refused, the link falls back along the left side to the default scenario.
@@ -165,7 +164,7 @@ export function drawChoice(choice: Choice, c: Ink): Group {
     new Text(`“${refusedLink.asked}” is not an option`, { fontSize: 0.28, color: c.bad }).moveTo([0, slotY - H / 2 - 0.4]),
     new Text('so the page opens the default scenario', { fontSize: 0.28, color: c.emphasis }).moveTo([0, slotY - H / 2 - 0.8]),
   );
-  return new Group(heading, scenarios, tag, four, unknown, redirect, refusal);
+  return new Group(heading, scenarios, tag, known, unknown, redirect, refusal);
 }
 
 /** One bar per phase of the 'fork' step, to scale: moving, then still under its caption. */
