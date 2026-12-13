@@ -1,5 +1,5 @@
 import { Scene, Text } from '../../../src/index.ts';
-import { stage, setting, settingsOf, having, view } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, having } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import { drawContext, label } from '../../../explain/drawing.ts';
 import { SAMPLE, GAP, drawLayout, drawAdvance, drawRulers, drawCuts } from './picture.ts';
@@ -127,7 +127,7 @@ export default class FontMetrics extends Scene {
     await s.clear();
     this.state = { ...rulers, advances: Object.fromEntries(CUTS.map((cut) => [cut, word(cut).advance()])) };
     const advances = () => having(this.state, 'advances').advances;
-    const rows = view(this, (st) => drawCuts(having(st, 'advances'), CUTS, word, pen), { place: false });
+    const rows = s.view((st) => drawCuts(having(st, 'advances'), CUTS, word, pen));
     s.opening(rows);
     await s.enter(rows, {
       describe: () =>

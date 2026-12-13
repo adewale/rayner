@@ -1,7 +1,7 @@
 import { Scene, AnimationGroup, Succession, Text, Group, FadeIn, Transform, linear } from '../../../src/index.ts';
 import type { View, Choreography, ExplainerMeta } from '../../../explain/index.ts';
 import type { ScheduledAnimation, Vec, Mobject, Arrow } from '../../../src/index.ts';
-import { stage, setting, settingsOf, Machine, view, answerOf } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, Machine, answerOf } from '../../../explain/index.ts';
 import { TYPE, code } from '../../../explain/drawing.ts';
 import { ringStory, ringStart, ringNext } from './model.ts';
 import type { RingState, RingEvent } from './model.ts';
@@ -117,7 +117,7 @@ export default class RingBufferExplainer extends Scene {
     await s.clear();
     const start = ringStart(SLOTS);
     this.state = { ...start };
-    const ring = (this.ring = view(this, ringPicture, { place: false }));
+    const ring = (this.ring = s.view(ringPicture));
     s.keep(ring, { describe: ringWords });
     // Checked on every frame by rayner check: a pointer moving between slots goes round the ring,
     // never across it, so its arrow always starts on the pointers' circle.
@@ -135,21 +135,21 @@ export default class RingBufferExplainer extends Scene {
       return checked;
     });
     // Keep each field name with its value above the active operation.
-    const readout = (this.readout = view(this, (st) => new Group(
+    const readout = (this.readout = s.view((st) => new Group(
       ...(['head', 'tail', 'length'] as const).flatMap((name, i) => {
         const x = -0.25 + i * 2.6;
         const label = new Text(name, { fontSize: TYPE.small, color: s.look.soft }).moveTo([x, 2.68], [-1, 0]);
         return [label, new Text(String(st[name]), { fontSize: TYPE.label, color: ink }).moveTo([label.box()![2] + 0.2, 2.68], [-1, 0])];
       }),
-    ), { place: false }));
+    )));
     s.keep(readout, { describe: () => `Head ${this.state.head}, tail ${this.state.tail}, length ${this.state.length}` });
     await this.play(new FadeIn(ring));
     await this.play(new FadeIn(readout));
     const outcome = (st: RingState) => st.error ?? (st.returned ? `returned ${st.returned.join(', ')}` : 'ok');
     const summary = (st: RingState) => st.operation ? `${st.operation}: ${outcome(st)}` : 'Push into an empty ring';
-    const results = (this.results = view(this, (st) => new Text(summary(st), {
+    const results = (this.results = s.view((st) => new Text(summary(st), {
       fontSize: TYPE.label, color: st.error ? s.look.bad : ink, weight: 'bold',
-    }).moveTo([3.5, 1.84]), { place: false }));
+    }).moveTo([3.5, 1.84])));
     await s.enter(results, { describe: () => summary(this.state), runTime: 0.35 });
     const codePanel = (this.code = s.view((st, _shown, drawing) => {
       const lines = st.operation === 'pop' ? POP : PUSH;

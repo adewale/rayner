@@ -1,6 +1,6 @@
 import { Scene, FadeOut, Create } from '../../../src/index.ts';
 import type { Box, Group } from '../../../src/index.ts';
-import { stage, setting, settingsOf, regionBox, mermaid, answerOf, view, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, regionBox, mermaid, answerOf, having } from '../../../explain/index.ts';
 import type { Diagram, View, ExplainerMeta } from '../../../explain/index.ts';
 import { callout } from '../../../explain/drawing.ts';
 import { stateCards } from '../lib/state-cards.ts';
@@ -125,7 +125,7 @@ export default class PgPageExplainer extends Scene {
 
     /** The parts of the state the steps so far have recorded. */
     const st = <K extends keyof PgState>(...needs: [K, ...K[]]) => having(this.state, ...needs);
-    const { cardOf, enterCard } = stateCards(this, s);
+    const { cardOf, enterCard } = stateCards(s);
     // ------------------------------------------------------------------ the question, on an empty page
     // The page's outline, header and size are the same in every scenario (picture.ts).
     const { outline, header, headerLabel, pageSize } = drawPage(colours);
@@ -148,11 +148,11 @@ export default class PgPageExplainer extends Scene {
     // The two value sizes the question compares, narrow integer first.
     this.state.pair = [narrow, wide].map((x) => ({ label: x.label, valueBytes: valueBytes(x) }));
     // The free space the empty page records, said in it.
-    const freeLabel = view(this, (state) => drawEmptyFree(having(state, 'empty').empty.free, colours), { place: false });
+    const freeLabel = s.view((state) => drawEmptyFree(having(state, 'empty').empty.free, colours));
     await s.enter(outline, header, headerLabel, freeLabel, pageSize, { describe: pageWords });
     /** A callout drawn from the state, drawn in and kept. */
     const calloutOf = async (draw: (st: PgState) => Group) => {
-      const v = view(this, draw, { place: false });
+      const v = s.view(draw);
       s.keep(v);
       await this.play(new Create(v, { runTime: 0.6, lagRatio: 0.15 }));
       return v;
@@ -203,11 +203,9 @@ export default class PgPageExplainer extends Scene {
       RX = 1.7,
       TOP = 2.35;
     const rowAt = (shown: PgShown): [number, number] => (shown.grid === 'left' ? [LX, TOP] : [GX, GY]);
-    const row = view(this, (state) => drawFirstRow(having(state, 'row').row, colours), { place: false });
-    const mine = view(this, (state, shown) => drawTupleGrid(having(state, 'tuple').tuple, ...rowAt(shown), colours), { place: false });
-    const keys = view(this, (state) => drawKeyGroup(having(state, 'tuple').tuple, GX + 8 * CELL + 0.45, GY - 0.25, colours), {
-      place: false,
-    });
+    const row = s.view((state) => drawFirstRow(having(state, 'row').row, colours));
+    const mine = s.view((state, shown) => drawTupleGrid(having(state, 'tuple').tuple, ...rowAt(shown), colours));
+    const keys = s.view((state) => drawKeyGroup(having(state, 'tuple').tuple, GX + 8 * CELL + 0.45, GY - 0.25, colours));
     await s.enter(row, { describe: pageWords });
     await s.enter(mine, keys, { describe: () => gridWords(st('tuple').tuple) });
     // pageinspect on Postgres 18.6 (heap_page_items and page_header of block 0 after one insert),
@@ -272,7 +270,7 @@ export default class PgPageExplainer extends Scene {
     await this.play(mine.animate.shift([LX - GX, TOP - GY]), { runTime: 0.6 });
     this.shown.grid = 'left';
     /** The titles and keys of both tuples, with the other type's grid on the right. */
-    const pair = view(this, (state) => drawPair(having(state, 'tuples').tuples, LX, RX, TOP, colours), { place: false });
+    const pair = s.view((state) => drawPair(having(state, 'tuples').tuples, LX, RX, TOP, colours));
     await s.enter(pair, { describe: () => `${gridWords(st('tuples').tuples[0])} ${gridWords(st('tuples').tuples[1])}` });
     // Where the two differ: the bytes one type uses for its value and the other leaves as padding.
     const [ours, other] = st('tuples').tuples;

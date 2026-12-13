@@ -1,5 +1,5 @@
 import { Scene, Group } from '../../../src/index.ts';
-import { stage, setting, settingsOf, answerOf, view, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, answerOf, having } from '../../../explain/index.ts';
 import { card, code } from '../../../explain/drawing.ts';
 import type { Diagram, PictureNote, View, ExplainerMeta } from '../../../explain/index.ts';
 import { SINGLES, WRAPS, OPENING, OPENING_TYPE, build, nameOf, isSend, isSync, quadrantOf, threads } from './model.ts';
@@ -167,7 +167,7 @@ export default class SendSyncExplainer extends Scene {
     ) => {
       await showChart(chartOf, { notes: [{ id: `point:${point}:label`, text: `Send: ${yesNo(send)}, Sync: ${yesNo(sync)}`, side: 'below', size: SIZE }] });
       await s.enter(typeof words === 'function'
-        ? view(this, (state) => new Group(...lines(words(state), RIGHT[3])), { place: false })
+        ? s.view((state) => new Group(...lines(words(state), RIGHT[3])))
         : new Group(...lines(words, RIGHT[3])));
       await locator(here);
     };

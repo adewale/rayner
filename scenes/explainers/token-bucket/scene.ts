@@ -2,7 +2,7 @@ import { Scene, FadeIn, Create, Transform, AnimationGroup, Succession, keyed } f
 import { rushFrom, thereAndBack } from '../../../extras/index.ts';
 import type { View, ExplainerMeta } from '../../../explain/index.ts';
 import type { ScheduledAnimation, VMobject } from '../../../src/index.ts';
-import { stage, settingsOf, Machine, view } from '../../../explain/index.ts';
+import { stage, settingsOf, Machine } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
 import type { CodeBlock } from '../../../explain/drawing.ts';
 import { RATES, RATE_SETTING, TIMES, runAt } from './example.ts';
@@ -161,9 +161,9 @@ export default class TokenBucketExplainer extends Scene {
     });
     await s.clear();
     const start = this.state;
-    const gauge = view(this, gaugePicture, { place: false });
-    const chart = view(this, chartPicture, { place: false });
-    const chips = view(this, chipsPicture, { place: false });
+    const gauge = s.view(gaugePicture);
+    const chart = s.view(chartPicture);
+    const chips = s.view(chipsPicture);
     // The balance card describes itself, its values as the readout writes them.
     const readout = s.view((state, _shown, drawing) => drawReadout(drawing, state, formatState));
     this.readout = readout;
@@ -363,8 +363,9 @@ export default class TokenBucketExplainer extends Scene {
     // The curves explain refill in earlier steps. End on a large comparison of
     // their outcomes, so a phone reader sees all three rates together.
     await s.clear();
-    const comparison = view(this, (state) =>
+    const comparison = s.view((state) =>
       drawComparison(RATES.map((r) => [r, r === rate ? state.responses : runs.get(r)!.map((c) => (c.ok ? 200 : 429))] as const), rate, TIMES.length, colours),
+      'center',
     );
     this.readout = comparison;
     await s.enter(comparison, {

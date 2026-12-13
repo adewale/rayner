@@ -1,6 +1,6 @@
 import type { Evidence, Box } from '../../../src/index.ts';
 import { Scene, FadeIn, FadeOut } from '../../../src/index.ts';
-import { stage, setting, settingsOf, regionBox, answerOf, view, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, regionBox, answerOf, having } from '../../../explain/index.ts';
 import type { Diagram, Side, View, ExplainerMeta } from '../../../explain/index.ts';
 import type { CodeBlock } from '../../../explain/drawing.ts';
 import { type Repo, parseTree } from './model.ts';
@@ -96,7 +96,7 @@ export default class GitExplainer extends Scene {
         const focus = shown.focus?.[name];
         return codePanel(s.drawing, name, lines(g), at, focus);
       };
-      return { v: view(this, draw, { place: false }) };
+      return { v: s.view(draw) };
     };
     const focus = async (code: { v: View }, name: string, lines: [number, number]) => {
       this.shown.focus = { ...(this.shown.focus ?? {}), [name]: lines };
@@ -120,8 +120,8 @@ export default class GitExplainer extends Scene {
     this.state.hello = hello;
     // The bytes Git hashes: the header's and the content's, and the id they hash to.
     this.state.blob = { id: hello, bytes: all, header: header.length };
-    const body = view(this, (state) => blobCells(having(state, 'blob').blob, 'content', colours), { place: false }),
-      head = view(this, (state) => blobCells(having(state, 'blob').blob, 'header', colours), { place: false });
+    const body = s.view((state) => blobCells(having(state, 'blob').blob, 'content', colours)),
+      head = s.view((state) => blobCells(having(state, 'blob').blob, 'header', colours));
     const blobOf = () => having(this.state, 'blob').blob;
     await s.enter(body, {
       runTime: 0.5,
@@ -136,11 +136,11 @@ export default class GitExplainer extends Scene {
       },
     });
     const { arrow, how } = hashArrow(s.look.soft);
-    const idView = view(this, (state) => blobIdRow(having(state, 'blob').blob.id, colours), { place: false });
+    const idView = s.view((state) => blobIdRow(having(state, 'blob').blob.id, colours));
     await s.enter(arrow, how, { runTime: 0.4, describe: 'An arrow labelled SHA-1 from the bytes to their id' });
     await s.enter(idView, { runTime: 0.6, describe: () => `The blob id ${blobOf().id}, its first seven digits highlighted` });
     // The short name every later picture uses is this prefix of the real id.
-    const abbrev = view(this, (state) => abbrevBrace(having(state, 'blob').blob.id, colours), { place: false });
+    const abbrev = s.view((state) => abbrevBrace(having(state, 'blob').blob.id, colours));
     await s.enter(abbrev, {
       runTime: 0.4,
       describe: () => `A brace under the first seven digits, ${short(blobOf().id)}: the name later pictures give the blob`,
@@ -176,7 +176,7 @@ export default class GitExplainer extends Scene {
     };
     const note = async (id: string, part: string, text: string, side: Side) => {
       this.shown.notes = [...(this.shown.notes ?? []), { id, part, text, side }];
-      const v = view(this, notePicture(id), { place: false });
+      const v = s.view(notePicture(id));
       notes.set(id, v);
       await s.enter(v, { runTime: 0.35, shift: [0, -0.06] });
     };
@@ -292,7 +292,7 @@ export default class GitExplainer extends Scene {
     const shared = reused ? 'hello.txt' : null;
     // The rows the state records: commit one's alone, then both, with the blob they share outlined in each.
     this.state.rows = { commits: [rowOf('commit one', c1)], shared: null };
-    const rows = view(this, (state) => commitRows(having(state, 'rows').rows, colours), { place: false });
+    const rows = s.view((state) => commitRows(having(state, 'rows').rows, colours));
     const rowsInWords = () => {
       const r = having(this.state, 'rows').rows;
       return r.commits.length === 1
@@ -319,7 +319,7 @@ export default class GitExplainer extends Scene {
       // Tree two names the very object tree one names: the same box moves across, id and all.
       // Drawn first over commit one's box, then in tree two's row: a copy of the box, moved across.
       this.shown.copied = false;
-      same = view(this, (state, shown) => sharedBlob(having(state, 'rows').rows, shown.copied ? 1 : 0, colours), { place: false });
+      same = s.view((state, shown) => sharedBlob(having(state, 'rows').rows, shown.copied ? 1 : 0, colours));
       s.keep(same, { describe: rowsInWords });
       this.add(same);
       this.shown.copied = true;
@@ -382,15 +382,11 @@ export default class GitExplainer extends Scene {
     const idLabels = [label('Ids that changed, old above new', -1.35), label('tree one', -1.8), label('tree two', -2.1), label('commit one', -2.6), label('commit two', -2.9)];
     /** One id of the state, old or new, coloured where it agrees with the other place for place. */
     const idView2 = (kind: 'tree' | 'commit', age: 'old' | 'new') =>
-      view(
-        this,
-        (state, shown) => {
-          const g = having(state, 't1', 't2', 'c1', 'c2');
-          const [old, now] = kind === 'tree' ? [g.t1, g.t2] : [g.c1, g.c2];
-          return changedId({ old, now }, kind, age, !!shown.idsChanged, idX, colours);
-        },
-        { place: false },
-      );
+      s.view((state, shown) => {
+        const g = having(state, 't1', 't2', 'c1', 'c2');
+        const [old, now] = kind === 'tree' ? [g.t1, g.t2] : [g.c1, g.c2];
+        return changedId({ old, now }, kind, age, !!shown.idsChanged, idX, colours);
+      });
     this.shown.idsChanged = false;
     const ids = { treeOld: idView2('tree', 'old'), commitOld: idView2('commit', 'old'), treeNew: idView2('tree', 'new'), commitNew: idView2('commit', 'new') };
     await s.enter(...idLabels, ids.treeOld, ids.commitOld, {

@@ -1,6 +1,6 @@
 import { Scene, Group, Text, keyed } from '../../../src/index.ts';
 import type { Box, Mobject } from '../../../src/index.ts';
-import { stage, setting, settingsOf, regionBox, answerOf, view, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, regionBox, answerOf, having } from '../../../explain/index.ts';
 import type { Diagram, Side, View, ExplainerMeta } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
 import type { CodeBlock } from '../../../explain/drawing.ts';
@@ -213,7 +213,7 @@ export default class MermaidExplainer extends Scene {
       const source = block(having(st, 'sources').sources.main!.split('\n'));
       return source.moveTo([SIDE[0], SIDE[3] - 0.5], [-1, 1]);
     };
-    const sourcePanel = view(this, (st) => keyed(sourceAt(st), 'mermaid-source'), { place: false });
+    const sourcePanel = s.view((st) => keyed(sourceAt(st), 'mermaid-source'));
     await s.enter(sourcePanel, { runTime: 0.35 });
 
     await this.step('verify', {
@@ -248,14 +248,10 @@ export default class MermaidExplainer extends Scene {
       await restyle(main, 'main', { marks: parts.map((part) => ({ part, tone: 'emphasis', as: verified.warnings.length ? 'flagged' : 'checked' })) });
     }
     // The verifier's report sits under the source it checked.
-    const reportPanel = view(
-      this,
-      (st) => {
-        const report = block(reportLines(having(st, 'report').report));
-        return keyed(report.moveTo([SIDE[0], sourceAt(st).box()![1] - GAP], [-1, 1]), 'mermaid-report');
-      },
-      { place: false },
-    );
+    const reportPanel = s.view((st) => {
+      const report = block(reportLines(having(st, 'report').report));
+      return keyed(report.moveTo([SIDE[0], sourceAt(st).box()![1] - GAP], [-1, 1]), 'mermaid-report');
+    });
     await s.enter(reportPanel, { runTime: 0.35 });
 
     // A source the renderer cannot draw: its text, the pinned verifier's report on it, the line that breaks it.
@@ -285,7 +281,7 @@ export default class MermaidExplainer extends Scene {
 
     /** The side column of a step: code panels from the state's lines, stacked. */
     const column = (key: string) =>
-      view(this, (st) => keyed(new Group(...stack(...having(st, 'column').column.map((lines) => block(lines)))), key), { place: false });
+      s.view((st) => keyed(new Group(...stack(...having(st, 'column').column.map((lines) => block(lines)))), key));
     if (swapped) {
       await this.step('flagged', {
         title: 'Delete both labels, and the verifier warns twice',
@@ -319,7 +315,7 @@ export default class MermaidExplainer extends Scene {
         const ops = having(st, 'ops').ops;
         return stack(block(ops.flatMap((op) => [`{ kind: '${op.kind}',`, `  target: '${op.target}',`, `  label: '${op.label}' }`]), 0.3, SIDE, [0, ops.length * 3 - 1]))[0] as CodeBlock;
       };
-      const opsPanel = view(this, (st) => keyed(opsBlock(st), 'mermaid-ops'), { place: false });
+      const opsPanel = s.view((st) => keyed(opsBlock(st), 'mermaid-ops'));
       await s.enter(opsPanel, { runTime: 0.35 });
       // The edits are replayed through Agentic Mermaid at build time, and must give the labelled source.
       await repaired.morph({ source: GOOD }, { ops: OPS });
@@ -327,15 +323,11 @@ export default class MermaidExplainer extends Scene {
       await restyle(v, 'main', { marks: OPS.map((op) => ({ part: `edge:${op.target}`, tone: 'emphasis', as: 'marked' })) });
       const rerun = reportOf(repaired);
       this.state.rerun = { ok: rerun.ok, warnings: rerun.warnings.length };
-      const rerunPanel = view(
-        this,
-        (st) => {
-          const r = having(st, 'rerun').rerun;
-          const panel = block([`verify(flow).ok: ${r.ok}`, `warnings: ${r.warnings}`]);
-          return keyed(panel.moveTo([SIDE[0], opsBlock(st).box()![1] - GAP], [-1, 1]), 'mermaid-rerun');
-        },
-        { place: false },
-      );
+      const rerunPanel = s.view((st) => {
+        const r = having(st, 'rerun').rerun;
+        const panel = block([`verify(flow).ok: ${r.ok}`, `warnings: ${r.warnings}`]);
+        return keyed(panel.moveTo([SIDE[0], opsBlock(st).box()![1] - GAP], [-1, 1]), 'mermaid-rerun');
+      });
       await s.enter(rerunPanel, { runTime: 0.35 });
     }
 
@@ -392,18 +384,14 @@ export default class MermaidExplainer extends Scene {
     // on a 320 px phone with both reports in one view.
     const between = (rows.wrong[1] + rows.right[3]) / 2;
     const reportBeside = (row: 'wrong' | 'right') =>
-      view(
-        this,
-        (state) => {
-          const st = having(having(state, 'hit'), 'reports');
-          const r = st.reports[row];
-          const target = st.hit[row].node;
-          const panel = block([`yes to ${target}`, `ok: ${r.ok}`, `warnings: ${r.warnings}`, `Hit test: ${target === 'Reply' ? 'pass' : 'fail'}`], REPORT_SIZE);
-          panel.moveTo([REPORT_X, row === 'wrong' ? between + 0.1 : between - 0.1], [-1, row === 'wrong' ? -1 : 1]);
-          return keyed(panel, `mermaid-report-${row}`);
-        },
-        { place: false },
-      );
+      s.view((state) => {
+        const st = having(having(state, 'hit'), 'reports');
+        const r = st.reports[row];
+        const target = st.hit[row].node;
+        const panel = block([`yes to ${target}`, `ok: ${r.ok}`, `warnings: ${r.warnings}`, `Hit test: ${target === 'Reply' ? 'pass' : 'fail'}`], REPORT_SIZE);
+        panel.moveTo([REPORT_X, row === 'wrong' ? between + 0.1 : between - 0.1], [-1, row === 'wrong' ? -1 : 1]);
+        return keyed(panel, `mermaid-report-${row}`);
+      });
     const reports = { wrong: reportBeside('wrong'), right: reportBeside('right') };
     await s.enter(reports.wrong, reports.right, { runTime: 0.35 });
     // On a phone the step opens on the two reports, whose first lines name where each yes path ends;

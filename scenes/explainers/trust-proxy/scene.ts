@@ -1,6 +1,6 @@
 import { Scene, Text, Group, FadeIn, keyed } from '../../../src/index.ts';
 import type { Box, FadeOptions } from '../../../src/index.ts';
-import { stage, settingsOf, regionBox, answerOf as scriptAnswerOf, view, having } from '../../../explain/index.ts';
+import { stage, settingsOf, regionBox, answerOf as scriptAnswerOf, having } from '../../../explain/index.ts';
 import type { View, ExplainerMeta } from '../../../explain/index.ts';
 import { card, code, legend } from '../../../explain/drawing.ts';
 import type { CardOptions, CardRow } from '../../../explain/drawing.ts';
@@ -503,8 +503,8 @@ export default class TrustProxyExplainer extends Scene {
       const count = Object.keys(all).find((t) => t !== 'list') as TrustKey;
       return { count, byCount: asPositions(count), byList: asPositions('list') };
     };
-    const positionsPanel = view(this, (st) => { const r = routesState(st); return drawRoutesPanel(r.count, r.byCount, -7.55, 'routes-positions', colours).panel; }, { place: false }),
-      addressesPanel = view(this, (st) => drawRoutesPanel('list', routesState(st).byList, 0.15, 'routes-addresses', colours).panel, { place: false });
+    const positionsPanel = s.view((st) => { const r = routesState(st); return drawRoutesPanel(r.count, r.byCount, -7.55, 'routes-positions', colours).panel; }),
+      addressesPanel = s.view((st) => drawRoutesPanel('list', routesState(st).byList, 0.15, 'routes-addresses', colours).panel);
     const tell = (t: TrustKey, routes: Record<Route, Position[]>) =>
       ROUTES.map(
         (q) =>
@@ -796,14 +796,10 @@ export default class TrustProxyExplainer extends Scene {
       const cell = (t: TrustKey, q: RequestKey): Cell => ({ ip: ips[t][REQUEST_KEYS.indexOf(q)]!, ...answers[t][REQUEST_KEYS.indexOf(q)]! });
       return { cell, setting };
     };
-    const table = view(
-      this,
-      (st) => {
-        const { cell: cellOf, setting } = tableOf(st);
-        return drawAnswerTable(cellOf, setting, REQUEST_LABEL, { head: SIZE, body: BIG }, colours);
-      },
-      { place: false },
-    );
+    const table = s.view((st) => {
+      const { cell: cellOf, setting } = tableOf(st);
+      return drawAnswerTable(cellOf, setting, REQUEST_LABEL, { head: SIZE, body: BIG }, colours);
+    });
     await s.enter(table, {
       describe: () => {
         const { cell: cellOf, setting } = tableOf(this.state);

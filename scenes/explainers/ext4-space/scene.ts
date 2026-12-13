@@ -1,6 +1,6 @@
 import { Scene, FadeOut } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
-import { stage, settingsOf, regionBox, mermaid, answerOf, view, having } from '../../../explain/index.ts';
+import { stage, settingsOf, regionBox, mermaid, answerOf, having } from '../../../explain/index.ts';
 import { card } from '../../../explain/drawing.ts';
 import { stateCards } from '../lib/state-cards.ts';
 import type { Diagram, View, Having, ExplainerMeta } from '../../../explain/index.ts';
@@ -149,7 +149,7 @@ export default class Ext4SpaceExplainer extends Scene {
       l = sp.layout;
     const of = (n: number) => percent(n, l.blocks);
     const ofMeta = (n: number) => percent(n, l.metadata);
-    const { cardOf, enterCard } = stateCards(this, s);
+    const { cardOf, enterCard } = stateCards(s);
     /** The state's parts the steps so far have recorded. */
     const st = <K extends keyof Ext4State>(...needs: [K, ...K[]]) => having(this.state, ...needs);
     /** Diagram `d` shown by a view of `shown[name]`, its marks. */
@@ -214,7 +214,7 @@ export default class Ext4SpaceExplainer extends Scene {
     // The pies are drawn from the slices each step records.
     const d3: Diagram = await s.show({ source: pie(answerNames, `Every 4 KiB block of ${name}`, st('df').df.pie) }, { box: PIE });
     this.shown.answer = {};
-    const answerView = view(this, (state, shown) => drawAnswer(answerSource(state), { marks: shown.answer ?? {} }), { place: false });
+    const answerView = s.view((state, shown) => drawAnswer(answerSource(state), { marks: shown.answer ?? {} }));
     // Compare the picture the animation landed on with a fresh source selected from state.
     answerView.current.become(d3.picture());
     this.add(answerView);

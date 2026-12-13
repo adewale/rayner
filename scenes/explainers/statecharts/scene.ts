@@ -1,7 +1,7 @@
 import { Scene, Group, Dot, FadeIn, AnimationGroup, Succession, CurvedArrow } from '../../../src/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import type { Match, Box, Mobject, Arrow } from '../../../src/index.ts';
-import { stage, regionBox, view, having, Machine } from '../../../explain/index.ts';
+import { stage, regionBox, having, Machine } from '../../../explain/index.ts';
 import { CONTROLS, RUNS, player, coffee, coffeeWithFrother, flatten, run, activeStates, chartCounts, flatCounts, send, drivenStart, drivenNext, events as chartEvents } from './model.ts';
 import type { StateNode, Driven } from './model.ts';
 import { PLAYBACK, VOLUME, SUBTITLES, cellKey, cellOf, FLAT, CHART, TRACE, COFFEE, fit, scaleFor, coffeeLayout, coffeePicture, flatPicture, chartPicture, tracePicture } from './picture.ts';
@@ -89,7 +89,7 @@ export default class Statecharts extends Scene {
     };
     this.state = { current: null } satisfies Model;
     this.shown = { chapter: 'machine' } satisfies Shown;
-    const main = view(this, (st, sh) => (drawn = picture(st, sh)).group, { place: false });
+    const main = s.view((st, sh) => (drawn = picture(st, sh)).group);
     const describe = { describe: () => drawn.words.join('; ') };
     const show = (chapter: Chapter) => { this.shown = { chapter } satisfies Shown; };
     /** A new picture: clear the stage and fade the next one in. */

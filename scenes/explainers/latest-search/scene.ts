@@ -2,7 +2,7 @@ import { Scene, Transform, AnimationGroup, Succession, Cross } from '../../../sr
 import { rushInto } from '../../../extras/index.ts';
 import type { Choreography, Transition, ExplainerMeta } from '../../../explain/index.ts';
 import type { ScheduledAnimation } from '../../../src/index.ts';
-import { stage, setting, settingsOf, answerOf, Machine, view, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, answerOf, Machine, having } from '../../../explain/index.ts';
 import { TYPED, story, raceTimeline, raceTracks, raceWords, tickX, trackY } from './picture.ts';
 import type { RaceStep, LatestSearchState } from './picture.ts';
 import { raceStart, raceNext, raceShowsStale, RACE_EVENTS } from './model.ts';
@@ -137,11 +137,11 @@ export default class LatestSearchExplainer extends Scene {
     await s.clear();
     this.state = raceStart(true);
     const drawing = s.drawing;
-    const page = view(this, st => {
+    const page = s.view(st => {
       const result = raceOf(st).page;
       return card(drawing, [['Result', result ? TYPED[result] : 'Nothing published yet']],
         { title: 'Published page', at: 'full', width: 12, size: 0.65 });
-    }, { place: false });
+    });
     const pageMachine = new Machine(this, {
       start: raceStart(true), events: RACE_EVENTS, next: (st, event) => raceNext(raceOf(st), event),
       observe: st => raceOf(st).page, views: [page], runTime: 0.6,

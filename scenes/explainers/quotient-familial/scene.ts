@@ -1,7 +1,7 @@
 import { Scene, Group, Create } from '../../../src/index.ts';
 import { callout, card, code } from '../../../explain/drawing.ts';
 import type { CardRow, CardOptions, Card } from '../../../explain/drawing.ts';
-import { stage, answerOf, setting, settingsOf, regionBox, mermaid, view, having } from '../../../explain/index.ts';
+import { stage, answerOf, setting, settingsOf, regionBox, mermaid, having } from '../../../explain/index.ts';
 import type { View, Diagram, Having, ExplainerMeta } from '../../../explain/index.ts';
 import { impot, bareme, tranche, repartition, BAREME, PARAMS, euros, pourcent, partsTexte, NNBSP } from './model.ts';
 import type { Impot } from './model.ts';
@@ -194,7 +194,7 @@ export default class QuotientFamilialExplainer extends Scene {
     const flow = await s.show({ source: FLOW }, { box: TOP });
     /** A callout drawn from the state, drawn in and kept. */
     const calloutOf = async (draw: (st: QfState) => Group) => {
-      const v = view(this, (st) => draw(st), { place: false });
+      const v = s.view((st) => draw(st));
       s.keep(v);
       await this.play(new Create(v, { runTime: 0.6, lagRatio: 0.15 }));
       return v;

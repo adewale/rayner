@@ -1,6 +1,6 @@
 import { Scene, AnimationGroup, FadeIn, linear, keyed } from '../../../src/index.ts';
 import type { View, ExplainerMeta } from '../../../explain/index.ts';
-import { stage, setting, settingsOf, answerOf, view } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, answerOf } from '../../../explain/index.ts';
 import {
   position,
   POSITIONS,
@@ -133,8 +133,8 @@ export default class PeriodicGroupsExplainer extends Scene {
     await s.clear();
     this.state = { ...base, note: 'column', band: true, members: members.map((m) => m.z), gaps: jumps };
     // Both pictures are drawn from this.state, so every resting picture is the state it shows.
-    const table = view(this, (state) => drawTable(state, followed), { place: false });
-    const notes = view(this, (state) => drawNotes(state, followed), { place: false });
+    const table = s.view((state) => drawTable(state, followed));
+    const notes = s.view((state) => drawNotes(state, followed));
     // Named, so each redraw's evidence says which picture it paired.
     keyed(table, 'periodic:table');
     keyed(notes, 'periodic:notes');

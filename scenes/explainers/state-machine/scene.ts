@@ -1,7 +1,7 @@
 import { frames, RING, drawSocketCard, branchSpans, drawTrails, drawRing, drawBranch, walkToken, SEND_LINES } from './picture.ts';
 import { Scene, Text, Create, FadeIn, AnimationGroup, Succession } from '../../../src/index.ts';
 import type { ScheduledAnimation } from '../../../src/index.ts';
-import { stage, setting, settingsOf, regionBox, answerOf, Machine, view } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, regionBox, answerOf, Machine } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
 import type { Card, CodeBlock } from '../../../explain/drawing.ts';
 import type { View, Choreography, ExplainerMeta } from '../../../explain/index.ts';
@@ -85,9 +85,9 @@ export default class StateMachineExplainer extends Scene {
     // Three pictures of the socket's state, each its own view so each change is its own region. The
     // drawn diagram takes the live one's place: the live diagram stays the source of geometry and of
     // the diagram's description, and the reader sees the state's picture.
-    const diagram = view(this, (st) => drawTrails(d, st), { place: false });
-    const ring = view(this, (st) => drawRing(d, st), { place: false });
-    const branch = view(this, (st) => drawBranch(st, spans), { place: false });
+    const diagram = s.view((st) => drawTrails(d, st));
+    const ring = s.view((st) => drawRing(d, st));
+    const branch = s.view((st) => drawBranch(st, spans));
     s.keep(diagram);
     s.keep(ring, { describe: () => `A ring around ${socket().ready}, the readyState the socket is in` });
     s.keep(branch, {

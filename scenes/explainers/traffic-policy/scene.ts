@@ -1,6 +1,6 @@
 import { Scene, Group, keyed } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
-import { stage, setting, settingsOf, regionBox, mermaid, answerOf, view, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, regionBox, mermaid, answerOf, having } from '../../../explain/index.ts';
 import { card, code } from '../../../explain/drawing.ts';
 import type { CardRow, CardOptions, Card } from '../../../explain/drawing.ts';
 import type { View, Diagram, PictureNote, Having, ExplainerMeta } from '../../../explain/index.ts';
@@ -440,14 +440,10 @@ export default class TrafficPolicyExplainer extends Scene {
     });
     this.state.flow = { cluster: flowState('cluster'), local: flowState('local') };
     // Both panels are one view of the recorded flows.
-    const panels = view(
-      this,
-      (state) => {
-        const both = flowPictures(having(state, 'flow'));
-        return new Group(both.cluster.group, both.local.group);
-      },
-      { place: false },
-    );
+    const panels = s.view((state) => {
+      const both = flowPictures(having(state, 'flow'));
+      return new Group(both.cluster.group, both.local.group);
+    });
     await s.enter(panels, {
       describe: () => {
         const both = flowPictures(having(this.state, 'flow'));

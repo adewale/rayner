@@ -294,9 +294,13 @@
     },
     {
       "feature": "Pictures rebuilt from state",
-      "uses": "`view(scene, draw)`, `view.sync()`; `assertViewFollowsState` in `rayner/testing`",
+      "uses": "`s.view(draw)` on a stage or `view(scene, draw)` on its own, then `.sync()`. Check with `assertViewFollowsState` in `rayner/testing`.",
       "guide": "[Views](VIEWS.md)",
       "items": [
+        {
+          "label": "s.view",
+          "pattern": "\\bs\\.view\\("
+        },
         {
           "name": "view"
         },
@@ -443,13 +447,16 @@
     {
       "explaining": "Nested or parallel states",
       "start": "A Mermaid `stateDiagram-v2` with composites and regions ([recipe](../../docs/REFERENCE.md#state-machines-and-graphs)); `statecharts` when position carries meaning",
-      "shows": "`statecharts`: native boxes and arrows drawn from a model's states and transitions; a keyed `view` whose parts keep their identity as a grid becomes regions; a flat and a structured drawing side by side",
+      "shows": "In `statecharts`, `s.view` draws boxes and arrows from model state. Keys preserve identity as a grid becomes regions. Compare the flat and structured drawings side by side.",
       "scenes": [
         "statecharts"
       ],
       "names": [
-        "view"
-      ]
+        "stage"
+      ],
+      "patterns": {
+        "s.view": "\\bs\\.view\\("
+      }
     },
     {
       "explaining": "A race or ordering bug",
@@ -478,32 +485,34 @@
     {
       "explaining": "Identity, hashing or text that changes",
       "start": "`exgit`, `glyph`",
-      "shows": "`exgit`: Git's objects drawn as `view`s of the repository's state and synced as each command runs, a `BraceLabel` on the abbreviated id; `glyph`: a `Transform` with `match: 'shapes'` pairs letters by their outlines",
+      "shows": "In `exgit`, `s.view` draws the repository after each command and a `BraceLabel` marks the abbreviated ID. In `glyph`, a `Transform` with `match: 'shapes'` pairs letters by outline.",
       "scenes": [
         "exgit",
         "glyph"
       ],
       "names": [
-        "view",
+        "stage",
         "BraceLabel",
         "Transform"
       ],
       "patterns": {
-        "match: 'shapes'": "match: 'shapes'"
+        "match: 'shapes'": "match: 'shapes'",
+        "s.view": "\\bs\\.view\\("
       }
     },
     {
       "explaining": "Keyed cells or nodes rearranged between pictures of the same state",
       "start": "`periodic-groups`",
-      "shows": "`view(...).sync()`, which matches by key; `match: { by: 'key', fallback }` for unkeyed parts that should stay put, `text: 'whole'` when a relabelled part is a new thing (`statecharts`); `find(key)` to address a part",
+      "shows": "Draw with `s.view(draw)` and sync with `match: { by: 'key', fallback }` to keep unkeyed parts in place. Use `find(key)` to address a part.",
       "scenes": [
         "periodic-groups"
       ],
       "names": [
-        "view"
+        "stage"
       ],
       "patterns": {
-        "by: 'key'": "by: 'key'"
+        "by: 'key'": "by: 'key'",
+        "s.view": "\\bs\\.view\\("
       }
     },
     {
@@ -633,17 +642,18 @@
     },
     {
       "feature": "One line of code lit",
-      "uses": "a `view` of `code(s.drawing, lines, { lit })`, synced when `lit` changes",
+      "uses": "Draw `code(drawing, lines, { lit })` in `s.view` and sync when `lit` changes",
       "guide": "[Code spans](CODE.md)",
       "scenes": [
         "trust-proxy"
       ],
       "names": [
-        "view",
+        "stage",
         "code"
       ],
       "patterns": {
-        "lit": "\\blit:"
+        "lit": "\\blit:",
+        "s.view": "\\bs\\.view\\("
       }
     },
     {
@@ -905,17 +915,18 @@
     },
     {
       "feature": "A picture that follows the model's state",
-      "uses": "`this.state`, `view(this, draw)`, then `.sync()` after the state changes",
+      "uses": "`this.state`, `s.view(draw)`, then `.sync()` after the state changes",
       "guide": "[Views](VIEWS.md)",
       "scenes": [
         "ring-buffer"
       ],
       "names": [
-        "view"
+        "stage"
       ],
       "patterns": {
         "this.state": "\\bthis\\.state\\b",
-        ".sync()": "\\.sync\\("
+        ".sync()": "\\.sync\\(",
+        "s.view": "\\bs\\.view\\("
       }
     },
     {

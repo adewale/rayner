@@ -1,7 +1,7 @@
 import { Scene, Group, Text, FadeIn, Transform, AnimationGroup, Succession, keyed } from '../../../src/index.ts';
 import type { Choreography, Transition, ExplainerMeta } from '../../../explain/index.ts';
 import type { ScheduledAnimation, Mobject, Match } from '../../../src/index.ts';
-import { stage, setting, settingsOf, Machine, view, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, Machine, having } from '../../../explain/index.ts';
 import { monty, montyExample, threeDoorWorlds, threeDoorCells, oddsAfter, roundStart, roundNext, roundDoor, roundResult, ROUND_EVENTS } from './model.ts';
 import type { Host, Opener, Round, RoundEvent } from './model.ts';
 import { label, tile, stat, emphasised } from '../../../explain/drawing.ts';
@@ -227,7 +227,7 @@ export default class MontyHall extends Scene {
     // What the round marks is emphasis the phone's close-ups visit first and review holds to the
     // caption: your door, and the door the host opened, while the round plays (the prediction asks
     // about the same doors; its caption is the question, so it marks nothing new).
-    const main = view(this, (st, sh) => {
+    const main = s.view((st, sh) => {
       const chapter = sh.chapter ?? 'choice', r = roundOf(st);
       const drawn = keyed(picture(chapter, r), 'monty-picture');
       if (chapter === 'choice') {
@@ -237,7 +237,7 @@ export default class MontyHall extends Scene {
         if (opened) emphasised(opened, `opened: ${door(r.opened!)}, ${r.shows}`);
       }
       return drawn;
-    }, { place: false });
+    });
     const shown = (next: Chapter) => { this.shown = { chapter: next }; };
     const describe = { describe: () => words.join('. ') };
     const fresh = async (next: Chapter) => {

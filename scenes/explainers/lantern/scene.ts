@@ -1,6 +1,6 @@
 import { Scene, Rectangle, Dot, FadeIn, Transform, Animation, toSvgString, renderFrame, StringSink } from '../../../src/index.ts';
 import type { Box, Mobject, Vec } from '../../../src/index.ts';
-import { stage, regionBox, setting, settingsOf, answerOf, view, having } from '../../../explain/index.ts';
+import { stage, regionBox, setting, settingsOf, answerOf, having } from '../../../explain/index.ts';
 import type { Diagram, PictureNote, ExplainerMeta } from '../../../explain/index.ts';
 import { START, END, tiny, timelinePicture, checkPicture, playedLabel, seekedLabel, playedPicture, seekPicture, rulerPicture, sinkNote } from './picture.ts';
 import type { Motion, TinyFrame, Still, Seek, TimelineState, CheckState } from './picture.ts';
@@ -353,7 +353,7 @@ export default class LanternExplainer extends Scene {
     this.state.frameAtSeek = run.seekAt;
     this.state.ruler = { fps: this.fps, times: Array.from({ length: 9 }, (_, n) => (n * 1000) / this.fps) };
     // The scene time of each frame the state records, and when each sink takes it.
-    const ruler = view(this, (st) => rulerPicture(having(st, 'ruler').ruler.times, RULER_TOP, c), { place: false });
+    const ruler = s.view((st) => rulerPicture(having(st, 'ruler').ruler.times, RULER_TOP, c));
     await s.enter(ruler);
 
     await this.step('objects', {

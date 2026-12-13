@@ -1,5 +1,5 @@
 import { table } from '../../../explain/drawing.ts';
-import { answerOf, view, having } from '../../../explain/index.ts';
+import { answerOf, having } from '../../../explain/index.ts';
 import { Scene, Text, FadeIn } from '../../../src/index.ts';
 import type { EndedStep } from '../../../src/index.ts';
 import { stage, regionBox } from '../../../explain/index.ts';
@@ -119,9 +119,9 @@ export default class ForkExplainer extends Scene {
     this.state.runs = RATES.map((r) => runOf(r, true));
     this.state.pending = { rate: UNBUILT };
     // The offered rates' rows, R10's column outlined, with the header and the key: a picture of the runs the state records.
-    const answers = view(this, (st) => drawOffered(having(st, 'offered', 'runs', 'pending'), colours), { place: false });
+    const answers = s.view((st) => drawOffered(having(st, 'offered', 'runs', 'pending'), colours));
     // Under them, the rate the page never built: a question mark until its run is in the state, then its row.
-    const unbuiltRow = view(this, (st) => drawUnbuilt(having(st, 'offered', 'runs', 'pending'), TIMES.length, colours), { place: false });
+    const unbuiltRow = s.view((st) => drawUnbuilt(having(st, 'offered', 'runs', 'pending'), TIMES.length, colours));
     await s.enter(answers, {
       describe: () => {
         const offered = sentenceState().runs.filter((r) => r.offered);
@@ -311,7 +311,7 @@ export default class ForkExplainer extends Scene {
     await showFlow({ dim: ['Clock', 'Frames', 'Image'] });
     this.state.timing = { motion: Number(motion.toFixed(2)), held: Number(held.toFixed(2)), words };
     // One bar per phase of the 'fork' step, to scale: the timing the state records.
-    const timeline = view(this, (st) => drawTimeline(having(st, 'timing').timing, colours), { place: false });
+    const timeline = s.view((st) => drawTimeline(having(st, 'timing').timing, colours));
     await s.enter(timeline, {
       describe: () => {
         const t = having(this.state, 'timing').timing;

@@ -1,6 +1,6 @@
 import { Scene, FadeIn, FadeOut, Create, keyed } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
-import { stage, setting, settingsOf, view, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, having } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import { emphasised, dimension, callout } from '../../../explain/drawing.ts';
 import { sunlight, daylightYear, noonShare, noonPatch, sunDistance, declinationOn, MID_MONTH } from './model.ts';
@@ -142,8 +142,8 @@ export default class SeasonsExplainer extends Scene {
     };
     /** A solstice's globe and its noon ray, each a view of the state, described from it. */
     const solstice = (month: 'June' | 'December') => {
-      const globe = view(this, (st) => sideOf(st, month, colours).drawing, { place: false });
-      const ray = view(this, (st) => sideOf(st, month, colours).ray, { place: false });
+      const globe = s.view((st) => sideOf(st, month, colours).drawing);
+      const ray = s.view((st) => sideOf(st, month, colours).ray);
       return {
         globe,
         ray,
@@ -197,7 +197,7 @@ export default class SeasonsExplainer extends Scene {
     });
     // June's share of overhead sunlight; the December step adds December's.
     this.state.noonShare = { june: juneShare };
-    const notes = view(this, (st) => drawNoon(st, colours).notes, { place: false });
+    const notes = s.view((st) => drawNoon(st, colours).notes);
     // The stage's camera: the heading and its line stay on screen, over the band.
     await this.play(s.focus(drawNoon(now(), colours).view, { exact: true, runTime: 1.2 }), ...[juneSaid, sun].map((m) => new FadeOut(m, { runTime: 1.2 })));
     await s.enter(notes, {
@@ -287,7 +287,7 @@ export default class SeasonsExplainer extends Scene {
     emphasised(juneDaylight, null);
     this.state.patch = { june: junePatch, december: decPatch };
     await this.play(...[juneSaid, decSaid].map((c) => new FadeOut(c, { runTime: 0.3 })));
-    const spread = view(this, (st) => drawSpread(st, colours), { place: false });
+    const spread = s.view((st) => drawSpread(st, colours));
     await s.enter(spread, {
       describe: () => {
         const st = now(),
@@ -400,7 +400,7 @@ export default class SeasonsExplainer extends Scene {
     // Solstices and equinoxes: a guide and a name at each, fixed by the calendar, and the model's day
     // length there, a view of the state's events.
     const guides = drawGuides(axes, EVENTS, colours);
-    const marks = view(this, (st) => drawEventMarks(axes, having(st, 'events').events, EVENTS, colours), { place: false });
+    const marks = s.view((st) => drawEventMarks(axes, having(st, 'events').events, EVENTS, colours));
     s.keep(guides, {
       describe: 'Dashed lines at the March and September equinoxes and the June and December solstices',
     });
@@ -486,7 +486,7 @@ export default class SeasonsExplainer extends Scene {
     }
     // The two causes on one scale, beside the chart: sunlight falls off as 1 / distance². A view of the
     // state's bars.
-    const bars = view(this, (st) => drawBars(st, colours).bars, { place: false });
+    const bars = s.view((st) => drawBars(st, colours).bars);
     await s.enter(bars, {
       describe: () => {
         const st = now(),

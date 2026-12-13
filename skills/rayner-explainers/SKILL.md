@@ -17,7 +17,7 @@ Rayner is for connecting explanations to executable, testable accounts of realit
 
 ## Choose the smallest picture
 
-Start with `stage(this).steps(...)` and named scalar values. Use `draw` for geometry. To follow an object across changes, keep its key in `s.view(draw)`. Use settings to compare assumptions. For reader choices, give a [machine](../../docs/MACHINES.md) the model’s event list and `next` function so the story and reader follow the same rules.
+Start with `stage(this).steps(...)` and named scalar values. Use `draw` for geometry. To follow an object across changes, keep its key in `s.view(draw)`. Use settings to compare assumptions. For reader choices, give a [machine](../../docs/MACHINES.md) the model’s ordered events and `next` function. When every event has a button, derive the event type from that list as in [Door](../../scenes/tutorial/door/model.ts).
 
 Animate identity, relationships, timing and changes of perspective. Await a single action directly (`await v.sync()`). Group actions with `this.play` when their timing matters together. Watch the motion, then inspect the step with reduced motion.
 
@@ -48,11 +48,11 @@ Borrow a technique from the nearest [worked example](../../docs/WORKED-EXAMPLES.
 | A data structure changing step by step | `ring-buffer` | No diagram: native shapes drawn as views of `scene.state`, a `Machine` of push and pop, each event's motion authored with the transition's `t.choreograph`, `c.follow` for the pointers |
 | A state machine | `state-machine` | A state diagram driven as a `Machine` by a model run against the real client (Node’s WebSocket), and code spans of its real `send()` boxed from the branch it ran |
 | A model the reader could drive with events | `scenes/tutorial/door` (what `rayner init --machine` writes), `statecharts` (the frother) | A `Machine` over the model's step, refusals with reasons, a live last step; `rayner check` draws states up to the exploration limit |
-| Nested or parallel states | A Mermaid `stateDiagram-v2` with composites and regions ([recipe](../../docs/REFERENCE.md#state-machines-and-graphs)); `statecharts` when position carries meaning | `statecharts`: native boxes and arrows drawn from a model's states and transitions; a keyed `view` whose parts keep their identity as a grid becomes regions; a flat and a structured drawing side by side |
+| Nested or parallel states | A Mermaid `stateDiagram-v2` with composites and regions ([recipe](../../docs/REFERENCE.md#state-machines-and-graphs)); `statecharts` when position carries meaning | In `statecharts`, `s.view` draws boxes and arrows from model state. Keys preserve identity as a grid becomes regions. Compare the flat and structured drawings side by side. |
 | A race or ordering bug | `latest-search` | A real controlled-promise run that opens on the unguarded race (the page ends on the older query) before naming the ticket that fixes it; guard and completion order change the displayed result |
 | A rate or a model's numbers over time | `token-bucket`, `seasons` | `token-bucket`: `Axes`, `lineGraph`, `g.follow` for the gauge and the line from one elapsed time; `seasons`: `Axes.plot`; a setting that reruns the model |
-| Identity, hashing or text that changes | `exgit`, `glyph` | `exgit`: Git's objects drawn as `view`s of the repository's state and synced as each command runs, a `BraceLabel` on the abbreviated id; `glyph`: a `Transform` with `match: 'shapes'` pairs letters by their outlines |
-| Keyed cells or nodes rearranged between pictures of the same state | `periodic-groups` | `view(...).sync()`, which matches by key; `match: { by: 'key', fallback }` for unkeyed parts that should stay put, `text: 'whole'` when a relabelled part is a new thing (`statecharts`); `find(key)` to address a part |
+| Identity, hashing or text that changes | `exgit`, `glyph` | In `exgit`, `s.view` draws the repository after each command and a `BraceLabel` marks the abbreviated ID. In `glyph`, a `Transform` with `match: 'shapes'` pairs letters by outline. |
+| Keyed cells or nodes rearranged between pictures of the same state | `periodic-groups` | Draw with `s.view(draw)` and sync with `match: { by: 'key', fallback }` to keep unkeyed parts in place. Use `find(key)` to address a part. |
 | A real tool's behaviour, checked against it | `isdigit`, `gtfs`, `traffic-policy` | A model checked against the tool's own output, with a fidelity test |
 | Records, schedules or shares | `gtfs` (ER, gantt), `pg-page` (pie), `cert-renewal` (timeline) | Diagram families beyond flowcharts |
 | A subject in another language | `quotient-familial` | `meta.lang: 'fr'`; descriptions in French |

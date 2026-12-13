@@ -1,5 +1,5 @@
 import { Scene, Text, FadeOut, Create } from '../../../src/index.ts';
-import { stage, settingsOf, regionBox, answerOf, view, having } from '../../../explain/index.ts';
+import { stage, settingsOf, regionBox, answerOf, having } from '../../../explain/index.ts';
 import { card, code, callout } from '../../../explain/drawing.ts';
 import type { CardOptions, CardRow } from '../../../explain/drawing.ts';
 import type { Diagram, Side, ExplainerMeta } from '../../../explain/index.ts';
@@ -392,7 +392,7 @@ export default class CertRenewalExplainer extends Scene {
       renewsAt: renewsHere,
     };
     const marginState = (st: CertState) => having(st, 'margin').margin;
-    const marginView = view(this, (st) => drawMargin(marginState(st).rows, colours), { place: false });
+    const marginView = s.view((st) => drawMargin(marginState(st).rows, colours));
     await s.enter(marginView, {
       describe: () => {
         const marginRows = marginState(this.state).rows;
@@ -515,8 +515,8 @@ export default class CertRenewalExplainer extends Scene {
       lifetime: key,
       window,
     };
-    const axisView = view(this, (st) => drawAxis(yearRun(st), colours), { place: false }),
-      upperStrip = view(this, (st) => drawStrip(yearRun(st), 1.2, RULES[yearRun(st).rule].name, colours), { place: false });
+    const axisView = s.view((st) => drawAxis(yearRun(st), colours)),
+      upperStrip = s.view((st) => drawStrip(yearRun(st), 1.2, RULES[yearRun(st).rule].name, colours));
     await s.enter(axisView, upperStrip, {
       describe: () =>
         `A ${yearRun(this.state).lifetime === '160h' ? 'two weeks' : 'a year'} axis from 1 March 2028 with one strip of ticks. ${words(yearRun(this.state))}`,
@@ -549,7 +549,7 @@ export default class CertRenewalExplainer extends Scene {
       renewalsPerYear: theirs.renewalsPerYear,
     };
     // The lower strip is drawn to the year's axis: the lifetime and window come from the year step's run.
-    const lowerStrip = view(this, (st) => drawStrip(otherRun(st), -0.55, RULES[otherRun(st).rule].name, colours), { place: false });
+    const lowerStrip = s.view((st) => drawStrip(otherRun(st), -0.55, RULES[otherRun(st).rule].name, colours));
     await s.enter(lowerStrip, { describe: () => `A second strip. ${words(otherRun(this.state))}` });
     // The step compares the two rules, so a phone's tour reads both strips, not only the new one.
     s.opening(upperStrip, lowerStrip);
