@@ -282,9 +282,18 @@ marks the line the reader is following. A view keeps the colours, lettering,
 direction and language the stage had when you created it. A fixed panel can take
 its rows or lines directly.
 
-To enter two views together and keep both handles for later changes, build each
-with `s.view` and call `await s.enter(first, second)`. For a larger drawing that
-includes a panel, build the pieces together.
+To enter two panels together, keep their actions and play them together.
+The action’s `value` is the same view that awaiting a single panel returns.
+
+```ts
+const left = s.card(st => ({ rows: [['Available', st.available]], at: 'left' }));
+const right = s.code(st => ({ lines: st.source, at: 'right' }));
+await this.play(left, right);
+this.state = next(this.state);
+await this.play(left.value.sync(), right.value.sync());
+```
+
+For a larger drawing that includes a panel, build the pieces together.
 
 ```ts
 import { Group } from 'rayner';
