@@ -4,7 +4,6 @@ import { stage, setting, settingsOf, regionBox, answerOf, having } from '../../.
 import type { Diagram, Side, View, ExplainerMeta } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
 import type { CodeBlock } from '../../../explain/drawing.ts';
-import { field } from '../lib/field.ts';
 // This explainer has no model of its own: its reports are agentic-mermaid 0.5.1's, for small three-node
 // flowcharts, captured with each diagram's snapshot (the broken source's is written below). It does not
 // establish what Mermaid implementations in general accept, and the cache-hit check is our own
@@ -131,9 +130,9 @@ export default class MermaidExplainer extends Scene {
     const live = new Map<Slot, Diagram>();
     /** What the diagram in `slot` shows: its marks and notes from `shown`, its source checked against the model's; `prefix` keeps two diagrams' part keys apart. */
     const diagramPicture = (slot: Slot, prefix: string) => (state: MermaidState, shown: MermaidShown) => {
-      const d = live.get(slot), source = field(state, 'sources')[slot];
+      const d = live.get(slot), source = having(state, 'sources').sources[slot];
       if (!d || d.spec.source !== source) throw new Error(`The ${slot} diagram on show is not the one the state records`);
-      const st = field(shown, 'diagrams')[slot]!;
+      const st = having(shown, 'diagrams').diagrams[slot]!;
       return {
         marks: Object.fromEntries(st.marks.map((m) => [m.part, { color: colors[m.tone], as: m.as }])),
         notes: st.notes.map((n) => ({ id: n.part, text: n.text, side: n.side, ...(n.size ? { size: n.size } : {}) })),
@@ -157,7 +156,7 @@ export default class MermaidExplainer extends Scene {
     };
     /** Change how a diagram is shown, and play its view's change. */
     const restyle = async (v: View, slot: Slot, change: Partial<DiagramState>, runTime = 0.45) => {
-      const all = field(this.shown, 'diagrams');
+      const all = having(this.shown, 'diagrams').diagrams;
       this.shown.diagrams = { ...all, [slot]: { ...all[slot]!, ...change } };
       await v.sync({ staged: false, runTime });
     };
@@ -207,7 +206,7 @@ export default class MermaidExplainer extends Scene {
     const main = adopt('main');
     // The source beside it, near the top of the side, leaving room under it for the report the next step adds.
     const sourceAt = (st: MermaidState) => {
-      const source = block(field(st, 'sources').main!.split('\n'));
+      const source = block(having(st, 'sources').sources.main!.split('\n'));
       return source.moveTo([SIDE[0], SIDE[3] - 0.5], [-1, 1]);
     };
     const sourcePanel = s.view((st) => keyed(sourceAt(st), 'mermaid-source'));
@@ -246,7 +245,7 @@ export default class MermaidExplainer extends Scene {
     }
     // The verifier's report sits under the source it checked.
     const reportPanel = s.view((st) => {
-      const report = block(reportLines(field(st, 'report')));
+      const report = block(reportLines(having(st, 'report').report));
       return keyed(report.moveTo([SIDE[0], sourceAt(st).box()![1] - GAP], [-1, 1]), 'mermaid-report');
     });
     await s.enter(reportPanel, { runTime: 0.35 });
@@ -278,7 +277,7 @@ export default class MermaidExplainer extends Scene {
 
     /** The side column of a step: code panels from the state's lines, stacked. */
     const column = (key: string) =>
-      s.view((st) => keyed(new Group(...stack(...field(st, 'column').map((lines) => block(lines)))), key));
+      s.view((st) => keyed(new Group(...stack(...having(st, 'column').column.map((lines) => block(lines)))), key));
     if (swapped) {
       await this.step('flagged', {
         title: 'Delete both labels, and the verifier warns twice',
@@ -309,7 +308,7 @@ export default class MermaidExplainer extends Scene {
       this.state.ops = OPS;
       /** The edits as code, in the side column, all in focus. */
       const opsBlock = (st: MermaidState) => {
-        const ops = field(st, 'ops');
+        const ops = having(st, 'ops').ops;
         return stack(block(ops.flatMap((op) => [`{ kind: '${op.kind}',`, `  target: '${op.target}',`, `  label: '${op.label}' }`]), 0.3, SIDE, [0, ops.length * 3 - 1]))[0] as CodeBlock;
       };
       const opsPanel = s.view((st) => keyed(opsBlock(st), 'mermaid-ops'));
@@ -321,7 +320,7 @@ export default class MermaidExplainer extends Scene {
       const rerun = reportOf(repaired);
       this.state.rerun = { ok: rerun.ok, warnings: rerun.warnings.length };
       const rerunPanel = s.view((st) => {
-        const r = field(st, 'rerun');
+        const r = having(st, 'rerun').rerun;
         const panel = block([`verify(flow).ok: ${r.ok}`, `warnings: ${r.warnings}`]);
         return keyed(panel.moveTo([SIDE[0], opsBlock(st).box()![1] - GAP], [-1, 1]), 'mermaid-rerun');
       });

@@ -1,9 +1,8 @@
 import { Scene } from '../../../src/index.ts';
-import { stage, setting, settingsOf, answerOf } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, answerOf, having } from '../../../explain/index.ts';
 import { card, code } from '../../../explain/drawing.ts';
 import type { Card } from '../../../explain/drawing.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
-import { field } from '../lib/field.ts';
 
 const ROWS: [string, number][] = [['Field', 123]];
 /** The two cards' placement and the one field-direction override, as the code panel prints them. */
@@ -88,7 +87,7 @@ export default class LayoutDirectionExplainer extends Scene {
     this.state.field = ROWS[0]![1];
     this.shown.lit = null;
     const cardView = (place: typeof layout.start | typeof layout.end, title: string, key: string) =>
-      s.view((st, sh, drawing) => card(drawing, [['Field', field(st, 'field')]], { ...place, ...CARD, title, lit: sh.lit == null ? null : { row: sh.lit, as: 'updated' }, key }));
+      s.view((st, sh, drawing) => card(drawing, [['Field', having(st, 'field').field]], { ...place, ...CARD, title, lit: sh.lit == null ? null : { row: sh.lit, as: 'updated' }, key }));
     const start = cardView(layout.start, `Start, ${layout.direction}`, 'start-card');
     const end = cardView(layout.end, `End, own ${layout.end.direction}`, 'end-card');
     await s.enter(start, end);

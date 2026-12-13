@@ -4,7 +4,6 @@ import type { ExplainerMeta } from '../../../explain/index.ts';
 import { drawContext, label } from '../../../explain/drawing.ts';
 import { SAMPLE, GAP, drawLayout, drawAdvance, drawRulers, drawCuts } from './picture.ts';
 import type { CutsState, Pen } from './picture.ts';
-import { field } from '../lib/field.ts';
 
 // This page tests one phrase, three EB Garamond cuts (Regular, Bold and Italic outlines, captured and
 // bundled) and two diagram labels; it does not compare other fonts. The diagram deliberately compares
@@ -127,7 +126,7 @@ export default class FontMetrics extends Scene {
     });
     await s.clear();
     this.state = { ...rulers, advances: Object.fromEntries(CUTS.map((cut) => [cut, word(cut).advance()])) };
-    const advances = () => field(this.state, 'advances');
+    const advances = () => having(this.state, 'advances').advances;
     const rows = s.view((st) => drawCuts(having(st, 'advances'), CUTS, word, pen));
     s.opening(rows);
     await s.enter(rows, {
