@@ -20,7 +20,7 @@ One row per idea.
 | Model state | `scene.state` | JSON only; the domain (a bucket's tokens, a statechart's configuration) and nothing about how it is shown; a step records it as `before` and `after` | |
 | What is shown | `scene.shown` | Authored presentation as JSON: which chapter is visible (`shown.chapter`) or which row is emphasised; a view's draw may read it, a machine changes only its `result` field ([transient responses](MACHINES.md#transient-responses)); the trace records it as `shown` | `phase` and `reader` inside `scene.state`; `shown.phase`; helper descriptions mixed into presentation |
 | Derived data | `addJson(part)`, `derivedJson()`, a trace step's `derived` | Computed observations separate from authored state and presentation; the stage registers its picture description as `derived.picture` | Helpers adding fields to `stateJson()` or `shownJson()` |
-| Step | `scene.step(id, meta)` | A stop with a title, line and caption | |
+| Step | `scene.step(id, meta)` | A stop with a title and caption, optionally a line under the title | |
 | Reader questions | `meta.questions`, the script's `## Check yourself` list | The questions the player asks after the last step, each answer behind a disclosure; "check" is kept for verification | `meta.checks` |
 | Step kind | `kind: 'short' \| 'main' \| 'detail'` | Which path a step is on: the reader's short path, the story, or a detail players skip | `reader: true`, `detail: true` |
 | Scenario | `scenario`, `scenariosOf`, `scenarios` | One value for every setting | `variant`, `variantsOf`, `variants`, and `case`, `casesOf`, `cases` (`case` is reserved in JavaScript) |

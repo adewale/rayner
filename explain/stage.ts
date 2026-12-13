@@ -490,6 +490,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
 
   // A projected panel has one identity for its lifetime, even as its content and emphasis change.
   type DrawPanel<Options> = (state: S, shown: Sh) => Options;
+  const panelPrefix = 'stage:panel:';
   let panelNumber = 0;
   function panelEntry<K extends 'lines' | 'rows', T, O extends { key?: string }, P extends Mobject>(
     call: string, field: K, build: (ctx: DrawContext, items: readonly T[], options: O) => P,
@@ -501,11 +502,13 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         build(ctx, items, { ...options, api: call });
       if (typeof input !== 'function') return enterPanel(make(drawing, input, opts), fade);
       if (Object.keys(opts).length) throw new TypeError(`${call}: return options with ${field} inside the drawing function`);
-      const defaultKey = 'stage:panel:' + ++panelNumber;
+      const defaultKey = panelPrefix + ++panelNumber;
       const panel = view(scene, (state, shown, ctx) => {
         const picture = input(state, shown);
         if (!picture || !Object.hasOwn(picture, field) || !Array.isArray(picture[field]))
           throw new TypeError(`${call}: the drawing function must return an object with a ${field} array`);
+        if (picture.key?.startsWith(panelPrefix))
+          throw new TypeError(`${call}: ${panelPrefix} is reserved for automatic panel keys. Omit key or choose a different prefix.`);
         return make(ctx, picture[field], { ...picture, key: picture.key ?? defaultKey });
       }, { drawing, place: false });
       return enterPanel(panel, fade);

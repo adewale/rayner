@@ -589,7 +589,7 @@ test('two projections sync together in the scene language and check required fie
     override async construct() {
       const s = stage(this, { heading: false });
       const left = await s.card(st => ({
-        key: 'stage:panel:1', at: 'left', rows: [['Restant', having(st, 'count').count]],
+        key: 'stock', at: 'left', rows: [['Restant', having(st, 'count').count]],
       }));
       const right = await s.card(st => ({ at: 'right', rows: [['Vendu', 2 - having(st, 'count').count]] }));
       assert.notEqual(left.current.key, right.current.key);
@@ -603,4 +603,14 @@ test('two projections sync together in the scene language and check required fie
     }
   }
   await new Stock(new NullSink()).run();
+});
+
+test('a projected panel cannot claim a generated identity before or after automatic entry', async () => {
+  const { s } = setUp();
+  assert.throws(() => s.card(() => ({ key: 'stage:panel:2', rows: [['Stock', 1]] })).value, /reserved/);
+  const stock = await s.card(() => ({ rows: [['Stock', 1]] }));
+  assert.ok(stock.current.key);
+  assert.throws(() => s.code(() => ({ key: stock.current.key!, lines: ['read()'] })).value, /reserved/);
+  const fixed = await s.card([['Stock', 2]], { key: 'stage:panel:fixed' });
+  assert.equal(fixed.key, 'stage:panel:fixed');
 });
