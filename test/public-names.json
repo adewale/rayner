@@ -616,7 +616,7 @@
       "uses": "`setting`, `settingsOf(this, MyScene)`",
       "guide": "[Settings](REFERENCE.md#settings)",
       "scenes": [
-        "float-sum"
+        "birthday-paradox"
       ],
       "names": [
         "setting", "settingsOf"
@@ -658,18 +658,19 @@
     },
     {
       "feature": "Edited code, the new lines marked",
-      "uses": "`s.view` over `code(drawing, lines, { added })`, synced after the edit",
-      "guide": "[Code spans](CODE.md), [native diff](MATCHING.md#diff-driven)",
+      "uses": "Use `diffLines` to find the added lines. Return `{ lines, added }` from the `s.code` callback and call `codeView.sync()` after the edit",
+      "guide": "[Stage](REFERENCE.md#stage), [native diff](MATCHING.md#diff-driven)",
       "scenes": [
         "ical-recurrence"
       ],
       "names": [
         "stage",
-        "code"
+        "diffLines"
       ],
       "patterns": {
-        "stage view": "\\bs\\.view\\(",
-        "added": "\\badded:"
+        "projected code view": "\\bs\\.code\\(\\w+\\s*=>",
+        "added": "\\badded,",
+        "sync": "\\bcodeView\\.sync\\("
       }
     },
     {

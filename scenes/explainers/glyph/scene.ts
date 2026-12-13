@@ -70,7 +70,6 @@ export default class GlyphExplainer extends Scene {
     const named = (is: number[]) => letters(is).join(', ');
     const stemNames = listed([...new Set(letters(stems))]);
     const signed = (x: number) => `${x < 0 ? '−' : '+'}${Math.abs(x).toFixed(3)}`;
-    const total = mono.advance - sans.advance;
 
     // 1. The puzzle: the same words at the same size, two widths.
     await s.steps([{
@@ -83,15 +82,16 @@ export default class GlyphExplainer extends Scene {
     }], { kind: 'short' });
 
     // 2. The answer: each glyph advances the pen by its own width, and each font sets those widths.
+    const wide = Math.max(mine.width, theirs.width);
+    const { measured, compare, advance } = measuredRows(font, other, wide, ink, soft);
+    const total = advance.mono - advance.sans;
     await this.step('measure', {
       title: 'Each glyph moves the pen on by its own advance',
       line: `Boxed in both rows: Inter’s narrowest letters, ${named(stems)}, and its widest, ${sans.chars[wideAt]}.`,
-      caption: `Width is the sum of the glyphs’ advances, and each font sets its own; the gap between two ticks is one advance. JetBrains Mono gives all ${mono.advances.length} characters ${mono.advances[0]!.toFixed(3)}, so its line is ${mono.advances.length} × ${mono.advances[0]!.toFixed(3)} = ${mono.advance.toFixed(2)}. Inter gives each ${stemNames} only ${narrowest.toFixed(3)}: those ${stems.length} letters supply ${sum(stems).toFixed(2)} of the ${total.toFixed(2)}-unit difference, and the ${listed(letters(narrow))} ${sum(narrow).toFixed(2)}${narrow.some((i) => sans.chars[i] === ' ') ? ', the space without drawing any ink' : ''}. Only the ${listed(letters(wider))} is wider in Inter, giving back ${Math.abs(sum(wider)).toFixed(2)}.`,
+      caption: `Width is the sum of the glyphs’ advances, and each font sets its own; the gap between two ticks is one advance. JetBrains Mono gives all ${mono.advances.length} characters ${mono.advances[0]!.toFixed(3)}, so its line is ${mono.advances.length} × ${mono.advances[0]!.toFixed(3)} = ${advance.mono.toFixed(2)}. Inter gives each ${stemNames} only ${narrowest.toFixed(3)}: those ${stems.length} letters supply ${sum(stems).toFixed(2)} of the ${total.toFixed(2)}-unit difference, and the ${listed(letters(narrow))} ${sum(narrow).toFixed(2)}${narrow.some((i) => sans.chars[i] === ' ') ? ', the space without drawing any ink' : ''}. Only the ${listed(letters(wider))} is wider in Inter, giving back ${Math.abs(sum(wider)).toFixed(2)}.`,
     });
     await s.clear();
-    const wide = Math.max(mine.width, theirs.width);
-    const { measured, compare } = measuredRows(font, other, wide, ink, soft);
-    const units = (f: FontName) => `${runs[f].advance.toFixed(4)} units · ${NAME[f]}`;
+    const units = (f: FontName) => `${advance[f].toFixed(4)} units · ${NAME[f]}`;
     const mineRule = ruler(measured, mine.stops, units(font), hot);
     const theirRule = ruler(compare, theirs.stops, units(other), soft);
     await s.enter(measured, { runTime: 0.5 });
@@ -122,7 +122,7 @@ export default class GlyphExplainer extends Scene {
     // The measuring model; the outline step's short picture has a model of its own, after which this one resumes.
     const measuring = {
       font,
-      width: mine.advance,
+      width: advance[font],
       glyphs: measured.children.length,
       gains: Object.fromEntries(groups.map(([name, is]) => [name, +sum(is).toFixed(3)])),
     };

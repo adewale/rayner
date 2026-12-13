@@ -1,4 +1,4 @@
-import { Group, Text, Line, Rectangle, BraceLabel, SurroundingRectangle, keyed } from '../../../src/index.ts';
+import { Group, Text, Line, Rectangle, BraceLabel, SurroundingRectangle, shaperFor, keyed } from '../../../src/index.ts';
 import type { FontName, Mobject } from '../../../src/index.ts';
 import { label } from '../../../explain/drawing.ts';
 import type { StagedStep } from '../../../explain/index.ts';
@@ -7,13 +7,11 @@ const word = 'Hello, outlines',
 export { word as WORD, size as SIZE };
 export const NAME: Record<FontName, string> = { sans: 'Inter', mono: 'JetBrains Mono' };
 
-/** Keep the shaper's pen stops and the fresh Text's float32 advance distinct.
- * Moving a drawn row would re-round its advance box. */
+/** The shaped run supplies the ruler ticks, including the space that has no ink. */
 export function measure(font: FontName) {
-  const text = new Text(word, { font, fontSize: size });
-  const { width, glyphs } = text.shapeRun(word, size);
+  const { width, glyphs } = shaperFor(font)(word, size);
   return {
-    width, advance: text.advance(),
+    width,
     stops: glyphs.map(g => g.x),
     advances: glyphs.map(g => g.ax),
     chars: glyphs.map(g => word[g.cluster]!),
@@ -127,12 +125,14 @@ export function pairLines(pairs: Array<[Mobject, Mobject]>, ghostOf: (m: Mobject
 }
 
 /** The phrase in both fonts from one left edge: the measured row, stroked in ink, over the other font's row. */
-export function measuredRows(font: FontName, other: FontName, wide: number, ink: string, soft: string): { measured: Text; compare: Text } {
-  const measured = new Text(word, { font, fontSize: size, color: ink });
-  measured.setStroke(ink, 0.012);
-  measured.moveTo([-wide / 2, 2.4], [-1, 0]);
-  const compare = new Text(word, { font: other, fontSize: size, color: soft }).moveTo([-wide / 2, 0.1], [-1, 0]);
-  return { measured, compare };
+export function measuredRows(font: FontName, other: FontName, wide: number, ink: string, soft: string) {
+  const row = (f: FontName) => new Text(word, { font: f, fontSize: size, color: f === font ? ink : soft });
+  const rows = { sans: row('sans'), mono: row('mono') };
+  // Read the actual rows before moving them. Translation can round their float32 advance boxes again.
+  const advance = { sans: rows.sans.advance(), mono: rows.mono.advance() };
+  const measured = rows[font].setStroke(ink, 0.012).moveTo([-wide / 2, 2.4], [-1, 0]);
+  const compare = rows[other].moveTo([-wide / 2, 0.1], [-1, 0]);
+  return { measured, compare, advance };
 }
 
 /** The glyphs at `at` boxed by their advance cells, in each row's colour. */
