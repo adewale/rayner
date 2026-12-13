@@ -188,6 +188,20 @@ function validateModel<S extends object, E extends string>(spec: Pick<Rules<S, E
     throw new RangeError(`${api}: limit must be a positive finite integer`);
 }
 
+// Both prediction and playback use array index order, independent of custom iteration
+// or map methods. Capture the entire list before any rule or timing callback runs.
+function sequenceEvents<E extends string>(events: readonly E[], api: string): E[] {
+  const message = `${api}: expected a dense array of event names`;
+  if (!Array.isArray(events)) throw new TypeError(message);
+  const snapshot: E[] = [];
+  for (let i = 0, n = events.length; i < n; i++) {
+    const event: E | undefined = Object.hasOwn(events, i) ? events[i] : undefined;
+    if (typeof event !== 'string') throw new TypeError(`${message}, missing or invalid entry at index ${i}`);
+    snapshot.push(event);
+  }
+  return snapshot;
+}
+
 function modelOf<S extends object, E extends string>(spec: Rules<S, E>, state: S, event: E) {
   const next = spec.next(state, event);
   return next === undefined ? { refused: null } : isRefusal(next) ? { refused: next.reason } : { next };
@@ -363,8 +377,9 @@ export class Machine<S extends object, E extends string> {
    * Uses the same pure rules and refusals as sendSequence. Playback runs the rules again. */
   preview(events: readonly E[], from: S = this.scene.state): [S, ...S[]] {
     const api = 'machine.preview()';
+    const sequence = sequenceEvents(events, api);
     const states: [S, ...S[]] = [cloneJson(from, api, 'from') as S];
-    for (const event of events) states.push(this.accepted(event, states.at(-1)!, api));
+    for (const event of sequence) states.push(this.accepted(event, states.at(-1)!, api));
     return states;
   }
 
@@ -440,13 +455,14 @@ export class Machine<S extends object, E extends string> {
 
   /** Events in turn, each from where the last left the state (default start: the scene's state now), as one action. */
   sendSequence(events: readonly E[], from: S = this.scene.state): Action {
+    const sequence = sequenceEvents(events, 'machine.sendSequence()');
     let at = from;
-    const schedule = new Succession(events.map((e) => {
+    const schedule = new Succession(sequence.map((e) => {
       const { play, after } = this.schedule(e, at);
       at = after;
       return play;
     }));
-    return turnAction(this.scene, 'machine.sendSequence()', schedule.runTime, () => schedule, events.length ? [stateTarget(this.scene)] : []);
+    return turnAction(this.scene, 'machine.sendSequence()', schedule.runTime, () => schedule, sequence.length ? [stateTarget(this.scene)] : []);
   }
 
   /**

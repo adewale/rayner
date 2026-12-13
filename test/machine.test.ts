@@ -1226,3 +1226,36 @@ test('preview predicts accepted JSON states without playing or preparing motion'
   assert.deepEqual(scene.state, first[2]);
   assert.equal(effects, 2);
 });
+
+test('preview and playback read the same dense own events in index order, even with custom array methods', async () => {
+  const scene = Object.assign(new Scene(new NullSink()), { state: { tag: '' } });
+  const events = ['a', 'b'] as const;
+  const machine = new Machine<{ tag: string }, 'a' | 'b'>(scene, { events, views: [], next: (state, event) => ({ tag: state.tag + event }) });
+  const reordered = Object.assign([...events], {
+    *[Symbol.iterator]() { yield 'b'; yield 'a'; },
+    map() { throw new Error('do not dispatch to an input method'); },
+  });
+  await scene.step('sequence');
+  await machine.sendSequence([]);
+  assert.deepEqual(scene.state, { tag: '' });
+  assert.deepEqual(machine.preview(reordered), [{ tag: '' }, { tag: 'a' }, { tag: 'ab' }]);
+  const playback = machine.sendSequence(reordered);
+  reordered.reverse();
+  await playback;
+  assert.deepEqual(scene.state, { tag: 'ab' });
+});
+
+test('preview and playback reject malformed event lists before running any rule', () => {
+  const scene = Object.assign(new Scene(new NullSink()), { state: { n: 0 } });
+  let runs = 0;
+  const machine = new Machine<Counter, 'a' | 'b'>(scene, { events: ['a', 'b'], views: [], next: st => { runs++; return count(st); } });
+  const sparse = ['a', 'b'];
+  delete sparse[1];
+  const inherited = Object.setPrototypeOf(sparse.slice(), ['a', 'b']);
+  for (const invalid of ['ab', new Set(['a', 'b']), { length: 1, 0: 'a' }, sparse, inherited, [new String('a')]]) {
+    const malformed = invalid as never;
+    assert.throws(() => machine.preview(malformed), /machine.preview\(\): .*array of event names/);
+    assert.throws(() => machine.sendSequence(malformed), /machine.sendSequence\(\): .*array of event names/);
+  }
+  assert.equal(runs, 0);
+});
