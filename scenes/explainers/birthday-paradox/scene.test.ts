@@ -2,17 +2,29 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { birthdayChance, birthdayStory, evenOdds, pairCount, pairShortcut, dateOf } from './model.ts';
 import BirthdayParadox from './scene.ts';
-import { drawn } from './oracle/rooms.ts';
+import { drawn, recorded, selected } from './oracle/rooms.ts';
 import { readFileSync } from 'node:fs';
 import { withIntent } from '../../../explain/testing.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 
 // The scene's metadata with its script's intent adopted, as the command adopts it.
-const scriptMeta = withIntent(BirthdayParadox, readFileSync('scenes/explainers/birthday-paradox/script.md', 'utf8'), 'scenes/explainers/birthday-paradox/script.md').meta as ExplainerMeta;
+const file = 'scenes/explainers/birthday-paradox/script.md';
+const script = readFileSync(file, 'utf8');
+const scriptMeta = withIntent(BirthdayParadox, script, file).meta as ExplainerMeta;
 
 const close=(a:number,b:number)=>assert.ok(Math.abs(a-b)<2e-14,`${a} != ${b}`);
 
 test('the birthday story: thresholds, pairs, the shortcut, dates, and the answer and check questions it asks',()=>{
+  // The reader compares a smaller and a larger room with the default room of 23.
+  assert.equal(BirthdayParadox.settings[0].default, '23');
+  const [small, middle, large] = selected;
+  assert.ok(selected.length === 3 && small && small < 23 && middle === 23 && large && large > 23);
+  const change = script.split('\n').find(line => line.startsWith('- **Changed condition:**'))!;
+  const figures = change.match(/\d+(?:\.\d+)?%?/g)!;
+  for (const n of [small, large]) {
+    assert.ok(figures.includes(String(n * (n - 1) / 2)), `Check the pair count for ${n} people in script.md`);
+    assert.ok(figures.includes((100 * recorded(n, 'any').chance).toFixed(1) + '%'), `Check the odds for ${n} people in script.md`);
+  }
   // 23 people for an even chance of any match; 254 for someone matching one person, who then has 253 others.
   assert.equal(evenOdds('any'),23);assert.equal(evenOdds('one'),254);
   assert.ok(birthdayChance(22,'any')<.5&&birthdayChance(23,'any')>=.5);

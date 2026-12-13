@@ -14,7 +14,7 @@ export function capture() {
   const script = fileURLToPath(new URL('birthdays.py', import.meta.url));
   return execFileSync('python3', [script, ...selected.map(String)], { encoding: 'utf8' });
 }
-if (import.meta.main) writeFileSync(file, capture());
+if (process.argv[1] === fileURLToPath(import.meta.url)) writeFileSync(file, capture());
 
 type Vector = { chance: number; sample: { first: number[]; matched: number; trials: number; seed: number; observed: number } };
 export const fixture: { python: string; birthdays: Record<string, Vector> } = JSON.parse(readFileSync(file, 'utf8'));

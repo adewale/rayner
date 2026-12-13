@@ -11,7 +11,8 @@ export function check(trace:Trace,values:Record<string,string>) {
     // Which picture is showing is not part of the model.
     assert.equal((step.state ?? step.after).chapter,undefined,`birthday-paradox/${step.step}: no chapter in the model`);
   }
-  const m=birthdayStory(Number(values.people));
+  const people = Number(values.people), m = birthdayStory(people);
+  assert.equal(m.people, people, 'the model must use the selected room size');
   // The room the reader scans, then the same room with its repeated dates and the 1,000-room sample.
   assertStepState(trace,'room',{people:m.people,sample:m.sample.first,dates:m.dates});
   const {first:_,...sample}=m.sample;
@@ -36,7 +37,7 @@ export function check(trace:Trace,values:Record<string,string>) {
   assertStepState(trace,'estimate',{pairs:m.pairs,shortcut:1-(364/365)**m.pairs,chance:m.chance});
   assertStepState(trace,'exact',{factors:m.factors,noMatch:m.noMatch,chance:m.chance,occupied:m.people-1});
   // Check the selected room, prediction and both percentages against independent fractions.
-  const any = recorded(m.people, 'any'), one = recorded(m.people, 'one');
+  const any = recorded(people, 'any'), one = recorded(people, 'one');
   assert.deepEqual(m.sample, any.sample);
   assert.ok(Math.abs(m.chance - any.chance) < 2e-14 && Math.abs(m.one - one.chance) < 2e-14);
   const band = any.chance < 0.2 ? 0 : any.chance < 0.4 ? 1 : any.chance < 0.6 ? 2 : 3;
