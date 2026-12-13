@@ -1,6 +1,105 @@
 # Worked examples
 
-After [your first explainer](TUTORIAL.md), use these when the reader needs to follow the same objects across steps or try their own moves. Run the preview commands from a checkout after `npm ci`. The examples below show the package imports you would use in your own project.
+After [your first explainer](TUTORIAL.md), try a recording, diagram or diff. For a complete project, [compare two policies](#compare-two-policies) or [explore a puzzle](#explore-a-puzzle).
+
+## From one input to a picture
+
+In a checkout after `npm ci`, save **one** example as `try/scene.ts` in a new folder. Run `npm run rayner -- preview try --watch`. Save an edit to `scene.ts` to revisit the same step. These small experiments omit the [script and independent tests](TUTORIAL.md) of a finished explanation.
+
+### Recorded trace
+
+<details>
+<summary>Why does request 7 fail when the bucket has tokens?</summary>
+
+Copy [the recording](https://github.com/adewale/rayner/blob/main/scenes/explainers/token-bucket/fixtures/token-bucket-xtime.json) from `scenes/explainers/token-bucket/fixtures/token-bucket-xtime.json` to `try/calls.json`.
+
+<!-- try trace -->
+```ts
+import { Scene } from 'rayner';
+import { stage } from 'rayner/explain';
+import log from './calls.json' with { type: 'json' };
+
+export default class Burst extends Scene {
+  override async construct() {
+    const calls = log.runs['1'].slice(5, 8);
+    await stage(this).steps(calls.map(({ at, status, tokens }, i) => ({
+      id: `r${i + 6}`, title: `Request ${i + 6}`, line: `${at} s`,
+      state: { Status: status, 'Tokens left': tokens },
+      caption: status === 200 ? 'Spent a token.' : 'Less than one token was available.',
+    })));
+  }
+}
+```
+
+Request 7 has only half a token. Change `runs['1']` to `runs['2']`. At twice the refill rate the same request spends a whole token. The balances are **after** each attempt. The [Go recorder](https://github.com/adewale/rayner/tree/main/scenes/explainers/token-bucket/oracle) maps the limiter’s decision to 200 or 429. No HTTP server was involved.
+
+</details>
+
+### Mermaid route
+
+<details>
+<summary>Which link lets a request avoid the database?</summary>
+
+The first preview uses [Chromium](REFERENCE.md#finding-chromium) to capture the diagram.
+
+<!-- try route -->
+```ts
+import { Scene } from 'rayner';
+import { stage } from 'rayner/explain';
+
+export default class Lookup extends Scene {
+  override async construct() {
+    const s = stage(this, { style: 'hand-drawn' });
+    await this.step('lookup', { title: 'What happens at the cache?' });
+    const d = await s.show({ source: `graph LR
+Request[Request] --> H[Handler]
+H --> KV[KV cache]
+KV -->|miss| D1[(D1)]
+KV -->|hit| Reply[Reply]
+D1 --> Reply` });
+    await d.walk([['Request', 'H'], ['H', 'KV']]);
+    await this.step('next', { title: 'Follow the next hop' });
+    const hop = [['KV', 'Reply']] as const;
+    await d.walk(hop);
+    s.diagramView(d, () => ({ marks: d.trail(hop) }));
+    await this.wait(0.25);
+  }
+}
+```
+
+Change the last hop to `['KV', 'D1']` to follow a miss. The walk follows an edge and the trail keeps it visible after the token stops. The diagram alone cannot establish which path a real request took. [Diagram capture](REFERENCE.md#diagrams)
+
+</details>
+
+### Code diff
+
+<details>
+<summary>Who benefits when the limit rises by one?</summary>
+
+<!-- try diff -->
+```ts
+import { Scene, Code, TransformDiff } from 'rayner';
+import { stage } from 'rayner/explain';
+
+export default class Limit extends Scene {
+  override async construct() {
+    const n = 5;
+    const code = (limit: number) => new Code([
+      `const n = ${n}`, `n < ${limit}  // ${n < limit}`,
+    ], { fontSize: 0.6 });
+    const s = stage(this), before = code(5), after = code(6).alignTo(before, [-1, 0]);
+    await this.step('before', { title: 'Does the input pass?' });
+    await s.enter(before);
+    await this.step('after', { title: 'Raise the limit by one' });
+    s.keep(after);
+    await this.play(new TransformDiff(before, after));
+  }
+}
+```
+
+At 5 the result flips from false to true. Set `n` to 4. The edit still happens, but both rules now accept the input. The comments come from evaluating the comparison. `TransformDiff` animates the two code blocks.
+
+</details>
 
 ## Compare two policies
 
@@ -266,7 +365,7 @@ export function endpoints({ pegs }: Tower, move: Move) {
 
 /** The tower after `move`, or the rule that refuses it. */
 export function next(tower: Tower, move: Move) {
-  const copy = structuredClone(tower);
+  const copy = { pegs: tower.pegs.map(p => p.slice()) };
   const { from, to } = endpoints(copy, move);
   const disk = from.pop(), under = to.at(-1);
   if (disk === undefined) return refuse(`peg ${move[0]} is empty`);

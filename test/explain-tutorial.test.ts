@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -10,7 +10,7 @@ import { parseIntent } from '../explain/intent.ts';
 import { collectProject, ROOT } from '../tools/lib/explain-project.ts';
 import { DOCS, docBlocks } from '../tools/repo/lib/docs-code.ts';
 import type { Picture } from '../explain/trace.ts';
-import { assertStepState, assertSteps } from '../explain/testing.ts';
+import { assertStepState, assertSteps, pictureWordsAt } from '../explain/testing.ts';
 import { run } from '../scenes/tutorial/lru-mru/model.ts';
 import { renderFrame } from '../src/index.ts';
 import { withoutNodeWarnings } from './lib/writing-guide.ts';
@@ -282,6 +282,46 @@ test('the tutorial and worked examples print their sources exactly as checked in
   for (const b of printed) assert.equal(b.shown, b.source, `${b.doc} prints ${b.file} as checked in; run node tools/repo/docs-code.ts --write`);
 });
 
+
+test('the three short starts and their suggested edits change the recorded answer, route and code', async () => {
+  const doc = readFileSync('docs/WORKED-EXAMPLES.md', 'utf8');
+  const snippets = new Map([...doc.matchAll(/<!-- try (\w+) -->\n```ts\n([\s\S]*?)```/g)].map(m => [m[1]!, m[2]!]));
+  const folder = await mkdtemp(join(tmpdir(), 'rayner-starts-'));
+  try {
+    await cp('scenes/explainers/token-bucket/fixtures/token-bucket-xtime.json', join(folder, 'calls.json'));
+    await cp('scenes/explainers/mr-cache/scene.snapshots', join(folder, 'route.snapshots'), { recursive: true });
+    const run = async (name: string, edit?: [string, string]) => {
+      const source = snippets.get(name);
+      assert.ok(source, name);
+      const file = join(folder, name + '.ts');
+      await writeFile(file, edit ? source.replace(...edit) : source);
+      const { scenarios } = await collectProject(file, { capture: false });
+      return scenarios[0]!;
+    };
+    const { trace: calls } = await run('trace');
+    assertSteps(calls, ['r6', 'r7', 'r8']);
+    assertStepState(calls, 'r7', { Status: 429, 'Tokens left': 0.5 });
+    assertStepState((await run('trace', ["runs['1']", "runs['2']"])).trace, 'r7', { Status: 200, 'Tokens left': 0 });
+
+    for (const hit of [true, false]) {
+      const { Scene, trace: route } = await run('route', hit ? undefined : ["['KV', 'Reply']", "['KV', 'D1']"]);
+      const walks = route.steps.flatMap(s => s.evidence ?? []).filter(e => e.kind === 'diagram-walk');
+      assert.deepEqual(walks.map(e => [e.from, e.to]), [['Request', 'H'], ['H', 'KV'], ['KV', hit ? 'Reply' : 'D1']]);
+      // A mark added after the final frame can appear in the trace but never reach a reader.
+      const frame = await renderFrame(Scene, route.steps.at(-1)!.frame1);
+      const travelled = [hit ? 'KV cache → Reply: hit' : 'KV cache → D1: miss'];
+      assert.partialDeepStrictEqual(frame.derivedJson().picture, { entries: [{ marked: { travelled } }] });
+    }
+    for (const n of [5, 4]) {
+      const { trace: diff } = await run('diff', n === 5 ? undefined : ['const n = 5', 'const n = 4']);
+      assert.ok(diff.steps[1]!.evidence?.some(e => e.kind === 'diff'));
+      assert.ok(pictureWordsAt(diff, 'before').full.includes('n < 5  // ' + (n === 4)));
+      assert.ok(pictureWordsAt(diff, 'after').full.includes('n < 6  // true'));
+    }
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+});
 
 test('Hanoi initialises frame zero from the bound disk setting', async () => {
   const project = await collectProject('scenes/tutorial/hanoi/', { write: false });
