@@ -73,7 +73,7 @@ const hopTarget = (counts: readonly number[]) =>
     .filter((p) => p.node === 1)
     .at(-1)!.id;
 
-const podList = (ids: readonly string[]) => (ids.length === 1 ? `pod ${ids[0]}` : `pods ${listed(ids)}`);
+const podList = (ids: readonly string[]) => (ids.length === 1 ? `Pod ${ids[0]}` : `Pods ${listed(ids)}`);
 const nodeList = (nodes: readonly number[]) => listed(nodes.map((j) => NODES[j]!));
 /** "Node 1 runs 3 pods, Node 2 runs 1 and Node 3 runs none." */
 const placementWords = (counts: readonly number[]) =>
@@ -94,7 +94,7 @@ function byShare(s: Record<string, Q>): [Q, string[]][] {
 const shareRows = (s: Record<string, Q>) =>
   byShare(s).map(
     ([share, ids]) =>
-      [podList(ids).replace(/^p/, 'P'), `${frac(share)}${ids.length > 1 ? ' each' : ''} (${percent(share)})`] as const,
+      [podList(ids), `${frac(share)}${ids.length > 1 ? ' each' : ''} (${percent(share)})`] as const,
   );
 
 // The widest Cluster topology needs the full stage width to keep every
@@ -334,7 +334,7 @@ export default class TrafficPolicyExplainer extends Scene {
     await this.step('shares', {
       title: even
         ? `Yes. Each pod gets ${frac(top[0])} of the requests`
-        : `No. ${podList(top[1])} ${top[1].length > 1 ? 'get' : 'gets'} ${frac(top[0])} of the requests; ${podList(low[1])} ${low[1].length > 1 ? `get ${frac(low[0])} each` : `gets ${frac(low[0])}`}`,
+        : `No. ${podList(top[1])} ${top[1].length > 1 ? 'get' : 'gets'} ${frac(top[0])} of the requests. ${podList(low[1])} ${low[1].length > 1 ? `get ${frac(low[0])} each` : `gets ${frac(low[0])}`}`,
       line:
         policy === 'cluster'
           ? `Each node splits its 1/3 among all ${n} pods.`
