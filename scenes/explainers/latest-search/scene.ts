@@ -1,4 +1,4 @@
-import { Scene, Group, Transform, AnimationGroup, Succession, Cross } from '../../../src/index.ts';
+import { Scene, keyed, Group, Transform, AnimationGroup, Succession, Cross } from '../../../src/index.ts';
 import { rushInto } from '../../../extras/index.ts';
 import type { Choreography, Transition, ExplainerMeta } from '../../../explain/index.ts';
 import type { ScheduledAnimation } from '../../../src/index.ts';
@@ -8,6 +8,7 @@ import type { RaceStep, LatestSearchState } from './picture.ts';
 import { raceStart, raceNext, raceShowsStale, repeatSearch, RACE_EVENTS } from './model.ts';
 import type { RaceState, RaceEvent } from './model.ts';
 import { card, table, label } from '../../../explain/drawing.ts';
+import { counted } from '../lib/format.ts';
 import { checkedBy } from '../lib/claims.ts';
 
 // The story (script.md): the race without a guard first, then the ticket as its fix. Search A is
@@ -22,7 +23,7 @@ export default class LatestSearchExplainer extends Scene {
       'https://github.com/adewale/rayner/blob/main/scenes/explainers/latest-search/model.ts',
       'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/then',
     ],
-    // Three requests, finishing newest first: only the newest ticket publishes, and the two older ones stay stale.
+    // A ticket identifies a request even when its query text repeats.
     claims: [
       { says: 'shows only the published result', shown: true },
       ...checkedBy(
@@ -123,20 +124,26 @@ export default class LatestSearchExplainer extends Scene {
     await s.steps(middle, { kind: 'short' });
     await played(guard, true);
 
-    const arrivals = await repeatSearch(), first = arrivals[0]!, last = arrivals.at(-1)!;
+    const arrivals = await repeatSearch();
+    const current = arrivals.find(r => r.ticket === arrivals.length)!;
+    const stale = arrivals.find(r => r.byText !== r.byTicket);
+    if (!stale) throw new Error('Repeat the latest query with different hit counts so the two checks visibly disagree');
     await s.steps([{
       id: 'repeat',
-      title: `A separate example repeats “${first.query}” after “${arrivals[1]!.query}”`,
+      title: `Two checks for the same query, “${current.query}”`,
       line: `Tickets arrive in order ${arrivals.map(r => r.ticket).join(', ')}. Which count should stay?`,
-      caption: `A shop adds stock between two searches for “${first.query}”. Ticket ${first.ticket} finds ${first.hits} matches and arrives first. Both checks ignore the reply for “${arrivals[1]!.query}”. Ticket ${last.ticket} arrives last with ${last.hits} matches. Its text matches the input again, so a text check shows ${last.byText} hits. The ticket check keeps ${last.byTicket}.`,
+      caption: `All searches have started. The latest is ticket ${current.ticket}. Read the rows in reply order. ${arrivals.some(r => r.byTicket === null) ? 'A dash means nothing has been published. ' : ''}Ticket ${stale.ticket} also searched for “${current.query}”, so the text check shows its older count of ${stale.hits}. The ticket check ${stale.byTicket === null ? 'waits for the current reply' : `keeps the newer count of ${stale.byTicket}`}. Compare the last row with the first disagreement.`,
       state: { arrivals },
       draw: (st, s) => {
         const last = st.arrivals.at(-1)!;
         return new Group(
           table(s, ['Ticket', 'Query', 'Hits', 'By text', 'By ticket'],
-            st.arrivals.map(r => ({ key: String(r.ticket), cells: [r.ticket, r.query, r.hits, r.byText, r.byTicket] })),
-            { key: 'replies', columns: { left: -7, right: 7 }, at: [0, 2], gap: 1.25, size: 0.68 }),
-          label(s, `Text shows ${last.byText} hits. Tickets keep ${last.byTicket}.`, { at: [0, -3.1], size: 0.64 }),
+            st.arrivals.map(r => ({ key: String(r.ticket), cells: [r.ticket, r.query, r.hits, r.byText ?? '—', r.byTicket ?? '—'] })),
+            { key: 'replies', columns: { left: -7, right: 7 }, at: [0, 2], gap: Math.min(1.25, 4.1 / st.arrivals.length), size: 0.68 }),
+          keyed(label(s, last.byText === last.byTicket
+            ? `Both end on ${counted(last.byTicket!, 'hit')}. Earlier displays differed.`
+            : `Text shows ${counted(last.byText!, 'hit')}. Tickets keep ${last.byTicket}.`,
+            { at: [0, -3.1], size: 0.64 }), 'repeat-outcome'),
         );
       },
     }], { kind: 'short' });

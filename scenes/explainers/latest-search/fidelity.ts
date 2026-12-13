@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import type { TraceOf } from '../../../explain/testing.ts';
 import { having } from '../../../explain/index.ts';
 import { assertStepState, pictureWordsAt } from '../../../explain/testing.ts';
-import { raceLifetimes, racePage, raceReplay } from './model.ts';
+import { REPLIES, raceLifetimes, racePage, raceReplay } from './model.ts';
 import type { RaceState } from './model.ts';
 import type { Decision } from './picture.ts';
 import type LatestSearchExplainer from './scene.ts';
@@ -24,9 +24,27 @@ export async function check(trace: TraceOf<typeof LatestSearchExplainer>, values
     assert.equal(r.latest, 2);
     assert.equal(r.accepted, query === 'B');
   }
+  const differing = trace.steps.find(s => s.step === (newFirst ? 'reader-ticket' : 'reader-first'))!;
+  const witness = reading(differing.step);
+  assert.equal(witness.off.shown, 'A');
+  assert.equal(witness.on.shown, newFirst ? 'B' : null);
+  assert.match(String(differing.meta.title), newFirst ? /stale overwrite/ : /stale flash/);
+  assert.match(String(differing.meta.caption), /Copy this step’s link/);
+  // Derive each cell independently from the replies seen so far, without calling the handler.
+  const latest = REPLIES.find(r => r.ticket === REPLIES.length)!;
+  const arrivals = REPLIES.map((reply, i) => {
+    const seen = REPLIES.slice(0, i + 1);
+    return { ...reply, byText: seen.findLast(r => r.query === latest.query)?.hits ?? null,
+      byTicket: seen.includes(latest) ? latest.hits : null };
+  });
+  assertStepState(trace, 'repeat', { arrivals });
   const repeated = pictureWordsAt(trace, 'repeat').full;
-  assert.ok(repeated.includes('Ticket. Query. Hits. By text. By ticket. 3. ca. 8. 8. 8. 2. cat. 1. 8. 8. 1. ca. 2. 2. 8.'), 'both “ca” responses in landing order and both page counts');
-  assert.match(repeated, /Text shows 2 hits\. Tickets keep 8\./);
+  const cells = arrivals.flatMap(r => [r.ticket, r.query, r.hits, r.byText ?? '—', r.byTicket ?? '—']);
+  assert.ok(repeated.includes(`Ticket. Query. Hits. By text. By ticket. ${cells.join('. ')}.`), repeated);
+  const last = arrivals.at(-1)!;
+  assert.ok(repeated.includes(last.byText === last.byTicket
+    ? `Both end on ${latest.hits} hit${latest.hits === 1 ? '' : 's'}. Earlier displays differed.`
+    : `Text shows ${last.byText} hit${last.byText === 1 ? '' : 's'}. Tickets keep ${latest.hits}.`), repeated);
   const before = reading('reader-first');
   assert.equal(before.off.shown, first);
   assert.equal(before.on.shown, newFirst ? 'B' : null);

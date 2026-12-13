@@ -26,7 +26,12 @@ async function promiseRun(guarded: boolean, events: readonly RaceEvent[]) {
 }
 
 test('tickets distinguish repeated query text and do not invent an error fallback', async () => {
-  assert.deepEqual(await repeatSearch(), [
+  // Fixed independent reference even when the displayed replies change.
+  assert.deepEqual(await repeatSearch([
+    { ticket: 3, query: 'ca', hits: 8 },
+    { ticket: 2, query: 'cat', hits: 1 },
+    { ticket: 1, query: 'ca', hits: 2 },
+  ]), [
     { ticket: 3, query: 'ca', hits: 8, byText: 8, byTicket: 8 },
     { ticket: 2, query: 'cat', hits: 1, byText: 8, byTicket: 8 },
     { ticket: 1, query: 'ca', hits: 2, byText: 2, byTicket: 8 },
@@ -53,6 +58,21 @@ test('tickets distinguish repeated query text and do not invent an error fallbac
   await assert.rejects(withFailure(Promise.reject(new Error('newest failed'))), /newest failed/);
   old.resolve('A'); await oldCompletion;
   assert.deepEqual(fallbackWrites, [], 'an older success remains stale after the latest request fails');
+});
+
+test('blank, zero hits and stale writes stay distinct in every reply order', async () => {
+  const a = { ticket: 1, query: 'x', hits: 0 }, b = { ticket: 2, query: 'xy', hits: 3 }, c = { ticket: 3, query: 'x', hits: 7 };
+  for (const order of [[a,b,c], [a,c,b], [b,a,c], [b,c,a], [c,a,b], [c,b,a]]) {
+    const rows = await repeatSearch(order);
+    assert.deepEqual(rows.map(r => r.ticket), order.map(r => r.ticket));
+    for (const [i, row] of rows.entries()) {
+      const seen = order.slice(0, i + 1);
+      assert.equal(row.byTicket, seen.includes(c) ? 7 : null);
+      assert.equal(row.byText, seen.findLast(r => r !== b)?.hits ?? null);
+    }
+  }
+  await assert.rejects(repeatSearch([a,a,c]), /distinct ticket/);
+  await assert.rejects(repeatSearch([a,c]), /distinct ticket/);
 });
 
 test('controlled promises expose the stale overwrite and the latest-request guard in both completion orders', async () => {

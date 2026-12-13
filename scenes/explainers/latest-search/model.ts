@@ -127,61 +127,63 @@ export interface Lifetime { query: Query; start: number; land: number }
 /** What the page shows from one event's tick until the next change; `to` is null for the final display. */
 export interface PageSpan { from: number; to: number | null; shown: Query | null }
 
-function pending<T = Query>() {
+function pending<T>(start: (job: Promise<T>) => Promise<void>) {
   let resolve!: (result: T) => void;
   const promise = new Promise<T>(done => { resolve = done; });
-  return { promise, resolve };
+  return { resolve, done: start(promise) };
 }
 
-/** A changing index gives the two “ca” requests different hit counts. Resolve newest first. */
-export async function repeatSearch() {
-  const requests = [{ query: 'ca', hits: 2 }, { query: 'cat', hits: 1 }, { query: 'ca', hits: 8 }];
-  let byTicket = 0, byText = 0;
-  const start = createSearch<number>(true, hits => { byTicket = hits; });
-  const jobs = requests.map(({ query, hits }, i) => {
-    const { promise, resolve } = pending<number>();
-    return { ticket: i + 1, query, hits, resolve, done: start(promise) };
+// Tickets give start order. Move a row to change when its reply lands.
+export const REPLIES = [
+  { ticket: 3, query: 'ca', hits: 8 },
+  { ticket: 2, query: 'cat', hits: 1 },
+  { ticket: 1, query: 'ca', hits: 2 },
+];
+
+/** Compare a query-text check with the real ticket handler after each reply. */
+export async function repeatSearch(replies: readonly (typeof REPLIES)[number][] = REPLIES) {
+  let byText: number | null = null;
+  const writes: number[] = [];
+  const start = createSearch<number>(true, hits => writes.push(hits));
+  const requests = replies.toSorted((a, b) => a.ticket - b.ticket);
+  const jobs = requests.map(({ ticket }, i) => {
+    if (ticket !== i + 1) throw new RangeError('Each request needs a distinct ticket numbered from 1');
+    return pending(start);
   });
   const arrivals = [];
-  for (const { ticket, query, hits, resolve, done } of jobs.reverse()) {
-    resolve(hits);
-    await done;
+  for (const { ticket, query, hits } of replies) {
+    const job = jobs[ticket - 1]!;
+    job.resolve(hits);
+    await job.done;
     if (query === requests.at(-1)!.query) byText = hits;
-    arrivals.push({ ticket, query, hits, byText, byTicket });
+    arrivals.push({ ticket, query, hits, byText, byTicket: writes.at(-1) ?? null });
   }
   return arrivals;
 }
 
 /** Ticks count the run's events in order (each start, then each landing); they are not elapsed time. */
 export async function runSearch(guarded: boolean, order: CompletionOrder): Promise<{ snapshots: SearchSnapshot[]; lifetimes: Lifetime[]; page: PageSpan[] }> {
-  const a = pending(), b = pending();
   const writes: Query[] = [], completed: Query[] = [];
-  let shown: Query | null = null;
-  const start = createSearch(guarded, result => { shown = result; writes.push(result); });
-  let tick = 0;
-  const started: Record<Query, number> = { A: tick++, B: 0 };
-  const waitA = start(a.promise);
-  started.B = tick++;
-  const waitB = start(b.promise);
-  const landed: Partial<Record<Query, number>> = {};
-  const page: PageSpan[] = [{ from: 0, to: null, shown }];
+  const start = createSearch(guarded, result => writes.push(result));
+  const jobs = (['A', 'B'] as const).map(query => ({ query, ...pending(start) }));
+  const page: PageSpan[] = [{ from: 0, to: null, shown: null }];
   const snapshot = (event: string): SearchSnapshot => ({
-    event, active: 'B', shown, completed: [...completed], writes: [...writes],
+    event, active: jobs.at(-1)!.query, shown: writes.at(-1) ?? null, completed: [...completed], writes: [...writes],
   });
   const snapshots = [snapshot('Both started: A then B')];
-  for (const id of (order === 'new-first' ? ['B', 'A'] : ['A', 'B']) as Query[]) {
-    if (id === 'A') { a.resolve('A'); await waitA; }
-    else { b.resolve('B'); await waitB; }
-    completed.push(id);
-    landed[id] = tick;
-    // A landing that leaves the page as it was extends the current span instead of starting one.
-    if (shown !== page.at(-1)!.shown) {
+  for (const { query, resolve, done } of order === 'new-first' ? jobs.toReversed() : jobs) {
+    resolve(query);
+    await done;
+    const tick = jobs.length + completed.length;
+    completed.push(query);
+    const reply = snapshot(`${query} completed`);
+    snapshots.push(reply);
+    // A dropped reply keeps the current span open.
+    if (reply.shown !== page.at(-1)!.shown) {
       page.at(-1)!.to = tick;
-      page.push({ from: tick, to: null, shown });
+      page.push({ from: tick, to: null, shown: reply.shown });
     }
-    tick++;
-    snapshots.push(snapshot(`${id} completed`));
   }
-  const lifetimes = (['A', 'B'] as const).map((query): Lifetime => ({ query, start: started[query], land: landed[query]! }));
+  const lifetimes = jobs.map(({ query }, start) => ({ query, start, land: jobs.length + completed.indexOf(query) }));
   return { snapshots, lifetimes, page };
 }
