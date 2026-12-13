@@ -58,9 +58,11 @@ export function saturation(size: 16 | 32) {
 }
 export function bloomStory(size: 16 | 32) {
   const words: string[] = [...TAKEN], first = makeFilter(words.slice(0, 1), size), bits = makeFilter(words, size);
-  const queries = LOOKUPS.map(word => ({
+  const lookup = (word: string) => ({
     word, locations: locations(word, size), maybe: membership(bits, word), stored: words.includes(word),
-  }));
+  });
+  const [absent, present, probe] = LOOKUPS;
+  const queries = [lookup(absent), lookup(present), lookup(probe)] as const;
   // 10,000 untaken names: enough that the two sizes' pass rates (about 2.7% and 0.65%) are not sampling noise.
   const sample = Array.from({length: 10000}, (_, i) => `sample${i}`);
   const setBits = bits.filter(b => b === 1).length;

@@ -1,10 +1,9 @@
-import { Scene, Group, Text, FadeIn, keyed } from '../../../src/index.ts';
-import { setting, settingsOf, stage, having, Machine } from '../../../explain/index.ts';
-import type { DrawContext, ExplainerMeta } from '../../../explain/index.ts';
-import { bloomStory, locations, saturation, ROW_EVENTS, rowStart, rowNext } from './model.ts';
+import { Scene } from '../../../src/index.ts';
+import { setting, settingsOf, stage, Machine } from '../../../explain/index.ts';
+import type { ExplainerMeta } from '../../../explain/index.ts';
+import { bloomStory, locations, owners, saturation, ROW_EVENTS, rowStart, rowNext } from './model.ts';
 import type { Row } from './model.ts';
-import { label } from '../../../explain/drawing.ts';
-import { drawBits, drawPipeline, drawRow, takenLabel } from './picture.ts';
+import { drawInsertion, drawLookup, drawFull, drawPipeline, drawRow, sources } from './picture.ts';
 import { counted, grouped, listed, numberWord, ordinal, percent } from '../lib/format.ts';
 import { checkedBy } from '../lib/claims.ts';
 
@@ -41,39 +40,43 @@ export default class BloomFilter extends Scene {
   } satisfies ExplainerMeta;
   static settings = [setting('bits', 'Filter memory', [['16', '16 bits'], ['32', '32 bits']])];
   override async construct() {
-    const size = Number(settingsOf(this, BloomFilter).bits) as 16 | 32,
-      m = bloomStory(size),
+    const { size } = this.state;
+    const m = bloomStory(size),
       other = bloomStory(size === 16 ? 32 : 16),
       full = saturation(size),
       otherFull = saturation(other.size),
-      [absent, present, probe] = m.queries as [(typeof m.queries)[0], (typeof m.queries)[0], (typeof m.queries)[0]],
-      otherProbe = other.queries[2]!;
+      [absent, present, probe] = m.queries,
+      otherProbe = other.queries[2];
     const [s16, s32] = size === 16 ? [m, other] : [other, m];
     const cat = locations('cat', size),
       dog = locations('dog', size);
     const shared = dog.filter((i) => m.first[i] === 1);
-    /** Who set a bit, in words: a bit records that some name set it, never which. */
-    const whoSet = (owners: string[]) => (owners.length > 1 ? 'both' : owners[0] ?? 'no name');
-    const sources = (owners: readonly string[][], locs: readonly number[]) =>
-      locs.map((j) => (owners[j]!.length ? `${j} from ${whoSet(owners[j]!)}` : `${j} still 0`));
-    /** The full step's index, and the set bits after the first, middle and last count of names taken. */
-    const FULL = 8;
-    const milestones = (trail: typeof full.trail) => [0, Math.round((trail.length - 1) / 2), trail.length - 1].map((k) => trail[k]!);
-    const zeros = (q: typeof absent) => q.locations.filter((j) => m.bits[j] === 0);
+    const empty = { size, bits: Array<number>(size).fill(0), stored: [], owners: owners([], size), query: null, exactLookups: 0 };
+    const first = m.words.slice(0, 1);
+    const inserted = { ...empty, bits: m.first, stored: first, owners: owners(first, size) };
+    const both = { ...empty, bits: m.bits, stored: m.words, owners: m.owners };
+    const probeState = { ...both, query: probe };
+    const { queries, exactLookups, setBits, passChance, sampleSize, sampleFalsePositives } = m;
+    const sizes = [s16, s32].map(({ size, setBits, sampleFalsePositives }) => ({ size, setBits, sampleFalsePositives }));
+    const { words, ...filled } = full;
+    const zeros = probe.locations.filter(j => !m.bits[j]);
     const skipped = m.queries.filter((q) => !q.maybe).length,
       wasted = m.queries.filter((q) => q.maybe && !q.stored).length;
-    const frames = [
+    const s = stage(this, { style: 'github-light', headingSize: 0.6 });
+    await s.steps([
       {
         id: 'question',
         title: 'Is this name taken? Can we skip the database?',
         line: `cat and dog are taken. ${size} bits in memory will try to answer first.`,
         caption: `You type a username. If it’s free, could we tell without reading the database? Start with ${size} empty bits. Watch which names change them.`,
+        state: empty, draw: drawInsertion,
       },
       {
         id: 'insert',
         title: `Taking cat sets bits ${listed(cat)}`,
         line: 'Three hash functions each turn the name into a position.',
         caption: `The three hash functions turn cat into positions in this row, and those bits become 1. The purple fill, keyed above the row, marks cat’s bits for us, but the row itself stores only the 1s and keeps no trace of the name.`,
+        state: inserted, draw: drawInsertion,
       },
       {
         id: 'shared',
@@ -84,127 +87,59 @@ export default class BloomFilter extends Scene {
         caption: shared.length
           ? `dog’s bits ${listed(dog)} take its brown fill. Bit ${listed(shared)} was already 1 from cat, so it stays 1; its fill shows both names, but the row records only the 1. When a name finds all its bits set, other names may have set every one of them, so the filter can only say maybe.`
           : `dog’s bits ${listed(dog)} take its brown fill, and none of them was already set by cat. The fills tell the names apart for us; the row itself holds ${m.setBits} identical 1s, and nothing in it says which name set bit ${dog[0]} or bit ${cat[0]}. When a name finds all its bits set, other names may have set every one of them, so the filter can only say maybe.`,
+        state: both, draw: drawInsertion,
       },
       {
         id: 'absent',
         title: `${absent.word} finds a 0: definitely not taken`,
         line: `No database read: had ${absent.word} been taken, all three of its bits would be 1.`,
         caption: `Looking up ${absent.word} uses the same hashes as insertion. If the name had been inserted, its three bits would be set. It finds a 0, so it cannot have been inserted and the database read is skipped. This is an insert-only Bloom filter: taking names sets bits, and nothing clears them.`,
+        state: { ...both, query: absent }, draw: drawLookup,
       },
       {
         id: 'present',
         title: `${present.word} finds three 1s: maybe, so ask the database`,
         line: 'Maybe hands the question to the database.',
         caption: `${present.word}’s bits ${listed(present.locations)} are all set. A taken name always finds its bits set, so the filter never wrongly says “not taken”. But three 1s could have been set by other names, so it can only say maybe and passes the check on; the database confirms ${present.word} is taken.`,
+        state: { ...both, query: present }, draw: drawLookup,
       },
       {
         id: 'predict',
         title: `${probe.word} is not taken. What does the filter say?`,
         line: `Predict: ${probe.word} hashes to ${listed(probe.locations)}. Maybe, or definitely not?`,
-        caption: `Only cat and dog are taken. Find bits ${listed(probe.locations)} in the row. Will the filter answer “definitely not”, or say maybe and ask the database?`,
+        caption: `Only cat and dog are taken. Find bits ${listed(probe.locations)} in the row. Does one of them rule out ${probe.word}? Predict the verdict, then switch to ${other.size} bits and try the same name.`,
         // The reader commits before the next step answers; the answer is the model's lookup.
         predict: { options: ['Maybe', 'Definitely not'], answer: probe.maybe ? 'Maybe' : 'Definitely not' },
+        state: probeState, draw: (st, s) => drawLookup(st, s, 'predict'),
       },
       {
         id: 'false-positive',
         title: probe.maybe
           ? `Maybe: cat and dog set all of ${probe.word}’s bits`
-          : `Definitely not: bit ${listed(zeros(probe))} is still 0`,
+          : `Definitely not: bit ${listed(zeros)} is still 0`,
         line: probe.maybe
           ? `Each of ${probe.word}’s three bits was set by another name.`
           : `With ${other.size} bits, ${probe.word} finds ${listed(otherProbe.locations)}, all set by cat and dog.`,
         caption: probe.maybe
           ? `Read the fills: bit ${listed(sources(m.owners, probe.locations))}. The filter sees three 1s with no names attached, so it says maybe; the database is asked and answers not taken. That wasted read is a false positive: a maybe for a name that is not taken. With ${other.size} bits, ${probe.word} lands on ${listed(otherProbe.locations)}, and bit ${listed(otherProbe.locations.filter((j) => other.bits[j] === 0))} is still 0.`
-          : `With ${size} bits, ${probe.word} lands on ${listed(probe.locations)}: bit ${listed(sources(m.owners, probe.locations))}. No name set bit ${listed(zeros(probe))}, so ${probe.word} is definitely free and the database is not asked. ${m.setBits} of these ${size} bits are set, against ${other.setBits} of ${other.size} in the shorter row, so an untaken name is more likely to land on a 0 here.`,
+          : `With ${size} bits, ${probe.word} lands on ${listed(probe.locations)}: bit ${listed(sources(m.owners, probe.locations))}. No name set bit ${listed(zeros)}, so ${probe.word} is definitely free and the database is not asked. ${m.setBits} of these ${size} bits are set, against ${other.setBits} of ${other.size} in the shorter row, so an untaken name is more likely to land on a 0 here.`,
+        state: probeState, draw: (st, s) => drawLookup(st, s, 'sources'),
       },
       {
         id: 'pipeline',
         title: `The filter skips ${counted(skipped, 'read', { words: true, zero: 'none' })} and wastes ${count(wasted)}`,
         line: `Over ${grouped(m.sampleSize)} untaken names, ${pct(s16.sampleFalsePositives / s16.sampleSize)} pass at 16 bits and ${pct(s32.sampleFalsePositives / s32.sampleSize)} at 32.`,
         caption: `The upper table follows each lookup: a 0 skips the database; maybe sends the question on. An untaken name gets through only when all three of its bits are already set. A longer row leaves more empty positions, making that harder. The lower table tries both rows on the same ${grouped(m.sampleSize)} untaken names: fewer pass the larger row, so fewer reads are wasted. These are measured results for this sample and these hashes.`,
+        state: { ...both, queries, exactLookups, setBits, passChance, sampleSize, sampleFalsePositives, sizes }, draw: (st, s) => drawPipeline(s, st),
       },
       {
         id: 'full',
         title: `After ${full.words.length} names, all ${size} bits are 1: always maybe`,
         line: `Keep taking names and the row only fills: ${absent.word}, ruled out earlier, now gets maybe too.`,
         caption: `Each name taken can fill more of the remaining zeros, and the ${ordinal(full.words.length)} name fills the last. From then on every name finds three 1s: the filter says maybe and sends every check to the database, saving no reads. The zeros were its only evidence. With these names the ${size}-bit row fills after ${full.words.length} and the ${other.size}-bit row after ${otherFull.words.length}; how long more memory helps depends on where the names’ bits land.`,
+        state: { ...empty, ...filled, stored: words, ruledOut: absent.word }, draw: drawFull,
       },
-    ];
-
-    const s = stage(this, { style: 'github-light', headingSize: 0.6 });
-    await s.steps(
-      frames.map((frame, i) => {
-        const bits = i === 0 ? Array<number>(size).fill(0) : i === 1 ? m.first : i === FULL ? full.bits : m.bits;
-        const query = i >= 3 && i <= 6 ? m.queries[Math.min(i - 3, 2)]! : null;
-        // The prediction shows where the probe lands, not yet whether a bit stops it.
-        const asking = frame.id === 'predict';
-        const state = {
-          size,
-          bits,
-          stored: i === 0 ? [] : i === 1 ? ['cat'] : i === FULL ? full.words : m.words,
-          query,
-          // Which names set each bit: the colours, which the filter itself does not keep.
-          owners:
-            i === 0 ? Array.from({ length: size }, () => []) : i === 1 ? m.owners.map((o) => o.filter((w) => w === 'cat')) : i === FULL ? full.owners : m.owners,
-          exactLookups: i === 7 ? m.exactLookups : 0,
-          ...(i === 7
-            ? {
-                queries: m.queries,
-                setBits: m.setBits,
-                passChance: m.passChance,
-                sampleSize: m.sampleSize,
-                sampleFalsePositives: m.sampleFalsePositives,
-                // Both rows' results on the same sample, which the lower table compares.
-                sizes: [s16, s32].map((story) => ({ size: story.size, setBits: story.setBits, sampleFalsePositives: story.sampleFalsePositives })),
-              }
-            : {}),
-          // `ruledOut`: the untaken name a 0 bit stopped earlier, which the full row now lets through.
-          ...(i === FULL ? { trail: full.trail, lookups: full.lookups, sampleSize: full.sampleSize, samplePass: full.samplePass, ruledOut: absent.word } : {}),
-        };
-        return {
-          ...frame,
-          state,
-          draw: (st: typeof state, s: DrawContext) => {
-            if (i === 7) return drawPipeline(s, having(st, 'queries', 'sampleSize', 'sizes'));
-            const query = st.query;
-            // A lookup's bits; while inserting, the bits of the name just inserted.
-            const active = query?.locations ?? (i === 1 || i === 2 ? locations(st.stored.at(-1)!, st.size) : []);
-            // In the full row, bits set only by the later names are grey.
-            const owners =
-              i === FULL
-                ? st.owners.map((o) => [...o.filter((w) => w === 'cat' || w === 'dog'), ...(o.some((w) => w !== 'cat' && w !== 'dog') ? ['more'] : [])])
-                : st.owners;
-            const grid = drawBits(s, st.bits, owners, active, (j) => !!query && !asking && !st.bits[j] && active.includes(j));
-            const queryText =
-              i === FULL
-                ? `Set bits: ${milestones(st.trail!).map((t, k) => `${t.setBits} after ${t.taken}${k ? '' : ' names'}`).join(', ')}`
-                : !query
-              ? 'Grey number above each box: its position'
-              : frame.id === 'false-positive'
-                ? `${query.word}: ${sources(st.owners, query.locations).join(', ')}`
-                : `Lookup ${query.word}: bits ${query.locations.join(', ')}`;
-            const answerText =
-              i === FULL
-                ? `Every lookup says maybe, ${st.ruledOut} included`
-                : !query
-              ? i === 0
-                ? 'Three hashes per name; no names kept'
-                : 'Fill: who set the bit. The filter keeps only the 1'
-              : asking
-                ? `Is ${query.word} taken?`
-                : query.maybe
-                  ? `maybe > database: ${query.stored ? 'taken' : 'not taken'}`
-                  : 'a 0 bit: definitely not taken, skip the database';
-            return new Group(
-              grid,
-              takenLabel(s, st.size, i === FULL, st.stored),
-              keyed(label(s, queryText, { at: [0, -2.85], color: s.look.soft, size: 0.66 }), 'bloom-query'),
-              keyed(label(s, answerText, { at: [0, -3.7], size: 0.66 }), 'bloom-answer'),
-            );
-          },
-        };
-      }),
-    );
+    ]);
 
     // The reader's own row: cat and dog taken again, and buttons that take eel or owl, check wolf, owl
     // or cat, and clear dog's bits as dog leaves. Every event is the model's (rowNext), and check draws
@@ -212,7 +147,7 @@ export default class BloomFilter extends Scene {
     await this.step('try', {
       title: 'Can you fool the filter twice?',
       line: 'Check wolf. Then clear dog’s bits and check cat. Did the filter miss a taken name?',
-      caption: `Start with cat and dog. Now eel sets bits ${listed(locations('eel', size))}. Check wolf and trace each 1 to its owners. The filter sees only bits. Clear dog’s bits, then check cat. Try the other memory size. When does removing one name hide another?`,
+      caption: `Taking eel sets bits ${listed(locations('eel', size))}. ${probe.maybe ? 'The filter already let wolf through. Does eel share any of its bits?' : `Did eel fill the gap at bit ${listed(zeros)}?`} Check wolf. Before clearing dog’s bits, look for a bit dog shares with cat. Predict whether cat will still get through. Try both row sizes.`,
     });
     await s.clear({ runTime: 0.18 });
     const row = s.view((st, _shown, drawing) => drawRow(drawing, st));
@@ -222,10 +157,8 @@ export default class BloomFilter extends Scene {
       next: rowNext,
       views: [row],
     });
-    // What the row shows in words: its labels, in drawing order, as the story's steps describe theirs.
-    s.keep(row, { describe: () => row.current.family().filter((t): t is Text => t instanceof Text).map((t) => t.text).filter(Boolean).join('. ') });
     s.opening(row);
-    await this.play(new FadeIn(row, { runTime: 0.24 }));
+    await s.enter(row, { runTime: 0.24, describe: () => row.texts.filter(Boolean).join('. ') });
     await machine.send('take eel');
   }
 }

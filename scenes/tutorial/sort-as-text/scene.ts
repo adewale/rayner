@@ -5,13 +5,11 @@ import { beats, flight } from '../../../explain/drawing.ts';
 import { EVENTS, bound, next, sorted, start, type State } from './model.ts';
 import { drawSort } from './picture.ts';
 
-const PLACES = ['First', 'Between 1 and 9', 'Last'];
-
 export default class SortAsText extends Scene {
   static meta = {
     sources: ['https://tc39.es/ecma262/2025/#sec-sortcompare'],
   } satisfies ExplainerMeta;
-  static settings = [setting('compare', 'Compare function', [['none', 'none'], ['numbers', '(a, b) => a - b']])];
+  static settings = [setting('compare', 'Compare function', ['none', ['numbers', '(a, b) => a - b']])];
 
   override state: State = start(settingsOf(this, SortAsText).compare);
 
@@ -36,12 +34,11 @@ export default class SortAsText extends Scene {
       runTime: 2.2,
     });
 
-    const tenGoes = PLACES[sorted(values, compare).indexOf(10)]!;
     await this.step('ask', {
       title: 'Where does 10 go?',
-      line: 'Predict, then press Next.',
+      line: 'Predict where 10 lands relative to 1 and 9.',
       caption: `You call [${values.join(', ')}].sort(${asText ? '' : '(a, b) => a - b'}). Where does 10 land?`,
-      predict: { options: PLACES, answer: tenGoes },
+      predict: { options: ['First', 'Between 1 and 9', 'Last'], answer: sorted(values, compare).indexOf(10) },
     });
     await s.enter(picture);
 

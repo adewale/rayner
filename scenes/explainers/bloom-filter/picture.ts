@@ -2,7 +2,7 @@ import { Group, Rectangle, Text, lerpColor, keyed } from '../../../src/index.ts'
 import type { DrawContext } from '../../../explain/index.ts';
 import { label, table, stat, legend } from '../../../explain/drawing.ts';
 import { locations } from './model.ts';
-import type { Row } from './model.ts';
+import type { Row, bloomStory, saturation } from './model.ts';
 import { grouped, listed } from '../lib/format.ts';
 
 /** Each taken name's colour: text on white at 4.5:1 or better, and a pale fill behind a bit it set. */
@@ -128,6 +128,54 @@ export function drawPipeline(
   );
 }
 
+type Filter = Pick<Row, 'bits' | 'size' | 'owners'> & { stored: string[] };
+
+/** Keep the row and its two readouts in the same place from the first insert through live checks. */
+function filterPicture(s: DrawContext, grid: Group, legend: Group, query: string, answer: string) {
+  return new Group(
+    grid, legend,
+    keyed(label(s, query, { at: [0, -2.85], color: s.look.soft, size: 0.66 }), 'bloom-query'),
+    keyed(label(s, answer, { at: [0, -3.7], size: 0.66 }), 'bloom-answer'),
+  );
+}
+
+const fillKey = 'Fill: who set the bit. The filter keeps only the 1';
+const skip = 'a 0 bit: definitely not taken, skip the database';
+
+export function drawInsertion({ size, bits, owners, stored }: Filter, s: DrawContext) {
+  const word = stored.at(-1);
+  return filterPicture(s, drawBits(s, bits, owners, word ? locations(word, size) : [], () => false),
+    takenLabel(s, size, false, stored), 'Grey number above each box: its position', word ? fillKey : 'Three hashes per name; no names kept');
+}
+
+export function sources(owners: readonly string[][], locs: readonly number[]) {
+  return locs.map(j => {
+    const names = owners[j]!;
+    return names.length ? `${j} from ${names.length > 1 ? 'both' : names[0]}` : `${j} still 0`;
+  });
+}
+
+type Query = ReturnType<typeof bloomStory>['queries'][number];
+export function drawLookup({ size, bits, owners, stored, query }: Filter & { query: Query }, s: DrawContext, detail?: 'predict' | 'sources') {
+  const { word, locations, maybe } = query;
+  // Highlight the positions before the reader commits, but reserve red zeros for the reveal.
+  const grid = drawBits(s, bits, owners, locations, j => detail !== 'predict' && !bits[j] && locations.includes(j));
+  return filterPicture(s, grid, takenLabel(s, size, false, stored),
+    detail === 'sources' ? `${word}: ${sources(owners, locations).join(', ')}` : `Lookup ${word}: bits ${locations.join(', ')}`,
+    detail === 'predict' ? `Maybe or definitely not for ${word}?` : maybe ? `maybe > database: ${query.stored ? 'taken' : 'not taken'}` : skip);
+}
+
+type Full = Filter & { trail: ReturnType<typeof saturation>['trail']; ruledOut: string };
+export function drawFull({ size, bits, owners, stored, trail, ruledOut }: Full, s: DrawContext) {
+  // Later names share the grey swatch.
+  const fills = owners.map(names => [...new Set(names.map(n => n === 'cat' || n === 'dog' ? n : 'more'))]);
+  const last = trail.length - 1;
+  const milestones = [trail[0]!, trail[Math.round(last / 2)]!, trail[last]!];
+  return filterPicture(s, drawBits(s, bits, fills, [], () => false), takenLabel(s, size, true, stored),
+    `Set bits: ${milestones.map((t, k) => `${t.setBits} after ${t.taken}${k ? '' : ' names'}`).join(', ')}`,
+    `Every lookup says maybe, ${ruledOut} included`);
+}
+
 /**
  * The live row: the bits with each name's fill, the names taken (and any cleared), and the last check, its bits
  * outlined, a 0 among them in red, and the filter's answer beside the truth: a maybe for an untaken name is a
@@ -142,16 +190,11 @@ export function drawRow(s: DrawContext, row: Row): Group {
       ? `${listed(row.cleared)} left: bits ${row.cleared.flatMap((w) => locations(w, row.size)).join(', ')} set to 0`
       : 'Take a name, or check one';
   const answer = !c
-    ? 'Fill: who set the bit. The filter keeps only the 1'
+    ? fillKey
     : c.maybe
       ? `maybe > database: ${c.taken ? 'taken' : 'not taken, a false positive'}`
       : c.taken
         ? `a 0 bit: definitely not, yet ${c.word} is taken`
-        : 'a 0 bit: definitely not taken, skip the database';
-  return new Group(
-    grid,
-    takenLabel(s, row.size, false, row.taken, { positions: false, cleared: row.cleared }),
-    keyed(label(s, query, { at: [0, -2.85], color: s.look.soft, size: 0.66 }), 'bloom-query'),
-    keyed(label(s, answer, { at: [0, -3.7], size: 0.66 }), 'bloom-answer'),
-  );
+        : skip;
+  return filterPicture(s, grid, takenLabel(s, row.size, false, row.taken, { positions: false, cleared: row.cleared }), query, answer);
 }

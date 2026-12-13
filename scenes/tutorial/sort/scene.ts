@@ -1,5 +1,5 @@
 import { Scene } from '../../../src/index.ts';
-import { setting, settingsOf, stage } from '../../../explain/index.ts';
+import { answerOf, setting, settingsOf, stage } from '../../../explain/index.ts';
 import { input, ordered } from './model.ts';
 
 export default class Sort extends Scene {
@@ -14,18 +14,21 @@ export default class Sort extends Scene {
     const largest = Math.max(...input);
     const Input = input.join(', ');
     const Keys = keys.map(k => JSON.stringify(k)).join(', ');
+    const place = places[result.indexOf(largest)]!;
 
     await stage(this).steps([
       {
         id: 'predict', title: `Where will ${largest} go?`, line: 'Predict where it first appears after sorting.',
         caption: 'Look at the selected comparison rule. Will the largest number come last?',
-        predict: { options: places, answer: places[result.indexOf(largest)]! },
+        predict: { options: places, answer: place },
         state: { Input },
       },
       {
-        id: 'result', title: 'What did sort() compare?', line: 'Look for quotes in the Keys row.',
-        caption: numeric ? 'By default, sort() compares strings. The quotes have gone because your comparator uses numbers. When a - b is negative, a comes first. Try None. Does the order change?'
-          : 'By default, sort() compares strings. Compare the quoted keys from the left. The first different digit decides. If one key starts with the other, the shorter key comes first. Switch to numeric comparison. Does the order change?',
+        id: 'result', title: `Where did ${largest} land? ${place}.`, line: 'What did sort() compare? Look for quotes in the Keys row.',
+        caption: `${answerOf(this)}. ${numeric
+          ? 'Your comparator uses numbers instead. When a - b is negative, a comes first. Switch to None.'
+          : 'Read the quoted keys from the left. The first different digit decides. If one key starts with the other, the shorter key comes first. Switch to numeric comparison.'
+        } Does ${largest} stay in the same place?`,
         state: { Input, Keys, Result: result.join(', ') },
       },
     ]);

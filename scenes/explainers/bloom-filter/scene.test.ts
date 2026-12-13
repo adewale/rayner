@@ -4,12 +4,18 @@ import { loadProject } from '../../../explain/testing.ts';
 import BloomFilter from './scene.ts';
 import { Text } from '../../../src/index.ts';
 
-test("the Bloom filter's tables key each row by its name or row length, and each keyed cell shows the model's answer", async () => {
+test("Bloom asks for the filter verdict before revealing it and keys each table answer by name or row length", async () => {
   const { bloomStory } = await import('./model.ts');
   const seen: string[] = [];
   let cells = 0;
+  const probes: string[][] = [];
   const project = await loadProject(BloomFilter, import.meta.dirname, {
     atRest(scene, step, values) {
+      if (step.name === 'predict' || step.name === 'false-positive') {
+        const words = scene.familyMembers().find(p => p.key === 'bloom-answer');
+        assert.ok(words instanceof Text);
+        probes.push([values.bits!, step.name, words.text]);
+      }
       if (step.name !== 'pipeline') return;
       seen.push(values.bits!);
       const m = bloomStory(Number(values.bits) as 16 | 32), other = bloomStory(m.size === 16 ? 32 : 16);
@@ -31,4 +37,10 @@ test("the Bloom filter's tables key each row by its name or row length, and each
   assert.deepEqual(seen, project.scenarios.map(s => s.values.bits), 'the pipeline step ran in each scenario');
   // Three lookups of three cells and two sample counts, in each of two scenarios.
   assert.equal(cells, 22);
+  assert.deepEqual(probes, [
+    ['16', 'predict', 'Maybe or definitely not for wolf?'],
+    ['16', 'false-positive', 'maybe > database: not taken'],
+    ['32', 'predict', 'Maybe or definitely not for wolf?'],
+    ['32', 'false-positive', 'a 0 bit: definitely not taken, skip the database'],
+  ]);
 });

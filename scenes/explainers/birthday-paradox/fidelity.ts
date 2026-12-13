@@ -18,6 +18,14 @@ export function check(trace:Trace,values:Record<string,string>) {
   // One marked person's comparisons (the old marked-person question) and every pair in the room.
   assertStepState(trace,'you',{others:m.people-1,one:birthdayChance(m.people,'one'),evenOthers:253});
   assertStepState(trace,'pairs',{pairs:m.people*(m.people-1)/2,others:m.people-1,chance:birthdayChance(m.people,'any'),even:23,evenPairs:253});
+  // The default room has 253 pairs. Naming that threshold early spoils the prediction.
+  const ask = trace.steps.findIndex(s => s.step === 'you');
+  const pairs = String(m.people * (m.people - 1) / 2);
+  assert.equal(trace.steps[ask]!.meta.predict?.answer, pairs);
+  for (const {meta} of trace.steps.slice(0, ask + 1)) {
+    assert.doesNotMatch([meta.title, meta.line, meta.caption].join(' '), new RegExp(`\\b${pairs}\\b`));
+  }
+  assert.ok(trace.steps.find(s => s.step === 'pairs')!.meta.title!.includes(`${pairs} pairs`));
   // The red lines in the web are the room's own matches, the same people the chance step outlines.
   assertStepState(trace,'pairs',{matchedPairs:m.matchedPairs});
   assert.ok(trace.steps.findIndex(s=>s.step==='exact')<trace.steps.findIndex(s=>s.step==='estimate'),'the exact count comes before the shortcut that is measured against it');
