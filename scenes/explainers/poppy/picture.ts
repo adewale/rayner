@@ -2,7 +2,7 @@ import { Group, Line, Rectangle, keyed } from '../../../src/index.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
 import type { DrawContext } from '../../../explain/index.ts';
 import { emphasised, keyedParts } from '../../../explain/drawing.ts';
-import { MARGIN, PALETTE as KIT_PALETTE, STROKE, TICKET, TONE, TYPE, addAll, aiMark, barrier, padlock, codeSlip, key, lane, laneRoute, ledger, person, seal, sheet, station, stationExit, stationHolds, ticket, label } from '../lib/poppy-kit.ts';
+import { MARGIN, STROKE, TICKET, TONE, TYPE, addAll, aiMark, barrier, padlock, codeSlip, key, lane, laneRoute, ledger, person, seal, sheet, station, stationExit, stationHolds, ticket, label } from '../lib/poppy-kit.ts';
 import { AGENT, COMPANY, OPERATIONS, SID, THIEF, USER_IDS, ruleOf } from './model.ts';
 import type { Channel, Exchange, Scope, World } from './model.ts';
 
@@ -30,8 +30,6 @@ const PHRASE: Record<number, string> = { 200: 'OK', 201: 'Created', 204: 'No Con
 const scopesOf = (scopes: readonly Scope[]) => scopes.join(' ');
 /** Scopes in the few characters a row has. */
 const briefly = (scopes: readonly Scope[]) => (scopes.length > 1 ? 'read+write' : 'read only');
-/** The stage's palette: the series' own. */
-export const PALETTE = KIT_PALETTE;
 
 /** The request's wordless travel representation, shared with the lettering's clearance. */
 export const REQUEST_TOKEN_SCALE = 0.28;
@@ -186,7 +184,7 @@ function exhibitOf(w: World): Exhibit {
 }
 
 /** The state as its picture: the line map, what was sent and why it matters, and the Company's answer. */
-export function drawWorld(w: World, s: DrawContext): Group {
+export function drawWorld(w: World, _shown: object, s: DrawContext): Group {
   const parts = keyedParts();
   const last = w.last, report = reportOf(w), request = last?.kind === 'request' ? last : null, teeth = w.approves.length;
 

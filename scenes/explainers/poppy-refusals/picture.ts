@@ -2,7 +2,7 @@ import { Circle, Group, Line, Polygon, Rectangle, keyed } from '../../../src/ind
 import type { Mobject, Vec } from '../../../src/index.ts';
 import type { DrawContext } from '../../../explain/index.ts';
 import { emphasised, keyedParts } from '../../../explain/drawing.ts';
-import { MARGIN, PALETTE as KIT_PALETTE, PLATE_HEIGHT, SPACE, STROKE, TICKET, TONE, TYPE, addAll, barrier, certificate, clock, counter, key, lane, laneRoute, person, seal, sheet, station, stationExit, stationHolds, ticket, label } from '../lib/poppy-kit.ts';
+import { MARGIN, PLATE_HEIGHT, SPACE, STROKE, TICKET, TONE, TYPE, addAll, barrier, certificate, clock, counter, key, lane, laneRoute, person, seal, sheet, station, stationExit, stationHolds, ticket, label } from '../lib/poppy-kit.ts';
 import { SID } from '../poppy/model.ts';
 import { OPS, opFor, pending, sayReply, temptation } from './model.ts';
 import type { Fix, Reply, Trouble, World } from './model.ts';
@@ -22,8 +22,6 @@ import type { Fix, Reply, Trouble, World } from './model.ts';
 // use, STEEL what is idle. No red or green says how a request fared: position does (docked, or
 // stopped at a barrier), and the slip. Every word is at least TYPE.small (0.56 units).
 
-/** The stage's palette: the series' own. */
-export const PALETTE = KIT_PALETTE;
 /** What is shown apart from the model: whether the panel under the ledger shows the 401 counterfactual. */
 export type Shown = { whatIf?: boolean };
 

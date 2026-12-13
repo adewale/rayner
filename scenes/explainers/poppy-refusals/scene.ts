@@ -2,12 +2,12 @@ import { AnimationGroup, Scene, Text, linear } from '../../../src/index.ts';
 import { answerOf, stage, Machine } from '../../../explain/index.ts';
 import type { ExplainerMeta, Transition } from '../../../explain/index.ts';
 import { clearRoute } from '../lib/clear-route.ts';
-import { storyPlayer, beats, flight, pass, seal } from '../lib/poppy-kit.ts';
+import { POPPY_STAGE, storyPlayer, beats, flight, pass, seal } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
 import { REFUSAL_EVENTS, STORY, next, start, temptation } from './model.ts';
 import type { RefusalEvent, World } from './model.ts';
 import {
-  DELEGATION_ROUTE, FIX_NAME, MCP_KEY_AT, PALETTE, RAIL,
+  DELEGATION_ROUTE, FIX_NAME, MCP_KEY_AT, RAIL,
   delegationToken, documentPorts, launchAt, documentToken, drawWorld, keyRoute, laneOfWorld, paceClock, sayWorld,
 } from './picture.ts';
 import type { Shown } from './picture.ts';
@@ -50,7 +50,7 @@ export default class Refusals extends Scene {
 
   override async construct() {
     this.shown = {};
-    const s = stage(this, { palette: { ...PALETTE }, heading: false });
+    const s = stage(this, POPPY_STAGE);
     const world = s.view(drawWorld);
     const fresh = ['slip', 'ticket', 'barrier', 'outcome', 'panel', ...RAIL_MARKS];
 

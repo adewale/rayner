@@ -3,12 +3,12 @@ import type { Animation } from '../../../src/index.ts';
 import { answerOf, setting, settingsOf, stage, Machine } from '../../../explain/index.ts';
 import type { Choreography, ExplainerMeta, Transition } from '../../../explain/index.ts';
 import { clearRoute } from '../lib/clear-route.ts';
-import { storyPlayer, beats, carry, flight, pass } from '../lib/poppy-kit.ts';
+import { POPPY_STAGE, storyPlayer, beats, carry, flight, pass } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
 import { COVERAGE_EVENTS, STORY, next, start } from './model.ts';
 import type { CoverageEvent, World } from './model.ts';
 import {
-  BOARD_AT, LANES, NOTE_AT, PALETTE, REACH_AT, cardToken, noteLineAt, SKILL_AT, SEAL_AT, SLOT_AT,
+  BOARD_AT, LANES, NOTE_AT, REACH_AT, cardToken, noteLineAt, SKILL_AT, SEAL_AT, SLOT_AT,
   drawWorld, kindOf, noteToken, probeToken, requestToken, routeOf, sayWorld, stripKeys,
 } from './picture.ts';
 
@@ -50,8 +50,8 @@ export default class Coverage extends Scene {
 
   override async construct() {
     const { company } = this.state, hostile = company === 'hostile';
-    const s = stage(this, { palette: { ...PALETTE }, heading: false });
-    const world = s.view((w, _shown, drawing) => drawWorld(w, drawing));
+    const s = stage(this, POPPY_STAGE);
+    const world = s.view(drawWorld);
 
     /** A beat's timing: short, since each tear or flight is one idea. */
     const T = { appear: 0.2, move: 0.4, leave: 0.2 };

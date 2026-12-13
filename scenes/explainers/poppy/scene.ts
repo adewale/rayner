@@ -1,10 +1,10 @@
 import { AnimationGroup, Scene } from '../../../src/index.ts';
 import { answerOf, setting, settingsOf, stage, Machine } from '../../../explain/index.ts';
 import type { ExplainerMeta, Transition } from '../../../explain/index.ts';
-import { beats, carry, flight, pass, storyPlayer } from '../lib/poppy-kit.ts';
+import { POPPY_STAGE, beats, carry, flight, pass, storyPlayer } from '../lib/poppy-kit.ts';
 import { POPPY_EVENTS, STORY, agentRequest, answer, next, start } from './model.ts';
 import type { PoppyEvent, Scope, World } from './model.ts';
-import { DOCUMENT_ROUTE, LANES, LANE_Y, PALETTE, REQUEST_TOKEN_SCALE, SEAL_AT, THIEF_FROM, documentToken, drawWorld, keyRoute, routeOf, sayWorld } from './picture.ts';
+import { DOCUMENT_ROUTE, LANES, LANE_Y, REQUEST_TOKEN_SCALE, SEAL_AT, THIEF_FROM, documentToken, drawWorld, keyRoute, routeOf, sayWorld } from './picture.ts';
 import type { Lane } from './picture.ts';
 
 /** What lights up before a ticket or a key sets off: the lanes' lines and names. */
@@ -51,8 +51,8 @@ export default class Poppy extends Scene {
     const scopes = this.state.approves.join(' and ');
     // No heading on the stage: the picture takes the stage's full height, so its words read on a
     // phone; the page prints each step's title and line under the picture.
-    const s = stage(this, { palette: { ...PALETTE }, heading: false });
-    const world = s.view((w, _shown, drawing) => drawWorld(w, drawing));
+    const s = stage(this, POPPY_STAGE);
+    const world = s.view(drawWorld);
 
     /** A request leaves the agent: its ticket appears on the agent's seal, follows its lane and stops where it rests. */
     const request = (t: Transition<World, PoppyEvent>) => {

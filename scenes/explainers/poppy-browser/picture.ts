@@ -2,7 +2,7 @@ import { Circle, Group, Line, Polygon, Rectangle, Text } from '../../../src/inde
 import type { Mobject, Vec } from '../../../src/index.ts';
 import type { DrawContext } from '../../../explain/index.ts';
 import { keyedParts, route } from '../../../explain/drawing.ts';
-import { MARGIN, PALETTE as KIT_PALETTE, RADIUS, STROKE, TICKET, TONE, TYPE, addAll, answer, barrier, browserWindow, codeSlip, cookie, person, counter, key, seal, station, stationExit, stationHolds, stop, ticket, label } from '../lib/poppy-kit.ts';
+import { MARGIN, RADIUS, STROKE, TICKET, TONE, TYPE, addAll, answer, barrier, browserWindow, codeSlip, cookie, person, counter, key, seal, station, stationExit, stationHolds, stop, ticket, label } from '../lib/poppy-kit.ts';
 import { AGENT, SID } from '../poppy/model.ts';
 import { ACCOUNT, ATTACKER, ATTACK_CODE, CODES, PHISH_CODE, joinEffect } from './model.ts';
 import type { CodeRecord, SignIn, Visit, World } from './model.ts';
@@ -25,7 +25,6 @@ import type { CodeRecord, SignIn, Visit, World } from './model.ts';
 // Colour is the kit's and keeps its meanings: WAX is the agent's seal and stamp, PEWTER the attacker's,
 // BRASS a key, and nothing brass ever enters the browser. Every label is at least TYPE.small.
 
-export const PALETTE = KIT_PALETTE;
 /** What the scene shows apart from the state: the world or the table of logins, and whether the attacker is on stage. */
 export type Shown = { attacker: boolean };
 export const SHOWN_START: Shown = { attacker: false };
@@ -208,7 +207,7 @@ export function sayWorld(w: World, shown: Shown): string {
 // The world.
 
 /** The state as its picture: agent, browser and Company, the rack of codes, and the last answer. */
-export function drawWorld(w: World, s: DrawContext, shown: Shown): Group {
+export function drawWorld(w: World, shown: Shown, s: DrawContext): Group {
   const parts = keyedParts(), last = w.last, report = reportOf(w), teeth = teethOf(w.signIn);
 
   // Your agent: its station, with its seal and its key (or the empty slot for one).

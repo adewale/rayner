@@ -2,7 +2,7 @@ import { Circle, Group, Line, Polygon, Rectangle, keyed } from '../../../src/ind
 import type { Mobject, Text, Vec } from '../../../src/index.ts';
 import type { DrawContext } from '../../../explain/index.ts';
 import { emphasised, keyedParts } from '../../../explain/drawing.ts';
-import { MARGIN, PALETTE as KIT_PALETTE, PLATE_HEIGHT, RADIUS, STROKE, TONE, TYPE, barrier, padlock, seal, sheet, label } from '../lib/poppy-kit.ts';
+import { MARGIN, PLATE_HEIGHT, RADIUS, STROKE, TONE, TYPE, barrier, padlock, seal, sheet, label } from '../lib/poppy-kit.ts';
 import { GATES, GATE_NAME, SERVERS, fetchDocument, parseUrl, progress } from './model.ts';
 import type { Gate, GateResult, Server, World } from './model.ts';
 
@@ -28,9 +28,6 @@ import type { Gate, GateResult, Server, World } from './model.ts';
 // Colours are the kit's, each with its one meaning: WAX is only the agent's seal; INK what is in
 // use; STEEL what is idle; paper for documents. Outcomes are said by position, the barrier and
 // words. Every label is at least TYPE.small (0.56), so a phone shows the whole picture at once.
-
-/** The stage's palette: the series' own. */
-export const PALETTE = KIT_PALETTE;
 
 // Geometry, shared with the scene's transitions.
 /** The shopfront, the chapter's hero: the left of the stage from its awning to its doorstep. */
@@ -245,7 +242,7 @@ function onLine(parts: ReturnType<typeof keyedParts>, s: DrawContext, key: strin
 }
 
 /** The state as its picture. */
-export function drawWorld(w: World, s: DrawContext): Group {
+export function drawWorld(w: World, _shown: object, s: DrawContext): Group {
   const parts = keyedParts(), sc = sceneOf(w), v = sc.verdict;
   const stoppedAt = v && !v.accepted ? v.gate : null;
   const passed = (g: Gate) => !!resultOf(sc, g)?.ok;

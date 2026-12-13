@@ -2,11 +2,11 @@ import { AnimationGroup, Scene, Succession, Text } from '../../../src/index.ts';
 import type { Animation, Mobject } from '../../../src/index.ts';
 import { answerOf, stage, Machine } from '../../../explain/index.ts';
 import type { Choreography, ExplainerMeta, Transition } from '../../../explain/index.ts';
-import { storyPlayer, beats, pass, sheet } from '../lib/poppy-kit.ts';
+import { POPPY_STAGE, storyPlayer, beats, pass, sheet } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
 import { EVENTS, GATE_NAME, STORY, next, progress, start } from './model.ts';
 import type { DiscoveryEvent, Server, World } from './model.ts';
-import { BOARD_SHEET, DOORSTEP, PALETTE, STREET_X, drawWorld, sayWorld } from './picture.ts';
+import { BOARD_SHEET, DOORSTEP, STREET_X, drawWorld, sayWorld } from './picture.ts';
 
 /** Parts that belong to one run of the checks: they go when the reader chooses another server. */
 const RUN = ['url:', 'sheet', 'board', 'shop:mark', 'out:', 'register:', 'back:', 'verdict:', 'rail:barrier', 'rail:done'];
@@ -47,8 +47,8 @@ export default class PoppyDiscovery extends Scene {
   override state: World = start();
 
   override async construct() {
-    const s = stage(this, { palette: { ...PALETTE }, heading: false });
-    const world = s.view((w, _shown, drawing) => drawWorld(w, drawing));
+    const s = stage(this, POPPY_STAGE);
+    const world = s.view(drawWorld);
 
     /** Parts only the new picture has, brought in one after another in this order, where present. */
     const bring = (c: Choreography, keys: readonly string[], create: readonly string[] = []): Beat[] =>

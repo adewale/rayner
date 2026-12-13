@@ -2,12 +2,12 @@ import { AnimationGroup, Scene, Succession, Text, linear } from '../../../src/in
 import type { Animation, Mobject } from '../../../src/index.ts';
 import { answerOf, setting, settingsOf, stage, Machine } from '../../../explain/index.ts';
 import type { Choreography, ExplainerMeta, Transition } from '../../../explain/index.ts';
-import { MARGIN, beats, flight, pass, route, storyPlayer } from '../lib/poppy-kit.ts';
+import { POPPY_STAGE, MARGIN, beats, flight, pass, route, storyPlayer } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
 import { CARDS, SIGN_IN_EVENTS, STORY, next, start } from './model.ts';
 import type { SignInEvent, World } from './model.ts';
 import {
-  ADDRESS_AT, DESK, FACE, PALETTE, THIEF_AT,
+  ADDRESS_AT, DESK, FACE, THIEF_AT,
   codeToken, drawWorld, requestToken, sayWorld, tag as keyTag, tagPunch,
 } from './picture.ts';
 import type { Shown } from './picture.ts';
@@ -60,7 +60,7 @@ export default class SignIn extends Scene {
 
   override async construct() {
     const { flow } = this.state, device = flow === 'device', story = STORY[flow];
-    const s = stage(this, { palette: { ...PALETTE }, heading: false });
+    const s = stage(this, POPPY_STAGE);
     const world = s.view(drawWorld);
 
     type Pt = [number, number];

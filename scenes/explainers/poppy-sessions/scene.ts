@@ -2,11 +2,11 @@ import { AnimationGroup, Scene } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
 import { answerOf, setting, settingsOf, stage, Machine } from '../../../explain/index.ts';
 import type { ExplainerMeta, Transition } from '../../../explain/index.ts';
-import { beats, flight, storyPlayer, storyStates } from '../lib/poppy-kit.ts';
+import { POPPY_STAGE, beats, flight, storyPlayer, storyStates } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
 import { OTHER_USER, STORY, TAMPERS, next, start } from './model.ts';
 import type { SealWorld, Tamper, Verdict } from './model.ts';
-import { ALL_SHOWN, PALETTE, SOURCE, TICKET_PORT, drawWorld, punchOrder, sayWorld, sourceOf } from './picture.ts';
+import { ALL_SHOWN, SOURCE, TICKET_PORT, drawWorld, punchOrder, sayWorld, sourceOf } from './picture.ts';
 import type { Shown } from './picture.ts';
 
 // What is inside the seal: the chain of vouching behind a Session header, and the claims inside
@@ -42,7 +42,7 @@ export default class Sessions extends Scene {
 
   override async construct() {
     const { policy } = this.state, remembers = policy === 'remembers';
-    const s = stage(this, { palette: { ...PALETTE }, heading: false });
+    const s = stage(this, POPPY_STAGE);
     const world = s.view(drawWorld);
     // The wax meets the stamp's foot. The rest of the stamp is a protected graphic:
     // a sheet may rise from below or come level from the side, never through its body.

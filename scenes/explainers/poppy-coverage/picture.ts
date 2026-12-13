@@ -2,7 +2,7 @@ import { Circle, Group, Rectangle, VMobject, keyed } from '../../../src/index.ts
 import type { Mobject, Vec } from '../../../src/index.ts';
 import type { DrawContext } from '../../../explain/index.ts';
 import { emphasised, keyedParts } from '../../../explain/drawing.ts';
-import { MARGIN, PALETTE as KIT_PALETTE, RADIUS, STROKE, TICKET, TONE, TYPE, addAll, barrier, counter, instructionCard, lane, laneRoute, sheet, speech, station, stationExit, stationHolds, ticket, label } from '../lib/poppy-kit.ts';
+import { MARGIN, RADIUS, STROKE, TICKET, TONE, TYPE, addAll, barrier, counter, instructionCard, lane, laneRoute, sheet, speech, station, stationExit, stationHolds, ticket, label } from '../lib/poppy-kit.ts';
 import { asksOf, keyOf, TASKS } from './model.ts';
 import type { Ask, CoverageEvent, TaskKey, Use, Verdict, World } from './model.ts';
 
@@ -22,8 +22,6 @@ import type { Ask, CoverageEvent, TaskKey, Use, Verdict, World } from './model.t
 // User's task can use goes to the agent's station, and only the station sends a ticket, sealed and
 // keyed. A strip set aside stays on the counter. Outcomes are said by position and words; no colour
 // means good or bad (WAX is the agent's seal, BRASS its key, as everywhere in the series).
-
-export const PALETTE = KIT_PALETTE;
 
 // ---------------------------------------------------------------------------------------------
 // Geometry, shared with the scene's transitions
@@ -191,7 +189,6 @@ export const probeToken = (s: DrawContext): Mobject => sheet(s, { width: 0.5, he
 
 export const requestToken = (s: DrawContext): Mobject => ticket(s, {});
 
-
 // ---------------------------------------------------------------------------------------------
 // The picture
 
@@ -210,7 +207,7 @@ export function stripKeys(w: World): { key: string; line: number; reveal: boolea
   return [...kept, ...left];
 }
 
-export function drawWorld(w: World, s: DrawContext): Group {
+export function drawWorld(w: World, _shown: object, s: DrawContext): Group {
   const parts = keyedParts(), last = w.last;
   const used = last?.kind === 'used' ? last : null;
 

@@ -2,7 +2,7 @@ import { Circle, Group, Line, Polygon, Rectangle } from '../../../src/index.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
 import type { DrawContext } from '../../../explain/index.ts';
 import { emphasised, keyedParts } from '../../../explain/drawing.ts';
-import { MARGIN, PALETTE as KIT_PALETTE, RADIUS, STROKE, TONE, TYPE, aiMark, person, label } from '../lib/poppy-kit.ts';
+import { MARGIN, RADIUS, STROKE, TONE, TYPE, aiMark, person, label } from '../lib/poppy-kit.ts';
 import type { Parts } from '../lib/poppy-kit.ts';
 import { AGENT } from '../poppy/model.ts';
 import { ACCOUNT, CONVERSATION_ID, LINES, OWNER, PERSON, USER_ID, activeOf, authorOf, continueAs, openDirectOf, roleOf, ruleOf } from './model.ts';
@@ -30,8 +30,6 @@ import type { Caller, Conv, Speaker, Turn, World } from './model.ts';
 // words, the ground and RAISED for an AI's turn and the tables. No wax, brass or pewter: this
 // chapter's picture holds no seal, key or other agent's seal. Every word is TYPE.small or larger.
 
-/** The stage's palette: the series' own. */
-export const PALETTE = KIT_PALETTE;
 /** What the scene shows that is not the model: the ownership step's place card and requests. */
 export type Shown = { owner?: boolean };
 
@@ -254,7 +252,7 @@ export function speakerAt(w: World): Vec | null {
 }
 
 /** The state as its picture. */
-export function drawWorld(w: World, s: DrawContext, shown: Shown = {}): Group {
+export function drawWorld(w: World, shown: Shown, s: DrawContext): Group {
   const parts = keyedParts();
   const direct = openDirectOf(w), active = activeOf(w), seats = seatsOf(w);
   const back = !!direct, paused = back || !!w.main?.closed;

@@ -2,7 +2,7 @@ import { Circle, Group, Rectangle, VMobject } from '../../../src/index.ts';
 import type { Mobject, Style, Vec } from '../../../src/index.ts';
 import type { DrawContext } from '../../../explain/index.ts';
 import { emphasised, keyedParts } from '../../../explain/drawing.ts';
-import { MARGIN, PALETTE as KIT_PALETTE, STROKE, TONE, TYPE, certificate, clock as clockFace, key, seal, sheet, label } from '../lib/poppy-kit.ts';
+import { MARGIN, STROKE, TONE, TYPE, certificate, clock as clockFace, key, seal, sheet, label } from '../lib/poppy-kit.ts';
 import { AGENT_SIGNER, CHECKS, TIME, attempt, clock, genuine, hostOf, ruleOf } from './model.ts';
 import type { CheckId, Request, SealWorld, Tamper } from './model.ts';
 
@@ -29,8 +29,6 @@ import type { CheckId, Request, SealWorld, Tamper } from './model.ts';
 // Colours keep the kit's meanings: WAX the agent's seal, PEWTER another party's chain, BRASS the
 // access token whose hash the "with" row carries, INK what is in use, STEEL what is idle. Outcomes
 // are holes, tears, broken links and words. Every label is at least TYPE.small.
-
-export const PALETTE = KIT_PALETTE;
 
 /** How much of the chain the scene has explained so far: none, the address and its keys, or all of it. */
 /**

@@ -40,7 +40,7 @@ export function storyPlayer<S extends object, E extends string>(machine: Machine
  * a ticket, a phone). No icon tiles, no cards in cards, no glow, no gradients, no shadows.
  *
  * GROUND AND PALETTE. Each colour has one meaning, and no colour means "good" or "bad".
- *   GROUND  #13203b  the night desk everything sits on. Pass PALETTE to stage().
+ *   GROUND  #13203b  the night desk everything sits on. Pass POPPY_STAGE to stage().
  *   INK     #f3efe6  words, and whatever is in use: the active lane, the counter's face, paper.
  *   SOFT    #aeb8cc  secondary words (about 8:1 on the ground).
  *   STEEL   #5f7299  idle: lanes not in use, empty slots, a key not yet cut. Never words.
@@ -123,8 +123,9 @@ export const TONE = {
   pewterLight: '#d3d9e5',
 } as const;
 
-/** The stage's palette for `stage(this, { palette: { ...PALETTE }, heading: false })`. */
 export const PALETTE = { paper: TONE.ground, ink: TONE.ink, accent: TONE.wax, muted: TONE.steel } as const;
+/** Each chapter fills the stage with its own artwork, without a separate step heading. */
+export const POPPY_STAGE = { palette: PALETTE, heading: false } as const;
 
 export { TYPE, STROKE, SPACE, MARGIN, PLATE_HEIGHT, label, addAll, route, flight, pass, carry };
 export type { LabelOptions, Parts, Beat, FlightTiming };

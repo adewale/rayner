@@ -2,11 +2,11 @@ import { AnimationGroup, Scene, Succession, Text } from '../../../src/index.ts';
 import type { Animation } from '../../../src/index.ts';
 import { answerOf, stage, Machine } from '../../../explain/index.ts';
 import type { Choreography, ExplainerMeta, Transition } from '../../../explain/index.ts';
-import { storyPlayer, beats, flight } from '../lib/poppy-kit.ts';
+import { POPPY_STAGE, storyPlayer, beats, flight } from '../lib/poppy-kit.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
 import { STORY, TABLE_EVENTS, activeOf, bound, next, openDirectOf, start } from './model.ts';
 import type { TableEvent, World } from './model.ts';
-import { BACK_OFFICE_X, PALETTE, drawWorld, sayWorld, seatsOf, speakerAt } from './picture.ts';
+import { BACK_OFFICE_X, drawWorld, sayWorld, seatsOf, speakerAt } from './picture.ts';
 import type { Shown } from './picture.ts';
 import { checkedBy } from '../lib/claims.ts';
 
@@ -58,8 +58,8 @@ export default class Conversations extends Scene {
   override shown: Shown = {};
 
   override async construct() {
-    const s = stage(this, { palette: { ...PALETTE }, heading: false });
-    const world = s.view((w, sh, drawing) => drawWorld(w, drawing, sh));
+    const s = stage(this, POPPY_STAGE);
+    const world = s.view(drawWorld);
 
     /**
      * What a turn brings with it: the turn, and changed values under "On the table" that say who

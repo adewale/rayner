@@ -97,7 +97,7 @@ test('legend positions are independent of rack length in an explicit legend-visi
     const submitted = next(loaded, 'submit');
     assert.ok(!isRefusal(submitted)); pictures.push(submitted);
   }
-  const legends = pictures.map(w => drawWorld(w, s.drawing, {attacker: false}).family()
+  const legends = pictures.map(w => drawWorld(w, {attacker: false}, s.drawing).family()
     .filter(m => m.key?.startsWith('legend:')).map(m => [m.key, m.box()]));
   assert.equal(legends.length, 5);
   assert.equal(legends[0]!.length, 4);

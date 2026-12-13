@@ -4,11 +4,12 @@ import { loadFonts, loadProject } from '../../../explain/testing.ts';
 import Discovery from './scene.ts';
 import { AnimationGroup, Scene, Succession, Text, VMobject, toSvgString } from '../../../src/index.ts';
 import type { Box, Mobject } from '../../../src/index.ts';
-import { Machine, stage, view } from '../../../explain/index.ts';
+import { Machine, stage } from '../../../explain/index.ts';
 import type { View } from '../../../explain/index.ts';
 import { Resvg } from '@resvg/resvg-js';
 import { routeInkCheck } from '../lib/route-ink/fidelity.ts';
-import { PALETTE, drawWorld, sceneOf } from './picture.ts';
+import { POPPY_STAGE } from '../lib/poppy-kit.ts';
+import { drawWorld, sceneOf } from './picture.ts';
 import { next, SERVER_ORDER } from './model.ts';
 import type { World } from './model.ts';
 
@@ -195,8 +196,8 @@ test('the issuer arm reaches a cleared register, including a legal-duration seri
   class LateRegister extends Scene {
     override state: World = { server: 'shop', ran: 2 };
     override async construct() {
-      const s = stage(this, { palette: { ...PALETTE }, heading: false });
-      const world = view(this, (state, _shown, drawing) => drawWorld(state, drawing), { drawing: s.drawing, place: false });
+      const s = stage(this, POPPY_STAGE);
+      const world = s.view(drawWorld);
       const machine = new Machine<World, 'check'>(this, {
         start: this.state, events: ['check'], next, views: [world], runTime: 1.55,
         transition: { check(t) {

@@ -2,7 +2,7 @@ import { Circle, Group, Polygon, Rectangle, keyed as keyedAs } from '../../../sr
 import type { Mobject, Vec } from '../../../src/index.ts';
 import type { DrawContext } from '../../../explain/index.ts';
 import { emphasised, keyedParts } from '../../../explain/drawing.ts';
-import { MARGIN, PALETTE as KIT_PALETTE, RADIUS, STROKE, TONE, TYPE, addAll, barrier, codeSlip, counter, key, person, phone, seal, station, ticket, label } from '../lib/poppy-kit.ts';
+import { MARGIN, RADIUS, STROKE, TONE, TYPE, addAll, barrier, codeSlip, counter, key, person, phone, seal, station, ticket, label } from '../lib/poppy-kit.ts';
 import type { Parts } from '../lib/poppy-kit.ts';
 import { SID, USER_IDS } from '../poppy/model.ts';
 import { CARDS, DEVICE, ORGANIZATION, OTHER, ruleOf } from './model.ts';
@@ -23,8 +23,6 @@ import type { Flow, OfferedScope, Scope, World } from './model.ts';
 // a barrier and words. Every label is at least TYPE.small. Full URLs and the rule of the draft that
 // decided the picture are in its words (sayWorld), not drawn.
 
-/** The stage's palette: the series' own. */
-export const PALETTE = KIT_PALETTE;
 /** What a step shows that is not the model: step 1's picture of the password shortcut. */
 export type Shown = { password: boolean };
 

@@ -3,12 +3,12 @@ import { AnimationGroup, Group, Rectangle, Scene, Text } from '../../../src/inde
 import type { Vec } from '../../../src/index.ts';
 import { answerOf, setting, settingsOf, stage, Machine } from '../../../explain/index.ts';
 import type { ExplainerMeta, DrawContext, Transition } from '../../../explain/index.ts';
-import { storyPlayer, TONE, beats, carry, codeSlip, cookie, flight, pass } from '../lib/poppy-kit.ts';
+import { POPPY_STAGE, storyPlayer, TONE, beats, carry, codeSlip, cookie, flight, pass } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
 import { ATTACK_CODE, JOIN_EVENTS, PHISH_CODE, bound, end, next, start, storyOf, websiteAllows } from './model.ts';
 import type { JoinEvent, SignIn, World } from './model.ts';
 import {
-  ATTACK_Y, COUNTER_X, EVIL_HALF_AT, EVIL_OUT, EVIL_SIDE_X, JOIN_AT, MESSAGE_AT, MESSAGE_FROM, PAGE_AT, PALETTE, ROAD_A_FROM, ROAD_B, ROAD_B_FROM, SEAL_AT, SESSION_AT, SHOWN_START, SIDE_X, WIN_RIGHT,
+  ATTACK_Y, COUNTER_X, EVIL_HALF_AT, EVIL_OUT, EVIL_SIDE_X, JOIN_AT, MESSAGE_AT, MESSAGE_FROM, PAGE_AT, ROAD_A_FROM, ROAD_B, ROAD_B_FROM, SEAL_AT, SESSION_AT, SHOWN_START, SIDE_X, WIN_RIGHT,
   drawLogins, drawWorld, readingPort, sayLogins, sayWorld, shortCode,
 } from './picture.ts';
 import type { Shown } from './picture.ts';
@@ -79,8 +79,8 @@ export default class PoppyBrowser extends Scene {
 
   override async construct() {
     const signIn = this.state.signIn, story = storyOf(signIn);
-    const s = stage(this, { palette: { ...PALETTE }, heading: false });
-    const world = s.view((w, sh, drawing) => drawWorld(w, drawing, sh));
+    const s = stage(this, POPPY_STAGE);
+    const world = s.view(drawWorld);
 
     const codeOf = (t: Pick<Transition<World, JoinEvent>, 'event' | 'after'>) => {
       const last = t.after.last;

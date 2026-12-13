@@ -4,14 +4,14 @@ import { Text, VMobject, toSvgString } from '../../../src/index.ts';
 import { loadFonts, loadProject } from '../../../explain/testing.ts';
 import { routeInkCheck } from '../lib/route-ink/fidelity.ts';
 import Refusals from './scene.ts';
-import { SEAL_AT, RAIL, FIX_NAME, drawWorld, PALETTE } from './picture.ts';
+import { SEAL_AT, RAIL, FIX_NAME, drawWorld } from './picture.ts';
 import type { World } from './model.ts';
 import type { Box, Mobject, Scene } from '../../../src/index.ts';
 import {renderAsync} from '@resvg/resvg-js';
 import {drawContext} from '../../../explain/drawing.ts';
 import {isRefusal} from '../../../explain/index.ts';
 import {STORY,next,start} from './model.ts';
-import {SPACE,STROKE,TONE} from '../lib/poppy-kit.ts';
+import {PALETTE,SPACE,STROKE,TONE} from '../lib/poppy-kit.ts';
 
 await loadFonts();
 
