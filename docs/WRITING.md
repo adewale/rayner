@@ -65,13 +65,6 @@ npx rayner check sort-as-text/scene.ts --json
 
 The first command makes a folder, `sort-as-text`, holding `script.md`, `model.ts`, `model.test.ts` and `scene.ts`. The question is the script's heading. Each `TODO:` says what to write. Start with a single function that returns the values to show. The starter draws one row for each field. In the step that reveals the answer, include the script’s Answer sentence. The script-backed example in section 7 uses `answerOf(this)` to read that sentence.
 
-The starter’s picture and test both call `start()`. For a single example, replace
-`assert.fail(...)` in `model.test.ts` with the state you expect from an independent
-source. For instance, a model that predicts the UTF-8 byte count of `é` can use
-`{ bytes: new TextEncoder().encode('é').length }` as its expected state. Keep the
-encoder in the test so a mistake in the model can still fail the comparison.
-Section 5 expands the test to cover multiple inputs.
-
 The second command is the one you will run after every change. `check` runs the model's test, then plays every step of every scenario and tests the result. While placeholders remain it fails, and lists them in the order to write them:
 
 <!-- check: blank -->
@@ -84,6 +77,33 @@ rayner: This explainer still has placeholders, each marked TODO:. To do, in orde
 ```
 
 Each item names a file and what to write in it. The order is the method. First what the explainer must achieve (item 1), then what it is checked against (item 2), then a model that agrees with that (item 3), and only then the picture (item 4). The picture comes last because it is drawn from the model's state. Sections 3 to 7 take the items in turn, and the list shrinks as you go.
+
+The starter’s picture and test both call `start()`. For a single example, replace
+`assert.fail(...)` in `model.test.ts` with the expected state from an independent
+source. Section 5 expands the test to cover multiple inputs.
+
+<details>
+<summary>Optional exercise in a separate blank folder · Change one letter</summary>
+
+Keep `sort-as-text` as it is. For this exercise, run `npx rayner init --blank letters`.
+Export the input from `letters/model.ts` so the picture and test follow one edit.
+To count the UTF-8 bytes in one Latin-1 letter, use this model.
+
+<!-- try bytes -->
+```ts
+export const input = 'é';
+export const start = () => ({ input, bytes: input.charCodeAt(0) < 128 ? 1 : 2 });
+```
+
+Use `{ input: model.input, bytes: new TextEncoder().encode(model.input).length }`
+in place of `assert.fail(...)` in `letters/model.test.ts`.
+Run `node --test letters/model.test.ts`. Change only `input` from `'é'` to `'e'`.
+The byte count drops from two to one. The test passes for both letters.
+
+Switch back to `'é'` and try `input.length` as the byte count. The test catches
+the mistake because the independent encoder counts two bytes.
+
+</details>
 
 ## 3. Write the script
 

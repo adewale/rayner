@@ -165,20 +165,31 @@ test('`rayner init --blank` writes an explainer to write: an unfilled intent hea
     assert.match(read('scene.ts'), /id: 'start', state: start\(\)/);
     assert.doesNotMatch(read('scene.ts'), /\bline:/, 'the starter needs only a title and caption');
     assert.match(read('scene.ts'), /caption: 'TODO: include the Answer sentence from script.md/);
-    // Fill just the independent expectation. The untouched comparison must now
-    // catch a model that counts JavaScript code units instead of UTF-8 bytes.
-    const oracle = read('model.test.ts').replace(/assert\.fail\('TODO: .*'\)/, "{ bytes: new TextEncoder().encode('é').length }");
-    await writeFile(join(dir, 'model.test.ts'), oracle);
+    // Keep the same test for a fixed result with no input export and then for a
+    // live comparison whose input changes only in model.ts.
+    const template = read('model.test.ts');
     const model = join(dir, 'model.ts');
-    await writeFile(model, "export const start = () => ({ bytes: 'é'.length });");
+    const expectState = (state: string) => writeFile(join(dir, 'model.test.ts'), template.replace(/assert\.fail\('TODO: .*'\)/, state));
     const run = () => spawnSync(process.execPath, [join(dir, 'model.test.ts')], { encoding: 'utf8' });
+    await expectState('{ count: 0 }');
+    assert.equal(run().status, 0);
+
+    const guide = readFileSync('docs/WRITING.md', 'utf8');
+    const example = guide.match(/<!-- try bytes -->\n```ts\n([\s\S]*?)```/)![1]!;
+    await expectState(guide.match(/Use `(\{ input: model.input,[^`]+\})`/)![1]!);
+    for (const [input, bytes] of [['é', 2], ['e', 1]] as const) {
+      await writeFile(model, example.replace("'é'", JSON.stringify(input)));
+      const fixed = run();
+      assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr);
+      const { scenarios } = await collectProject(join(dir, 'scene.ts'), { capture: false });
+      assertStepState(scenarios[0]!.trace, 'start', { input, bytes });
+    }
+    // The independent encoder must catch counting code units instead.
+    await writeFile(model, example.replace('input.charCodeAt(0) < 128 ? 1 : 2', 'input.length'));
     const broken = run();
     assert.equal(broken.status, 1);
     assert.match(broken.stdout, /bytes: 1/);
     assert.match(broken.stdout, /bytes: 2/);
-    await writeFile(model, "export const start = () => ({ bytes: 'é'.charCodeAt(0) < 128 ? 1 : 2 });");
-    const fixed = run();
-    assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr);
     // --question seeds the title.
     const asked = join(folder, 'asked');
     execFileSync(process.execPath, ['tools/explain.ts', 'init', '--blank', '--question', 'Why does [10, 9, 1].sort() give [1, 10, 9]?', asked], { stdio: 'pipe' });

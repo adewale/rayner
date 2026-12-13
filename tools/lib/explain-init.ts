@@ -52,12 +52,12 @@ TODO: why steps explain this better than a still picture or a paragraph. Rayner 
 `,
     'model.test.ts': `import test from 'node:test';
 import assert from 'node:assert/strict';
-import { start } from './model.ts';
+import * as model from './model.ts';
 
 // Compare the same state the picture shows with an independent result.
 test('the model agrees with the real system', () => {
   const expected = assert.fail('TODO: replace this placeholder with the expected state from an independent source: a live reference implementation, published test vectors or a recorded run');
-  assert.deepEqual(start(), expected);
+  assert.deepEqual(model.start(), expected);
 });
 `,
     'scene.ts': `import { Scene } from 'rayner';
