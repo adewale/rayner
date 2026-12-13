@@ -1,7 +1,7 @@
 import { Group, Rectangle, Text, keyed } from '../../../src/index.ts';
 import type { DrawContext } from '../../../explain/index.ts';
 import { DTSTART, GUEST, MOVED_FROM, MASTER, counts, expand, occurrences, parseRule, short } from './model.ts';
-import type { Change, VEvent, Week } from './model.ts';
+import type { Change, VEvent, Meeting, Week } from './model.ts';
 import { counted } from '../lib/format.ts';
 
 // How the explainer's lists and the copies picture look, drawn from the model's VEVENTs alone.
@@ -13,10 +13,10 @@ export const week = (slot: string) => `Week ${RULE_STARTS.indexOf(slot) + 1}`;
  * Alice's meeting list, one row per week of the rule: the start her calendar shows, with what makes
  * it differ from the rule.
  */
-export function rows(components: readonly VEvent[]): [string, string][] {
-  const meetings = new Map(expand(components).map((m) => [m.slot, m]));
+export function rows({ components, meetings }: StoredObject): [string, string][] {
+  const bySlot = new Map(meetings.map((m) => [m.slot, m]));
   return RULE_STARTS.map((slot) => {
-    const m = meetings.get(slot);
+    const m = bySlot.get(slot);
     if (!m) return [week(slot), 'skipped, EXDATE'];
     const c = components.find((v) => v.recurrenceId === slot);
     const notes = [
@@ -27,15 +27,19 @@ export function rows(components: readonly VEvent[]): [string, string][] {
     return [week(slot), [short(m.start), ...notes].join(', ')];
   });
 }
-/** Bob's meeting list: his calendar knows nothing of weeks, only the meetings his copy holds, each [start, cancelled]. */
-export const guestRows = (meetings: readonly (readonly [string, boolean])[]): [string, string][] =>
-  meetings.map(([start, cancelled]) => ['Stand-up', [short(start), ...(cancelled ? ['cancelled'] : [])].join(', ')]);
+/** Bob's meeting list: his calendar knows nothing of weeks, only the meetings his copy holds. */
+export const guestRows = (meetings: readonly Meeting[]): [string, string][] =>
+  meetings.map(({ start, cancelled }) => ['Stand-up', [short(start), ...(cancelled ? ['cancelled'] : [])].join(', ')]);
 
 // ------------------------------------------------------------------ the copies picture
 // Alice's and Bob's stored objects side by side, each over the six weeks of Alice's rule (weeks() in
 // the model): Alice's master generates them and excludes one; Bob's copy has nothing to generate them.
 /** One stored copy as the copies step records it: what it counts, its weeks of Alice's rule, and its VEVENTs. */
-export interface CopyState { stored: ReturnType<typeof counts>; weeks: Week[]; components: VEvent[] }
+export function calendarObject(components: readonly VEvent[]) {
+  return { components, stored: counts(components), meetings: expand(components) };
+}
+export type StoredObject = ReturnType<typeof calendarObject>;
+export interface CopyState extends StoredObject { weeks: Week[] }
 export interface CopiesState { change: Change; alice: CopyState; bob: CopyState & { sent: string[] } }
 export const day = (t: string) => short(t).split(', ')[0]!.split(' ').slice(1).join(' ');
 /**
@@ -95,8 +99,8 @@ export const copiesPicture = (st: { copies: CopiesState }, s: DrawContext) => {
     absent: { stroke: s.look.soft, width: 0.03, dashed: true, label: false, ink: s.look.soft },
   };
   const strip = (c: CopyState, name: string, top: number) => {
-    const shown = expand(c.components);
-    const n = c.weeks.filter((w) => w !== 'excluded' && w !== 'absent').length;
+    const shown = c.meetings;
+    const n = shown.length;
     const parts: (Text | Rectangle)[] = [text(`${name}: ${counted(n, 'meeting', { words: true })}`, WEEK, s.look.ink, [-3.6, top], 'start', 'bold')];
     const cell = 1.14,
       gap = 0.06;
