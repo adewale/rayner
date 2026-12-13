@@ -2,14 +2,15 @@ import { Scene, Text } from '../../../src/index.ts';
 import { stage, setting, settingsOf, having } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import { drawContext, label } from '../../../explain/drawing.ts';
-import { SAMPLE, GAP, drawLayout, drawAdvance, drawRulers, drawCuts } from './picture.ts';
-import type { CutsState, Pen } from './picture.ts';
+import { SAMPLE, GAP, SIZE, CUTS, phrase, drawLayout, drawAdvance, drawRulers, drawCuts } from './picture.ts';
+import type { CutsState } from './picture.ts';
 
 // This page tests one phrase, three EB Garamond cuts (Regular, Bold and Italic outlines, captured and
 // bundled) and two diagram labels; it does not compare other fonts. The diagram deliberately compares
 // natural EB Garamond measurements with recorded Inter estimates, so its stretch factors describe these two
 // labels, not a general conversion between the fonts.
-const DIAGRAM = 'graph LR\nA["Ink"] --> B["Paper"]';
+const WORDS = [['A', 'Ink'], ['B', 'Paper']] as const;
+const DIAGRAM = 'graph LR\n' + WORDS.map(([id, text]) => `${id}[${JSON.stringify(text)}]`).join(' --> ');
 
 /** The cuts' advances, and each diagram word's stretch once the layout is measured. */
 type FontState = CutsState & { stretch?: Record<string, number> };
@@ -37,20 +38,19 @@ export default class FontMetrics extends Scene {
   override async construct() {
     const widths = settingsOf(this, FontMetrics).widths;
     const s = stage(this, { headingSize: 0.6, style: 'pen-and-ink' });
-    const drawing = s.drawing, color = drawing.look.ink;
-    /** The phrase in EB Garamond at the rows' size, drawn afresh for each picture. */
-    const phrase = () => new Text(SAMPLE, { fontSize: 0.9, color, shaping: drawing.shaping });
-    const run = phrase().shapeRun(SAMPLE, 0.9);
+    const drawing = s.drawing;
+    const regular = phrase(drawing);
+    const run = regular.shapeRun(SAMPLE, SIZE);
     const spaces = run.glyphs.filter((g) => SAMPLE[g.cluster] === ' ');
     // Measure the reference in embedded JetBrains Mono, independently of the page's Garamond lettering.
     const reference = drawContext({ palette: drawing.palette });
-    const mono = label(reference, SAMPLE, { mono: true, size: 0.9 });
-    const monoRun = mono.shapeRun(SAMPLE, 0.9);
+    const mono = label(reference, SAMPLE, { mono: true, size: SIZE });
+    const monoRun = mono.shapeRun(SAMPLE, SIZE);
     const stopsOf = (r: typeof run) => [...r.glyphs.map((g) => g.x), r.glyphs.at(-1)!.x + r.glyphs.at(-1)!.ax];
 
     // Each step's picture is drawn from the measurements its state records, and check redraws it from them.
     // 1. The failure: the marker goes where the measured width ends, and the wrong face is measured.
-    const layout = { layout: { wrong: mono.advance(), actual: phrase().advance() } };
+    const layout = { layout: { wrong: mono.advance(), actual: regular.advance() } };
     // 2. The answer: a phrase's width is the sum of its glyphs' advances, which belong to the face. The
     // lower row of the opening again, at its size: the ruler's total is the 4.41 the marker used. `pen`:
     // where each glyph starts, and each space's start and advance, which the ticks and dashed cells mark.
@@ -74,7 +74,6 @@ export default class FontMetrics extends Scene {
     const { wrong, actual } = layout.layout;
     const measuredEnd = rulers.rulers.measured.at(-1)!,
       drawnEnd = rulers.rulers.drawn.at(-1)!;
-    const pen: Pen = { drawing, text: (value, opts) => new Text(value, { ...opts, shaping: drawing.shaping }), phrase, color };
     await s.steps([
       {
         id: 'layout',
@@ -87,7 +86,7 @@ export default class FontMetrics extends Scene {
           answer: spaces.some(g => g.ax > 0) ? 0 : 1,
         },
         state: layout,
-        draw: (st) => drawLayout(st, pen),
+        draw: drawLayout,
       },
       {
         id: 'advance',
@@ -96,11 +95,11 @@ export default class FontMetrics extends Scene {
         caption: `Each glyph moves the pen on by its advance, and the next glyph starts where the pen stopped. The dashed cells are spaces. They move the pen and the marker without adding ink. The ruler adds up all ${advance.pen.starts.length} advances, which is how the lower row placed its marker. Measure the face you draw: each face and cut gives the same text its own advances.`,
         state: advance,
         describe: (st) => `A tick under “${SAMPLE}” at each of its ${st.pen.starts.length - 1} pen positions, and dashed cells around its ${st.pen.spaces.length} spaces`,
-        draw: (st) => drawAdvance(st, pen),
+        draw: drawAdvance,
       },
       {
         id: 'rulers',
-        title: 'The upper marker went 0.5 past a JetBrains Mono ruler',
+        title: `The upper marker went ${GAP} past a JetBrains Mono ruler`,
         line: 'Upper ticks: Garamond’s advances, as drawn. Lower: JetBrains Mono’s, as measured.',
         caption: `This is the opening’s upper row, both measurements laid under the words from one start. Slanted lines join each Garamond pen stop to the same stop in JetBrains Mono. Every Garamond glyph here advances less than Mono’s ${monoRun.glyphs[0]!.ax.toFixed(2)}, so the lines fan out glyph by glyph and the rulers end ${(measuredEnd - drawnEnd).toFixed(2)} units apart. The filled marker sits ${GAP} past the Mono ruler’s end, where the layout put it; the ring, ${GAP} past Garamond’s, where the lower row put its marker.`,
         state: rulers,
@@ -108,30 +107,24 @@ export default class FontMetrics extends Scene {
           const { drawn, measured, markers } = st.rulers;
           return `“${SAMPLE}” in Garamond, as in the opening’s upper row, with its filled marker ${markers.measured.toFixed(2)} units from the start. Under it, two rulers from the same start: Garamond’s ${drawn.length - 1} advances, ending at ${drawn.at(-1)!.toFixed(2)}, and JetBrains Mono’s, ending at ${measured.at(-1)!.toFixed(2)}; thin lines join matching pen stops and spread apart glyph by glyph. A filled marker ${(markers.measured - measured.at(-1)!).toFixed(1)} past the Mono ruler’s end, a ring ${(markers.drawn - drawn.at(-1)!).toFixed(1)} past Garamond’s`;
         },
-        draw: (st) => drawRulers(st, pen),
+        draw: drawRulers,
       },
     ]);
 
     // 4. Within one family, every cut is its own face. The rows are a view of the advances the state
     // records, and are described from them.
-    const CUTS = ['Regular', 'Bold', 'Italic'] as const;
-    const word = (cut: (typeof CUTS)[number]) =>
-      cut === 'Italic'
-        ? new Text(SAMPLE, { fontSize: 0.9, color, shaping: drawing.shaping, italic: true })
-        : new Text(SAMPLE, { fontSize: 0.9, color, weight: cut === 'Bold' ? 'bold' : 'normal', shaping: drawing.shaping });
     await this.step('cuts', {
       title: 'Bold and italic are faces of their own, with their own advances',
-      line: 'Same text, size 0.9: three cuts, three widths.',
+      line: `Same text, size ${SIZE}: three cuts, three widths.`,
       caption: 'Regular, Bold and Italic supply different glyphs and metrics. Bold here advances farther than Regular, so a marker placed using Regular’s measurement would leave less room after the bold words. The cut must agree between measurement and drawing, just as the font family must.',
     });
     await s.clear();
-    this.state = { ...rulers, advances: Object.fromEntries(CUTS.map((cut) => [cut, word(cut).advance()])) };
-    const advances = () => having(this.state, 'advances').advances;
-    const rows = s.view((st) => drawCuts(having(st, 'advances'), CUTS, word, pen));
+    this.state = { ...rulers, advances: Object.fromEntries(CUTS.map((cut) => [cut, phrase(drawing, cut).advance()])) };
+    const rows = s.view((st, _, ctx) => drawCuts(having(st, 'advances'), ctx));
     s.opening(rows);
     await s.enter(rows, {
       describe: () =>
-        `The same words in three EB Garamond cuts: ${Object.entries(advances())
+        `The same words in three EB Garamond cuts: ${Object.entries(having(this.state, 'advances').advances)
           .map(([cut, advance]) => `${cut}, advance ${advance.toFixed(2)}`)
           .join('; ')}. Each cut was requested and captured from its own source font.`,
     });
@@ -153,10 +146,6 @@ export default class FontMetrics extends Scene {
     // Each word's stretch, from the width the captured layout recorded for it, goes into the state,
     // and the notes say what the state holds: the diagram is shown by a view that draws a note under
     // each word from the stretch the state records (none until it is recorded).
-    const WORDS = [
-      ['A', 'Ink'],
-      ['B', 'Paper'],
-    ] as const;
     const dv = s.diagramView(d, (st) => {
       const stretch = having(st, 'advances').stretch ?? {};
       return {
@@ -169,15 +158,16 @@ export default class FontMetrics extends Scene {
         })),
       };
     });
+    const shapes = d.snapshot.parts.flatMap(p => p.shapes);
     this.state.stretch = Object.fromEntries(
       WORDS.map(([, text]) => {
-        const run = d.snapshot.parts.flatMap((p) => p.shapes).find((sh) => sh.textRun?.text === text)!.textRun!;
+        const run = shapes.find((sh) => sh.textRun?.text === text)!.textRun!;
         const natural = new Text(text, { fontSize: run.size, shaping: drawing.shaping }).advance();
         return [text, (run.width ?? natural) / natural];
       }),
     );
     await dv.sync({ runTime: 0.35 });
-    const subjects = new Set(['A', 'B', 'edge:A->B#0', 'note:A', 'note:B']);
+    const subjects = new Set([d.link(WORDS[0][0], WORDS[1][0]).id, ...WORDS.flatMap(([id]) => [id, `note:${id}`])]);
     s.opening(...dv.current.family().filter((m) => subjects.has(m.key ?? '')));
   }
 }

@@ -1,11 +1,24 @@
-import { Group, Text, Line, Rectangle, BraceLabel, SurroundingRectangle, shaperFor, keyed } from '../../../src/index.ts';
+import { Group, Text, Line, Rectangle, BraceLabel, SurroundingRectangle, keyed } from '../../../src/index.ts';
 import type { FontName, Mobject } from '../../../src/index.ts';
 import { label } from '../../../explain/drawing.ts';
 import type { StagedStep } from '../../../explain/index.ts';
 const word = 'Hello, outlines',
   size = 0.9; // the size the fidelity test measures
 export { word as WORD, size as SIZE };
-const name = (f: FontName) => (f === 'sans' ? 'Inter' : 'JetBrains Mono');
+export const NAME: Record<FontName, string> = { sans: 'Inter', mono: 'JetBrains Mono' };
+
+/** Keep the shaper's pen stops and the fresh Text's float32 advance distinct.
+ * Moving a drawn row would re-round its advance box. */
+export function measure(font: FontName) {
+  const text = new Text(word, { font, fontSize: size });
+  const { width, glyphs } = text.shapeRun(word, size);
+  return {
+    width, advance: text.advance(),
+    stops: glyphs.map(g => g.x),
+    advances: glyphs.map(g => g.ax),
+    chars: glyphs.map(g => word[g.cluster]!),
+  };
+}
 /** The Text box measures pen travel. Its only child's outline measures the ink of this l. */
 function measureL(font: FontName) {
   const l = new Text('l', { font, fontSize: size });
@@ -18,17 +31,17 @@ type WidthState = { font: FontName; other: FontName; word: string; widths: numbe
 type ShapeState = { font: FontName; other: FontName; l: Record<FontName, number>; ink: Record<FontName, number> };
 
 /** The opening question, and the two l's that set up the shape-matching prediction. */
-export function frames(font: FontName): [StagedStep<WidthState>, StagedStep<ShapeState>] {
+export function frames(font: FontName, runs = { sans: measure('sans'), mono: measure('mono') }): [StagedStep<WidthState>, StagedStep<ShapeState>] {
   const other: FontName = font === 'sans' ? 'mono' : 'sans';
-  const widths = [font, other].map((f) => shaperFor(f)(word, size).width);
-  const w = Object.fromEntries([font, other].map((f, i) => [f, widths[i]!])) as Record<FontName, number>;
+  const widths = [runs[font].width, runs[other].width];
+  const w = { sans: runs.sans.width, mono: runs.mono.width };
   const sans = measureL('sans'), mono = measureL('mono');
   return [
     {
       id: 'reader-width',
       title: `Same words, same size: ${w.sans.toFixed(2)} or ${w.mono.toFixed(2)} units wide`,
       line: `Which letters make up the ${Math.abs(w.mono - w.sans).toFixed(2)}-unit difference?`,
-      caption: `At size ${size}, “${word}” is ${widths[0]!.toFixed(2)} units wide in ${name(font)} and ${widths[1]!.toFixed(2)} in ${name(other)}. Both rows begin at the same place. The ruler measures how far the pen travels, including the blank space between words. Compare the narrow strokes with the capital H.`,
+      caption: `At size ${size}, “${word}” is ${widths[0]!.toFixed(2)} units wide in ${NAME[font]} and ${widths[1]!.toFixed(2)} in ${NAME[other]}. Both rows begin at the same place. The ruler measures how far the pen travels, including the blank space between words. Compare the narrow strokes with the capital H.`,
       state: { font, other, word, widths },
       draw: (st, s) => {
         const g = new Group();
@@ -39,7 +52,7 @@ export function frames(font: FontName): [StagedStep<WidthState>, StagedStep<Shap
           keyed(text, `word:${f}`);
           g.add(
             text,
-            label(s, name(f), { at: [-6.5, y + 1.1], size: 0.65 }).moveTo([-6.5, y + 1.1], [-1, 0]),
+            label(s, NAME[f], { at: [-6.5, y + 1.1], size: 0.65 }).moveTo([-6.5, y + 1.1], [-1, 0]),
             new Line([-6.5, y - 0.8], [-6.5 + w, y - 0.8], { stroke: s.look.emphasis, strokeWidth: 0.05 }),
             label(s, w.toFixed(2), { at: [5.5, y - 0.8], size: 0.7 }).moveTo([5.5, y - 0.8], [1, 0]),
           );
@@ -75,7 +88,7 @@ export function frames(font: FontName): [StagedStep<WidthState>, StagedStep<Shap
             cell,
             t,
             keyed(bar.moveTo([(left + right) / 2, -1]), `ink:${f}`),
-            label(s, name(f), { at: [x, -2.13], size: 0.62 }),
+            label(s, NAME[f], { at: [x, -2.13], size: 0.62 }),
             label(s, `ink ${st.ink[f].toFixed(3)}`, { at: [x, -2.9], size: 0.6 }),
             label(s, `advance ${st.l[f].toFixed(3)}`, { at: [x, -3.66], color: s.look.emphasis, size: 0.6 }),
           );

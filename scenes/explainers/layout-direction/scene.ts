@@ -4,10 +4,7 @@ import { card, code } from '../../../explain/drawing.ts';
 import type { Card } from '../../../explain/drawing.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 
-const ROWS: [string, number][] = [['Field', 123]];
-/** The two cards' placement and the one field-direction override, as the code panel prints them. */
-const START = { at: 'start' } as const;
-const END = { at: 'end', direction: 'ltr' } as const;
+const INITIAL = 123, UPDATED = 456;
 // The code panel leaves out the cards' width, font size and titles: they affect neither placement nor field order.
 const CARD = { width: 7.2, size: 0.8 } as const;
 
@@ -17,12 +14,11 @@ const CARD = { width: 7.2, size: 0.8 } as const;
 // directions shown here.
 /** Which half of the stage a card sits in, and which side of its value the field name sits on. */
 function layoutOf(card: Card) {
-  const label = card.labels.get('Field')!.box()!,
-    value = card.values.get('Field')!.box()!;
+  const label = card.labels.get('Field')!.box()!, field = card.values.get('Field')!, value = field.box()!;
   return {
     side: card.center()[0] < 0 ? 'left' : 'right',
     name: label[2] <= value[0] ? 'left of value' : value[2] <= label[0] ? 'right of value' : 'overlapping',
-    value: card.values.get('Field')!.text,
+    value: field.text,
   };
 }
 
@@ -50,14 +46,14 @@ export default class LayoutDirectionExplainer extends Scene {
 
     // 1. The author's input: a layout that names logical places, and a prediction. The code panel is
     // drawn from the layout the step's state records: the stage's direction and each card's options.
-    const layout = { direction, start: { ...START }, end: { ...END } };
+    const layout = { direction, start: { at: 'start' }, end: { at: 'end', direction: 'ltr' } } as const;
     await s.steps([
       {
         id: 'code',
         title: `One layout on a ${reading} stage: which side is Start?`,
-        line: 'Which side of 123 will the Start card put Field on?',
+        line: `Which side of ${INITIAL} will the Start card put Field on?`,
         caption: `This layout never says left or right. Start inherits the stage direction. End sets its own columns to ltr. Will the field names appear on the same side of their values?`,
-        predict: { prompt: 'Will both field names appear on the same side?', options: ['Same side', 'Opposite sides'], answer: direction === END.direction ? 0 : 1 },
+        predict: { prompt: 'Will both field names appear on the same side?', options: ['Same side', 'Opposite sides'], answer: direction === layout.end.direction ? 0 : 1 },
         state: layout,
         draw: (st, s) =>
           code(
@@ -75,21 +71,25 @@ export default class LayoutDirectionExplainer extends Scene {
 
     // 2. The output: placement from the stage, columns from the stage unless the card overrides them.
     await this.step('columns', {
-      title: rtl ? 'Start lands on the right, its Field name right of 123' : 'Start lands on the left, and both cards put Field first',
+      title: rtl ? `Start lands on the right, its Field name right of ${INITIAL}` : 'Start lands on the left, and both cards put Field first',
       line: rtl
         ? 'The End card’s own ltr puts its Field name on the left.'
         : 'The End card’s ltr matches the stage, so here it changes nothing.',
       caption: rtl
-        ? `The rtl stage maps start to the right half and end to the left. The Start card also takes rtl columns from the stage, so its Field name sits right of the value, while the End card’s ltr puts its name on the left. Both still read 123: columns swap sides, the digits inside a field do not. ${answer}.`
-        : `The ltr stage maps start to the left half and end to the right. The Start card takes ltr columns from the stage, so both cards put Field before 123, and the End card’s own ltr makes no visible difference. ${answer}; on an rtl stage the Start card’s columns flip while the End card’s stay.`,
+        ? `The rtl stage maps start to the right half and end to the left. The Start card also takes rtl columns from the stage, so its Field name sits right of the value, while the End card’s ltr puts its name on the left. Both still read ${INITIAL}: columns swap sides, the digits inside a field do not. ${answer}.`
+        : `The ltr stage maps start to the left half and end to the right. The Start card takes ltr columns from the stage, so both cards put Field before ${INITIAL}, and the End card’s own ltr makes no visible difference. ${answer}; on an rtl stage the Start card’s columns flip while the End card’s stay.`,
     });
     await s.clear();
-    this.state.field = ROWS[0]![1];
+    this.state.field = INITIAL;
     this.shown.lit = null;
-    const cardView = (place: typeof layout.start | typeof layout.end, title: string, key: string) =>
-      s.view((st, sh, drawing) => card(drawing, [['Field', having(st, 'field').field]], { ...place, ...CARD, title, lit: sh.lit == null ? null : { row: sh.lit, as: 'updated' }, key }));
-    const start = cardView(layout.start, `Start, ${layout.direction}`, 'start-card');
-    const end = cardView(layout.end, `End, own ${layout.end.direction}`, 'end-card');
+    // Both cards enter together without a slide, then keep their own columns through updates.
+    const logical = (place: typeof layout.start | typeof layout.end) =>
+      s.view((st, sh, drawing) => card(drawing, [['Field', having(st, 'field').field]], {
+        ...CARD, ...place, key: `${place.at}-card`,
+        title: place.at === 'start' ? `Start, ${direction}` : `End, own ${place.direction}`,
+        lit: sh.lit == null ? null : { row: sh.lit, as: 'updated' },
+      }));
+    const start = logical(layout.start), end = logical(layout.end);
     await s.enter(start, end);
     const stopMeasuringStart = this.addJson(() => ({ startLabelSide: layoutOf(start.current).name }));
     const measure = () => {
@@ -101,10 +101,10 @@ export default class LayoutDirectionExplainer extends Scene {
     // 3. An update keeps each card's columns.
     await this.step('updates', {
       title: 'Changing a value does not reorder the fields',
-      line: 'Both values become 456; the columns stay put.',
+      line: `Both values become ${UPDATED}; the columns stay put.`,
       caption: `Change the digits. Field stays on the ${rtl ? 'right' : 'left'} in Start and on the left in End. Switch the stage direction and watch which label follows it.`,
     });
-    this.state.field = 456;
+    this.state.field = UPDATED;
     this.shown.lit = 'Field';
     await this.play(start.sync(), end.sync());
     measure();
@@ -119,8 +119,9 @@ export default class LayoutDirectionExplainer extends Scene {
     });
     stopMeasuringStart();
     await s.clear();
-    const left = card(s.drawing, ROWS, { at: 'left', ...CARD, title: `Left, ${direction}` });
-    const right = card(s.drawing, ROWS, { at: 'right', ...CARD, title: `Right, ${direction}` });
+    const rows = [['Field', INITIAL]] as const;
+    const left = card(s.drawing, rows, { at: 'left', ...CARD, title: `Left, ${direction}` });
+    const right = card(s.drawing, rows, { at: 'right', ...CARD, title: `Right, ${direction}` });
     await s.enter(left, right);
     s.opening(left, right);
     this.state.cards = { left: layoutOf(left), right: layoutOf(right) };

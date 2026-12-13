@@ -5,10 +5,9 @@
 // Visual decisions: every phrase is at size 0.9, so the advance ruler repeats the opening's 4.41, and the
 // ruler's ticks and space cells come from the same shaped run the Text draws, not a separate estimate.
 // The advance step's dimension is drawn here, with the drawing context of its step.
-import { Group, Circle, Line, Rectangle, keyed } from '../../../src/index.ts';
-import type { Text, TextOptions } from '../../../src/index.ts';
+import { Group, Circle, Line, Rectangle, Text, keyed } from '../../../src/index.ts';
 import type { DrawContext } from '../../../explain/index.ts';
-import { dimension } from '../../../explain/drawing.ts';
+import { dimension, label } from '../../../explain/drawing.ts';
 
 export const SAMPLE = 'Ink on paper';
 /** The gap each marker asks for after the phrase, in stage units. */
@@ -17,13 +16,14 @@ export const GAP = 0.5;
 const START = -5.3,
   TOP = 1.4;
 
-/** The drawing context, the lettered text and sample, and the ink colour. */
-export interface Pen {
-  drawing: DrawContext;
-  text: (value: string, opts?: TextOptions) => Text;
-  phrase: () => Text;
-  color: string;
+// Every cut, marker and ruler measures the very phrase it draws, at one size.
+export const SIZE = 0.9;
+const styles = { Regular: {}, Bold: { weight: 'bold' }, Italic: { italic: true } } as const;
+export const CUTS = Object.keys(styles) as (keyof typeof styles)[];
+export function phrase(drawing: DrawContext, cut: keyof typeof styles = 'Regular') {
+  return new Text(SAMPLE, { fontSize: SIZE, color: drawing.look.ink, shaping: drawing.shaping, ...styles[cut] });
 }
+
 /** The opening: what the layout measured, in each face. */
 export interface LayoutState { layout: { wrong: number; actual: number } }
 /** The advance step: the phrase's width, each glyph's start and each space's start and advance. */
@@ -34,7 +34,7 @@ export interface RulersState extends AdvanceState { rulers: { drawn: number[]; m
 export interface CutsState extends RulersState { advances: Record<string, number> }
 
 /** Two rows of the phrase in EB Garamond, each with a marker GAP past the width measured in one face. */
-export function drawLayout(st: LayoutState, { drawing, text, phrase, color }: Pen): Group {
+export function drawLayout(st: LayoutState, drawing: DrawContext): Group {
   const emphasis = drawing.look.emphasis;
   const comparison = new Group();
   keyed(comparison, 'font-layout');
@@ -43,20 +43,20 @@ export function drawLayout(st: LayoutState, { drawing, text, phrase, color }: Pe
     [`Measured as Garamond: ${st.layout.actual.toFixed(2)}`, st.layout.actual],
   ] as const;
   for (const [i, [name, width]] of rows.entries()) {
-    const y = 1.4 - i * 3.0;
+    const y = TOP - i * 3.0;
     comparison.add(
-      phrase().moveTo([START, y], [-1, 0]),
+      phrase(drawing).moveTo([START, y], [-1, 0]),
       new Circle({ radius: 0.22, fill: emphasis, stroke: 'none' }).moveTo([START + width + GAP, y]),
-      text(name, { fontSize: 0.7, color }).moveTo([START, y + 1.1], [-1, 0]),
+      label(drawing, name, { size: 0.7, at: [START, y + 1.1], align: 'start' }),
     );
   }
   return comparison;
 }
 
 /** The phrase with a tick at each pen stop, a dashed cell around each space, and the ruler's total under it. */
-export function drawAdvance(st: AdvanceState, { drawing, phrase }: Pen): Group {
+export function drawAdvance(st: AdvanceState, drawing: DrawContext): Group {
   const emphasis = drawing.look.emphasis;
-  const ruled = phrase().moveTo([0, 1.0]);
+  const ruled = phrase(drawing).moveTo([0, 1.0]);
   const [x0, y0, , y1] = ruled.box()!;
   const ticks = new Group();
   for (const x of st.pen.starts.slice(1))
@@ -75,10 +75,10 @@ export function drawAdvance(st: AdvanceState, { drawing, phrase }: Pen): Group {
 }
 
 /** The opening's upper row with both faces' rulers under it, matching pen stops joined, and both markers. */
-export function drawRulers(st: RulersState, { drawing, text, phrase, color }: Pen): Group {
+export function drawRulers(st: RulersState, drawing: DrawContext): Group {
   const { emphasis, soft } = drawing.look;
   const { drawn, measured, markers } = st.rulers;
-  const upper = phrase().moveTo([START, TOP], [-1, 0]);
+  const upper = phrase(drawing).moveTo([START, TOP], [-1, 0]);
   const yDrawn = upper.box()![1] - 0.12,
     yMeasured = yDrawn - 2.2;
   const tick = (x: number, y: number) => new Line([START + x, y], [START + x, y - 0.3], { stroke: emphasis, strokeWidth: 0.025 });
@@ -103,8 +103,8 @@ export function drawRulers(st: RulersState, { drawing, text, phrase, color }: Pe
   // Each ruler's name and total to the right of the fan, level with its ruler.
   const nameX = START + measured.at(-1)! + 0.4;
   const names = new Group(
-    text(`Garamond: ${drawn.at(-1)!.toFixed(2)}`, { fontSize: 0.6, color }).moveTo([nameX, yDrawn - 0.15], [-1, 0]),
-    text(`JetBrains Mono: ${measured.at(-1)!.toFixed(2)}`, { fontSize: 0.6, color }).moveTo([nameX, yMeasured - 0.15], [-1, 0]),
+    label(drawing, `Garamond: ${drawn.at(-1)!.toFixed(2)}`, { size: 0.6, at: [nameX, yDrawn - 0.15], align: 'start' }),
+    label(drawing, `JetBrains Mono: ${measured.at(-1)!.toFixed(2)}`, { size: 0.6, at: [nameX, yMeasured - 0.15], align: 'start' }),
   );
   // A dashed guide up from the Mono ruler's end to the words' row, the gap to the left of the filled marker.
   // The Garamond ruler ends under the last letter, so the ring needs none.
@@ -114,14 +114,14 @@ export function drawRulers(st: RulersState, { drawing, text, phrase, color }: Pe
 }
 
 /** The three cuts in rows: each cut's name, the phrase in it, and its advance as the state records it. */
-export function drawCuts<C extends string>(st: CutsState, cuts: readonly C[], word: (cut: C) => Text, { text, color }: Pen): Group {
+export function drawCuts(st: CutsState, drawing: DrawContext): Group {
   const g = new Group();
-  for (const [index, cut] of cuts.entries()) {
+  for (const [index, cut] of CUTS.entries()) {
     const y = 2.0 - index * 2.0;
     g.add(
-      text(cut, { fontSize: 0.7, color }).moveTo([-5.6, y]),
-      word(cut).moveTo([0, y]),
-      text(st.advances[cut]!.toFixed(2), { fontSize: 0.7, color }).moveTo([5.2, y]),
+      label(drawing, cut, { size: 0.7, at: [-5.6, y] }),
+      phrase(drawing, cut).moveTo([0, y]),
+      label(drawing, st.advances[cut]!.toFixed(2), { size: 0.7, at: [5.2, y] }),
     );
   }
   return g;
