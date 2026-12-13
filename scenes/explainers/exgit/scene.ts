@@ -1,7 +1,7 @@
 import type { Evidence, Box } from '../../../src/index.ts';
 import { Scene, FadeIn, FadeOut } from '../../../src/index.ts';
 import { stage, setting, settingsOf, regionBox, answerOf, having } from '../../../explain/index.ts';
-import type { Diagram, Side, View, ExplainerMeta } from '../../../explain/index.ts';
+import type { DiagramPicture, Side, View, ExplainerMeta } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
 import { type Repo, parseTree } from './model.ts';
 import { objectLines, secondCommit } from './objects.ts';
@@ -25,12 +25,10 @@ const treeOf = (repo: Repo, id: string): TreeState => ({
 });
 /** A tree's bytes as listed on stage: its header, its entries (mode, name, a zero byte, the id in hex), then its own id. */
 const treeLines = (tree: TreeState, id: string) => [`header  ${tree.header}`, ...tree.entries.map((e) => `${e.mode} ${e.name}\\0 ${e.id}`), `sha1    ${id}`];
-type Tone = 'emphasis';
-/** What the steps record: the model's ids and objects, and what the pictures mark. */
 /** How the model is shown, apart from it: each code panel's focus, the diagram's marks and its notes. */
 interface GitShown {
   focus?: Record<string, [number, number]>;
-  diagram?: { source: string; marks: { part: string; tone: Tone; as: string }[] };
+  diagram?: { source: string; marks: NonNullable<DiagramPicture['marks']> };
   notes?: { id: string; part: string; text: string; side: Side }[];
   /** Whether the shared blob has been copied into commit two's row. */
   copied?: boolean;
@@ -145,24 +143,16 @@ export default class GitExplainer extends Scene {
     // The diagram of the objects, from the source the state records, built from the model's ids. It is laid out
     // from its pinned snapshot by the live diagram, which builds and morphs it; between morphs a view draws it
     // with the marks the state records, and the live diagram, off the stage, keeps its geometry and description.
-    let d: Diagram;
     const picture = (_state: GitState, shown: GitShown) => {
       const g = field(shown, 'diagram');
       if (d.spec.source !== g.source) throw new Error('The diagram on show is not the one the state records');
-      return { marks: Object.fromEntries(g.marks.map((m) => [m.part, { color: emphasis, as: m.as }])) };
+      return { marks: g.marks };
     };
-    let diagramView: View | undefined;
-    /** The view takes the live diagram's place: the same picture, now drawn from the state, and described as the diagram with its marks and notes. */
-    const adopt = () => {
-      this.shown.diagram = { source: d.spec.source!, marks: [] };
-      diagramView = s.diagramView(d, picture);
-      s.keep(diagramView);
-    };
-    const mark = async (parts: string[], as = 'marked') => {
-      const marks = parts.map(part => ({ part, tone: 'emphasis' as const, as }));
+    const mark = async (marks: NonNullable<DiagramPicture['marks']>) => {
       this.shown.diagram = { ...field(this.shown, 'diagram'), marks };
-      await diagramView!.sync({ match: 'index', runTime: 0.45 });
+      await diagramView.sync({ match: 'index', runTime: 0.45 });
     };
+    const highlighted = (...parts: string[]) => Object.fromEntries(parts.map(part => [part, { color: emphasis, as: 'marked' }]));
     // Notes beside the diagram's parts, each its own view of the state, as Diagram.note draws and places one;
     // each describes itself and says what it emphasises.
     const notes: View[] = [];
@@ -179,18 +169,19 @@ export default class GitExplainer extends Scene {
     /** The marks go and the notes fade, then the live diagram, back in the view's place, morphs to `next`. */
     const morph = async (next: string) => {
       const going = notes.splice(0);
-      if (going.length || field(this.shown, 'diagram').marks.length) {
-        this.shown.diagram = { ...field(this.shown, 'diagram'), marks: [] };
+      if (going.length || Object.keys(field(this.shown, 'diagram').marks).length) {
+        this.shown.diagram = { ...field(this.shown, 'diagram'), marks: {} };
         this.shown.notes = [];
-        await this.play(diagramView!.sync({ match: 'index', runTime: 0.4 }), ...going.map((v) => new FadeOut(v, { runTime: 0.4 })));
+        await this.play(diagramView.sync({ match: 'index', runTime: 0.4 }), ...going.map((v) => new FadeOut(v, { runTime: 0.4 })));
       }
-      s.liveDiagram(d);
-      await d.morph({ source: next });
-      adopt();
+      await s.liveDiagram(d, async () => {
+        await d.morph({ source: next });
+        this.shown.diagram = { source: next, marks: {} };
+      });
     };
     const walk = async (hops: [string, string][]) => {
       await d.walk(hops);
-      await mark(hops.map(([a, b]) => d.link(a, b).id), 'travelled');
+      await mark(d.trail(hops));
     };
 
     // ── tree: names live in the tree ────────────────────────────────────
@@ -213,8 +204,10 @@ export default class GitExplainer extends Scene {
     const B1 = `Hello["blob<br/>${short(hello)}"]`;
     const T1 = `T1["tree ${short(t1)}<br/>${first.entries[0]!.name}"]`;
     const TREE = `graph LR\n${T1}\n${B1}\nT1 --> Hello`;
-    d = await s.show({ source: TREE }, { box: DIAGRAM });
-    adopt();
+    const d = await s.show({ source: TREE }, { box: DIAGRAM });
+    this.shown.diagram = { source: TREE, marks: {} };
+    const diagramView = s.diagramView(d, picture);
+    s.keep(diagramView);
     await treeCode.focus(1);
 
     // ── commit: a commit names a tree; a branch names a commit ─────────
@@ -303,10 +296,10 @@ export default class GitExplainer extends Scene {
     if (grown!.removed !== 0 || grown!.morphed !== 0) throw new Error('The morph did not keep commit one’s row whole');
     // The diagram's marks come first, so commit one's redrawn row has settled before anything copies from it.
     if (reused) {
-      await mark(['Hello', 'edge:T1->Hello#0', 'edge:T2->Hello#0']);
+      await mark(highlighted('Hello', 'edge:T1->Hello#0', 'edge:T2->Hello#0'));
       await note('shared', 'Hello', 'one blob, two trees', 'above');
     } else {
-      await mark(['C2', 'T2', 'New']);
+      await mark(highlighted('C2', 'T2', 'New'));
       await note('new', 'New', 'new bytes, new id', 'below');
     }
     let same: View | null = null;
@@ -399,8 +392,8 @@ export default class GitExplainer extends Scene {
       const g = having(state, 'paired', 'samePlace');
       return pairCounts(g.paired, g.samePlace, idX, drawing.look.soft);
     }), { runTime: 0.4 });
-    await mark([]);
-    await mark(['C2', 'T2', 'C1', 'edge:C2->T2#0', 'edge:C2->C1#0']);
+    await mark({});
+    await mark(highlighted('C2', 'T2', 'C1', 'edge:C2->T2#0', 'edge:C2->C1#0'));
     await note('parent', 'edge:C2->C1#0', 'parent', 'below');
     await bodyCode.focus(0, 1);
     Object.assign(this.state, { shared: reused });
