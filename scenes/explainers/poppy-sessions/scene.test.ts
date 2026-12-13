@@ -120,6 +120,14 @@ test('the saved Session keeps each pair together and the first-use detail starts
       ['send', 'send'], ['moved', 'url', 'aud'], ['signer', 'thief', 'published'],
       ['clock', 'replay', 'expired'], ['one-user', 'other-user'],
     ]);
+    assert.deepEqual(trace.steps.slice(0, 3).map(s => [s.step, s.shown?.links]), [
+      ['stranger', 0], ['address', 1], ['delegation', 3],
+    ]);
+    // Both chains stay complete. The late copy has the same ticket identity even
+    // when the shop skips the first-use detail.
+    assert.deepEqual(trace.steps.filter(s => s.meta.kind === 'detail').map(s => [s.step, s.shown?.links, s.shown?.take]), [
+      ...(remembers ? [['first-use', 3, 2]] : []), ['late-copy', 3, 3],
+    ]);
     const first = trace.steps.find(s => s.step === 'first-use');
     assert.equal(first !== undefined, remembers);
     if (first) assert.deepEqual([first.after.last?.tamper, first.after.last?.verdict.failed], ['send', 'one-user']);

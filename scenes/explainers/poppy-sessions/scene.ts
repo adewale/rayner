@@ -44,6 +44,10 @@ export default class Sessions extends Scene {
     const { policy } = this.state, remembers = policy === 'remembers';
     const s = stage(this, POPPY_STAGE);
     const world = s.view(drawWorld);
+    const showTicket = (shown: Shown) => {
+      this.shown = shown;
+      return world.sync();
+    };
     // The wax meets the stamp's foot. The rest of the stamp is a protected graphic:
     // a sheet may rise from below or come level from the side, never through its body.
     this.addInvariant('the ticket enters below the stamp body', (scene) => {
@@ -145,16 +149,14 @@ export default class Sessions extends Scene {
       caption:
         'Inside the seal, a claim called iss names the agent as a URL, https://agent.example/agent.json, and the shop fetches it. The document there must give that same URL as its client_id, and it lists the agent’s published keys on the same domain. Anyone can claim to be agent.example. Only agent.example decides which keys hang at that address.',
     });
-    this.shown = { links: 1 };
-    await world.sync();
+    await showTicket({ links: 1 });
 
     await this.step('delegation', {
       title: 'The published key never touches a request',
       line: 'It signs a short pass; the pass’s key seals.',
       caption: `${answerOf(this)}. The published key signs a delegation: a pass lasting at most 24 hours, this one until 06:00, naming a delegated key and nothing about you or the shop. That key presses a fresh seal for each request. So the key all shops trust records nowhere which shops you use. Two signatures and an address: three links.`,
     });
-    this.shown = ALL_SHOWN;
-    await world.sync();
+    await showTicket(ALL_SHOWN);
 
     await this.step('send', {
       title: 'Punched in order',
@@ -199,33 +201,45 @@ export default class Sessions extends Scene {
     });
     await play();
 
+    // Each alternate history starts at the stranger's ticket. Its answer supplies the
+    // caption and its fresh ticket key keeps the two histories apart even on a seek.
+    const alternate = (tamper: 'other-user' | 'late') => {
+      const [events, take] = tamper === 'late'
+        ? [['send', tamper], 3] as const
+        : [[tamper, 'send'], 2] as const;
+      const history = storyStates(after[0], events, next).at(-1)!;
+      return {
+        answer: history.last!.verdict.answer,
+        show: () => {
+          this.state = history;
+          return showTicket({ ...ALL_SHOWN, take });
+        },
+      };
+    };
+
     // A detail, where the shop remembers: the other history, in which the leaked key is used before
     // the agent sends. The picture is the model's state after those two tampers, from the start.
     if (remembers) {
-      const first = storyStates(after[0], ['other-user', 'send'], next).at(-1)!;
+      const first = alternate('other-user');
       await this.step('first-use', {
         title: 'If the leaked key comes first',
         line: 'The shop refuses your own request.',
         kind: 'detail',
-        caption: `Suppose the thief uses your leaked key for another User before your agent sends the exchange. This shop accepts that header as the other User, signed out, and notes, an optional check, that the key signed for ${OTHER_USER}. Then your agent's genuine exchange arrives under the same key and is refused: ${first.last!.verdict.answer.reason}. The shop knows which request arrived first. It cannot tell which signer was legitimate.`,
+        caption: `Suppose the thief uses your leaked key for another User before your agent sends the exchange. This shop accepts that header as the other User, signed out, and notes, an optional check, that the key signed for ${OTHER_USER}. Then your agent's genuine exchange arrives under the same key and is refused: ${first.answer.reason}. The shop knows which request arrived first. It cannot tell which signer was legitimate.`,
       });
-      this.state = first;
-      this.shown = { links: 3, take: 2 };
-      await world.sync();
+      await first.show();
     }
 
     // The minute-old limit is independent of optional replay memory and the
     // delegation's lifetime. Keep the eight tamper controls, and show this other
     // history as a separately keyed detail, as with the leaked key used first.
-    const late = storyStates(after[0], ['send', 'late'], next).at(-1)!;
+    const late = alternate('late');
     await this.step('late-copy', {
       title: 'An exact copy, two minutes later',
       line: 'Compare when it was signed with when it arrived.',
       kind: 'detail',
-      caption: `The same sealed exchange arrives two minutes after it was signed. The delegation still lasts until 06:00, and every signature holds, but the when row tears at iat: ${late.last!.verdict.answer.reason}. Both kinds of Company refuse it with ${late.last!.verdict.answer.status} ${late.last!.verdict.answer.error}, before the optional jti check. A fresh delegation alone would not make this old header fresh.`,
+      caption: `The same sealed exchange arrives two minutes after it was signed. The delegation still lasts until 06:00, and every signature holds, but the when row tears at iat: ${late.answer.reason}. Both kinds of Company refuse it with ${late.answer.status} ${late.answer.error}, before the optional jti check. A fresh delegation alone would not make this old header fresh.`,
     });
-    this.state = late;
-    this.shown = { links: 3, take: 3 };
-    await world.sync();
+    await late.show();
   }
 }
