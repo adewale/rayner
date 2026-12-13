@@ -371,3 +371,26 @@ test('simultaneous code descriptions follow eased progress independently, includ
   assert.match(JSON.stringify(frames[5]), /left v1/);
   assert.doesNotMatch(JSON.stringify(frames[5]), /right v1/);
 });
+
+test('a diff endpoint reads kept labels in the same order as playback after cleanup', async () => {
+  for (const preKept of [false, true]) {
+    class Edit extends Scene {
+      override async construct() {
+        const s = stage(this, { heading: false });
+        const a = new Code(['A']), b = new Code(['B']), c = new Code(['C']);
+        this.add(s.keep(a), s.keep(c));
+        if (preKept) s.keep(b);
+        await this.wait(0.2);
+        await this.step('edit');
+        await this.play(new TransformDiff(a, b, { runTime: 0.5 }));
+      }
+    }
+    const scene = new Edit(new NullSink());
+    await scene.run();
+    const final = await renderFrame(Edit, scene.frameCount);
+    const items = preKept ? ['C', 'B'] : ['B', 'C'];
+    const expected = { entries: [{ what: '2 labels', items }], changed: ['B'] };
+    assert.deepEqual(scene.derivedJson().picture, expected);
+    assert.deepEqual(final.derivedJson().picture, expected);
+  }
+});

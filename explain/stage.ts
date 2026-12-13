@@ -315,11 +315,21 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     return at.shift(v.shift);
   };
   /** Kept objects, each with what describes it (several kept together share one). */
-  const overlays = new Map<Mobject, (() => string) | undefined>();
+  let overlays = new Map<Mobject, (() => string) | undefined>();
   // Plain code speaks through its visible lines. An author's description belongs to the
   // object it was written for, and an explicit registration of the target wins.
+  function withReplacement(kept: typeof overlays, before: Mobject, after: Mobject) {
+    if (kept.has(after)) return kept;
+    // Keep the replacement next to its source, even if other panels entered later.
+    const ordered = new Map<Mobject, (() => string) | undefined>();
+    for (const [m, describe] of kept) {
+      ordered.set(m, describe);
+      if (m === before) ordered.set(after, undefined);
+    }
+    return ordered;
+  }
   const diffFrames = onCodeReplacement(scene, (before, after) => {
-    if (overlays.has(before) && !overlays.get(before) && !overlays.has(after)) overlays.set(after, undefined);
+    if (overlays.has(before) && !overlays.get(before)) overlays = withReplacement(overlays, before, after);
   });
   const diagrams = new Set<Diagram>();
 
@@ -380,12 +390,20 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     const told = new Set<() => string>();
     const labels: string[] = [];
     let blank = 0;
-    for (const [m, describe] of overlays) {
+    // At a diff endpoint describe the same panels in the same order as after cleanup.
+    let visible = overlays;
+    for (const m of scene.mobjects) {
+      const target = diffFrames.get(m);
+      if (target && overlays.has(m) && !overlays.get(m) && !overlays.get(target)) {
+        visible = withReplacement(visible, m, target);
+        present.delete(m);
+        present.add(target);
+      }
+    }
+    for (const [m, describe] of visible) {
       if (!present.has(m)) continue;
       // A part that describes itself says so whatever else describes the object; `describe` speaks for the rest.
-      const target = !describe && diffFrames.get(m);
-      const shown = target && !overlays.get(target) && !present.has(target) && scene.mobjects.includes(m) ? target : m;
-      const parts = partsSeen(shown, (t) => !!t.text.trim() && (t.style.opacity ?? 1) >= 0.5);
+      const parts = partsSeen(m, (t) => !!t.text.trim() && (t.style.opacity ?? 1) >= 0.5);
       seen.push(...parts.seen);
       if (describe) {
         if (!told.has(describe)) seen.push({ what: describe(), parts: [] });
