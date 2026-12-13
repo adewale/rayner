@@ -3469,6 +3469,7 @@ test('the PKCE attack opens with the stolen-code, guessed-verifier and rejection
 });
 
 test('source tours show the token-cap calculation and send()’s answer in every scenario', options, async () => {
+  const {TIMES} = await import('../../scenes/explainers/token-bucket/example.ts');
   const {reviewSubjects} = await import('../../tools/lib/explain-review-scene.ts');
   const {storyFrames,reviewStoryScenario,inspectStoryFrame,covered} = await import('../../tools/lib/explain-story-review.ts');
   const roles = {
@@ -3501,11 +3502,11 @@ test('source tours show the token-cap calculation and send()’s answer in every
             const m=keyed(key);assert.ok(m instanceof Text);assert.equal(m.text,value);
           };
           if(id==='token-bucket'){
-            // R10 arrives at 5 s: 4 tokens at 1 / s; 2 and 4 / s reach the cap of five.
-            const rate=scenario.values.rate!, found={1:4,2:5,4:5}[rate as '1'|'2'|'4']!,
-              after={1:3,2:4,4:4}[rate as '1'|'2'|'4']!;
+            // R9 spends the last token at 2/s, finds none at 1/s and leaves one at 4/s.
+            const rate=Number(scenario.values.rate), arrival=TIMES[9]!;
+            const found=Math.min(5,(rate===4?1:0)+(arrival-1)*rate), after=found-1;
             text('balance:cap','  tokens = min(5,');text('balance:label','Tokens left');
-            text('balance:value',String(after));text('arrival:R9','t = 1');text('arrival:R10','t = 5');
+            text('balance:value',String(after));text('arrival:R9','t = 1');text('arrival:R10',`t = ${arrival}`);
             // R10's box holds its answer; its name is written under it.
             assert.deepEqual(keyed('request:R10').family().filter((m):m is Text=>m instanceof Text).map(m=>m.text),['200']);
             text('name:R10','R10');

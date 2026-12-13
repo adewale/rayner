@@ -17,17 +17,17 @@ import {
 const CODE = [
   'function allow(now) {',
   '  tokens = min(5,',
-  '    tokens + (now - lastRefill) * rate)',
-  '  lastRefill = now',
+  '    saved + (now - lastSpend) * rate)',
   '  if (tokens < 1) return 429',
-  '  tokens -= 1',
+  '  saved = tokens - 1',
+  '  lastSpend = now',
   '  return 200',
   '}',
 ];
 /** Code lines, by what they do: refill, refuse, spend. */
-const REFILL = [1, 3] as const,
-  REFUSE = [4, 4] as const,
-  SPEND = [5, 6] as const;
+const REFILL = [1, 2] as const,
+  REFUSE = [3, 3] as const,
+  SPEND = [4, 6] as const;
 const perSecond = (r: number) => `${r} token${r > 1 ? 's' : ''} a second`;
 
 const START = startOf(CAPACITY);
@@ -38,7 +38,7 @@ export default class TokenBucketExplainer extends Scene {
   static meta = {
     sources: [
       'https://github.com/ivarvong/lantern/blob/2c7bad5/scenes/token-bucket.ts',
-      // The oracle: oracle/ runs this schedule through rate.Limiter.
+      // The oracle: oracle/ runs the five-second reference schedule through rate.Limiter.
       'https://pkg.go.dev/golang.org/x/time@v0.15.0/rate',
       'https://www.rfc-editor.org/rfc/rfc6585#section-4',
     ],
@@ -47,7 +47,7 @@ export default class TokenBucketExplainer extends Scene {
     claims: [
       { says: 'A burst can spend only the tokens saved up, and only elapsed time adds more', test: 'model.test.ts: a burst can spend only the tokens saved up' },
       { says: 'R6 is refused at every rate', test: 'model.test.ts: R6 is refused at every refill rate' },
-      { says: 'R10 is accepted at every rate', test: 'model.test.ts: R10 is accepted at the three offered rates and refused below a fifth of a token a second' },
+      { says: 'R10 is accepted at every rate', test: 'model.test.ts: R10 is accepted at the three offered rates and refused below the first-token threshold' },
     ],
   } satisfies ExplainerMeta;
   static settings = [RATE_SETTING];
@@ -315,8 +315,7 @@ export default class TokenBucketExplainer extends Scene {
     s.opening(shell, gauge, bucketLabel, axes, need, needLabel, chart, chips, ...times, ...names, readout, codeView);
 
     // --------------------------------------------------------------- trace
-    // Below a fifth of a token a second, R6–R9 all fail, the bucket refills from empty at 0 s, and R10 at 5 s finds
-    // under 5 × 0.2 = 1 token (model.test.ts).
+    // A slower refill cannot earn even one token between the burst and R10.
     await this.step('trace', {
       title: 'The same ten requests at 1, 2 and 4 tokens a second',
       line: `429s at 4 / s: ${listed(run(4).rejected)}; at 1 / s: ${listed(run(1).rejected)}.`,

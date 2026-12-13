@@ -3,6 +3,7 @@ import type { View } from '../../../explain/index.ts';
 import assert from 'node:assert/strict';
 import { describeExplainer, withSettings, loadFonts, assertViewFollowsState } from '../../../explain/testing.ts';
 import TokenBucketExplainer from './scene.ts';
+import { RATES, TIMES } from './example.ts';
 import { TokenBucket } from './model.ts';
 import { readFileSync } from 'node:fs';
 import { withIntent } from '../../../explain/testing.ts';
@@ -19,7 +20,7 @@ const scriptMeta = Bound.meta as ExplainerMeta;
 
 test('token-bucket: the state readout shows scene.state at the end of every step, at every rate', async () => {
   await loadFonts();
-  for (const rate of ['1', '2', '4']) {
+  for (const rate of RATES.map(String)) {
     const checked = await assertViewFollowsState(
       withSettings(TokenBucketExplainer, { rate }),
       (scene) => (scene as unknown as { readout: View | null }).readout,
@@ -34,16 +35,19 @@ test('R10 asks about the capped balance before spending, then reveals it at ever
   assert.deepEqual(scenarios.map(s => s.values.rate), ['1', '2', '4']);
   for (const { values, steps } of scenarios) {
     const refill = steps.find(s => s.step === 'refill')!, later = steps.find(s => s.step === 'later')!;
-    const found = values.rate === '1' ? 4 : 5;
+    // R9 leaves one token at 4/s and none at 1/s or 2/s. R10 spends after the refill.
+    const rate = Number(values.rate), wait = TIMES[9]! - 1;
+    const gross = (rate === 4 ? 1 : 0) + rate * wait;
+    assert.equal(gross > 5, rate > 1, 'the script says only the two faster rates waste refill');
+    const found = Math.min(5, gross);
+    assert.match(refill.predict!.prompt!, new RegExp(`After ${wait} seconds`));
+    assert.match(later.line, gross > 5 ? /runs flat/ : gross === 5 ? /just as R10 arrives/ : /under the cap/);
     assert.equal(refill.predict!.reveal, later.step);
     assert.equal(refill.predict!.options[refill.predict!.answer], String(found));
     assert.equal(later.state.tokens, found - 1);
     assert.match(later.title, new RegExp(`${found} tokens`));
   }
 });
-
-// The page's schedule: six at once, three within the next second, then R10 after a four-second wait.
-const TIMES = [0, 0, 0, 0, 0, 0, 0.5, 1, 1, 5];
 
 const run = (rate: number, times = TIMES, capacity = 5) => {
   const bucket = new TokenBucket(rate, capacity);
@@ -66,7 +70,7 @@ test('token-bucket: the script\'s check answers are the model\'s, word for word'
   const first = every.findIndex((c) => !c.ok) + 1, share = every.slice(100).filter((c) => c.ok).length;
   assert.equal(steady, `Yes. Each gap earns 0.8 tokens and each request spends one, so the saved five drain by 0.2 a request and request ${first} is the first refused. From then on ${share} of every 100 get through, 2 a second: the refill rate, however long the flood lasts.`);
   // R10 moved to 1.5 s, at each rate: what R9 left, what R10 found, and its answer.
-  const shifted = [1, 2, 4].map((rate) => {
+  const shifted = RATES.map((rate) => {
     const bucket = new TokenBucket(rate, 5);
     TIMES.slice(0, 9).forEach((at) => bucket.allow(at));
     const left = bucket.tokens, ok = bucket.allow(1.5);
