@@ -4,7 +4,7 @@ import { Mobject, Scene, Text, renderFrame, toSvgString } from '../../../src/ind
 import { loadFonts, loadProject, withSettings } from '../../../explain/testing.ts';
 import { renderAsync } from '@resvg/resvg-js';
 import Sessions from './scene.ts';
-import { start, TAMPERS } from './model.ts';
+import { renewedExchange, start, TAMPERS } from './model.ts';
 
 await loadFonts();
 
@@ -24,6 +24,20 @@ test('frame zero starts in the selected Sessions memory policy before the guided
     }});
     assert.deepEqual(scene.state, start(company));
     assert.equal(frames, 1);
+  }
+});
+
+test('clock contrasts the pictured expired key with a fresh header for the same open Session in both policies', async () => {
+  const { scenarios } = await loadProject(Sessions, import.meta.dirname);
+  const { session } = renewedExchange().request;
+  assert.equal(scenarios.length, 2);
+  for (const { trace } of scenarios) {
+    const clock = trace.steps.find(step => step.step === 'clock')!;
+    assert.equal(clock.after.last?.verdict.failed, 'delegation');
+    assert.match(clock.meta.caption!, /pictured request gets 400.*different request signed/);
+    assert.match(clock.meta.caption!, /Must the Session ID change\? Assume the Session is still open/);
+    assert.ok(clock.meta.caption!.includes(`newly delegated key ${session.signedBy}, keeping ID ${session.sid}`));
+    assert.match(clock.meta.caption!, /The header passes\. Without a token the exchange gets 401/);
   }
 });
 

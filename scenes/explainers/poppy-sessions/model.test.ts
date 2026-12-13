@@ -6,7 +6,7 @@ import { OPERATIONS, answer as chapterOneAnswer } from '../poppy/model.ts';
 import {
   AGENT, AGENT_SIGNER, CHECKS, CLIENT_METADATA, COMPANY, FORGETFUL, MAX_DELEGATION, OTHER_COMPANY, OTHER_USER, PUBLISHED, SID, STORY, TAMPERS,
   THIEF, THIEF_SIGNER, TIME, TOKEN, USER_IDS, WINDOW,
-  anonymousUserId, attempt, clock, delegate, fetchClient, genuine, identifierOf, next, receive, remember, ruleOf, seal, sealRequest, start,
+  anonymousUserId, attempt, clock, delegate, fetchClient, genuine, identifierOf, next, receive, remember, renewedExchange, ruleOf, seal, sealRequest, start,
   type CheckId, type Policy, type Request, type SealWorld, type Tamper,
 } from './model.ts';
 
@@ -137,6 +137,28 @@ test('10.7: a leaked delegated key stops working when its delegation expires', (
   // The agent itself never signs after exp (5.2).
   const late = sealRequest(AGENT_SIGNER, { method: ex.method, url: ex.url }, { company: COMPANY, sub: 'usr_Q7c1vK', sid: SID, now: TIME.expires, jti: 'z' });
   assert.ok(isRefusal(late) && late.reason === 'the delegation for key 9E421cSq expired at 06:00:00, so the agent gets a new one first');
+});
+
+test('5.2 and 5.3: with the Session still open, a new delegated key can sign for the same ID without granting account access', () => {
+  const { request, now: at } = renewedExchange(), fresh = request.session;
+  const expired = attempt('expired').request.session!, original = genuine().session!;
+  assert.equal(clock(at), '07:00:00');
+  assert.equal(fresh.iat, at);
+  assert.equal(fresh.sid, original.sid);
+  assert.equal(fresh.sub, original.sub);
+  assert.notEqual(fresh.jti, original.jti);
+  assert.notEqual(fresh.jti, expired.jti);
+  assert.notEqual(fresh.signedBy, expired.signedBy);
+  assert.equal(fresh.poppy_dlg!.signedBy, PUBLISHED.agent);
+  assert.equal(fresh.poppy_dlg!.cnf.jwk, fresh.signedBy);
+  for (const policy of ['required', 'remembers'] as const) {
+    const { memory } = play(policy, ['send', 'expired']);
+    const checked = receive(request, at, policy, memory);
+    assert.equal(checked.failed, null);
+    assert.deepEqual(checked.answer, { status: 401, needs: 'orders:write' });
+    const leaked = { ...fresh, signedBy: expired.signedBy, kid: expired.kid };
+    assert.equal(receive({ ...request, session: leaked }, at, policy, memory).failed, 'signature');
+  }
 });
 
 test('5.3: iat must be within the window: a copy sent two minutes later is refused, ten seconds later is not by that check', () => {

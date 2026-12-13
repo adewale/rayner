@@ -19,7 +19,7 @@ export const questions = {
     const memory = remember(FORGETFUL, genuine(), receive(genuine(), TIME.signed + 1, 'remembers'));
     const caught = receive(attempt('other-user').request, attempt('other-user').now, 'remembers', memory);
     const expired = verdictOf('remembers', ['expired']);
-    return `Sign headers as any User ID it knows, signed out only: the exchange gets ${status(used)}. A Company that remembers which User ID each key signed for refuses it for anyone but ${USER_IDS['example.com']}: ${caught.answer.reason}. At 07:00 nothing works: ${expired.answer.reason}.`;
+    return `Sign headers as any User ID it knows, signed out only: the exchange gets ${status(used)}. A Company that remembers which User ID each key signed for refuses it for anyone but ${USER_IDS['example.com']}: ${caught.answer.reason}. At 07:00 that key fails because ${expired.answer.reason}.`;
   },
   4: () => {
     const remembers = verdictOf('remembers', ['send', 'replay']), forgets = verdictOf('required', ['send', 'replay']);

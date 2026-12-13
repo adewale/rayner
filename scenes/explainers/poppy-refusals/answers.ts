@@ -10,7 +10,7 @@ const expect = <K extends Move['kind']>(move: Move, kind: K): Extract<Move, { ki
   return move as Extract<Move, { kind: K }>;
 };
 
-export const answer = () => 'Each refusal’s code names its own remedy, and the agent applies that one: the wrong one loops, or throws away a good token';
+export const answer = () => 'The agent chooses a remedy using the HTTP status, any error code or requested scope, and the credentials it holds';
 
 export const questions = {
   1: () => {

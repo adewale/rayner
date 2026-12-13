@@ -5,7 +5,7 @@ import { answerOf, setting, settingsOf, stage, Machine } from '../../../explain/
 import type { ExplainerMeta, DrawContext, Transition } from '../../../explain/index.ts';
 import { POPPY_STAGE, storyPlayer, TONE, beats, carry, codeSlip, cookie, flight, pass } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
-import { ATTACK_CODE, JOIN_EVENTS, PHISH_CODE, bound, end, next, start, storyOf, websiteAllows } from './model.ts';
+import { ATTACK_CODE, JOIN_EVENTS, PHISH_CODE, bound, end, newBrowser, next, start, storyOf, submit, websiteAllows } from './model.ts';
 import type { JoinEvent, SignIn, World } from './model.ts';
 import {
   ATTACK_Y, COUNTER_X, EVIL_HALF_AT, EVIL_OUT, EVIL_SIDE_X, JOIN_AT, MESSAGE_AT, MESSAGE_FROM, PAGE_AT, ROAD_A_FROM, ROAD_B, ROAD_B_FROM, SEAL_AT, SESSION_AT, SHOWN_START, SIDE_X, WIN_RIGHT,
@@ -200,7 +200,7 @@ export default class PoppyBrowser extends Scene {
     await this.step('fetch', {
       title: 'Can the browser see your orders?',
       line: 'The agent’s own page fetch carries its seal, never its key.',
-      caption: 'The agent can fetch the size guide signed out. To use the same Session in its own browser, it needs a cookie. How can the browser get one while the agent keeps its key?',
+      caption: 'The agent can fetch the size guide signed out. How can its browser join the same Session while the agent keeps its key?',
     });
     await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
     await play();
@@ -208,14 +208,23 @@ export default class PoppyBrowser extends Scene {
     await this.step('load', {
       title: 'A ticket torn in two',
       line: 'The page shows the code. The browser keeps the cookie.',
-      caption: `The join page at example.com shows a one-time code. The response also sets a cookie that page scripts cannot read. ${answerOf(this)}.`,
+      caption: 'The join page at example.com shows a one-time code. The response also sets a cookie that page scripts cannot read.',
     });
     await play();
 
+    // Give both browsers the same unspent code. The first trial is the story's own submission.
+    const at = story.indexOf('submit'), joined = after[at + 1]!.last;
+    if (joined?.event !== 'submit' || joined.answer.status !== 303) throw new Error('the original browser did not join');
+    const other = submit(after[at]!.company, newBrowser('fresh browser'), joined.code).answer;
+    const code = shortCode(joined.code);
     const lacking = signIn === 'signed in without the browser scope';
     await this.step('authorize', {
       title: 'Only the agent can stamp the code',
       line: lacking ? '403: the key lacks poppy:browser-sign-in.' : signIn === 'signed in' ? 'The browser never sees the key.' : 'The agent sends its seal alone.',
+      predict: {
+        prompt: `Two independent trials start with unused stamped code ${code}. Which browser joins?`,
+        options: ['Original only', 'Fresh browser only', 'Both'], answer: other.status === 303 ? 'Both' : 'Original only',
+      },
       caption: 'The agent reads the code from its own browser and sends it with its seal. The key never touches the browser’s road. ' + (lacking
         ? 'The shop refuses the key because the browser scope is missing. The agent tries again without the key. The shop stamps the code for the Session alone.'
         : signedIn ? 'The key includes poppy:browser-sign-in. The shop stamps the code for this Session and your account.'
@@ -226,9 +235,9 @@ export default class PoppyBrowser extends Scene {
     await this.step('submit', {
       title: 'The halves meet in one browser',
       line: 'The browser gets a Session cookie.',
-      caption: 'The form submits the stamped code alongside its matching cookie. Only this browser held that half, and only the agent could stamp the code. Submitting spends it, even if the check fails. This browser had no earlier login.',
+      caption: `${answerOf(this)}. The original browser joins with ${code} (${joined.answer.status}). Only this browser held that half, and only the agent could stamp the code. Start again with ${code} unused. A fresh browser gets ${other.status} because ${other.status === 400 ? other.failed.join(' and ') : 'it joined'}. Each submission spends the code. The original browser had no earlier login.`,
       predict: {
-        prompt: 'Can this browser now see the account’s orders?',
+        prompt: 'Can the original browser now see the account’s orders?',
         options: ['Yes', 'No'], answer: websiteAllows(browsed.visit, 'orders:read', 'applies scopes').allowed ? 'Yes' : 'No',
       },
     });
@@ -256,7 +265,7 @@ export default class PoppyBrowser extends Scene {
     await this.step('forge', {
       title: 'A stamped code without its cookie',
       line: 'A different browser cannot supply the matching half.',
-      caption: 'A form from another site submits a code authorised in another browser. The join cookie stays behind. Without that matching cookie, the shop refuses the join.',
+      caption: `A form from another site submits a different stamped code, ${shortCode(ATTACK_CODE)}. The join cookie stays behind. Without that matching cookie, the shop refuses the join.`,
     });
     // And back: the table fades out, and the map, with the attacker's browser now on it, fades in.
     await s.clear({ runTime: 0.6 });

@@ -4,7 +4,7 @@ import { answerOf, setting, settingsOf, stage, Machine } from '../../../explain/
 import type { ExplainerMeta, Transition } from '../../../explain/index.ts';
 import { POPPY_STAGE, beats, flight, storyPlayer, storyStates } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
-import { OTHER_USER, STORY, TAMPERS, next, start } from './model.ts';
+import { OTHER_USER, STORY, TAMPERS, next, receive, renewedExchange, start } from './model.ts';
 import type { SealWorld, Tamper, Verdict } from './model.ts';
 import { ALL_SHOWN, SOURCE, TICKET_PORT, drawWorld, punchOrder, sayWorld, sourceOf } from './picture.ts';
 import type { Shown } from './picture.ts';
@@ -179,10 +179,12 @@ export default class Sessions extends Scene {
     });
     await play(2);
 
+    const fresh = renewedExchange();
+    const checked = receive(fresh.request, fresh.now, policy, after[STORY.indexOf('expired') + 1]!.memory);
     await this.step('clock', {
       title: 'Copies go stale',
       line: remembers ? 'The quick copy is refused by jti, an optional check.' : `Without the optional jti check, the quick copy gets ${replay.answer.status}.`,
-      caption: `Ten seconds later the same seal arrives again. ${remembers ? 'This shop remembers the request ID (jti) and refuses the copy.' : 'This shop skips the optional jti check and answers ' + replay.answer.status + '.'} Change the shop’s policy and compare. After two minutes both check the signing time (iat) and reject the old header. At 07:00 even a fresh header fails because the delegation expired at 06:00.`,
+      caption: `After ten seconds ${remembers ? 'the shop recognises the request ID (jti) and refuses the copy.' : 'the shop skips the jti check and answers ' + replay.answer.status + '.'} After two minutes both policies reject the signing time (iat). At 07:00 the pictured request gets ${verdict('expired').answer.status}. Its delegation expired at 06:00. Must the Session ID change? Assume the Session is still open. Imagine a different request signed with newly delegated key ${fresh.request.session.signedBy}, keeping ID ${fresh.request.session.sid}. The header ${checked.failed ? 'fails' : 'passes'}. Without a token the exchange gets ${checked.answer.status}.`,
     });
     await play(2);
 

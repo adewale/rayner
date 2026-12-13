@@ -400,6 +400,17 @@ export function attempt(tamper: Tamper): { request: Request; now: number; by: 'a
   }
 }
 
+/** The agent at 07:00, assuming the same Session is still open. Like the leaked-key request, this carries no token. */
+export function renewedExchange() {
+  const { request: { method, url }, now } = attempt('expired');
+  const sub = USER_IDS['example.com'], key = 'Kc2wP6mR';
+  const delegation = delegate(AGENT, PUBLISHED.agent, key, now, SIX_HOURS, 'Zf7nQ3aT');
+  const signer = { ...AGENT_SIGNER, byUser: { ...AGENT_SIGNER.byUser, [sub]: { key, delegation } } };
+  const session = sealRequest(signer, { method, url }, { company: COMPANY, sub, sid: SID, now, jti: 'Xb8kM2yV' });
+  if (isRefusal(session)) throw new Error(session.reason);
+  return { request: { method, url, session }, now };
+}
+
 /**
  * The world between the agent and example.com: whether the Company makes its two optional checks,
  * whether the agent has sent its genuine request, what a Company that remembers has kept, and the

@@ -4,7 +4,7 @@ import type { ExplainerMeta, Transition } from '../../../explain/index.ts';
 import { clearRoute } from '../lib/clear-route.ts';
 import { POPPY_STAGE, storyPlayer, beats, flight, pass, seal } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
-import { REFUSAL_EVENTS, STORY, next, start, temptation } from './model.ts';
+import { REFUSAL_EVENTS, STORY, healthy, next, respond, start, temptation } from './model.ts';
 import type { RefusalEvent, World } from './model.ts';
 import {
   DELEGATION_ROUTE, FIX_NAME, MCP_KEY_AT, RAIL,
@@ -163,9 +163,15 @@ export default class Refusals extends Scene {
     await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
     await play();
 
+    const bare = healthy('exchange', { token: false });
+    const noToken = respond(bare.request, bare.company);
     await this.step('slip', {
       title: 'Replace the key, keep the Session',
       line: 'invalid_token lets this agent refresh.',
+      predict: {
+        prompt: 'Try the same exchange without an access token. Which permission will the shop request?',
+        options: ['orders:read', 'orders:write'], answer: noToken.needs!,
+      },
       caption: `The agent gets a fresh access token and retries. The shop answers ${expired.answered.last!.again!.status}. ${answerOf(this)}. If you had disconnected the agent, the refresh would fail and the agent would continue signed out.`,
     });
     await play();
@@ -173,7 +179,7 @@ export default class Refusals extends Scene {
     await this.step('scope', {
       title: 'What if you approved reading alone?',
       line: `${scope.refused.status} asks for ${scope.refused.needs}.`,
-      caption: `This time the key is valid. The shop says ${scope.refused.error}. Refreshing cannot add permission you withheld. To keep reading and start writing, the agent must ask you for both orders:read and orders:write.`,
+      caption: `Without a token, the shop answers ${noToken.status} and asks for ${noToken.needs}. This ${noToken.status} has no error code. The expired token got ${expired.refused.error}. Now send a valid read-only token. The shop still needs ${scope.refused.needs} and answers ${scope.refused.status} ${scope.refused.error}. Refreshing cannot add permission you withheld. To keep reading and start writing, the agent must ask you for both orders:read and orders:write.`,
     });
     await play(2);
 

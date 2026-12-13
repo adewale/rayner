@@ -105,8 +105,20 @@ test('legend positions are independent of rack length in an explicit legend-visi
   for (const legend of legends) assert.deepEqual(legend, legends[0]);
 });
 
-test('prediction: a Session cookie alone is insufficient for reading an order', async () => {
+test('predictions distinguish account access from joining with a matching cookie', async () => {
   const project = await loadProject(PoppyBrowser, import.meta.dirname);
-  for (const { trace, values } of project.scenarios)
+  assert.equal(project.scenarios.length, 3);
+  for (const { trace, values } of project.scenarios) {
     assert.equal(trace.steps.find(s => s.step === 'submit')!.meta.predict?.answer, values.signin === 'signed-in' ? 'Yes' : 'No');
+    const ask = trace.steps.findIndex(s => s.step === 'authorize');
+    assert.doesNotMatch(trace.steps.slice(0, ask + 1).map(s => s.meta.caption).join(' '), /works only with the cookie/);
+    const trial = trace.steps[ask]!.meta.predict!;
+    assert.match(trial.prompt!, /independent trials .*unused stamped code Vn3q/);
+    assert.equal(trial.answer, 'Original only');
+    assert.equal(trace.steps[ask + 1]!.step, 'submit');
+    const reveal = trace.steps[ask + 1]!.meta.caption!;
+    assert.match(reveal, /works only with the cookie/);
+    assert.match(reveal, /joins with Vn3q \(303\).*Vn3q unused.*400 because the browser sent no join cookie/);
+    assert.doesNotMatch(reveal, /submitted before/);
+  }
 });
