@@ -92,6 +92,13 @@ function currentEdit(edit: Edit): Edit {
       const shared = 'c = t.choreograph(world), ';
       return { ...edit, find: edit.find.replace(shared, ''), replace: edit.replace.replace(shared, '') };
     }
+    // These two imports no longer include PALETTE. Keep the original route reversals.
+    case 'refusals-ticket-over-station':
+      return { ...edit, find: edit.find.replace('PALETTE, ', ''), replace: edit.replace.replace('PALETTE, ', '') };
+    case 'browser-read-over-its-copy':
+      return edit.find === 'PALETTE, ROAD_A_FROM'
+        ? { ...edit, find: 'PAGE_AT, ROAD_A_FROM, ROAD_B,', replace: 'PAGE_AT, READ_FROM, ROAD_A_FROM, ROAD_B,' }
+        : edit;
     case 'browser-record-after-halves': return edit.replace === '' ? indent(2) : edit;
     case 'browser-halves-together': {
       // The shared helper takes a list of flights instead of variadic arguments.
