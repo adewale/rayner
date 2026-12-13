@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import type { Model3D, Part, Viewpoint, Vec3, SeenPiece } from '../explain/geo.ts';
-import { seenFrom, depthOrder, project, latLon, circleOn, greatArc, between } from '../explain/geo.ts';
+import { seenFrom, seenPictures, depthOrder, project, latLon, circleOn, greatArc, between } from '../explain/geo.ts';
 import assert from 'node:assert/strict';
 import { Scene, Transform, VMobject, Dot } from '../src/index.ts';
 import { Follow } from '../explain/state.ts';
@@ -176,4 +176,22 @@ test('a point out of sight is a transparent dot, and a dashed one shows behind t
   assert.ok(sydney instanceof Dot && sydney.style.opacity === 0, 'Sydney is on the far side');
   assert.ok(london instanceof Dot && london.style.opacity === 1);
   assert.equal(g.children.find((m) => m.key === 'london:hidden')!.style.opacity, 0);
+});
+
+test('depthOrder is a scene invariant with no verdict before a globe and diagnostics from later roots', () => {
+  const scene = new Scene({ async frame() {} });
+  scene.addInvariant('depth', depthOrder);
+  scene.add(new Dot());
+  assert.equal(depthOrder(scene), undefined);
+  const first = seenFrom(model, ortho(-30, 10)), second = seenFrom(model, ortho(0, 40));
+  scene.add(first, new Dot(), second);
+  const pictures = seenPictures(scene);
+  assert.equal(pictures.length, 2);
+  assert.equal(pictures[0], first);
+  assert.equal(pictures[1], second);
+  assert.equal(depthOrder(scene), true);
+  (second as unknown as { seenPicture: { viewpoint: Viewpoint } }).seenPicture.viewpoint = ortho(180, -40);
+  assert.match(depthOrder(scene) as string, /from orthographic yaw 180\.0°, pitch -40\.0°/);
+  scene.remove(second);
+  assert.equal(depthOrder(scene), true);
 });
