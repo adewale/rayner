@@ -6,6 +6,11 @@ After [your first explainer](TUTORIAL.md), try a recording, diagram or diff. For
 
 In a checkout after `npm ci`, save **one** example as `try/scene.ts` in a new folder. Run `npm run rayner -- preview try --watch`. Save an edit to `scene.ts` to revisit the same step. These small experiments omit the [script and independent tests](TUTORIAL.md) of a finished explanation.
 
+If you started with `init --blank`, keep its script and model test. A function or
+recording can supply the fields of `state` directly. For a diagram or diff, replace
+the generated `steps` call with the two calls to `this.step` in the example so the
+picture can stay on stage. Use the script’s Answer in the step that reveals it.
+
 ### Recorded trace
 
 <details>
@@ -21,17 +26,22 @@ import log from './calls.json' with { type: 'json' };
 
 export default class Burst extends Scene {
   override async construct() {
-    const calls = log.runs['1'].slice(5, 8);
+    const rate = 1;
+    const calls = log.runs[rate].slice(5, 8);
     await stage(this).steps(calls.map(({ at, status, tokens }, i) => ({
-      id: `r${i + 6}`, title: `Request ${i + 6}`, line: `${at} s`,
+      id: `r${i + 6}`, title: `Request ${i + 6} at ${at} s`,
       state: { Status: status, 'Tokens left': tokens },
-      caption: status === 200 ? 'Spent a token.' : 'Less than one token was available.',
+      caption: i === 0
+        ? `With a refill rate of ${rate} per second, will the next request pass after ${calls[1]!.at - at} s?`
+        : status === 200 ? 'Spent a token.' : 'Less than one token was available.',
     })));
   }
 }
 ```
 
-Request 7 has only half a token. Change `runs['1']` to `runs['2']`. At twice the refill rate the same request spends a whole token. The balances are **after** each attempt. The [Go recorder](https://github.com/adewale/rayner/tree/main/scenes/explainers/token-bucket/oracle) maps the limiter’s decision to 200 or 429. No HTTP server was involved.
+For a checked explanation, put the log import, `rate` and `calls` in `model.ts`. Check the balances against the elapsed time and the refill rate.
+
+Request 7 has only half a token. Change `const rate = 1` to `const rate = 2`. At twice the refill rate the same request spends a whole token. The balances are **after** each attempt. The [Go recorder](https://github.com/adewale/rayner/tree/main/scenes/explainers/token-bucket/oracle) maps the limiter’s decision to 200 or 429. No HTTP server was involved.
 
 </details>
 
@@ -67,6 +77,8 @@ D1 --> Reply` });
 }
 ```
 
+In a checked explanation, take the path from the model and test which store the request actually reads. Pass the same path segment to `walk` and `trail`.
+
 Change the last hop to `['KV', 'D1']` to follow a miss. The walk follows an edge and the trail keeps it visible after the token stops. The diagram alone cannot establish which path a real request took. [Diagram capture](REFERENCE.md#diagrams)
 
 </details>
@@ -96,6 +108,8 @@ export default class Limit extends Scene {
   }
 }
 ```
+
+In a checked explanation, put the comparison in `model.ts` and test the values below, at and above the old limit. Use `s.keep(after)` to include the new code in the picture description.
 
 At 5 the result flips from false to true. Set `n` to 4. The edit still happens, but both rules now accept the input. The comments come from evaluating the comparison. `TransformDiff` animates the two code blocks.
 

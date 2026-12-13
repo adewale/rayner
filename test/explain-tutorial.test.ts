@@ -350,7 +350,12 @@ test('the three short starts and their suggested edits change the recorded answe
     const { trace: calls } = await run('trace');
     assertSteps(calls, ['r6', 'r7', 'r8']);
     assertStepState(calls, 'r7', { Status: 429, 'Tokens left': 0.5 });
-    assertStepState((await run('trace', ["runs['1']", "runs['2']"])).trace, 'r7', { Status: 200, 'Tokens left': 0 });
+    assert.match(calls.steps[0]!.meta.caption as string, /refill rate of 1 per second.*0\.5 s\?/);
+    assert.equal(calls.steps[1]!.meta.caption, 'Less than one token was available.');
+    const twice = (await run('trace', ['const rate = 1', 'const rate = 2'])).trace;
+    assertStepState(twice, 'r7', { Status: 200, 'Tokens left': 0 });
+    assert.match(twice.steps[0]!.meta.caption as string, /refill rate of 2 per second.*0\.5 s\?/);
+    assert.equal(twice.steps[1]!.meta.caption, 'Spent a token.');
 
     for (const hit of [true, false]) {
       const { Scene, trace: route } = await run('route', hit ? undefined : ["['KV', 'Reply']", "['KV', 'D1']"]);
