@@ -53,6 +53,13 @@ const toLock = ['close', 'lock'] as const;
 await machine.sendSequence(toLock);
 ```
 
+The starter uses `machine.preview([...toLock, 'unlock'])` to pick both the correct prediction
+and the next step’s title. Each option completes the sentence “Unlocking …”.
+Try changing only the result of unlocking a locked door in
+`model.ts` from `closed` to `open`. The two steps agree about the automatic opener.
+The independent table in `model.test.ts` still catches the change. Restore the original rule
+before continuing.
+
 A reader who tries the door here starts with it locked. Exploration still starts with it open.
 Build the machine when the scene reaches the state where exploration should begin.
 [Sort as Text](../scenes/tutorial/sort-as-text/scene.ts) creates it after sorting, when readers

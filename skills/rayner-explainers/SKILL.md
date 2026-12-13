@@ -28,6 +28,8 @@ Choose the closest starting point. Make one change and check what the reader see
 
 The three short experiments demonstrate pictures. For a finished explanation, add the script and independent check. A drawn route alone cannot establish which store a request used.
 
+For a new question, `rayner init --blank <folder>` connects the first picture and its test to `start()` in `model.ts`. Replace `assert.fail(...)` in `model.test.ts` with the expected state from an independent source. Check a wrong result fails before expanding the example.
+
 For values from a function or recording, use `stage(this).steps([...])` with `{ id, title, caption, state }` per step. Pick a short, stable `id` for links. Give `state` the named values a reader should see. The stage draws, describes and updates the rows. Add `line` only for a separate reading cue. Ask for a prediction before the title, caption or picture reveals the answer. Keep it optional.
 
 When position carries meaning, supply `draw` on that step. When a diagram or code block stays on screen, use `this.step` to name each stop. Use a [view](../../docs/VIEWS.md) for a drawing that changes with model state. For reader-controlled events, start from [Door](../../scenes/tutorial/door) and the [machine guide](../../docs/MACHINES.md). Check the evidence on a phone and with reduced motion. [Writing guide](../../docs/WRITING.md) · [Review rubric](../../docs/EXPLAINER-RUBRIC.md)

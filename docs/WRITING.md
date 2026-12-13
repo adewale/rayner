@@ -65,6 +65,13 @@ npx rayner check sort-as-text/scene.ts --json
 
 The first command makes a folder, `sort-as-text`, holding `script.md`, `model.ts`, `model.test.ts` and `scene.ts`. The question is the script's heading. Each `TODO:` says what to write. Start with a single function that returns the values to show. The starter draws one row for each field. In the step that reveals the answer, include the script’s Answer sentence. The script-backed example in section 7 uses `answerOf(this)` to read that sentence.
 
+The starter’s picture and test both call `start()`. For a single example, replace
+`assert.fail(...)` in `model.test.ts` with the state you expect from an independent
+source. For instance, a model that predicts the UTF-8 byte count of `é` can use
+`{ bytes: new TextEncoder().encode('é').length }` as its expected state. Keep the
+encoder in the test so a mistake in the model can still fail the comparison.
+Section 5 expands the test to cover multiple inputs.
+
 The second command is the one you will run after every change. `check` runs the model's test, then plays every step of every scenario and tests the result. While placeholders remain it fails, and lists them in the order to write them:
 
 <!-- check: blank -->
@@ -72,7 +79,7 @@ The second command is the one you will run after every change. `check` runs the 
 rayner: This explainer still has placeholders, each marked TODO:. To do, in order:
 1. script.md: fill in the intent header: write Reader, Answer, Changed condition, Reader's own work, Leaves out, Check yourself question 1 and Why this explainer in place of each TODO
 2. script.md: write Checked against and Grounding: the real system model.test.ts compares the model with, and how (live, recorded, read or none, then the system and its version)
-3. model.test.ts fails: the model agrees with the real system (TODO: replace this placeholder with a comparison of the model against something real: a reference implementation run live, published test vectors, or a recorded run of the real system)
+3. model.test.ts fails: the model agrees with the real system (TODO: replace this placeholder with the expected state from an independent source: a live reference implementation, published test vectors or a recorded run)
 4. scene.ts: step "start" still says TODO in its title and caption: draw the model's state and say what the picture shows
 ```
 
@@ -122,7 +129,7 @@ The answer is one comparison, so a still of [1, 10, 9] with "1" < "9" under it w
 ```text
 rayner: This explainer still has placeholders, each marked TODO:. To do, in order:
 1. script.md: write Checked against and Grounding: the real system model.test.ts compares the model with, and how (live, recorded, read or none, then the system and its version)
-2. model.test.ts fails: the model agrees with the real system (TODO: replace this placeholder with a comparison of the model against something real: a reference implementation run live, published test vectors, or a recorded run of the real system)
+2. model.test.ts fails: the model agrees with the real system (TODO: replace this placeholder with the expected state from an independent source: a live reference implementation, published test vectors or a recorded run)
 3. scene.ts: step "start" still says TODO in its title and caption: draw the model's state and say what the picture shows
 ```
 
@@ -177,7 +184,7 @@ Write both lines into `script.md` and run `check`. The script is done, and the l
 <!-- check: grounded -->
 ```text
 rayner: This explainer still has placeholders, each marked TODO:. To do, in order:
-1. model.test.ts fails: the model agrees with the real system (TODO: replace this placeholder with a comparison of the model against something real: a reference implementation run live, published test vectors, or a recorded run of the real system)
+1. model.test.ts fails: the model agrees with the real system (TODO: replace this placeholder with the expected state from an independent source: a live reference implementation, published test vectors or a recorded run)
 2. scene.ts: step "start" still says TODO in its title and caption: draw the model's state and say what the picture shows
 ```
 

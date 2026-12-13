@@ -107,6 +107,17 @@ test('`rayner init --machine` writes the machine starter, and `rayner check` pas
     assert.deepEqual(scenario.machines, [{ events: ['open', 'close', 'lock', 'unlock'], states: 3, observations: 3, presentations: 3, transitions: 4,
       invariants: { scope: 'sampled-transitions', transitions: 4, checked: {}, held: {} } }]);
     assert.deepEqual(scenario.claims.scope, [], 'no sweeping sentence goes unbacked');
+    // Change only what unlock does. The prediction and reveal follow it, while the
+    // independent table still rejects an automatic opener.
+    const model = join(dir, 'model.ts');
+    await writeFile(model, readFileSync(model, 'utf8').replace("door === 'locked' ? { door: 'closed' }", "door === 'locked' ? { door: 'open' }"));
+    const { scenarios } = await collectProject(join(dir, 'scene.ts'), { capture: false });
+    const [question, reveal] = scenarios[0]!.trace.steps;
+    assert.equal(question!.meta.predict?.answer, 'Opens the door');
+    assert.equal(reveal!.meta.title, 'Unlocking opens the door');
+    const changed = checkFolder(dir, join(folder, 'changed'));
+    assert.equal(changed.status, 1);
+    assert.match(changed.stderr, /The model test fails .*an open door closes, a closed door locks or opens/);
     // An option for init alone.
     assert.throws(() => execFileSync(process.execPath, ['tools/explain.ts', 'check', join(dir, 'scene.ts'), '--machine'], { stdio: 'pipe' }), /--machine is not an option of rayner check; use it with rayner init/);
   } finally {
@@ -126,7 +137,7 @@ const BLANK_HEADER = ['Reader', 'Answer', 'Changed condition', "Reader's own wor
 const BLANK_TODO = [
   "script.md: fill in the intent header: write the # question, Reader, Answer, Changed condition, Reader's own work, Leaves out, Check yourself question 1 and Why this explainer in place of each TODO",
   'script.md: write Checked against and Grounding: the real system model.test.ts compares the model with, and how (live, recorded, read or none, then the system and its version)',
-  'model.test.ts fails: the model agrees with the real system (TODO: replace this placeholder with a comparison of the model against something real: a reference implementation run live, published test vectors, or a recorded run of the real system)',
+  'model.test.ts fails: the model agrees with the real system (TODO: replace this placeholder with the expected state from an independent source: a live reference implementation, published test vectors or a recorded run)',
   'scene.ts: step "start" still says TODO in its title and caption: draw the model\'s state and say what the picture shows',
 ];
 /** The failure `rayner check` prints for these to-do items, numbered from 1. */
@@ -149,11 +160,25 @@ test('`rayner init --blank` writes an explainer to write: an unfilled intent hea
     for (const label of BLANK_HEADER) assert.match(intent.fields[label]!, /^TODO: \S/, label);
     assert.match(intent.questions[0]!.question + intent.questions[0]!.answer, /^TODO: .+TODO: /);
     // The oracle test fails, saying what to do; the scene imports the package and draws the model's state.
-    assert.match(read('model.test.ts'), /assert\.fail\('TODO: replace this placeholder with a comparison of the model against something real/);
+    assert.match(read('model.test.ts'), /assert\.fail\('TODO: replace this placeholder with the expected state from an independent source/);
     assert.match(read('scene.ts'), /^import \{ Scene \} from 'rayner';\nimport \{ stage \} from 'rayner\/explain';\nimport \{ start \} from '\.\/model\.ts';/);
     assert.match(read('scene.ts'), /id: 'start', state: start\(\)/);
     assert.doesNotMatch(read('scene.ts'), /\bline:/, 'the starter needs only a title and caption');
     assert.match(read('scene.ts'), /caption: 'TODO: include the Answer sentence from script.md/);
+    // Fill just the independent expectation. The untouched comparison must now
+    // catch a model that counts JavaScript code units instead of UTF-8 bytes.
+    const oracle = read('model.test.ts').replace(/assert\.fail\('TODO: .*'\)/, "{ bytes: new TextEncoder().encode('é').length }");
+    await writeFile(join(dir, 'model.test.ts'), oracle);
+    const model = join(dir, 'model.ts');
+    await writeFile(model, "export const start = () => ({ bytes: 'é'.length });");
+    const run = () => spawnSync(process.execPath, [join(dir, 'model.test.ts')], { encoding: 'utf8' });
+    const broken = run();
+    assert.equal(broken.status, 1);
+    assert.match(broken.stdout, /bytes: 1/);
+    assert.match(broken.stdout, /bytes: 2/);
+    await writeFile(model, "export const start = () => ({ bytes: 'é'.charCodeAt(0) < 128 ? 1 : 2 });");
+    const fixed = run();
+    assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr);
     // --question seeds the title.
     const asked = join(folder, 'asked');
     execFileSync(process.execPath, ['tools/explain.ts', 'init', '--blank', '--question', 'Why does [10, 9, 1].sort() give [1, 10, 9]?', asked], { stdio: 'pipe' });
@@ -207,7 +232,7 @@ test('`rayner check` fails a fresh blank explainer with what is left to write, i
     await fill('model.test.ts', blankTest);
     run = checkFolder(dir, out);
     assert.equal(run.status, 1);
-    assert.match(run.stderr, /^rayner: The model test fails \(.*model\.test\.ts\): the model agrees with the real system \(TODO: replace this placeholder with a comparison of the model against something real/);
+    assert.match(run.stderr, /^rayner: The model test fails \(.*model\.test\.ts\): the model agrees with the real system \(TODO: replace this placeholder with the expected state from an independent source/);
     // Every placeholder filled: check passes, with the oracle test run and the answer stated.
     await fill('model.test.ts');
     run = checkFolder(dir, out);
@@ -265,6 +290,7 @@ test('the machine starter is live at its last step, from a state that refuses op
   assertStepState(scenario!.trace, 'locked', { door: 'locked' });
   // The answer promised at the opening must agree with the independently checked unlock above.
   assert.equal(scenario!.trace.steps.find(step => step.step === 'door')!.meta.predict?.answer, 'Leaves the door closed');
+  assert.equal(scenario!.trace.steps.find(step => step.step === 'locked')!.meta.title, 'Unlocking leaves the door closed');
 });
 
 const SEQ = { loop: [...'ABCDABCD'], reuse: [...'ABCDCDCD'] };
