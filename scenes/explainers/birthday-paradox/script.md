@@ -3,8 +3,8 @@
 - **Reader:** has heard of the birthday paradox, or guesses that a shared birthday needs a crowd of a hundred or more; can multiply chances but has not counted pairs.
 - **Answer:** A room of 23 people gives a better than even chance that two share a birthday, because 23 people make 253 pairs, each a chance to match
 - **Changed condition:** the size of the room. Ten people make 45 pairs and share a birthday 11.7% of the time, and the sampled room of ten has no shared date; twenty-three make 253 pairs, just over an even chance; forty make 780, 89.1%. A marked person's own chance stays far lower at every size.
-- **Reader's own work:** Estimate the chance of a match anywhere, then limit attention to the pairs involving you. Compare 10, 23 and 40 people and try a smaller calendar.
-- **Checked against:** exhaustive enumeration of every birthday assignment for calendars of 1 to 5 days and rooms of 1 to 5 people, and exact fractions and the seeded samples from an independent CPython 3.12 script (`oracle/birthdays.py`, stored in `fixtures/birthdays.json`) for rooms of 10, 23, 40 and 50, both in `model.test.ts`; `scene.test.ts` also holds the answer's and check answers' numbers to the model.
+- **Reader's own work:** Estimate the chance of a match anywhere, then limit attention to the pairs involving you. Compare the smallest and largest rooms with the room of 23. Then try a smaller calendar.
+- **Checked against:** exhaustive enumeration of every birthday assignment for calendars of 1 to 5 days and rooms of 1 to 5 people, and exact fractions and the seeded samples from an independent CPython 3.12 script (`oracle/birthdays.py`, stored in `fixtures/birthdays.json`) for every selectable room and four fixed reference sizes (10, 23, 40 and 50), both in `model.test.ts`; `scene.test.ts` also holds the answer's and check answers' numbers to the model.
 - **Grounding:** live: an independent CPython 3.12 script and an exhaustive count of small rooms
 - **Leaves out:** leap day, twins and seasonal birth patterns: birthdays are independent and equally likely over 365 days. A sampled room shows matches but not their probability.
 

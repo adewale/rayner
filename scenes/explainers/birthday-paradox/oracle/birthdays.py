@@ -1,8 +1,7 @@
 """Exact birthday chances as fractions, and the seeded samples, for the birthday-paradox explainer.
 
-Split, unchanged, from the CPython script that served three explainers. Run with 64-bit
-CPython 3.12 (the checked-in fixture was captured with 3.12.14); it prints fixtures/birthdays.json.
-This reads trusted objects created here; it is not an authoring dependency.
+Run with 64-bit CPython 3.12. Arguments add room sizes to the fixed reference cases.
+The chapter's node oracle/rooms.ts passes all selector values and records the output.
 """
 import ctypes
 import json
@@ -35,8 +34,9 @@ def sample(n, kind):
         matched += len(set(room)) != n if kind == 'any' else room[0] in room[1:]
     return {'seed': seed, 'trials': 1000, 'matched': matched, 'first': first, 'observed': matched/1000}
 
+rooms = sorted({10, 23, 40, 50, *map(int, sys.argv[1:])})
 result = {
     'python': platform.python_version(),
-    'birthdays': {f'{n}:{q}': {'chance': chance(n,q), 'sample': sample(n,q)} for n in [10,23,40,50] for q in ['any','one']},
+    'birthdays': {f'{n}:{q}': {'chance': chance(n,q), 'sample': sample(n,q)} for n in rooms for q in ['any','one']},
 }
 print(json.dumps(result, ensure_ascii=False, indent=2))

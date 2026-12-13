@@ -1,13 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { capture, drawn, fixture, recorded } from './oracle/rooms.ts';
 import { fc, params } from '../lib/pbt.ts';
 import { birthdayChance, birthdaySample, matches } from './model.ts';
 import { skipOracle } from '../lib/oracle.ts';
-
-const fixture=JSON.parse(readFileSync(new URL('./fixtures/birthdays.json',import.meta.url),'utf8'));
 
 const close=(a:number,b:number)=>assert.ok(Math.abs(a-b)<2e-14,`${a} != ${b}`);
 
@@ -25,8 +22,8 @@ test('birthday formulas match exhaustive small calendars and independent exact P
     }
     close(birthdayChance(people,'any',days),any/total);close(birthdayChance(people,'one',days),one/total);
   }
-  for(const people of [10,23,40,50]) for(const q of ['any','one'] as const) {
-    const f=fixture.birthdays[`${people}:${q}`];
+  for(const people of new Set([...drawn, 50])) for(const q of ['any','one'] as const) {
+    const f=recorded(people,q);
     close(birthdayChance(people,q),f.chance);assert.deepEqual(birthdaySample(people,q),f.sample);
   }
   fc.assert(fc.property(fc.integer({min:1,max:999}),fc.integer({min:1,max:1000}),(people,days)=>{
@@ -42,7 +39,7 @@ test('birthday formulas match exhaustive small calendars and independent exact P
 test('native CPython storage and exact arithmetic reproduce the recorded vectors',t=>{
   const version=spawnSync('python3',['-c','import sys; print(".".join(map(str,sys.version_info[:2])))'],{encoding:'utf8'});
   if(skipOracle(t,(version.status!==0||version.stdout.trim()!=='3.12')&&'64-bit CPython 3.12 is required for the native storage oracle')) return;
-  const now=JSON.parse(execFileSync('python3',[fileURLToPath(new URL('./oracle/birthdays.py',import.meta.url))],{encoding:'utf8'}));
+  const now=JSON.parse(capture());
   delete now.python; const {python:_,...expected}=fixture;
   assert.deepEqual(now,expected);
 });

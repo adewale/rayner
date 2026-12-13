@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import type { Trace } from '../../../explain/testing.ts';
 import { assertStepState } from '../../../explain/testing.ts';
+import { recorded } from './oracle/rooms.ts';
 import {birthdayStory,birthdayChance,pairCount} from './model.ts';
 
 /** The model has native/exhaustive oracles in model.test.ts. This boundary
@@ -34,10 +35,13 @@ export function check(trace:Trace,values:Record<string,string>) {
   assert.ok(!trace.steps.some(s=>s.step==='growth'));
   assertStepState(trace,'estimate',{pairs:m.pairs,shortcut:1-(364/365)**m.pairs,chance:m.chance});
   assertStepState(trace,'exact',{factors:m.factors,noMatch:m.noMatch,chance:m.chance,occupied:m.people-1});
-  // The figures readers quote: 50.7% for any pair among 23, 5.9% for matching one marked person among 23, 11.7% among 10.
-  const caption=(name:string)=>String(trace.steps.find(s=>s.step===name)!.meta.caption);
-  const shown={10:{any:'11.7%',one:'2.4%'},23:{any:'50.7%',one:'5.9%'},40:{any:'89.1%',one:'10.1%'}}[m.people]!;
-  assert.ok(caption('chance').includes(`the exact chance is ${shown.any}`));
-  assert.ok(caption('you').includes(`shares your birthday is only ${shown.one}`));
-  
+  // Check the selected room, prediction and both percentages against independent fractions.
+  const any = recorded(m.people, 'any'), one = recorded(m.people, 'one');
+  assert.deepEqual(m.sample, any.sample);
+  assert.ok(Math.abs(m.chance - any.chance) < 2e-14 && Math.abs(m.one - one.chance) < 2e-14);
+  const band = any.chance < 0.2 ? 0 : any.chance < 0.4 ? 1 : any.chance < 0.6 ? 2 : 3;
+  assert.equal(trace.steps.find(s => s.step === 'room')!.meta.predict?.answer, band);
+  const caption = (name: string) => String(trace.steps.find(s => s.step === name)!.meta.caption);
+  assert.ok(caption('chance').includes(`the exact chance is ${(100 * any.chance).toFixed(1)}%`));
+  assert.ok(caption('you').includes(`shares your birthday is only ${(100 * one.chance).toFixed(1)}%`));
 }
