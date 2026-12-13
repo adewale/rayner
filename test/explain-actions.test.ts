@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { Scene, Succession, FadeIn, FadeOut, Circle, Rectangle, AnimationGroup } from '../src/index.ts';
 import { NullSink } from '../src/timeline.ts';
 import { loadFonts } from '../explain/testing.ts';
-import { stage, Diagram } from '../explain/index.ts';
+import { stage, Diagram, having } from '../explain/index.ts';
 import type { DiagramSnapshot } from '../explain/index.ts';
 import { diagramKey, snapshotResolver, useDiagrams } from '../explain/diagram-snapshot.ts';
 import { fixedSnapshot, square } from './lib/random-snapshot.ts';
@@ -580,4 +580,27 @@ test('projected code can change lines and focus together, with a stable name for
     }
   }
   await new CodeSample(new NullSink()).run();
+});
+
+test('two projections sync together in the scene language and check required fields again on redraw', async () => {
+  class Stock extends Scene {
+    static meta = { lang: 'fr' };
+    override state: { count?: number } = { count: 2 };
+    override async construct() {
+      const s = stage(this, { heading: false });
+      const left = await s.card(st => ({
+        key: 'stage:panel:1', at: 'left', rows: [['Restant', having(st, 'count').count]],
+      }));
+      const right = await s.card(st => ({ at: 'right', rows: [['Vendu', 2 - having(st, 'count').count]] }));
+      assert.notEqual(left.current.key, right.current.key);
+      this.state.count = 1;
+      await this.play(left.sync(), right.sync());
+      assert.match(left.current.describe().what, /valeur étiquetée/);
+      assert.match(left.current.describe().parts[0]!.name, /^Restant\s: 1$/);
+      assert.match(right.current.describe().parts[0]!.name, /^Vendu\s: 1$/);
+      this.state = {};
+      await assert.rejects(async () => await left.sync(), /having\(\).*count/);
+    }
+  }
+  await new Stock(new NullSink()).run();
 });

@@ -262,20 +262,34 @@ can reach, which can reveal dependencies outside the recorded state.
 
 ## Cards, code, annotations and notes from state
 
-Use `s.card` or `s.code` for a fixed panel. When a panel changes, draw it in
-`s.view`. A mark can follow a model value or a presentation choice in `shown`.
-Each redraw uses the colours, lettering, direction and language the stage had
-when you created the view.
+For a card or a code panel that stays on stage, describe the picture once. Return
+`rows` for a card or `lines` for code, plus any panel options. Rayner enters the
+panel, assigns keys and includes its values and highlights in the description.
+Change the model or highlight and call `sync()` on the same view.
+
+```ts
+const counts = await s.card(st => ({
+  rows: [['Available', st.available], ['Sold', st.sold]],
+  lit: { row: st.chosen, as: 'this check' },
+}));
+this.state = next(this.state);
+await counts.sync();
+```
+
+A panel can also read a presentation choice. For example,
+`await s.code((st, sh) => ({ lines: st.source, lit: { lines: sh.line } }))`
+marks the line the reader is following. A view keeps the colours, lettering,
+direction and language the stage had when you created it. A fixed panel can take
+its rows or lines directly.
+
+To enter two views together and keep both handles for later changes, build each
+with `s.view` and call `await s.enter(first, second)`. For a larger drawing that
+includes a panel, build the pieces together.
 
 ```ts
 import { Group } from 'rayner';
 import { having } from 'rayner/explain';
-import { card, code, callout } from 'rayner/drawing';
-
-// A marked card: the row the state names is lit, and the description says so.
-const counts = s.view((st, _shown, drawing) =>
-  card(drawing, rows(st), { at: box, lit: { row: st.chosen, as: 'this check' } }));
-await s.enter(counts);                      // no describe: the card describes itself, its lit row too
+import { code, callout } from 'rayner/drawing';
 
 // A code panel with lit lines, and a callout beside the lit line, from the same state.
 const program = s.view((st, _shown, drawing) => {
