@@ -444,15 +444,15 @@ export type Having<S, K extends PropertyKey> =
   S extends unknown ? ([K] extends [keyof S] ? S & { [P in K]-?: Exclude<S[P & keyof S], undefined> } : never) : never;
 
 /**
- * `state` narrowed to the shape that holds `keys`, or a TypeError when it lacks one: for a draw of one
- * chapter of a scene whose state changes shape by chapter (a union of shapes), or of an optional part
- * of the state or of what is shown. `rayner check` draws every view from other steps' states too,
+ * `state` narrowed to the shape with a defined own field for each key, or a TypeError if any is missing.
+ * Use this to draw one chapter of a scene whose state changes shape by chapter (a union of shapes),
+ * or an optional part of the state or of what is shown. `rayner check` draws every view from other steps' states too,
  * and counts a draw that throws on a state of another shape as one that reads its state.
  *
  *   const sweep = view(this, (st) => year(having(st, 'longitude')));
  */
 export function having<S extends object, K extends string>(state: S, ...keys: readonly [K, ...K[]]): Having<S, K> {
-  const missing = keys.filter((k) => (state as Record<string, unknown>)[k] === undefined);
+  const missing = keys.filter((k) => !Object.hasOwn(state, k) || (state as Record<string, unknown>)[k] === undefined);
   if (missing.length)
     throw new TypeError(`having(): this draw reads a state with ${missing.join(', ')}; this one has ${Object.keys(state).join(', ') || 'nothing'}`);
   return state as Having<S, K>;

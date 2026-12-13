@@ -690,16 +690,15 @@ export default class CertRenewalExplainer extends Scene {
     });
     await s.clear();
     this.shown.ariFocus = (settingFirst ? { lines: [10, 12], as: 'the setting first' } : { lines: [4, 9], as: 'a fresh draw' }) satisfies AriFocus;
-    const ariCode = s.view((_st, sh, drawing) => {
-        const f = field(sh, 'ariFocus');
-        return code(drawing, ARI_CODE, {
-          at: regionBox('full', { bottom: -1.0 }),
-          size: 0.22,
-          lit: f,
-          key: 'ari',
-        });
+    await s.enter(s.view((_st, sh, drawing) => {
+      const f = field(sh, 'ariFocus');
+      return code(drawing, ARI_CODE, {
+        at: regionBox('full', { bottom: -1.0 }),
+        size: 0.22,
+        lit: f,
+        key: 'ari',
       });
-    await s.enter(ariCode, { runTime: 0.4 });
+    }), { runTime: 0.4 });
     this.state.ari = {
       start: ari.start,
       end: ari.end,

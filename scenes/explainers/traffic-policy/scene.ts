@@ -290,20 +290,19 @@ export default class TrafficPolicyExplainer extends Scene {
     this.state.chainPods = chainPods;
     // The real chain lists KUBE-SEP-<hash> targets; here each target is named by its pod. The panel is
     // a view of the chain the step records: each rule's probability and the pod it jumps to.
-    const chainView = s.view((state, _shown, drawing) => {
-        const st = having(state, 'chain', 'chainPods');
-        return code(
-          drawing,
-          [
-            `# ${st.policy === 'cluster' ? 'KUBE-SVC' : 'KUBE-SVL'} chain on ${st.policy === 'cluster' ? 'every node' : 'Node 1'}, one rule per pod`,
-            ...st.chainPods.map((pod, i) =>
-              st.chain[i] ? `-m statistic --mode random --probability ${st.chain[i]} -j pod ${pod}` : `-j pod ${pod}`,
-            ),
-          ],
-          { at: BELOW, size: 0.22 },
-        );
-      });
-    await s.enter(chainView);
+    await s.enter(s.view((state, _shown, drawing) => {
+      const st = having(state, 'chain', 'chainPods');
+      return code(
+        drawing,
+        [
+          `# ${st.policy === 'cluster' ? 'KUBE-SVC' : 'KUBE-SVL'} chain on ${st.policy === 'cluster' ? 'every node' : 'Node 1'}, one rule per pod`,
+          ...st.chainPods.map((pod, i) =>
+            st.chain[i] ? `-m statistic --mode random --probability ${st.chain[i]} -j pod ${pod}` : `-j pod ${pod}`,
+          ),
+        ],
+        { at: BELOW, size: 0.22 },
+      );
+    }));
     // Each pod in the chain says its share of the node's requests.
     await showCluster({ notes: chainPods.map((id, i) => above(id, frac(each[i]!))) });
     this.state.chainShares = each.map(frac);

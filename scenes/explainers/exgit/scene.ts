@@ -403,11 +403,10 @@ export default class GitExplainer extends Scene {
     const [treeMatch, commitMatch] = lastMatches(this, 2);
     // What the two morphs paired, recorded with what the coloured digits show.
     this.state.paired = { tree: treeMatch!.matched as number, commit: commitMatch!.matched as number };
-    const counts = s.view((state, _shown, drawing) => {
-        const g = having(state, 'paired', 'samePlace');
-        return pairCounts(g.paired, g.samePlace, idX, drawing.look.soft);
-      });
-    await s.enter(counts, { runTime: 0.4 });
+    await s.enter(s.view((state, _shown, drawing) => {
+      const g = having(state, 'paired', 'samePlace');
+      return pairCounts(g.paired, g.samePlace, idX, drawing.look.soft);
+    }), { runTime: 0.4 });
     await mark([]);
     await mark(['C2', 'T2', 'C1', 'edge:C2->T2#0', 'edge:C2->C1#0'].map((part) => ({ part, tone: 'emphasis', as: 'marked' })));
     await note('parent', 'edge:C2->C1#0', 'parent', 'below');

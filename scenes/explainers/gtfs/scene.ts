@@ -375,18 +375,17 @@ export default class GtfsExplainer extends Scene {
     await tables.sync();
     this.state.today = today;
     // Each service's verdict for the date, and the trips that run: the date and trips are the day step's, still in the state.
-    const verdicts = s.view((st, _shown, drawing) => {
-        const { date: on, running: trips } = field(st, 'day');
-        return card(
-          drawing,
-          [
-            ...field(st, 'today').map((x) => [x.serviceId, verdict(x, on)] as [string, string]),
-            ['Trips that run', `${trips.length} of ${FEED.trips.length}`],
-          ],
-          { at: [-7.55, -4.25, 7.55, -0.85], width: 10.5, size: 0.28 },
-        );
-      });
-    await s.enter(verdicts, { runTime: 0.35, shift: [0, -0.08] });
+    await s.enter(s.view((st, _shown, drawing) => {
+      const { date: on, running: trips } = field(st, 'day');
+      return card(
+        drawing,
+        [
+          ...field(st, 'today').map((x) => [x.serviceId, verdict(x, on)] as [string, string]),
+          ['Trips that run', `${trips.length} of ${FEED.trips.length}`],
+        ],
+        { at: [-7.55, -4.25, 7.55, -0.85], width: 10.5, size: 0.28 },
+      );
+    }), { runTime: 0.35, shift: [0, -0.08] });
 
     // ------------------------------------------------------------------ week: the services' dates as a grid
     const grid = weekGrid(FEED, date);

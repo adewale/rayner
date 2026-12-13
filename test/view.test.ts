@@ -578,6 +578,15 @@ test('having narrows a state to the shapes that hold its keys and throws on a st
   assert.throws(() => having(shown, 'flow', 'lit'), /reads a state with lit/);
 });
 
+test('having requires defined own fields and never reads inherited values', () => {
+  const state = { constructor: 0, toString: false, ['__proto__']: null, missing: undefined };
+  assert.equal(having(state, 'constructor', 'toString', '__proto__'), state);
+  assert.throws(() => having(state, 'missing', 'absent'), /reads a state with missing, absent;/);
+  assert.throws(() => having({}, 'constructor', 'toString', '__proto__'), /reads a state with constructor, toString, __proto__;/);
+  const inherited = Object.create({ get pitch() { throw new Error('read the prototype'); } });
+  assert.throws(() => having(inherited, 'pitch'), /reads a state with pitch;/);
+});
+
 test('a view measures a fresh picture without changing itself, and records its fit only once it takes the picture', async () => {
   const { thereAndBack } = await import('../extras/index.ts');
   const { NullSink } = await import('../src/timeline.ts');

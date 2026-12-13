@@ -204,8 +204,8 @@ export default class IsDigitExplainer extends Scene {
         ));
     await s.enter(transform, { runTime: 0.4 });
     // What int() does with it: a view of the state's answer, where the stage's note went.
-    const said = s.view((st, _shown, drawing) => new Text(answer(st).said, { fontSize: SIZE, color: drawing.look.soft, shaping: drawing.shaping }).moveTo([0, -3.55]));
-    await s.enter(said, { runTime: 0.3 });
+    await s.enter(s.view((st, _shown, drawing) =>
+      new Text(answer(st).said, { fontSize: SIZE, color: drawing.look.soft, shaping: drawing.shaping }).moveTo([0, -3.55])), { runTime: 0.3 });
 
     // ------------------------------------------------------------------ the lineup
     // One row in lineup order; a bracket spans the characters each call accepts, which the model
@@ -314,8 +314,10 @@ export default class IsDigitExplainer extends Scene {
         [id === 'han' ? 'Field 8 (Unihan): isnumeric()' : 'Field 8: isnumeric()', blank(got.numeric)],
       ] as const;
     };
-    const fieldCard = s.view((st, _shown, drawing) => card(drawing, fieldRows(st), { at: [-7.55, BOTTOM, 7.55, row.panel.box()![1] - 0.3], align: 'top', size: SIZE, width: 10, direction: 'ltr' }));
-    await s.enter(fieldCard, { runTime: 0.35, shift: [0, -0.08] });
+    await s.enter(s.view((st, _shown, drawing) => card(drawing, fieldRows(st), {
+      at: [-7.55, BOTTOM, 7.55, row.panel.box()![1] - 0.3],
+      align: 'top', size: SIZE, width: 10, direction: 'ltr'
+    })), { runTime: 0.35, shift: [0, -0.08] });
 
     // ------------------------------------------------------------------ the nested sets
     await s.steps([

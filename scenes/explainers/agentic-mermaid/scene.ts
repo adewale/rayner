@@ -209,8 +209,7 @@ export default class MermaidExplainer extends Scene {
       const source = block(having(st, 'sources').sources.main!.split('\n'));
       return source.moveTo([SIDE[0], SIDE[3] - 0.5], [-1, 1]);
     };
-    const sourcePanel = s.view((st) => keyed(sourceAt(st), 'mermaid-source'));
-    await s.enter(sourcePanel, { runTime: 0.35 });
+    await s.enter(s.view((st) => keyed(sourceAt(st), 'mermaid-source')), { runTime: 0.35 });
 
     await this.step('verify', {
       title: missing ? 'verify(flow) returns ok: true, with two warnings' : 'verify(flow) returns ok: true, with no warnings',
@@ -244,11 +243,10 @@ export default class MermaidExplainer extends Scene {
       await restyle(main, 'main', { marks: parts.map((part) => ({ part, tone: 'emphasis', as: verified.warnings.length ? 'flagged' : 'checked' })) });
     }
     // The verifier's report sits under the source it checked.
-    const reportPanel = s.view((st) => {
+    await s.enter(s.view((st) => {
       const report = block(reportLines(having(st, 'report').report));
       return keyed(report.moveTo([SIDE[0], sourceAt(st).box()![1] - GAP], [-1, 1]), 'mermaid-report');
-    });
-    await s.enter(reportPanel, { runTime: 0.35 });
+    }), { runTime: 0.35 });
 
     // A source the renderer cannot draw: its text, the pinned verifier's report on it, the line that breaks it.
     const brokenPicture = (st: { broken: typeof BROKEN_REPORT & { source: string } }) => {
@@ -311,20 +309,18 @@ export default class MermaidExplainer extends Scene {
         const ops = having(st, 'ops').ops;
         return stack(block(ops.flatMap((op) => [`{ kind: '${op.kind}',`, `  target: '${op.target}',`, `  label: '${op.label}' }`]), 0.3, SIDE, [0, ops.length * 3 - 1]))[0] as CodeBlock;
       };
-      const opsPanel = s.view((st) => keyed(opsBlock(st), 'mermaid-ops'));
-      await s.enter(opsPanel, { runTime: 0.35 });
+      await s.enter(s.view((st) => keyed(opsBlock(st), 'mermaid-ops')), { runTime: 0.35 });
       // The edits are replayed through Agentic Mermaid at build time, and must give the labelled source.
       await repaired.morph({ source: GOOD }, { ops: OPS });
       const v = adopt('main');
       await restyle(v, 'main', { marks: OPS.map((op) => ({ part: `edge:${op.target}`, tone: 'emphasis', as: 'marked' })) });
       const rerun = reportOf(repaired);
       this.state.rerun = { ok: rerun.ok, warnings: rerun.warnings.length };
-      const rerunPanel = s.view((st) => {
+      await s.enter(s.view((st) => {
         const r = having(st, 'rerun').rerun;
         const panel = block([`verify(flow).ok: ${r.ok}`, `warnings: ${r.warnings}`]);
         return keyed(panel.moveTo([SIDE[0], opsBlock(st).box()![1] - GAP], [-1, 1]), 'mermaid-rerun');
-      });
-      await s.enter(rerunPanel, { runTime: 0.35 });
+      }), { runTime: 0.35 });
     }
 
     await this.step('meaning', {

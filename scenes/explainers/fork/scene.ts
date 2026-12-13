@@ -312,8 +312,7 @@ export default class ForkExplainer extends Scene {
     await showFlow({ dim: ['Clock', 'Frames', 'Image'] });
     this.state.timing = { motion: Number(motion.toFixed(2)), held: Number(held.toFixed(2)), words };
     // One bar per phase of the 'fork' step, to scale: the timing the state records.
-    const timeline = s.view((st) => drawTimeline(field(st, 'timing'), colours));
-    await s.enter(timeline, {
+    await s.enter(s.view((st) => drawTimeline(field(st, 'timing'), colours)), {
       describe: () => {
         const t = field(this.state, 'timing');
         return `A timeline of the fork step on the page: ${t.motion.toFixed(1)} seconds of motion, then ${t.held.toFixed(1)} seconds still under its ${t.words}-word caption`;

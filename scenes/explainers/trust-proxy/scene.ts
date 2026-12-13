@@ -797,11 +797,10 @@ export default class TrustProxyExplainer extends Scene {
       const cell = (t: TrustKey, q: RequestKey): Cell => ({ ip: ips[t][REQUEST_KEYS.indexOf(q)]!, ...answers[t][REQUEST_KEYS.indexOf(q)]! });
       return { cell, setting };
     };
-    const table = s.view((st) => {
+    await s.enter(s.view((st) => {
       const { cell: cellOf, setting } = tableOf(st);
       return drawAnswerTable(cellOf, setting, REQUEST_LABEL, { head: SIZE, body: BIG }, colours);
-    });
-    await s.enter(table, {
+    }), {
       describe: () => {
         const { cell: cellOf, setting } = tableOf(this.state);
         return (

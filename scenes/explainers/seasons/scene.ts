@@ -487,8 +487,7 @@ export default class SeasonsExplainer extends Scene {
     }
     // The two causes on one scale, beside the chart: sunlight falls off as 1 / distance². A view of the
     // state's bars.
-    const bars = s.view((st) => drawBars(st, colours).bars);
-    await s.enter(bars, {
+    await s.enter(s.view((st) => drawBars(st, colours).bars), {
       describe: () => {
         const st = now(),
           { lowMonth, highMonth } = drawBars(st, colours),
@@ -499,8 +498,7 @@ export default class SeasonsExplainer extends Scene {
     });
     // The January values, said beside their dots on tags that read over the curves: a view of the
     // state's daylight and its mirror.
-    const tags = s.view((st, _shown, drawing) => drawTags(st, axes, drawing.look.paper));
-    await s.enter(tags, {
+    await s.enter(s.view((st, _shown, drawing) => drawTags(st, axes, drawing.look.paper)), {
       describe: () => {
         const st = now(),
           days = st.daylight!;

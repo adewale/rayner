@@ -354,8 +354,7 @@ export default class LanternExplainer extends Scene {
     this.state.frameAtSeek = run.seekAt;
     this.state.ruler = { fps: this.fps, times: Array.from({ length: 9 }, (_, n) => (n * 1000) / this.fps) };
     // The scene time of each frame the state records, and when each sink takes it.
-    const ruler = s.view((st) => rulerPicture(field(st, 'ruler').times, RULER_TOP, c));
-    await s.enter(ruler);
+    await s.enter(s.view((st) => rulerPicture(field(st, 'ruler').times, RULER_TOP, c)));
 
     await this.step('objects', {
       title: 'A frame is the shapes on stage, as the playing animations left them',

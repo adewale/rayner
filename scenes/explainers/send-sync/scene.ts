@@ -111,8 +111,9 @@ export default class SendSyncExplainer extends Scene {
      */
     const locator = async (here: Quadrant) => {
       this.state.here = here;
-      const map = s.view((state, _shown, drawing) => quadrantMap(field(state, 'here'), drawing.look));
-      await s.enter(map, { describe: () => `Map of the four quadrants, “${QUADRANT[field(this.state, 'here')]}” filled` });
+      await s.enter(s.view((state, _shown, drawing) => quadrantMap(field(state, 'here'), drawing.look)), {
+        describe: () => `Map of the four quadrants, “${QUADRANT[field(this.state, 'here')]}” filled`
+      });
     };
     // How the chart in view is shown, apart from its source: the note on its point and the point
     // marked. That is `shown`, not the model; the chart is shown by a view that draws it, and each
