@@ -332,3 +332,26 @@ test('setting preserves link values and order and only defaults to a declared ch
     choice('count', 'How many?', []);
   }
 });
+
+test('a choice can use its whole link value as its label alongside named choices', () => {
+  const counts = choice('count', 'Count', ['10', '23', '40'], '23');
+  const mixed = choice('mode', 'Mode', ['none', ['numeric', 'Compare numbers']]);
+  const scene = { settings: [counts, mixed] };
+  const selected: { count: '10' | '23' | '40'; mode: 'none' | 'numeric' } = resolveSettings(scene);
+  assert.deepEqual({ ...selected }, { count: '23', mode: 'none' });
+  assert.deepEqual(counts.options, ['10', '23', '40'].map(value => ({ value, label: value })));
+  assert.deepEqual(mixed.options, [{ value: 'none', label: 'none' }, { value: 'numeric', label: 'Compare numbers' }]);
+  assert.throws(() => resolveSettings(scene, { mode: 'Compare numbers' }), /not an option/);
+  assert.throws(() => resolveSettings({ settings: [choice('mode', 'Mode', ['none', ['none', 'Default']])] }), /distinct option values/);
+  if (false) {
+    // @ts-expect-error Labels cannot become link defaults.
+    choice('mode', 'Mode', ['none', ['numeric', 'Compare numbers']], 'Compare numbers');
+  }
+});
+
+test('setting refuses boxed strings, coercion and malformed label pairs', () => {
+  for (const bad of ['AB', new String('AB'), []])
+    assert.throws(() => choice('id', 'Label', bad as unknown as [string]), /nonempty array of choices/);
+  for (const bad of [new String('AB'), { 0: 'A', 1: 'B' }, { toString: () => 'AB' }, ['x'], [3, '3'], ['x', null], ['x', 'y', 'z']])
+    assert.throws(() => choice('id', 'Label', [bad as string]), /each choice must be a string or a \[value, label\] pair/);
+});

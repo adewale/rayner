@@ -626,7 +626,7 @@ class Requests extends Scene {
 }
 ```
 
-Import `setting` and `settingsOf` from `rayner/explain`. Give each choice a stable link value and a reader label. The first choice is the default. To start elsewhere, pass one of the declared values as the fourth argument. The result is an ordinary `Setting`, so generated option lists can still use the record form.
+Import `setting` and `settingsOf` from `rayner/explain`. Use a string when the reader sees the link value itself, as in `setting('count', 'Count', ['10', '23', '40'], '23')`. Use `[value, label]` for a separate reader label. You can mix both forms. The first choice is the default. To start elsewhere, pass one of the declared values as the fourth argument. The result is an ordinary `Setting`, so generated option lists can still use the record form.
 
 The class argument supplies the type without repeating a union or casting a value: a misspelt ID
 does not compile, and `which` can only be `'hit'` or `'miss'`. The class must be the scene's own

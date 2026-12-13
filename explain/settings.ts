@@ -11,13 +11,22 @@ export interface Setting {
   default: string;
   options: readonly { value: string; label: string }[];
 }
+type Choice<V> = V | readonly [V, string];
 /** Ordered link values and reader labels. The first choice is the default unless another is named. */
 export function setting<const Id extends string, const Value extends string>(
   id: Id, label: string,
-  choices: readonly [readonly [Value, string], ...(readonly [Value, string])[]],
-  initial: NoInfer<Value> = choices[0][0],
+  choices: readonly [Choice<Value>, ...Choice<Value>[]],
+  initial?: NoInfer<Value>,
 ) {
-  return { id, label, default: initial, options: choices.map(([value, label]) => ({ value, label })) };
+  if (!Array.isArray(choices as unknown) || !choices.length) throw new TypeError('setting(): supply a nonempty array of choices');
+  const options: { value: Value; label: string }[] = [];
+  for (const choice of choices) {
+    if (typeof choice === 'string') options.push({ value: choice, label: choice });
+    else if (Array.isArray(choice) && choice.length === 2 && typeof choice[0] === 'string' && typeof choice[1] === 'string')
+      options.push({ value: choice[0], label: choice[1] });
+    else throw new TypeError('setting(): each choice must be a string or a [value, label] pair of strings');
+  }
+  return { id, label, default: initial === undefined ? options[0]!.value : initial, options };
 }
 
 /** Resolved string values, with literal IDs and options when the declarations are known. */
