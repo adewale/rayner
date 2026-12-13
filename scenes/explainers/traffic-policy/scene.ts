@@ -202,12 +202,19 @@ export default class TrafficPolicyExplainer extends Scene {
     });
     await s.clear();
     const d = await s.show({ source: cluster(counts, policy) }, { box: DIAGRAM });
-    const draw = (_state: TrafficState, shown: DiagramPicture) => shown;
-    const diagram = s.diagramView(d, draw);
-    const clearNotes = async (view: typeof diagram) => {
+    const clusterView = () => s.diagramView(d, (_, shown) => shown);
+    let diagram = clusterView();
+    // A route replaces the previous marks. Its notes arrive afterwards, over those marks.
+    const showCluster = (picture: DiagramPicture) => {
+      this.shown = picture;
+      return diagram.sync();
+    };
+    const mark = (ids: string[], color: string, as: string) =>
+      showCluster({ marks: Object.fromEntries(ids.map(id => [id, { color, as }])) });
+    const annotate = (notes: PictureNote[]) => showCluster({ ...this.shown, notes });
+    const clearNotes = async () => {
       await s.clearOverlays();
-      this.shown = {};
-      await view.sync();
+      await showCluster({});
     };
     await s.card(st => ({
       rows: [
@@ -248,8 +255,7 @@ export default class TrafficPolicyExplainer extends Scene {
     await s.clearOverlays();
     // The whole cluster stays in view, so Node 2 and Node 3 are never cut off at the edge.
     const nodes = policy === 'cluster' ? ['k1', 'k2', 'k3'] : ['k1'];
-    this.shown.marks = Object.fromEntries(nodes.map((id) => [id, { color: d.emphasis, as: 'chain shown' }]));
-    await diagram.sync();
+    await mark(nodes, d.emphasis, 'chain shown');
     this.state.chain = chain;
     this.state.chainShares = each;
     // The real chain lists KUBE-SEP-<hash> targets; here each target is named by its pod. The panel is
@@ -267,8 +273,7 @@ export default class TrafficPolicyExplainer extends Scene {
       };
     });
     // Each pod in the chain says its share of the node's requests.
-    this.shown.notes = chain.map(({ pod }, i) => above(pod, frac(each[i]!)));
-    await diagram.sync();
+    await annotate(chain.map(({ pod }, i) => above(pod, frac(each[i]!))));
 
     const localNode = nodeShares(counts, 'local'), clusterNode = nodeShares(counts, 'cluster');
     const node = policy === 'local' ? localNode : clusterNode;
@@ -277,10 +282,9 @@ export default class TrafficPolicyExplainer extends Scene {
     const via = `k${ingress + 1}`;
     const path: [string, string][] = [['lb', via], [via, target]];
     // Replay the same request when the question changes from routing to source address.
-    const followRequest = async (view: typeof diagram) => {
+    const followRequest = async () => {
       await d.walk(path);
-      this.shown.marks = d.trail(path);
-      await view.sync();
+      await showCluster({ marks: d.trail(path) });
     };
     const hop = secondHop(counts, 'cluster');
     const health = counts.map((_, j) => passes(counts, policy, j));
@@ -296,12 +300,11 @@ export default class TrafficPolicyExplainer extends Scene {
           .map((_, j) => `${inN(leave[j]!)} on ${NODES[j]}`)
           .join(', ')}. Here Node 3 sends one to pod ${target} on Node 2.`,
       });
-      await clearNotes(diagram);
-      await followRequest(diagram);
+      await clearNotes();
+      await followRequest();
       // Nodes 2 and 3 say how many of the requests they get they send on (Node 1's share is in the caption).
       this.state.secondHop = hop;
-      this.shown.notes = [1, 2].map((j) => below(`k${j + 1}`, `${inN(leave[j]!)} leave`));
-      await diagram.sync();
+      await annotate([1, 2].map((j) => below(`k${j + 1}`, `${inN(leave[j]!)} leave`)));
     } else {
       // ---------------------------------------------------------------- health check
       const failing = health.flatMap((ok, j) => ok ? [] : [j]);
@@ -316,15 +319,13 @@ export default class TrafficPolicyExplainer extends Scene {
           failing.length ? `The load balancer stops sending to ${nodeList(failing)}. It divides requests equally among healthy nodes, regardless of their pod counts, so ` : 'So '
         }${nodeList(healthy)} each get ${frac(node[healthy[0]!]!)} of the requests. The next choice happens inside each node: its share is divided among its own pods.`,
       });
-      await clearNotes(diagram);
+      await clearNotes();
       this.state.passes = health;
       if (failing.length) {
         const failed = failing.flatMap((j) => [groups[j]!, `k${j + 1}`]);
-        this.shown.marks = Object.fromEntries(failed.map((id) => [id, { color: s.look.bad, as: 'fails the health check' }]));
-        await diagram.sync();
+        await mark(failed, s.look.bad, 'fails the health check');
       }
-      this.shown.notes = counts.map((c, j) => below(`k${j + 1}`, `${health[j] ? '200' : '503'}, ${counted(c, 'local pod')}`));
-      await diagram.sync();
+      await annotate(counts.map((c, j) => below(`k${j + 1}`, `${health[j] ? '200' : '503'}, ${counted(c, 'local pod')}`)));
     }
 
     // ------------------------------------------------------------------ shares
@@ -360,10 +361,9 @@ export default class TrafficPolicyExplainer extends Scene {
               ? ', so every pod gets the same.'
               : `, so pod ${top[1][0]} gets ${ratio} times as many requests as pod ${low[1][0]}.`),
     });
-    await clearNotes(diagram);
+    await clearNotes();
     this.state.shares = share;
-    this.shown.notes = Object.entries(share).map(([id, fraction]) => above(id, percent(fraction)));
-    await diagram.sync();
+    await annotate(Object.entries(share).map(([id, fraction]) => above(id, percent(fraction))));
 
     // ------------------------------------------------------------------ flow: both policies as bands
     const localRanked = byShare(localShare);
@@ -434,14 +434,13 @@ export default class TrafficPolicyExplainer extends Scene {
     }
     await s.clear();
     await d.reveal('rest');
-    const address = s.diagramView(d, draw);
-    await followRequest(address);
+    diagram = clusterView();
+    await followRequest();
     this.state.seen = seenSource(policy, ingress);
-    this.shown.notes = [
+    await annotate([
       ...(policy === 'cluster' ? [below('lb', `from ${CLIENT_IP}`)] : []),
       above(target, `from ${this.state.seen}`),
-    ];
-    await address.sync();
+    ]);
 
     // ------------------------------------------------------------------ compare
     await this.step('compare', {
@@ -455,7 +454,7 @@ export default class TrafficPolicyExplainer extends Scene {
           ? `The load balancer weighs nodes, not pods, so pod ${lHigh[1][0]} takes ${value(lHigh[0]) / value(lLowest[0])} times the load of pod ${lLowest[1][0]}.`
           : `Here each node with pods runs the same number, so splitting by node splits evenly by pod.`),
     });
-    await clearNotes(address);
+    await clearNotes();
     this.state.hops = { cluster: hop, local: secondHop(counts, 'local') };
     // Each policy's card is a view of its recorded shares and second hop.
     const half = (p: Policy, box: Box) =>
