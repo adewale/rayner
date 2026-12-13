@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { Trace } from '../../../explain/testing.ts';
-import { assertStepState } from '../../../explain/testing.ts';
+import { assertStepState, pictureWordsAt } from '../../../explain/testing.ts';
 import { BR_PHASES, EMISSION, FIXED_INTERVAL, LE_DATES, LIFETIMES, LIMIT, ariSummary, dueOffset, simulate, summarize, windowFor } from './model.ts';
 import type { LifetimeKey, Rule } from './model.ts';
 
@@ -66,6 +66,11 @@ export function check(trace: Trace, values: Record<string, string>): void {
   });
   assertStepState(trace, 'replaces', { replaces: { replacesSent: false, burst: LIMIT.burst, emissionHours: EMISSION } });
 
+  // Compare the two visible strips, independently simulated for their displayed horizon.
+  const delta = run(other).issued.length - run(rule).issued.length;
+  assert.equal(trace.steps.find(s => s.step === 'year')!.meta.predict?.answer, delta === 0 ? 'The same' : delta > 0 ? 'More' : 'Fewer');
+  const ariWords = pictureWordsAt(trace, 'ari').full;
+  assert.ok(ariWords.includes(`(${mine.renewalsPerYear} with no answer)`), ariWords);
   // The headings say the model's counts.
   const title = (step: string) => String(trace.steps.find((s) => s.step === step)!.meta.title);
   assert.ok(title('year').includes(`${run(rule).issued.length - 1} renewals`), title('year'));

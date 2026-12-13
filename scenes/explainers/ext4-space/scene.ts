@@ -1,9 +1,7 @@
 import { Scene, FadeOut } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
 import { stage, settingsOf, regionBox, mermaid, answerOf, having } from '../../../explain/index.ts';
-import { card } from '../../../explain/drawing.ts';
-import { stateCards } from '../lib/state-cards.ts';
-import type { Diagram, View, Having, ExplainerMeta } from '../../../explain/index.ts';
+import type { DiagramPicture, View, ExplainerMeta } from '../../../explain/index.ts';
 import {
   BLOCK,
   DEFAULT_RESERVE,
@@ -20,7 +18,7 @@ import {
   wholePie,
 } from './model.ts';
 import { grouped } from '../lib/format.ts';
-import type { Size, Slice, Space, WholeStage } from './model.ts';
+import type { Size, Slice, Space } from './model.ts';
 import { checkedBy } from '../lib/claims.ts';
 import { field } from '../lib/field.ts';
 
@@ -39,7 +37,6 @@ const COLORS: Record<string, string> = {
   Journal: '#bf8700',
   'Other metadata': '#1b7c83',
   Metadata: '#6e7781',
-  Free: '#4ac26b',
   'Users can write': '#4ac26b',
   'Kernel reserve': '#fb8f44',
   'Root reserve': '#cf222e',
@@ -77,11 +74,8 @@ interface Ext4State {
   sizeBlocks?: Record<string, number>;
 }
 const CARD: Box = [1.35, -4.25, 7.55, 3.25];
-// How a pie is shown apart from its slices, the slice it marks, is in `shown` under the pie's name.
-type Marks = Record<string, { color: string; as: string }>;
-type PieName = 'answer' | 'metadata' | 'chosen';
-/** Each pie's marks, and the journal table's lit row. */
-type Ext4Shown = { [name in PieName]?: Marks } & { journalRow?: string };
+// Only one pie is on stage at a time. Its marks survive the transition between cards.
+type Ext4Shown = DiagramPicture & { journalRow?: string };
 
 export default class Ext4SpaceExplainer extends Scene {
   private readonly format = settingsOf(this, Ext4SpaceExplainer);
@@ -150,34 +144,15 @@ export default class Ext4SpaceExplainer extends Scene {
       l = sp.layout;
     const of = (n: number) => percent(n, l.blocks);
     const ofMeta = (n: number) => percent(n, l.metadata);
-    const { cardOf, enterCard } = stateCards(s);
-    /** Diagram `d` shown by a view of `shown[name]`, its marks. */
-    const pieView = (d: Diagram, name: PieName) => {
-      this.shown = { ...this.shown, [name]: {} };
-      return s.diagramView(d, (_st, sh) => ({ marks: field(sh, name) }));
+    const mark = (view: View, slice: string, as = 'this step') => {
+      this.shown.marks = { [`slice:${slice}`]: { color: s.look.emphasis, as } };
+      return view.sync({ runTime: 0.45 });
     };
-    /** Pie `name` marks these slices, in the pie's accent, and nothing else. */
-    const markSlices = async (v: View, d: Diagram, name: PieName, ids: string[], as: string) => {
-      this.shown = { ...this.shown, [name]: Object.fromEntries(ids.map((id) => [id, { color: d.emphasis, as }])) };
-      await v.sync({ runTime: 0.45 });
-    };
-    /** The disk's blocks, from what the opening records. */
-    const ofDisk = (state: Having<Ext4State, 'df'>, n: number) => percent(n, state.df.blocks);
-
-    // Every whole-disk pie in this scenario, so that one config colours all of them.
-    const stages: [Space, WholeStage][] = [
-      [sp, 'free'],
-      [sp, 'reserves'],
-      [sp, 'users'],
-      [chosen, 'users'],
-    ];
-    const wholeNames = ['Metadata', 'Free', 'Kernel reserve', 'Root reserve'].filter((n) =>
-      stages.some(([x, st]) =>
-        wholePie(x, st).some((sl) => sl.label === n || (n === 'Free' && sl.label === 'Users can write')),
-      ),
-    );
-    const wholeTitle = `Every 4 KiB block of ${name}`;
-    const whole = (x: Space, st: WholeStage) => pie(wholeNames, wholeTitle, wholePie(x, st));
+    // Reducing the reserve can only shrink or remove its slice. The default
+    // breakdown gives every whole-disk pie the same ordered palette.
+    const breakdown = wholePie(sp, 'users');
+    const names = breakdown.map(x => x.label);
+    const whole = (slices: Slice[], label = name) => ({ source: pie(names, `Every 4 KiB block of ${label}`, slices) });
 
     // ------------------------------------------------------------------ the question: df on a new disk
     const gone = l.blocks - sp.users;
@@ -188,19 +163,8 @@ export default class Ext4SpaceExplainer extends Scene {
       { label: 'Not available', value: gone },
       { label: 'Users can write', value: sp.users },
     ];
-    // One config colours both pies (a morph keeps its config): Not available, in slice 1, takes
-    // Metadata's grey, and becomes Metadata.
-    const answerNames = ['Metadata', 'Users can write', 'Kernel reserve', 'Root reserve'].filter((n) =>
-      ['Metadata', 'Users can write'].includes(n) || wholePie(sp, 'users').some((x) => x.label === n),
-    );
-    const drawAnswer = await s.prepareDiagrams([
-      { source: pie(answerNames, wholeTitle, openPie) },
-      { source: pie(answerNames, wholeTitle, wholePie(sp, 'users')) },
-    ], { box: PIE });
-    const answerSource = (state: Ext4State) => {
-      const recorded = having(state, 'disk', 'df');
-      return { source: pie(answerNames, `Every 4 KiB block of ${recorded.disk.label}`, state.reserve?.pie ?? recorded.df.pie) };
-    };
+    const drawAnswer = await s.prepareDiagrams([whole(openPie), whole(breakdown)], { box: PIE });
+    const answerSource = (state: Ext4State) => whole(state.reserve?.pie ?? field(state, 'df').pie, state.disk.label);
     await this.step('df', {
       title: `A new ${name} disk: users can write only ${of(sp.users)} of it`,
       line: `Predict: you haven’t added files yet. Where did ${size === '1g' ? bytesOf(gone) : gib(gone)} go?`,
@@ -208,34 +172,29 @@ export default class Ext4SpaceExplainer extends Scene {
       // Linux super.c:6807-6831 ext4_statfs; measured with statfs on the mounted filesystem.
       caption: `Does unavailable mean occupied? We formatted ${grouped(l.blocks)} blocks of ${BLOCK} bytes with mkfs.ext4 1.47.3, using its defaults. After mounting, df showed ${grouped(sp.users)} blocks available to ordinary users. Of the ${grouped(gone)} missing blocks, are more already in use or still free but reserved?`,
     });
-    await s.clear();
     this.state.df = { blocks: l.blocks, users: sp.users, gone, pie: openPie };
-    // The pies are drawn from the slices each step records.
-    const d3: Diagram = await s.show({ source: pie(answerNames, `Every 4 KiB block of ${name}`, field(this.state, 'df').pie) }, { box: PIE });
-    this.shown.answer = {};
-    const answerView = s.view((state, shown) => drawAnswer(answerSource(state), { marks: shown.answer ?? {} }));
+    const disk = await s.show(answerSource(this.state), { box: PIE });
+    const answerView = s.view((state, shown) => drawAnswer(answerSource(state), shown));
     // Compare the picture the animation landed on with a fresh source selected from state.
-    answerView.current.become(d3.picture());
+    answerView.current.become(disk.picture());
     this.add(answerView);
-    d3.showBy(answerView);
-    await enterCard(
-      cardOf(
-        ['disk', 'df'],
-        (st) => [
-          ['Disk', `${st.disk.label}, ${grouped(st.df.blocks)} blocks`],
-          ['df Avail', `${grouped(st.df.users)} blocks`],
-          ['Users can write', ofDisk(st, st.df.users)],
-          ['Not available', `${grouped(st.df.gone)} blocks`],
-        ],
-        { at: CARD, size: SIZE, title: 'statfs after mkfs.ext4' },
-      ),
-    );
+    disk.showBy(answerView);
+    const side = { at: CARD, size: SIZE };
+    await s.card(state => {
+      const { disk, df } = having(state, 'df');
+      return { ...side, title: 'statfs after mkfs.ext4', rows: [
+        ['Disk', `${disk.label}, ${grouped(df.blocks)} blocks`],
+        ['df Avail', `${grouped(df.users)} blocks`],
+        ['Users can write', percent(df.users, df.blocks)],
+        ['Not available', `${grouped(df.gone)} blocks`],
+      ] };
+    });
 
     // ------------------------------------------------------------------ the answer: the reserve
-    const kernelDrawn = wholePie(sp, 'users').some((x) => x.label === 'Kernel reserve');
+    const kernelDrawn = names.includes('Kernel reserve');
     const ratio = times(sp.root, l.metadata);
     await this.step('reserve', {
-      title: `Answer: 5% is held back for root, ${ratio} all the metadata`,
+      title: `Answer: ${sp.percent}% is held back for root, ${ratio} all the metadata`,
       line: `Which takes more of the ${grouped(l.metadata)} metadata blocks?`,
       predict: { options: ['Inode tables', 'Journal'], answer: l.inodeTables > l.journal ? 0 : 1, reveal: 'journal' },
       // mke2fs.c:2375-2378, 2832-2833; mke2fs.8.in:637-644; Linux super.c:4255-4283, balloc.c:620-665.
@@ -250,41 +209,38 @@ export default class Ext4SpaceExplainer extends Scene {
       metadata: l.metadata,
       free: l.free,
       users: sp.users,
-      pie: wholePie(sp, 'users'),
+      pie: breakdown,
     };
     // Not available splits into its three parts, re-coloured from the answer's own config.
-    s.liveDiagram(d3);
-    await d3.morph(
-      { source: pie(answerNames, `Every 4 KiB block of ${name}`, field(this.state, 'reserve').pie) },
+    s.liveDiagram(disk);
+    await disk.morph(
+      answerSource(this.state),
       {
         ops: [
           { kind: 'rename_slice', from: 'Not available', to: 'Metadata' },
-          { kind: 'set_slice_value', label: 'Metadata', value: field(this.state, 'reserve').metadata },
-          ...field(this.state, 'reserve').pie.slice(2)
+          { kind: 'set_slice_value', label: 'Metadata', value: this.state.reserve.metadata },
+          ...breakdown.slice(2)
             .map((x) => ({ kind: 'add_slice', label: x.label, value: x.value })),
         ],
       },
     );
     answerView.rebuild();
-    answerView.current.become(d3.picture());
+    answerView.current.become(disk.picture());
     this.add(answerView);
-    d3.showBy(answerView);
-    await markSlices(answerView, d3, 'answer', ['slice:Root reserve'], 'the answer');
-    await enterCard(
-      cardOf(
-        ['df', 'reserve'],
-        (st) => [
-          ['Blocks', grouped(st.df.blocks)],
-          ['Metadata', `- ${grouped(st.reserve.metadata)}`],
-          ['Free', grouped(st.reserve.free)],
-          ['Root, 5%', `- ${grouped(st.reserve.root)}`],
-          ['Kernel', `- ${grouped(st.reserve.kernel)}`],
-          ['Users can write', grouped(st.reserve.users)],
-          ['Root / metadata', times(st.reserve.root, st.reserve.metadata)],
-        ],
-        { at: CARD, size: SIZE, title: 'Where the blocks go' },
-      ),
-    );
+    disk.showBy(answerView);
+    await mark(answerView, 'Root reserve', 'the answer');
+    await s.card(state => {
+      const { df, reserve } = having(state, 'df', 'reserve');
+      return { ...side, title: 'Where the blocks go', rows: [
+        ['Blocks', grouped(df.blocks)],
+        ['Metadata', `- ${grouped(reserve.metadata)}`],
+        ['Free', grouped(reserve.free)],
+        [`Root, ${DEFAULT_RESERVE}%`, `- ${grouped(reserve.root)}`],
+        ['Kernel', `- ${grouped(reserve.kernel)}`],
+        ['Users can write', grouped(reserve.users)],
+        ['Root / metadata', times(reserve.root, reserve.metadata)],
+      ] };
+    });
 
     // ------------------------------------------------------------------ inode tables
     const perInode = l.inodeRatio / 1024;
@@ -304,31 +260,24 @@ export default class Ext4SpaceExplainer extends Scene {
       inodeTables: l.inodeTables,
       pie: metadataPie(l),
     };
-    const d2: Diagram = await s.show(
-      {
-        source: pie(
-          ['Inode tables', 'Journal', 'Other metadata'],
-          `The ${grouped(field(this.state, 'reserve').metadata)} metadata blocks`,
-          field(this.state, 'inodes').pie,
-        ),
-      },
-      { box: PIE },
-    );
-    const d2View = pieView(d2, 'metadata');
-    await markSlices(d2View, d2, 'metadata', ['slice:Inode tables'], 'this step');
-    const inodeCard = cardOf(
-        ['inodes', 'df'],
-        (st) => [
-          ['Size type', st.inodes.type],
-          ['One inode per', `${st.inodes.inodeRatio / 1024} KiB`],
-          ['Inodes', grouped(st.inodes.inodes)],
-          ['Bytes each', `${INODE_SIZE}`],
-          ['Blocks', grouped(st.inodes.inodeTables)],
-          ['Of the disk', ofDisk(st, st.inodes.inodeTables)],
-        ],
-        { at: CARD, size: SIZE, title: 'Inode tables' },
-      );
-    await enterCard(inodeCard);
+    this.shown = {};
+    const slices = this.state.inodes.pie;
+    const metadata = await s.show({
+      source: pie(slices.map(x => x.label), `The ${grouped(this.state.reserve.metadata)} metadata blocks`, slices),
+    }, { box: PIE });
+    const parts = s.diagramView(metadata, (_, shown) => shown);
+    await mark(parts, 'Inode tables');
+    const inodeCard = await s.card(state => {
+      const { inodes, df } = having(state, 'inodes', 'df');
+      return { ...side, title: 'Inode tables', rows: [
+        ['Size type', inodes.type],
+        ['One inode per', `${inodes.inodeRatio / 1024} KiB`],
+        ['Inodes', grouped(inodes.inodes)],
+        ['Bytes each', INODE_SIZE],
+        ['Blocks', grouped(inodes.inodeTables)],
+        ['Of the disk', percent(inodes.inodeTables, df.blocks)],
+      ] };
+    });
 
     // ------------------------------------------------------------------ journal
     await this.step('journal', {
@@ -344,22 +293,16 @@ export default class Ext4SpaceExplainer extends Scene {
     });
     // The last card goes (the pie, shown by its view, stays), and the pie marks this step's slice.
     await this.play(new FadeOut(inodeCard, { runTime: 0.3 }));
-    await markSlices(d2View, d2, 'metadata', ['slice:Journal'], 'this step');
+    await mark(parts, 'Journal');
     // The table's rows from the model: each step's first disk size and its journal.
     const steps = JOURNAL_STEPS.map((b) => [`From ${bytesOf(b)}`, bytesOf(journalBlocks(b))] as [string, string]);
     this.state.journal = { journal: l.journal };
     // The table is the same in every scenario; its lit row, in `shown`, is the step this disk's blocks reach.
-    const journalCard = s.view((state, sh, drawing) =>
-        card(drawing, steps, {
-          at: CARD,
-          size: SIZE,
-          title: 'Journal by disk size',
-          lit: sh.journalRow == null ? null : { row: sh.journalRow, as: field(state, 'disk').label },
-          key: 'journal',
-        }));
-    await enterCard(journalCard);
-    const row = steps.filter((_, i) => JOURNAL_STEPS[i]! <= field(this.state, 'df').blocks).at(-1)!;
-    this.shown = { ...this.shown, journalRow: row[0] };
+    const journalCard = await s.card((state, shown) => ({
+      ...side, title: 'Journal by disk size', rows: steps, key: 'journal',
+      lit: shown.journalRow ? { row: shown.journalRow, as: state.disk.label } : null,
+    }));
+    this.shown.journalRow = steps[JOURNAL_STEPS.findLastIndex(b => b <= l.blocks)]![0];
     await journalCard.sync({ runTime: 0.4 });
 
     // ------------------------------------------------------------------ the rest
@@ -374,7 +317,7 @@ export default class Ext4SpaceExplainer extends Scene {
       } take ${l.filesTotal} blocks.`,
     });
     await this.play(new FadeOut(journalCard, { runTime: 0.3 }));
-    await markSlices(d2View, d2, 'metadata', ['slice:Other metadata'], 'this step');
+    await mark(parts, 'Other metadata');
     // The descriptor blocks in each copy, which the card's "Blocks a copy" row adds up.
     this.state.descBlocks = l.descBlocks;
     this.state.other = {
@@ -386,55 +329,36 @@ export default class Ext4SpaceExplainer extends Scene {
       files: l.filesTotal,
       other: l.other,
     };
-    await enterCard(
-      cardOf(
-        ['other', 'descBlocks', 'df'],
-        (st) => [
-          ['Groups with copies', `${st.other.superGroups}`],
-          ['Blocks a copy', st.other.reservedGdt ? `1 + ${st.descBlocks} + ${st.other.reservedGdt}` : `1 + ${st.descBlocks}`],
-          ['All copies', grouped(st.other.superCopies)],
-          ['Bitmaps', grouped(st.other.bitmaps)],
-          ['First files', grouped(st.other.files)],
-          ['Other metadata', grouped(st.other.other)],
-          ['Of the disk', ofDisk(st, st.other.other)],
-        ],
-        { at: CARD, size: SIZE, title: 'Other metadata' },
-      ),
-    );
+    await s.card(state => {
+      const { other, descBlocks, df } = having(state, 'other', 'descBlocks', 'df');
+      return { ...side, title: 'Other metadata', rows: [
+        ['Groups with copies', other.superGroups],
+        ['Blocks a copy', other.reservedGdt ? `1 + ${descBlocks} + ${other.reservedGdt}` : `1 + ${descBlocks}`],
+        ['All copies', grouped(other.superCopies)],
+        ['Bitmaps', grouped(other.bitmaps)],
+        ['First files', grouped(other.files)],
+        ['Other metadata', grouped(other.other)],
+        ['Of the disk', percent(other.other, df.blocks)],
+      ] };
+    });
 
     // ------------------------------------------------------------------ the chosen reserve
     if (m !== DEFAULT_RESERVE) {
       const gained = chosen.users - sp.users;
       await this.step('chosen', {
-          title: `With -m ${m}, users can write ${of(chosen.users)}`,
+        title: `With -m ${m}, users can write ${of(chosen.users)}`,
         line:
           m === 0
             ? `Only the kernel’s ${grouped(chosen.kernel)} blocks are held back; users gain ${bytesOf(gained)}.`
             : `Root keeps ${grouped(chosen.root)} blocks; users gain ${bytesOf(gained)}.`,
         // mke2fs.c:1905-1907 reads -m; mke2fs.c:2832-2833; tune2fs.8.in:475-477 for tune2fs -m.
-        caption:
-          m === 0
-            ? `mkfs.ext4 -m 0 reserves nothing for root, so only the kernel’s ${grouped(chosen.kernel)} blocks are held back. Users can write ${grouped(
-                chosen.users,
-              )} blocks, ${grouped(gained)} more than at the default, ${bytesOf(gained)}. Root then gets no more room than other users.`
-            : `mkfs.ext4 -m ${m} reserves ${m}% for root: ${grouped(chosen.root)} blocks. Users can write ${grouped(chosen.users)} blocks, ${grouped(
-                gained,
-              )} more than at the default, ${bytesOf(gained)}. tune2fs -m changes the reserve later without reformatting.`,
+        caption: `Compare the user counts before and after lowering the root reserve from ${DEFAULT_RESERVE}% to ${m}%. Users gain ${grouped(gained)} blocks, exactly what root gives up. The ${grouped(l.metadata)} metadata blocks and the kernel reserve stay put. ${
+          m === 0 ? 'Root now has the same space as any other user.' : 'You can also change the reserve later with tune2fs -m.'
+        }`,
       });
       await s.clear();
-      const whole3: Diagram = await s.show({ source: whole(sp, 'users') }, { box: PIE });
-      const ops =
-        m === 0
-          ? [
-              { kind: 'remove_slice', label: 'Root reserve' },
-              { kind: 'set_slice_value', label: 'Users can write', value: chosen.users },
-            ]
-          : [
-              { kind: 'set_slice_value', label: 'Users can write', value: chosen.users },
-              { kind: 'set_slice_value', label: 'Root reserve', value: chosen.root },
-            ];
-      await whole3.morph({ source: whole(chosen, 'users') }, { ops });
-      await markSlices(pieView(whole3, 'chosen'), whole3, 'chosen', ['slice:Users can write'], 'changed');
+      this.shown = {};
+      const adjusted = await s.show(whole(breakdown), { box: PIE });
       this.state.chosen = {
         percent: m,
         root: chosen.root,
@@ -442,21 +366,25 @@ export default class Ext4SpaceExplainer extends Scene {
         gained,
         pie: wholePie(chosen, 'users'),
       };
-      // The kernel's reserve with this root reserve, which the card states beside it.
       this.state.chosenKernel = chosen.kernel;
-      await enterCard(
-        cardOf(
-        ['chosen', 'chosenKernel', 'df'],
-          (st) => [
-            [`Root, ${st.chosen.percent}%`, grouped(st.chosen.root)],
-            ['Kernel', grouped(st.chosenKernel)],
-            ['Users', grouped(st.chosen.users)],
-            ['Of the disk', ofDisk(st, st.chosen.users)],
-            ['Gained', bytesOf(st.chosen.gained)],
-          ],
-          (st) => ({ at: CARD, size: SIZE, title: `mkfs.ext4 -m ${st.chosen.percent}` }),
-        ),
-      );
+      const users = { kind: 'set_slice_value', label: 'Users can write', value: chosen.users };
+      const ops = m === 0
+        ? [{ kind: 'remove_slice', label: 'Root reserve' }, users]
+        : [users, { kind: 'set_slice_value', label: 'Root reserve', value: chosen.root }];
+      await adjusted.morph(whole(this.state.chosen.pie), { ops });
+      await mark(s.diagramView(adjusted, (_, shown) => shown), 'Users can write', 'changed');
+      await s.card(state => {
+        const { chosen, chosenKernel, df, reserve } = having(state, 'chosen', 'chosenKernel', 'df', 'reserve');
+        return { ...side, title: `mkfs.ext4 -m ${chosen.percent}`, rows: [
+          [`Root, ${chosen.percent}%`, grouped(chosen.root)],
+          ['Kernel', grouped(chosenKernel)],
+          ['Metadata unchanged', grouped(reserve.metadata)],
+          [`Users at ${DEFAULT_RESERVE}%`, grouped(reserve.users)],
+          [`Users at ${chosen.percent}%`, grouped(chosen.users)],
+          ['Of the disk', percent(chosen.users, df.blocks)],
+          ['Gained', bytesOf(chosen.gained)],
+        ] };
+      });
     }
 
     // ------------------------------------------------------------------ three sizes
@@ -472,26 +400,23 @@ export default class Ext4SpaceExplainer extends Scene {
       }`,
     });
     await s.clear();
+    this.shown = {};
     this.state.sizes = Object.fromEntries(
       all.map((a) => [a.k, { metadata: a.x.layout.metadata, root: a.x.root, users: a.x.users }]),
     );
     // Each disk's blocks, the whole its shares are of.
     this.state.sizeBlocks = Object.fromEntries(all.map((a) => [a.k, a.x.layout.blocks]));
-    await enterCard(
-      cardOf(
-        ['sizes', 'sizeBlocks', 'disk'],
-        (st) =>
-          (Object.entries(st.sizes) as [Size, (typeof st.sizes)[Size]][]).map(([k, x]) => {
-            const of = (n: number) => percent(n, st.sizeBlocks[k]!);
-            return [SIZES[k].label, `metadata ${of(x.metadata)}, root reserve ${of(x.root)}, users ${of(x.users)}`] as [string, string];
-          }),
-        (st) => ({
-          at: regionBox('full', { top: 2.6, bottom: -3.6 }),
-          size: 0.42,
-          title: `mkfs.ext4 -m ${st.disk.reserve}, shares of each disk`,
-          lit: { row: st.disk.label, as: 'this scenario' },
+    await s.card(state => {
+      const { sizes, sizeBlocks, disk } = having(state, 'sizes', 'sizeBlocks');
+      return {
+        at: regionBox('full', { top: 2.6, bottom: -3.6 }), size: 0.42,
+        title: `mkfs.ext4 -m ${disk.reserve}, shares of each disk`,
+        lit: { row: disk.label, as: 'this scenario' },
+        rows: all.map(({ k, label }) => {
+          const x = sizes[k]!, of = (n: number) => percent(n, sizeBlocks[k]!);
+          return [label, `metadata ${of(x.metadata)}, root reserve ${of(x.root)}, users ${of(x.users)}`];
         }),
-      ),
-    );
+      };
+    });
   }
 }

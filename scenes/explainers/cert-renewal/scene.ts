@@ -1,8 +1,7 @@
 import { Scene, Text, FadeOut, Create } from '../../../src/index.ts';
 import { stage, settingsOf, regionBox, answerOf } from '../../../explain/index.ts';
-import { card, code, callout } from '../../../explain/drawing.ts';
-import type { CardOptions, CardRow } from '../../../explain/drawing.ts';
-import type { Diagram, Side, ExplainerMeta } from '../../../explain/index.ts';
+import { code, callout } from '../../../explain/drawing.ts';
+import type { Diagram, DiagramPicture, ExplainerMeta } from '../../../explain/index.ts';
 import {
   BACKDATE,
   BR_PHASES,
@@ -14,7 +13,6 @@ import {
   ariSummary,
   defaultRenewalOffset,
   dueOffset,
-  simulate,
   summarize,
   windowFor,
 } from './model.ts';
@@ -39,26 +37,19 @@ const BR_SOURCE = [
   ...BR_PHASES.slice(1).map((p) => `  ${p.from} : ${p.days} days`),
 ].join('\n');
 // Let's Encrypt, "Decreasing Certificate Lifetimes to 45 Days", lines 23–25; the last period stays the BR's.
-const LE_EVENTS = LE_DATES.map((d) => `${d.profile} profile, ${d.days} days`);
-const LE_SOURCE = [
-  'timeline',
-  '  title Let’s Encrypt’s certificate lifetimes',
-  ...LE_DATES.map((d, i) => `  ${d.date} : ${LE_EVENTS[i]}`),
-  `  ${BR_PHASES[3].from} : every public CA, ${BR_PHASES[3].days} days at most`,
-].join('\n');
+const LE_TITLE = 'Let’s Encrypt’s certificate lifetimes';
+const finalPhase = BR_PHASES.at(-1)!;
+const events = [
+  ...LE_DATES.map(d => ({ date: d.date, text: `${d.profile} profile, ${d.days} days` })),
+  { date: finalPhase.from!, text: `every public CA, ${finalPhase.days} days at most` },
+];
+const LE_SOURCE = ['timeline', `  title ${LE_TITLE}`, ...events.map(e => `  ${e.date} : ${e.text}`)].join('\n');
 const LE_OPS = [
-  { kind: 'set_title', title: 'Let’s Encrypt’s certificate lifetimes' },
-  ...LE_DATES.flatMap((d, i) => [
-    { kind: 'set_period_label', sectionIndex: 0, periodIndex: i, label: d.date },
-    { kind: 'set_event_text', sectionIndex: 0, periodIndex: i, eventIndex: 0, text: LE_EVENTS[i]! },
+  { kind: 'set_title', title: LE_TITLE },
+  ...events.flatMap(({ date, text }, periodIndex) => [
+    ...(date === BR_PHASES[periodIndex]?.from ? [] : [{ kind: 'set_period_label', sectionIndex: 0, periodIndex, label: date }]),
+    { kind: 'set_event_text', sectionIndex: 0, periodIndex, eventIndex: 0, text },
   ]),
-  {
-    kind: 'set_event_text',
-    sectionIndex: 0,
-    periodIndex: 3,
-    eventIndex: 0,
-    text: `every public CA, ${BR_PHASES[3].days} days at most`,
-  },
 ];
 
 // certbot v3.3.0, certbot/certbot/_internal/storage.py:1005–1013, logging left out;
@@ -135,16 +126,13 @@ interface Bar {
   start: number;
   hours: number;
 }
-const gantt = (sections: [string, Bar[]][], axis: string) =>
-  [
-    'gantt',
-    '  dateFormat YYYY-MM-DD HH:mm',
-    `  axisFormat ${axis}`,
-    ...sections.flatMap(([name, bars]) => [
-      `  section ${name}`,
-      ...bars.map((t) => `    ${t.label} :${t.id}, ${stamp(t.start)}, ${t.hours}h`),
-    ]),
-  ].join('\n');
+const gantt = (name: string, bars: Bar[]) => [
+  'gantt',
+  '  dateFormat YYYY-MM-DD HH:mm',
+  '  axisFormat %d %b',
+  `  section One ${name} certificate`,
+  ...bars.map(t => `    ${t.label} :${t.id}, ${stamp(t.start)}, ${t.hours}h`),
+].join('\n');
 /** "day 30.5", or "hour 84" for certificates shorter than ten days. */
 const at = (hours: number, short: boolean) => (short ? `hour ${Math.round(hours)}` : `day ${days(hours)}`);
 const length = (hours: number, short: boolean) => (short ? `${Math.round(hours)} hours` : `${days(hours)} days`);
@@ -162,20 +150,13 @@ type CertState = {
   otherRule?: Omit<YearRun, 'lifetime' | 'window'> & { renewalsPerYear: number };
   slack?: { fraction: number; fixed30: number; retries: number; firstRefused: ScenarioSummary['firstRefused']; refused: ScenarioSummary['refusedPerYear'] };
   replaces?: { replacesSent: boolean; burst: number; emissionHours: number };
-  ari?: Pick<AriSummary, 'start' | 'end' | 'runs' | 'perYear'> & { lifetime: LifetimeKey; withoutAnswer: number };
+  ari?: AriSummary & { lifetime: LifetimeKey; withoutAnswer: number };
 };
-// How a diagram is shown, apart from its source: the parts marked as the chosen rule, its notes and
-// what stays undimmed. That is `shown`, not the model; each diagram's view draws its own entry there.
-type DiagramShown = { marked: string[]; notes: { id: string; text: string; side: Side }[]; dim: string[] | null };
-type DiagramName = 'timeline' | 'chart' | 'replaced' | 'retry';
-// The code under the charts is a view: which Certbot's code it shows and the lines in focus are in
-// `shown.code`. Both versions take the old code's width and fit the region's height, and the panel
-// keys each line by its text, so a line both versions share glides to its new row.
-type CodeShown = { version: 'old' | 'new'; focus: [number, number] };
-// The ARI code is a view; its focused lines, and what the description calls them, are in `shown`.
-type AriFocus = { lines: [number, number]; as: string };
-/** Each diagram's entry, the code's version and focus, and the ARI code's focus. */
-type CertShown = { [name in DiagramName]?: DiagramShown } & { code?: CodeShown; ariFocus?: AriFocus };
+type CertShown = {
+  diagram?: DiagramPicture;
+  code?: { version: 'old' | 'new'; focus: [number, number] };
+  ariFocus?: { lines: [number, number]; as: string };
+};
 
 export default class CertRenewalExplainer extends Scene {
   override state: CertState = {};
@@ -251,36 +232,19 @@ export default class CertRenewalExplainer extends Scene {
       short = key === '160h',
       s = stage(this, { style: STYLE, headingSize: 0.6 }),
       colours = s.look;
-    /** A card drawn from the step's state, brought in as `s.card` brings one in; its words are the card's own. */
-    const cardOf = async (rowsOf: (st: CertState) => CardRow[], opts: CardOptions) => {
-      const v = s.view((st, _shown, drawing) => card(drawing, rowsOf(st), opts));
-      await s.enter(v, { runTime: 0.35, shift: [0, -0.08] });
-      return v;
+    // One diagram at a time. Each annotation is the complete picture at rest.
+    const annotate = (d: Diagram, picture: DiagramPicture) => {
+      this.shown.diagram = {};
+      const view = s.diagramView(d, (_, shown) => field(shown, 'diagram'));
+      this.shown.diagram = picture;
+      return view.sync();
     };
-    const plain: DiagramShown = { marked: [], notes: [], dim: null };
-    const diagramOf = (d: Diagram, name: DiagramName) => {
-      this.shown[name] = plain;
-      const v = s.diagramView(d, (_st, sh) => {
-        const f = field(sh, name);
-        return {
-          marks: Object.fromEntries(f.marked.map((id) => [id, { color: d.emphasis, as: 'the chosen rule' }])),
-          notes: f.notes,
-          dim: f.dim,
-        };
-      });
-      return {
-        view: v,
-        show: async (change: Partial<DiagramShown>) => {
-          this.shown[name] = { ...field(this.shown, name), ...change };
-          await v.sync();
-        },
-      };
-    };
+    const chosenRule = { marks: { [`task:${rule}`]: { color: colours.emphasis, as: 'the chosen rule' } } };
     const f30 = summarize('fixed30', key), frac = summarize('fraction', key);
     const byRule = { fixed30: f30, fraction: frac }, mine = byRule[rule], theirs = byRule[other];
     const window = windowFor(key),
       span = short ? 'two weeks' : 'a year',
-      run = simulate(rule, life.hours, window), alternative = simulate(other, life.hours, window);
+      run = mine.run, alternative = theirs.run;
 
     // ------------------------------------------------------------------ limit
     const adjective = life.label.replace(/ (day|hour)s$/, '-$1');
@@ -289,7 +253,6 @@ export default class CertRenewalExplainer extends Scene {
       line: `${BR_PHASES[0].days} days, then ${BR_PHASES[1].days} from ${BR_PHASES[1].from.slice(0, 4)}, ${BR_PHASES[2].days} from ${BR_PHASES[2].from.slice(0, 4)} and ${BR_PHASES[3].days} from ${BR_PHASES[3].from.slice(0, 4)}.`,
       caption: `Your renewal job starts thirty days before expiry. What happens when the certificate lasts less than thirty days? Follow the CA/Browser Forum’s limits for public TLS certificates. ${BR_PHASES[0].days} days until 15 March 2026, ${BR_PHASES[1].days} from then, ${BR_PHASES[2].days} from March 2027 and ${BR_PHASES[3].days} from March 2029. These are upper limits. An issuer can offer a shorter lifetime.`,
     });
-    await s.clear();
     const line = await s.show({ source: BR_SOURCE }, { box: regionBox('full', { top: 3.1 }) });
     this.state.limits = BR_PHASES.map((p) => p.days);
 
@@ -301,23 +264,15 @@ export default class CertRenewalExplainer extends Scene {
         'The same timeline, edited to Let’s Encrypt’s schedule. The opt-in tlsserver profile has issued 45-day certificates since May 2026; the default classic profile moves from 90 days to 64 in February 2027 and to 45 in February 2028. Its opt-in shortlived profile issues 160-hour certificates.',
     });
     await line.morph({ source: LE_SOURCE }, { ops: LE_OPS });
-    await diagramOf(line, 'timeline').show({ dim: ['period:period-2'] });
+    await annotate(line, { dim: [`period:period-${LE_DATES.length - 1}`] });
     this.state.letsEncrypt = LE_DATES.map((d) => [d.date, d.profile, d.days]);
 
     // --------------------------------------------------------------- old-rule
-    const ninety = summarize('fixed30', '90d');
-    const oneRenewal = gantt(
-      [
-        [
-          'One 90-day certificate',
-          [
-            { label: 'First', id: 'c1', start: 0, hours: LIFETIMES['90d'].hours },
-            { label: 'Replacement', id: 'c2', start: ninety.renewsAt, hours: LIFETIMES['90d'].hours },
-          ],
-        ],
-      ],
-      '%d %b',
-    );
+    const ninety = key === '90d' ? f30 : summarize('fixed30', '90d');
+    const oneRenewal = gantt('90-day', [
+      { label: 'First', id: 'c1', start: 0, hours: ninety.lifetime },
+      { label: 'Replacement', id: 'c2', start: ninety.renewsAt, hours: ninety.lifetime },
+    ]);
     await this.step('old-rule', {
       title: 'Certbot 3.3 renews 30 days before expiry',
       line:
@@ -334,24 +289,14 @@ export default class CertRenewalExplainer extends Scene {
     await s.clear();
     const chart = await s.show({ source: oneRenewal }, { box: regionBox('top', { bottom: -0.25 }) });
     const codeOpts = { at: regionBox('full', { top: -0.35 }), size: 0.2, fitHeight: true } as const;
-    this.shown.code = { version: 'old', focus: [2, 3] } satisfies CodeShown;
-    const codeView = s.view((_st, sh, drawing) => {
-        const c = field(sh, 'code');
-        const panel = code(drawing, c.version === 'old' ? OLD_CODE : NEW_CODE, {
-          ...codeOpts,
-          width: code(drawing, OLD_CODE, codeOpts).panel.width(),
-          lit: { lines: c.focus },
-          key: 'code',
-        });
-        return panel;
-      });
-    const showCode = async (change: CodeShown) => {
-      this.shown.code = change;
-      await codeView.sync();
-    };
-    await s.enter(codeView, { runTime: 0.4 });
-    const chartView = diagramOf(chart, 'chart');
-    await chartView.show({ notes: [{ id: 'task:c2', text: `replaced at day ${days(ninety.renewsAt)}`, side: 'right' }] });
+    // A shared panel width keeps equal lines aligned across the version change.
+    const width = code(s.drawing, OLD_CODE, codeOpts).panel.width();
+    this.shown.code = { version: 'old', focus: [2, 3] };
+    const codeView = await s.code((_, shown) => {
+      const { version, focus } = field(shown, 'code');
+      return { ...codeOpts, width, lines: version === 'old' ? OLD_CODE : NEW_CODE, lit: { lines: focus }, key: 'code' };
+    });
+    await annotate(chart, { notes: [{ id: 'task:c2', text: `replaced at day ${days(ninety.renewsAt)}`, side: 'right' }] });
     this.state.oldRule = { due: ninety.due, renewsAt: ninety.renewsAt };
 
     // ----------------------------------------------------------------- margin
@@ -365,7 +310,7 @@ export default class CertRenewalExplainer extends Scene {
       share: FIXED_INTERVAL / LIFETIMES[k].hours,
     }));
     const fixedHere = rows.at(-1)!,
-      renewsHere = summarize('fixed30', key).renewsAt;
+      renewsHere = f30.renewsAt;
     const lifeLeft = (share: number) =>
       Math.abs(share - 1 / 3) < 1e-9 ? 'a third' : Math.abs(share - 2 / 3) < 1e-9 ? 'two thirds' : pct(share);
     await this.step('margin', {
@@ -387,13 +332,11 @@ export default class CertRenewalExplainer extends Scene {
     });
     // The chart's view fades out, its note with it.
     await chart.hide();
-    this.shown.chart = plain;
-    await showCode({ version: 'old', focus: [7, 8] });
+    delete this.shown.diagram;
+    this.shown.code = { version: 'old', focus: [7, 8] };
+    await codeView.sync();
     // The rows' state first: the picture is a view of it.
-    this.state.margin = {
-      rows: rows.map(({ lifetime, hours, due, share }) => ({ lifetime, hours, due, share })),
-      renewsAt: renewsHere,
-    };
+    this.state.margin = { rows, renewsAt: renewsHere };
     const marginState = (st: CertState) => field(st, 'margin');
     const marginView = s.view((st) => drawMargin(marginState(st).rows, colours));
     await s.enter(marginView, {
@@ -421,19 +364,11 @@ export default class CertRenewalExplainer extends Scene {
         frac.renewsAt + BACKDATE - frac.due >= 1
           ? `, renewed by the run at ${at(frac.renewsAt, short)}`
           : '';
-    const replacements = gantt(
-      [
-        [
-          `One ${adjective} certificate`,
-          [
-            { label: 'First', id: 'c1', start: 0, hours: life.hours },
-            { label: `30-day rule, ${at(f30.renewsAt, short)}`, id: 'fixed30', start: f30.renewsAt, hours: life.hours },
-            { label: `Default, ${at(frac.renewsAt, short)}`, id: 'fraction', start: frac.renewsAt, hours: life.hours },
-          ],
-        ],
-      ],
-      '%d %b',
-    );
+    const replacements = gantt(adjective, [
+      { label: 'First', id: 'c1', start: 0, hours: life.hours },
+      { label: `30-day rule, ${at(f30.renewsAt, short)}`, id: 'fixed30', start: f30.renewsAt, hours: life.hours },
+      { label: `Default, ${at(frac.renewsAt, short)}`, id: 'fraction', start: frac.renewsAt, hours: life.hours },
+    ]);
     // Exact notAfter − notBefore spans. issue() shortens a nominal lifetime by one second.
     const thresholds = [239, 240, 241].map(hours => {
       const minutes = Math.round(defaultRenewalOffset(hours) * 60);
@@ -449,9 +384,10 @@ export default class CertRenewalExplainer extends Scene {
     // The margin picture gives way to the replacements each rule makes, in the chart's place above the code.
     await this.play(new FadeOut(marginView, { runTime: 0.3 }));
     const replaced = await s.show({ source: replacements }, { box: regionBox('top', { bottom: -0.25 }) });
-    await showCode({ version: 'new', focus: [6, 9] });
+    this.shown.code = { version: 'new', focus: [6, 9] };
+    await codeView.sync();
     // Each replacement's row names its rule and when it starts; the chosen rule's row is marked.
-    await diagramOf(replaced, 'replaced').show({ marked: [`task:${rule}`] });
+    await annotate(replaced, chosenRule);
     this.state.newRule = {
       lifetime: key,
       fixed30: { due: f30.due, renewsAt: f30.renewsAt },
@@ -516,6 +452,7 @@ export default class CertRenewalExplainer extends Scene {
       }`,
     });
     await s.clear();
+    this.shown = {};
     this.state.year = {
       rule,
       ...run,
@@ -576,25 +513,15 @@ export default class CertRenewalExplainer extends Scene {
         : `When a renewal falls due the certificate still has ${length(mine.slack, short)} to run, time for ${mine.retries} twice-daily runs to try again if the CA or the challenge fails. ${upperFirst(RULES[other].short)} leaves ${length(theirs.slack, short)}${theirs.firstRefused != null ? `, but renews at every run until Let’s Encrypt refuses it at hour ${theirs.firstRefused}` : ''}.`,
     });
     await s.clear();
-    const windows = gantt(
-      [
-        [
-          `One ${adjective} certificate`,
-          [
-            { label: 'Valid', id: 'life', start: 0, hours: life.hours },
-            ...(['fraction', 'fixed30'] as Rule[]).map((r) => ({
-              label: `Retry window, ${RULES[r].short}`,
-              id: r,
-              start: Math.round(byRule[r].due),
-              hours: life.hours - Math.round(byRule[r].due),
-            })),
-          ],
-        ],
-      ],
-      '%d %b',
-    );
+    const windows = gantt(adjective, [
+      { label: 'Valid', id: 'life', start: 0, hours: life.hours },
+      ...(['fraction', 'fixed30'] as const).map(r => {
+        const start = Math.round(byRule[r].due);
+        return { label: `Retry window, ${RULES[r].short}`, id: r, start, hours: life.hours - start };
+      }),
+    ]);
     const margin = await s.show({ source: windows }, { box: 'full' });
-    await diagramOf(margin, 'retry').show({ marked: [`task:${rule}`] });
+    await annotate(margin, chosenRule);
     // Each retry window says what it leaves, just left of its bar, in the row it belongs to.
     // A task's first shape is its bar; its row label travels with it.
     const bar = (r: Rule) => margin.shapes(`task:${r}`)[0]!.box()!;
@@ -656,79 +583,58 @@ export default class CertRenewalExplainer extends Scene {
     await s.code(EXEMPT_CODE, { at: [-7.55, -0.65, -0.1, 3.25], size: 0.22 });
     await s.code(ORDER_LIMIT_CODE, { at: [0.1, -0.65, 7.55, 3.25], size: 0.22 });
     this.state.replaces = { replacesSent: false, burst: LIMIT.burst, emissionHours: EMISSION };
-    await cardOf(
-      (st) => {
-        const { burst } = field(st, 'replaces');
-        return [
-          ['Names its predecessor, inside the window', 'no limit check'],
-          ['Anything else, Certbot 5.8 included', `${burst} per 7 days`],
-          ['Refused order', 'costs no token'],
-          ['Issued certificate', 'takes a token if one is left'],
-        ];
-      },
-      { at: regionBox('full', { top: -1.5 }), width: 11 },
-    );
+    this.shown = {};
+    await s.card(state => ({
+      at: regionBox('full', { top: -1.5 }), width: 11,
+      rows: [
+        ['Names its predecessor, inside the window', 'no limit check'],
+        ['Anything else, Certbot 5.8 included', `${field(state, 'replaces').burst} per 7 days`],
+        ['Refused order', 'costs no token'],
+        ['Issued certificate', 'takes a token if one is left'],
+      ],
+    }));
 
     // -------------------------------------------------------------------- ari
     // The window and the runs come from Boulder's RenewalInfoSimple and Certbot's draw (lib/cert-renewal.ts).
     const ari = ariSummary(rule, key),
-      when = (h: number) => (short ? `hour ${h.toFixed(1)}` : `day ${days(h)}`),
+      when = (h: number, isShort = short) => (isShort ? `hour ${h.toFixed(1)}` : `day ${days(h)}`),
       chance = (p: number) => (p < 0.005 ? 'under 1%' : pct(p)),
       runList = ari.runs.map((r) => `${at(r.at, short)} (${chance(r.p)})`),
       runs = listed(runList, { or: true });
     // Under the 30-day rule a set renew_before_expiry can fire before the window opens.
     const settingFirst = rule === 'fixed30' && ari.runs.length === 1 && ari.runs[0]!.at + BACKDATE < ari.start;
-    const [fewest, most] = ari.perYear,
-      yearly = fewest === most ? `${fewest}` : `${fewest} ${most - fewest === 1 ? 'or' : 'to'} ${most}`;
+    const afterWindow = ari.runs.length === 1 && ari.runs[0]!.at + BACKDATE >= ari.end;
+    const firstRun = at(ari.runs[0]!.at, short);
+    const yearly = ([low, high]: [number, number]) => low === high ? `${low}` : `${low} ${high - low === 1 ? 'or' : 'to'} ${high}`;
     await this.step('ari', {
       title: `Let’s Encrypt’s ARI window: ${when(ari.start)} to ${when(ari.end)}`,
       line: settingFirst
-        ? `The 30-day setting renews at ${at(ari.runs[0]!.at, short)}, before the window opens.`
-        : ari.runs.length === 1 && ari.runs[0]!.at + BACKDATE >= ari.end
-          ? `No run falls inside it; the next run, at ${at(ari.runs[0]!.at, short)}, renews.`
-          : `Each run draws a random time in it; ${yearly} renewals in 365 days.`,
+        ? `The 30-day setting renews at ${firstRun}, before the window opens.`
+        : afterWindow
+          ? `No run falls inside it; the next run, at ${firstRun}, renews.`
+          : `Each run draws a random time in it; ${yearly(ari.perYear)} renewals in 365 days.`,
       caption: `Certbot 4.1 and later ask Let’s Encrypt when to renew; its ARI answer is a window 1% of the life either side of ${short ? 'half way' : 'two thirds'}. ${
         settingFirst
-          ? `The 30-day setting still renews on its own, at ${at(ari.runs[0]!.at, short)}, before the window opens, so the answer changes nothing until the setting is removed.`
-          : ari.runs.length === 1 && ari.runs[0]!.at + BACKDATE >= ari.end
-            ? `No run falls inside it, so the first run after it, at ${at(ari.runs[0]!.at, short)}, renews.`
+          ? `The 30-day setting still renews on its own, at ${firstRun}, before the window opens, so the answer changes nothing until the setting is removed.`
+          : afterWindow
+            ? `No run falls inside it, so the first run after it, at ${firstRun}, renews.`
             : `Each run draws a random time in it and renews once that time has passed: ${runs}.`
       }`,
     });
     await s.clear();
-    this.shown.ariFocus = (settingFirst ? { lines: [10, 12], as: 'the setting first' } : { lines: [4, 9], as: 'a fresh draw' }) satisfies AriFocus;
-    await s.enter(s.view((_st, sh, drawing) => {
-      const f = field(sh, 'ariFocus');
-      return code(drawing, ARI_CODE, {
-        at: regionBox('full', { bottom: -1.0 }),
-        size: 0.22,
-        lit: f,
-        key: 'ari',
-      });
-    }), { runTime: 0.4 });
-    this.state.ari = {
-      start: ari.start,
-      end: ari.end,
-      runs: ari.runs,
-      perYear: ari.perYear,
-      lifetime: key,
-      withoutAnswer: mine.renewalsPerYear,
-    };
-    await cardOf(
-      (st) => {
-        const a = field(st, 'ari'),
-          isShort = a.lifetime === '160h',
-          on = (h: number) => (isShort ? `hour ${h.toFixed(1)}` : `day ${days(h)}`),
-          share = (p: number) => (p < 0.005 ? '<1%' : `${Math.round(p * 100)}%`),
-          [low, high] = a.perYear;
-        return [
-          ['Window', `${on(a.start)} to ${on(a.end)}`],
-          // The card says the unit once: "day 42 (<1%), 42.5 (39%), …".
-          ['Runs that renew', a.runs.map((r, i) => `${i ? '' : isShort ? 'hour ' : 'day '}${isShort ? Math.round(r.at) : days(r.at)} (${share(r.p)})`).join(', ')],
-          ['Renewals in 365 days', `${low === high ? `${low}` : `${low} ${high - low === 1 ? 'or' : 'to'} ${high}`} (${a.withoutAnswer} with no answer)`],
-        ];
-      },
-      { at: regionBox('full', { top: -1.25 }), width: 11 },
-    );
+    this.shown.ariFocus = settingFirst ? { lines: [10, 12], as: 'the setting first' } : { lines: [4, 9], as: 'a fresh draw' };
+    await s.code((_, shown) => ({
+      lines: ARI_CODE, at: regionBox('full', { bottom: -1.0 }), size: 0.22, lit: field(shown, 'ariFocus'), key: 'ari',
+    }));
+    this.state.ari = { ...ari, lifetime: key, withoutAnswer: mine.renewalsPerYear };
+    await s.card(state => {
+      const a = field(state, 'ari'), isShort = a.lifetime === '160h';
+      return { at: regionBox('full', { top: -1.25 }), width: 11, rows: [
+        ['Window', `${when(a.start, isShort)} to ${when(a.end, isShort)}`],
+        ['Runs that renew', a.runs.map((r, i) =>
+          `${i ? '' : isShort ? 'hour ' : 'day '}${isShort ? Math.round(r.at) : days(r.at)} (${r.p < 0.005 ? '<1%' : pct(r.p)})`).join(', ')],
+        ['Renewals in 365 days', `${yearly(a.perYear)} (${a.withoutAnswer} with no answer)`],
+      ] };
+    });
   }
 }

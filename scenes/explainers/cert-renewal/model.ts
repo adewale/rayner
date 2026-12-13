@@ -252,6 +252,8 @@ export function simulate(rule: Rule, lifetimeHours: number, horizon: number, ari
 }
 
 export interface ScenarioSummary {
+  /** The visible prefix of this same year of renewals. */
+  run: Run;
   lifetime: number;
   /** Hours after notBefore when the rule says "renew", clamped to 0 ("from issue"). */
   due: number;
@@ -275,12 +277,13 @@ export function summarize(rule: Rule, key: LifetimeKey): ScenarioSummary {
     due = Math.max(c.notBefore, dueAt(rule, c));
   let renewsAt = RUN_EVERY;
   while (!shouldRenew(rule, c, renewsAt)) renewsAt += RUN_EVERY;
-  const year = simulate(rule, lifetime, YEAR);
+  const year = simulate(rule, lifetime, YEAR), window = windowFor(key);
   let retries = 0;
   for (let t = RUN_EVERY; t < c.notAfter; t += RUN_EVERY) if (t > due) retries++;
   // Rounded to the second, the model's resolution: the backdate and the last second are exact.
   const round = (h: number) => Math.round(h * 3600) / 3600;
   return {
+    run: { issued: year.issued.filter(t => t < window), refused: year.refused.filter(t => t < window) },
     lifetime,
     due: round(due - c.notBefore),
     renewsAt,
