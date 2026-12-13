@@ -45,10 +45,6 @@ export const BROKEN_REPORT = {
 } as const;
 const SIDE = regionBox('side'),
   GAP = 0.3;
-/** Where the meaning step's reports start, and their type size: each report sits beside its own diagram. */
-const REPORT_X = SIDE[0],
-  REPORT_SIZE = 0.42;
-/** The script's one-sentence answer, stated in the verify step of every scenario. */
 /** How Agentic Mermaid names an edge, said in the first step whose findings or edits name one. */
 const NAMING =
   'Agentic Mermaid names an edge by its two ends and a count: A->C#0 is the first edge from A, Cached, to C, Database.';
@@ -58,7 +54,7 @@ const UNLABELED =
 
 /** The colours a mark takes: the stage's emphasis, or bad and good for the wrong and right yes paths. */
 type Tone = 'emphasis' | 'bad' | 'good';
-/** Where a diagram is shown: the main one, the two rows of the meaning step, the history's commits. */
+/** Where a diagram is shown: the main one, the two columns of the meaning step, the history's commits. */
 type Slot = 'main' | 'wrong' | 'right' | 'history';
 /** A note beside a part of a diagram, as Diagram.note places one. */
 interface NoteState { part: string; text: string; side: Side; size?: number }
@@ -335,27 +331,27 @@ export default class MermaidExplainer extends Scene {
     await this.step('meaning', {
       title: 'Two clean reports. Which diagram handles a hit?',
       line: 'Follow yes. Only one path takes a hit straight to Reply.',
-      caption: `${edit === 'complete' ? NAMING + ' ' : ''}Two set_label edits reverse the branches. Both diagrams still get ok: true with no warnings. Try a different test. A cache hit should go straight to Reply. We follow the yes edge in each snapshot and check its destination separately from the verifier.`,
+      caption: `${edit === 'complete' ? NAMING + ' ' : ''}The diagrams put yes on different branches. Both get ok: true with no warnings. The hit test asks a separate question. Does yes lead straight to Reply or make an unnecessary trip to Database?`,
     });
     await s.clear();
     for (const stale of ['sources', 'column', 'ops', 'rerun', 'report', 'flaggedWarnings'] as const) delete this.state[stale];
     delete this.shown.diagrams;
-    // The wrong diagram above and the right one below, each with its report beside it. The scenario's own edit makes
+    // Compare the failed hit test on the left with the passing one on the right. The scenario's own edit makes
     // one from the other: the swapped scenario repairs the unlabelled diagram, the others swap the right one's labels.
     // Where a cache hit goes is read from each drawn snapshot (the edge labelled yes, and the node at its end); the
-    // reports beside them are the pinned verifier's findings for the same sources.
-    const rows = {
-      wrong: regionBox('full', { right: REPORT_X - 0.4, bottom: -0.2 }),
-      right: regionBox('full', { right: REPORT_X - 0.4, top: -0.8 }),
-    };
-    const wrong = await show('wrong', swapped ? SWAPPED : GOOD, rows.wrong);
-    const right = await show('right', swapped ? BAD : GOOD, rows.right);
+    // reports below them are the pinned verifier's findings for the same sources.
+    const bottom = regionBox('top')[1];
+    // Match the outer margins to the centre gap so the edge labels stay readable.
+    const leftBox = regionBox('left', { bottom, left: -7.7 });
+    const rightBox = regionBox('right', { bottom, right: 7.7 });
+    const wrong = await show('wrong', swapped ? SWAPPED : GOOD, leftBox);
+    const right = await show('right', swapped ? BAD : GOOD, rightBox);
     const edited = swapped ? right : wrong;
     // The edits are replayed through Agentic Mermaid at build time, and must give the other diagram's source.
     await edited.morph({ source: swapped ? GOOD : SWAPPED }, { ops: swapped ? OPS : SWAP });
     // The swapped labels' report: the first edit's in the swapped scenario, the edited diagram's in the others.
     this.state.swappedWarnings = swapped ? firstWarnings : edited.findings().length;
-    // The two diagrams' parts share ids, so each view keys its picture's parts by its row.
+    // The two diagrams' parts share ids, so each view keys its picture's parts by its column.
     const views = { wrong: adopt('wrong'), right: adopt('right') };
     // This scenario's caption names an edge by its id for the first time here, so the edited diagram's edges carry their ids.
     if (edit === 'complete') await restyle(views.wrong, 'wrong', { notes: edgeNames(wrong) }, 0.35);
@@ -381,19 +377,17 @@ export default class MermaidExplainer extends Scene {
     };
     const brief = (g: Diagram) => ({ ok: g.snapshot.findings.ok, warnings: g.findings().length });
     this.state.reports = { wrong: brief(wrong), right: brief(right) };
-    // Each report beside its diagram, the two stacked either side of the rows' boundary, in type large enough to read
-    // on a 320 px phone with both reports in one view.
-    const between = (rows.wrong[1] + rows.right[3]) / 2;
-    const reportBeside = (row: 'wrong' | 'right') =>
+    // Align the reports across the centre gutter so both fit in the phone opening at reading size.
+    const reportBelow = (slot: 'wrong' | 'right') =>
       s.view((state) => {
         const st = having(having(state, 'hit'), 'reports');
-        const r = st.reports[row];
-        const target = st.hit[row].node;
-        const panel = block([`yes to ${target}`, `ok: ${r.ok}`, `warnings: ${r.warnings}`, `Hit test: ${target === 'Reply' ? 'pass' : 'fail'}`], REPORT_SIZE);
-        panel.moveTo([REPORT_X, row === 'wrong' ? between + 0.1 : between - 0.1], [-1, row === 'wrong' ? -1 : 1]);
-        return keyed(panel, `mermaid-report-${row}`);
+        const r = st.reports[slot];
+        const target = st.hit[slot].node;
+        const panel = block([`yes to ${target}`, `ok: ${r.ok}`, `warnings: ${r.warnings}`, `Hit test: ${target === 'Reply' ? 'pass' : 'fail'}`], 0.42);
+        panel.moveTo([slot === 'wrong' ? leftBox[2] : rightBox[0], regionBox('bottom')[3]], [slot === 'wrong' ? 1 : -1, 1]);
+        return keyed(panel, `mermaid-report-${slot}`);
       });
-    const reports = { wrong: reportBeside('wrong'), right: reportBeside('right') };
+    const reports = { wrong: reportBelow('wrong'), right: reportBelow('right') };
     await s.enter(reports.wrong, reports.right, { runTime: 0.35 });
     // On a phone the step opens on the two reports, whose first lines name where each yes path ends;
     // the diagrams and their coloured paths follow in the close-up tour.
