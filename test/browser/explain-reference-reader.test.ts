@@ -181,7 +181,7 @@ test(
               : step === 'spread'
                 ? ['spread-ground', 'spread-december', 'spread-june']
               : step === 'latitude'
-                ? ['june-latitude', 'december-latitude', 'latitude-circles', 'june-daylight-table', 'december-daylight-table', `emphasis: row ${values.name}: ${values.june.replace(' of daylight', '')}`, `emphasis: row ${values.name}: ${values.december[0]!.replace(' of daylight', '')}`]
+                ? ['june-latitude', 'december-latitude', 'latitude-circles', 'june-daylight-table', 'december-daylight-table', 'emphasis: june-daylight-table:bar', 'emphasis: december-daylight-table:bar']
                 : ['effect-bars', 'daylight-curve', 'january-point', 'january-value', ...(scenario.values.place === 'quito' ? ['july-point', 'july-value'] : ['mirror-daylight-curve', 'mirror-january-point', 'mirror-january-value'])];
           assert.deepEqual(frame.targets.map((target) => target.name).sort(), [...expectedKeys].sort());
           const indices = new Set(frame.targets.flatMap((target) => target.indices));
@@ -195,6 +195,36 @@ test(
             assert.ok(covered(paint.box, eligible.map((view) => view.viewport)), `${scenario.values.place}/${step}/320: ${target.name}: the reachable tour must cover all claimed ink (${JSON.stringify(paint.box)} in ${JSON.stringify(eligible.map((view) => view.viewport))})`);
           }
           const labels = frame.labels.filter((label) => label.indices.some((index) => indices.has(index)));
+          // A projected bar keeps its key as it moves. At a readable stop it must
+          // actually cover the chosen city's name and hours, and no other row.
+          if (step === 'latitude') {
+            for (const [month, daylight] of [['june', values.june], ['december', values.december[0]!]] as const) {
+              const table = month + '-daylight-table';
+              const cells = frame.targets.find(t => t.name === table)!.indices;
+              const bar = frame.targets.find(t => t.name === 'emphasis: ' + table + ':bar')!.indices;
+              assert.equal(bar.length, 1);
+              const rows = labels.filter(label => label.indices.some(i => cells.includes(i)));
+              const hours = daylight.replace(' of daylight', '');
+              const readable = views.some(view => {
+                const ink = new Map(view.ink.map(p => [p.index, p]));
+                const mark = ink.get(bar[0]!)!;
+                if (!mark.painted || !mark.visible || !mark.complete || !covered(mark.box, [view.viewport])) return false;
+                // Even a partial overlap with one neighbouring glyph counts.
+                const [left, top, right, bottom] = mark.box;
+                const touched = rows.filter(label => label.indices.some(i => {
+                  const [x, y, r, b] = ink.get(i)!.box;
+                  return x < right && r > left && y < bottom && b > top;
+                }));
+                return touched.length === 2 && touched.some(l => l.text === values.name) && touched.some(l => l.text === hours) &&
+                  touched.every(label => label.indices.every(index => {
+                    const glyph = ink.get(index)!;
+                    return glyph.painted && glyph.visible && glyph.complete && covered(glyph.box, [mark.box]) &&
+                      label.size * glyph.scale >= 12 - 1e-5;
+                  }));
+              });
+              assert.ok(readable, `${month}: no painted highlight for row ${values.name}: ${hours}`);
+            }
+          }
           const words = step === 'noon' ? ['horizon', 'noon sunlight', values.formula]
             : step === 'december' ? ['June', 'December', values.june, ...values.december]
               : step === 'spread' ? values.spread
