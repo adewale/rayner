@@ -614,3 +614,26 @@ test('a projected panel cannot claim a generated identity before or after automa
   const fixed = await s.card([['Stock', 2]], { key: 'stage:panel:fixed' });
   assert.equal(fixed.key, 'stage:panel:fixed');
 });
+
+test('fixed panel addresses are respected by projected panels in either entry order and during sync', async () => {
+  const { scene, s } = setUp();
+  const key = 'stage:panel:1';
+  const fixed = s.card([['Stock', 3]], { key, at: 'right' });
+  const projected = s.card(() => ({ rows: [['Stock', 3]], at: 'left' }));
+  await scene.play(fixed, projected);
+  assert.equal(fixed.value.key, key);
+  const identity = projected.value.current.key!;
+  assert.notEqual(identity, key);
+  assert.notEqual(projected.value.current.values.get('Stock')!.key, fixed.value.values.get('Stock')!.key);
+  await projected.value.sync();
+  assert.equal(projected.value.current.key, identity);
+  assert.throws(() => s.code(['read()'], { key: identity }).value, /in use by a projected panel/);
+  await s.clearOverlays();
+  assert.equal((await s.code(['read()'], { key: identity })).key, identity);
+  const other = setUp();
+  const pending = other.s.code(() => ({ lines: ['read()'] }));
+  assert.throws(() => other.s.card([['Stock', 3]], { key: pending.value.current.key! }).value, /in use by a projected panel/);
+  await pending;
+  await other.s.clear();
+  assert.equal((await other.s.card([['Stock', 3]], { key })).key, key);
+});

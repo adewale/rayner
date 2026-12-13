@@ -492,6 +492,13 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
   type DrawPanel<Options> = (state: S, shown: Sh) => Options;
   const panelPrefix = 'stage:panel:';
   let panelNumber = 0;
+  // Actions are built before they play. Reserve keys now so two simultaneous entries
+  // see each other, then release the reservation with the corresponding overlay.
+  const panelKeys = new Map<Mobject, string>();
+  function forgetOverlay(m: Mobject) {
+    overlays.delete(m);
+    panelKeys.delete(m);
+  }
   function panelEntry<K extends 'lines' | 'rows', T, O extends { key?: string }, P extends Mobject>(
     call: string, field: K, build: (ctx: DrawContext, items: readonly T[], options: O) => P,
     input: readonly T[] | DrawPanel<O & Record<K, readonly T[]>>, opts: O,
@@ -500,9 +507,21 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     return act<P | View<P, S, Sh>>(call, () => {
       const make = (ctx: DrawContext, items: readonly T[], options: O) =>
         build(ctx, items, { ...options, api: call });
-      if (typeof input !== 'function') return enterPanel(make(drawing, input, opts), fade);
+      if (typeof input !== 'function') {
+        const panel = make(drawing, input, opts);
+        const address = panel.key?.match(/^stage:panel:[1-9]\d*(?=:|$)/)?.[0];
+        if (address) {
+          for (const [other, key] of panelKeys)
+            if (other instanceof View && key === address)
+              throw new Error(`${call}: ${address} is in use by a projected panel. Choose a distinct key or clear that panel first.`);
+          panelKeys.set(panel, address);
+        }
+        return enterPanel(panel, fade);
+      }
       if (Object.keys(opts).length) throw new TypeError(`${call}: return options with ${field} inside the drawing function`);
-      const defaultKey = panelPrefix + ++panelNumber;
+      let defaultKey: string;
+      const occupied = new Set(panelKeys.values());
+      do defaultKey = panelPrefix + ++panelNumber; while (occupied.has(defaultKey));
       const panel = view(scene, (state, shown, ctx) => {
         const picture = input(state, shown);
         if (!picture || !Object.hasOwn(picture, field) || !Array.isArray(picture[field]))
@@ -511,6 +530,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
           throw new TypeError(`${call}: ${panelPrefix} is reserved for automatic panel keys. Omit key or choose a different prefix.`);
         return make(ctx, picture[field], { ...picture, key: picture.key ?? defaultKey });
       }, { drawing, place: false });
+      panelKeys.set(panel, defaultKey);
       return enterPanel(panel, fade);
     });
   }
@@ -702,7 +722,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         return {
           value: undefined,
           beats: shown.length ? [{ runTime: 0.3, play: () => shown.map((g) => new FadeOut(g, { runTime: 0.3 })) }] : [],
-          end: () => { for (const g of kept) overlays.delete(g); },
+          end: () => { for (const g of kept) forgetOverlay(g); },
         };
       });
     },
@@ -727,7 +747,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
           }] : [],
           end: () => {
             for (const d of shown) d.forget();
-            for (const g of kept) overlays.delete(g);
+            for (const g of kept) forgetOverlay(g);
           },
         };
       });
