@@ -23,9 +23,18 @@ export const AFTER_CODE = [
   '}',
 ];
 
+// A hit and a miss share the request up to KV. Count reads along the path we animate.
+const TO_CACHE = [['Request', 'H'], ['H', 'KV']] as const;
+export const PATH = {
+  hit: [...TO_CACHE, ['KV', 'Reply']],
+  miss: [...TO_CACHE, ['KV', 'D1'], ['D1', 'Reply']],
+} as const;
+export type Request = keyof typeof PATH;
+export const readCount = (request: Request) => PATH[request].filter(([, to]) => to === 'D1').length;
+
 // Syntax colours for the two blocks: build-time data, not a runtime highlighter.
 // BEFORE_CODE and AFTER_CODE each saved to a .js file, then
-//   node tools/tokens.ts block.js --theme light --engine shiki
+//   node tools/repo/tokens.ts block.js --theme light --engine shiki
 // (shiki 4.5.0, a devDependency of this checkout: npm install; light, for the
 // paper stage).
 // Regenerate if the code above changes; fidelity.ts checks

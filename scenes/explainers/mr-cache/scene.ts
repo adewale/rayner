@@ -15,7 +15,7 @@ import { stage, setting, settingsOf, answerOf, having } from '../../../explain/i
 import type { Side, ExplainerMeta } from '../../../explain/index.ts';
 // The merge request: the two texts TransformDiff animates, which
 // fidelity.ts holds to the real git diff.
-import { BEFORE_CODE, AFTER_CODE, BEFORE_SPANS, AFTER_SPANS } from './code.ts';
+import { BEFORE_CODE, AFTER_CODE, BEFORE_SPANS, AFTER_SPANS, PATH, readCount, type Request } from './code.ts';
 import { frames as readerFrames, panel, inWords, linesBox, lineOutlineBuff, lineBar, drawRequestPaths } from './picture.ts';
 import { counted } from '../lib/format.ts';
 import { callout } from '../../../explain/drawing.ts';
@@ -32,11 +32,6 @@ const OPS = [
   { kind: 'add_edge', from: 'KV', to: 'Reply', label: 'hit' },
   { kind: 'add_edge', from: 'D1', to: 'Reply' },
 ];
-const TO_CACHE = [['Request', 'H'], ['H', 'KV']] as const;
-const PATH = {
-  hit: [...TO_CACHE, ['KV', 'Reply']],
-  miss: [...TO_CACHE, ['KV', 'D1'], ['D1', 'Reply']],
-} as const;
 /** Where the code sits: the bottom region, with a column on the right for callouts on what the diff did. */
 const CODE_BOX: Box = [-7.55, -4.25, 3.35, 0.1],
   NOTES_LEFT = 3.65;
@@ -45,7 +40,7 @@ const CODE_BOX: Box = [-7.55, -4.25, 3.35, 0.1],
 // undimmed. That is `shown`, not the model; its view draws it, and each change is a sync.
 type FlowState = { walked: readonly (readonly [string, string])[]; notes: { id: string; text: string; side: Side }[]; dim: string[] | null };
 /** How many database reads the change leaves, then the request followed and its reads. */
-type CacheState = { databaseReads?: string; request?: 'hit' | 'miss'; reads?: number };
+type CacheState = { databaseReads?: string; request?: Request; reads?: number };
 
 export default class CacheMRExplainer extends Scene {
   override state: CacheState = {};
@@ -69,8 +64,8 @@ export default class CacheMRExplainer extends Scene {
     const which = settingsOf(this, CacheMRExplainer).request,
       s = stage(this, { headingSize: 0.6, style: 'hand-drawn' });
 
-    const path = PATH[which], reads = path.filter(([, to]) => to === 'D1').length;
-    await readerFrames(s, which, reads, answerOf(this), { kind: 'short' });
+    const path = PATH[which], reads = readCount(which);
+    await readerFrames(s, which, answerOf(this));
     await this.step('before', {
       kind: 'detail',
       title: 'Before: every request reads D1',
@@ -81,8 +76,8 @@ export default class CacheMRExplainer extends Scene {
     await s.clear();
     const flow = await s.show({ source: BEFORE }, { box: 'top' });
     const drawFlow = (_st: CacheState, sh: { flow?: FlowState }) => {
-      const f = having(sh, 'flow').flow;
-      return { marks: flow.trail(f.walked), notes: f.notes, dim: f.dim };
+      const { walked, notes, dim } = having(sh, 'flow').flow;
+      return { marks: flow.trail(walked), notes, dim };
     };
     const showFlow = (change: Partial<FlowState>) => {
       this.shown.flow = { ...having(this.shown, 'flow').flow, ...change };
@@ -196,18 +191,16 @@ export default class CacheMRExplainer extends Scene {
     await showFlow({ notes: [{ id: 'KV', text: 'TTL 300 s', side: 'above' }] });
     this.state.databaseReads = 'misses only';
 
+    const hit = which === 'hit';
     await this.step('request', {
       kind: 'detail',
-      title:
-        which === 'hit'
+      title: hit
           ? 'In the merged code, a hit stops at line 4'
           : 'In the merged code, a miss runs on to line 10',
-      line:
-        which === 'hit'
+      line: hit
           ? 'Lines 2 to 4 run; the hit returns before line 5’s D1 query.'
           : 'After the empty lookup, lines 5 to 10 read D1, write KV and return.',
-      caption:
-        which === 'hit'
+      caption: hit
           ? 'Walked through the edited diagram and code, the hit takes KV’s hit branch: lines 2 and 3 read KV and line 4 returns what it found, before line 5’s D1 query. The two rows put both paths side by side: the miss row carries the read this request avoids and the 300-second write it does not need.'
           : 'Walked through the edited diagram and code, the miss finds nothing at line 4 and runs on: lines 5 and 6 read D1 as before the change, lines 7 to 9 write the row to KV for 300 seconds, and line 10 returns it. A later lookup for the same user can take the hit row until that entry expires, although KV can take 60 seconds or longer to show a new write in other locations.',
     });
@@ -215,9 +208,9 @@ export default class CacheMRExplainer extends Scene {
     await flow.walk(path);
     await showFlow({ walked: path });
     // A hit runs the lookup and returns; a miss runs the lookup too, then the lines outlined here.
-    const [a, b] = which === 'hit' ? [1, 3] : [4, 9];
+    const [a, b] = hit ? [1, 3] : [4, 9];
     const ran = s.keep(new SurroundingRectangle(linesBox(after, a, b), outline), {
-      describe: `Lines ${a + 1} to ${b + 1}, ${which === 'hit' ? 'the ones this request runs' : 'the ones only a miss runs'}, outlined`,
+      describe: `Lines ${a + 1} to ${b + 1}, ${hit ? 'the ones this request runs' : 'the ones only a miss runs'}, outlined`,
     });
     await this.play(new Create(ran, { runTime: 0.5 }));
     await showFlow({ notes: [{ id: 'D1', text: counted(reads, 'read'), side: 'below' }] });

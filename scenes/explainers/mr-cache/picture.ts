@@ -2,11 +2,11 @@ import { Group, Text, Rectangle, Arrow, keyed } from '../../../src/index.ts';
 import type { Box, Code } from '../../../src/index.ts';
 import type { Stage, DrawContext } from '../../../explain/index.ts';
 import { flow, label } from '../../../explain/drawing.ts';
-import type { StagedStepsOptions } from '../../../explain/index.ts';
+import { readCount, type Request } from './code.ts';
 import { counted } from '../lib/format.ts';
 
-
-export function frames(stage: Stage, which: 'hit' | 'miss', reads: number, answer: string, opts?: StagedStepsOptions): Promise<void> {
+export function frames(stage: Stage, which: Request, answer: string) {
+  const reads = readCount(which);
   return stage.steps([
     {
       id: 'reader-request',
@@ -38,7 +38,7 @@ export function frames(stage: Stage, which: 'hit' | 'miss', reads: number, answe
           label(s, st.request === 'hit' ? 'Saved value returned' : 'Fetched value saved and returned', { at: [0, -3], color: s.look.soft, size: 0.7 }),
         ),
     },
-  ], opts);
+  ], { kind: 'short' });
 }
 
 /**
@@ -124,13 +124,14 @@ export function lineBar(code: Code, rect: Rectangle, i: number, color: string): 
  * The two request paths side by side, one row each, the followed one (`which`) outlined and bold: a hit
  * goes from KV to Reply with 0 D1 reads; a miss goes through D1 and caches the row for 300 seconds.
  */
-export function drawRequestPaths(which: 'hit' | 'miss', { emphasis, ink, soft }: { emphasis: string; ink: string; soft: string }): Group {
+export function drawRequestPaths(which: Request, { emphasis, ink, soft }: { emphasis: string; ink: string; soft: string }): Group {
   const result = new Group();
   for (const [kind, y] of [
     ['hit', 1.5],
     ['miss', -1.8],
   ] as const) {
     const selected = kind === which;
+    const reads = readCount(kind);
     const color = selected ? emphasis : ink;
     const row = new Group(
       new Rectangle({
@@ -150,16 +151,16 @@ export function drawRequestPaths(which: 'hit' | 'miss', { emphasis, ink, soft }:
     };
     node('KV', -3.3, 2.0);
     node('Reply', 4.6, 2.6);
-    if (kind === 'miss') node('D1', 0.4, 1.8);
+    if (reads) node('D1', 0.4, 1.8);
     const arrow = (from: number, to: number) =>
       row.add(new Arrow([from, y], [to, y], { stroke: color, strokeWidth: 0.04, tipLength: 0.16, tipWidth: 0.16 }));
-    if (kind === 'hit') arrow(-2.3, 3.3);
+    if (!reads) arrow(-2.3, 3.3);
     else {
       arrow(-2.3, -0.5);
       arrow(1.3, 3.3);
     }
-    row.add(new Text(kind === 'hit' ? '0 D1 reads' : '1 D1 read', { fontSize: 0.7, color }).moveTo([0.4, y - 0.95]));
-    if (kind === 'miss') row.add(new Text('300 s', { fontSize: 0.7, color }).moveTo([-3.3, y - 0.95]));
+    row.add(new Text(counted(reads, 'D1 read'), { fontSize: 0.7, color }).moveTo([0.4, y - 0.95]));
+    if (reads) row.add(new Text('300 s', { fontSize: 0.7, color }).moveTo([-3.3, y - 0.95]));
     keyed(row, `result:${kind}`);
     result.add(row);
   }
