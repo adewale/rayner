@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import type { Trace } from '../../../explain/testing.ts';
 import { assertStepState, assertSteps } from '../../../explain/testing.ts';
-import { AFTER, BEFORE, COPIES, HUNK, LOOKALIKE, NAME, apply, header, oldSide, report, sectionAt } from './model.ts';
+import { ORIGINAL as BEFORE, AFTER, EXPECTED_HUNK as HUNK } from './fixtures/files.ts';
+import { COPIES, LOOKALIKE, NAME, apply, header, oldSide, report, sectionAt } from './model.ts';
 import type { CopyId } from './model.ts';
 
 /** Every file, place and message a step shows is the model's, in both copies; the model's own test runs Git on each. */
@@ -10,6 +11,14 @@ export function check(trace: Trace, values: Record<string, string>): void {
   const made = apply(BEFORE, [HUNK]), yours = apply(copy, [HUNK]), wrong = apply(LOOKALIKE, [HUNK]);
   assert.ok(made.ok && wrong.ok);
   assertSteps(trace, ['patch', 'header', 'apply', 'yours', 'search', 'result', 'wrong']);
+  // The animation must retain the full context hunk at the actual placement.
+  const diffs = trace.steps.flatMap(s => (s.evidence ?? []).filter(e => e.kind === 'diff').map(e => [s.step, e.hunks]));
+  assert.deepEqual(diffs, values.copy === 'moved'
+    ? [['apply', [HUNK]], ['result', [{ ...HUNK, oldStart: 4, newStart: 4 }]]]
+    : [['apply', [HUNK]]]);
+  for (const step of trace.steps.filter(s => ['yours', 'search'].includes(s.step))) {
+    for (const key of ['applied', 'report', 'result']) assert.ok(!Object.hasOwn(step.after, key), `${step.step} reveals ${key} early`);
+  }
   for (const step of trace.steps) assertStepState(trace, step.step, { header: head });
   // The author's file, and the patch applied to it where its header says.
   for (const step of ['patch', 'header']) assertStepState(trace, step, { file: BEFORE });

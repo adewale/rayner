@@ -37,32 +37,22 @@ export function frames(stage: Stage, which: Request, answer: string) {
   ], { kind: 'short' });
 }
 
-/**
- * A code panel in the stage's colours, laid out as the helpers' CodeBlock lays
- * one out, but with the native Code left on the scene by itself so
- * TransformDiff can morph it. Centred in `box`, never above its top; or with
- * `pin`, its top-left corner there.
- */
-export function panel(s: DrawContext, code: Code, box: Box, title: string, pin?: readonly [left: number, top: number]) {
-  const pad = 0.3,
-    width = code.width() + 2 * pad + 0.1,
-    height = code.height() + 2 * pad + 0.42;
-  const cx = pin ? pin[0] + width / 2 : (box[0] + box[2]) / 2,
-    cy = pin ? pin[1] - height / 2 : Math.min(box[3] - height / 2, (box[1] + box[3]) / 2);
-  const rect = new Rectangle({
-    width,
-    height,
-    cornerRadius: 0.1,
-    fill: s.look.raised,
-    stroke: s.look.rule,
-    strokeWidth: 0.016,
-  }).moveTo([cx, cy]);
-  code.moveTo([cx, cy - 0.21]);
-  const label = new Text(title, { fontSize: 0.2, color: s.look.soft, anchor: 'start' }).moveTo(
-    [cx - width / 2 + pad, cy + height / 2 - 0.3],
-    [-1, 0],
-  );
-  return { rect, label };
+/** Fit the edited file, then pin both versions under a single title. The
+ * code, background and title stay separate so the diff replaces only code. */
+export function panel(s: DrawContext, before: Code, after: Code, box: Box, title: string) {
+  const left = (box[0] + box[2] - after.width() - 0.7) / 2;
+  const top = Math.min(box[3], (box[1] + box[3] + after.height() + 1.02) / 2);
+  const fit = (code: Code) => {
+    const rect = new Rectangle({
+      width: code.width() + 0.7, height: code.height() + 1.02, cornerRadius: 0.1,
+      fill: s.look.raised, stroke: s.look.rule, strokeWidth: 0.016,
+    }).moveTo([left, top], [-1, 1]);
+    code.moveTo([left + 0.35, top - 0.72], [-1, 1]);
+    return rect;
+  };
+  const label = new Text(title, { fontSize: 0.2, color: s.look.soft, anchor: 'start' })
+    .moveTo([left + 0.3, top - 0.3], [-1, 0]);
+  return { shown: fit(before), merged: fit(after), label };
 }
 
 /** In words, a code panel as a reader sees it: its title and every line. */
@@ -78,7 +68,8 @@ export function linesBox(code: Code, a: number, b: number): Box {
 }
 
 /** Keep a code outline's outer stroke a readable pixel from the neighbouring lines' ink. */
-export function lineOutlineBuff(code: Code, a: number, b: number, strokeWidth: number, preferred = 0.06): number {
+export function selection(code: Code, a: number, b = a) {
+  const strokeWidth = 0.03, preferred = 0.06;
   const selected = linesBox(code, a, b);
   const ink = (line: number) => code.lines[line]!.family().flatMap(part => {
     const box = !part.children.length && part.hasPoints() ? part.box() : null;
@@ -99,7 +90,11 @@ export function lineOutlineBuff(code: Code, a: number, b: number, strokeWidth: n
     selected[0] - box[0], selected[1] - box[1], box[2] - selected[2], box[3] - selected[3],
   ]).map(gap => gap + strokeWidth / 2 + clearance));
   if (!(buff >= minimum)) throw new Error('The code outline needs more space between its lines');
-  return buff;
+  return {
+    box: selected,
+    style: { cornerRadius: 0.06, strokeWidth, buff },
+    lines: a === b ? `Line ${a + 1}` : `Lines ${a + 1} to ${b + 1}`,
+  };
 }
 
 /** A tinted bar behind line i of a code block, as wide as its panel. */

@@ -7,6 +7,7 @@ import {
   FadeOut,
   Transform,
   TransformDiff,
+  diffLines,
   SurroundingRectangle,
   Circumscribe,
 } from '../../../src/index.ts';
@@ -16,8 +17,8 @@ import type { Side, ExplainerMeta } from '../../../explain/index.ts';
 // The merge request: the two texts TransformDiff animates, which
 // fidelity.ts holds to the real git diff.
 import { BEFORE_CODE, AFTER_CODE, BEFORE_SPANS, AFTER_SPANS, PATH, readCount, type Request } from './code.ts';
-import { frames as readerFrames, panel, inWords, linesBox, lineOutlineBuff, lineBar, drawRequestPaths } from './picture.ts';
-import { counted } from '../lib/format.ts';
+import { frames as readerFrames, panel, inWords, linesBox, selection, lineBar, drawRequestPaths } from './picture.ts';
+import { counted, numberWord } from '../lib/format.ts';
 import { callout } from '../../../explain/drawing.ts';
 import { field } from '../lib/field.ts';
 
@@ -66,11 +67,15 @@ export default class CacheMRExplainer extends Scene {
       s = stage(this, { headingSize: 0.6, style: 'hand-drawn' });
 
     const path = PATH[which], reads = readCount(which);
+    // The only edit replaces the old query. Git checks the hunk, including its bounds.
+    const hunks = diffLines(BEFORE_CODE, AFTER_CODE), edit = hunks[0];
+    if (hunks.length !== 1 || edit?.oldLines !== 1) throw new Error('Expected a single edit replacing the D1 query');
+    const first = edit.newStart - 1, last = first + edit.newLines - 1;
     await readerFrames(s, which, answerOf(this));
     await this.step('before', {
       kind: 'detail',
       title: 'Before: every request reads D1',
-      line: 'getUser is one D1 query, the outlined line 2.',
+      line: `getUser is one D1 query, the outlined line ${edit.oldStart}.`,
       caption:
         'getUser is a single D1 query, the outlined line, so the walked request goes from the handler straight to D1, and every lookup is a database read.',
     });
@@ -88,72 +93,53 @@ export default class CacheMRExplainer extends Scene {
     const codeStyle = { fontSize: 0.21, color: s.look.ink };
     const before = new Code(BEFORE_CODE, { ...codeStyle, spans: BEFORE_SPANS }),
       after = new Code(AFTER_CODE, { ...codeStyle, spans: AFTER_SPANS });
-    // The merged file's panel decides where the code sits, and the old file
-    // starts at its top-left corner: in the diff, the header line stays put and
-    // the other lines move only down, to where the hunks put them.
-    const title = 'users.ts', merged = panel(s.drawing, after, CODE_BOX, title);
-    const [left, , right, top] = merged.rect.box()!;
-    const shown = panel(s.drawing, before, CODE_BOX, title, [left, top]);
-    // One description for the panel, whichever code it holds: its title stays through the diff.
-    let held = before;
-    const panelWords = () => inWords(title, held);
-    // Keep three separate roots so TransformDiff can replace the Code by itself.
-    await s.enter(shown.rect, shown.label, before, { describe: panelWords, runTime: 0.4 });
-    const handled: [string, string][] = [
-      ['Request', 'H'],
-      ['H', 'D1'],
-    ];
+    const title = 'users.ts', { shown, merged, label } = panel(s.drawing, before, after, CODE_BOX, title);
+    const right = merged.box()![2];
+    const panelWords = () => inWords(title, this.mobjects.includes(after) ? after : before);
+    await s.enter(shown, label, before, { describe: panelWords, runTime: 0.4 });
+    const handled = [['Request', 'H'], ['H', 'D1']] as const;
     await flow.walk(handled);
     await showFlow({ walked: handled });
-    const outline = { buff: 0.06, cornerRadius: 0.06, stroke: s.look.emphasis, strokeWidth: 0.03 };
-    const query = s.keep(new SurroundingRectangle(linesBox(before, 1, 1), {...outline, buff: lineOutlineBuff(before, 1, 1, outline.strokeWidth)}), {
-      describe: 'Line 2, the D1 query, outlined',
+    const old = selection(before, edit.oldStart - 1);
+    const query = s.keep(new SurroundingRectangle(old.box, { ...old.style, stroke: s.look.emphasis }), {
+      describe: `${old.lines}, the D1 query, outlined`,
     });
     await this.play(new Create(query, { runTime: 0.5 }));
     this.state.databaseReads = 'every request';
 
     await this.step('diff', {
       kind: 'detail',
-      title: 'Eight added lines and one rewritten',
-      line: 'The old return keeps its D1 call; the added lines check KV first.',
+      title: `${numberWord(edit.newLines - edit.oldLines, { capital: true })} added lines and one rewritten`,
+      line: 'Find the old D1 query. Which return can skip it?',
       caption:
-        'The first line stays and the closing brace moves down to make room. The old return keeps its D1 call inside const row = await, and the added lines grow in. The outlined lines check KV first, so only a miss reaches D1, and the row is then written to KV for 300 seconds.',
+        'Follow env.DB.prepare as the closing brace moves down. The old query now saves its result in row. Above it, the outlined lines return a hit immediately, so only a miss reaches D1. Below it, the miss saves the row in KV for 300 seconds.',
     });
     await showFlow({ walked: [], notes: [] });
     await this.play(new FadeOut(query, { runTime: 0.3 }));
-    s.keep(merged.rect, after, { describe: panelWords });
-    // The diff drives the morph: unchanged lines travel whole, the rewritten
-    // return keeps its shared tokens, added lines grow in. The hunks are
-    // recorded in the trace, where fidelity.ts holds them to
-    // the real git CLI.
-    const diff = new TransformDiff(before, after, { runTime: 1.6 });
-    await this.play(diff, new Transform(shown.rect, merged.rect, { replace: true, runTime: 1.6 }));
-    held = after;
-    // What each line did, from the transform's own plan.
+    s.keep(merged, after, { describe: panelWords });
+    const diff = new TransformDiff(before, after, { hunks, runTime: 1.6 });
+    await this.play(diff, new Transform(shown, merged, { replace: true, runTime: 1.6 }));
+    // The rewritten query divides the edit into an early return and a miss path.
     const { changed, removed, added } = diff.plan;
-    if (removed.length) throw new Error('The merge request removes no line; a removed line would need its own callout');
-    const changes = [
-      [changed.map(([, j]) => j), 'rewritten', '#bf8700'],
-      [added, 'added', '#2ea043'],
-    ] as const;
-    const bars = new Group(...changes.flatMap(([lines, , color]) => lines.map(j => lineBar(after, merged.rect, j, color))));
-    const descriptions = changes.map(([lines, what]) =>
-      `${lines.length === 1 ? 'line' : 'lines'} ${lines.map(j => j + 1).join(', ')} ${what}`);
+    if (changed.length !== 1 || removed.length || added[0] !== first || added.at(-1) !== last)
+      throw new Error('Expected one rewritten query surrounded by the new cache code');
+    const db = changed[0]![1];
+    const hitPath = selection(after, first, db - 1), missPath = selection(after, db, last);
+    const runs = [
+      { from: first, to: db - 1, what: 'added', color: '#2ea043' },
+      { from: db, to: db, what: 'rewritten', color: '#bf8700' },
+      { from: db + 1, to: last, what: 'added', color: '#2ea043' },
+    ];
+    const bars = new Group(...runs.flatMap(({ from, to, color }) =>
+      after.lines.slice(from, to + 1).map((_, i) => lineBar(after, merged, from + i, color))));
+    const descriptions = runs.map(({ from, to, what }) =>
+      `${from === to ? `line ${from + 1}` : `lines ${from + 1} to ${to + 1}`} ${what}`);
     s.keep(bars, { describe: `Bars behind the lines the diff touched: ${descriptions.join(', ')}` });
     this.add(bars);
     this.add(after); // the code stays in front of its bars
     await this.play(new FadeIn(bars, { runTime: 0.5 }));
-    // What the diff did, said beside the bars it put there: each run of rewritten or added lines
-    // gets a callout in the column right of the code. Unchanged lines have no bar and no callout.
-    const runs: { from: number; to: number; what: string; color: string }[] = [];
-    for (const [js, what, color] of changes)
-      for (const j of [...js].sort((a, b) => a - b)) {
-        const last = runs.at(-1);
-        if (last && last.what === what && last.to === j - 1) last.to = j;
-        else runs.push({ from: j, to: j, what, color });
-      }
     const said: Mobject[] = [];
-    for (const r of runs.sort((a, b) => a.from - b.from)) {
+    for (const r of runs) {
       const box = linesBox(after, r.from, r.to);
       const note = s.keep(
         callout(s.drawing, [right - 0.1, box[1], right - 0.1, box[3]], `${counted(r.to - r.from + 1, 'line')} ${r.what}`, {
@@ -166,14 +152,8 @@ export default class CacheMRExplainer extends Scene {
       await this.play(new Create(note, { runTime: 0.6, lagRatio: 0.15 }));
       said.push(note);
     }
-    const lookup = new Circumscribe(linesBox(after, 1, 3), {
-      keep: true,
-      color: outline.stroke,
-      buff: lineOutlineBuff(after, 1, 3, outline.strokeWidth),
-      cornerRadius: outline.cornerRadius,
-      strokeWidth: outline.strokeWidth,
-    });
-    s.keep(lookup.outline, { describe: 'Lines 2 to 4, the KV lookup and early return, outlined' });
+    const lookup = new Circumscribe(hitPath.box, { ...hitPath.style, keep: true, color: s.look.emphasis });
+    s.keep(lookup.outline, { describe: `${hitPath.lines}, the KV lookup and early return, outlined` });
     await this.play(lookup);
 
     await this.step('after', {
@@ -192,21 +172,19 @@ export default class CacheMRExplainer extends Scene {
     const hit = which === 'hit';
     await this.step('request', {
       kind: 'detail',
-      title: hit
-          ? 'In the merged code, a hit stops at line 4'
-          : 'In the merged code, a miss runs on to line 10',
+      title: hit ? `In the merged code, a hit stops at line ${db}` : `In the merged code, a miss runs on to line ${last + 1}`,
       line: hit
-          ? 'Lines 2 to 4 run; the hit returns before line 5’s D1 query.'
-          : 'After the empty lookup, lines 5 to 10 read D1, write KV and return.',
-      caption: `Walked through the edited diagram and code, the ${which} is Ada’s ${hit ? 'second' : 'first'} lookup. With KV empty, getUser(7, env) reads Ada’s row from D1 at lines 5 and 6. Lines 7 to 9 save it under user:7 for 300 seconds. While that entry is visible and fresh, the next getUser(7, env) returns Ada at line 4. D1 reads drop from ${readCount('miss')} to ${readCount('hit')}. Other locations can take 60 seconds or longer to see the write.`,
+          ? `${hitPath.lines} return before the D1 query on line ${db + 1}.`
+          : `${missPath.lines} read D1, write KV and return.`,
+      caption: `Compare Ada’s two lookups. On the miss, getUser(7, env) reads D1 and saves Ada’s row under user:7 for 300 seconds. Once the entry is visible and fresh, the hit returns Ada at line ${db}. D1 reads drop from ${readCount('miss')} to ${readCount('hit')}. Other locations can take 60 seconds or longer to see the write.`,
     });
     await showFlow({ notes: [], dim: [...new Set(path.flat())] });
     await flow.walk(path);
     await showFlow({ walked: path });
     // A hit runs the lookup and returns; a miss runs the lookup too, then the lines outlined here.
-    const [a, b] = hit ? [1, 3] : [4, 9];
-    const ran = s.keep(new SurroundingRectangle(linesBox(after, a, b), outline), {
-      describe: `Lines ${a + 1} to ${b + 1}, ${hit ? 'the ones this request runs' : 'the ones only a miss runs'}, outlined`,
+    const selected = hit ? hitPath : missPath;
+    const ran = s.keep(new SurroundingRectangle(selected.box, { ...selected.style, stroke: s.look.emphasis }), {
+      describe: `${selected.lines}, ${hit ? 'the ones this request runs' : 'the ones only a miss runs'}, outlined`,
     });
     await this.play(new Create(ran, { runTime: 0.5 }));
     await showFlow({ notes: [{ id: 'D1', text: counted(reads, 'read'), side: 'below' }] });

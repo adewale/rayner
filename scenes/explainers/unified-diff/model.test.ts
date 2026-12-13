@@ -7,9 +7,19 @@ import { join } from 'node:path';
 import { fc, params } from '../lib/pbt.ts';
 import { skipOracle } from '../lib/oracle.ts';
 import { parseUnifiedDiff } from '../../../src/index.ts';
-import { AFTER, BEFORE, COPIES, HUNK, LOOKALIKE, NAME, PATCH, WIDE, apply, fits, header, newSide, oldSide, placed, report, search, sectionAt } from './model.ts';
+import { BEFORE, COPIES, HUNK, LOOKALIKE, NAME, PATCH, WIDE, apply, fits, header, newSide, oldSide, placed, report, search, sectionAt } from './model.ts';
 import type { Applied, Hunk } from './model.ts';
 import { ABOVE, REFUSED, TOP } from './answers.ts';
+
+import { ORIGINAL, AFTER, EXPECTED_HUNK } from './fixtures/files.ts';
+
+test('the displayed patch describes the original and edited files', () => {
+  assert.deepEqual(BEFORE, ORIGINAL);
+  assert.deepEqual(parseUnifiedDiff(PATCH), [EXPECTED_HUNK]);
+  assert.equal(header(HUNK), '@@ -2,3 +2,4 @@');
+  const made = apply(ORIGINAL, [HUNK]);
+  assert.deepEqual(made.ok && made.file, AFTER);
+});
 
 // ---- Git, run now ----
 const version = spawnSync('git', ['--version'], { encoding: 'utf8' });
@@ -59,11 +69,9 @@ test.after(() => { if (scratch) rmSync(scratch, { recursive: true, force: true }
 
 test('the page’s patch is the unified diff Git writes with one line of context, and the wide one with three', (t) => {
   if (skipOracle(t, missing)) return;
-  assert.equal(gitDiff(BEFORE, AFTER, 1), PATCH);
-  assert.deepEqual(parseUnifiedDiff(PATCH), [HUNK]);
-  assert.equal(header(HUNK), '@@ -2,3 +2,4 @@');
+  assert.equal(gitDiff(ORIGINAL, AFTER, 1), PATCH);
   // The same change with the default three lines of context: one hunk from line 1, six lines to seven.
-  assert.deepEqual(parseUnifiedDiff(gitDiff(BEFORE, AFTER, 3)), [WIDE]);
+  assert.deepEqual(parseUnifiedDiff(gitDiff(ORIGINAL, AFTER, 3)), [WIDE]);
 });
 
 test('the page’s files: Git applies the patch at its line, two lines down, not at all, and in the wrong section, as the model says', (t) => {
@@ -90,7 +98,7 @@ test('the page’s files: Git applies the patch at its line, two lines down, not
   // Without -v a patch that applied says nothing, at an offset or not.
   for (const file of [BEFORE, COPIES.moved, LOOKALIKE]) assert.equal(gitApply(file, PATCH, []).said.join(''), '');
   // With three lines of context the same change is refused there, and refused on the moved copy too.
-  const wide = gitDiff(BEFORE, AFTER, 3);
+  const wide = gitDiff(ORIGINAL, AFTER, 3);
   assert.equal(same(LOOKALIKE, wide, 'lookalike, three lines of context').ok, false);
   assert.equal(same(COPIES.moved, wide, 'moved, three lines of context').ok, false);
 });

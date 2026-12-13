@@ -19,7 +19,7 @@ function assertClear(code: Code, outline: SurroundingRectangle) {
   const stroke: Box[] = [[left - half, top - half, right + half, top + half],
     [left - half, bottom - half, right + half, bottom + half],
     [left - half, bottom - half, left + half, top + half], [right - half, bottom - half, right + half, top + half]];
-  for (const [index, line] of code.lines.slice(0, 5).entries()) {
+  for (const [index, line] of code.lines.entries()) {
     const glyphs = ink(line); assert.ok(glyphs.length, `line ${index + 1} has glyph ink`);
     assert.ok(glyphs.every(box => stroke.every(edge => !overlaps(box, edge))), `outline crosses line ${index + 1} ink`);
   }
@@ -67,4 +67,28 @@ test('the query and diff outlines clear every selected line and their neighbours
     checked++;
   }}).run();
   assert.equal(checked, 4);
+});
+
+test('the request outline follows the early return or the miss through its return before the comparison replaces the code', async () => {
+  const project = await loadProject(CacheMR, import.meta.dirname);
+  assert.equal(project.scenarios.length, 2);
+  for (const scenario of project.scenarios) {
+    const expected = scenario.values.request === 'hit' ? [2, 3, 4] : [5, 6, 7, 8, 9, 10];
+    let seen = false;
+    await new scenario.Scene({ async frame(scene) {
+      if (scene.currentStep?.name !== 'request' || seen) return;
+      const code = scene.mobjects.find((m): m is Code => m instanceof Code);
+      const outline = scene.mobjects.find((m): m is SurroundingRectangle => m instanceof SurroundingRectangle);
+      if (!code || !outline || outline.style.opacity < 1 || outline.style.drawFraction !== undefined) return;
+      const [, bottom, , top] = outline.box()!;
+      const rows = code.lines.flatMap((line, i) => {
+        const y = line.anchorPoint()[1];
+        return bottom < y && y < top ? [i + 1] : [];
+      });
+      assert.deepEqual(rows, expected);
+      assertClear(code, outline);
+      seen = true;
+    }}).run();
+    assert.ok(seen, 'the complete outline appeared while the code was still on screen');
+  }
 });

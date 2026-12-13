@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadProject } from '../../../explain/testing.ts';
-import { Code } from '../../../src/index.ts';
+import { Code, Text } from '../../../src/index.ts';
 import UnifiedDiff from './scene.ts';
-import { AFTER, BEFORE, COPIES, HUNK, LOOKALIKE, PATCH, apply, newSide, oldSide } from './model.ts';
+import { ORIGINAL as BEFORE, AFTER, EXPECTED_HUNK as HUNK } from './fixtures/files.ts';
+import { COPIES, LOOKALIKE, PATCH, apply, newSide, oldSide } from './model.ts';
 import type { CopyId } from './model.ts';
 import { PITCH } from './picture.ts';
 
@@ -32,6 +33,14 @@ test('unified-diff: the file on stage is the model’s at every step, and the fr
         assert.ok(y0 < bottom - 0.15 && y0 > bottom - PITCH * 0.8, `${key} ends at line ${to}: its bottom is ${(bottom - y0).toFixed(2)} below that line`);
       };
       (seen[values.copy!] ??= []).push(step);
+      const file = ['patch', 'header', 'apply'].includes(step) ? 'file' : 'copy';
+      const numbers = scene.familyMembers().filter(p => p.key?.startsWith(`${file}:n`));
+      assert.equal(numbers.length, lines(file).length);
+      for (let n = 1; n <= numbers.length; n++) {
+        const number = part(`${file}:n${n}`);
+        assert.ok(number instanceof Text && number.text === String(n));
+        assert.ok(close(number.center()[1], rowOf(file, n)), `gutter number ${n} is level with its row`);
+      }
       if (['patch', 'header', 'apply'].includes(step)) assert.deepEqual(lines('patch'), PATCH.trimEnd().split('\n'));
       if (step === 'patch' || step === 'header') assert.deepEqual(lines('file'), BEFORE);
       if (step === 'header') spans('brace', 'file', HUNK.oldStart, HUNK.oldStart + HUNK.oldLines - 1);
@@ -46,7 +55,14 @@ test('unified-diff: the file on stage is the model’s at every step, and the fr
       if (step === 'yours') assert.ok(close(rowOf('card', 1), rowOf('copy', HUNK.oldStart)), 'the hunk’s lines are level with the line its header names');
       if (step === 'search' || step === 'result') {
         const yours = apply(copy, [HUNK]);
-        if (step === 'result') return assert.deepEqual(lines('copy'), yours.ok ? yours.file : copy);
+        if (step === 'result') {
+          assert.deepEqual(lines('copy'), yours.ok ? yours.file : copy);
+          if (!yours.ok) {
+            spans('differ:0', 'copy', 2, 2);
+            spans('differ:1', 'card', 1, 1);
+          }
+          return;
+        }
         // Found: the frame and the hunk rest on the lines where it fits. Refused: back on the line it started from.
         const at = yours.ok ? yours.placements[0]!.at : HUNK.oldStart;
         assert.ok(close(rowOf('card', 1), rowOf('copy', at)), `the hunk’s lines are level with line ${at}`);

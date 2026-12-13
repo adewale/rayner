@@ -11,13 +11,8 @@
 // it was. Other tools place
 // hunks differently: patch(1) accepts a hunk with some of its context missing.
 
-/** A hunk of a unified diff, numbered as its header numbers it: what parseUnifiedDiff returns. */
-export interface Hunk {
-  oldStart: number; oldLines: number; newStart: number; newLines: number;
-  /** One per line of the hunk: '=' a context line, '-' a removed line, '+' an added line. */
-  ops: ('=' | '-' | '+')[];
-  lines: string[];
-}
+import { parseUnifiedDiff, type Hunk } from '../../../src/index.ts';
+export type { Hunk };
 
 /** The lines a hunk expects to find: its context and removed lines, in order. */
 export const oldSide = (h: Hunk): string[] => h.lines.filter((_, i) => h.ops[i] !== '+');
@@ -116,19 +111,25 @@ export const placed = (h: Hunk, p: Placement): Hunk => ({ ...h, oldStart: p.at, 
 
 // ---- the page's files ----
 
-/** The file as the patch's author had it, and after the author's change. */
-export const BEFORE = ['[web]', 'port = 8080', 'workers = 2', 'timeout = 30', '[admin]', 'port = 9000'];
-export const AFTER = ['[web]', 'port = 8080', 'workers = 4', 'backlog = 64', 'timeout = 30', '[admin]', 'port = 9000'];
 export const NAME = 'app.ini';
-/** The author's change as a unified diff with one line of context: what `git diff -U1` writes (model.test.ts runs it). */
-export const PATCH = ['--- a/app.ini', '+++ b/app.ini', '@@ -2,3 +2,4 @@', ' port = 8080', '-workers = 2', '+workers = 4', '+backlog = 64', ' timeout = 30', ''].join('\n');
-/** That patch's one hunk, as parseUnifiedDiff reads it: one line of context each side of the change. */
-export const HUNK: Hunk = { oldStart: 2, oldLines: 3, newStart: 2, newLines: 4, ops: ['=', '-', '+', '+', '='], lines: ['port = 8080', 'workers = 2', 'workers = 4', 'backlog = 64', 'timeout = 30'] };
+/** The one edit shown on screen, exactly as Git writes it with one context line. */
+export const PATCH = `--- a/${NAME}
++++ b/${NAME}
+@@ -2,3 +2,4 @@
+ port = 8080
+-workers = 2
++workers = 4
++backlog = 64
+ timeout = 30
+`;
+export const HUNK = parseUnifiedDiff(PATCH)[0]!;
+const suffix = ['[admin]', 'port = 9000'];
+export const BEFORE = ['[web]', ...oldSide(HUNK), ...suffix];
 /** The same change with the default three lines of context: one hunk that starts at line 1. */
 export const WIDE: Hunk = {
-  oldStart: 1, oldLines: 6, newStart: 1, newLines: 7,
-  ops: ['=', '=', '-', '+', '+', '=', '=', '='],
-  lines: ['[web]', 'port = 8080', 'workers = 2', 'workers = 4', 'backlog = 64', 'timeout = 30', '[admin]', 'port = 9000'],
+  oldStart: 1, oldLines: BEFORE.length, newStart: 1, newLines: BEFORE.length + HUNK.newLines - HUNK.oldLines,
+  ops: ['=', ...HUNK.ops, '=', '='],
+  lines: [BEFORE[0]!, ...HUNK.lines, ...suffix],
 };
 /** The reader's copy, by scenario: two lines added at the top, or the port changed. */
 export const COPIES = {
@@ -137,7 +138,7 @@ export const COPIES = {
 } as const satisfies Record<string, readonly string[]>;
 export type CopyId = keyof typeof COPIES;
 /** A copy where another section comes first and holds the same three lines. */
-export const LOOKALIKE = ['[admin]', 'port = 8080', 'workers = 2', 'timeout = 30', '[web]', 'port = 8080', 'workers = 2', 'timeout = 30'];
+export const LOOKALIKE = ['[admin]', ...oldSide(HUNK), '[web]', ...oldSide(HUNK)];
 
 /** A step's model: the file shown, the hunk's header, and how far applying the patch to that file has got. */
 export interface PatchState {
@@ -154,4 +155,18 @@ export interface PatchState {
   /** The section the hunk landed in and the one its author changed, when the step compares them. */
   landed?: string;
   meant?: string;
+}
+
+/** A single hunk has one search, whether it fits or not. Keep the resulting file hidden
+ * from the search step until the reader sees the result. */
+export function attempt(file: readonly string[]) {
+  const before = { file: [...file], header: header(HUNK) };
+  const outcome = apply(file, [HUNK]);
+  const said = report(outcome, NAME);
+  if (!outcome.ok) {
+    const search = { ...before, tried: outcome.tried, at: null };
+    return { before, search, final: { ...search, applied: false, report: said.slice(-2) } } as const;
+  }
+  const search = { ...before, ...outcome.placements[0]! };
+  return { before, search, final: { ...search, applied: true, report: said, result: outcome.file } } as const;
 }
