@@ -1,9 +1,9 @@
 import { Scene, Rectangle, Dot, FadeIn, Transform, Animation, toSvgString, renderFrame, StringSink } from '../../../src/index.ts';
 import type { Box, Mobject, Vec } from '../../../src/index.ts';
 import { stage, regionBox, setting, settingsOf, answerOf } from '../../../explain/index.ts';
-import type { Diagram, PictureNote, ExplainerMeta } from '../../../explain/index.ts';
+import type { Diagram, DiagramPicture, ExplainerMeta } from '../../../explain/index.ts';
 import { START, END, tiny, timelinePicture, checkPicture, playedLabel, seekedLabel, playedPicture, seekPicture, rulerPicture, sinkNote } from './picture.ts';
-import type { Motion, TinyFrame, Still, Seek, TimelineState, CheckState } from './picture.ts';
+import type { Ink, Motion, TinyFrame, Still, Seek, TimelineState, CheckState } from './picture.ts';
 import { checkedBy } from '../lib/claims.ts';
 import { field } from '../lib/field.ts';
 const STYLE = 'hand-drawn';
@@ -66,9 +66,10 @@ class Nudge extends Animation {
 }
 
 /** A tiny native scene, run inside this one: a box grows, and a dot crosses a track. */
-function demoScene(ink: string, emphasis: string, soft: string, motion: Motion, nudges: Nudge[]) {
+function demoScene({ ink, emphasis, soft }: Ink, motion: Motion) {
   const parts = tiny(ink, emphasis, soft);
   return class SeekDemo extends Scene {
+    nudge?: Nudge;
     override async construct() {
       const box = parts.box(3, 2.4, [-4.5, 1.6]);
       const dot = parts.dot(START[0]);
@@ -77,7 +78,7 @@ function demoScene(ink: string, emphasis: string, soft: string, motion: Motion, 
         motion === 'blend'
           ? dot.animate.moveTo(END)
           : new Nudge(dot, [(END[0] - START[0]) / (MOVE_TIME * FPS), 0]);
-      if (move instanceof Nudge) nudges.push(move);
+      if (move instanceof Nudge) this.nudge = move;
       await this.play(new Transform(box, parts.box(9, 3.6, [1.5, 1.4])), move, {
         runTime: MOVE_TIME,
       });
@@ -109,58 +110,44 @@ function fingerprint(text: string): string {
  * SEEK_T's frame, as renderFrame makes a still; and seeked to every other frame, as rayner check seeks, to
  * compare each with the played frame.
  */
-async function runDemo(ink: string, emphasis: string, soft: string, motion: Motion) {
-  const nudges: Nudge[] = [];
-  const Demo = demoScene(ink, emphasis, soft, motion, nudges);
-  const frames: string[] = [];
-  /** The dot's x at each frame, played and seeked: what the timeline step plots. */
-  const playedX: number[] = [],
-    seekedX: number[] = [];
-  let playedFrame: Mobject[] = [],
-    playedMoves = 0;
-  await new Demo({
+async function runDemo(colours: Ink, motion: Motion) {
+  const Demo = demoScene(colours, motion);
+  const seekAt = Math.round(SEEK_T * FPS);
+  const frames: string[] = [], playedX: number[] = [], seekedX: number[] = [], matches: boolean[] = [];
+  let playedFrame: TinyFrame | undefined, playedMoves = 0;
+  const playback = new Demo({
     async frame(s: Scene) {
+      if (s.frameCount === 0) return;
       frames[s.frameCount] = toSvgString(s);
-      if (s.frameCount > 0) playedX[s.frameCount] = dotX(s);
-      if (s.frameCount === Math.round(SEEK_T * FPS)) {
-        playedFrame = s.mobjects.map((m) => m.copy());
-        playedMoves = nudges[0]?.moves ?? 0;
+      playedX.push(dotX(s));
+      if (s.frameCount === seekAt) {
+        playedFrame = frameOf(s.mobjects);
+        playedMoves = playback.nudge?.moves ?? 0;
       }
     },
-  }).run();
-  const seekAt = Math.round(SEEK_T * FPS);
-  // Which frames a seeking run computes: every frame it hands its sink, and the frame number of the first.
-  const computed: number[] = [];
-  nudges.length = 0;
-  // Frame 0, the empty stage before construct() runs, is handed to every sink and computes nothing.
-  await new Demo({ skipUntil: SEEK_T, async frame(s: Scene) { if (s.frameCount > 0) computed.push(s.frameCount); } }).run();
-  nudges.length = 0;
-  const seekSink = new StringSink();
-  const seeked = await renderFrame(Demo, seekAt, seekSink);
-  const seekedMoves = nudges[0]?.moves ?? 0;
-  const matches: boolean[] = [];
+  });
+  await playback.run();
+  if (!playedFrame) throw new Error('Playback did not reach the requested time');
+  // Frame 0 (the empty stage) reaches every sink. Record the first frame the seeker actually computes.
+  let firstComputed: number | undefined;
+  await new Demo({ skipUntil: SEEK_T, async frame(s: Scene) { if (s.frameCount > 0) firstComputed ??= s.frameCount; } }).run();
+
+  // The highlighted comparison is the very same seek as the corresponding timeline dot and check cell.
+  let seekedFrame: TinyFrame | undefined, seekedMoves = 0, seeked = '';
   for (let f = 1; f < frames.length; f++) {
     const sink = new StringSink();
-    seekedX.push(dotX(await renderFrame(Demo, f, sink)));
+    const still = await renderFrame(Demo, f, sink);
+    if (still.frameCount !== f) throw new Error(`Seek landed on frame ${still.frameCount} instead of ${f}`);
+    seekedX.push(dotX(still));
     matches.push(sink.last() === frames[f]);
+    if (f === seekAt) {
+      seeked = sink.last() ?? '';
+      seekedFrame = frameOf(still.mobjects);
+      seekedMoves = still.nudge?.moves ?? 0;
+    }
   }
-  return {
-    played: frames[seekAt]!,
-    seeked: seekSink.last() ?? '',
-    playedFrame,
-    seekedFrame: seeked.mobjects.map((m) => m.copy()),
-    seekAt,
-    seekedAt: seeked.frameCount,
-    /** Frames before the still that the seeking run computed (none), and the first it did compute. */
-    computedBefore: computed.filter((f) => f < seekAt).length,
-    firstComputed: computed[0]!,
-    playedMoves,
-    seekedMoves,
-    matches,
-    /** The dot's x at frames 1 to the last, played and seeked. */
-    playedX: playedX.slice(1),
-    seekedX,
-  };
+  if (!seekedFrame || firstComputed !== seekAt) throw new Error('A seek must start at the requested frame');
+  return { seekAt, played: frames[seekAt]!, seeked, playedFrame, seekedFrame, playedMoves, seekedMoves, matches, playedX, seekedX };
 }
 /** The dot's x on a frame of the tiny scene, to three places, with -0 as 0. */
 function dotX(s: Scene): number {
@@ -169,17 +156,12 @@ function dotX(s: Scene): number {
   return +dot.center()[0].toFixed(3) + 0;
 }
 
-// How the classes are shown, apart from their source: the links walked, the notes and what stays
-// undimmed. That is `shown`, not the model; the diagram's view draws it, and each change is a sync.
-type ClassesShown = { walked: [string, string][]; notes: PictureNote[]; dim: string[] | null };
 /** After the staged steps: the frame the still seeks to, and the scene time of each frame. */
 type LanternState = { frameAtSeek?: number; ruler?: { fps: number; times: number[] } };
-/** The pipeline's walked links, and how the classes are shown. */
-type LanternShown = { flowWalked?: [string, string][]; classes?: ClassesShown };
 
 export default class LanternExplainer extends Scene {
   override state: LanternState = {};
-  override shown: LanternShown = {};
+  override shown: DiagramPicture = {};
 
   static meta = {
     sources: [
@@ -231,15 +213,12 @@ export default class LanternExplainer extends Scene {
     const answer = answerOf(this);
     const motion = settingsOf(this, LanternExplainer).motion;
     const s = stage(this, { headingSize: 0.6, style: STYLE });
-    const ink = s.look.ink,
-      emphasis = s.look.emphasis,
-      soft = s.look.soft;
     const c = s.look;
 
     // The tiny scene with both kinds of motion: this scenario's, and the other one the last step compares.
     const runs = {
-      blend: await runDemo(ink, emphasis, soft, 'blend'),
-      nudge: await runDemo(ink, emphasis, soft, 'nudge'),
+      blend: await runDemo(c, 'blend'),
+      nudge: await runDemo(c, 'nudge'),
     };
     const run = runs[motion];
     const match = run.played === run.seeked;
@@ -248,11 +227,8 @@ export default class LanternExplainer extends Scene {
       throw new Error('Blending must match playback and the nudge must not; the seek step would be false');
     if (runs.blend.played !== runs.nudge.played)
       throw new Error('Played, both scenes must give the same frame at t; the first step says so');
-    if (run.seekAt !== Math.round(SEEK_T * this.fps) || run.firstComputed !== run.seekAt || run.computedBefore !== 0)
-      throw new Error('A seek must compute no frame before t and land on the played frame number');
-    if (run.seekAt !== run.seekedAt) throw new Error('A seek must land on the played frame number');
-    /** A frame of the tiny scene as the steps record it: what it shows, and its SVG's fingerprint and length. */
-    const still = (frame: Mobject[], svg: string): Still => ({ frame: frameOf(frame), svg: fingerprint(svg), chars: svg.length });
+    if (run.seekAt !== Math.round(SEEK_T * this.fps)) throw new Error('The demonstration and ruler need the same clock');
+    const still = (frame: TinyFrame, svg: string): Still => ({ frame, svg: fingerprint(svg), chars: svg.length });
     const played = still(run.playedFrame, run.played),
       seeked = still(run.seekedFrame, run.seeked);
     const print = played.svg, seekPrint = seeked.svg;
@@ -277,7 +253,7 @@ export default class LanternExplainer extends Scene {
         // The played frame, and where the still will be taken; what the still shows is not yet known.
         state: { at, played },
         // Where the seeked dot lands, from the two runs: as played when they match, else short of it.
-        predict: { options: ['Halfway, as played', 'Short of halfway', 'Past halfway'], answer: match ? 0 : run.seekedMoves < run.playedMoves ? 1 : 2 },
+        predict: { options: ['Halfway, as played', 'Short of halfway', 'Past halfway'], answer: seeked.frame.dot === played.frame.dot ? 0 : seeked.frame.dot < played.frame.dot ? 1 : 2 },
         describe: (st) =>
           `Left: the tiny scene ${playedLabel(st.at)}, the dot halfway along its track, fingerprint ${st.played.svg}. Right: an empty frame marked with a question mark, ${seekedLabel(st.at)}.`,
         draw: (st) => playedPicture(st, c),
@@ -339,16 +315,13 @@ export default class LanternExplainer extends Scene {
     const flowAt: Box = [-7.35, RULER_TOP + 0.2, 7.35, 2.95];
     const flow = await s.show({ source: FLOW }, { box: bleed(flowAt, [606.6, 222.7], [40, 40, 566.6, 182.7]) });
     inside(flow, ['Author', 'Browser', 'Trace', 'PNG'], flowAt, regionBox('top', { bottom: RULER_TOP }));
-    // The links walked are how the pipeline is shown, not the model: they live in `shown`, and the
-    // pipeline is shown by a view that draws them as a trail.
-    this.shown.flowWalked = [];
-    const flowView = s.diagramView(flow, (_st, sh) => ({ marks: flow.trail(field(sh, 'flowWalked')) }));
+    const flowView = s.diagramView(flow, (_, shown) => shown);
     const paced: [string, string][] = [
       ['Clock', 'Browser'],
       ['Clock', 'Trace'],
     ];
     await flow.walk(paced, { parallel: true });
-    this.shown.flowWalked = paced;
+    this.shown.marks = flow.trail(paced);
     await flowView.sync();
     // Frame times from the scene's own fps; two sinks pace the same frames differently.
     this.state.frameAtSeek = run.seekAt;
@@ -366,27 +339,17 @@ export default class LanternExplainer extends Scene {
     const classesAt: Box = [-6.1, -3.55, 1.0, 2.95];
     const classes = await s.show({ source: CLASSES }, { box: bleed(classesAt, [397.786, 370.7], [40, 40, 358, 331]) });
     inside(classes, ['Scene', 'Mobject', 'Animation', 'Sink'], classesAt, regionBox('full', { right: classesAt[2] + 0.3 }));
-    this.shown.classes = { walked: [], notes: [], dim: null } satisfies ClassesShown;
-    const drawClasses = (_st: LanternState, sh: LanternShown) => {
-      const c = field(sh, 'classes');
-      return { marks: classes.trail(c.walked), notes: c.notes, dim: c.dim };
-    };
-    const classesView = s.diagramView(classes, drawClasses);
-    const showClasses = async (change: Partial<ClassesShown>) => {
-      this.shown.classes = { ...field(this.shown, 'classes'), ...change };
+    this.shown = {};
+    const classesView = s.diagramView(classes, (_, shown) => shown);
+    for (const to of ['Mobject', 'Animation', 'Sink']) {
+      const hop = [['Scene', to]] as const;
+      await classes.walk(hop);
+      this.shown.marks = { ...this.shown.marks, ...classes.trail(hop) };
       await classesView.sync();
-    };
-    for (const hop of [
-      ['Scene', 'Mobject'],
-      ['Scene', 'Animation'],
-      ['Scene', 'Sink'],
-    ] as [string, string][]) {
-      await classes.walk([hop]);
-      await showClasses({ walked: [...field(this.shown, 'classes').walked, hop] });
     }
     // What the sink does with a frame, beside it: it reads; it never changes a mobject.
     const sinkBox = classes.get('Sink').box()!;
-    const reads = sinkNote(sinkBox, soft);
+    const reads = sinkNote(sinkBox, c.soft);
     await s.enter(reads, { describe: 'Beside Sink: it reads each frame and changes nothing.' });
     // src/animation.ts:1-3 and 79-83: begin() copies the starting mobject; every frame blends two fixed endpoints.
     await this.step('begin', {
@@ -395,8 +358,10 @@ export default class LanternExplainer extends Scene {
       caption: `begin() copies the starting object. Each frame blends that copy with a fixed end by an amount set only by how far through its run time the animation is. Halfway through the duration therefore means halfway between the endpoints. In contrast, dot.shift(step) adds to the position accumulated by earlier frames.`,
     });
     await s.clearOverlays();
-    await showClasses({ walked: [] });
-    await showClasses({ notes: [{ id: 'Animation', text: 'endpoints fixed at begin()', side: 'below' }] });
+    this.shown = {};
+    await classesView.sync();
+    this.shown.notes = [{ id: 'Animation', text: 'endpoints fixed at begin()', side: 'below' }];
+    await classesView.sync();
     const anim = classes.get('Animation').box()!,
       mob = classes.get('Mobject').box()!;
     // Beside the two boxes it is about: begin() copies a mobject, and the frames blend from that copy.
@@ -415,7 +380,8 @@ export default class LanternExplainer extends Scene {
       { at: [anim[2] + 0.25, anim[1], anim[2] + 4.2, mob[3]], size: 0.19 },
     );
     // Scene and Sink stay as dimmed context around the two classes this step explains.
-    await showClasses({ dim: ['Mobject', 'Animation'] });
+    this.shown.dim = ['Mobject', 'Animation'];
+    await classesView.sync();
     // Keep all four classes whole. The framed reader removes the stage heading, so it cannot
     // conceal context cut by an authored close-up; phone tours provide the closer reading views.
     await s.focus([-8, -4.5, 8, 4.5], { exact: true });
