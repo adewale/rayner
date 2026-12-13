@@ -1,5 +1,4 @@
 import { refuse } from '../../../explain/index.ts';
-import type { Refusal } from '../../../explain/index.ts';
 // The Tower of Hanoi's constraints: three pegs, one disk moved at a time from the top of a peg,
 // onto an empty peg or a larger disk. What it leaves out: more than three pegs; and the fewest-move
 // counts are proved by searching every arrangement of three, four and five disks (model.test.ts),
@@ -13,13 +12,21 @@ export type Tower = { pegs: number[][] };
 /** `n` disks on peg A, the largest at the bottom. */
 export const start = (n: number): Tower => ({ pegs: [Array.from({ length: n }, (_, i) => n - i), [], []] });
 
+/** A move names its source and target pegs in order. */
+export function endpoints({ pegs }: Tower, move: Move) {
+  const peg = (name: string) => pegs['ABC'.indexOf(name)]!;
+  return { from: peg(move[0]!), to: peg(move[2]!) };
+}
+
 /** The tower after `move`, or the rule that refuses it. */
-export function next({ pegs }: Tower, move: Move): Tower | Refusal {
-  const [from, to] = ['ABC'.indexOf(move[0]!), 'ABC'.indexOf(move[2]!)];
-  const disk = pegs[from]!.at(-1), under = pegs[to]!.at(-1);
+export function next(tower: Tower, move: Move) {
+  const copy = structuredClone(tower);
+  const { from, to } = endpoints(copy, move);
+  const disk = from.pop(), under = to.at(-1);
   if (disk === undefined) return refuse(`peg ${move[0]} is empty`);
   if (under !== undefined && under < disk) return refuse(`disk ${disk} cannot sit on the smaller disk ${under}`);
-  return { pegs: pegs.map((p, i) => (i === from ? p.slice(0, -1) : i === to ? [...p, disk] : p)) };
+  to.push(disk);
+  return copy;
 }
 
 /** Carry the top `n` disks: the `n − 1` above go to the spare peg, disk `n` moves, then they follow it. */
