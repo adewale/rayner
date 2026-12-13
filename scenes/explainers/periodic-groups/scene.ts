@@ -208,7 +208,8 @@ export default class PeriodicGroupsExplainer extends Scene {
         stack: `${list(longRows.map(m => m.symbol))} each start in the ${place} cell. Move 14 below and they line up with Cu in column ${sum}.`,
         landing: [
           `Filling rule: ${shorthand(filling, z)}, so ${sum}.`,
-          `NIST lists ${shorthand(actual, z)}: still ${counted(actual, z)} after [${coreSymbol}].`,
+          `NIST lists ${shorthand(actual, z)}, so ${beyondCore(actual, z).map(s => s.electrons).join(' + ')} = ${counted(actual, z)}.`,
+          `One fewer in 4s, one more in 3d. Still group ${group}.`,
         ],
         blocks: 'Copper is one of the 20 exceptions: the rule gives 4s² 3d⁹ and NIST lists 3d¹⁰ 4s¹. Both put 11 electrons after argon, so the group is 11 either way.',
         title: 'Copper, silver and gold all end in d¹⁰ s¹',

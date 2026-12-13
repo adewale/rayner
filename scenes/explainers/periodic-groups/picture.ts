@@ -424,7 +424,11 @@ export function drawNotes(state: PeriodicState, { z, group, members, jumps, fami
   if (note === 'blocks') {
     // The scenario's configuration and where its last electron lands, in the empty space above the d block.
     say('2 + 10 + 6 = 18 numbered columns', [NOTE_X, rowY(1)], { size: 0.3, bold: true });
-    (state.landing ?? []).forEach((line, i) => say(line, [NOTE_X, rowY(1) - 0.5 - i * 0.38], { size: 0.27 }));
+    const landing = keyed(new Group(), 'periodic-landing');
+    (state.landing ?? []).forEach((line, i) =>
+      landing.add(new Text(line, { fontSize: 0.27, color: INK }).moveTo([NOTE_X, rowY(1) - 0.5 - i * 0.38], [-1, 0])),
+    );
+    picture.add(landing);
   }
   if (note === 'family') {
     // Beside each member, NIST's configuration with the endings lined up: the core

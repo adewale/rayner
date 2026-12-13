@@ -229,7 +229,7 @@ test('the opening comparison and the answer note show the independently expected
     na: ['Sodium: 1s² 2s² 2p⁶ 3s¹', '3s¹ starts a run of 2: s column 1, group 1.'],
     cl: ['Chlorine: 1s² 2s² 2p⁶ 3s² 3p⁵', '5th p column, after 2 s and 10 d: 2 + 10 + 5 = 17.', 'Its 7 after neon alone would say 7: 10 short.'],
     fe: ['Iron: 1s² 2s² 2p⁶ 3s² 3p⁶ 4s² 3d⁶', '6th d column, after 2 s: 2 + 6 = 8.'],
-    cu: ['Filling rule: [Ar] 4s² 3d⁹, so 2 + 9 = 11.', 'NIST lists [Ar] 3d¹⁰ 4s¹: still 11 after [Ar].'],
+    cu: ['Filling rule: [Ar] 4s² 3d⁹, so 2 + 9 = 11.', 'NIST lists [Ar] 3d¹⁰ 4s¹, so 10 + 1 = 11.', 'One fewer in 4s, one more in 3d. Still group 11.'],
     he: ['Helium: 1s², column 2 by its run (He?),', 'but 1s² fills shell 1, as 2s² 2p⁶ fills neon’s shell 2.'],
   };
   // The stack step's note: where the last electron lands, counted in unnamed run widths.
@@ -240,6 +240,8 @@ test('the opening comparison and the answer note show the independently expected
     cu: 'Copper: column 11',
     he: 'Helium: column 2',
   };
+  assert.deepEqual(PeriodicGroupsScene.settings[0].options.map(o => o.value).sort(), Object.keys(landings).sort());
+  assert.deepEqual(Object.keys(families).sort(), Object.keys(landings).sort());
   let steps = 0, members = 0, jumps = 0, lines = 0, ghosts = 0, stacks = 0;
   for (const [element, expected] of Object.entries(families)) {
     const Source = withSettings(PeriodicGroupsExplainer, { element });
@@ -304,6 +306,10 @@ test('the opening comparison and the answer note show the independently expected
           });
         } else {
           let previousY = words('2 + 10 + 6 = 18 numbered columns').center()[1];
+          // The review follows this whole note. Check exactly which lines it owns,
+          // even when a missing or misplaced row would leave the group visible.
+          const rows = one('periodic-landing').family().filter(m => m instanceof Text);
+          assert.deepEqual(rows.map(row => row.text), landings[element], `${element}: landing lines`);
           for (const line of landings[element]!) {
             const said = words(line);
             assert.ok(said.center()[1] < previousY, `${element}: ${line} reads below the line before it`);
@@ -329,5 +335,5 @@ test('the opening comparison and the answer note show the independently expected
     assert.deepEqual(visited, ['column', 'stack', 'blocks']);
   }
   assert.equal(steps, 15); assert.equal(members, 28); assert.equal(jumps, 23);
-  assert.equal(lines, 11); assert.equal(ghosts, 1); assert.equal(stacks, 5);
+  assert.equal(lines, Object.values(landings).flat().length); assert.equal(ghosts, 1); assert.equal(stacks, 5);
 });
