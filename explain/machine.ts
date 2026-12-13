@@ -300,9 +300,9 @@ export class Machine<S extends object, E extends string> {
    * where the state is finished and the model would take the event. The bound is asked first, so
    * `next` is never asked for a state the story does not reach.
    */
-  outcome(state: S, event: E): Outcome<S> {
-    if (!this.spec.events.includes(event)) throw new RangeError(`machine.send(): this machine takes ${this.spec.events.join(', ')}, not ${String(event)}`);
-    return outcomeOf(this.spec, state, event, 'machine.send()');
+  outcome(state: S, event: E, api = 'machine.send()'): Outcome<S> {
+    if (!this.spec.events.includes(event)) throw new RangeError(`${api}: this machine takes ${this.spec.events.join(', ')}, not ${String(event)}`);
+    return outcomeOf(this.spec, state, event, api);
   }
 
   /** @internal What the model alone says of `event` from `state`, the story's bound aside: the next state, or a refusal and its reason. */
@@ -359,13 +359,26 @@ export class Machine<S extends object, E extends string> {
     return turnAction(this.scene, 'machine.send()', play.runTime, () => play, [stateTarget(this.scene)]);
   }
 
+  /** The starting model and the model after each event, without changing the scene or creating actions.
+   * Uses the same pure rules and refusals as sendSequence. Playback runs the rules again. */
+  preview(events: readonly E[], from: S = this.scene.state): [S, ...S[]] {
+    const api = 'machine.preview()';
+    const states: [S, ...S[]] = [cloneJson(from, api, 'from') as S];
+    for (const event of events) states.push(this.accepted(event, states.at(-1)!, api));
+    return states;
+  }
+
+  private accepted(event: E, before: S, api: string): S {
+    const o = this.outcome(before, event, api);
+    if ('beyond' in o) throw new RangeError(`${api}: ${String(event)} is beyond the story in ${JSON.stringify(before)}: ${o.beyond}`);
+    if ('refused' in o) throw new RangeError(`${api}: ${String(event)} is refused in ${JSON.stringify(before)}${o.refused ? `: ${o.refused}` : ''}`);
+    return o.next;
+  }
+
   /** What one event plays from `from` (see send): its state change, then the views' morph or the transition and the views' finish. */
   private schedule(event: E, from: S) {
     const before = cloneJson(from, 'machine.send()', 'from') as S;
-    const o = this.outcome(before, event);
-    if ('beyond' in o) throw new RangeError(`machine.send(): ${String(event)} is beyond the story in ${JSON.stringify(before)}: ${o.beyond}`);
-    if ('refused' in o) throw new RangeError(`machine.send(): ${String(event)} is refused in ${JSON.stringify(before)}${o.refused ? `: ${o.refused}` : ''}`);
-    const after = o.next;
+    const after = this.accepted(event, before, 'machine.send()');
     const { views } = this.spec;
     const transition = this.transitionPlay(event, before, after);
     const built = canonicalJson(before);

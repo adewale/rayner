@@ -53,8 +53,9 @@ await machine.sendSequence(['close', 'lock']);
 ```
 
 A reader who tries the door here starts with it locked. Exploration still starts with it open.
-For a different exploration origin, pass `start` explicitly. [Sort as Text](../scenes/tutorial/sort-as-text/scene.ts)
-starts the demonstration with unsorted numbers and lets readers add numbers to the sorted row.
+Build the machine when the scene reaches the state where exploration should begin.
+[Sort as Text](../scenes/tutorial/sort-as-text/scene.ts) creates it after sorting, when readers
+can add numbers to the sorted row. Supply `start` only for a different exploration origin.
 
 `machine.spec` contains the resolved rules. It keeps frozen copies of the event list, views list,
 labels and transition map. Each read of `machine.spec.start` returns a fresh copy.
@@ -99,9 +100,16 @@ one chapter of a state that changes shape ([typed state](REFERENCE.md#typed-stat
 
 `machine.send(event, from?)` builds one event's schedule for one state (the scene's state by
 default) and refuses to play from any other, so a replay cannot drift from the model.
-`sendSequence(events, from?)` chains them. Those two are what a scene calls, and each returns an
+`sendSequence(events, from?)` chains them. Each returns an
 [action](REFERENCE.md#actions): await it, or hand it to `play()`, a `Succession` or a group, and a
 step that ends with one never played fails, as it does for a stage verb.
+
+If a prediction needs a future value, reuse the events you will play. For example,
+`const [, closed, locked] = machine.preview(['close', 'lock'])` gives the two outcomes after
+the starting state. `preview(events, from?)` returns the starting model followed by one model
+per event. It starts at the current scene state by default and stops with the same refusal or
+story limit as playback. It leaves the scene alone, makes no animations and records no events.
+Playback runs the pure rules again. For values already reached, read the scene state directly.
 
 `rayner check` and the player read the rest from the spec. What an event does from a state is the
 next state, a refusal with the reason `next` gave, or the story's bound. Exploration visits every

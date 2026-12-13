@@ -1192,3 +1192,37 @@ test('one transition rule follows the declared events, including prototype names
   })(new NullSink()).run();
   assert.deepEqual(seen, [['__proto__', 0, 1], ['name', 1, 2], ['constructor', 2, 3]]);
 });
+
+test('preview predicts accepted JSON states without playing or preparing motion', async () => {
+  const scene = Object.assign(new Scene(new NullSink()), { state: { n: 0, omitted: undefined } });
+  let effects = 0;
+  const machine = new Machine<Counter, 'tick' | 'stop' | 'late'>(scene, {
+    start: { n: 2 }, events: ['tick', 'stop', 'late'], views: [],
+    next: (state, event) => event === 'stop' ? refuse('paused') : count(state),
+    bound: (_, event) => event === 'late' ? 'outside' : undefined,
+    end: state => state.n === 2 ? 'done' : undefined,
+    result: () => { effects++; return {}; },
+    runTime: () => { effects++; return 0.1; },
+  });
+  assert.deepEqual(machine.preview([]), [{ n: 0 }]);
+  const first = machine.preview(['tick', 'tick']);
+  assert.deepEqual(first, counted.slice(0, 3));
+  assert.deepEqual(machine.preview(['tick'], { n: 1 }), [{ n: 1 }, { n: 2 }]);
+  first[0].n = 8;
+  assert.equal(scene.state.n, 0);
+  for (const [events, message] of [
+    [ticks, /beyond the story.*done/],
+    [['stop'], /refused.*paused/],
+    [['late'], /beyond the story.*outside/],
+    [['bad' as never], /this machine takes/],
+  ] as const) {
+    assert.throws(() => machine.preview(events), message);
+    assert.throws(() => machine.sendSequence(events), message);
+  }
+  assert.deepEqual(scene.evidence, []);
+  assert.equal(effects, 0);
+  await scene.step('answer');
+  await machine.sendSequence(['tick', 'tick']);
+  assert.deepEqual(scene.state, first[2]);
+  assert.equal(effects, 2);
+});
