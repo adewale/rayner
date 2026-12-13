@@ -33,9 +33,10 @@ picture module that draws the state, a scene whose last step is live, and the re
 (`scenes/tutorial/door`). It passes `rayner check` and
 `rayner review` as written.
 
-The door is also a worked authored transition. Start with `model.ts`: `doorNext` returns the
-next durable state or a refusal. `picture.ts` draws that state with keys for the frame, panel,
-word and bolt. In `scene.ts`, the `close` transition obtains `t.choreograph(door)`, morphs
+In `model.ts`, `DOOR_EVENTS` sets the button order and defines the `DoorEvent` type. Removing
+a button also makes stale references to that event a type error. `doorNext` returns the next
+state or a refusal. The scene starts the machine from `this.state` and passes `drawDoor`
+directly to `s.view`. The frame, panel, word and bolt each have a key. In `scene.ts`, the `close` transition obtains `t.choreograph(door)`, morphs
 `door:panel` for 0.3 seconds, then calls `c.rest({runTime:0.25})`. The new word appears after
 the panel closes. The other events use the default keyed sync. When replacing the starter,
 change the model and its independent test, draw its states, then author motion between those

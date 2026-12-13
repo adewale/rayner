@@ -1,11 +1,9 @@
 import { Group, Rectangle, Text, keyed } from '../../../src/index.ts';
+import type { DrawContext } from '../../../explain/index.ts';
 import type { DoorState } from './model.ts';
 
-/** The stage's colours a door is drawn in. */
-export type Ink = { ink: string; paper: string; soft: string; emphasis: string };
-
 /** The door as the state says: its frame, its panel (shut, or swung open at the hinge), the bolt when locked, and the word. */
-export function drawDoor(st: DoorState, { ink, paper, soft, emphasis }: Ink): Group {
+export function drawDoor(st: DoorState, _shown: object, { look: { ink, paper, soft, emphasis } }: DrawContext): Group {
   const shut = st.door !== 'open';
   const frame = new Rectangle({ width: 2.6, height: 4, stroke: ink, strokeWidth: 0.06, fill: paper }).moveTo([0, 0.1]);
   const panel = new Rectangle({ width: shut ? 2.3 : 0.5, height: shut ? 3.7 : 3.9, stroke: ink, strokeWidth: 0.04, fill: soft, fillOpacity: 0.35 })

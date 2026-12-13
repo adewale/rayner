@@ -6,7 +6,7 @@ import type { Tower } from './model.ts';
 const colors = ['#92E1D4', '#99C6FF', '#FFD08C', '#F9A7B6'];
 
 /** The number travels with its disk. Peg heights depend only on the total disk count. */
-export function drawTower({ pegs }: Tower, { look: { ink, soft } }: DrawContext) {
+export function drawTower({ pegs }: Tower, _shown: object, { look: { ink, soft } }: DrawContext) {
   const height = pegs.flat().length * 0.62 + 0.32;
   const board = new Group(), disks: Group[] = [];
   pegs.forEach((items, i) => {

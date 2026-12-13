@@ -1,18 +1,18 @@
 import { Scene, Succession } from '../../../src/index.ts';
 import { stage, Machine } from '../../../explain/index.ts';
-import { DOOR_EVENTS, doorNext, doorStart, type DoorState } from './model.ts';
+import { DOOR_EVENTS, doorNext, doorStart } from './model.ts';
 import { drawDoor } from './picture.ts';
 
 // A machine explainer: the model in model.ts drives the door, the picture is a view of the state,
 // and the step where the machine last plays is live, so the reader presses the events there.
 export default class DoorMachine extends Scene {
-  override state: DoorState = doorStart();
+  override state = doorStart();
 
   override async construct() {
     const s = stage(this);
-    const door = s.view((st, _shown, drawing) => drawDoor(st, drawing.look), 'center');
+    const door = s.view(drawDoor, 'center');
     const machine = new Machine(this, {
-      start: doorStart(), events: DOOR_EVENTS, next: doorNext, views: [door],
+      start: this.state, events: DOOR_EVENTS, next: doorNext, views: [door],
       // Close the panel before its new word appears. All other events use keyed sync.
       transition: { close(t) {
         const c = t.choreograph(door);

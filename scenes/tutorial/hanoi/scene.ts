@@ -11,7 +11,7 @@ export default class Hanoi extends Scene {
   override async construct() {
     const n = this.state.pegs[0]!.length, moves = solve(n), half = (moves.length - 1) / 2;
     const s = stage(this, { headingSize: 0.54 });
-    const tower = s.view((t, _, drawing) => drawTower(t, drawing), 'center');
+    const tower = s.view(drawTower, 'center');
     const machine = new Machine(this, {
       start: this.state, events: MOVES, next, views: [tower], runTime: 1,
       end: t => finished(t, n) ? 'the tower is on C' : undefined,

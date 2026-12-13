@@ -19,7 +19,7 @@ export default class SortAsText extends Scene {
     const s = stage(this);
     const { compare, values } = this.state;
     const asText = compare === 'none';
-    const picture = s.view((st, _shown, drawing) => drawSort(drawing, st), 'center');
+    const picture = s.view(drawSort, 'center');
     // The reader's buttons: each puts a number on the end of the array. Its sorted box flies down
     // from just under where the number joins the array, along the gap between the rows and down into
     // its place, over no other number, after the boxes it passes have made room.
