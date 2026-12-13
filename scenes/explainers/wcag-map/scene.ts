@@ -202,16 +202,15 @@ export default class WcagMapExplainer extends Scene {
     this.state.v20 = t20;
     const plain: MapShown = { marked: [], notes: [], dim: null };
     const toneColor = (tone: Tone) => (tone === 'good' ? s.look.good : tone === 'bad' ? s.look.bad : d.emphasis);
-    const drawMap = (_st: WcagState, sh: { map?: MapShown }) => {
+    this.shown.map = plain;
+    const mapView = s.diagramView(d, (_st, sh) => {
       const m = field(sh, 'map');
       return {
         marks: Object.fromEntries(m.marked.flatMap((g) => g.ids.map((id) => [id, { color: toneColor(g.tone), as: g.as }]))),
         notes: m.notes,
         dim: m.dim,
       };
-    };
-    this.shown.map = plain;
-    let mapView = s.diagramView(d, drawMap);
+    });
     const showMap = async (change: Partial<MapShown>) => {
       this.shown.map = { ...field(this.shown, 'map'), ...change };
       await mapView.sync();
@@ -219,9 +218,7 @@ export default class WcagMapExplainer extends Scene {
     /** The map morphed to `next`: its marks go first, since the live map the morph moves shows none, then it is shown by its view again. */
     const morphMap = async (...args: Parameters<typeof d.morph>) => {
       if (JSON.stringify(this.shown.map) !== JSON.stringify(plain)) await showMap(plain);
-      s.liveDiagram(d);
-      await d.morph(...args);
-      mapView = s.diagramView(d, drawMap);
+      await s.liveDiagram(d, () => d.morph(...args));
     };
 
     // ------------------------------------------------------------------ 2.1

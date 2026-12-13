@@ -171,7 +171,7 @@ export default class BashExplainer extends Scene {
       },
       { box: TOP },
     );
-    let flowView = diagramView(flow, 'flow');
+    const flowView = diagramView(flow, 'flow');
     const loop = await codePanel(
       [
         'stdout = ""',
@@ -202,11 +202,9 @@ export default class BashExplainer extends Scene {
     // The code panel goes, and the diagram's notes and trail with it; the live diagram takes the edit.
     this.shown = { ...this.shown, flow: PLAIN };
     await this.play(flowView.sync({ runTime: 0.3 }), new FadeOut(loop, { runTime: 0.3 }));
-    s.liveDiagram(flow);
-    await flow.morph({
+    await s.liveDiagram(flow, () => flow.morph({
       source: `graph LR\nInput[empty stdin] --> Echo[echo hello]\nEcho --> Tr[tr a-z A-Z]\nTr --> File[${FILE}]`,
-    });
-    flowView = s.diagramView(flow, (_st, sh) => field(sh, 'flow'));
+    }));
     await noted(flowView, 'flow', { id: 'File', text: q(run.shell.fs[FILE]!), side: 'below' });
     const before = await cardView(
       (st) => [

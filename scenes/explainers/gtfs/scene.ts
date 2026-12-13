@@ -284,7 +284,7 @@ export default class GtfsExplainer extends Scene {
     // The calendar the trip's service_id points to is in view too, whole, for the next step.
     await er.enlarge(['entity:ROUTE', 'entity:TRIP', 'entity:CALENDAR'], { zoom: ZOOM });
     this.shown.er = { marked: [], as: null } satisfies ErMarks;
-    let erView = s.diagramView(er, drawEr(er));
+    const erView = s.diagramView(er, drawEr(er));
     await markEr(erView, { marked: ['rel:ROUTE-TRIP#0'], as: null });
     // `ab1`: the trip the column follows, as trips.txt has it.
     this.state.tripsByRoute = Object.fromEntries(tripsByRoute);
@@ -328,9 +328,7 @@ export default class GtfsExplainer extends Scene {
     });
     await s.clearOverlays();
     await markEr(erView, { marked: [], as: null });
-    s.liveDiagram(er);
-    await er.enlarge(['entity:CALENDAR', 'entity:CALENDAR_DATE', 'entity:TRIP'], { zoom: ZOOM });
-    erView = s.diagramView(er, drawEr(er));
+    await s.liveDiagram(er, () => er.enlarge(['entity:CALENDAR', 'entity:CALENDAR_DATE', 'entity:TRIP'], { zoom: ZOOM }));
     await markEr(erView, { marked: ['rel:CALENDAR-TRIP#0', 'rel:CALENDAR_DATE-TRIP#0'], as: 'either table' });
     this.state.services = services;
     await column((st) => field(st, 'services').flatMap((x) => [{ head: `${x.id}, ${x.trips} trips` }, `In ${where(x)}`]));

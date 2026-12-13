@@ -76,16 +76,15 @@ export default class CacheMRExplainer extends Scene {
     });
     await s.clear();
     const flow = await s.show({ source: BEFORE }, { box: 'top' });
-    const drawFlow = (_st: CacheState, sh: { flow?: FlowState }) => {
+    this.shown.flow = { walked: [], notes: [], dim: null };
+    const flowView = s.diagramView(flow, (_st, sh) => {
       const { walked, notes, dim } = field(sh, 'flow');
       return { marks: flow.trail(walked), notes, dim };
-    };
+    });
     const showFlow = (change: Partial<FlowState>) => {
       this.shown.flow = { ...field(this.shown, 'flow'), ...change };
       return flowView.sync({ runTime: 0.45 });
     };
-    this.shown.flow = { walked: [], notes: [], dim: null };
-    let flowView = s.diagramView(flow, drawFlow);
     const codeStyle = { fontSize: 0.21, color: s.look.ink };
     const before = new Code(BEFORE_CODE, { ...codeStyle, spans: BEFORE_SPANS }),
       after = new Code(AFTER_CODE, { ...codeStyle, spans: AFTER_SPANS });
@@ -186,9 +185,7 @@ export default class CacheMRExplainer extends Scene {
     });
     // The diff's bars and what they said go; the diagram takes the same edit.
     await this.play(...[bars, lookup.outline, ...said].map((m) => new FadeOut(m, { runTime: 0.4 })));
-    s.liveDiagram(flow);
-    await flow.morph({ source: AFTER }, { ops: OPS });
-    flowView = s.diagramView(flow, drawFlow);
+    await s.liveDiagram(flow, () => flow.morph({ source: AFTER }, { ops: OPS }));
     await showFlow({ notes: [{ id: 'KV', text: 'TTL 300 s', side: 'above' }] });
     this.state.databaseReads = 'misses only';
 

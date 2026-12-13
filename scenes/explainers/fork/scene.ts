@@ -3,7 +3,7 @@ import { answerOf, having } from '../../../explain/index.ts';
 import { Scene, Text, FadeIn } from '../../../src/index.ts';
 import type { EndedStep } from '../../../src/index.ts';
 import { stage, regionBox } from '../../../explain/index.ts';
-import type { Diagram, PictureNote, View, ExplainerMeta } from '../../../explain/index.ts';
+import type { PictureNote, ExplainerMeta } from '../../../explain/index.ts';
 import { RATE_SETTING, RATES, TIMES, runAt } from '../token-bucket/example.ts';
 import { PLACEMENTS } from '../traffic-policy/model.ts';
 import { drawChoice, drawOffered, drawTimeline, drawUnbuilt, perSecond } from './picture.ts';
@@ -240,25 +240,22 @@ export default class ForkExplainer extends Scene {
     // The two architectures, what the fork deleted and the path a page takes are fixed facts of the
     // two code bases, the same in every scenario; the count of diagram families is the describer's own.
     const flow = await s.show({ source: LANTERN }, { box: ABOVE });
-    const drawFlow = (of: Diagram) => (_st: ForkState, sh: ForkShown) => {
+    this.shown.flow = { deleted: [], walked: [], notes: [], dim: null } satisfies FlowShown;
+    const flowView = s.diagramView(flow, (_st, sh) => {
       const f = field(sh, 'flow');
       return {
-        marks: { ...of.trail(f.walked), ...Object.fromEntries(f.deleted.map((id) => [id, { color: s.look.bad, as: 'deleted' }])) },
+        marks: { ...flow.trail(f.walked), ...Object.fromEntries(f.deleted.map((id) => [id, { color: s.look.bad, as: 'deleted' }])) },
         notes: f.notes,
         dim: f.dim,
       };
-    };
-    this.shown.flow = { deleted: [], walked: [], notes: [], dim: null } satisfies FlowShown;
-    let flowView: View = s.diagramView(flow, drawFlow(flow));
+    });
     const showFlow = async (change: Partial<FlowShown>, runTime = 0.45) => {
       this.shown.flow = { ...field(this.shown, 'flow'), ...change };
       await flowView.sync({ runTime });
     };
     await showFlow({ deleted: GONE });
     await showFlow({ deleted: [] }, 0.35);
-    s.liveDiagram(flow);
-    await flow.morph({ source: FORK });
-    flowView = s.diagramView(flow, drawFlow(flow));
+    await s.liveDiagram(flow, () => flow.morph({ source: FORK }));
     const path: [string, string][] = [
       ['Settings', 'Scene'],
       ['Capture', 'Snaps'],
@@ -306,9 +303,7 @@ export default class ForkExplainer extends Scene {
     const { motion, held, words } = timing;
     await s.clearOverlays();
     await showFlow({ walked: [], notes: [] });
-    s.liveDiagram(flow);
-    await flow.enlarge(['Clock', 'Page', 'Frames', 'Image', 'Check'], { zoom: 0.95 });
-    flowView = s.diagramView(flow, drawFlow(flow));
+    await s.liveDiagram(flow, () => flow.enlarge(['Clock', 'Page', 'Frames', 'Image', 'Check'], { zoom: 0.95 }));
     await showFlow({ dim: ['Clock', 'Frames', 'Image'] });
     this.state.timing = { motion: Number(motion.toFixed(2)), held: Number(held.toFixed(2)), words };
     // One bar per phase of the 'fork' step, to scale: the timing the state records.

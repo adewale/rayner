@@ -2,7 +2,7 @@ import { Scene, Group, Text, diffLines } from '../../../src/index.ts';
 import type { Box, MatchKey, Mobject } from '../../../src/index.ts';
 import { stage, setting, settingsOf, answerOf } from '../../../explain/index.ts';
 import { card, code } from '../../../explain/drawing.ts';
-import type { Diagram, DrawContext, Side, DiagramPicture, ExplainerMeta } from '../../../explain/index.ts';
+import type { DrawContext, Side, ExplainerMeta } from '../../../explain/index.ts';
 import {
   DTSTART,
   GUEST_MEETING,
@@ -299,19 +299,14 @@ export default class IcalRecurrenceExplainer extends Scene {
       // How the schema is shown, apart from its source: its notes and what stays undimmed. That is
       // `shown`, not the model; its view draws it, and each change is a sync.
       this.shown.er = plainEr;
-      erView = s.diagramView(drawn, drawEr);
-      return drawn;
+      const view = s.diagramView(drawn, (_st, sh) => field(sh, 'er'));
+      const show = async (change: Partial<ErShown>) => {
+        this.shown.er = { ...field(this.shown, 'er'), ...change };
+        await view.sync();
+      };
+      return { drawn, show };
     };
     const plainEr: ErShown = { notes: [], dim: null };
-    const drawEr = (_st: IcalState, sh: IcalShown): DiagramPicture => {
-      const e = field(sh, 'er');
-      return { notes: e.notes, dim: e.dim };
-    };
-    let erView: ReturnType<typeof s.diagramView> | undefined;
-    const showEr = async (change: Partial<ErShown>) => {
-      this.shown.er = { ...field(this.shown, 'er'), ...change };
-      await erView!.sync();
-    };
 
     // ------------------------------------------------------------------ copy
     // The prediction's answer, and the end of the story: the copy the reader chose to inspect.
@@ -319,9 +314,8 @@ export default class IcalRecurrenceExplainer extends Scene {
     const parts = `${n.masters ? `one master with ${counted(n.rrules, 'RRULE', { words: true })} and ${counted(n.exdates, 'EXDATE', { words: true })}` : 'no master'}, and ${counted(n.overrides, 'override', { words: true })}`;
     // `components`: the VEVENTs the copy holds, which Bob's stored object lists.
     const copyState = { copy, stored: n, meetings: expand(mine).map((m) => [m.start, m.cancelled] as const), components: mine };
-    let er: Diagram | undefined;
-    if (copy === 'organiser') {
-      er = await schemaStep();
+    const schemaView = copy === 'organiser' ? await schemaStep() : undefined;
+    if (schemaView) {
       await this.step('copy', {
         title: `Alice’s copy: ${counted(n.vevents, 'VEVENT', { words: true })}, one UID`,
         line: `${n.masters ? 'One master' : 'No master'} and ${counted(n.overrides, 'override', { words: true })}; her calendar shows ${numberWord(copyState.meetings.length)} meetings.`,
@@ -337,7 +331,7 @@ export default class IcalRecurrenceExplainer extends Scene {
       this.state.copy = copyState;
       const count = (k: number, word: string) =>
         k ? counted(k, word, { words: true }).replace(/^one /, '1 ').replace(/^two /, '2 ') : `no ${word}`;
-      await showEr({
+      await schemaView.show({
         dim: present,
         notes: [
           { id: 'entity:MASTER', text: count(n.masters, 'master'), side: 'above' },
@@ -394,7 +388,7 @@ export default class IcalRecurrenceExplainer extends Scene {
     }
     // Bob's copy comes first, then the two copies side by side, then the schema as a detail; Alice's copy was drawn on it.
     if (copy === 'guest') await s.steps([copiesStep()]);
-    er ??= await schemaStep();
+    const { drawn: er, show: showEr } = schemaView ?? await schemaStep();
 
     // ------------------------------------------------------------------ server
     const refused = Object.fromEntries(
@@ -427,9 +421,7 @@ export default class IcalRecurrenceExplainer extends Scene {
     ] as const;
     // The notes and dimming go first, since the live schema the morph moves shows neither; it takes the edit, then its view shows it again.
     if (copy === 'organiser') await showEr(plainEr);
-    s.liveDiagram(er);
-    await er.morph({ source: erSource('sabre') }, { ops });
-    erView = s.diagramView(er, drawEr);
+    await s.liveDiagram(er, () => er.morph({ source: erSource('sabre') }, { ops }));
     await showEr({
       notes: [
         { id: 'entity:MASTER', text: 'a second one: 415', side: 'above' },
