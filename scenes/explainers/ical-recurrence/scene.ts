@@ -1,6 +1,6 @@
 import { Scene, Group, Text, diffLines } from '../../../src/index.ts';
 import type { Box, MatchKey, Mobject } from '../../../src/index.ts';
-import { stage, setting, settingsOf, answerOf, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, answerOf } from '../../../explain/index.ts';
 import { card, code } from '../../../explain/drawing.ts';
 import type { Diagram, DrawContext, Side, DiagramPicture, ExplainerMeta } from '../../../explain/index.ts';
 import {
@@ -27,6 +27,7 @@ import type { Change, Copy, Meeting, Relation, VEvent } from './model.ts';
 import { counted, numberWord, upperFirst } from '../lib/format.ts';
 import { RULE_STARTS, week, rows, guestRows, day, copiesPicture } from './picture.ts';
 import type { CopiesState } from './picture.ts';
+import { field } from '../lib/field.ts';
 
 // Sources: RFC 5545 and RFC 4791 (sections and lines are quoted in model.ts), and
 // sabre/vobject 4.5.7 with sabre/dav 4.7.0, the library and server inside Baïkal.
@@ -133,7 +134,7 @@ export default class IcalRecurrenceExplainer extends Scene {
     // `components`: the VEVENTs Alice's object holds after each step, which her meeting list is computed from.
     this.state.series = { vevents: SERIES.length, meetings: expand(SERIES).map((m) => m.start), components: SERIES };
     /** The object as it stands: the change's, else the invitation's, else the series'. */
-    const stored = (st: IcalState) => (st.change ?? st.invite ?? having(st, 'series').series).components;
+    const stored = (st: IcalState) => (st.change ?? st.invite ?? field(st, 'series')).components;
     const codeOpts = { at: CODE, align: 'top', size: CODE_SIZE, title: 'Alice’s stored object, some lines left out', fitHeight: true } as const;
     const naturalWidth = (vs: readonly VEvent[]) => code(s.drawing, lines(vs), codeOpts).panel.width();
     // The widest of the objects shown so far: the panel widens for wider lines and then stays wide.
@@ -141,7 +142,7 @@ export default class IcalRecurrenceExplainer extends Scene {
       Math.max(...[SERIES, ...(st.invite || st.change ? [INVITED] : []), ...(st.change ? [stored(st)] : [])].map(naturalWidth));
     this.shown.stored = { added: [], focus: null } satisfies StoredShown;
     const codeView = s.view((st, sh, drawing) => {
-        const shownCode = having(sh, 'stored').stored;
+        const shownCode = field(sh, 'stored');
         const panel = code(drawing, lines(stored(st)), {
           ...codeOpts,
           width: widthFor(st),
@@ -303,12 +304,12 @@ export default class IcalRecurrenceExplainer extends Scene {
     };
     const plainEr: ErShown = { notes: [], dim: null };
     const drawEr = (_st: IcalState, sh: IcalShown): DiagramPicture => {
-      const e = having(sh, 'er').er;
+      const e = field(sh, 'er');
       return { notes: e.notes, dim: e.dim };
     };
     let erView: ReturnType<typeof s.diagramView> | undefined;
     const showEr = async (change: Partial<ErShown>) => {
-      this.shown.er = { ...having(this.shown, 'er').er, ...change };
+      this.shown.er = { ...field(this.shown, 'er'), ...change };
       await erView!.sync();
     };
 

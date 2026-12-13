@@ -27,6 +27,7 @@ import { listed, numberWord } from '../lib/format.ts';
 import { ROUTES, WHO_BOX, answerOf, drawAnswerTable, drawRoutesPanel, wrap } from './picture.ts';
 import type { Cell, Route } from './picture.ts';
 import { checkedBy } from '../lib/claims.ts';
+import { field } from '../lib/field.ts';
 
 // Sources, each fetched at the pinned tag or commit; the lines each claim rests on are quoted in
 // model.ts and beside the steps below. model.test.ts holds real Express
@@ -291,7 +292,7 @@ export default class TrustProxyExplainer extends Scene {
     const d = await s.show({ source: NETWORK }, { box: DIAGRAM });
     const plainNet: NetShown = { walked: [], marked: [], dim: null };
     const drawNet = (_st: TrustState, sh: TrustShown) => {
-      const n = having(sh, 'network').network;
+      const n = field(sh, 'network');
       return {
         marks: {
           ...d.trail(n.walked),
@@ -303,7 +304,7 @@ export default class TrustProxyExplainer extends Scene {
     this.shown.network = plainNet;
     let netView = s.diagramView(d, drawNet);
     const showNet = async (change: Partial<NetShown>) => {
-      this.shown.network = { ...having(this.shown, 'network').network, ...change };
+      this.shown.network = { ...field(this.shown, 'network'), ...change };
       await netView.sync();
     };
     /** The network hidden: its view fades with what it marks, and that leaves `shown`. */
@@ -372,7 +373,7 @@ export default class TrustProxyExplainer extends Scene {
     // Each machine on the path with the header it receives; the last is Express, whose socket address closes the card.
     const received = cardView(
       (st) => {
-        const arrived = having(st, 'arrivals').arrivals;
+        const arrived = field(st, 'arrivals');
         return [
           ...arrived.map(([id, , xff]) => [`${capital(MACHINES[id].name)} receives`, xff ?? 'none'] as const),
           ['Express’s socket address', arrived.at(-1)![1]],
@@ -424,7 +425,7 @@ export default class TrustProxyExplainer extends Scene {
     this.state.ip = mine.ip;
     this.state.sender = { name: req.sender.name, addr: req.sender.addr };
     this.state.outcome = mine.outcome;
-    const readOf = (st: TrustState) => readingsOf(having(st, 'read').read);
+    const readOf = (st: TrustState) => readingsOf(field(st, 'read'));
     // `marked`: once true, the address req.ip takes and the result's req.ip row are lit.
     const order = cardView((st) => readingRows(readOf(st)), (st) => ({
       at: regionBox(FULL, { right: 1.2, top: 2.6 }),
@@ -451,7 +452,7 @@ export default class TrustProxyExplainer extends Scene {
         return new Group(drawn, ...wrap(outcomeWords(outcome, sender.name), [b[0] + 0.1, b[1] - 0.2], b[2] - b[0] - 0.2, BIG, outcome === 'sender' ? drawing.look.good : drawing.look.bad));
       });
     s.keep(order);
-    s.keep(result, { describe: () => outcomeWords(having(this.state, 'outcome').outcome, having(this.state, 'sender').sender.name) });
+    s.keep(result, { describe: () => outcomeWords(field(this.state, 'outcome'), field(this.state, 'sender').name) });
     await this.play(new FadeIn(order), new FadeIn(result));
     this.state.marked = 'order';
     await order.sync({ match: 'text', staged: false, runTime: 0.4 });
@@ -496,7 +497,7 @@ export default class TrustProxyExplainer extends Scene {
     );
     /** The routes as the step's state records them: per setting, per route, [who, verdict] counted from Express. */
     const routesState = (st: TrustState) => {
-      const all = having(st, 'routes').routes;
+      const all = field(st, 'routes');
       const asPositions = (t: string) =>
         Object.fromEntries(ROUTES.map((q) => [q, all[t]![q].map(([who, verdict], index) => ({ who, verdict, index, addr: '' }))])) as Record<Route, Position[]>;
       // The count is the setting beside the address list.
@@ -565,7 +566,7 @@ export default class TrustProxyExplainer extends Scene {
           align: 'top',
           size: 0.3,
           title: 'express 5.3.0, lib/utils.js, compileTrust',
-          lit: having(sh, 'trustCode').trustCode.compile,
+          lit: field(sh, 'trustCode').compile,
           key: 'compile',
         }));
     const loop = s.view((_st, sh, drawing) =>
@@ -588,7 +589,7 @@ export default class TrustProxyExplainer extends Scene {
             align: 'top',
             size: 0.3,
             title: 'proxy-addr 2.0.8, index.js',
-            lit: having(sh, 'trustCode').trustCode.loop,
+            lit: field(sh, 'trustCode').loop,
             key: 'loop',
           },
         ));
@@ -637,8 +638,8 @@ export default class TrustProxyExplainer extends Scene {
     const requestsOf = (st: TrustState) =>
       REQUEST_KEYS.map((q) => ({
         q,
-        readings: readingsOf(having(st, 'readings').readings[q]),
-        outcome: having(st, 'outcomes').outcomes[q],
+        readings: readingsOf(field(st, 'readings')[q]),
+        outcome: field(st, 'outcomes')[q],
       }));
     /** A card per request, each with whether its req.ip is right under it. */
     const requestColumns = s.view((st, _shown, drawing) => {
@@ -757,8 +758,8 @@ export default class TrustProxyExplainer extends Scene {
           const current = st.setting.trust,
             { compare, compareOutcomes } = having(st, 'compare', 'compareOutcomes'),
             t = which === 0 ? current : (Object.keys(compare).find((k) => k !== current) as TrustKey),
-            ips = having(compare, t)[t],
-            outcomes = having(compareOutcomes, t)[t];
+            ips = field(compare, t),
+            outcomes = field(compareOutcomes, t);
           return keyed(
             card(drawing, REQUEST_KEYS.map((q) => [REQUEST_LABEL[q], `${ips[q]}  ${outcomes[q] === 'sender' ? 'right' : 'wrong'}`] as const),
               { at: box, align: 'top', size: SIZE, title: `trust proxy ${t === 'list' ? TRUST_CODE.list : TRUST_LABEL[t]}` },

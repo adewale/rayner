@@ -1,7 +1,7 @@
 import { Scene, Group, Text, Brace, DecimalNumber, Create, FadeIn, FadeOut, Transform, Succession, LaggedStart, MoveAlongPath, smooth, linear, keyed } from '../../../src/index.ts';
 import { PulseAlongPath, GrowFromEdge } from '../../../extras/index.ts';
 import type { Box, Mobject } from '../../../src/index.ts';
-import { stage, answerOf, having } from '../../../explain/index.ts';
+import { stage, answerOf } from '../../../explain/index.ts';
 import type { DrawContext, ExplainerMeta } from '../../../explain/index.ts';
 import { bars } from '../../../explain/drawing.ts';
 import { FIRST, ROWS, binOf, boardStory, routes } from './model.ts';
@@ -9,6 +9,7 @@ import type { BoardState, Turn } from './model.ts';
 import { FLOOR, SIZE, W, ball, binAxes, binX, drawBell, drawBoard, drawCounts, drawLattice, drawPile, hops, routePath, sideWords } from './picture.ts';
 import { percent } from '../lib/format.ts';
 import { checkedBy } from '../lib/claims.ts';
+import { field } from '../lib/field.ts';
 
 /** The three routes to the middle bin the page draws: rights first, lefts first, and alternating. */
 const MIDDLE_ROUTES: Turn[][] = [[...'RRRLLL'] as Turn[], [...'LLLRRR'] as Turn[], [...'RLRLRL'] as Turn[]];
@@ -176,7 +177,7 @@ export default class GaltonBoard extends Scene {
         caption: `The curve is an approximation, and the edges show it. One route in ${m.total} reaches the left edge bin, ${pct(m.edgeExact, 2)} of the balls; the curve gives that bin ${pct(m.edgeCurve, 2)}. The curve also keeps going past the last bin, putting ${pct(m.beyond, 2)} of its area on each side where the board has no bins at all. Use the curve for the middle of a pile like this, and count routes at its edges.`,
         state: { rows, dropped: m.total, counts: m.counts, routes: [], tails: { beyond: m.beyond, edgeCurve: m.edgeCurve, edgeExact: m.edgeExact } } as BoardState,
         draw: (st: BoardState, s: DrawContext) => {
-          const t = having(st, 'tails').tails, total = 2 ** st.rows;
+          const t = field(st, 'tails'), total = 2 ** st.rows;
           const rows = [
             { label: `Left edge bin: ${st.counts[0]} route in ${total}`, value: t.edgeExact * 100, display: pct(t.edgeExact, 2) },
             { label: 'Left edge bin, under the curve', value: t.edgeCurve * 100, display: pct(t.edgeCurve, 2) },

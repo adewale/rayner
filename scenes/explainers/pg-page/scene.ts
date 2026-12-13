@@ -18,6 +18,7 @@ import {
 import type { Scenario, Column, Share } from './model.ts';
 import { AT, CELL, COLORS, SIZE, SMALL, drawEmptyFree, drawFirstRow, drawKeyGroup, drawPage, drawPair, drawTupleGrid, gridWords, tupleOf } from './picture.ts';
 import type { TupleState } from './picture.ts';
+import { field } from '../lib/field.ts';
 
 // Sources, all at postgres/postgres tag REL_18_6; lines are quoted in lib/pg-page.ts and
 // model.test.ts, which also freezes the measurements on Postgres 18.6.
@@ -123,8 +124,6 @@ export default class PgPageExplainer extends Scene {
     const [narrow, wide] = column.startsWith('int4') ? [c, w] : [w, c];
     const isText = column !== 'int4' && column !== 'int8';
 
-    /** The parts of the state the steps so far have recorded. */
-    const st = <K extends keyof PgState>(...needs: [K, ...K[]]) => having(this.state, ...needs);
     const { cardOf, enterCard } = stateCards(s);
     // ------------------------------------------------------------------ the question, on an empty page
     // The page's outline, header and size are the same in every scenario (picture.ts).
@@ -148,7 +147,7 @@ export default class PgPageExplainer extends Scene {
     // The two value sizes the question compares, narrow integer first.
     this.state.pair = [narrow, wide].map((x) => ({ label: x.label, valueBytes: valueBytes(x) }));
     // The free space the empty page records, said in it.
-    const freeLabel = s.view((state) => drawEmptyFree(having(state, 'empty').empty.free, colours));
+    const freeLabel = s.view((state) => drawEmptyFree(field(state, 'empty').free, colours));
     await s.enter(outline, header, headerLabel, freeLabel, pageSize, { describe: pageWords });
     /** A callout drawn from the state, drawn in and kept. */
     const calloutOf = async (draw: (st: PgState) => Group) => {
@@ -162,7 +161,7 @@ export default class PgPageExplainer extends Scene {
       calloutOf((st) => callout(s.drawing, [x, y], `pd_lower ${value(st)}`, { side: 'below', gap: 0.35, size: SMALL }));
     const upperAt = ([x, y]: readonly [number, number], value: (st: PgState) => number) =>
       calloutOf((st) => callout(s.drawing, [x, y], `pd_upper ${value(st)}`, { side: 'above', gap: 0.45, size: SMALL }));
-    const emptyMarks = [await lowerAt(AT.emptyLower, (st) => having(st, 'empty').empty.lower), await upperAt(AT.emptyUpper, (st) => having(st, 'empty').empty.upper)];
+    const emptyMarks = [await lowerAt(AT.emptyLower, (st) => field(st, 'empty').lower), await upperAt(AT.emptyUpper, (st) => field(st, 'empty').upper)];
     const question = cardOf(
       ['pair'],
       (state) => [...state.pair.map((x) => [`${x.label}, value bytes`, x.valueBytes] as [string, string]), ['Rows a page', '?']],
@@ -203,17 +202,17 @@ export default class PgPageExplainer extends Scene {
       RX = 1.7,
       TOP = 2.35;
     const rowAt = (shown: PgShown): [number, number] => (shown.grid === 'left' ? [LX, TOP] : [GX, GY]);
-    const row = s.view((state) => drawFirstRow(having(state, 'row').row, colours));
-    const mine = s.view((state, shown) => drawTupleGrid(having(state, 'tuple').tuple, ...rowAt(shown), colours));
-    const keys = s.view((state) => drawKeyGroup(having(state, 'tuple').tuple, GX + 8 * CELL + 0.45, GY - 0.25, colours));
+    const row = s.view((state) => drawFirstRow(field(state, 'row'), colours));
+    const mine = s.view((state, shown) => drawTupleGrid(field(state, 'tuple'), ...rowAt(shown), colours));
+    const keys = s.view((state) => drawKeyGroup(field(state, 'tuple'), GX + 8 * CELL + 0.45, GY - 0.25, colours));
     await s.enter(row, { describe: pageWords });
-    await s.enter(mine, keys, { describe: () => gridWords(st('tuple').tuple) });
+    await s.enter(mine, keys, { describe: () => gridWords(field(this.state, 'tuple')) });
     // pageinspect on Postgres 18.6 (heap_page_items and page_header of block 0 after one insert),
     // each value said where it points: the new free-space edges, the pointer's target and the data's start.
     const byte = (v: View, x: TupleState, i: number) => v.current.family().find((m) => m.key === `pg-byte:${x.column}:${i}`)!;
     const rowMarks = [
-      await lowerAt(AT.rowLower, (st) => having(st, 'row').row.lower),
-      await upperAt(AT.rowUpper(st('row').row.stored), (st) => having(st, 'row').row.upper),
+      await lowerAt(AT.rowLower, (st) => field(st, 'row').lower),
+      await upperAt(AT.rowUpper(field(this.state, 'row').stored), (st) => field(st, 'row').upper),
     ];
     rowMarks.push(
       await calloutOf((state) => {
@@ -270,10 +269,10 @@ export default class PgPageExplainer extends Scene {
     await this.play(mine.animate.shift([LX - GX, TOP - GY]), { runTime: 0.6 });
     this.shown.grid = 'left';
     /** The titles and keys of both tuples, with the other type's grid on the right. */
-    const pair = s.view((state) => drawPair(having(state, 'tuples').tuples, LX, RX, TOP, colours));
-    await s.enter(pair, { describe: () => `${gridWords(st('tuples').tuples[0])} ${gridWords(st('tuples').tuples[1])}` });
+    const pair = s.view((state) => drawPair(field(state, 'tuples'), LX, RX, TOP, colours));
+    await s.enter(pair, { describe: () => `${gridWords(field(this.state, 'tuples')[0])} ${gridWords(field(this.state, 'tuples')[1])}` });
     // Where the two differ: the bytes one type uses for its value and the other leaves as padding.
-    const [ours, other] = st('tuples').tuples;
+    const [ours, other] = field(this.state, 'tuples');
     const differ = ours.bytes.flatMap((b, i) => (other.bytes[i] !== b ? [i] : []));
     if (differ.length) {
       const first = differ[0]!;
@@ -306,7 +305,7 @@ export default class PgPageExplainer extends Scene {
     await s.clear();
     this.state.full = { rows: p.rows, share: sh };
     /** The full page's pie, from the share the full step records. */
-    const fullPie = () => pie({ label: COLUMNS[st('column').column].label, share: st('full').full.share });
+    const fullPie = () => pie({ label: COLUMNS[field(this.state, 'column')].label, share: field(this.state, 'full').share });
     // The whole stage for the pie, so its narrow slices have room for their labels.
     let d: Diagram = await s.show({ source: fullPie() }, { box: WIDE_PIE });
 
@@ -330,7 +329,7 @@ export default class PgPageExplainer extends Scene {
     const whyPie = d;
     this.shown.pie = { marked: [] };
     const pieView = s.diagramView(whyPie, (_state, sh) => ({
-      marks: Object.fromEntries(having(sh, 'pie').pie.marked.map((id) => [id, { color: whyPie.emphasis, as: 'too small for another row' }])),
+      marks: Object.fromEntries(field(sh, 'pie').marked.map((id) => [id, { color: whyPie.emphasis, as: 'too small for another row' }])),
     }));
     this.shown.pie = { marked: ['slice:Free space'] };
     await pieView.sync({ runTime: 0.45 });

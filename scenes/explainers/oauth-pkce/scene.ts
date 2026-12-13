@@ -8,6 +8,7 @@ import { pkceFlow, theftFlow, lanes, readable, signInStart, signInNext, SIGN_IN_
 import { listed } from '../lib/format.ts';
 import { CHALLENGE, CODE, NAMES, SENDS, channelMap, laneWords, signInPicture, signInWords, tokenColor, type MessageId } from './picture.ts';
 import { checkedBy } from '../lib/claims.ts';
+import { field } from '../lib/field.ts';
 const STYLE = 'github-light';
 const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 /** A value's first six characters, as the notes say it; the server compares all of them. */
@@ -95,9 +96,9 @@ export default class OAuthExplainer extends Scene {
     await theft.reveal(stolen.map(m => m.id).filter(id => !thief.includes(id)));
     await theft.reveal(thief);
     // How each diagram is shown, its marks and notes, is in `shown` under its own name; a view draws them.
-    const diagramOf = (d: Diagram, name: 'theft' | 'seq') => s.diagramView(d, (_st, sh) => having(sh, name)[name]);
+    const diagramOf = (d: Diagram, name: 'theft' | 'seq') => s.diagramView(d, (_st, sh) => field(sh, name));
     const shows = async (v: View, name: 'theft' | 'seq', change: Partial<Shown>) => {
-      this.shown[name] = { ...having(this.shown, name)[name], ...change };
+      this.shown[name] = { ...field(this.shown, name), ...change };
       await v.sync({ runTime: 0.45 });
     };
     this.shown.theft = NOTHING_SHOWN;
@@ -125,13 +126,13 @@ export default class OAuthExplainer extends Scene {
       { box: regionBox('full', { bottom: 0, top: 3.15 }) },
     );
     this.shown = { derive: { walked: [], marked: false, lit: null } };
-    const derived = () => having(this.shown, 'derive').derive;
+    const derived = () => field(this.shown, 'derive');
     const deriveView = s.diagramView(derive, (_st, sh) => {
-      const dv = having(sh, 'derive').derive;
+      const dv = field(sh, 'derive');
       return { marks: { ...derive.trail(dv.walked), ...(dv.marked ? { C: CHALLENGE } : {}) } };
     });
     const values = s.view((_st, sh, drawing) => {
-        const { lit } = having(sh, 'derive').derive;
+        const { lit } = field(sh, 'derive');
         return card(
           drawing,
           [
@@ -174,7 +175,7 @@ export default class OAuthExplainer extends Scene {
     const seq = await s.show({ source: sequence(flow) }, { box: 'full', build: 'frame' });
     /** What a message carries, or what the server makes of it, said on the diagram under its arrow. */
     const say = (id: string, text: string, color: string = s.look.ink): PictureNote => ({ id, text, side: 'below', color });
-    const seqShown = () => having(this.shown, 'seq').seq;
+    const seqShown = () => field(this.shown, 'seq');
     let seqView: View | null = null;
     /**
      * Reveal these messages on the live diagram, then show it by its view again with the marks it

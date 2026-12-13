@@ -22,6 +22,7 @@ import {
 import { grouped } from '../lib/format.ts';
 import type { Size, Slice, Space, WholeStage } from './model.ts';
 import { checkedBy } from '../lib/claims.ts';
+import { field } from '../lib/field.ts';
 
 // Sources: e2fsprogs at tag v1.47.3 and Linux at tag v6.8; lines are quoted in model.ts and
 // model.test.ts, which also freezes mkfs.ext4 1.47.3 runs and a mounted kernel's statfs.
@@ -150,12 +151,10 @@ export default class Ext4SpaceExplainer extends Scene {
     const of = (n: number) => percent(n, l.blocks);
     const ofMeta = (n: number) => percent(n, l.metadata);
     const { cardOf, enterCard } = stateCards(s);
-    /** The state's parts the steps so far have recorded. */
-    const st = <K extends keyof Ext4State>(...needs: [K, ...K[]]) => having(this.state, ...needs);
     /** Diagram `d` shown by a view of `shown[name]`, its marks. */
     const pieView = (d: Diagram, name: PieName) => {
       this.shown = { ...this.shown, [name]: {} };
-      return s.diagramView(d, (_st, sh) => ({ marks: having(sh, name)[name] }));
+      return s.diagramView(d, (_st, sh) => ({ marks: field(sh, name) }));
     };
     /** Pie `name` marks these slices, in the pie's accent, and nothing else. */
     const markSlices = async (v: View, d: Diagram, name: PieName, ids: string[], as: string) => {
@@ -212,7 +211,7 @@ export default class Ext4SpaceExplainer extends Scene {
     await s.clear();
     this.state.df = { blocks: l.blocks, users: sp.users, gone, pie: openPie };
     // The pies are drawn from the slices each step records.
-    const d3: Diagram = await s.show({ source: pie(answerNames, `Every 4 KiB block of ${name}`, st('df').df.pie) }, { box: PIE });
+    const d3: Diagram = await s.show({ source: pie(answerNames, `Every 4 KiB block of ${name}`, field(this.state, 'df').pie) }, { box: PIE });
     this.shown.answer = {};
     const answerView = s.view((state, shown) => drawAnswer(answerSource(state), { marks: shown.answer ?? {} }));
     // Compare the picture the animation landed on with a fresh source selected from state.
@@ -256,13 +255,12 @@ export default class Ext4SpaceExplainer extends Scene {
     // Not available splits into its three parts, re-coloured from the answer's own config.
     s.liveDiagram(d3);
     await d3.morph(
-      { source: pie(answerNames, `Every 4 KiB block of ${name}`, st('reserve').reserve.pie) },
+      { source: pie(answerNames, `Every 4 KiB block of ${name}`, field(this.state, 'reserve').pie) },
       {
         ops: [
           { kind: 'rename_slice', from: 'Not available', to: 'Metadata' },
-          { kind: 'set_slice_value', label: 'Metadata', value: st('reserve').reserve.metadata },
-          ...st('reserve')
-            .reserve.pie.slice(2)
+          { kind: 'set_slice_value', label: 'Metadata', value: field(this.state, 'reserve').metadata },
+          ...field(this.state, 'reserve').pie.slice(2)
             .map((x) => ({ kind: 'add_slice', label: x.label, value: x.value })),
         ],
       },
@@ -310,8 +308,8 @@ export default class Ext4SpaceExplainer extends Scene {
       {
         source: pie(
           ['Inode tables', 'Journal', 'Other metadata'],
-          `The ${grouped(st('reserve').reserve.metadata)} metadata blocks`,
-          st('inodes').inodes.pie,
+          `The ${grouped(field(this.state, 'reserve').metadata)} metadata blocks`,
+          field(this.state, 'inodes').pie,
         ),
       },
       { box: PIE },
@@ -356,11 +354,11 @@ export default class Ext4SpaceExplainer extends Scene {
           at: CARD,
           size: SIZE,
           title: 'Journal by disk size',
-          lit: sh.journalRow == null ? null : { row: sh.journalRow, as: having(state, 'disk').disk.label },
+          lit: sh.journalRow == null ? null : { row: sh.journalRow, as: field(state, 'disk').label },
           key: 'journal',
         }));
     await enterCard(journalCard);
-    const row = steps.filter((_, i) => JOURNAL_STEPS[i]! <= st('df').df.blocks).at(-1)!;
+    const row = steps.filter((_, i) => JOURNAL_STEPS[i]! <= field(this.state, 'df').blocks).at(-1)!;
     this.shown = { ...this.shown, journalRow: row[0] };
     await journalCard.sync({ runTime: 0.4 });
 

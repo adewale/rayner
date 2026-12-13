@@ -1,10 +1,11 @@
 import { Scene, Rectangle, Dot, FadeIn, Transform, Animation, toSvgString, renderFrame, StringSink } from '../../../src/index.ts';
 import type { Box, Mobject, Vec } from '../../../src/index.ts';
-import { stage, regionBox, setting, settingsOf, answerOf, having } from '../../../explain/index.ts';
+import { stage, regionBox, setting, settingsOf, answerOf } from '../../../explain/index.ts';
 import type { Diagram, PictureNote, ExplainerMeta } from '../../../explain/index.ts';
 import { START, END, tiny, timelinePicture, checkPicture, playedLabel, seekedLabel, playedPicture, seekPicture, rulerPicture, sinkNote } from './picture.ts';
 import type { Motion, TinyFrame, Still, Seek, TimelineState, CheckState } from './picture.ts';
 import { checkedBy } from '../lib/claims.ts';
+import { field } from '../lib/field.ts';
 const STYLE = 'hand-drawn';
 
 /**
@@ -341,7 +342,7 @@ export default class LanternExplainer extends Scene {
     // The links walked are how the pipeline is shown, not the model: they live in `shown`, and the
     // pipeline is shown by a view that draws them as a trail.
     this.shown.flowWalked = [];
-    const flowView = s.diagramView(flow, (_st, sh) => ({ marks: flow.trail(having(sh, 'flowWalked').flowWalked) }));
+    const flowView = s.diagramView(flow, (_st, sh) => ({ marks: flow.trail(field(sh, 'flowWalked')) }));
     const paced: [string, string][] = [
       ['Clock', 'Browser'],
       ['Clock', 'Trace'],
@@ -353,7 +354,7 @@ export default class LanternExplainer extends Scene {
     this.state.frameAtSeek = run.seekAt;
     this.state.ruler = { fps: this.fps, times: Array.from({ length: 9 }, (_, n) => (n * 1000) / this.fps) };
     // The scene time of each frame the state records, and when each sink takes it.
-    const ruler = s.view((st) => rulerPicture(having(st, 'ruler').ruler.times, RULER_TOP, c));
+    const ruler = s.view((st) => rulerPicture(field(st, 'ruler').times, RULER_TOP, c));
     await s.enter(ruler);
 
     await this.step('objects', {
@@ -368,12 +369,12 @@ export default class LanternExplainer extends Scene {
     inside(classes, ['Scene', 'Mobject', 'Animation', 'Sink'], classesAt, regionBox('full', { right: classesAt[2] + 0.3 }));
     this.shown.classes = { walked: [], notes: [], dim: null } satisfies ClassesShown;
     const drawClasses = (_st: LanternState, sh: LanternShown) => {
-      const c = having(sh, 'classes').classes;
+      const c = field(sh, 'classes');
       return { marks: classes.trail(c.walked), notes: c.notes, dim: c.dim };
     };
     const classesView = s.diagramView(classes, drawClasses);
     const showClasses = async (change: Partial<ClassesShown>) => {
-      this.shown.classes = { ...having(this.shown, 'classes').classes, ...change };
+      this.shown.classes = { ...field(this.shown, 'classes'), ...change };
       await classesView.sync();
     };
     for (const hop of [
@@ -382,7 +383,7 @@ export default class LanternExplainer extends Scene {
       ['Scene', 'Sink'],
     ] as [string, string][]) {
       await classes.walk([hop]);
-      await showClasses({ walked: [...having(this.shown, 'classes').classes.walked, hop] });
+      await showClasses({ walked: [...field(this.shown, 'classes').walked, hop] });
     }
     // What the sink does with a frame, beside it: it reads; it never changes a mobject.
     const sinkBox = classes.get('Sink').box()!;

@@ -1,6 +1,6 @@
 import { Scene, FadeIn, FadeOut, Create, keyed } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
-import { stage, setting, settingsOf, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import { emphasised, dimension, callout } from '../../../explain/drawing.ts';
 import { sunlight, daylightYear, noonShare, noonPatch, sunDistance, declinationOn, MID_MONTH } from './model.ts';
@@ -13,6 +13,7 @@ import {
   type SeasonState,
 } from './picture.ts';
 import { checkedBy } from '../lib/claims.ts';
+import { field } from '../lib/field.ts';
 
 const PLACES: Record<string, { name: string; lat: number }> = {
   tromso: { name: 'Tromsø', lat: 69.65 },
@@ -329,7 +330,7 @@ export default class SeasonsExplainer extends Scene {
     // with this place's row marked.
     const table = (month: 'june' | 'december', title: string, box: ReturnType<typeof tableBox>) => {
       const card = s.view((st, _shown, drawing) => {
-          const rows = Object.entries(having(st, 'daylightTable').daylightTable[month]);
+          const rows = Object.entries(field(st, 'daylightTable')[month]);
           return drawDaylightTable(drawing, rows, title, box, place.name);
         });
       keyed(card, `${month}-daylight-table`);
@@ -400,7 +401,7 @@ export default class SeasonsExplainer extends Scene {
     // Solstices and equinoxes: a guide and a name at each, fixed by the calendar, and the model's day
     // length there, a view of the state's events.
     const guides = drawGuides(axes, EVENTS, colours);
-    const marks = s.view((st) => drawEventMarks(axes, having(st, 'events').events, EVENTS, colours));
+    const marks = s.view((st) => drawEventMarks(axes, field(st, 'events'), EVENTS, colours));
     s.keep(guides, {
       describe: 'Dashed lines at the March and September equinoxes and the June and December solstices',
     });

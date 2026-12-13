@@ -28,6 +28,7 @@ import { NODES, POLICY, parse, flowPanel } from './picture.ts';
 import type { FlowState } from './picture.ts';
 import { counted, listed, numberWord } from '../lib/format.ts';
 import { checkedBy } from '../lib/claims.ts';
+import { field } from '../lib/field.ts';
 
 // Sources: kubernetes/kubernetes at tag v1.37.1 and kubernetes/website at commit 0c2509f; the lines each
 // claim rests on are quoted in model.ts and beside the steps below.
@@ -206,13 +207,13 @@ export default class TrafficPolicyExplainer extends Scene {
 
     const PLAIN: ClusterShown = { marks: {}, walked: [], notes: [] };
     const drawCluster = (of: Diagram) => (_st: TrafficState, sh: { cluster?: ClusterShown }) => {
-      const c = having(sh, 'cluster').cluster;
+      const c = field(sh, 'cluster');
       return { marks: { ...of.trail(c.walked), ...c.marks }, notes: c.notes };
     };
     let clusterView: View | null = null;
     const showCluster = async (change: Partial<ClusterShown>) => {
       clusterView ??= s.diagramView(d, drawCluster(d));
-      this.shown.cluster = { ...having(this.shown, 'cluster').cluster, ...change };
+      this.shown.cluster = { ...field(this.shown, 'cluster'), ...change };
       await clusterView.sync();
     };
     const nextSlate = async () => {
@@ -518,8 +519,8 @@ export default class TrafficPolicyExplainer extends Scene {
     const half = (p: Policy, box: Box) =>
       cardOf(
         (st) => [
-          ...shareRows(Object.fromEntries(Object.entries(having(st, 'compare').compare[p]).map(([id, f]) => [id, parse(f)]))),
-          ['Second hop', inN(parse(having(st, 'hops').hops[p]))],
+          ...shareRows(Object.fromEntries(Object.entries(field(st, 'compare')[p]).map(([id, f]) => [id, parse(f)]))),
+          ['Second hop', inN(parse(field(st, 'hops')[p]))],
           ['Pod sees', p === 'local' ? 'client address' : 'node address'],
         ],
         { at: box, align: 'top', size: SIZE, title: POLICY[p], key: `traffic-compare:${p}` },

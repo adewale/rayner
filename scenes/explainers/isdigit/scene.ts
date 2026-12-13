@@ -1,5 +1,5 @@
 import { Scene, Text, Group } from '../../../src/index.ts';
-import { stage, setting, settingsOf, answerOf, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, answerOf } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import { callout, card, code } from '../../../explain/drawing.ts';
 import {
@@ -21,6 +21,7 @@ import { grouped } from '../lib/format.ts';
 import type { Char, CharId, NumericType, Predicate } from './model.ts';
 import { SIZE, drawLineup, drawSets } from './picture.ts';
 import { checkedBy } from '../lib/claims.ts';
+import { field } from '../lib/field.ts';
 
 // Sources: CPython at tag v3.15.1 and the Unicode Character Database 17.0.0. Lines are quoted beside
 // each claim here and in model.ts; CPython's own answers are frozen in model.test.ts.
@@ -141,9 +142,9 @@ export default class IsDigitExplainer extends Scene {
     // the panel and its callout centred together on the stage.
     const GUARD_SIZE = SIZE * 1.5,
       CALLOUT_GAP = 0.35,
-      returnsOf = (st: DigitState) => `returns ${TF(having(st, 'guard').guard.passes)}`;
+      returnsOf = (st: DigitState) => `returns ${TF(field(st, 'guard').passes)}`;
     const program = s.view((st, _shown, drawing) => {
-        const { predicate, passes } = having(st, 'guard').guard;
+        const { predicate, passes } = field(st, 'guard');
         // The lines that run when the check passes, or the check alone when it fails.
         const block = code(drawing, [`s = "${st.char}"`, `if s.${predicate}():`, '    n = int(s)'], {
           at: [-7.55, -4.0, 7.55, TOP],
@@ -178,7 +179,7 @@ export default class IsDigitExplainer extends Scene {
     await s.clear();
     this.state.int = int;
     const answer = (st: DigitState) => {
-      const result = having(st, 'int').int;
+      const result = field(st, 'int');
       return { parsed: 'value' in result, said: `int('${st.char}')  ${'value' in result ? `returns ${result.value}` : 'raises ValueError'}` };
     };
     // The source is the same in every scenario; the branch this character takes is its state's.
@@ -296,7 +297,7 @@ export default class IsDigitExplainer extends Scene {
         : [`# UnicodeData.txt:${c.ucdLine}`, ...rowLines(c)];
     // The quoted lines, the line with the numeric value or fields in focus.
     const quoted = s.view((st, _shown, drawing) =>
-        code(drawing, having(st, 'ucd').ucd, {
+        code(drawing, field(st, 'ucd'), {
           at: [-WIDE, -0.05, WIDE, TOP],
           size: SIZE,
           lit: { lines: id === 'han' ? 3 : 2, as: id === 'han' ? 'the numeric value' : 'the numeric fields' },
@@ -306,7 +307,7 @@ export default class IsDigitExplainer extends Scene {
     // The three fields, a view of the state's: each check's field and what the row puts in it.
     const blank = (v: string) => v || 'empty';
     const fieldRows = (st: DigitState) => {
-      const got = having(st, 'fields').fields;
+      const got = field(st, 'fields');
       return [
         ['Field 6: int(), isdecimal()', blank(got.decimal)],
         ['Field 7: isdigit()', blank(got.digit)],
@@ -363,7 +364,7 @@ export default class IsDigitExplainer extends Scene {
     this.state.accepts = Object.fromEntries(PREDICATES.map((k) => [k, accepts(k)]));
     // The counts, a view of the state's, with this scenario's check marked.
     const countRows = (st: DigitState) =>
-      PREDICATES.map((k) => [`${k}() but not int()`, grouped(having(st, 'accepts').accepts[k]!)] as const);
+      PREDICATES.map((k) => [`${k}() but not int()`, grouped(field(st, 'accepts')[k]!)] as const);
     const MARKED = `${guard}() but not int()`;
     const counts = s.view((st, _shown, drawing) =>
         card(drawing, countRows(st), {

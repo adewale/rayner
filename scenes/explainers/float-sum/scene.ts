@@ -1,12 +1,13 @@
 import { Scene, Group, Brace, MathTex, Create, FadeIn, MoveAlongPath, Transform, keyed } from '../../../src/index.ts';
 import { ArcBetweenPoints } from '../../../extras/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import { stage, setting, settingsOf, answerOf, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, answerOf } from '../../../explain/index.ts';
 import type { DrawContext, ExplainerMeta } from '../../../explain/index.ts';
 import { table } from '../../../explain/drawing.ts';
 import { SUMS, others, sumStory } from './model.ts';
 import type { SumState } from './model.ts';
 import { DIGITS, LINE_Y, digitsAt, drawLine, flag, ring, square, startAt, stored } from './picture.ts';
+import { field } from '../lib/field.ts';
 
 const CHOICE = { 'two-tenths': '0.1+0.2', 'three-tenths': '0.1+0.3' } as const;
 /** A fraction of a gap, in words: the model's places are fifths and halves here. */
@@ -182,7 +183,7 @@ export default class FloatSum extends Scene {
         caption: `Sums of decimals go through the same two roundings; what differs is where the exact sum falls between two doubles. ${list[1]!.sum} rounds onto the double for ${list[1]!.expected}, ${list[2]!.sum} rounds to the double below the one for ${list[2]!.expected}, and only ${list[3]!.sum} is exact, because halves and quarters are whole numbers over a power of two. So do not test sums of decimals with ==: compare within a tolerance, or count in whole units such as cents.`,
         state: { ...base, stored: kept, ticks, others: list } as SumState,
         draw: (st: SumState, s: DrawContext) =>
-          new Group(table(s, ['Sum', 'Prints as', 'Against'], having(st, 'others').others.map((o) => ({ key: o.sum.replace(/[^0-9]+/g, '-'), cells: [o.sum, o.prints, `${o.equal ? 'equals' : 'not'} ${o.expected}`] })),
+          new Group(table(s, ['Sum', 'Prints as', 'Against'], field(st, 'others').map((o) => ({ key: o.sum.replace(/[^0-9]+/g, '-'), cells: [o.sum, o.prints, `${o.equal ? 'equals' : 'not'} ${o.expected}`] })),
             { key: 'others', columns: { left: -7.1, gap: 0.7 }, at: [0, 2.3], gap: 1.15, size: 0.58 })),
       },
     ]);

@@ -9,6 +9,7 @@ import { exec, FILE, PIPELINE } from './model.ts';
 import type { Shell } from './model.ts';
 import { sessionOfShells, sessionNextShell, scriptBound, BASH_EVENTS } from './model.ts';
 import type { ShellSession } from './model.ts';
+import { field } from '../lib/field.ts';
 const STYLE = 'chalkboard';
 const q = (v: string) => JSON.stringify(v);
 /** The word a diagram's mark gives its parts by default, in this explainer's language. */
@@ -63,7 +64,7 @@ export default class BashExplainer extends Scene {
     const old: Shell = { fs: {}, steps: 0 };
     // How each picture is shown, apart from the model: a code panel's focus, a diagram's marks and
     // notes, a card's lit row. That is `shown`, under each picture's name; views draw it.
-    const shownOf = (name: DiagramName) => having(this.shown, name)[name];
+    const shownOf = (name: DiagramName) => field(this.shown, name);
     const show = async <K extends keyof BashShown>(v: View, name: K, value: BashShown[K], runTime = 0.45) => {
       this.shown = { ...this.shown, [name]: value };
       await v.sync({ runTime });
@@ -78,7 +79,7 @@ export default class BashExplainer extends Scene {
     /** Diagram `d` shown by a view of `shown[name]`. */
     const diagramView = (d: Diagram, name: DiagramName) => {
       this.shown = { ...this.shown, [name]: PLAIN };
-      return s.diagramView(d, (_st, sh) => having(sh, name)[name]);
+      return s.diagramView(d, (_st, sh) => field(sh, name));
     };
     /** These changes to how diagram `name` is shown, synced. */
     const showDiagram = (v: View, name: DiagramName, change: (was: DiagramShown) => Partial<DiagramShown>) =>
@@ -205,12 +206,12 @@ export default class BashExplainer extends Scene {
     await flow.morph({
       source: `graph LR\nInput[empty stdin] --> Echo[echo hello]\nEcho --> Tr[tr a-z A-Z]\nTr --> File[${FILE}]`,
     });
-    flowView = s.diagramView(flow, (_st, sh) => having(sh, 'flow').flow);
+    flowView = s.diagramView(flow, (_st, sh) => field(sh, 'flow'));
     await noted(flowView, 'flow', { id: 'File', text: q(run.shell.fs[FILE]!), side: 'below' });
     const before = await cardView(
       (st) => [
-        ['files', files(having(st, 'oldShell').oldShell)],
-        ['steps run', having(st, 'oldShell').oldShell.steps],
+        ['files', files(field(st, 'oldShell'))],
+        ['steps run', field(st, 'oldShell').steps],
       ],
       { at: BOTTOM_LEFT, align: 'top', title: 'Original shell', size: 0.3, width: 5.2 },
       'before',

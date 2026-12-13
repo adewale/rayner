@@ -1,6 +1,6 @@
 import { frames as readerFrames } from './picture.ts';
 import { Scene } from '../../../src/index.ts';
-import { stage, settingsOf, answerOf, having } from '../../../explain/index.ts';
+import { stage, settingsOf, answerOf } from '../../../explain/index.ts';
 import type { Side, ExplainerMeta } from '../../../explain/index.ts';
 import {
   GUIDELINES,
@@ -17,6 +17,7 @@ import {
 } from './model.ts';
 import type { Change, Criterion, Level, Tally, Version } from './model.ts';
 import { listed } from '../lib/format.ts';
+import { field } from '../lib/field.ts';
 
 // Of the light styles, github-light draws the root's label plainly; hand-drawn, excalidraw and pen-and-ink
 // outline it in the paper colour on a dark circle, which smears it. A mark's colour stands for a version:
@@ -202,7 +203,7 @@ export default class WcagMapExplainer extends Scene {
     const plain: MapShown = { marked: [], notes: [], dim: null };
     const toneColor = (tone: Tone) => (tone === 'good' ? s.look.good : tone === 'bad' ? s.look.bad : d.emphasis);
     const drawMap = (_st: WcagState, sh: { map?: MapShown }) => {
-      const m = having(sh, 'map').map;
+      const m = field(sh, 'map');
       return {
         marks: Object.fromEntries(m.marked.flatMap((g) => g.ids.map((id) => [id, { color: toneColor(g.tone), as: g.as }]))),
         notes: m.notes,
@@ -212,7 +213,7 @@ export default class WcagMapExplainer extends Scene {
     this.shown.map = plain;
     let mapView = s.diagramView(d, drawMap);
     const showMap = async (change: Partial<MapShown>) => {
-      this.shown.map = { ...having(this.shown, 'map').map, ...change };
+      this.shown.map = { ...field(this.shown, 'map'), ...change };
       await mapView.sync();
     };
     /** The map morphed to `next`: its marks go first, since the live map the morph moves shows none, then it is shown by its view again. */

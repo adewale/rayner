@@ -1,9 +1,10 @@
 import { frames as readerFrames, ruler, pairLines, WORD, SIZE, measuredRows, advanceCells, letterRow, letterTargets } from './picture.ts';
 import { Scene, Text, Create, FadeIn, shaperFor, Transform } from '../../../src/index.ts';
 import type { MatchSummary, FontName } from '../../../src/index.ts';
-import { stage, setting, settingsOf, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import { card, callout } from '../../../explain/drawing.ts';
+import { field } from '../lib/field.ts';
 
 const SMALL = 0.6; // the smaller copy in the letterforms step
 const STYLE = 'pen-and-ink';
@@ -145,7 +146,7 @@ export default class GlyphExplainer extends Scene {
     this.state = { ...measuring };
     this.shown.lit = named(stems);
     const gainsCard = s.view((st, sh, drawing) => {
-      const drawn = card(drawing, Object.entries(having(st, 'gains').gains).map(([name, gain]) => [name, signed(gain)]), {
+      const drawn = card(drawing, Object.entries(field(st, 'gains')).map(([name, gain]) => [name, signed(gain)]), {
         at: [-4.6, -4.25, 4.6, -1.3],
         title: `${NAME.mono} − ${NAME.sans}: +${total.toFixed(2)} units`,
         lit: sh.lit == null ? null : { row: sh.lit },

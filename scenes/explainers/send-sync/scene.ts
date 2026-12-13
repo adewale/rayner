@@ -1,11 +1,12 @@
 import { Scene, Group } from '../../../src/index.ts';
-import { stage, setting, settingsOf, answerOf, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, answerOf } from '../../../explain/index.ts';
 import { card, code } from '../../../explain/drawing.ts';
 import type { Diagram, PictureNote, View, ExplainerMeta } from '../../../explain/index.ts';
 import { SINGLES, WRAPS, OPENING, OPENING_TYPE, build, nameOf, isSend, isSync, quadrantOf, threads } from './model.ts';
 import type { Wrapper, Quadrant, Layer } from './model.ts';
 import { SIZE, SPOT, QUADRANT, chart, LEFT, RIGHT, ZOOM, valueName, columnLines, quadrantMap } from './picture.ts';
 import { checkedBy } from '../lib/claims.ts';
+import { field } from '../lib/field.ts';
 
 // Sources, all at rust-lang/rust tag 1.99.1 unless named otherwise; lines are quoted in model.ts
 // and model.test.ts.
@@ -110,8 +111,8 @@ export default class SendSyncExplainer extends Scene {
      */
     const locator = async (here: Quadrant) => {
       this.state.here = here;
-      const map = s.view((state, _shown, drawing) => quadrantMap(having(state, 'here').here, drawing.look));
-      await s.enter(map, { describe: () => `Map of the four quadrants, “${QUADRANT[having(this.state, 'here').here]}” filled` });
+      const map = s.view((state, _shown, drawing) => quadrantMap(field(state, 'here'), drawing.look));
+      await s.enter(map, { describe: () => `Map of the four quadrants, “${QUADRANT[field(this.state, 'here')]}” filled` });
     };
     // How the chart in view is shown, apart from its source: the note on its point and the point
     // marked. That is `shown`, not the model; the chart is shown by a view that draws it, and each
@@ -124,12 +125,12 @@ export default class SendSyncExplainer extends Scene {
         chartView = {
           of,
           view: s.diagramView(of, (_st, sh) => {
-            const c = having(sh, 'chart').chart;
+            const c = field(sh, 'chart');
             return { marks: c.marks, notes: c.notes };
           }),
         };
       }
-      this.shown.chart = { ...having(this.shown, 'chart').chart, ...change };
+      this.shown.chart = { ...field(this.shown, 'chart'), ...change };
       await chartView.view.sync();
     };
     /** The live chart back in its view's place, its note and mark gone from `shown` first. */
@@ -426,8 +427,8 @@ export default class SendSyncExplainer extends Scene {
       // The wrapper and the type it wraps, which the column's lines state.
       this.state.wrap = { ctor, inside: was };
       await tell(q, to, now.send, now.sync, now.quadrant, (st) => [
-        `${having(st, 'wrap').wrap.ctor} needs T: ${having(st, 'wrap').wrap.ctor === 'Arc' ? 'Send + Sync' : 'Send'}`,
-        `T here: ${having(st, 'wrap').wrap.inside.name}`,
+        `${field(st, 'wrap').ctor} needs T: ${field(st, 'wrap').ctor === 'Arc' ? 'Send + Sync' : 'Send'}`,
+        `T here: ${field(st, 'wrap').inside.name}`,
       ]);
     }
 
@@ -457,8 +458,8 @@ export default class SendSyncExplainer extends Scene {
     this.state.threads = run;
     await column(
       (st) => [
-        ['spawn, needs Send', yesNo(having(st, 'threads').threads.spawnMove)],
-        ['scope, needs Sync', yesNo(having(st, 'threads').threads.scopeBorrow)],
+        ['spawn, needs Send', yesNo(field(st, 'threads').spawnMove)],
+        ['scope, needs Sync', yesNo(field(st, 'threads').scopeBorrow)],
       ],
       'Compiles?',
     );

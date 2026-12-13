@@ -1,6 +1,6 @@
 import { frames as readerFrames } from './picture.ts';
 import { Scene, Arrow, FadeIn, Create } from '../../../src/index.ts';
-import { stage, setting, settingsOf, regionBox, answerOf, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, regionBox, answerOf } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
 import type { Side, ExplainerMeta } from '../../../explain/index.ts';
 import {
@@ -15,6 +15,7 @@ import {
   terms,
 } from './model.ts';
 import { counted } from '../lib/format.ts';
+import { field } from '../lib/field.ts';
 
 const STYLE = 'excalidraw';
 const QUERIES = ['cloud api', 'databse'] as const;
@@ -90,7 +91,7 @@ export default class PasswordExplainer extends Scene {
     const boundary = await s.show({ source: BOUNDARY }, { box: 'top' });
     this.shown.boundary = { walked: [], dim: null };
     const boundaryView = s.diagramView(boundary, (_st, sh) => {
-      const b = having(sh, 'boundary').boundary;
+      const b = field(sh, 'boundary');
       return { marks: boundary.trail(b.walked), dim: b.dim };
     });
     const handled: [string, string][] = [
@@ -116,7 +117,7 @@ export default class PasswordExplainer extends Scene {
           ];
     this.shown.listing = { columns: 'item', focus: [1, items.length] };
     const listing = s.view((_st, sh, drawing) => {
-        const l = having(sh, 'listing').listing;
+        const l = field(sh, 'listing');
         return code(drawing, listingLines(l.columns), {
           at: [-5.5, -4.25, 5.5, -0.5],
           size: 0.3,
@@ -173,7 +174,7 @@ export default class PasswordExplainer extends Scene {
     );
     this.shown.sequence = { marked: [], notes: [] };
     const sequenceView = s.diagramView(sequence, (_st, sh) => {
-      const q = having(sh, 'sequence').sequence;
+      const q = field(sh, 'sequence');
       return {
         marks: Object.fromEntries(q.marked.map((id) => [id, sequence.emphasis])),
         notes: q.notes,

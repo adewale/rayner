@@ -1,5 +1,5 @@
 import { Scene, Text, FadeOut, Create } from '../../../src/index.ts';
-import { stage, settingsOf, regionBox, answerOf, having } from '../../../explain/index.ts';
+import { stage, settingsOf, regionBox, answerOf } from '../../../explain/index.ts';
 import { card, code, callout } from '../../../explain/drawing.ts';
 import type { CardOptions, CardRow } from '../../../explain/drawing.ts';
 import type { Diagram, Side, ExplainerMeta } from '../../../explain/index.ts';
@@ -22,6 +22,7 @@ import { days, drawAxis, drawMargin, drawStrip, marginWords, named, ofLife, pct,
 import type { MarginRow, YearRun } from './picture.ts';
 import { listed, upperFirst } from '../lib/format.ts';
 import { checkedBy } from '../lib/claims.ts';
+import { field } from '../lib/field.ts';
 
 const STYLE = 'excalidraw';
 const RULES: Record<Rule, { name: string; short: string }> = {
@@ -258,7 +259,7 @@ export default class CertRenewalExplainer extends Scene {
     const diagramOf = (d: Diagram, name: DiagramName) => {
       this.shown[name] = plain;
       const v = s.diagramView(d, (_st, sh) => {
-        const f = having(sh, name)[name];
+        const f = field(sh, name);
         return {
           marks: Object.fromEntries(f.marked.map((id) => [id, { color: d.emphasis, as: 'the chosen rule' }])),
           notes: f.notes,
@@ -268,7 +269,7 @@ export default class CertRenewalExplainer extends Scene {
       return {
         view: v,
         show: async (change: Partial<DiagramShown>) => {
-          this.shown[name] = { ...having(this.shown, name)[name], ...change };
+          this.shown[name] = { ...field(this.shown, name), ...change };
           await v.sync();
         },
       };
@@ -333,7 +334,7 @@ export default class CertRenewalExplainer extends Scene {
     const codeOpts = { at: regionBox('full', { top: -0.35 }), size: 0.2, fitHeight: true } as const;
     this.shown.code = { version: 'old', focus: [2, 3] } satisfies CodeShown;
     const codeView = s.view((_st, sh, drawing) => {
-        const c = having(sh, 'code').code;
+        const c = field(sh, 'code');
         const panel = code(drawing, c.version === 'old' ? OLD_CODE : NEW_CODE, {
           ...codeOpts,
           width: code(drawing, OLD_CODE, codeOpts).panel.width(),
@@ -391,7 +392,7 @@ export default class CertRenewalExplainer extends Scene {
       rows: rows.map(({ lifetime, hours, due, share }) => ({ lifetime, hours, due, share })),
       renewsAt: renewsHere,
     };
-    const marginState = (st: CertState) => having(st, 'margin').margin;
+    const marginState = (st: CertState) => field(st, 'margin');
     const marginView = s.view((st) => drawMargin(marginState(st).rows, colours));
     await s.enter(marginView, {
       describe: () => {
@@ -483,8 +484,8 @@ export default class CertRenewalExplainer extends Scene {
         run.refused.length ? `; ${run.refused.length} runs refused, the first at hour ${run.refused[0]}` : ''
       }`;
     };
-    const yearRun = (st: CertState) => having(st, 'year').year,
-      otherRun = (st: CertState) => ({ ...yearRun(st), ...having(st, 'otherRule').otherRule });
+    const yearRun = (st: CertState) => field(st, 'year'),
+      otherRun = (st: CertState) => ({ ...yearRun(st), ...field(st, 'otherRule') });
     const limitedGaps = (() => {
       const after = run.issued.filter((t) => run.refused.length && t > run.refused[0]!);
       const lengths = after.slice(1).map((t, i) => t - after[i]!);
@@ -650,7 +651,7 @@ export default class CertRenewalExplainer extends Scene {
     this.state.replaces = { replacesSent: false, burst: LIMIT.burst, emissionHours: EMISSION };
     await cardOf(
       (st) => {
-        const { burst } = having(st, 'replaces').replaces;
+        const { burst } = field(st, 'replaces');
         return [
           ['Names its predecessor, inside the window', 'no limit check'],
           ['Anything else, Certbot 5.8 included', `${burst} per 7 days`],
@@ -690,7 +691,7 @@ export default class CertRenewalExplainer extends Scene {
     await s.clear();
     this.shown.ariFocus = (settingFirst ? { lines: [10, 12], as: 'the setting first' } : { lines: [4, 9], as: 'a fresh draw' }) satisfies AriFocus;
     const ariCode = s.view((_st, sh, drawing) => {
-        const f = having(sh, 'ariFocus').ariFocus;
+        const f = field(sh, 'ariFocus');
         return code(drawing, ARI_CODE, {
           at: regionBox('full', { bottom: -1.0 }),
           size: 0.22,
@@ -709,7 +710,7 @@ export default class CertRenewalExplainer extends Scene {
     };
     await cardOf(
       (st) => {
-        const a = having(st, 'ari').ari,
+        const a = field(st, 'ari'),
           isShort = a.lifetime === '160h',
           on = (h: number) => (isShort ? `hour ${h.toFixed(1)}` : `day ${days(h)}`),
           share = (p: number) => (p < 0.005 ? '<1%' : `${Math.round(p * 100)}%`),

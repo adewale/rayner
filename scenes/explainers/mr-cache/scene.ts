@@ -11,7 +11,7 @@ import {
   Circumscribe,
 } from '../../../src/index.ts';
 import type { Box, Mobject } from '../../../src/index.ts';
-import { stage, setting, settingsOf, answerOf, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, answerOf } from '../../../explain/index.ts';
 import type { Side, ExplainerMeta } from '../../../explain/index.ts';
 // The merge request: the two texts TransformDiff animates, which
 // fidelity.ts holds to the real git diff.
@@ -19,6 +19,7 @@ import { BEFORE_CODE, AFTER_CODE, BEFORE_SPANS, AFTER_SPANS, PATH, readCount, ty
 import { frames as readerFrames, panel, inWords, linesBox, lineOutlineBuff, lineBar, drawRequestPaths } from './picture.ts';
 import { counted } from '../lib/format.ts';
 import { callout } from '../../../explain/drawing.ts';
+import { field } from '../lib/field.ts';
 
 const BEFORE = 'graph LR\nRequest[Request] --> H[Handler]\nH --> D1[(D1)]';
 const AFTER =
@@ -76,11 +77,11 @@ export default class CacheMRExplainer extends Scene {
     await s.clear();
     const flow = await s.show({ source: BEFORE }, { box: 'top' });
     const drawFlow = (_st: CacheState, sh: { flow?: FlowState }) => {
-      const { walked, notes, dim } = having(sh, 'flow').flow;
+      const { walked, notes, dim } = field(sh, 'flow');
       return { marks: flow.trail(walked), notes, dim };
     };
     const showFlow = (change: Partial<FlowState>) => {
-      this.shown.flow = { ...having(this.shown, 'flow').flow, ...change };
+      this.shown.flow = { ...field(this.shown, 'flow'), ...change };
       return flowView.sync({ runTime: 0.45 });
     };
     this.shown.flow = { walked: [], notes: [], dim: null };

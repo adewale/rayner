@@ -1,6 +1,6 @@
 import { Scene } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
-import { stage, setting, settingsOf, mermaid, answerOf, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, mermaid, answerOf } from '../../../explain/index.ts';
 import { card, code } from '../../../explain/drawing.ts';
 import type { Diagram, View, ExplainerMeta } from '../../../explain/index.ts';
 import { SAMPLE_FEED } from './feed.ts';
@@ -26,6 +26,7 @@ import type { Band, Cell, GtfsDate, Row, ServiceDay } from './model.ts';
 import { drawColumn, drawDaySummary, drawWeek, departuresPicture, stopNameIn } from './picture.ts';
 import { listed, numberWord, upperFirst } from '../lib/format.ts';
 import { checkedBy } from '../lib/claims.ts';
+import { field } from '../lib/field.ts';
 
 // Sources, all at google/transit commit 3c9e7b9: the GTFS Schedule reference (lines quoted in
 // ./model.ts and below) and its sample feed, whose files are copied in ./sample-feed-1.
@@ -192,7 +193,7 @@ export default class GtfsExplainer extends Scene {
     };
 
     const drawEr = (d: Diagram) => (_st: GtfsState, sh: GtfsShown) => {
-      const { marked, as } = having(sh, 'er').er;
+      const { marked, as } = field(sh, 'er');
       return { marks: Object.fromEntries(marked.map((id) => [id, as ? { color: d.emphasis, as } : d.emphasis])) };
     };
     const markEr = async (v: View, marks: ErMarks) => {
@@ -222,7 +223,7 @@ export default class GtfsExplainer extends Scene {
     });
     this.state.dayBefore = { date: before, running: was.map((t) => t.trip_id!) };
     await s.enter(s.view((st, _shown, drawing) => {
-      const day = having(st, 'dayBefore').dayBefore;
+      const day = field(st, 'dayBefore');
       return drawDaySummary(day.date, FEED.routes.length, day.running.length, FEED.trips.length, drawing);
     }));
 
@@ -251,7 +252,7 @@ export default class GtfsExplainer extends Scene {
     await s.clear();
     this.state.day = { date, running: tripsToday.map((t) => t.trip_id!), edits: edits.length };
     await s.enter(s.view((st, _shown, drawing) => {
-      const day = having(st, 'day').day;
+      const day = field(st, 'day');
       return drawDaySummary(day.date, FEED.routes.length, day.running.length, FEED.trips.length, drawing);
     }));
 
@@ -285,12 +286,12 @@ export default class GtfsExplainer extends Scene {
     this.state.tripsByRoute = Object.fromEntries(tripsByRoute);
     this.state.ab1 = { route_id: ab1Row.route_id, service_id: ab1Row.service_id };
     await column((st) => {
-      const ab1 = having(st, 'ab1').ab1;
+      const ab1 = field(st, 'ab1');
       return [
         { head: 'AB1 in trips.txt' },
         `route_id ${ab1.route_id}, service_id ${ab1.service_id}`,
         { head: 'Trips by route_id' },
-        ...Object.entries(having(st, 'tripsByRoute').tripsByRoute).map(
+        ...Object.entries(field(st, 'tripsByRoute')).map(
           ([id, trips]) =>
             `Route ${route(id).route_short_name}: ${trips.length > 3 ? `${trips[0]} to ${trips.at(-1)}` : listed(trips)}`,
         ),
@@ -329,7 +330,7 @@ export default class GtfsExplainer extends Scene {
     erView = s.diagramView(er, drawEr(er));
     await markEr(erView, { marked: ['rel:CALENDAR-TRIP#0', 'rel:CALENDAR_DATE-TRIP#0'], as: 'either table' });
     this.state.services = services;
-    await column((st) => having(st, 'services').services.flatMap((x) => [{ head: `${x.id}, ${x.trips} trips` }, `In ${where(x)}`]));
+    await column((st) => field(st, 'services').flatMap((x) => [{ head: `${x.id}, ${x.trips} trips` }, `In ${where(x)}`]));
 
     // ------------------------------------------------------------------ evaluate
     const running = today.filter((x) => x.runs).map((x) => x.serviceId);
@@ -357,7 +358,7 @@ export default class GtfsExplainer extends Scene {
       exceptions = SAMPLE_FEED['calendar_dates.txt']!.split('\n');
     this.shown.tablesFocus = null satisfies TablesFocus;
     const tables = s.view((_st, sh, drawing) => {
-        const focus = having(sh, 'tablesFocus').tablesFocus;
+        const focus = field(sh, 'tablesFocus');
         return code(drawing, ['# calendar.txt', ...calendar, '# calendar_dates.txt', ...exceptions], {
           at: [-7.55, -0.6, 7.55, 3.1],
           size: 0.2,
@@ -375,11 +376,11 @@ export default class GtfsExplainer extends Scene {
     this.state.today = today;
     // Each service's verdict for the date, and the trips that run: the date and trips are the day step's, still in the state.
     const verdicts = s.view((st, _shown, drawing) => {
-        const { date: on, running: trips } = having(st, 'day').day;
+        const { date: on, running: trips } = field(st, 'day');
         return card(
           drawing,
           [
-            ...having(st, 'today').today.map((x) => [x.serviceId, verdict(x, on)] as [string, string]),
+            ...field(st, 'today').map((x) => [x.serviceId, verdict(x, on)] as [string, string]),
             ['Trips that run', `${trips.length} of ${FEED.trips.length}`],
           ],
           { at: [-7.55, -4.25, 7.55, -0.85], width: 10.5, size: 0.28 },
@@ -453,7 +454,7 @@ export default class GtfsExplainer extends Scene {
       bands: { STBA: stbaBands, CITY1: city1Bands },
     };
     await column((st) => {
-      const times = having(st, 'stopTimes').stopTimes,
+      const times = field(st, 'stopTimes'),
         [first, last] = [times.AB1[0]!, times.AB1.at(-1)!],
         { STBA: stba, CITY1: city } = times.bands;
       return [

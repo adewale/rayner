@@ -6,6 +6,7 @@ import type { View, Diagram, Having, ExplainerMeta } from '../../../explain/inde
 import { impot, bareme, tranche, repartition, BAREME, PARAMS, euros, pourcent, partsTexte, NNBSP } from './model.ts';
 import type { Impot } from './model.ts';
 import { drawRegle } from './picture.ts';
+import { field } from '../lib/field.ts';
 
 // Every rule is read from openfisca-france at tag 176.1.3 (commit 5cc6563); the model in
 // model.ts quotes file and line for each one.
@@ -152,8 +153,6 @@ export default class QuotientFamilialExplainer extends Scene {
         opts,
       );
     const rniTexte = rniTexteDe(rni);
-    /** The parts of the state the steps so far have recorded. */
-    const st = <K extends keyof QfState>(...needs: [K, ...K[]]) => having(this.state, ...needs);
     /**
      * A card drawn from the state: a view that builds it from `rows(state)`, values in the card's
      * monospaced face, so check holds it to the state. `mark` names the row it lights, if any; the
@@ -205,7 +204,7 @@ export default class QuotientFamilialExplainer extends Scene {
         bas = flow.get('REF').box()![1] - 0.4;
       return calloutOf((st) => callout(s.drawing, b, texte(st), { side: 'below', gap: b[1] - bas, size: 0.32, color: s.look.emphasis }));
     };
-    const flowOf = (sh: QfShown) => having(sh, 'flow').flow;
+    const flowOf = (sh: QfShown) => field(sh, 'flow');
     this.shown.flow = { current: [], walked: [], dim: null } satisfies FlowShown;
     const flowView = s.diagramView(flow, (_st, sh) => {
       const f = flowOf(sh);
@@ -230,7 +229,7 @@ export default class QuotientFamilialExplainer extends Scene {
     const chartView = (d: Diagram, name: 'barsMarked' | 'capMarked', as: string) => {
       this.shown[name] = [];
       const v = s.diagramView(d, (_st, sh) => ({
-        marks: Object.fromEntries(having(sh, name)[name].map((id) => [id, { color: d.emphasis, as }])),
+        marks: Object.fromEntries(field(sh, name).map((id) => [id, { color: d.emphasis, as }])),
       }));
       return async (marked: string[]) => {
         this.shown[name] = marked;
@@ -338,7 +337,7 @@ export default class QuotientFamilialExplainer extends Scene {
     // Each tranche the quotient reaches says its tax over its own bar.
     for (const [i, x] of b.slices.entries())
       if (x.base > 0)
-        await calloutOf((st) => callout(s.drawing, bars.get(`bar:0:${pourcent(x.rate)}`), eur2(bareme(having(st, 'quotient').quotient).slices[i]!.tax), { side: 'above', gap: 0.2, size: 0.26 }));
+        await calloutOf((st) => callout(s.drawing, bars.get(`bar:0:${pourcent(x.rate)}`), eur2(bareme(field(st, 'quotient')).slices[i]!.tax), { side: 'above', gap: 0.2, size: 0.26 }));
     // The quotient's top tranche, not the household's taux marginal: when the plafond binds, OpenFisca's
     // ir_taux_marginal is the two-part calculation's, which can be higher. The default couple's quotient is
     // in the 11 % tranche while its taux marginal is 30 % (model.test.ts holds both).
@@ -380,8 +379,7 @@ export default class QuotientFamilialExplainer extends Scene {
         );
       });
     const ligne = (cle: 'entier' | 'parts') =>
-      st('tranches')
-        .tranches.filter((t) => t[cle] > 0)
+      field(this.state, 'tranches').filter((t) => t[cle] > 0)
         .map((t) => `${eur2(t[cle])} à ${pourcent(t.rate)}`)
         .join(', ');
     await s.enter(regles, {
@@ -598,7 +596,7 @@ export default class QuotientFamilialExplainer extends Scene {
     const yamlOpts = { at: regionBox('full', { right: 0.2 }), align: 'top', size: 0.21, fitHeight: true } as const;
     this.shown.bareme = 2024;
     const baremeView = s.view((_st, sh, drawing) => {
-        const year = having(sh, 'bareme').bareme,
+        const year = field(sh, 'bareme'),
           lines = yaml(year);
         const panel = code(drawing, lines, {
           ...yamlOpts,

@@ -6,7 +6,7 @@ import {
 import type { Strokes } from './picture.ts';
 import { Scene, Create, FadeOut, LaggedStart, keyed } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
-import { stage, setting, settingsOf, Diagram, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, Diagram } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import { code, dimension, callout } from '../../../explain/drawing.ts';
 import {
@@ -24,6 +24,7 @@ import {
 } from './model.ts';
 import type { Pt, Box, Layer } from './model.ts';
 import { checkedBy } from '../lib/claims.ts';
+import { field } from '../lib/field.ts';
 
 const STYLE = 'pen-and-ink';
 const FOCUS = 1; // Midnight
@@ -220,7 +221,7 @@ export default class PenAndPencil extends Scene {
     // `shown`, not the model; its view draws it.
     this.shown.layout = { marked: [] };
     const layoutView = s.diagramView(d, (_st, sh) => ({
-      marks: Object.fromEntries(having(sh, 'layout').layout.marked.map((id) => [id, { color: d.emphasis, as: 'measured' }])),
+      marks: Object.fromEntries(field(sh, 'layout').marked.map((id) => [id, { color: d.emphasis, as: 'measured' }])),
     }));
     this.shown.layout = { marked: [`period:period-${FOCUS}`] };
     await layoutView.sync({ runTime: 0.45 });

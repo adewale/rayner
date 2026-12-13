@@ -9,6 +9,7 @@ import { PLACEMENTS } from '../traffic-policy/model.ts';
 import { drawChoice, drawOffered, drawTimeline, drawUnbuilt, perSecond } from './picture.ts';
 import type { Choice, RateRun, SentenceState, Timing } from './picture.ts';
 import { checkedBy } from '../lib/claims.ts';
+import { field } from '../lib/field.ts';
 // This explainer has no model of its own. Its rate rows run the token bucket's model and request schedule,
 // with a 0.1-rate run held beside the three offered rates: it is not a run against a deployed rate limiter.
 // Lantern's Worker is read from its source at commit 2c7bad5, not measured by running it. The traffic-policy
@@ -240,7 +241,7 @@ export default class ForkExplainer extends Scene {
     // two code bases, the same in every scenario; the count of diagram families is the describer's own.
     const flow = await s.show({ source: LANTERN }, { box: ABOVE });
     const drawFlow = (of: Diagram) => (_st: ForkState, sh: ForkShown) => {
-      const f = having(sh, 'flow').flow;
+      const f = field(sh, 'flow');
       return {
         marks: { ...of.trail(f.walked), ...Object.fromEntries(f.deleted.map((id) => [id, { color: s.look.bad, as: 'deleted' }])) },
         notes: f.notes,
@@ -250,7 +251,7 @@ export default class ForkExplainer extends Scene {
     this.shown.flow = { deleted: [], walked: [], notes: [], dim: null } satisfies FlowShown;
     let flowView: View = s.diagramView(flow, drawFlow(flow));
     const showFlow = async (change: Partial<FlowShown>, runTime = 0.45) => {
-      this.shown.flow = { ...having(this.shown, 'flow').flow, ...change };
+      this.shown.flow = { ...field(this.shown, 'flow'), ...change };
       await flowView.sync({ runTime });
     };
     await showFlow({ deleted: GONE });
@@ -270,13 +271,13 @@ export default class ForkExplainer extends Scene {
     // The count of families, said in a note below Capture: drawn from the state. The note describes itself
     // and says what it emphasises.
     const familiesNote = s.view((st, _shown, drawing) =>
-        flow.notePicture('Capture', `${having(st, 'families').families} diagram families, Chromium at build`, {
+        flow.notePicture('Capture', `${field(st, 'families')} diagram families, Chromium at build`, {
           side: 'below',
           color: drawing.look.emphasis,
           key: 'fork-families-note',
         }));
     s.keep(familiesNote);
-    this.shown.flow = { ...having(this.shown, 'flow').flow, walked: path, notes: [{ id: 'Page', text: 'no diagram renderer', side: 'above' }] };
+    this.shown.flow = { ...field(this.shown, 'flow'), walked: path, notes: [{ id: 'Page', text: 'no diagram renderer', side: 'above' }] };
     await this.play(
       new FadeIn(familiesNote, { runTime: 0.35, shift: [0, -0.06] }),
       flowView.sync({ runTime: 0.35 }),
@@ -311,10 +312,10 @@ export default class ForkExplainer extends Scene {
     await showFlow({ dim: ['Clock', 'Frames', 'Image'] });
     this.state.timing = { motion: Number(motion.toFixed(2)), held: Number(held.toFixed(2)), words };
     // One bar per phase of the 'fork' step, to scale: the timing the state records.
-    const timeline = s.view((st) => drawTimeline(having(st, 'timing').timing, colours));
+    const timeline = s.view((st) => drawTimeline(field(st, 'timing'), colours));
     await s.enter(timeline, {
       describe: () => {
-        const t = having(this.state, 'timing').timing;
+        const t = field(this.state, 'timing');
         return `A timeline of the fork step on the page: ${t.motion.toFixed(1)} seconds of motion, then ${t.held.toFixed(1)} seconds still under its ${t.words}-word caption`;
       },
     });

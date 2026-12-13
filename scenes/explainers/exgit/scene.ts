@@ -8,6 +8,7 @@ import { objectLines, secondCommit } from './objects.ts';
 import { short, blobCells, blobIdRow, rowWords, codePanel, hashArrow, abbrevBrace, commitRows, sharedBlob, idLabel, changedId, pairCounts } from './picture.ts';
 import type { RowState } from './picture.ts';
 import { checkedBy } from '../lib/claims.ts';
+import { field } from '../lib/field.ts';
 
 const STYLE = 'catppuccin-mocha';
 const DIAGRAM = regionBox('top', { bottom: -0.85 }),
@@ -120,9 +121,9 @@ export default class GitExplainer extends Scene {
     this.state.hello = hello;
     // The bytes Git hashes: the header's and the content's, and the id they hash to.
     this.state.blob = { id: hello, bytes: all, header: header.length };
-    const body = s.view((state) => blobCells(having(state, 'blob').blob, 'content', colours)),
-      head = s.view((state) => blobCells(having(state, 'blob').blob, 'header', colours));
-    const blobOf = () => having(this.state, 'blob').blob;
+    const body = s.view((state) => blobCells(field(state, 'blob'), 'content', colours)),
+      head = s.view((state) => blobCells(field(state, 'blob'), 'header', colours));
+    const blobOf = () => field(this.state, 'blob');
     await s.enter(body, {
       runTime: 0.5,
       describe: () => `The content bytes ${JSON.stringify(new TextDecoder().decode(new Uint8Array(blobOf().bytes.slice(blobOf().header))))}, one cell each with its hex value`,
@@ -136,11 +137,11 @@ export default class GitExplainer extends Scene {
       },
     });
     const { arrow, how } = hashArrow(s.look.soft);
-    const idView = s.view((state) => blobIdRow(having(state, 'blob').blob.id, colours));
+    const idView = s.view((state) => blobIdRow(field(state, 'blob').id, colours));
     await s.enter(arrow, how, { runTime: 0.4, describe: 'An arrow labelled SHA-1 from the bytes to their id' });
     await s.enter(idView, { runTime: 0.6, describe: () => `The blob id ${blobOf().id}, its first seven digits highlighted` });
     // The short name every later picture uses is this prefix of the real id.
-    const abbrev = s.view((state) => abbrevBrace(having(state, 'blob').blob.id, colours));
+    const abbrev = s.view((state) => abbrevBrace(field(state, 'blob').id, colours));
     await s.enter(abbrev, {
       runTime: 0.4,
       describe: () => `A brace under the first seven digits, ${short(blobOf().id)}: the name later pictures give the blob`,
@@ -152,7 +153,7 @@ export default class GitExplainer extends Scene {
     let d: Diagram;
     const colorOf: Record<Tone, string> = { emphasis };
     const picture = (_state: GitState, shown: GitShown) => {
-      const g = having(shown, 'diagram').diagram;
+      const g = field(shown, 'diagram');
       if (d.spec.source !== g.source) throw new Error('The diagram on show is not the one the state records');
       return { marks: Object.fromEntries(g.marks.map((m) => [m.part, { color: colorOf[m.tone], as: m.as }])) };
     };
@@ -164,14 +165,14 @@ export default class GitExplainer extends Scene {
       s.keep(diagramView);
     };
     const mark = async (marks: NonNullable<GitShown['diagram']>['marks'], runTime = 0.45) => {
-      this.shown.diagram = { ...having(this.shown, 'diagram').diagram, marks };
+      this.shown.diagram = { ...field(this.shown, 'diagram'), marks };
       await diagramView!.sync({ match: 'index', runTime });
     };
     // Notes beside the diagram's parts, each its own view of the state, as Diagram.note draws and places one;
     // each describes itself and says what it emphasises.
     const notes = new Map<string, View>();
     const notePicture = (id: string) => (_state: GitState, shown: GitShown) => {
-      const n = having(shown, 'notes').notes.find((x) => x.id === id)!;
+      const n = field(shown, 'notes').find((x) => x.id === id)!;
       return d.notePicture(n.part, n.text, { side: n.side, color: emphasis, key: `exgit-note:${id}` });
     };
     const note = async (id: string, part: string, text: string, side: Side) => {
@@ -183,8 +184,8 @@ export default class GitExplainer extends Scene {
     /** The marks go and the notes fade, then the live diagram, back in the view's place, morphs to `next`. */
     const morph = async (next: string) => {
       const going = [...notes.values()];
-      if (going.length || having(this.shown, 'diagram').diagram.marks.length) {
-        this.shown.diagram = { ...having(this.shown, 'diagram').diagram, marks: [] };
+      if (going.length || field(this.shown, 'diagram').marks.length) {
+        this.shown.diagram = { ...field(this.shown, 'diagram'), marks: [] };
         this.shown.notes = [];
         notes.clear();
         await this.play(diagramView!.sync({ match: 'index', runTime: 0.4 }), ...going.map((v) => new FadeOut(v, { runTime: 0.4 })));
@@ -292,9 +293,9 @@ export default class GitExplainer extends Scene {
     const shared = reused ? 'hello.txt' : null;
     // The rows the state records: commit one's alone, then both, with the blob they share outlined in each.
     this.state.rows = { commits: [rowOf('commit one', c1)], shared: null };
-    const rows = s.view((state) => commitRows(having(state, 'rows').rows, colours));
+    const rows = s.view((state) => commitRows(field(state, 'rows'), colours));
     const rowsInWords = () => {
-      const r = having(this.state, 'rows').rows;
+      const r = field(this.state, 'rows');
       return r.commits.length === 1
         ? `The row of ${rowWords(r.commits[0]!)}`
         : `Two rows, ${rowWords(r.commits[0]!)}; under it, ${rowWords(r.commits[1]!)}` +
@@ -319,7 +320,7 @@ export default class GitExplainer extends Scene {
       // Tree two names the very object tree one names: the same box moves across, id and all.
       // Drawn first over commit one's box, then in tree two's row: a copy of the box, moved across.
       this.shown.copied = false;
-      same = s.view((state, shown) => sharedBlob(having(state, 'rows').rows, shown.copied ? 1 : 0, colours));
+      same = s.view((state, shown) => sharedBlob(field(state, 'rows'), shown.copied ? 1 : 0, colours));
       s.keep(same, { describe: rowsInWords });
       this.add(same);
       this.shown.copied = true;
