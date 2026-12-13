@@ -3,16 +3,16 @@ import { rushInto } from '../../../extras/index.ts';
 import type { Choreography, Transition, ExplainerMeta } from '../../../explain/index.ts';
 import type { ScheduledAnimation } from '../../../src/index.ts';
 import { stage, setting, settingsOf, answerOf, Machine, having } from '../../../explain/index.ts';
-import { TYPED, story, raceTimeline, raceTracks, raceWords, tickX, trackY } from './picture.ts';
+import { story, raceTimeline, raceTracks, raceWords, tickX, trackY } from './picture.ts';
 import type { RaceStep, LatestSearchState } from './picture.ts';
-import { raceStart, raceNext, raceShowsStale, repeatSearch, RACE_EVENTS } from './model.ts';
+import { TYPED, raceStart, raceNext, raceShowsStale, repeatSearch, RACE_EVENTS } from './model.ts';
 import type { RaceState, RaceEvent } from './model.ts';
 import { card, table, label } from '../../../explain/drawing.ts';
 import { counted } from '../lib/format.ts';
 import { checkedBy } from '../lib/claims.ts';
 
-// The story (script.md): the race without a guard first, then the ticket as its fix. Search A is
-// the keystroke "ca", search B the latest keystroke "cat". The two timelines that show the page are
+// The story (script.md): the race without a guard first, then the ticket as its fix. A starts first,
+// B is the latest search. The two timelines that show the page are
 // machines: each event is a search starting or its response landing, through the same handler
 // createSearch runs, so `rayner check` explores every interleaving under each rule.
 export default class LatestSearchExplainer extends Scene {
@@ -36,8 +36,8 @@ export default class LatestSearchExplainer extends Scene {
   } satisfies ExplainerMeta;
   static settings = [
     setting('order', 'First reply in the two-search race', [
-      ['new-first', '“cat” answers first'],
-      ['old-first', '“ca” answers first'],
+      ['new-first', `“${TYPED.B}” answers first`],
+      ['old-first', `“${TYPED.A}” answers first`],
     ]),
   ];
   override async construct() {
@@ -150,8 +150,8 @@ export default class LatestSearchExplainer extends Scene {
 
     await this.step('page-only', {
       title: 'A blank page can hide a running search',
-      line: 'This view shows only the published result. Can you make A land without ever showing “ca”?',
-      caption: 'Try both orders. Start A (“ca”), then land A. Undo that landing, start B (“cat”) and land A again. Why does the same action now leave a blank page? Check which tickets were current when A landed.',
+      line: `This view shows only the published result. Can you make A land without ever showing “${TYPED.A}”?`,
+      caption: `Start A (“${TYPED.A}”), then land A. Undo that landing. Start B (“${TYPED.B}”) before landing A again. Both times you began with a blank page. What changed about the ticket that was current when A landed?`,
       kind: 'detail',
     });
     await s.clear();

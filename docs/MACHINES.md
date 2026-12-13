@@ -617,7 +617,7 @@ What each refuses, in its model's words (the tests pin each reason):
   "the host showed the car behind door B, so the round is over", "you chose to stay already",
   "the car is shown once you have stayed or switched", "door B is open and shows a goat", "the car
   was shown behind door C already".
-- `latest-search`: "“ca” is typed before “cat”, so search A starts first", "search A has started
+- `latest-search`: try starting B first. The refusal names both queries and tells you to start A. Other refusals include "search A has started
   already, and each search starts once", "search B has not started, so it has no response to
   land", "search A’s response has landed already, and a response lands once".
 - `oauth-pkce`: "the client has sent its authorization request already, and a sign-in sends one",
@@ -635,7 +635,7 @@ What each refuses, in its model's words (the tests pin each reason):
 Drawing each main picture from state can reach pictures the story never shows, and exploration
 checks those too: two ring-buffer states that differ only in the next value to be pushed must
 look different (the ring shows "next N"), and latest-search reaches an order no scenario shows
-("ca" answers before "cat" is typed). `state-machine`'s diagram is drawn by the view: `Diagram.showBy(view)` takes the live diagram off
+(A answers before B starts). `state-machine`'s diagram is drawn by the view: `Diagram.showBy(view)` takes the live diagram off
 the stage and keeps the stage describing it.
 
 ## Tried and not kept

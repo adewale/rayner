@@ -2,7 +2,7 @@ import { exploreModel } from '../../../explain/testing.ts';
 import { test } from 'node:test';
 import { isRefusal } from '../../../explain/index.ts';
 import assert from 'node:assert/strict';
-import { createSearch, runSearch, repeatSearch, SEARCH_CODE, raceStart, raceNext, raceReplay, raceShowsStale, RACE_EVENTS } from './model.ts';
+import { TYPED, createSearch, runSearch, repeatSearch, SEARCH_CODE, raceStart, raceNext, raceReplay, raceShowsStale, RACE_EVENTS } from './model.ts';
 import type { Lifetime, Query, RaceEvent } from './model.ts';
 
 /** The page after `events`, from createSearch and real promises resolved in that order. */
@@ -131,7 +131,7 @@ test('the race machines reach every interleaving, each as real promises run it; 
     const states = routes.map(({ state }) => state);
     assert.deepEqual(routes.find(r => raceShowsStale(r.state))?.path, guarded ? undefined : ['start A', 'start B', 'A lands']);
     assert.equal(states.length, 10, 'start, A started, then every order of B starting and the two landings');
-    // A starts first ("ca" is typed before "cat"), and every response lands after its search started, once.
+    // A starts first, and every response lands after its search started, once.
     const complete = states.filter((st) => st.log.length === 4).map((st) => st.log.join(', ')).sort();
     assert.deepEqual(complete, ['start A, A lands, start B, B lands', 'start A, start B, A lands, B lands', 'start A, start B, B lands, A lands']);
     for (const st of states) {
@@ -153,11 +153,12 @@ test('the race refuses what cannot happen yet, or again, and says why', () => {
     const refused = raceNext(raceReplay(false, log), event);
     return isRefusal(refused) ? refused.reason : undefined;
   };
-  assert.equal(why([], 'start B'), '“ca” is typed before “cat”, so search A starts first');
+  const reason = `“${TYPED.A}” is typed before “${TYPED.B}”, so search A starts first`;
+  assert.equal(why([], 'start B'), reason);
   assert.equal(why([], 'A lands'), 'search A has not started, so it has no response to land');
   assert.equal(why(['start A'], 'start A'), 'search A has started already, and each search starts once');
   assert.equal(why(['start A'], 'B lands'), 'search B has not started, so it has no response to land');
   assert.equal(why(['start A', 'A lands'], 'A lands'), 'search A’s response has landed already, and a response lands once');
   assert.equal(why(['start A'], 'start B'), undefined);
-  assert.throws(() => raceReplay(true, ['start B']), /start B cannot happen after nothing: “ca” is typed before “cat”/);
+  assert.throws(() => raceReplay(true, ['start B']), { name: 'RangeError', message: `start B cannot happen after nothing: ${reason}` });
 });

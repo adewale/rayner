@@ -10,6 +10,7 @@ import { collectProject } from '../../tools/lib/explain-project.ts';
 import { buildExplainer } from '../../tools/lib/explain-build.ts';
 import { serve, watchedPage } from '../../tools/lib/explain-serve.ts';
 import { launch } from '../../tools/lib/browser.ts';
+import { TYPED } from '../../scenes/explainers/latest-search/model.ts';
 import { encodeLog, SENT } from '../../app/embed-live.ts';
 
 const enabled = !!process.env.EXPLAIN_BROWSER;
@@ -120,7 +121,8 @@ test('the published-page reader preserves hidden event distinctions on desktop a
       await page.click('.live-events button[data-event="start A"]'); await settled(page, ['start A']);
       await page.click('.live-events button[data-event="A lands"]'); await settled(page, ['start A','A lands']);
       assert.notEqual(await svg(page), blank, 'the same response publishes when A remains latest');
-      assert.match(await page.locator('.described div').textContent() ?? '', /Result: ca/);
+      const result = /[.;:!?,…]$/.test(TYPED.A) ? TYPED.A : TYPED.A + '.';
+      assert.deepEqual(await page.locator('.described ul ul li').allTextContents(), [`Result: ${result}`]);
     } finally { await page.close(); }
   }
 });

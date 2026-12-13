@@ -5,11 +5,15 @@ import type { Refusal } from '../../../explain/index.ts';
 // by resolving their promises explicitly, without sleeps or invented latency.
 // Its limits: all requests succeed, the page starts empty (so "nothing yet" is not
 // an application that keeps earlier results), and in the two drawn orders both have
-// started before either lands (the race machine also explores "ca" landing before
-// "cat" starts). There is no debounce, abort, retry, loading state, error UI or
+// started before either lands (the race machine also explores A landing before
+// B starts). There is no debounce, abort, retry, loading state, error UI or
 // fallback: the ticket guard decides which response may publish, nothing more, and
 // the ticket belongs to a request, not its query text.
 export type Query = 'A' | 'B';
+// Edit these two short searches together. A and B are request IDs, including in shared links.
+export const TYPED: Record<Query, string> = { A: 'ca', B: 'cat' };
+if (!TYPED.A.trim() || !TYPED.B.trim() || TYPED.A.trim() === TYPED.B.trim())
+  throw new Error('Choose two different, non-empty queries for the race. The repeat step reuses the first one.');
 export type CompletionOrder = 'new-first' | 'old-first';
 
 export interface SearchSnapshot {
@@ -46,7 +50,7 @@ export const SEARCH_CODE = [
 
 /**
  * The race as a machine: its events are the searches starting and their responses landing, in any
- * order the page could see them. "ca" is typed before "cat", so A starts before B, and a response
+ * order the page could see them. A starts before B, and a response
  * lands only after its search started, once. Each landing goes through the handler createSearch
  * runs: publish if there is no guard, or if the search's ticket is still the latest. `raceNext` is
  * pure, so exploring it reaches every interleaving; the test compares each with real promises.
@@ -74,7 +78,7 @@ export function raceNext(st: RaceState, event: RaceEvent): RaceState | Refusal {
   if (first === 'start') {
     const query = verb as Query;
     if (st.tickets[query] !== null) return refuse(`search ${query} has started already, and each search starts once`);
-    if (query === 'B' && st.tickets.A === null) return refuse('“ca” is typed before “cat”, so search A starts first');
+    if (query === 'B' && st.tickets.A === null) return refuse(`“${TYPED.A}” is typed before “${TYPED.B}”, so search A starts first`);
     const ticket = st.latest + 1;
     return { ...st, latest: ticket, tickets: { ...st.tickets, [query]: ticket }, log: [...st.log, event] };
   }
@@ -135,9 +139,9 @@ function pending<T>(start: (job: Promise<T>) => Promise<void>) {
 
 // Tickets give start order. Move a row to change when its reply lands.
 export const REPLIES = [
-  { ticket: 3, query: 'ca', hits: 8 },
-  { ticket: 2, query: 'cat', hits: 1 },
-  { ticket: 1, query: 'ca', hits: 2 },
+  { ticket: 3, query: TYPED.A, hits: 8 },
+  { ticket: 2, query: TYPED.B, hits: 1 },
+  { ticket: 1, query: TYPED.A, hits: 2 },
 ];
 
 /** Compare a query-text check with the real ticket handler after each reply. */

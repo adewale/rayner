@@ -1,13 +1,11 @@
 import { Group, Code, Rectangle, Line, Circle, Arrow, keyed } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
 import type { DrawContext } from '../../../explain/index.ts';
-import { runSearch, raceLifetimes, racePage, raceReplay } from './model.ts';
+import { TYPED, runSearch, raceLifetimes, racePage, raceReplay } from './model.ts';
 import type { CompletionOrder, Lifetime, Query, PageSpan, RaceState, RaceEvent, SearchSnapshot } from './model.ts';
 import { label, tile, emphasised } from '../../../explain/drawing.ts';
 import type { StagedStep } from '../../../explain/index.ts';
 
-/** What the user typed for each search: A is the older keystroke, B the latest. */
-export const TYPED: Record<Query, string> = { A: 'ca', B: 'cat' };
 const q = (query: Query | null) => (query ? `“${TYPED[query]}”` : 'nothing');
 /** The guarded handler's check, as one line: the last line of the tickets step's code, set at the
  * same size, so it sits in the same place in every step that shows it. */
@@ -89,9 +87,11 @@ export function timeline(s: DrawContext, lifetimes: readonly Life[], tracks: rea
         // A landing inside the span changed nothing here; its dashed line crosses the span, so the words sit before it.
         inside = landings.filter((t) => t > from && (to === null || t < to)),
         end = inside.length ? tickX(Math.min(...inside)) - 0.04 : b;
+      const text = label(s, shown ? q(shown) : 'nothing', { at: [(a + end) / 2, y], color: stale ? s.look.bad : shown ? s.look.ink : s.look.soft, size: 0.62 });
+      if (shown && text.width() > end - a) throw new RangeError(`Use a shorter query for ${shown}. ${q(shown)} does not fit between replies.`);
       const span = new Group(
         new Rectangle({ width: b - a, height: 0.9, fill: s.look.paper, stroke: stale ? s.look.bad : s.look.soft, strokeWidth: stale ? 0.055 : 0.025 }).moveTo([(a + b) / 2, y]),
-        label(s, shown ? q(shown) : 'nothing', { at: [(a + end) / 2, y], color: stale ? s.look.bad : shown ? s.look.ink : s.look.soft, size: 0.62 }),
+        text,
       );
       if (stale) emphasised(span, `${name}: stale ${shown}`);
       parts.push(keyed(span, `${key}:span:${j}`));
@@ -181,13 +181,13 @@ export async function story(order: CompletionOrder, answer: string): Promise<{ r
       ...(i === 0 ? { predict: prediction(replies[1]!) } : {}),
       draw: (st, s) =>
         new Group(
-          tile(s, `${q(st.query)}: ticket ${st.ticket}`, { at: [-4, 2], width: 5.4, height: 1.2 }),
+          tile(s, `${q(st.query)}: ticket ${st.ticket}`, { key: 'arrival', at: [-4, 2], width: 5.4, height: 1.2 }),
           tile(s, `latest = ${st.latest}`, { at: [4, 2], width: 5.4, height: 1.2 }),
           label(s, st.accepted ? '=' : '≠', { at: [0, 2], color: st.accepted ? s.look.good : s.look.bad, size: 1 }),
-          label(s, st.accepted ? `Publish ${q(st.query)}` : `Drop ${q(st.query)}`, { at: [0, 0.5], color: st.accepted ? s.look.good : s.look.bad, size: 0.8 }),
+          keyed(label(s, st.accepted ? `Publish ${q(st.query)}` : `Drop ${q(st.query)}`, { at: [0, 0.5], color: st.accepted ? s.look.good : s.look.bad, size: 0.8 }), 'decision'),
           new Code([CHECK], { fontSize: CODE_SIZE, color: s.look.ink }).moveTo([0, -1.35]),
           // What each rule leaves on the page after this result, from the model's two runs.
-          keyed(label(s, `Page now: ${q(st.on.shown)} with the guard, ${q(st.off.shown)} without`, { at: [0, -3.05], size: 0.62 }), 'page-now'),
+          keyed(label(s, `No guard: ${q(st.off.shown)}. Guard on: ${q(st.on.shown)}.`, { at: [0, -3.05], size: 0.62 }), 'page-now'),
         ),
     };
   });
@@ -198,7 +198,7 @@ export async function story(order: CompletionOrder, answer: string): Promise<{ r
       id: 'race',
       title: `Type ${q('A')}, then ${q('B')}: two searches race`,
       line: `Predict: ${q(first)} answers first and ${q(last)} last. Which results does the page end on?`,
-      caption: `You add a “t” while results for ${q('A')} are still on the way. Now you want ${q('B')}. Follow each bar from its keystroke to its answer. ${q(first)} finishes first. The page starts empty and displays each result as it arrives. Both searches succeed. The bars show event order rather than elapsed time.`,
+      caption: `You change the search to ${q('B')} while ${q('A')} is still running. Read the left ends of the bars to see which search started last, then the dots to see which finished last. Both succeed. The empty page displays each reply as it arrives. Spacing counts events, not seconds.`,
       state: { order, completion: done, lifetimes: off.lifetimes },
       // What the unguarded page ends on, from the model's run of the real promises.
       predict: { options: [q('A'), q('B')], answer: q(final.shown) },

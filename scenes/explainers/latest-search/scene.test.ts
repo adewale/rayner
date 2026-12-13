@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { Text } from '../../../src/index.ts';
 import type { View } from '../../../explain/index.ts';
 import { having } from '../../../explain/index.ts';
 import assert from 'node:assert/strict';
@@ -6,7 +7,7 @@ import { loadFonts, loadProject, withSettings, assertStepState, assertViewFollow
 import LatestSearch from './scene.ts';
 
 import LatestSearchExplainer from './fixtures/latest-search-view.ts';
-import { runSearch, raceReplay, raceLifetimes, racePage } from './model.ts';
+import { TYPED, runSearch, raceReplay, raceLifetimes, racePage } from './model.ts';
 import type { RaceEvent } from './model.ts';
 
 test('all four reference chart scenarios derive their final chart and caption from the real promise result', async () => {
@@ -42,7 +43,44 @@ test('the chart/view on every scenario follows the state recorded at each restin
 });
 
 test('the public story compares both rules and shows each ticket decision in both finish orders', async () => {
-  const p = await loadProject(LatestSearch, 'scenes/explainers/latest-search');
+  const a = `“${TYPED.A}”`, b = `“${TYPED.B}”`;
+  assert.deepEqual(LatestSearch.settings[0]!.options, [
+    { value: 'new-first', label: `${b} answers first` },
+    { value: 'old-first', label: `${a} answers first` },
+  ]);
+  const checked: string[] = [];
+  const p = await loadProject(LatestSearch, import.meta.dirname, { atRest(scene, step, values) {
+    const newFirst = values.order === 'new-first';
+    const first = newFirst ? b : a, last = newFirst ? a : b;
+    const members = scene.familyMembers();
+    const expectText = (key: string, text: string) => {
+      const matches = members.filter(m => m.key === key);
+      assert.equal(matches.length, 1, key);
+      assert.deepEqual(matches[0]!.family().filter(m => m instanceof Text).map(m => m.text), [text], key);
+    };
+    if (['race', 'overwrite', 'reader-guard'].includes(step.name)) {
+      expectText('timeline-search:A:label', a);
+      expectText('timeline-search:B:label', b);
+      if (step.name === 'race') expectText('timeline-wants', `The user wants ${b}`);
+      else {
+        ['nothing', first, last].forEach((text, i) => expectText('timeline-page-off:span:' + i, text));
+        if (step.name === 'reader-guard')
+          ['nothing', b].forEach((text, i) => expectText('timeline-page-on:span:' + i, text));
+      }
+    } else if (step.name === 'reader-first' || step.name === 'reader-ticket') {
+      const reply = step.name === 'reader-first' ? first : last;
+      const guarded = !newFirst && step.name === 'reader-first' ? 'nothing' : b;
+      expectText('arrival:label', `${reply}: ticket ${reply === a ? 1 : 2}`);
+      expectText('decision', reply === a ? `Drop ${a}` : `Publish ${b}`);
+      expectText('page-now', `No guard: ${reply}. Guard on: ${guarded}.`);
+    } else if (step.name === 'tickets') {
+      const tickets = members.filter(m => m instanceof Text).map(m => m.text).filter(t => t.includes(': ticket '));
+      assert.deepEqual(tickets, [`${a}: ticket 1`, `${b}: ticket 2`]);
+    } else return;
+    checked.push(values.order + ':' + step.name);
+  } });
+  assert.deepEqual(checked.sort(), ['new-first', 'old-first'].flatMap(order =>
+    ['race','overwrite','tickets','reader-first','reader-ticket','reader-guard'].map(step => order + ':' + step)).sort());
   assert.equal(p.scenarios.length,2);
   for(const v of p.scenarios){
     assert.deepEqual(v.trace.steps.map(s=>s.step),['race','overwrite','tickets','reader-first','reader-ticket','reader-guard','repeat','page-only']);
