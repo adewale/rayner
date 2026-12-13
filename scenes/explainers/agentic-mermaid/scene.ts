@@ -1,9 +1,8 @@
 import { Scene, Group, Text, keyed } from '../../../src/index.ts';
 import type { Box, Mobject } from '../../../src/index.ts';
 import { stage, setting, settingsOf, regionBox, answerOf, having } from '../../../explain/index.ts';
-import type { Diagram, Side, View, ExplainerMeta } from '../../../explain/index.ts';
+import type { Diagram, DiagramPicture, PictureNote, ExplainerMeta } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
-import type { CodeBlock } from '../../../explain/drawing.ts';
 // This explainer has no model of its own: its reports are agentic-mermaid 0.5.1's, for small three-node
 // flowcharts, captured with each diagram's snapshot (the broken source's is written below). It does not
 // establish what Mermaid implementations in general accept, and the cache-hit check is our own
@@ -46,46 +45,46 @@ const SIDE = regionBox('side'),
   GAP = 0.3;
 /** How Agentic Mermaid names an edge, said in the first step whose findings or edits name one. */
 const NAMING =
-  'Agentic Mermaid names an edge by its two ends and a count: A->C#0 is the first edge from A, Cached, to C, Database.';
+  'Edge names give both ends and a count. A->C#0 is the first edge from Cached (A) to Database (C).';
 /** What the warning code means, said where the first one appears. */
 const UNLABELED =
-  'DECISION_BRANCH_UNLABELED is the warning for a decision with two or more exits where one exit carries no label';
+  'At a decision with multiple exits, each unlabelled exit triggers DECISION_BRANCH_UNLABELED';
 
-/** The colours a mark takes: the stage's emphasis, or bad and good for the wrong and right yes paths. */
-type Tone = 'emphasis' | 'bad' | 'good';
-/** Where a diagram is shown: the main one, the two columns of the meaning step, the history's commits. */
 type Slot = 'main' | 'wrong' | 'right' | 'history';
-/** A note beside a part of a diagram, as Diagram.note places one. */
-interface NoteState { part: string; text: string; side: Side; size?: number }
-/** A diagram as a step records it: which source is drawn, which parts are marked and how, and its notes. */
-/** How a slot's diagram is shown, apart from its source (which is the model): what it marks and its notes. */
-interface DiagramState { marks: { part: string; tone: Tone; as: string }[]; notes: NoteState[] }
-/** The verifier's report on a diagram, from its pinned snapshot. */
-interface Report { ok: boolean; warnings: { code: string; edge: string; part: string }[]; taskCorrectness: string }
-/** What the steps find out, each part from the step that finds it until a later step drops it. */
 type MermaidState = {
-  /** The source of the diagram each slot shows. */
-  sources?: Partial<Record<Slot, string>>;
-  warnings?: ReturnType<Diagram['findings']>;
-  taskCorrectness?: string;
-  report?: Report;
-  swappedWarnings?: number;
-  flaggedWarnings?: number;
-  /** The side column's code panels, as lines. */
-  column?: string[][];
+  sources: Partial<Record<Slot, string>>;
+  report?: ReturnType<typeof reportOf>;
   ops?: typeof OPS;
-  rerun?: { ok: boolean; warnings: number };
-  hit?: Record<'wrong' | 'right', { edge: string; node: string }>;
-  reports?: Record<'wrong' | 'right', { ok: boolean; warnings: number }>;
-  finalWarnings?: number;
+  comparison?: Record<'wrong' | 'right', ReturnType<typeof compare>>;
 };
-/** How each slot's diagram is shown. */
-type MermaidShown = { diagrams?: Partial<Record<Slot, DiagramState>> };
+
+/** Use the report captured with the actual drawing, including the verifier’s own scope. */
+function reportOf(d: Diagram) {
+  const { ok, checks } = d.snapshot.findings as { ok: boolean; checks?: { renderability?: string; taskCorrectness?: string } };
+  if (checks?.renderability !== 'passed' || checks.taskCorrectness !== 'not-checked') throw new Error('Unexpected verifier scope');
+  const warnings = d.findings().map(({ code, edge, part }) => {
+    if (!edge || !part) throw new Error('A branch warning must identify its edge');
+    return { code, edge, part };
+  });
+  return { ok, warnings, taskCorrectness: checks.taskCorrectness };
+}
+
+/** Follow the drawn label to its owner, then read the destination node's text. */
+function hitOf({ snapshot: { parts, spec } }: Diagram) {
+  const yes = parts.filter(p => p.role === 'edge-label' && p.shapes.some(sh => sh.textRun?.text === 'yes'));
+  const edge = parts.find(p => p.id === yes[0]?.owner);
+  const node = parts.find(p => p.id === edge?.to)?.shapes.find(sh => sh.textRun)?.textRun?.text;
+  if (yes.length !== 1 || !edge?.from || !edge.to || !node) throw new Error(`${spec.source} needs one yes edge to a named node`);
+  return { edge: edge.id, from: edge.from, to: edge.to, node };
+}
+function compare(d: Diagram) {
+  return { report: reportOf(d), hit: hitOf(d) };
+}
 
 // scene.test.ts runs the pinned verifier on each check question's diagram.
 export default class MermaidExplainer extends Scene {
-  override state: MermaidState = {};
-  override shown: MermaidShown = {};
+  override state: MermaidState = { sources: {} };
+  override shown: Partial<Record<Slot, DiagramPicture>> = {};
 
   static meta = {
     sources: [
@@ -109,7 +108,6 @@ export default class MermaidExplainer extends Scene {
       s = stage(this, { headingSize: 0.6, style: STYLE });
     const first = FIRST[edit],
       broken = BROKEN[edit];
-    const colors: Record<Tone, string> = { emphasis: s.look.emphasis, bad: s.look.bad, good: s.look.good };
     /** A code panel; `lit` puts its bar on line i or lines [a, b]. */
     const block = (lines: readonly string[], fontSize = 0.3, at: Box = SIDE, lit?: number | [number, number]) =>
       code(s.drawing, lines, { at, size: fontSize, ...(lit != null ? { lit: { lines: lit } } : {}) });
@@ -124,66 +122,40 @@ export default class MermaidExplainer extends Scene {
       return panels;
     };
 
-    // The diagrams on show, by slot. Each is laid out from its pinned snapshot; once built, a view draws
-    // it from the state (which source, which parts are marked, which notes it carries) and the live
-    // diagram leaves the stage, still the source of geometry, of walks and of the diagram's description.
-    const live = new Map<Slot, Diagram>();
-    /** What the diagram in `slot` shows: its marks and notes from `shown`, its source checked against the model's; `prefix` keeps two diagrams' part keys apart. */
-    const diagramPicture = (slot: Slot, prefix: string) => (state: MermaidState, shown: MermaidShown) => {
-      const d = live.get(slot), source = having(state, 'sources').sources[slot];
-      if (!d || d.spec.source !== source) throw new Error(`The ${slot} diagram on show is not the one the state records`);
-      const st = having(shown, 'diagrams').diagrams[slot]!;
-      return {
-        marks: Object.fromEntries(st.marks.map((m) => [m.part, { color: colors[m.tone], as: m.as }])),
-        notes: st.notes.map((n) => ({ id: n.part, text: n.text, side: n.side, ...(n.size ? { size: n.size } : {}) })),
-        prefix,
+    // Bind a diagram to its source once. Only the two simultaneous pictures need separate key spaces.
+    const annotate = (d: Diagram, slot: Slot = 'main') => {
+      this.state.sources[slot] = d.spec.source;
+      this.shown[slot] = slot === 'wrong' || slot === 'right' ? { prefix: slot + ':' } : {};
+      const view = s.diagramView(d, (state, shown) => {
+        if (state.sources[slot] !== d.spec.source) throw new Error(`Unexpected source for ${slot}`);
+        return shown[slot]!;
+      });
+      return async (change: DiagramPicture, runTime = 0.45) => {
+        this.shown[slot] = { ...this.shown[slot], ...change };
+        await view.sync({ staged: false, runTime });
       };
     };
-    // Each slot's view prefixes its keys, so two pictures of one diagram can share the stage; what each marks is its picture's emphasis.
-    const PREFIX: Record<Slot, string> = { main: '', wrong: 'wrong:', right: 'right:', history: '' };
-    /** Show a diagram in a slot, built in, then hand it to a view of the state. The view starts as the built picture. */
-    const show = async (slot: Slot, source: string, box: Box | 'main' | 'full') => {
-      const d = await s.show({ source }, { box });
-      live.set(slot, d);
-      return d;
-    };
-    /** The diagram in `slot` shown by its view: its source in the model, its marks and notes (none yet) in `shown`. */
-    const adopt = (slot: Slot, shownNow: DiagramState = { marks: [], notes: [] }) => {
-      const d = live.get(slot)!;
-      this.state.sources = { ...(this.state.sources ?? {}), [slot]: d.spec.source! };
-      this.shown.diagrams = { ...(this.shown.diagrams ?? {}), [slot]: shownNow };
-      return s.diagramView(d, diagramPicture(slot, PREFIX[slot]));
-    };
-    /** Change how a diagram is shown, and play its view's change. */
-    const restyle = async (v: View, slot: Slot, change: Partial<DiagramState>, runTime = 0.45) => {
-      const all = having(this.shown, 'diagrams').diagrams;
-      this.shown.diagrams = { ...all, [slot]: { ...all[slot]!, ...change } };
-      await v.sync({ staged: false, runTime });
-    };
-    /** The verifier's own scope line, read from the snapshot of a diagram. */
-    const scope = (d: Diagram) => {
-      const checks = (d.snapshot.findings as { checks?: { renderability?: string; taskCorrectness?: string } }).checks;
-      if (!checks?.taskCorrectness || !checks.renderability) throw new Error('The pinned verifier must report its check scope');
-      return checks as { renderability: string; taskCorrectness: string };
-    };
-    /** The verifier's report on a diagram, from its snapshot: what the steps record and the panels show. */
-    const reportOf = (d: Diagram): Report => ({
-      ok: d.snapshot.findings.ok,
-      warnings: d.findings().map((w) => {
-        if (!w.part) throw new Error(`Warning ${w.edge} names no edge part`);
-        return { code: w.code, edge: String(w.edge), part: w.part };
-      }),
-      taskCorrectness: scope(d).taskCorrectness,
-    });
-    const reportLines = (r: Report) => [
+    const reportLines = (r: ReturnType<typeof reportOf>) => [
       `verify(flow).ok: ${r.ok}`,
       `warnings: ${r.warnings.length}`,
       ...r.warnings.flatMap((w) => [`  ${w.code}`, `    edge ${w.edge}`]),
       `taskCorrectness: ${r.taskCorrectness}`,
     ];
     /** Each edge's name, said on the edge: the one to Reply above, the one to Database below. */
-    const edgeNames = (d: Diagram): NoteState[] =>
-      d.snapshot.parts.filter((p) => p.role === 'edge').map((p) => ({ part: p.id, text: p.id.replace(/^edge:/, ''), side: p.to === 'B' ? 'above' : 'below' }));
+    const edgeNames = (d: Diagram): PictureNote[] =>
+      d.snapshot.parts.filter((p) => p.role === 'edge').map((p) => ({ id: p.id, text: p.id.replace(/^edge:/, ''), side: p.to === 'B' ? 'above' : 'below' }));
+
+    const mark = (parts: string[], as: string) =>
+      Object.fromEntries(parts.map(part => [part, { color: s.look.emphasis, as }]));
+    const showWarnings = async (d: Diagram, update: ReturnType<typeof annotate>, report: ReturnType<typeof reportOf>) => {
+      await update({ notes: edgeNames(d) }, 0.35);
+      await update({ marks: mark(['A', ...report.warnings.map(w => w.part)], 'flagged') });
+    };
+    const follow = async (d: Diagram, update: ReturnType<typeof annotate>, hit: ReturnType<typeof hitOf>) => {
+      await d.walk([[hit.from, hit.to]]);
+      const color = hit.node === 'Reply' ? s.look.good : s.look.bad;
+      await update({ marks: { [hit.edge]: { color, as: `yes, to ${hit.node}` } } });
+    };
 
     await this.step('source', {
       title: swapped
@@ -195,18 +167,18 @@ export default class MermaidExplainer extends Scene {
         ? 'Follow yes out of Cached: it reaches Database.'
         : missing
           ? 'Neither exit from Cached carries a label.'
-          : 'Yes reaches Reply; no reaches Database.',
+          : 'Yes reaches Reply and no reaches Database.',
       predict: {
         options: ['Accept', 'Accept with warnings', 'Reject'],
         answer: missing ? 'Accept with warnings' : 'Accept',
       },
       caption: `${swapped ? 'A cache hit follows yes to Database, while no leads straight to Reply. This reverses the intended cache behavior.' : missing ? 'Cached has a path to Reply and another to Database, but their labels do not say which path is a hit.' : 'A cache hit follows yes to Reply, while no leads to Database.'} Agentic Mermaid’s verify(flow) returns a report about the source. Will it accept this diagram?`,
     });
-    await show('main', first, 'main');
-    const main = adopt('main');
+    const d = await s.show({ source: first }, { box: 'main' });
+    const main = annotate(d);
     // The source beside it, near the top of the side, leaving room under it for the report the next step adds.
     const sourceAt = (st: MermaidState) => {
-      const source = block(having(st, 'sources').sources.main!.split('\n'));
+      const source = block(st.sources.main!.split('\n'));
       return source.moveTo([SIDE[0], SIDE[3] - 0.5], [-1, 1]);
     };
     await s.enter(s.view((st) => keyed(sourceAt(st), 'mermaid-source')), { runTime: 0.35 });
@@ -217,31 +189,14 @@ export default class MermaidExplainer extends Scene {
         ? 'One DECISION_BRANCH_UNLABELED warning per unlabelled edge, named by its id.'
         : swapped
           ? 'The dot follows the yes edge as drawn: from Cached to Database.'
-          : 'Would the report change if the labels were the wrong way round?',
-      caption: missing ? `${UNLABELED}. ${NAMING} Warnings identify missing structural information while ok stays true. ${answer}.` : swapped ? `The source renders and both exits of the decision carry labels, so the report has no warnings, even though its yes path reaches Database. Its last line, taskCorrectness: not-checked, marks where the check stops. ${answer}. The next two steps show the failure and the warning.` : `The source renders and both decision exits carry labels, so the report has no warnings. That does not prove that the labels express the right behavior. ${answer}. Would reversed labels get a different report?`,
+          : 'The dot follows yes straight to Reply. Would reversing the labels change the report?',
+      caption: missing
+        ? `${UNLABELED}. ${NAMING} Both arrows still render. ${answer}.`
+        : `Both exits carry labels and the diagram renders. Follow yes to ${swapped ? 'Database, even though a cache hit should go straight to Reply' : 'Reply, exactly where a cache hit should go'}. Look at the last line of the report. ${answer}.`,
     });
-    const d = live.get('main')!;
-    const verified = reportOf(d);
-    const warnings = d.findings();
-    this.state.warnings = warnings;
-    this.state.taskCorrectness = verified.taskCorrectness;
-    this.state.report = verified;
-    const firstWarnings = warnings.length;
-    if (swapped) {
-      this.state.swappedWarnings = warnings.length;
-      // The wrong diagram's own path: yes, from Cached to Database.
-      const yes = d.snapshot.parts.find((p) => p.id === 'edge:A->C#0');
-      if (!yes || yes.to !== 'C' || !SWAPPED.includes('A -->|yes| C[Database]'))
-        throw new Error('The swapped diagram must send yes to Database');
-      await d.walk([['A', 'C']]);
-      await restyle(main, 'main', { marks: [{ part: yes.id, tone: 'bad', as: 'yes, to Database' }] });
-    } else {
-      if (missing) await restyle(main, 'main', { notes: edgeNames(d) }, 0.35);
-      const parts = verified.warnings.length
-        ? ['A', ...verified.warnings.map((w) => w.part)]
-        : d.snapshot.parts.filter((p) => p.role === 'edge' && p.from === 'A').map((p) => p.id);
-      await restyle(main, 'main', { marks: parts.map((part) => ({ part, tone: 'emphasis', as: verified.warnings.length ? 'flagged' : 'checked' })) });
-    }
+    this.state.report = reportOf(d);
+    if (this.state.report.warnings.length) await showWarnings(d, main, this.state.report);
+    else await follow(d, main, hitOf(d));
     // The verifier's report sits under the source it checked.
     await s.enter(s.view((st) => {
       const report = block(reportLines(having(st, 'report').report));
@@ -267,58 +222,50 @@ export default class MermaidExplainer extends Scene {
         id: 'broken',
         title: 'Cut the end off an edge, and verify returns ok: false',
         line: 'With no node at the end of its last arrow, can this source be drawn at all?',
-        caption: `The last arrow has no destination. This pinned renderer cannot draw it, so RENDER_FAILED makes ok false; UNSUPPORTED_SYNTAX identifies the dangling edge. The failure establishes a rendering problem without needing to know what a cache should do.`,
+        caption: `The last arrow has no destination. This pinned renderer cannot draw it, so RENDER_FAILED makes ok false. UNSUPPORTED_SYNTAX identifies the dangling edge. The failure establishes a rendering problem without needing to know what a cache should do.`,
         state: { broken: { source: broken, ...BROKEN_REPORT } },
-        draw: (st) => brokenPicture(st),
+        draw: brokenPicture,
       },
     ]);
 
-    /** The side column of a step: code panels from the state's lines, stacked. */
-    const column = (key: string) =>
-      s.view((st) => keyed(new Group(...stack(...having(st, 'column').column.map((lines) => block(lines)))), key));
     if (swapped) {
       await this.step('flagged', {
         title: 'Delete both labels, and the verifier warns twice',
         line: 'Does a missing label turn ok false too?',
-        caption: `${UNLABELED}. ${NAMING} The warnings identify the unlabelled paths to Reply and Database. The diagram still renders, so ok stays true. A missing label is structural information the verifier can detect; choosing the correct label needs task knowledge.`,
+        caption: `${UNLABELED}. ${NAMING} The warnings identify the unlabelled paths to Reply and Database. The diagram still renders, so ok stays true. A missing label is structural information the verifier can detect. Choosing the correct label needs task knowledge.`,
       });
       await s.clear();
-      const flaggedDiagram = await show('main', BAD, 'main');
-      const flagged = reportOf(flaggedDiagram);
-      this.state.flaggedWarnings = flagged.warnings.length;
-      this.state.report = flagged;
-      const v = adopt('main');
-      await restyle(v, 'main', { notes: edgeNames(flaggedDiagram) }, 0.35);
-      await restyle(v, 'main', { marks: ['A', ...flagged.warnings.map((w) => w.part)].map((part) => ({ part, tone: 'emphasis', as: 'flagged' })) });
-      this.state.column = [BAD.split('\n'), reportLines(flagged)];
-      const side = column('mermaid-flagged-column');
-      await s.enter(side, { runTime: 0.35 });
+      const flagged = await s.show({ source: BAD }, { box: 'main' });
+      this.state.report = reportOf(flagged);
+      await showWarnings(flagged, annotate(flagged), this.state.report);
+      await s.enter(s.view(st => {
+        const source = block(st.sources.main!.split('\n'));
+        const report = block(reportLines(having(st, 'report').report));
+        return keyed(new Group(...stack(source, report)), 'mermaid-flagged-column');
+      }), { runTime: 0.35 });
     }
 
     if (missing) {
       await this.step('repair', {
         title: 'Two set_label operations clear both warnings',
         line: 'Each operation names the edge it changes by its id.',
-        caption: 'set_label changes the label of a named edge. Here yes goes on A->B#0 and no on A->C#0, removing the missing-label warnings. That repairs the structural omission; it does not make the warning rule a test of cache behavior.',
+        caption: 'set_label changes the label of a named edge. Here yes goes on A->B#0 and no on A->C#0, removing the missing-label warnings. That repairs the structural omission. It does not make the warning rule a test of cache behavior.',
       });
       await s.clear();
-      const repaired = await show('main', BAD, 'main');
+      const repaired = await s.show({ source: BAD }, { box: 'main' });
       this.state.ops = OPS;
       /** The edits as code, in the side column, all in focus. */
       const opsBlock = (st: MermaidState) => {
         const ops = having(st, 'ops').ops;
-        return stack(block(ops.flatMap((op) => [`{ kind: '${op.kind}',`, `  target: '${op.target}',`, `  label: '${op.label}' }`]), 0.3, SIDE, [0, ops.length * 3 - 1]))[0] as CodeBlock;
+        return stack(block(ops.flatMap((op) => [`{ kind: '${op.kind}',`, `  target: '${op.target}',`, `  label: '${op.label}' }`]), 0.3, SIDE, [0, ops.length * 3 - 1]))[0]!;
       };
       await s.enter(s.view((st) => keyed(opsBlock(st), 'mermaid-ops')), { runTime: 0.35 });
       // The edits are replayed through Agentic Mermaid at build time, and must give the labelled source.
-      await repaired.morph({ source: GOOD }, { ops: OPS });
-      const v = adopt('main');
-      await restyle(v, 'main', { marks: OPS.map((op) => ({ part: `edge:${op.target}`, tone: 'emphasis', as: 'marked' })) });
-      const rerun = reportOf(repaired);
-      this.state.rerun = { ok: rerun.ok, warnings: rerun.warnings.length };
+      await repaired.morph({ source: GOOD }, { ops: this.state.ops });
+      this.state.report = reportOf(repaired);
+      await annotate(repaired)({ marks: mark(this.state.ops.map(op => `edge:${op.target}`), 'marked') });
       await s.enter(s.view((st) => {
-        const r = having(st, 'rerun').rerun;
-        const panel = block([`verify(flow).ok: ${r.ok}`, `warnings: ${r.warnings}`]);
+        const panel = block(reportLines(having(st, 'report').report).slice(0, 2));
         return keyed(panel.moveTo([SIDE[0], opsBlock(st).box()![1] - GAP], [-1, 1]), 'mermaid-rerun');
       }), { runTime: 0.35 });
     }
@@ -326,11 +273,11 @@ export default class MermaidExplainer extends Scene {
     await this.step('meaning', {
       title: 'Two clean reports. Which diagram handles a hit?',
       line: 'Follow yes. Only one path takes a hit straight to Reply.',
-      caption: `${edit === 'complete' ? NAMING + ' ' : ''}The diagrams put yes on different branches. Both get ok: true with no warnings. The hit test asks a separate question. Does yes lead straight to Reply or make an unnecessary trip to Database?`,
+      caption: `${edit === 'complete' ? NAMING + ' ' : ''}The diagrams put yes on different branches. Both get ok: true with no warnings. The left diagram sends a hit to Database. The right one sends it straight to Reply. A test that follows yes catches the difference the verifier missed.`,
     });
     await s.clear();
-    for (const stale of ['sources', 'column', 'ops', 'rerun', 'report', 'flaggedWarnings'] as const) delete this.state[stale];
-    delete this.shown.diagrams;
+    this.state = { sources: {} };
+    this.shown = {};
     // Compare the failed hit test on the left with the passing one on the right. The scenario's own edit makes
     // one from the other: the swapped scenario repairs the unlabelled diagram, the others swap the right one's labels.
     // Where a cache hit goes is read from each drawn snapshot (the edge labelled yes, and the node at its end); the
@@ -339,46 +286,20 @@ export default class MermaidExplainer extends Scene {
     // Match the outer margins to the centre gap so the edge labels stay readable.
     const leftBox = regionBox('left', { bottom, left: -7.7 });
     const rightBox = regionBox('right', { bottom, right: 7.7 });
-    const wrong = await show('wrong', swapped ? SWAPPED : GOOD, leftBox);
-    const right = await show('right', swapped ? BAD : GOOD, rightBox);
-    const edited = swapped ? right : wrong;
-    // The edits are replayed through Agentic Mermaid at build time, and must give the other diagram's source.
-    await edited.morph({ source: swapped ? GOOD : SWAPPED }, { ops: swapped ? OPS : SWAP });
-    // The swapped labels' report: the first edit's in the swapped scenario, the edited diagram's in the others.
-    this.state.swappedWarnings = swapped ? firstWarnings : edited.findings().length;
-    // The two diagrams' parts share ids, so each view keys its picture's parts by its column.
-    const views = { wrong: adopt('wrong'), right: adopt('right') };
-    // This scenario's caption names an edge by its id for the first time here, so the edited diagram's edges carry their ids.
-    if (edit === 'complete') await restyle(views.wrong, 'wrong', { notes: edgeNames(wrong) }, 0.35);
-    /** Where a cache hit goes: the edge carrying the yes label, and the node at its end, read from the drawn snapshot. */
-    const hitOf = (g: Diagram) => {
-      const label = g.snapshot.parts.find((p) => p.role === 'edge-label' && p.shapes.some((sh) => sh.textRun?.text === 'yes'));
-      const edge = g.snapshot.parts.find((p) => p.id === label?.owner);
-      const node = g.snapshot.parts.find((p) => p.id === edge?.to)?.shapes.find((sh) => sh.textRun)?.textRun?.text;
-      if (!edge?.from || !edge.to || !node) throw new Error(`${g.spec.source} has no yes edge to a named node`);
-      return { edge: edge.id, from: edge.from, to: edge.to, node };
-    };
-    const hit = { wrong: hitOf(wrong), right: hitOf(right) };
-    for (const [slot, g, h, tone] of [
-      ['wrong', wrong, hit.wrong, 'bad'],
-      ['right', right, hit.right, 'good'],
-    ] as const) {
-      await g.walk([[h.from, h.to]]);
-      await restyle(views[slot], slot, { marks: [{ part: h.edge, tone, as: `yes, to ${h.node}` }] });
-    }
-    this.state.hit = {
-      wrong: { edge: hit.wrong.edge, node: hit.wrong.node },
-      right: { edge: hit.right.edge, node: hit.right.node },
-    };
-    const brief = (g: Diagram) => ({ ok: g.snapshot.findings.ok, warnings: g.findings().length });
-    this.state.reports = { wrong: brief(wrong), right: brief(right) };
+    const wrong = await s.show({ source: swapped ? SWAPPED : GOOD }, { box: leftBox });
+    const right = await s.show({ source: swapped ? BAD : GOOD }, { box: rightBox });
+    if (swapped) await right.morph({ source: GOOD }, { ops: OPS });
+    else await wrong.morph({ source: SWAPPED }, { ops: SWAP });
+    const pair = this.state.comparison = { wrong: compare(wrong), right: compare(right) };
+    const leftView = annotate(wrong, 'wrong'), rightView = annotate(right, 'right');
+    if (edit === 'complete') await leftView({ notes: edgeNames(wrong) }, 0.35);
+    await follow(wrong, leftView, pair.wrong.hit);
+    await follow(right, rightView, pair.right.hit);
     // Align the reports across the centre gutter so both fit in the phone opening at reading size.
     const reportBelow = (slot: 'wrong' | 'right') =>
       s.view((state) => {
-        const st = having(having(state, 'hit'), 'reports');
-        const r = st.reports[slot];
-        const target = st.hit[slot].node;
-        const panel = block([`yes to ${target}`, `ok: ${r.ok}`, `warnings: ${r.warnings}`, `Hit test: ${target === 'Reply' ? 'pass' : 'fail'}`], 0.42);
+        const { report, hit: { node } } = having(state, 'comparison').comparison[slot];
+        const panel = block([`yes to ${node}`, `ok: ${report.ok}`, `warnings: ${report.warnings.length}`, `Hit test: ${node === 'Reply' ? 'pass' : 'fail'}`], 0.42);
         panel.moveTo([slot === 'wrong' ? leftBox[2] : rightBox[0], regionBox('bottom')[3]], [slot === 'wrong' ? 1 : -1, 1]);
         return keyed(panel, `mermaid-report-${slot}`);
       });
@@ -387,29 +308,25 @@ export default class MermaidExplainer extends Scene {
     // On a phone the step opens on the two reports, whose first lines name where each yes path ends;
     // the diagrams and their coloured paths follow in the close-up tour.
     s.opening(reports.wrong, reports.right);
-    // What the agent's work leaves for the history: the right diagram, repaired if it had to be.
-    const committed = reportOf(right);
-    // Every diagram that reaches the history drew, and none had its task checked: the caption says so.
-    if (scope(right).renderability !== 'passed' || committed.taskCorrectness !== 'not-checked') throw new Error('Unexpected verifier scope');
 
     await this.step('history', {
       kind: 'detail',
       title: 'The saved report still says the task was not checked',
       line: 'Three commits in order, the last with the verifier’s findings.',
-      caption: `The history keeps source, edit and checked snapshot as separate commits. The snapshot records what this renderer drew and the findings it returned, including taskCorrectness: not-checked. Committing a clean report keeps that evidence; it does not widen what the verifier checked.`,
+      caption: `The history keeps source, edit and checked snapshot as separate commits. The snapshot records what this renderer drew and the findings it returned, including taskCorrectness: not-checked. Committing a clean report keeps that evidence. It does not widen what the verifier checked.`,
     });
     await s.clear();
-    delete this.state.sources;
-    delete this.shown.diagrams;
-    this.state.finalWarnings = committed.warnings.length;
-    await show('history', 'gitGraph TB:\n commit id: "source"\n commit id: "typed edit"\n commit id: "checked snapshot"', 'full');
-    const history = adopt('history');
+    const committed = pair.right.report;
+    this.state = { sources: {}, report: committed };
+    this.shown = {};
+    const git = await s.show({ source: 'gitGraph TB:\n commit id: "source"\n commit id: "typed edit"\n commit id: "checked snapshot"' }, { box: 'full' });
+    const history = annotate(git, 'history');
     // Each commit's note: the file, the edit the scenario made, and the committed report's findings.
-    const notes: NoteState[] = [
-      { part: 'source', text: 'flow.mmd', side: 'right', size: 0.34 },
-      { part: 'typed edit', text: missing || swapped ? '2 set_label ops' : 'labels in first edit', side: 'right', size: 0.34 },
-      { part: 'checked snapshot', text: `${committed.warnings.length} warnings; task: ${committed.taskCorrectness}`, side: 'right', size: 0.34 },
+    const notes: PictureNote[] = [
+      { id: 'source', text: 'flow.mmd', side: 'right', size: 0.34 },
+      { id: 'typed edit', text: missing || swapped ? '2 set_label ops' : 'labels in first edit', side: 'right', size: 0.34 },
+      { id: 'checked snapshot', text: `${committed.warnings.length} warnings; task: ${committed.taskCorrectness}`, side: 'right', size: 0.34 },
     ];
-    for (const [i] of notes.entries()) await restyle(history, 'history', { notes: notes.slice(0, i + 1) }, 0.35);
+    for (const [i] of notes.entries()) await history({ notes: notes.slice(0, i + 1) }, 0.35);
   }
 }

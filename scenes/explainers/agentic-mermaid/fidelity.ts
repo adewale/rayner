@@ -6,22 +6,27 @@ import type MermaidExplainer from './scene.ts';
 import type { FidelityRun } from '../../../test/lib/fidelity.ts';
 
 /** Each authored scenario's steps against the program the explainer explains. */
-export async function check(trace: TraceOf<typeof MermaidExplainer>, values: Record<string, string>, { scenario }: FidelityRun): Promise<void> {
-  const { warnings, report } = having(trace.steps.find((s) => s.step === 'verify')!.after, 'warnings', 'report');
+export async function check(trace: TraceOf<typeof MermaidExplainer>, values: Record<string, string>, { walks }: FidelityRun): Promise<void> {
+  const { report } = having(trace.steps.find((s) => s.step === 'verify')!.after, 'report');
   assert.partialDeepStrictEqual(trace.steps.find(s => s.step === 'source')!.meta.predict, {
     answer: !report.ok ? 'Reject' : report.warnings.length ? 'Accept with warnings' : 'Accept',
   });
-  assert.equal(warnings.length, values.edit === 'missing' ? 2 : 0);
-  // The swapped labels draw the wrong diagram and the verifier still finds nothing.
-  assertStepState(trace, 'meaning', { swappedWarnings: 0 });
-  // The aha: the wrong diagram and the right one get the same report.
+  const warnings = ['A->B#0', 'A->C#0'].map(edge => ({ code: 'DECISION_BRANCH_UNLABELED', edge, part: 'edge:' + edge }));
+  const clean = { ok: true, warnings: [], taskCorrectness: 'not-checked' };
+  assert.deepEqual(report, values.edit === 'missing' ? { ...clean, warnings } : clean);
+
+  // Verify the walks independently of the reports. A correct report paired with the wrong route is still wrong.
+  const wrong = { from: 'A', to: 'C', edge: 'edge:A->C#0' };
+  const right = { from: 'A', to: 'B', edge: 'edge:A->B#0' };
+  assert.deepEqual(walks, [
+    ...(values.edit === 'missing' ? [] : [{ step: 'verify', ...(values.edit === 'swapped' ? wrong : right) }]),
+    { step: 'meaning', ...wrong }, { step: 'meaning', ...right },
+  ]);
   assertStepState(trace, 'meaning', {
-    reports: { wrong: { ok: true, warnings: 0 }, right: { ok: true, warnings: 0 } },
-  });
-  // Both diagrams on show at once, each traced from its own yes label: a cache hit ends at Database in the
-  // wrong one and at Reply in the right one, while the verifier's lines in the two reports beside them are the same.
-  assertStepState(trace, 'meaning', {
-    hit: { wrong: { edge: 'edge:A->C#0', node: 'Database' }, right: { edge: 'edge:A->B#0', node: 'Reply' } },
+    comparison: {
+      wrong: { report: clean, hit: { ...wrong, node: 'Database' } },
+      right: { report: clean, hit: { ...right, node: 'Reply' } },
+    },
   });
   {
     const shown = pictureWordsAt(trace, 'meaning').full.replace(/\s+/g, ' ');
@@ -32,7 +37,8 @@ export async function check(trace: TraceOf<typeof MermaidExplainer>, values: Rec
       assert.ok(shown.includes(row), shown);
   }
   // The default scenario deletes the swapped labels to show what the verifier does flag.
-  if (values.edit === 'swapped') assertStepState(trace, 'flagged', { flaggedWarnings: 2 });
+  if (values.edit === 'swapped') assertStepState(trace, 'flagged', { report: { ...clean, warnings } });
+  if (values.edit === 'missing') assertStepState(trace, 'repair', { report: clean });
   // Every scenario shows an error turning ok false: the edge to Database cut off at its arrow.
   assertStepState(trace, 'broken', {
     broken: {
@@ -49,7 +55,5 @@ export async function check(trace: TraceOf<typeof MermaidExplainer>, values: Rec
       checks: { renderability: 'failed', taskCorrectness: 'not-checked' },
     },
   });
-  // The verifier's own scope line, read from the snapshot of the first edit.
-  assertStepState(trace, 'verify', { taskCorrectness: 'not-checked' });
-  assertStepState(trace, 'history', { finalWarnings: 0 });
+  assertStepState(trace, 'history', { report: clean });
 }
