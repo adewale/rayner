@@ -18,9 +18,9 @@
 // https://www.w3.org/TR/2023/REC-WCAG21-20230921/#parsing), which give "(Level A)".
 
 export type Version = '2.0' | '2.1' | '2.2';
-export type Level = 'A' | 'AA' | 'AAA';
+export type Level = (typeof LEVELS)[number];
 export const VERSIONS: readonly Version[] = ['2.0', '2.1', '2.2'];
-export const LEVELS: readonly Level[] = ['A', 'AA', 'AAA'];
+export const LEVELS = ['A', 'AA', 'AAA'] as const;
 /** Each Recommendation's date, from its dated URL on w3.org/TR. */
 export const PUBLISHED: Record<Version, string> = { '2.0': 'December 2008', '2.1': 'June 2018', '2.2': 'October 2023' };
 
@@ -241,4 +241,13 @@ export function totals(): Record<Version, Record<Level, number>> {
   return Object.fromEntries(
     VERSIONS.map((v) => [v, Object.fromEntries(LEVELS.map((l) => [l, criteria(v, l).length]))]),
   ) as Record<Version, Record<Level, number>>;
+}
+
+/** One comparison drives the overview, the version maps and the selected guideline. */
+export function compareVersions(level: Level) {
+  return {
+    v20: tally('2.0', level),
+    v21: { tally: tally('2.1', level), change: change('2.0', '2.1', level) },
+    v22: { tally: tally('2.2', level), change: change('2.1', '2.2', level) },
+  };
 }

@@ -53,8 +53,12 @@ export function check(trace: Trace, values: Record<string, string>): void {
   assertStepState(trace, 'v22', { v22: { tally: tally('2.2', level), change: change('2.1', '2.2', level) } });
   assertStepState(trace, 'parsing', { removed: ['4.1.1'] });
   assertStepState(trace, 'open', {
-    opened: opened(open, level).map((c) => ({ num: c.num, level: c.level, added: c.added, ...(c.removed ? { removed: c.removed } : {}) })),
+    opened: opened(open, level),
   });
+  const detail = pictureWordsAt(trace, 'open').full;
+  assert.equal(detail.includes('4.1.1 Parsing'), open === '4.1', 'a previous annotation must not survive a change of root');
+  assert.ok(!detail.includes('4.1.1 Parsing removed'), detail);
+  if (open === '4.1') assert.ok(detail.includes('4.1.1 Parsing · A, 2.0 to 2.1 (removed in 2.2)'), detail);
   // The opener states the totals; no detail step repeats them, and 2.4.7's draft history is in script.md.
   assert.deepEqual(trace.steps.map((s) => s.step), ['reader-focus', 'reader-levels', 'reader-versions', 'v20', 'v21', 'v22', 'parsing', 'open']);
 }
