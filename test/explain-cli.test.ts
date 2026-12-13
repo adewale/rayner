@@ -227,6 +227,29 @@ test('two diagram resolutions in flight start one builder of each kind, and clos
   assert.equal(closed, 3);
 });
 
+test('preview --watch follows JSON data but ignores generated pages, sidecars and snapshots', async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), 'rayner-watch-json-'));
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let builds = 0;
+  const watching = watchAndRebuild(folder, join(folder, 'page.json'), async () => {
+    builds++;
+    return 'Rebuilt';
+  }, { stdout: () => {}, stderr: assert.fail });
+  try {
+    const save = (name: string) => watching.watcher.emit('change', 'change', name);
+    for (const name of ['page.json', 'page.json.receipt.json', 'page.json.headers.json', 'page.embed.json',
+      'scene.lettering.json', 'scene.review.json', 'scene.snapshots.json', join('scene.snapshots', 'index.json')]) save(name);
+    t.mock.timers.tick(500);
+    assert.equal(builds, 0);
+    save('calls.json');
+    t.mock.timers.tick(500);
+    assert.equal(builds, 1);
+  } finally {
+    watching.watcher.close();
+    await rm(folder, { recursive: true, force: true });
+  }
+});
+
 test('preview --watch adopts script.md afresh on every rebuild: a changed line, a removed question and a removed intent header all show', async () => {
   // A folder named as a page id is (lower case), since the scene declares none.
   const folder = join(await mkdtemp(join(tmpdir(), 'rayner-watch-intent-')), 'watched');

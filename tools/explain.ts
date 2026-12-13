@@ -245,8 +245,10 @@ export function watchAndRebuild(folder: string, out: string, rebuild: () => Prom
     return loop;
   };
   const watcher = watch(folder, { recursive: true }, (_, name) => {
-    // Sources and the script only: the rebuild's own outputs (page, sheet, snapshots) must not retrigger it.
-    if (!name || !(/\.(ts|mts|js|mjs)$/.test(name) || basename(name) === 'script.md') || /\.snapshots(\/|\.json$)/.test(name)) return;
+    // A scene can import recorded JSON. Preview also writes JSON on each build, even inside the watched folder.
+    if (!name || /\.snapshots[\\/]/.test(name)) return;
+    const data = name.endsWith('.json') && !/\.(snapshots|lettering|headers|receipt|embed|review)\.json$/.test(name);
+    if (!data && !/\.(ts|mts|js|mjs)$/.test(name) && basename(name) !== 'script.md') return;
     if (resolve(folder, name) === resolve(out)) return;
     clearTimeout(timer);
     timer = setTimeout(run, 200);

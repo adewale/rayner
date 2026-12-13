@@ -4,10 +4,11 @@
 import { primaryLanguage } from './words.ts';
 
 /**
- * - `live`: the model's tests run the real system each time they run.
- * - `recorded`: the real system was run once and its answers are frozen; the tests compare with them.
- * - `read`: a specification or source was read and transcribed; nothing was run.
- * - `none`: nothing outside the model's own tests.
+ * The method the author names. Individual runs can skip unavailable tools.
+ * - `live`: compare with a running system.
+ * - `recorded`: compare with saved results.
+ * - `read`: check against documents or source code.
+ * - `none`: rely on internal checks.
  */
 export const GRADES = ['live', 'recorded', 'read', 'none'] as const;
 export type Grade = (typeof GRADES)[number];
@@ -38,10 +39,10 @@ const WORDS: Record<string, Words> = {
     sentence: ({ grade, subject }) => {
       const what = subject ?? 'its source';
       switch (grade) {
-        case 'live': return `Checked live, each time the model’s tests run, against ${what}.`;
-        case 'recorded': return `Checked against a recording made once, which the model’s tests compare with: ${what}.`;
-        case 'read': return `Checked by reading, not running: ${what}.`;
-        case 'none': return 'Not checked against an outside system: only the model’s own tests check it.';
+        case 'live': return `Live comparison with ${what}.`;
+        case 'recorded': return `Comparison with recorded results from ${what}.`;
+        case 'read': return `Based on a reading of ${what}.`;
+        case 'none': return 'Internal checks only for this model.';
       }
     },
     details: 'How it was checked',
@@ -51,10 +52,10 @@ const WORDS: Record<string, Words> = {
     sentence: ({ grade, subject }) => {
       const what = subject ?? 'sa source';
       switch (grade) {
-        case 'live': return `Vérifié en direct, à chaque passage des tests du modèle : ${what}.`;
-        case 'recorded': return `Vérifié par un enregistrement fait une fois, auquel les tests du modèle se comparent : ${what}.`;
-        case 'read': return `Vérifié par lecture, sans exécution : ${what}.`;
-        case 'none': return 'Vérifié par aucun système extérieur : seuls les tests du modèle le vérifient.';
+        case 'live': return `Comparaison en direct avec ${what}.`;
+        case 'recorded': return `Comparaison avec les résultats enregistrés pour ${what}.`;
+        case 'read': return `Vérification par lecture de ${what}.`;
+        case 'none': return 'Vérifications internes uniquement pour ce modèle.';
       }
     },
     details: 'Comment il a été vérifié',

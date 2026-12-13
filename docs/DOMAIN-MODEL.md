@@ -10,7 +10,7 @@ A picture projects the state. Animation lets you follow the change. Evidence tel
 | --- | --- | --- |
 | A few values | Give `stage(this).steps(...)` a `state` such as `{ Requests: 4, Hits: 1 }`. Rayner draws and describes the rows. | [Sorting](../scenes/tutorial/sort) |
 | Shape or position | Supply `draw` on just that step. | [Comparing policies](WORKED-EXAMPLES.md#compare-two-policies) |
-| Following the same objects | Give the parts stable keys in `s.view(draw)`. Update the model and call `sync()`. | [The sorting animation](../scenes/tutorial/sort-as-text/scene.ts) |
+| Following the same objects | Give parts stable keys. Create `const v = s.view(draw)` and show it once with `await s.enter(v)`. After each model change, `await v.sync()`. | [The sorting animation](../scenes/tutorial/sort-as-text/scene.ts) |
 | Readers choose the next event | Give a `Machine` the model rules and views. Offer it at a step. | [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle) |
 
 Keep an unchanged object still unless moving it helps explain the change. Follow a disk as it moves or hold a landmark steady as the camera turns. Show events together when their timing matters. For readers using reduced motion, preserve identities, order and outcomes in the resting picture and words.
