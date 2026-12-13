@@ -23,8 +23,8 @@ Choose the closest starting point. Make one change and check what the reader see
 | --- | --- | --- |
 | [Sort](../../docs/TUTORIAL.md) | Set `input` to `[4, 7, 9]` in `model.ts`. | Both comparison rules put 9 last at `result`. |
 | [Recorded trace](../../docs/WORKED-EXAMPLES.md#recorded-trace) | Change `rate` from 1 to 2. | At `r7` the status changes from 429 to 200. |
-| [Mermaid route](../../docs/WORKED-EXAMPLES.md#mermaid-route) | Change the last hop from Reply to D1. | At `next` the token reaches D1 and the miss link stays marked. |
-| [Code diff](../../docs/WORKED-EXAMPLES.md#code-diff) | Change `n` from 5 to 4. | At `before` and `after` the comment reads true. |
+| [Mermaid route](../../docs/WORKED-EXAMPLES.md#mermaid-route) | Change only `Reply` to `D1` in `const hop`. | At `next` the token reaches D1 and the miss link stays marked. |
+| [Code diff](../../docs/WORKED-EXAMPLES.md#code-diff) | Try `n` at 4, 5.5 and 6. | Compare `before` and `after`. Only 5.5 changes among these three inputs. |
 
 The three short experiments demonstrate pictures. For a finished explanation, add the script and independent check. A drawn route alone cannot establish which store a request used.
 

@@ -435,10 +435,14 @@ test('the three short starts and their suggested edits change the recorded answe
     const shifted = (await run('trace', ['const first = 6', 'const first = 7'])).trace;
     assertSteps(shifted, ['r7', 'r8', 'r9']);
     assert.equal(shifted.steps[0]!.meta.title, 'Request 7 at 0.5 s');
+    const last = (await run('trace', ['const first = 6', 'const first = 10'])).trace;
+    assertSteps(last, ['r10']);
+    assertStepState(last, 'r10', { Status: 200, 'Tokens left': 3 });
+    assert.equal(last.steps[0]!.meta.caption, 'Spent a token.');
     assertStepState(shifted, 'r7', { Status: 429, 'Tokens left': 0.5 });
 
     for (const hit of [true, false]) {
-      const { Scene, trace: route } = await run('route', hit ? undefined : ["['KV', 'Reply']", "['KV', 'D1']"]);
+      const { Scene, trace: route } = await run('route', hit ? undefined : ["const hop = [['KV', 'Reply']] as const;", "const hop = [['KV', 'D1']] as const;"]);
       const walks = route.steps.flatMap(s => s.evidence ?? []).filter(e => e.kind === 'diagram-walk');
       assert.deepEqual(walks.map(e => [e.from, e.to]), [['Request', 'H'], ['H', 'KV'], ['KV', hit ? 'Reply' : 'D1']]);
       // A mark added after the final frame can appear in the trace but never reach a reader.
@@ -446,18 +450,29 @@ test('the three short starts and their suggested edits change the recorded answe
       const travelled = [hit ? 'KV cache → Reply: hit' : 'KV cache → D1: miss'];
       assert.partialDeepStrictEqual(frame.derivedJson().picture, { entries: [{ marked: { travelled } }] });
     }
-    for (const [n, limit, edit] of [
-      [5, 5, undefined], [4, 5, ['const n = 5', 'const n = 4']], [5, 7, ['const limit = 5', 'const limit = 7']],
+    for (const [n, limit, oldResult, newResult, edit] of [
+      [5, 5, false, true, undefined],
+      [4, 5, true, true, ['const n = 5', 'const n = 4']],
+      [5.5, 5, false, true, ['const n = 5', 'const n = 5.5']],
+      [6, 5, false, false, ['const n = 5', 'const n = 6']],
+      [5, 7, true, true, ['const limit = 5', 'const limit = 7']],
     ] as const) {
       const { trace: diff, Scene } = await run('diff', edit && [...edit]);
       assert.ok(diff.steps[1]!.evidence?.some(e => e.kind === 'diff'));
-      const before = `n < ${limit}  // ${n < limit}`, after = `n < ${limit + 1}  // true`;
+      const before = `n < ${limit}  // ${oldResult}`, after = `n < ${limit + 1}  // ${newResult}`;
       assert.ok(pictureWordsAt(diff, 'before').full.includes(before));
       assert.ok(pictureWordsAt(diff, 'after').full.includes(after));
       const frame = await renderFrame(Scene, diff.steps[1]!.frame1);
       const code = frame.mobjects.filter(m => m instanceof Code);
       assert.equal(code.length, 1);
       assert.deepEqual(code[0]!.lines.map(line => line.text), [`const n = ${n}`, after]);
+      const initial = await renderFrame(Scene, diff.steps[0]!.frame1);
+      const original = initial.mobjects.filter(m => m instanceof Code);
+      assert.equal(original.length, 1);
+      assert.deepEqual(original[0]!.lines.map(line => line.text), [`const n = ${n}`, before]);
+      const [x, y] = original[0]!.lines[0]!.anchorPoint();
+      const [u, v] = code[0]!.lines[0]!.anchorPoint();
+      assert.ok(Math.hypot(u - x, v - y) < 1e-8, `unchanged input moved from ${x},${y} to ${u},${v}`);
     }
   } finally {
     await rm(folder, { recursive: true, force: true });

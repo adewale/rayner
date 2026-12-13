@@ -71,7 +71,7 @@ Rayner draws and describes the rows and updates the card between steps. The full
 | --- | --- | --- |
 | A function and example inputs | Predict the result. Change one argument and compare. | [JavaScript sorting](scenes/tutorial/sort) |
 | [A recorded execution trace](docs/WORKED-EXAMPLES.md#recorded-trace) | Replay three requests. Which one changes at twice the refill rate? | [A burst of requests](https://github.com/adewale/rayner/blob/main/scenes/explainers/token-bucket/fixtures/token-bucket-xtime.json) and [the rate limiter](https://github.com/adewale/rayner/tree/main/scenes/explainers/token-bucket) |
-| [A Mermaid diagram and a sequence of changes](docs/WORKED-EXAMPLES.md#mermaid-route) | Follow a request, then change one hop in the [captured diagram](docs/REFERENCE.md#diagrams). | [OAuth with PKCE](https://github.com/adewale/rayner/tree/main/scenes/explainers/oauth-pkce) |
+| [A Mermaid diagram and a sequence of changes](docs/WORKED-EXAMPLES.md#mermaid-route) | Follow a request, then change one hop in the [captured diagram](docs/REFERENCE.md#diagrams). | [Cache hits and misses](https://github.com/adewale/rayner/blob/main/scenes/explainers/mr-cache/scene.ts) |
 | [A before-and-after code diff](docs/WORKED-EXAMPLES.md#code-diff) | Change a limit. Which input gets a different answer? | [A cache changes the request path](https://github.com/adewale/rayner/tree/main/scenes/explainers/mr-cache) |
 
 ## What can a reader do?

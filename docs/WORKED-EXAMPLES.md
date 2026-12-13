@@ -32,8 +32,8 @@ export default class Burst extends Scene {
     await stage(this).steps(calls.map(({ at, status, tokens }, i) => ({
       id: `r${first + i}`, title: `Request ${first + i} at ${at} s`,
       state: { Status: status, 'Tokens left': tokens },
-      caption: i === 0
-        ? `With a refill rate of ${rate} per second, will the next request pass after ${calls[1]!.at - at} s?`
+      caption: i === 0 && calls[1]
+        ? `With a refill rate of ${rate} per second, will the next request pass after ${calls[1].at - at} s?`
         : status === 200 ? 'Spent a token.' : 'Less than one token was available.',
     })));
   }
@@ -42,7 +42,7 @@ export default class Burst extends Scene {
 
 For a checked explanation, put the recording and its selection in `model.ts`. Check the balances against the elapsed time and the refill rate.
 
-Request 7 has only half a token. Change `const rate = 1` to `const rate = 2`. At twice the refill rate the same request spends a whole token. To start one request later, change `first` to 7. The titles and links follow the request numbers. The balances are **after** each attempt. The [Go recorder](https://github.com/adewale/rayner/tree/main/scenes/explainers/token-bucket/oracle) maps the limiter’s decision to 200 or 429. No HTTP server was involved.
+Request 7 has only half a token. Change `const rate = 1` to `const rate = 2`. At twice the refill rate the same request spends a whole token. To start one request later, change `first` to 7. Start at 10 and only the final request remains. There is no next request to predict. The titles and links follow the request numbers. The balances are **after** each attempt. The [Go recorder](https://github.com/adewale/rayner/tree/main/scenes/explainers/token-bucket/oracle) maps the limiter’s decision to 200 or 429. No HTTP server was involved.
 
 </details>
 
@@ -85,7 +85,13 @@ D1 --> Reply` });
 
 In a checked explanation, take the path from the model and test which store the request actually reads. Pass the same path segment to `walk` and `trail`.
 
-Change the last hop to `['KV', 'D1']` to follow a miss. The walk follows an edge. The trail marks it while the caption holds the final picture. The diagram alone cannot establish which path a real request took. [Diagram capture](REFERENCE.md#diagrams)
+In `const hop`, change only `Reply` to `D1`. Keep the list around the pair.
+
+```ts
+const hop = [['KV', 'D1']] as const;
+```
+
+Replay the same step with `npm run rayner -- see try --link '?step=next'`. Look for `Travelled: KV cache → D1: miss`. The trail keeps that link marked after the token disappears. The diagram alone cannot establish which path a real request took. [Diagram capture](REFERENCE.md#diagrams)
 
 </details>
 
@@ -114,7 +120,7 @@ export default class Limit extends Scene {
     await s.enter(before);
     await this.step('after', {
       title: 'Raise the limit by one',
-      caption: 'Look at the comment. Only the integer at the old limit changes from false to true.',
+      caption: 'Which inputs now pass? Try one just below the old limit and one just below the new limit.',
     });
     await this.play(new TransformDiff(before, after));
   }
@@ -123,7 +129,9 @@ export default class Limit extends Scene {
 
 In a checked explanation, put the comparison in `model.ts` and test the values below, at and above the old limit. When the diff replaces a plain code block entered with `s.enter`, the stage reads the new lines automatically.
 
-At 5 the result flips from false to true. Set `n` to 4. The edit still happens, but both rules now accept the input. Try `limit = 7`. The new limit stays one higher. The comments come from evaluating the comparison. `TransformDiff` animates the two code blocks.
+At 5 the result flips from false to true. Set `n` to 4. Both rules accept it. At 6 both reject it. Does that mean only 5 changes? Try 5.5. Every number from 5 up to, but excluding, 6 now passes. Change `limit` to 7 and predict where that interval moves.
+
+The comments come from evaluating each comparison. `TransformDiff` animates the edit. Aligning the left edges keeps the unchanged first line still as `false` becomes `true`.
 
 </details>
 
