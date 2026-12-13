@@ -1,8 +1,7 @@
 import { Scene } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
 import { stage, setting, settingsOf, mermaid, answerOf } from '../../../explain/index.ts';
-import { card, code } from '../../../explain/drawing.ts';
-import type { Diagram, View, ExplainerMeta } from '../../../explain/index.ts';
+import type { DiagramPicture, ExplainerMeta } from '../../../explain/index.ts';
 import { SAMPLE_FEED } from './feed.ts';
 import {
   readFeed,
@@ -102,6 +101,8 @@ const ZOOM = 1.2;
 const STOPS = { airport: 'BEATTY_AIRPORT', stagecoach: 'STAGECOACH' } as const;
 /** A stop's name without the feed's " (Demo)". */
 const stopName = (id: string) => stopNameIn(FEED, id);
+const stopChoice = (key: keyof typeof STOPS) => [key, stopName(STOPS[key])] as const;
+const dateChoice = (date: string) => [date, longDate(date.replace(/-/g, '')).replace(/^(\w{3})\w+/, '$1')] as const;
 const route = (id: string) => FEED.routes.find((r) => r.route_id === id)!;
 const tripsOf = (serviceId: string) => FEED.trips.filter((t) => t.service_id === serviceId);
 
@@ -117,37 +118,24 @@ function verdict(s: ServiceDay, date: GtfsDate): string {
 }
 
 /** A date and the trips that run on it. */
-type Day = { date: GtfsDate; running: string[] };
+type Day = { date: GtfsDate; running: string[]; edits?: number };
 /** What the steps read from the feed, each part from the step that reads it. */
 type GtfsState = {
-  dayBefore?: Day;
-  day?: Day & { edits: number };
+  day?: Day;
   tripsByRoute?: Record<string, string[]>;
   /** The trip the column follows, as trips.txt has it. */
   ab1?: { route_id: string | undefined; service_id: string | undefined };
   services?: { id: string; trips: number; calendar: boolean; dates: number }[];
   today?: ServiceDay[];
   stopTimes?: {
-    AB1: [string, string, string][];
+    AB1: Row[];
     CITY1: number;
-    frequencyRows: { STBA: number; CITY1: number };
     bands: Record<'STBA' | 'CITY1', Band[]>;
   };
 };
-// The ER diagram's marked joins are how it is shown, not the model: they live in `shown`, and a
-// diagram is shown by a view that marks the links `shown` names, in its accent, said by its word
-// (“marked”, a mark's own word, when it names none). A focus moves the live diagram, so the marks leave
-// `shown`, the live diagram is moved, and the view comes back.
-type ErMarks = { marked: string[]; as: string | null };
-// The two tables as a panel drawn from a view: the rows in focus, which are how the panel is shown
-// and live in `shown`, are the ones that decide, the exception if one applies, else the weekly rows.
-type TablesFocus = { lines: number | [number, number]; as: string } | null;
-/** The ER diagram's marks, and the calendar tables' focus. */
-type GtfsShown = { er?: ErMarks; tablesFocus?: TablesFocus };
-
 export default class GtfsExplainer extends Scene {
   override state: GtfsState = {};
-  override shown: GtfsShown = {};
+  override shown: DiagramPicture = {};
 
   static meta = {
     sources: [
@@ -170,21 +158,14 @@ export default class GtfsExplainer extends Scene {
     ],
   } satisfies ExplainerMeta;
   static settings = [
-    setting('date', 'Date', [
-      ['2007-06-04', 'Mon 4 June 2007'],
-      ['2007-06-05', 'Tue 5 June 2007'],
-      ['2007-06-09', 'Sat 9 June 2007'],
-    ]),
-    setting('stop', 'Stop', [['airport', 'Nye County Airport'], ['stagecoach', 'Stagecoach Hotel & Casino']]),
+    setting('date', 'Date', [dateChoice('2007-06-04'), dateChoice('2007-06-05'), dateChoice('2007-06-09')]),
+    setting('stop', 'Stop', [stopChoice('airport'), stopChoice('stagecoach')]),
   ];
 
   override async construct() {
     const answer = answerOf(this);
-    const values = settingsOf(this, GtfsExplainer);
-    const date: GtfsDate = values.date.replace(/-/g, ''),
-      before = addDays(date, -1),
-      stopKey = values.stop,
-      stopId = STOPS[stopKey];
+    const { date: selected, stop } = settingsOf(this, GtfsExplainer);
+    const date = selected.replace(/-/g, ''), before = addDays(date, -1), stopId = STOPS[stop];
     const s = stage(this, { style: STYLE, headingSize: 0.6 });
 
     /** The right column as a view of the step's state: check compares its words with the state at each step's end. */
@@ -192,21 +173,18 @@ export default class GtfsExplainer extends Scene {
       await s.enter(s.view((st, _shown, drawing) => drawColumn(rows(st), drawing.look)));
     };
 
-    const drawEr = (d: Diagram) => (_st: GtfsState, sh: GtfsShown) => {
-      const { marked, as } = field(sh, 'er');
-      return { marks: Object.fromEntries(marked.map((id) => [id, as ? { color: d.emphasis, as } : d.emphasis])) };
-    };
-    const markEr = async (v: View, marks: ErMarks) => {
-      this.shown.er = marks;
-      await v.sync();
-    };
+    const drawEr = (_st: GtfsState, shown: DiagramPicture) => shown;
 
     // ------------------------------------------------------------------ day-before
     const tripsToday = tripsOn(FEED, date);
     const today = servicesOn(FEED, date);
     const running = today.filter((x) => x.runs).map((x) => x.serviceId);
     const patternForDate = today.map((x) => `${x.serviceId} = ${Number(x.weekday)}`).join(', ');
-    const exception = FEED.calendarDates.find((row) => row.exception_type === '2')!;
+    const exceptions = FEED.calendarDates.map(row =>
+      `${row.exception_type === '2' ? 'removes' : 'adds'} ${row.service_id} on ${longDate(row.date!)}`);
+    const exceptionSummary = exceptions.length === 1
+      ? `The one exception in calendar_dates.txt ${exceptions[0]}.`
+      : `The calendar_dates.txt file ${listed(exceptions)}.`;
     const was = tripsOn(FEED, before);
     const wasServices = servicesOn(FEED, before)
       .filter((x) => x.runs)
@@ -225,13 +203,14 @@ export default class GtfsExplainer extends Scene {
         options: ['FULLW', 'WE', 'Both', 'Neither'],
         answer: running.length === 2 ? 'Both' : running[0] ?? 'Neither',
       },
-      caption: `On ${shortDate(before)} ${wasServices.length === 2 ? 'both timetables run' : wasServices.length ? `only ${wasServices[0]} runs` : 'neither runs'}. In calendar.txt the ${weekday(date)} column shows ${patternForDate}. A 1 schedules service and a 0 leaves it off. The one exception in calendar_dates.txt removes ${exception.service_id} on ${longDate(exception.date!)}.`,
+      caption: `On ${shortDate(before)} ${wasServices.length === 2 ? 'both timetables run' : wasServices.length ? `only ${wasServices[0]} runs` : 'neither runs'}. In calendar.txt the ${weekday(date)} column shows ${patternForDate}. A 1 schedules service and a 0 leaves it off. ${exceptionSummary}`,
     });
-    this.state.dayBefore = { date: before, running: was.map((t) => t.trip_id!) };
-    await s.enter(s.view((st, _shown, drawing) => {
-      const day = field(st, 'dayBefore');
+    this.state.day = { date: before, running: was.map(t => t.trip_id!) };
+    const summary = s.view((st, _shown, drawing) => {
+      const day = field(st, 'day');
       return drawDaySummary(day.date, FEED.routes.length, day.running.length, FEED.trips.length, drawing);
-    }));
+    });
+    await s.enter(summary);
 
     // ------------------------------------------------------------------ day
     const edits = ganttEdits(FEED, before, date);
@@ -253,12 +232,9 @@ export default class GtfsExplainer extends Scene {
           : ''
       } To see why, follow one trip, AB1, from its route to its dates.`,
     });
-    await s.clear();
-    this.state.day = { date, running: tripsToday.map((t) => t.trip_id!), edits: edits.length };
-    await s.enter(s.view((st, _shown, drawing) => {
-      const day = field(st, 'day');
-      return drawDaySummary(day.date, FEED.routes.length, day.running.length, FEED.trips.length, drawing);
-    }));
+    this.state.day = { date, running: tripsToday.map(t => t.trip_id!), edits: edits.length };
+    // Keep the same route card while only the date and active-trip count change.
+    await summary.sync({ staged: false });
 
     // The complete timetable is available in Details, after the main comparison has been read whole.
     await this.step('day-chart-before', { kind: 'detail', title: `Trip times on ${longDate(before)}`, caption: 'One bar per trip, grouped by service_id. A repeating trip spans the hours vehicles leave its first stop; a one-off trip spans its first departure to last arrival. A bar marked no service does not run on this date.' });
@@ -283,9 +259,9 @@ export default class GtfsExplainer extends Scene {
     const er = await s.show({ source: ER }, { box: LEFT });
     // The calendar the trip's service_id points to is in view too, whole, for the next step.
     await er.enlarge(['entity:ROUTE', 'entity:TRIP', 'entity:CALENDAR'], { zoom: ZOOM });
-    this.shown.er = { marked: [], as: null } satisfies ErMarks;
-    const erView = s.diagramView(er, drawEr(er));
-    await markEr(erView, { marked: ['rel:ROUTE-TRIP#0'], as: null });
+    const erView = s.diagramView(er, drawEr);
+    this.shown.marks = { 'rel:ROUTE-TRIP#0': er.emphasis };
+    await erView.sync();
     // `ab1`: the trip the column follows, as trips.txt has it.
     this.state.tripsByRoute = Object.fromEntries(tripsByRoute);
     this.state.ab1 = { route_id: ab1Row.route_id, service_id: ab1Row.service_id };
@@ -305,7 +281,7 @@ export default class GtfsExplainer extends Scene {
     });
 
     // ------------------------------------------------------------------ service
-    const services = [...new Set(FEED.trips.map((t) => t.service_id!))].map((id) => ({
+    const services = today.map(({ serviceId: id }) => ({
       id,
       trips: tripsOf(id).length,
       calendar: FEED.calendar.some((r) => r.service_id === id),
@@ -327,9 +303,12 @@ export default class GtfsExplainer extends Scene {
         .join(', and ')}.`,
     });
     await s.clearOverlays();
-    await markEr(erView, { marked: [], as: null });
+    this.shown = {};
+    await erView.sync();
     await s.liveDiagram(er, () => er.enlarge(['entity:CALENDAR', 'entity:CALENDAR_DATE', 'entity:TRIP'], { zoom: ZOOM }));
-    await markEr(erView, { marked: ['rel:CALENDAR-TRIP#0', 'rel:CALENDAR_DATE-TRIP#0'], as: 'either table' });
+    const either = { color: er.emphasis, as: 'either table' };
+    this.shown.marks = { 'rel:CALENDAR-TRIP#0': either, 'rel:CALENDAR_DATE-TRIP#0': either };
+    await erView.sync();
     this.state.services = services;
     await column((st) => field(st, 'services').flatMap((x) => [{ head: `${x.id}, ${x.trips} trips` }, `In ${where(x)}`]));
 
@@ -354,38 +333,31 @@ export default class GtfsExplainer extends Scene {
         )}. So ${tripsToday.length === 0 ? `none of the ${FEED.trips.length} trips runs` : tripsToday.length === FEED.trips.length ? `all ${FEED.trips.length} trips run` : `${numberWord(tripsToday.length)} of the ${FEED.trips.length} trips run`}.`,
     });
     await s.clear();
-    const calendar = SAMPLE_FEED['calendar.txt']!.split('\n'),
-      exceptions = SAMPLE_FEED['calendar_dates.txt']!.split('\n');
-    this.shown.tablesFocus = null satisfies TablesFocus;
-    const tables = s.view((_st, sh, drawing) => {
-        const focus = field(sh, 'tablesFocus');
-        return code(drawing, ['# calendar.txt', ...calendar, '# calendar_dates.txt', ...exceptions], {
-          at: [-7.55, -0.6, 7.55, 3.1],
-          size: 0.2,
-          lit: focus,
-          key: 'tables',
-        });
-      });
-    await s.enter(tables, { runTime: 0.4 });
-    const exceptionLine = 1 + calendar.length + 1 + exceptions.findIndex((l) => l.split(',')[1] === date);
-    this.shown.tablesFocus = {
-      lines: removedBy.length ? exceptionLine : [2, calendar.length],
-      as: removedBy.length ? 'applies on this date' : 'decides this date',
-    } satisfies TablesFocus;
-    await tables.sync();
+    this.shown = {};
+    const calendar = SAMPLE_FEED['calendar.txt']!.split('\n');
+    const rows = ['# calendar.txt', ...calendar, '# calendar_dates.txt', ...SAMPLE_FEED['calendar_dates.txt']!.split('\n')];
+    const tables = await s.code(st => {
+      const on = field(st, 'day').date;
+      const applies = FEED.calendarDates.findIndex(r => r.date === on && st.today?.some(x => x.serviceId === r.service_id && x.exception));
+      return {
+        lines: rows, at: [-7.55, -0.6, 7.55, 3.1], size: 0.2, key: 'tables',
+        lit: !st.today ? null : applies < 0
+          ? { lines: [2, calendar.length], as: 'decides this date' }
+          : { lines: calendar.length + 3 + applies, as: 'applies on this date' },
+      };
+    });
     this.state.today = today;
-    // Each service's verdict for the date, and the trips that run: the date and trips are the day step's, still in the state.
-    await s.enter(s.view((st, _shown, drawing) => {
+    await tables.sync();
+    await s.card(st => {
       const { date: on, running: trips } = field(st, 'day');
-      return card(
-        drawing,
-        [
-          ...field(st, 'today').map((x) => [x.serviceId, verdict(x, on)] as [string, string]),
+      return {
+        rows: [
+          ...field(st, 'today').map(x => [x.serviceId, verdict(x, on)] as const),
           ['Trips that run', `${trips.length} of ${FEED.trips.length}`],
         ],
-        { at: [-7.55, -4.25, 7.55, -0.85], width: 10.5, size: 0.28 },
-      );
-    }), { runTime: 0.35, shift: [0, -0.08] });
+        at: [-7.55, -4.25, 7.55, -0.85], width: 10.5, size: 0.28,
+      };
+    });
 
     // ------------------------------------------------------------------ week: the services' dates as a grid
     const grid = weekGrid(FEED, date);
@@ -440,16 +412,15 @@ export default class GtfsExplainer extends Scene {
       caption: `Which of the running trips leave a given stop? stop_times.txt joins trips to stops: one row for each stop a trip makes, in stop_sequence order, with its times. AB1 leaves ${stopName(ab1First.stop_id!)} at ${clock(seconds(ab1First.departure_time!))} and reaches ${stopName(ab1Last.stop_id!)} at ${clock(seconds(ab1Last.arrival_time!))}. A trip listed in frequencies.txt instead repeats on a headway between the start and end times of its rows there.`,
     });
     await s.clear();
-    const er2 = await s.show({ source: ER }, { box: LEFT });
-    await er2.enlarge(['entity:TRIP', 'entity:STOP_TIME', 'entity:STOP', 'entity:FREQUENCY'], { zoom: ZOOM });
-    this.shown.er = { marked: [], as: null } satisfies ErMarks;
-    const er2View = s.diagramView(er2, drawEr(er2));
-    await markEr(er2View, { marked: ['rel:TRIP-STOP_TIME#0', 'rel:STOP-STOP_TIME#0'], as: null });
+    await er.reveal('rest');
+    await er.enlarge(['entity:TRIP', 'entity:STOP_TIME', 'entity:STOP', 'entity:FREQUENCY'], { zoom: ZOOM });
+    const stops = s.diagramView(er, drawEr);
+    this.shown.marks = { 'rel:TRIP-STOP_TIME#0': er.emphasis, 'rel:STOP-STOP_TIME#0': er.emphasis };
+    await stops.sync();
     // `bands`: the frequencies.txt rows of the two repeating trips, which the column gives as headways.
     this.state.stopTimes = {
-      AB1: ab1.map((r) => [r.stop_id!, r.arrival_time!, r.departure_time!]),
+      AB1: ab1,
       CITY1: city1.length,
-      frequencyRows: { STBA: stbaBands.length, CITY1: city1Bands.length },
       bands: { STBA: stbaBands, CITY1: city1Bands },
     };
     await column((st) => {
@@ -458,8 +429,8 @@ export default class GtfsExplainer extends Scene {
         { STBA: stba, CITY1: city } = times.bands;
       return [
         { head: 'AB1 in stop_times.txt' },
-        `1: ${stopName(first[0])}, leaves ${clock(seconds(first[2]))}`,
-        `2: ${stopName(last[0])}, arrives ${clock(seconds(last[1]))}`,
+        `1: ${stopName(first.stop_id!)}, leaves ${clock(seconds(first.departure_time!))}`,
+        `2: ${stopName(last.stop_id!)}, arrives ${clock(seconds(last.arrival_time!))}`,
         { head: 'In frequencies.txt' },
         `STBA: ${headwayWords(stba)}, ${clock(stba[0]!.start)} to ${clock(stba.at(-1)!.end)}`,
         `CITY1: ${headwayWords(city)}, in ${city.length} periods`,
@@ -474,7 +445,7 @@ export default class GtfsExplainer extends Scene {
       ? ` ${listed(at.ending)} end${at.ending.length > 1 ? '' : 's'} here and ${at.ending.length > 1 ? 'do' : 'does'} not count.`
       : '';
     // On a date an exception empties, show what calendar.txt alone would have sent from the stop.
-    const usual = stopDay(FEED, stopId, date, { byCalendar: true });
+    const usual = leaving.length ? null : stopDay(FEED, stopId, date, { byCalendar: true });
     // A staged step: the stage is cleared and the card drawn from the stop's day, the calendar-only day when that
     // is empty, and the date the card is titled with.
     await s.steps([
@@ -503,7 +474,7 @@ export default class GtfsExplainer extends Scene {
         : at.headways.length
           ? `A departure is a stop_times row at the stop that is not its trip’s last. ${listed(at.headways.map((h) => h.tripId))} start here, on headways with exact_times empty: operators keep the gap, not a timetable. The reference does not say whether a vehicle leaves at end_time, so the card gives gaps.${ending}`
           : `A departure is a stop_times row at the stop that is not its trip’s last. On ${shortDate(date)} ${listed(at.departures.map((d) => `${d.tripId} leaves at ${clock(d.time)}`))}.${ending}`,
-        state: { departures: at, usual: leaving.length ? null : usual, date },
+        state: { departures: at, usual, date },
         draw: departuresPicture(FEED),
       },
     ]);
