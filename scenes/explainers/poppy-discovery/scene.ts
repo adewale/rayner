@@ -4,7 +4,7 @@ import { answerOf, stage, Machine } from '../../../explain/index.ts';
 import type { Choreography, ExplainerMeta, Transition } from '../../../explain/index.ts';
 import { POPPY_STAGE, storyPlayer, beats, pass, sheet } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
-import { EVENTS, GATE_NAME, STORY, next, progress, start } from './model.ts';
+import { EVENTS, GATE_NAME, STEPS, next, progress, start } from './model.ts';
 import type { DiscoveryEvent, Server, World } from './model.ts';
 import { BOARD_SHEET, DOORSTEP, STREET_X, drawWorld, sayWorld } from './picture.ts';
 
@@ -115,7 +115,7 @@ export default class PoppyDiscovery extends Scene {
         return beats(c, () => [], { fresh: runParts(c) });
       },
     });
-    const { after, play } = storyPlayer(machine, STORY);
+    const { after, play } = storyPlayer(machine, STEPS);
 
     const verdict = (server: Server) => {
       const result = progress(after.findLast(w => w.server === server)!).verdict;
@@ -135,14 +135,14 @@ export default class PoppyDiscovery extends Scene {
       line: 'Compare the final address with the letterhead.',
       caption: 'Your agent asks www.example.com for /.well-known/poppy.json over HTTPS. A redirect takes it to the same path on example.com. The file lists ways into the shop and names example.com in organization.domain. That matches the final host.',
     });
-    await play(2);
+    await play();
 
     await this.step('handshake', {
       title: 'Ask the issuer too',
       line: 'The second arrow matters.',
       caption: `The shop’s metadata names auth.example.com. The agent checks that issuer’s own register. It lists example.com. ${answerOf(this)}. Now try three forged files.`,
     });
-    await play(2);
+    await play();
 
     const copy = verdict('copy');
     if (copy.accepted) throw new Error('A copied file passed discovery');
@@ -151,21 +151,21 @@ export default class PoppyDiscovery extends Scene {
       line: 'Compare the letter l with the digit 1.',
       caption: `The copy still says example.com, but examp1e.com served it. It fails the ${GATE_NAME[copy.gate]} check. A lookalike naming itself could pass under the same logo. It would speak for examp1e.com alone. A familiar logo proves nothing about the domain.`,
     });
-    await play(3);
+    await play();
 
     await this.step('claim', {
       title: 'A claim with no return arrow',
       line: 'Does the issuer list evil.example?',
       caption: 'evil.example names itself and points at the real shop’s issuer. Trust that one arrow and the agent could send the shop’s User ID and tokens to the wrong place. The register omits evil.example, so the agent stops.',
     });
-    await play(5);
+    await play();
 
     await this.step('upload', {
       title: 'Right host, wrong path',
       line: 'Could an uploaded file speak for the whole shop?',
       caption: 'deals.example redirects the agent to example.com/uploads/poppy.json. The host, letterhead and register all agree. Here every other check would pass. The exact path rule catches it. The final URL must end at the root path /.well-known/poppy.json.',
     });
-    await play(2);
+    await play();
 
     await this.step('no-issuer', {
       title: 'A shop with no issuer',
@@ -176,20 +176,20 @@ export default class PoppyDiscovery extends Scene {
         options: ['Yes', 'No'], answer: verdict('outage').accepted ? 'Yes' : 'No',
       },
     });
-    await play(4);
+    await play();
 
     await this.step('outage', {
       title: 'Silence leaves the issuer unknown',
       line: 'Changing the Company identifier would change the User ID.',
       caption: 'A timeout says nothing about whether an issuer exists. Falling back to example.com would silently change the Company from https://auth.example.com to https://example.com. After a timeout, an error status other than 404 or invalid metadata, the agent never falls back to the domain.',
     });
-    await play(4);
+    await play();
 
     await this.step('one-company', {
       title: 'Two domains, one Company',
       line: 'Compare example.co.uk with evil.example.',
       caption: 'Both point to auth.example.com. Only example.co.uk appears in its register, so it shares the Company and User ID of example.com. Try each server and run the checks. At which arrow do the results diverge?',
     });
-    await play(5);
+    await play();
   }
 }

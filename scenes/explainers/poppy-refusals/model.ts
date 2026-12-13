@@ -466,6 +466,9 @@ export function next(w: World, event: RefusalEvent): World | Refusal {
 }
 
 /** The events of the story, in order: what the steps replay. */
-export const STORY: readonly RefusalEvent[] = [
-  'expire', 'answer', 'read-only', 'answer', 'delegation', 'answer', 'end', 'answer', 'old-copy', 'answer', 'mcp', 'answer', 'too-fast', 'answer',
-];
+// Pause at the first refusal for the prediction. Later steps show the refusal and answer together.
+export const STEPS = [
+  'expire', 'answer', ['read-only', 'answer'], ['delegation', 'answer'], ['end', 'answer'],
+  ['old-copy', 'answer'], ['mcp', 'answer'], ['too-fast', 'answer'],
+] as const;
+export const STORY: readonly RefusalEvent[] = STEPS.flat();

@@ -269,3 +269,15 @@ test('prediction: a request to talk to the User cannot open the direct conversat
   for (const { trace } of project.scenarios)
     assert.equal(trace.steps.find(s => s.step === 'person')!.meta.predict?.answer, 'No');
 });
+
+test('saved stops keep each join with its table and the ownership explanation changes no turn', async () => {
+  const { scenarios } = await loadProject(Conversations, import.meta.dirname);
+  const { steps } = scenarios[0]!.trace;
+  assert.deepEqual(steps.map(({ step, evidence }) => [step, ...(evidence ?? []).filter(e => e.kind === 'event').map(e => e.event)]), [
+    ['open', 'ask'], ['read', 'read'], ['person', 'person', 'joins', 'read'], ['invite', 'invite'],
+    ['direct', 'direct', 'joins', 'read'], ['words', 'you', 'read'], ['owner'], ['close', 'close'],
+  ]);
+  const owner = steps.find(s => s.step === 'owner')!;
+  assert.deepEqual(owner.after, owner.before);
+  assert.equal(steps.at(-1)!.after.direct, 'closed');
+});

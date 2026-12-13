@@ -499,13 +499,11 @@ export function next(w: World, event: DiscoveryEvent): World | Refusal {
 }
 
 /** The events of the story, in order: what the steps replay. */
-const checks = (n: number): DiscoveryEvent[] => Array.from({ length: n }, () => 'check' as const);
-export const STORY: readonly DiscoveryEvent[] = [
-  ...checks(2), ...checks(2),
-  'copy', ...checks(2),
-  'claim', ...checks(4),
-  'upload', ...checks(1),
-  'small', ...checks(3),
-  'outage', ...checks(3),
-  'uk', ...checks(4),
+// Pause the first shop after reading its file. Later shops run straight to a verdict.
+const checksFor = (server: Server) => progress({ server, ran: GATES.length }).results.map(() => 'check' as const);
+const shop = checksFor('shop'), pause = GATES.indexOf('read') + 1;
+export const STEPS = [
+  shop.slice(0, pause), shop.slice(pause),
+  ...(['copy', 'claim', 'upload', 'small', 'outage', 'uk'] as const).map(server => [server, ...checksFor(server)]),
 ];
+export const STORY: readonly DiscoveryEvent[] = STEPS.flat();

@@ -287,3 +287,16 @@ test('predictions distinguish an expired token from a missing token and a read-o
   assert.equal(trial.answer, 'orders:write');
   assert.match(steps.find(s => s.step === 'scope')!.meta.caption!, /401.*orders:write.*no error code.*invalid_token.*read-only.*orders:write.*403 insufficient_scope/);
 });
+
+test('saved stops preserve the cart through the repaired seal and lose it at the ended Session', async () => {
+  const { scenarios } = await loadProject(Refusals, import.meta.dirname);
+  const { steps } = scenarios[0]!.trace;
+  assert.deepEqual(steps.map(({ step, after }) => [step, after.last?.fix, after.cart, after.mcpKey]), [
+    ['turned-back', null, true, false], ['slip', 'refresh', true, false], ['scope', 'sign-in', true, false],
+    ['seal', 'fix', true, false], ['why-400', 'fix', true, false], ['ended', 'new-session', false, false],
+    ['version', 'reread', false, false], ['one-door', 'refresh', false, true], ['pace', 'wait', false, true],
+  ]);
+  const example = steps.find(s => s.step === 'why-400')!;
+  assert.deepEqual(example.after, example.before);
+  assert.equal(example.shown?.whatIf, true);
+});

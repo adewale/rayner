@@ -584,4 +584,7 @@ export function ruleOf(w: World): Rule {
 }
 
 /** The events of the story, in order: what the steps replay. */
-export const STORY: readonly TableEvent[] = ['ask', 'read', 'person', 'joins', 'read', 'invite', 'direct', 'joins', 'read', 'you', 'read', 'close'];
+export const STEPS = [
+  'ask', 'read', ['person', 'joins', 'read'], 'invite', ['direct', 'joins', 'read'], ['you', 'read'], 'close',
+] as const;
+export const STORY: readonly TableEvent[] = STEPS.flat();

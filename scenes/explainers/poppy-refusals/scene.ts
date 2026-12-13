@@ -4,8 +4,8 @@ import type { ExplainerMeta, Transition } from '../../../explain/index.ts';
 import { clearRoute } from '../lib/clear-route.ts';
 import { POPPY_STAGE, storyPlayer, beats, flight, pass, seal } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
-import { REFUSAL_EVENTS, STORY, healthy, next, respond, start, temptation } from './model.ts';
-import type { RefusalEvent, World } from './model.ts';
+import { REFUSAL_EVENTS, STEPS, healthy, next, respond, start, TEMPTING } from './model.ts';
+import type { RefusalEvent, Trouble, World } from './model.ts';
 import {
   DELEGATION_ROUTE, FIX_NAME, MCP_KEY_AT, RAIL,
   delegationToken, documentPorts, launchAt, documentToken, drawWorld, keyRoute, laneOfWorld, paceClock, sayWorld,
@@ -22,7 +22,7 @@ const RAIL_MARKS = RAIL.flatMap((fix) => [`rail:${fix}:mark`, `rail:${fix}:strik
 // The errand of chapter 1, broken seven ways, as a machine. A trouble sends the jacket exchange (or
 // the MCP sizing call) and the Company refuses it with a slip; "Agent answers" applies the one
 // remedy section 7's error table names, and sends the request again. The story replays the model's
-// STORY two events at a time, and the last step is live: eight buttons, the seven troubles and the
+// STEPS in order, and the last step is live: eight buttons, the seven troubles and the
 // agent's answer.
 //
 // The motion is the explanation's, built with the kit (beats, flight, pass). A request's lane
@@ -141,23 +141,23 @@ export default class Refusals extends Scene {
         return rules;
       },
       runTime: ({ event }) => event === 'answer' ? 3.4 : 2.85,
-      transition: {
-        expire: request, 'read-only': request, delegation: request, end: request, 'old-copy': request, 'too-fast': request, mcp: request,
-        answer,
-      },
+      transition: (t) => t.event === 'answer' ? answer(t) : request(t),
     });
-    const { after, play } = storyPlayer(machine, STORY);
-    /** The refusal of the story's trouble at `i` (an even index), and the world once the agent has answered it. */
-    const pair = (i: number) => ({ refused: after[i + 1]!.last!.reply, answered: after[i + 2]!, tempting: temptation(after[i + 2]!)! });
-    const expired = pair(0), scope = pair(2), seal_ = pair(4), ended = pair(6), version = pair(8), door = pair(10), pace = pair(12);
+    const { after, play } = storyPlayer(machine, STEPS);
+    const answered = (trouble: Trouble) => {
+      const last = after.find(w => w.last?.trouble === trouble && w.last.fix)?.last;
+      if (!last?.fix || !last.again) throw new Error(`The story needs an answer to ${trouble}`);
+      return { reply: last.reply, fix: last.fix, again: last.again };
+    };
+    const expired = answered('expire');
 
     await this.step('turned-back', {
       title: 'The shop refuses your jacket exchange',
       line: 'Which part of the request needs replacing?',
-      caption: `The slip says ${expired.refused.status} ${expired.refused.error}. Your access token expired overnight. The agent still has a valid refresh token. What should it try first?`,
+      caption: `The slip says ${expired.reply.status} ${expired.reply.error}. Your access token expired overnight. The agent still has a valid refresh token. What should it try first?`,
       predict: {
         options: [FIX_NAME.refresh, FIX_NAME['sign-in'], FIX_NAME['new-session']],
-        answer: FIX_NAME[expired.answered.last!.fix!],
+        answer: FIX_NAME[expired.fix],
       },
     });
     await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
@@ -172,23 +172,24 @@ export default class Refusals extends Scene {
         prompt: 'Try the same exchange without an access token. Which permission will the shop request?',
         options: ['orders:read', 'orders:write'], answer: noToken.needs!,
       },
-      caption: `The agent gets a fresh access token and retries. The shop answers ${expired.answered.last!.again!.status}. ${answerOf(this)}. If you had disconnected the agent, the refresh would fail and the agent would continue signed out.`,
+      caption: `The agent gets a fresh access token and retries. The shop answers ${expired.again.status}. ${answerOf(this)}. If you had disconnected the agent, the refresh would fail and the agent would continue signed out.`,
     });
     await play();
 
+    const scope = answered('read-only').reply;
     await this.step('scope', {
       title: 'What if you approved reading alone?',
-      line: `${scope.refused.status} asks for ${scope.refused.needs}.`,
-      caption: `Without a token, the shop answers ${noToken.status} and asks for ${noToken.needs}. This ${noToken.status} has no error code. The expired token got ${expired.refused.error}. Now send a valid read-only token. The shop still needs ${scope.refused.needs} and answers ${scope.refused.status} ${scope.refused.error}. Refreshing cannot add permission you withheld. To keep reading and start writing, the agent must ask you for both orders:read and orders:write.`,
+      line: `${scope.status} asks for ${scope.needs}.`,
+      caption: `Without a token, the shop answers ${noToken.status} and asks for ${noToken.needs}. This ${noToken.status} has no error code. The expired token got ${expired.reply.error}. Now send a valid read-only token. The shop still needs ${scope.needs} and answers ${scope.status} ${scope.error}. Refreshing cannot add permission you withheld. To keep reading and start writing, the agent must ask you for both orders:read and orders:write.`,
     });
-    await play(2);
+    await play();
 
     await this.step('seal', {
       title: 'First 400. An expired delegation',
-      line: `${seal_.refused.error} means repair the seal.`,
+      line: `${answered('delegation').reply.error} means repair the seal.`,
       caption: 'The agent’s signing key has lost its backing. Starting a new Session would repeat the fault. The agent gets a new delegation and signs again in the same Session, so the cart stays.',
     });
-    await play(2);
+    await play();
 
     await this.step('why-400', {
       title: 'What would a 401 cost?',
@@ -200,31 +201,33 @@ export default class Refusals extends Scene {
 
     await this.step('ended', {
       title: 'Second 400. An ended Session',
-      line: `${ended.refused.error} means start a new Session.`,
+      line: `${answered('end').reply.error} means start a new Session.`,
       caption: 'The seal is fine. The old Session ended, taking its cart with it. The agent starts another Session and tries once more. A second session_ended stops the retry, so the two sides cannot loop forever.',
     });
     this.shown = {};
-    await play(2);
+    await play();
 
     await this.step('version', {
       title: 'Third 400. An old copy of poppy.json',
-      line: `${version.refused.error} means check the advertised versions.`,
+      line: `${answered('old-copy').reply.error} means check the advertised versions.`,
       caption: 'The agent sent version 0.4. It fetches poppy.json uncached and chooses 1.0. A Session keeps its version, so this change requires a new Session. Three 400s, three different first moves.',
     });
-    await play(2);
+    await play();
 
+    const door = answered('mcp').reply;
     await this.step('one-door', {
       title: 'The right key for one service',
       line: 'An invalid token can still work elsewhere.',
-      caption: `This MCP server returns ${door.refused.status} ${door.refused.error} with a link to its metadata. Our grant covers this service, so the agent requests a token for its URL. The old token still works at the other API.`,
+      caption: `This MCP server returns ${door.status} ${door.error} with a link to its metadata. Our grant covers this service, so the agent requests a token for its URL. The old token still works at the other API.`,
     });
-    await play(2);
+    await play();
 
+    const pace = answered('too-fast').reply;
     await this.step('pace', {
       title: 'When the right move is to wait',
       line: 'Try each 400 from the start. Can you keep the cart?',
-      caption: `The shop answers ${pace.refused.status}. Retry-After tells the agent to wait at least ${pace.refused.retryAfter} seconds. Now break the exchange yourself. Predict the remedy, then press Agent answers. The rail explains why an alternative such as ${FIX_NAME[pace.tempting.fix]} fails here.`,
+      caption: `The shop answers ${pace.status}. Retry-After tells the agent to wait at least ${pace.retryAfter} seconds. Now break the exchange yourself. Predict the remedy, then press Agent answers. The rail explains why an alternative such as ${FIX_NAME[TEMPTING['too-fast']]} fails here.`,
     });
-    await play(2);
+    await play();
   }
 }

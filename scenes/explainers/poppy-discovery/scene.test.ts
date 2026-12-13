@@ -224,3 +224,13 @@ test('prediction: a timeout cannot stand in for a confirmed missing issuer', asy
   for (const { trace } of project.scenarios)
     assert.equal(trace.steps.find(s => s.step === 'no-issuer')!.meta.predict?.answer, 'No');
 });
+
+test('saved stops pause after the first read and reach each shop’s own last check', async () => {
+  const { scenarios } = await loadProject(Discovery, import.meta.dirname);
+  const { steps } = scenarios[0]!.trace;
+  assert.deepEqual(steps.map(({ step, after }) => [step, after.server, after.ran]), [
+    ['stranger', 'shop', 0], ['read', 'shop', 2], ['handshake', 'shop', 4],
+    ['copy', 'copy', 2], ['claim', 'claim', 4], ['upload', 'upload', 1],
+    ['no-issuer', 'small', 3], ['outage', 'outage', 3], ['one-company', 'uk', 4],
+  ]);
+});

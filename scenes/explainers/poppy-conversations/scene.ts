@@ -1,11 +1,11 @@
 import { AnimationGroup, Scene, Succession, Text } from '../../../src/index.ts';
 import type { Animation } from '../../../src/index.ts';
 import { answerOf, stage, Machine } from '../../../explain/index.ts';
-import type { Choreography, ExplainerMeta, Transition } from '../../../explain/index.ts';
+import type { Choreography, ExplainerMeta } from '../../../explain/index.ts';
 import { POPPY_STAGE, storyPlayer, beats, flight } from '../lib/poppy-kit.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
-import { STORY, TABLE_EVENTS, activeOf, bound, next, openDirectOf, start } from './model.ts';
-import type { TableEvent, World } from './model.ts';
+import { STEPS, TABLE_EVENTS, activeOf, bound, next, openDirectOf, start } from './model.ts';
+import type { World } from './model.ts';
 import { BACK_OFFICE_X, drawWorld, sayWorld, seatsOf, speakerAt } from './picture.ts';
 import type { Shown } from './picture.ts';
 import { checkedBy } from '../lib/claims.ts';
@@ -32,7 +32,7 @@ function sameTurn(before: World, after: World): boolean {
 // A conversation between your agent and a Company, as a table with four seats, driven as a machine:
 // each message, read, request for a person, a person joining, the Company's invitation, the Direct
 // Conversation and its close is an event of the model, the picture is a view of its state, and the
-// last step is live. The story is the model's STORY, replayed step by step.
+// last step is live. The story is the model's STEPS, replayed step by step.
 //
 // The motion says where things come from: a turn of speech grows out of the mark of whoever wrote
 // it and comes to rest on the table; a person who joins walks in from the Company's back office, off
@@ -70,24 +70,6 @@ export default class Conversations extends Scene {
     // These are context, not new information brought by a message. Name each subject so a
     // missing rule or row label cannot be excused by the heading still being visible.
     const WRITTEN_CONTEXT = ['written:title:0', 'written:rule', 'written:author.type:label', 'written:author.type:rule', 'written:role:label', 'written:role:rule'];
-    /** A turn of speech grows out of its writer's mark and comes to rest on the table. */
-    const spoken = (t: Transition<World, TableEvent>) => {
-      const c = t.choreograph(world), seat = speakerAt(t.after);
-      // The model can accept a repeated send without changing the pictured message. Its
-      // existing turn and ledger values remain: there is no new visible information to carry.
-      if (sameTurn(t.before, t.after)) return beats(c, () => [], { fresh: [] });
-      if (!seat || !c.has('turn', 'to')) return beats(c, () => [], { fresh: SAID });
-      // Start inside the table, towards the writer. The protected subject is the seat's mark;
-      // the historical seat-name claim was not reproduced on these speaking routes.
-      const said = t.after.said!;
-      const writerKey = said.speaker === 'company agent' ? (said.at === 'direct' ? 'direct:agent:mark' : 'company:mark')
-        : said.speaker === 'person' ? (said.at === 'direct' ? 'specialist:mark' : 'person:mark') : `${said.speaker}:mark`;
-      const from: Vec = clearLaunch(c.to('turn'), c.to(writerKey), seat);
-      // The agent's answer takes up the Company's invitation: the envelope goes before the turn comes down over it.
-      const answered = c.has('invite', 'from') && !c.has('invite', 'to') ? [c.leave('invite', { runTime: 0.2 }), c.leave('invite:type', { runTime: 0.2 })] : [];
-      const fly = flight(c, 'turn', [from], { appear: 0.2, move: 0.5, leave: 0.2 });
-      return beats(c, () => [...(answered.length ? [new AnimationGroup(answered)] : []), ...fly()], { fresh: SAID });
-    };
     /** A part comes in from a point and stops where it rests. */
     const arrives = (c: Choreography, key: string, ...via: Vec[]) => (c.has(key, 'to') ? flight(c, key, via, { appear: 0.2, move: 0.9, leave: 0.2 }) : () => []);
 
@@ -134,31 +116,41 @@ export default class Conversations extends Scene {
         return [];
       },
       runTime: ({event}) => event === 'joins' ? 2 : event === 'invite' ? 1.75 : 1.8,
-      transition: {
-        ask: spoken,
-        you: spoken,
-        read: spoken,
+      transition: (t) => {
+        const c = t.choreograph(world);
+        if (t.event === 'direct' || t.event === 'close') return reflow(c);
+        if (t.event === 'person') return beats(c, () => [], { fresh: [] });
         // The person comes from the Company's back office, off the right edge, to the seat where they will sit.
-        joins: (t) => {
-          const c = t.choreograph(world), key = c.has('specialist:mark', 'to') && !c.has('specialist:mark', 'from') ? 'specialist:mark' : 'person:mark';
+        if (t.event === 'joins') {
+          const key = c.has('specialist:mark', 'to') && !c.has('specialist:mark', 'from') ? 'specialist:mark' : 'person:mark';
           const seats = seatsOf(t.after), seatAt = key === 'person:mark' ? seats.person : seats.directCompany;
           // Under the ledger, along the stage's foot, then up to the seat.
           return beats(c, arrives(c, key, [BACK_OFFICE_X, -3.95], [seatAt[0] + 1.5, -3.95]), { fresh: ['turn'] });
-        },
+        }
         // The invitation crosses the table from the Company's end, under the turn on the table, and stops in front of your agent.
-        invite: (t) => {
-          const c = t.choreograph(world);
+        if (t.event === 'invite') {
           const from = seatsOf(t.after).company;
           return beats(c, arrives(c, 'invite', from, [from[0] - 1.2, c.to('invite').center()[1]!]), { fresh: [] });
-        },
-        person: (t) => beats(t.choreograph(world), () => [], { fresh: [] }),
-        // The first table steps back and the small one is set below it; you and your agent move to it.
-        direct: (t) => reflow(t.choreograph(world)),
-        // The small table is cleared away; you and your agent come back to the first, which wakes.
-        close: (t) => reflow(t.choreograph(world)),
+        }
+        // The remaining actions put a turn of speech on the table.
+        const seat = speakerAt(t.after);
+        // The model can accept a repeated send without changing the pictured message. Its
+        // existing turn and ledger values remain: there is no new visible information to carry.
+        if (sameTurn(t.before, t.after)) return beats(c, () => [], { fresh: [] });
+        if (!seat || !c.has('turn', 'to')) return beats(c, () => [], { fresh: SAID });
+        // Start inside the table, towards the writer. The protected subject is the seat's mark;
+        // the historical seat-name claim was not reproduced on these speaking routes.
+        const said = t.after.said!;
+        const writerKey = said.speaker === 'company agent' ? (said.at === 'direct' ? 'direct:agent:mark' : 'company:mark')
+          : said.speaker === 'person' ? (said.at === 'direct' ? 'specialist:mark' : 'person:mark') : `${said.speaker}:mark`;
+        const from: Vec = clearLaunch(c.to('turn'), c.to(writerKey), seat);
+        // The agent's answer takes up the Company's invitation: the envelope goes before the turn comes down over it.
+        const answered = c.has('invite', 'from') && !c.has('invite', 'to') ? [c.leave('invite', { runTime: 0.2 }), c.leave('invite:type', { runTime: 0.2 })] : [];
+        const fly = flight(c, 'turn', [from], { appear: 0.2, move: 0.5, leave: 0.2 });
+        return beats(c, () => [...(answered.length ? [new AnimationGroup(answered)] : []), ...fly()], { fresh: SAID });
       },
     });
-    const { after, play } = storyPlayer(machine, STORY);
+    const { after, play } = storyPlayer(machine, STEPS);
 
     await this.step('open', {
       title: 'Two agents are talking about your jacket',
@@ -182,10 +174,10 @@ export default class Conversations extends Scene {
       caption: 'While handoff is pending the shop’s AI can still reply. Had nobody been free, it would explain why. When Alex joins, responder changes to human. Now Alex wants to speak directly to you.',
       predict: {
         prompt: 'Will that invitation alone open a Direct Conversation?',
-        options: ['Yes', 'No'], answer: openDirectOf(after[STORY.indexOf('invite') + 1]!) ? 'Yes' : 'No',
+        options: ['Yes', 'No'], answer: openDirectOf(after.find(w => w.invited)!) ? 'Yes' : 'No',
       },
     });
-    await play(3);
+    await play();
 
     await this.step('invite', {
       title: 'Alex can ask. You can decline.',
@@ -199,14 +191,14 @@ export default class Conversations extends Scene {
       line: 'Only your agent can open it.',
       caption: 'The smaller table is a Direct Conversation linked to the first. You speak for yourself and your agent can observe. The shop keeps the earlier history. A new message at the first table now gets 409 direct_conversation_open.',
     });
-    await play(3);
+    await play();
 
     await this.step('words', {
       title: '“Medium, please.” Who wrote that?',
       line: 'You and your agent can send identical text.',
       caption: 'You typed those words, so the message carries the human mark. A summary written by your agent carries the agent mark, even if it says exactly the same thing. In this protocol only your own words count as yours. An unknown author type is treated as AI.',
     });
-    await play(2);
+    await play();
 
     await this.step('owner', {
       title: 'Who may continue this conversation',
