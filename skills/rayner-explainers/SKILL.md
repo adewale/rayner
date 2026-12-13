@@ -17,11 +17,20 @@ Rayner connects explanations to executable, testable accounts of reality. [Try t
 
 ## Start with one picture
 
-In the Sort starter, edit the three integers in `model.ts`. Reuse the result for the prediction and reveal. Try a case where both rules agree.
+Choose the closest starting point. Make one change and check what the reader sees at the same link.
 
-For a new explanation, use `stage(this).steps([...])` with `{ id, title, caption, state }` per step. Pick a short, stable `id` for links. Give `state` the named values a reader should see. The stage draws, describes and updates the rows. Add `line` only for a separate reading cue. Ask for a prediction before the title, caption or picture reveals the answer. Keep it optional.
+| Start | Change | Check |
+| --- | --- | --- |
+| [Sort](../../docs/TUTORIAL.md) | Set `input` to `[4, 7, 9]` in `model.ts`. | Both comparison rules put 9 last at `result`. |
+| [Recorded trace](../../docs/WORKED-EXAMPLES.md#recorded-trace) | Change `rate` from 1 to 2. | At `r7` the status changes from 429 to 200. |
+| [Mermaid route](../../docs/WORKED-EXAMPLES.md#mermaid-route) | Change the last hop from Reply to D1. | At `next` the token reaches D1 and the miss link stays marked. |
+| [Code diff](../../docs/WORKED-EXAMPLES.md#code-diff) | Change `n` from 5 to 4. | At `before` and `after` the comment reads true. |
 
-When position carries meaning, supply `draw` on that step. When the same picture must stay on stage, follow the [guide to views](../../docs/VIEWS.md). For reader-controlled events, start from [Door](../../scenes/tutorial/door) and the [machine guide](../../docs/MACHINES.md). Check the evidence on a phone and with reduced motion. [Writing guide](../../docs/WRITING.md) · [Review rubric](../../docs/EXPLAINER-RUBRIC.md)
+The three short experiments demonstrate pictures. For a finished explanation, add the script and independent check. A drawn route alone cannot establish which store a request used.
+
+For values from a function or recording, use `stage(this).steps([...])` with `{ id, title, caption, state }` per step. Pick a short, stable `id` for links. Give `state` the named values a reader should see. The stage draws, describes and updates the rows. Add `line` only for a separate reading cue. Ask for a prediction before the title, caption or picture reveals the answer. Keep it optional.
+
+When position carries meaning, supply `draw` on that step. When a diagram or code block stays on screen, use `this.step` to name each stop. Use a [view](../../docs/VIEWS.md) for a drawing that changes with model state. For reader-controlled events, start from [Door](../../scenes/tutorial/door) and the [machine guide](../../docs/MACHINES.md). Check the evidence on a phone and with reduced motion. [Writing guide](../../docs/WRITING.md) · [Review rubric](../../docs/EXPLAINER-RUBRIC.md)
 
 ## Iterate at the scale of the edit
 

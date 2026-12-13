@@ -51,19 +51,21 @@ In that project use `npx rayner` wherever the checkout uses `npm run rayner --`.
 
 ## Start with what you have
 
-**State → operation → new state → observable difference.** For a first picture, give each step a stable link name, a title, a caption and the values the reader needs. In the [sorting starter](scenes/tutorial/sort/scene.ts), the model supplies `input` and `result`. This shorter version shows just the order.
+**State → operation → new state → observable difference.** For a first picture, give each step a stable link name, a title, a caption and the values the reader needs. To try a shorter version of the [sorting starter](scenes/tutorial/sort/scene.ts), keep the line that sets `numeric` in `construct()` and replace the rest of that method with this code.
 
 ```ts
+const { result } = ordered(input, numeric);
 const Input = input.join(', ');
 await stage(this).steps([
-  { id: 'predict', title: 'Sort these numbers', caption: 'Which number will come first?',
+  { id: 'predict', title: 'Sort these numbers', caption: 'Will the largest number come last?',
     state: { Input } },
-  { id: 'result', title: 'Read the new order', caption: 'Compare the first number in each row.',
+  { id: 'result', title: 'Read the new order',
+    caption: 'By default, sort() compares strings. Switch the comparison rule. Where does the largest number go?',
     state: { Input, Result: result.join(', ') } },
 ]);
 ```
 
-Rayner draws and describes the rows and updates the card between steps. To explain the comparison, add `Keys` to the second step’s state as in the starter. Keep both IDs so existing step links still work.
+Rayner draws and describes the rows and updates the card between steps. The full starter adds the comparison keys and prediction buttons. Keep both IDs so existing step links still work.
 
 | Starting point | What to show | Example |
 | --- | --- | --- |

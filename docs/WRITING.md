@@ -8,6 +8,8 @@ What the guide prints is checked. The finished explainer is in [`scenes/tutorial
 
 You need what [the tutorial's "Before you start"](TUTORIAL.md#before-you-start) lists: Node 24 or later, and the `rayner` package installed, as [the quick start](../README.md#quick-start) shows. Only the last command, `rayner review`, also needs Chromium.
 
+If you only need to show named values, start with the [two-step example](../README.md#start-with-what-you-have). The generated `scene.ts` already draws and describes those rows. This guide adds a custom drawing and reader controls so a reader can try another number. For a recording, diagram or code change, try a [worked example](WORKED-EXAMPLES.md#from-one-input-to-a-picture).
+
 ## What you will build
 
 A Rayner explainer is a web page that answers one question in steps. The reader presses Next, the picture changes, and it then holds still while they read the caption. The page this guide builds has three steps:
@@ -28,14 +30,14 @@ The rest of the guide uses five words for the parts of that page:
 - The **oracle** is the real thing the model is tested against. Here it is Node's own `sort()`.
 - A **live step** is a step where the reader presses buttons and the model works out what happens. Here it is the last step.
 
-An explainer is a folder of files with one job each:
+This explainer uses five files.
 
 | File | What it holds |
 | --- | --- |
 | `script.md` | The intent: who is asking, the answer, what the model is checked against. It is for you and your reviewer. The reader never sees the file, but Rayner reads its header. |
 | `model.ts` | The model. |
 | `model.test.ts` | The test that compares the model with the oracle. |
-| `picture.ts` | A function that turns the model's state into shapes. |
+| `picture.ts` | The custom drawing for this example. |
 | `scene.ts` | The steps: their words, the state each one shows, and the settings. |
 
 You write them in that order, top to bottom. `init --blank` creates four of them as stubs, you add `picture.ts` in section 6, and `rayner check` tells you after each one what is left.

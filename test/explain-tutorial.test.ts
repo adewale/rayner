@@ -12,7 +12,8 @@ import { DOCS, docBlocks } from '../tools/repo/lib/docs-code.ts';
 import type { Picture } from '../explain/trace.ts';
 import { assertStepState, assertSteps, pictureWordsAt } from '../explain/testing.ts';
 import { run } from '../scenes/tutorial/lru-mru/model.ts';
-import { renderFrame } from '../src/index.ts';
+import { Code, renderFrame } from '../src/index.ts';
+import { scriptReport } from '../explain/script.ts';
 import { withoutNodeWarnings } from './lib/writing-guide.ts';
 // The tutorials' own model tests (Wikipedia's worked LRU and MRU examples, every door event from every
 // state, no Hanoi route shorter than 7 or 15 moves) run beside them: npm test runs scenes/*/*/*.test.ts,
@@ -332,6 +333,30 @@ test('the tutorial and worked examples print their sources exactly as checked in
 });
 
 
+test('the shorter README picture still answers the starter question under both comparisons', async () => {
+  const fragment = /## Start with what you have[\s\S]*?```ts\n([\s\S]*?)```/.exec(readFileSync('README.md', 'utf8'))![1]!;
+  const temp = await mkdtemp(join(tmpdir(), 'rayner-readme-'));
+  const folder = join(temp, 'sort');
+  try {
+    const scene = join(folder, 'scene.ts');
+    const starter = packageImports(readFileSync('scenes/tutorial/sort/scene.ts', 'utf8'));
+    const prefix = starter.match(/^[\s\S]*?const numeric = [^;]+;\n/)?.[0];
+    assert.ok(prefix, 'the starter sets numeric before the shorter example');
+    await cp('scenes/tutorial/sort', folder, { recursive: true });
+    await writeFile(scene, prefix + fragment + '  }\n}\n');
+    const project = await collectProject(scene, { capture: false });
+    assert.deepEqual(project.scenarios.map(s => s.values.order), ['default', 'numeric']);
+    for (const { trace, values } of project.scenarios) {
+      assertSteps(trace, ['predict', 'result']);
+      assertStepState(trace, 'predict', { Input: '10, 9, 1' });
+      assertStepState(trace, 'result', { Result: values.order === 'numeric' ? '1, 9, 10' : '1, 10, 9' });
+      assert.deepEqual(scriptReport(project.Scene.meta, trace.steps).answer, { step: 'result', at: 2 });
+    }
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+});
+
 test('the three short starts and their suggested edits change the recorded answer, route and code', async () => {
   const doc = readFileSync('docs/WORKED-EXAMPLES.md', 'utf8');
   const snippets = new Map([...doc.matchAll(/<!-- try (\w+) -->\n```ts\n([\s\S]*?)```/g)].map(m => [m[1]!, m[2]!]));
@@ -343,6 +368,7 @@ test('the three short starts and their suggested edits change the recorded answe
       const source = snippets.get(name);
       assert.ok(source, name);
       const file = join(folder, name + '.ts');
+      if (edit) assert.ok(source.includes(edit[0]), `${name} has an editable ${edit[0]}`);
       await writeFile(file, edit ? source.replace(...edit) : source);
       const { scenarios } = await collectProject(file, { capture: false });
       return scenarios[0]!;
@@ -357,6 +383,11 @@ test('the three short starts and their suggested edits change the recorded answe
     assert.match(twice.steps[0]!.meta.caption as string, /refill rate of 2 per second.*0\.5 s\?/);
     assert.equal(twice.steps[1]!.meta.caption, 'Spent a token.');
 
+    const shifted = (await run('trace', ['const first = 6', 'const first = 7'])).trace;
+    assertSteps(shifted, ['r7', 'r8', 'r9']);
+    assert.equal(shifted.steps[0]!.meta.title, 'Request 7 at 0.5 s');
+    assertStepState(shifted, 'r7', { Status: 429, 'Tokens left': 0.5 });
+
     for (const hit of [true, false]) {
       const { Scene, trace: route } = await run('route', hit ? undefined : ["['KV', 'Reply']", "['KV', 'D1']"]);
       const walks = route.steps.flatMap(s => s.evidence ?? []).filter(e => e.kind === 'diagram-walk');
@@ -366,11 +397,18 @@ test('the three short starts and their suggested edits change the recorded answe
       const travelled = [hit ? 'KV cache → Reply: hit' : 'KV cache → D1: miss'];
       assert.partialDeepStrictEqual(frame.derivedJson().picture, { entries: [{ marked: { travelled } }] });
     }
-    for (const n of [5, 4]) {
-      const { trace: diff } = await run('diff', n === 5 ? undefined : ['const n = 5', 'const n = 4']);
+    for (const [n, limit, edit] of [
+      [5, 5, undefined], [4, 5, ['const n = 5', 'const n = 4']], [5, 7, ['const limit = 5', 'const limit = 7']],
+    ] as const) {
+      const { trace: diff, Scene } = await run('diff', edit && [...edit]);
       assert.ok(diff.steps[1]!.evidence?.some(e => e.kind === 'diff'));
-      assert.ok(pictureWordsAt(diff, 'before').full.includes('n < 5  // ' + (n === 4)));
-      assert.ok(pictureWordsAt(diff, 'after').full.includes('n < 6  // true'));
+      const before = `n < ${limit}  // ${n < limit}`, after = `n < ${limit + 1}  // true`;
+      assert.ok(pictureWordsAt(diff, 'before').full.includes(before));
+      assert.ok(pictureWordsAt(diff, 'after').full.includes(after));
+      const frame = await renderFrame(Scene, diff.steps[1]!.frame1);
+      const code = frame.mobjects.filter(m => m instanceof Code);
+      assert.equal(code.length, 1);
+      assert.deepEqual(code[0]!.lines.map(line => line.text), [`const n = ${n}`, after]);
     }
   } finally {
     await rm(folder, { recursive: true, force: true });

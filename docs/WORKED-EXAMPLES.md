@@ -4,7 +4,7 @@ After [your first explainer](TUTORIAL.md), try a recording, diagram or diff. For
 
 ## From one input to a picture
 
-In a checkout after `npm ci`, save **one** example as `try/scene.ts` in a new folder. Run `npm run rayner -- preview try --watch`. Save an edit to `scene.ts` to revisit the same step. These small experiments omit the [script and independent tests](TUTORIAL.md) of a finished explanation.
+In a checkout after `npm ci`, save **one** example as `try/scene.ts` in a new folder. Run `npm run rayner -- preview try --watch`. Save an edit to `scene.ts` to revisit the same step. To inspect one stop in the terminal, use its link, for example `npm run rayner -- see try --link '?step=r7'` for the recorded trace. These small experiments omit the [script and independent tests](TUTORIAL.md) of a finished explanation.
 
 If you started with `init --blank`, keep its script and model test. A function or
 recording can supply the fields of `state` directly. For a diagram or diff, replace
@@ -27,9 +27,10 @@ import log from './calls.json' with { type: 'json' };
 export default class Burst extends Scene {
   override async construct() {
     const rate = 1;
-    const calls = log.runs[rate].slice(5, 8);
+    const first = 6;
+    const calls = log.runs[rate].slice(first - 1, first + 2);
     await stage(this).steps(calls.map(({ at, status, tokens }, i) => ({
-      id: `r${i + 6}`, title: `Request ${i + 6} at ${at} s`,
+      id: `r${first + i}`, title: `Request ${first + i} at ${at} s`,
       state: { Status: status, 'Tokens left': tokens },
       caption: i === 0
         ? `With a refill rate of ${rate} per second, will the next request pass after ${calls[1]!.at - at} s?`
@@ -39,9 +40,9 @@ export default class Burst extends Scene {
 }
 ```
 
-For a checked explanation, put the log import, `rate` and `calls` in `model.ts`. Check the balances against the elapsed time and the refill rate.
+For a checked explanation, put the recording and its selection in `model.ts`. Check the balances against the elapsed time and the refill rate.
 
-Request 7 has only half a token. Change `const rate = 1` to `const rate = 2`. At twice the refill rate the same request spends a whole token. The balances are **after** each attempt. The [Go recorder](https://github.com/adewale/rayner/tree/main/scenes/explainers/token-bucket/oracle) maps the limiter’s decision to 200 or 429. No HTTP server was involved.
+Request 7 has only half a token. Change `const rate = 1` to `const rate = 2`. At twice the refill rate the same request spends a whole token. To start one request later, change `first` to 7. The titles and links follow the request numbers. The balances are **after** each attempt. The [Go recorder](https://github.com/adewale/rayner/tree/main/scenes/explainers/token-bucket/oracle) maps the limiter’s decision to 200 or 429. No HTTP server was involved.
 
 </details>
 
@@ -60,7 +61,10 @@ import { stage } from 'rayner/explain';
 export default class Lookup extends Scene {
   override async construct() {
     const s = stage(this, { style: 'hand-drawn' });
-    await this.step('lookup', { title: 'What happens at the cache?' });
+    await this.step('lookup', {
+      title: 'What happens at the cache?',
+      caption: 'Which link would let a request skip the database?',
+    });
     const d = await s.show({ source: `graph LR
 Request[Request] --> H[Handler]
 H --> KV[KV cache]
@@ -68,18 +72,20 @@ KV -->|miss| D1[(D1)]
 KV -->|hit| Reply[Reply]
 D1 --> Reply` });
     await d.walk([['Request', 'H'], ['H', 'KV']]);
-    await this.step('next', { title: 'Follow the next hop' });
+    await this.step('next', {
+      title: 'Follow the next hop',
+      caption: 'A cache hit goes straight to Reply. A miss goes to D1 first. Which link did the token take?',
+    });
     const hop = [['KV', 'Reply']] as const;
     await d.walk(hop);
     s.diagramView(d, () => ({ marks: d.trail(hop) }));
-    await this.wait(0.25);
   }
 }
 ```
 
 In a checked explanation, take the path from the model and test which store the request actually reads. Pass the same path segment to `walk` and `trail`.
 
-Change the last hop to `['KV', 'D1']` to follow a miss. The walk follows an edge and the trail keeps it visible after the token stops. The diagram alone cannot establish which path a real request took. [Diagram capture](REFERENCE.md#diagrams)
+Change the last hop to `['KV', 'D1']` to follow a miss. The walk follows an edge. The trail marks it while the caption holds the final picture. The diagram alone cannot establish which path a real request took. [Diagram capture](REFERENCE.md#diagrams)
 
 </details>
 
@@ -96,13 +102,20 @@ import { stage } from 'rayner/explain';
 export default class Limit extends Scene {
   override async construct() {
     const n = 5;
-    const code = (limit: number) => new Code([
-      `const n = ${n}`, `n < ${limit}  // ${n < limit}`,
+    const limit = 5;
+    const code = (bound: number) => new Code([
+      `const n = ${n}`, `n < ${bound}  // ${n < bound}`,
     ], { fontSize: 0.6 });
-    const s = stage(this), before = code(5), after = code(6).alignTo(before, [-1, 0]);
-    await this.step('before', { title: 'Does the input pass?' });
+    const s = stage(this), before = code(limit), after = code(limit + 1).alignTo(before, [-1, 0]);
+    await this.step('before', {
+      title: 'Does the input pass?',
+      caption: 'Would raising the limit by one change the answer?',
+    });
     await s.enter(before);
-    await this.step('after', { title: 'Raise the limit by one' });
+    await this.step('after', {
+      title: 'Raise the limit by one',
+      caption: 'Look at the comment. Only the integer at the old limit changes from false to true.',
+    });
     s.keep(after);
     await this.play(new TransformDiff(before, after));
   }
@@ -111,7 +124,7 @@ export default class Limit extends Scene {
 
 In a checked explanation, put the comparison in `model.ts` and test the values below, at and above the old limit. Use `s.keep(after)` to include the new code in the picture description.
 
-At 5 the result flips from false to true. Set `n` to 4. The edit still happens, but both rules now accept the input. The comments come from evaluating the comparison. `TransformDiff` animates the two code blocks.
+At 5 the result flips from false to true. Set `n` to 4. The edit still happens, but both rules now accept the input. Try `limit = 7`. The new limit stays one higher. The comments come from evaluating the comparison. `TransformDiff` animates the two code blocks.
 
 </details>
 
