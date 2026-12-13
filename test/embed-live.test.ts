@@ -459,3 +459,18 @@ test('liveStart explicitly offers event orderings from the model start before a 
   assert.ok(Object.isFrozen(beginning.spec));
   assert.throws(() => new Machine(ran, { ...spec, liveStart: 'invalid' } as never), /liveStart/);
 });
+
+test('a shared log is fixed before the first frame, even if the caller edits its list during playback', async () => {
+  const Lamp = lampScene(), at = liveSteps(await new Lamp(new NullSink()).run()).get('press')!;
+  const log = ['UP'];
+  const run = await runLive(Lamp, 'press', at, log, {
+    keep: true, animate: new StringSink(), onStart: () => { if (log.length === 1) log.push('DOWN'); },
+  });
+  try {
+    assert.deepEqual(log, ['UP', 'DOWN']);
+    assert.deepEqual(run.session!.log, ['UP']);
+    assert.deepEqual(run.scene.state, { level: 2 });
+    await run.session!.send('DOWN');
+    assert.deepEqual(run.scene.state, { level: 1 });
+  } finally { run.session!.close(); }
+});
