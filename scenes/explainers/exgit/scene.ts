@@ -1,8 +1,7 @@
 import type { Evidence, Box } from '../../../src/index.ts';
-import { Scene, FadeIn, FadeOut } from '../../../src/index.ts';
+import { Scene, FadeOut } from '../../../src/index.ts';
 import { stage, setting, settingsOf, regionBox, answerOf, having } from '../../../explain/index.ts';
 import type { DiagramPicture, Side, View, ExplainerMeta } from '../../../explain/index.ts';
-import { code } from '../../../explain/drawing.ts';
 import { type Repo, parseTree } from './model.ts';
 import { objectLines, secondCommit } from './objects.ts';
 import { short, blobCells, blobIdRow, rowWords, hashArrow, abbrevBrace, commitRows, sharedBlob, idLabel, changedId, pairCounts } from './picture.ts';
@@ -87,16 +86,16 @@ export default class GitExplainer extends Scene {
       emphasis = s.look.emphasis,
       colours = s.look;
     // A panel owns its highlight. Its key, recorded focus and view share one name.
-    const codeView = (name: string, at: Box, lines: (g: GitState) => string[]) => {
-      const v = s.view((state, shown, drawing) => {
+    const codePanel = (name: string, at: Box, lines: (g: GitState) => string[]) => {
+      const enter = s.code((state, shown) => {
         const lit = shown.focus?.[name];
-        return code(drawing, lines(state), { at, key: `exgit-${name}`, lit: lit ? { lines: lit } : null });
+        return { lines: lines(state), at, key: `exgit-${name}`, lit: lit ? { lines: lit } : null };
       });
       const focus = (first: number, last = first) => {
         this.shown.focus = { ...this.shown.focus, [name]: [first, last] };
-        return v.sync({ match: 'index', runTime: 0.4 });
+        return enter.value.sync({ match: 'index', runTime: 0.4 });
       };
-      return { v, focus };
+      return { enter, focus };
     };
 
     // ── blob: the bytes that are hashed ────────────────────────────────
@@ -194,13 +193,13 @@ export default class GitExplainer extends Scene {
     await this.play(...[head, body, arrow, how, abbrev].map((m) => new FadeOut(m, { runTime: 0.4 })));
     this.state.t1 = t1;
     this.state.trees = { [t1]: first };
-    const treeCode = codeView('tree', BOTTOM, (g) => {
+    const treeCode = codePanel('tree', BOTTOM, (g) => {
       const { trees, t1 } = having(g, 'trees', 't1');
       return treeLines(trees[t1]!, t1);
     });
-    await s.carry(idView, treeCode.v.current.code.token(1, hello).box()!);
-    s.keep(treeCode.v);
-    await this.play(new FadeIn(treeCode.v, { runTime: 0.4 }), new FadeOut(idView, { runTime: 0.4 }));
+    const tree = treeCode.enter.value;
+    await s.carry(idView, tree.current.code.token(1, hello).box()!);
+    await this.play(treeCode.enter, new FadeOut(idView, { runTime: 0.4 }));
     const B1 = `Hello["blob<br/>${short(hello)}"]`;
     const T1 = `T1["tree ${short(t1)}<br/>${first.entries[0]!.name}"]`;
     const TREE = `graph LR\n${T1}\n${B1}\nT1 --> Hello`;
@@ -225,12 +224,11 @@ export default class GitExplainer extends Scene {
     const C1 = `C1["commit<br/>${short(c1)}"]`;
     const COMMIT = `graph LR\nMain([main])\n${C1}\n${T1}\n${B1}\nMain --> C1\nC1 --> T1\nT1 --> Hello`;
     Object.assign(this.state, { c1, head: repo.resolve('refs/heads/main'), commits: { [c1]: objectLines(repo, c1) } });
-    const commitCode = codeView('commit', BOTTOM, (g) => {
+    const commitCode = codePanel('commit', BOTTOM, (g) => {
       const { commits, c1 } = having(g, 'commits', 'c1');
       return commits[c1]!;
     });
-    s.keep(commitCode.v);
-    await this.play(new FadeOut(treeCode.v), new FadeIn(commitCode.v));
+    await this.play(new FadeOut(tree), commitCode.enter, { runTime: 1 });
     await morph(COMMIT);
     await walk([
       ['Main', 'C1'],
@@ -261,7 +259,7 @@ export default class GitExplainer extends Scene {
     const CHANGE = `graph LR\nMain([main])\n${objects}\nMain --> C1`;
     Object.assign(this.state, { nextBlob, t2, c2 });
     this.shown.focus = {};
-    await this.play(new FadeOut(commitCode.v, { runTime: 0.3 }));
+    await this.play(new FadeOut(commitCode.enter.value, { runTime: 0.3 }));
     await morph(CHANGE);
     await note('parent', 'edge:C2->C1#0', 'parent', 'below');
     // Below the graph, each commit's row as native boxes with the model's ids:
@@ -353,12 +351,11 @@ export default class GitExplainer extends Scene {
     this.shown.notes = [];
     await this.play(...leaving.map((m) => new FadeOut(m, { runTime: 0.3 })));
     this.state.commits = { ...this.state.commits, [c2]: objectLines(repo, c2) };
-    const bodyCode = codeView('body', LEFT, (g) => {
+    const bodyCode = codePanel('body', LEFT, (g) => {
       const { commits, c2 } = having(g, 'commits', 'c2');
       return commits[c2]!;
     });
-    s.keep(bodyCode.v);
-    await this.play(new FadeIn(bodyCode.v, { runTime: 0.4 }));
+    await bodyCode.enter;
     // The two ids above the change: each old id stays, and a copy of it morphs, glyph by glyph,
     // into the new id under it. The morph pairs equal digits wherever they sit, longest runs
     // first, so a paired digit may fly in from another column; the coloured digits are the
