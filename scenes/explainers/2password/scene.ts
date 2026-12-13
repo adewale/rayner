@@ -167,19 +167,22 @@ export default class PasswordExplainer extends Scene {
     });
     await s.clear();
     this.state.argv = launched.argv;
+    const invocation = ['2password run --env API_KEY=\\', `"${ref}" \\`, '  -- app'];
     const command = await s.code(state => ({
-      lines: [`2password run --env "API_KEY=${ref}" -- app`, `→ ${having(state, 'argv').argv.join(' ')}`],
+      lines: [...invocation, `→ ${having(state, 'argv').argv.join(' ')}`],
       at: regionBox('top', { bottom: 1.2 }),
       size: 0.3,
-      lit: state.childEnv ? { lines: 1 } : null,
+      lit: state.childEnv ? { lines: invocation.length } : null,
       key: 'command',
     }));
-    const before = code(s.drawing, Object.entries(launched.opEnv).map(([k, v]) => `${k}=${v}`), {
+    // A complete reference fits a phone line when it follows its name.
+    const entries = (env: Record<string, string>) => Object.entries(env).flatMap(([name, value]) => [`${name}:`, `  ${value}`]);
+    const before = code(s.drawing, entries(launched.opEnv), {
       at: regionBox('full', { right: -0.75, top: 0.7 }),
       title: "op's environment",
       size: 0.26,
     });
-    const child = code(s.drawing, Object.entries(launched.childEnv).map(([k, v]) => `${k}=${v}`), {
+    const child = code(s.drawing, entries(launched.childEnv), {
       at: regionBox('full', { left: 0.75, top: 0.7 }),
       title: "app's environment",
       size: 0.26,
