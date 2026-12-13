@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CodeBlock } from '../../../explain/panels.ts';
+import { Code, Rectangle } from '../../../src/index.ts';
 import { loadProject } from '../../../explain/testing.ts';
 import PasswordExplainer from './scene.ts';
 
@@ -14,9 +14,9 @@ test('the search result highlights only the two fetched titles in both key setti
       async frame() {},
       async stepEnd(scene, step) {
         if (step.name !== 'match') return;
-        const panel = scene.find('listing');
-        assert.ok(panel instanceof CodeBlock);
-        const { bar, code } = panel;
+        const code = scene.find('listing:code'), bar = scene.find('listing:bar');
+        assert.ok(code instanceof Code);
+        assert.ok(bar instanceof Rectangle);
         assert.ok(bar.style.opacity > 0 && bar.style.fillOpacity > 0);
         const [left, bottom, right, top] = bar.box()!;
         assert.equal(code.lines.length, 4);
