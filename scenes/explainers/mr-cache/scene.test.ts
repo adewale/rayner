@@ -3,12 +3,11 @@ import assert from 'node:assert/strict';
 import {renderAsync} from '@resvg/resvg-js';
 import {Code, SurroundingRectangle, toSvgString} from '../../../src/index.ts';
 import type {Box, Scene, Text} from '../../../src/index.ts';
-import {loadFonts, loadProject} from '../../../explain/testing.ts';
+import {loadProject} from '../../../explain/testing.ts';
 import CacheMR from './scene.ts';
 import {AFTER_CODE, BEFORE_CODE} from './code.ts';
 import {linesBox} from './picture.ts';
 
-await loadFonts();
 const ink = (line: Text): Box[] => line.family().flatMap(part => {
   const box = !part.children.length && part.hasPoints() ? part.box() : null;
   return box ? [box] : [];
@@ -31,13 +30,14 @@ function phone(svg: string, code: Code): string {
   return svg.replace(/width="[^"]*"/, `width="${width}"`).replace(/height="[^"]*"/, `height="${height}"`)
     .replace(/viewBox="[^"]*"/, `viewBox="${left * 1000} ${-top * 1000} ${width / scale * 1000} ${height / scale * 1000}"`);
 }
-async function linePaint(scene: Pick<Scene, 'frame' | 'colors' | 'mobjects'>, line: Text, crop: (svg: string) => string) {
-  const actual = toSvgString(scene), family = line.family(), opacity = family.map(part => part.style.opacity);
-  let removed: string;
-  try {
-    family.forEach(part => part.setStyle({opacity: 0}, false));
-    removed = toSvgString(scene);
-  } finally { family.forEach((part, i) => part.setStyle({opacity: opacity[i]!}, false)); }
+async function linePaint(scene: Pick<Scene, 'frame' | 'colors' | 'mobjects'>, code: Code, index: number, crop: (svg: string) => string) {
+  // Probe a copy. The trace's resting picture must stay untouched.
+  const actual = toSvgString(scene), line = code.lines[index]!;
+  const blank = code.copy();
+  const probe = {frame: scene.frame, colors: scene.colors, mobjects: scene.mobjects.map(part => part === code ? blank : part)};
+  assert.equal(toSvgString(probe), actual, 'before removing the line, the copy paints the same scene');
+  blank.lines[index]!.setOpacity(0);
+  const removed = toSvgString(probe);
   const isolated = toSvgString({...scene, mobjects: [line]}, {}).replace(/^<svg[^>]*><rect[^>]*\/>/, '').replace(/<\/svg>$/, '');
   const last = removed.replace(/<\/svg>$/, isolated + '</svg>');
   const [present, absent, front] = await Promise.all([raster(crop(actual)), raster(crop(removed)), raster(crop(last))]);
@@ -45,10 +45,10 @@ async function linePaint(scene: Pick<Scene, 'frame' | 'colors' | 'mobjects'>, li
   return present.equals(front);
 }
 
-test('the query and diff outlines clear every selected line and their neighbours in both scenarios', async () => {
-  const project = await loadProject(CacheMR, import.meta.dirname);
-  let checked = 0;
-  for (const scenario of project.scenarios) await new scenario.Scene({skipUntil: Infinity, async frame() {}, async stepEnd(scene, step) {
+test('query and diff outlines clear the glyphs at rest, then the request outline follows the hit or miss through its return', async () => {
+  const routes = [['hit', [2, 3, 4]], ['miss', [5, 6, 7, 8, 9, 10]]] as const;
+  const checked: string[] = [];
+  const project = await loadProject(CacheMR, import.meta.dirname, { async atRest(scene, step, values) {
     if (step.name !== 'diff' && step.name !== 'before') return;
     const end = step.name === 'diff' ? 3 : 1;
     const code = scene.mobjects.find((part): part is Code => part instanceof Code);
@@ -59,21 +59,19 @@ test('the query and diff outlines clear every selected line and their neighbours
     assertClear(code, outline);
     const legacy = new SurroundingRectangle(linesBox(code, 1, end), {...outline.style, buff: .06, cornerRadius: .06});
     assert.throws(() => assertClear(code, legacy), /outline crosses line 1 ink/, 'the former fixed padding really clips the header');
-    const poisoned = {...scene, frame: scene.frame, colors: scene.colors, mobjects: scene.mobjects.map(part => part === outline ? legacy : part)};
+    const poisoned = {frame: scene.frame, colors: scene.colors, mobjects: scene.mobjects.map(part => part === outline ? legacy : part)};
     for (const crop of [(svg: string) => svg, (svg: string) => phone(svg, code)]) {
-      for (const line of code.lines.slice(0, 5)) assert.equal(await linePaint(scene, line, crop), true, 'every selected and adjacent line retains its complete native contribution');
-      assert.equal(await linePaint(poisoned, code.lines[0]!, crop), false, 'the old outline loses actual header pixels');
+      for (const i of code.lines.slice(0, 5).keys()) assert.equal(await linePaint(scene, code, i, crop), true, 'every selected and adjacent line retains its complete native contribution');
+      assert.equal(await linePaint(poisoned, code, 0, crop), false, 'the old outline loses actual header pixels');
     }
-    checked++;
-  }}).run();
-  assert.equal(checked, 4);
-});
+    checked.push(values.request + ':' + step.name);
+  }});
+  assert.deepEqual(checked, routes.flatMap(([request]) => [request + ':before', request + ':diff']));
 
-test('the request outline follows the early return or the miss through its return before the comparison replaces the code', async () => {
-  const project = await loadProject(CacheMR, import.meta.dirname);
-  assert.equal(project.scenarios.length, 2);
-  for (const scenario of project.scenarios) {
-    const expected = scenario.values.request === 'hit' ? [2, 3, 4] : [5, 6, 7, 8, 9, 10];
+  // The comparison replaces the code before the request rests. Watch its completed outline in motion.
+  assert.equal(project.scenarios.length, routes.length);
+  for (const [request, expected] of routes) {
+    const scenario = project.scenario({request});
     let seen = false;
     await new scenario.Scene({ async frame(scene) {
       if (scene.currentStep?.name !== 'request' || seen) return;
