@@ -93,7 +93,7 @@ export interface Layer {
   sync: boolean;
   quadrant: Quadrant;
 }
-const layer = (type: RustType): Layer => ({
+export const layer = (type: RustType): Layer => ({
   name: nameOf(type),
   send: isSend(type),
   sync: isSync(type),
