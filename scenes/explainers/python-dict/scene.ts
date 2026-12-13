@@ -1,18 +1,15 @@
 import { Scene, FadeIn, Text } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
 import { setting, settingsOf, stage, Machine } from '../../../explain/index.ts';
-import type { DrawContext, StagedStep, ExplainerMeta } from '../../../explain/index.ts';
-import { dictStory, route, EMPTY, DELETED, DICT_EVENTS, dictStart, dictNext } from './model.ts';
-import type { DictTable, DictLookup, DictState, DictEvent, DictPolicy } from './model.ts';
-import { picture, stateView, visit, type View } from './picture.ts';
+import type { ExplainerMeta } from '../../../explain/index.ts';
+import { dictStory, route, lookup, DICT_EVENTS, dictStart, dictNext } from './model.ts';
+import type { DictState, DictEvent, DictPolicy } from './model.ts';
+import { picture, stateView, visit } from './picture.ts';
 import { listed } from '../lib/format.ts';
 import { checkedBy } from '../lib/claims.ts';
 
 /** A picture's words, in drawing order: what the stage says it shows. */
 const words = (m: Mobject) => m.family().filter((t): t is Text => t instanceof Text).map((t) => t.text).filter(Boolean).join('. ');
-
-/** A staged step's state: the table, the lookup it shows, the key asked for and the policy, and the lookup's route. */
-type DictFrame = { dict: DictTable; result: DictLookup; key: number; policy: string; route?: ReturnType<typeof route> };
 
 export default class PythonDict extends Scene {
   override state: DictState = dictStart('incorrect-clear');
@@ -44,37 +41,22 @@ export default class PythonDict extends Scene {
   override async construct() {
     const key = Number(settingsOf(this, PythonDict).key),
       m = dictStory(key),
-      sixteen = dictStory(16).before,
-      eight = dictStory(8).before;
+      sixteen = lookup(m.original, 16),
+      eight = lookup(m.original, 8);
     const value = m.before.value!,
       entry = m.original.entries.findIndex((e) => e.key === key),
       home = m.original.indices.indexOf(entry);
-    /** What a search finds in each slot it passes, read from the table. */
-    const passes = (dict: DictTable, slots: number[]) =>
-      slots.map((i) => {
-        const at = dict.indices[i]!;
-        return at === DELETED ? `D at ${i}` : at === EMPTY ? `never used at ${i}` : `key ${dict.entries[at]!.key} at ${i}`;
-      });
     const onward = m.repaired.slots.slice(1);
-    const missingPasses = passes(m.correct, m.missing.slots.slice(0, -1)),
-      missingStop = m.missing.slots.at(-1)!;
+    const missingRoute = route(m.correct, m.missing);
+    const missingPasses = missingRoute.hops.slice(0, -1).map(({ slot, reads }) =>
+      `${typeof reads === 'number' ? 'key ' : ''}${reads} at ${slot}`);
+    const missingStop = missingRoute.hops.at(-1)!.slot;
     /** The first never-used slot that one of 24's arrows flies over, and the hop that flies over it, from the route. */
-    const missingRoute = route(m.correct, m.missing),
-      offRoute = missingRoute.passedOver[0],
+    const offRoute = missingRoute.passedOver[0],
       overHop = offRoute === undefined ? -1 : m.missing.slots.findIndex((b, i) => i > 0 && Math.min(b, m.missing.slots[i - 1]!) < offRoute && offRoute < Math.max(b, m.missing.slots[i - 1]!));
 
     const s = stage(this, { style: 'github-light', headingSize: 0.6 });
-    const staged = (frames: readonly (Omit<StagedStep<DictFrame>, 'draw'> & { view: View })[]) =>
-      s.steps(frames.map(({ view, ...frame }): StagedStep<DictFrame> => ({
-        ...frame,
-        // The table, and the route where the view draws one, come from the step's state; the view adds how to show them.
-        draw: (state, st: DrawContext) =>
-          picture(st, { ...view, dict: state.dict, ...(view.path ? { path: state.result } : {}) }),
-      })));
-    const lookupView = (dict: DictTable, q: DictLookup, rest: Omit<View, 'dict' | 'path' | 'ask' | 'middle'>): View =>
-      ({ dict, path: q, ask: `d[${q.key}]`, middle: visit(q), ...rest });
-
-    await staged([
+    await s.steps([
       {
         id: 'question',
         title: `Delete key 0. Can Python still find key ${key}?`,
@@ -82,16 +64,16 @@ export default class PythonDict extends Scene {
         caption: `You delete one key. Could another value disappear from view? Find ${value} in entry ${entry}. Slot ${home} points to it. A dash means a slot has never been used. Suppose deletion replaced slot 0 with a dash. Would d[${key}] still work?`,
         state: { dict: m.original, result: m.before, key, policy: 'prediction' },
         predict: { options: [value, 'KeyError'], answer: m.broken.found ? m.broken.value! : 'KeyError' },
-        view: {
-          dict: m.original,
+        draw: ({ dict, result }, drawing) => picture(drawing, {
+          dict,
           path: null,
-          ask: `d[${key}]`,
-          middle: `now: ${value}`,
+          ask: `d[${result.key}]`,
+          middle: `now: ${result.value}`,
           outcome: 'after del d[0]?',
           found: null,
           bad: [0],
           note: '– marks a slot that has never been used.',
-        },
+        }),
       },
     ]);
 
@@ -141,7 +123,7 @@ export default class PythonDict extends Scene {
     });
     await cpython.send('d[24]');
 
-    await staged([
+    await s.steps([
       {
         id: 'hash',
         kind: 'detail',
@@ -149,10 +131,10 @@ export default class PythonDict extends Scene {
         line: 'An eight-slot index keeps only the hash’s low three bits.',
         caption: `For these keys, Python uses the integer itself as its hash, so the hashes are ${m.starts.map((h) => h.hash).join(', ')}. With eight slots, Python keeps only the last three bits of the hash, and all three end in 000 in binary, so all three keys start at slot 0. Key 0 was stored first and took it.`,
         state: { dict: m.original, result: m.before, key, policy: 'CPython marker' },
-        view: {
-          dict: m.original,
+        draw: ({ dict, result }, drawing) => picture(drawing, {
+          dict,
           path: null,
-          ask: `d[${key}]`,
+          ask: `d[${result.key}]`,
           middle: '',
           outcome: '',
           found: null,
@@ -160,7 +142,7 @@ export default class PythonDict extends Scene {
           lit: [0],
           note: 'Start slot: the last three bits of the hash.',
           hashes: m.starts,
-        },
+        }),
       },
       {
         id: 'collision',
@@ -169,11 +151,12 @@ export default class PythonDict extends Scene {
         line: `Key 16 passes taken slots ${listed(sixteen.slots.slice(0, -1).map(String))} to reach slot ${sixteen.slots.at(-1)}.`,
         caption: `When a key’s slot is taken, Python works out the next slot from the hash and tries again. Storing 8, it found slot 0 taken and used slot ${eight.slots.at(-1)}; storing 16, it found ${listed(sixteen.slots.slice(0, -1).map(String))} taken and used slot ${sixteen.slots.at(-1)}. A lookup retraces the same path, checking the key in each taken slot, until the key matches or it reads a never-used slot. That is why an emptied slot 0 stops the search for 8 and for 16.`,
         state: { dict: m.original, result: sixteen, key, policy: 'CPython marker', route: route(m.original, sixteen) },
-        view: lookupView(m.original, sixteen, {
-          outcome: sixteen.value!,
-          found: true,
+        draw: ({ dict, result }, drawing) => picture(drawing, {
+          dict, path: result, ask: `d[${result.key}]`, middle: visit(result),
+          outcome: result.value!,
+          found: result.found,
           bad: [],
-          note: `Key 16 visits ${sixteen.slots.join(' > ')}; key 8 visits ${eight.slots.join(' > ')}.`,
+          note: `Key 16 visits ${result.slots.join(' > ')}; key 8 visits ${eight.slots.join(' > ')}.`,
         }),
       },
     ]);

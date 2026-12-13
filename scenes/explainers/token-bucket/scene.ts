@@ -118,8 +118,6 @@ export default class TokenBucketExplainer extends Scene {
     });
     const bucketLabel = drawBucketLabel(colours);
 
-    const part = (v: View, key: string) => v.current.find(key)!;
-
     // ------------------------------------------------------------- balance
     await this.step('balance', {
       title: 'Ten requests from one client, and a bucket of five tokens',
@@ -130,8 +128,8 @@ export default class TokenBucketExplainer extends Scene {
         'A server limits each client: a request it serves gets 200, OK; one it refuses gets 429, Too Many Requests, telling the client to slow down. A short burst should still get through, so the server keeps the client a balance of at most five tokens: the bucket. Each accepted request spends one token; one that finds less than one, under the 1 token line, gets 429. Ten requests arrive at the times above their boxes.',
     });
     await s.clear();
-    const gauge = s.view(st => drawGauge(st, st.capacity, colours));
-    const chart = s.view(st => drawChart(st, axes, { rate, capacity: st.capacity, last: TIMES.length - 1 }, colours));
+    const gauge = s.view(st => drawGauge(st, colours));
+    const chart = s.view(st => drawChart(st, axes, TIMES.length - 1, colours));
     const chips = s.view(st => drawChips(st, TIMES.length, colours));
     // The balance card describes itself, its values as the readout writes them.
     const readout = s.view((state, _shown, drawing) => drawReadout(drawing, state));
@@ -174,7 +172,7 @@ export default class TokenBucketExplainer extends Scene {
     // A call takes 0.3 s to refill and 0.6 s to answer.
     const REFILL_S = 0.3,
       ANSWER_S = 0.6;
-    const machine = new Machine<BucketState, 'request'>(this, {
+    const machine = new Machine(this, {
       events: ['request'],
       // The bucket would take a request at any time; this client sends ten. Past the schedule, another
       // request at the last request's time shows the model would go on, and the bound stops the story.
@@ -182,74 +180,72 @@ export default class TokenBucketExplainer extends Scene {
       bound: (st) => (st.calls.length >= TIMES.length ? `The client sends ${TIMES.length} requests` : undefined),
       views: [gauge, chart, chips, readout, codeView],
       runTime: REFILL_S + ANSWER_S,
-      transition: {
-        request: (t) => {
-          const { before, after } = t;
-          const g = t.choreograph(gauge),
-            c = t.choreograph(chart),
-            q = t.choreograph(chips),
-            k = t.choreograph(codeView);
-          const i = before.calls.length,
-            call = after.calls[i]!,
-            prev = before.calls.at(-1) ?? START,
-            n = name(i);
-          // Refill: one elapsed time drives the line's climb and the gauge from allow()'s own
-          // formula, so the two agree at every frame, the corner where min(5, …) takes over included.
-          const level = g.own('bucket:level');
-          const rise = c.has(`balance:refill:${n}`, 'to') ? c.insert(`balance:refill:${n}`, c.to(`balance:refill:${n}`)) : null;
-          const climbed = climb(prev, call, rate, CAPACITY);
-          const balanceAt = (t: number) => (t >= call.at ? call.found : Math.min(CAPACITY, prev.after + (t - prev.at) * rate));
-          const refill = g.follow(
-            { from: prev.at, to: call.at, draw: (t) => (rise ? [fill(balanceAt(t)), climbTo(axes, climbed, t, s.look.emphasis)] : fill(balanceAt(t))) },
-            { targets: [level, ...(rise ? [rise] : [])], runTime: REFILL_S },
-          );
-          // The answer. A 200 takes the top token out of the bucket to the request, as the level
-          // and the line drop by one; a 429 finds no whole token there, and the request turns red.
-          const top = levelY(call.found, CAPACITY);
-          // A 200 is written on the request only as the token lands there (0.45 s in), never before
-          // its cause arrives; a 429 has no token to wait for.
-          const chipOut = q.leave(`request:${n}`, { runTime: call.ok ? 0.3 : ANSWER_S });
-          const chipIn = q.enter(`request:${n}`, {}, { runTime: call.ok ? 0.15 : ANSWER_S });
-          const answer: ScheduledAnimation[] = [
-            ...(call.ok ? [c.enter(`balance:spend:${n}`, { create: true }, { runTime: ANSWER_S })] : []),
-            c.enter(`balance:found:${n}`, {}, { runTime: ANSWER_S }),
-            new Transform(level, g.to('bucket:level'), { runTime: ANSWER_S }),
-            chipOut,
-            ...(call.ok ? [] : [chipIn]),
-            readout.sync({ match: 'index', runTime: ANSWER_S }),
-          ];
-          if (call.ok) {
-            const token = g.insert('bucket:token', coin([SHELL_X, top - 0.14], colours));
-            answer.push(
-              new Succession([
-                new Transform(token, coin([SHELL_X, top - 0.14], colours), { runTime: 0.18 }),
-                // rushFrom: the token is sent off, leaving the bucket at full speed and easing into the request.
-                new Transform(token, coin([chipX(i), CHIP_Y], colours), { runTime: 0.27, rateFunc: rushFrom }),
-                new AnimationGroup([g.leave('bucket:token', { runTime: 0.15 }), chipIn]),
-              ]),
-            );
-          } else {
-            const ring = (opacity: number) => missingRing(opacity, call.found, CAPACITY, colours);
-            const missing = g.insert('bucket:missing', ring(0));
-            // thereAndBack: the request looks for a token where one would be and comes back empty: the empty ring
-            // shows and goes in one there-and-back, and is gone by the end of the answer.
-            answer.push(new Succession([new Transform(missing, ring(1), { runTime: 0.58, rateFunc: thereAndBack }), g.leave('bucket:missing', { runTime: 0.02 })]));
-          }
-          // The focus bar follows allow(): on the refill lines while the bucket refills, then on the
-          // line that answered.
-          const bar = k.own('code:bar');
-          return new Succession([
-            new AnimationGroup([refill, new Transform(bar, barAt(t.target(codeView) as CodeBlock, REFILL), { runTime: REFILL_S })]),
-            new AnimationGroup([
-              ...answer,
-              new Transform(bar, k.to('code:bar'), { runTime: ANSWER_S }),
-              g.rest({ runTime: ANSWER_S }),
-              c.rest({ runTime: ANSWER_S }),
-              q.rest({ runTime: ANSWER_S }),
-              k.rest({ runTime: ANSWER_S }),
+      transition: (t) => {
+        const { before, after } = t;
+        const g = t.choreograph(gauge),
+          c = t.choreograph(chart),
+          q = t.choreograph(chips),
+          k = t.choreograph(codeView);
+        const i = before.calls.length,
+          call = after.calls[i]!,
+          prev = before.calls.at(-1) ?? START,
+          n = name(i);
+        // Refill: one elapsed time drives the line's climb and the gauge from allow()'s own
+        // formula, so the two agree at every frame, the corner where min(5, …) takes over included.
+        const level = g.own('bucket:level');
+        const rise = c.has(`balance:refill:${n}`, 'to') ? c.insert(`balance:refill:${n}`, c.to(`balance:refill:${n}`)) : null;
+        const climbed = climb(prev, call, rate, CAPACITY);
+        const balanceAt = (t: number) => (t >= call.at ? call.found : Math.min(CAPACITY, prev.after + (t - prev.at) * rate));
+        const refill = g.follow(
+          { from: prev.at, to: call.at, draw: (t) => (rise ? [fill(balanceAt(t)), climbTo(axes, climbed, t, s.look.emphasis)] : fill(balanceAt(t))) },
+          { targets: [level, ...(rise ? [rise] : [])], runTime: REFILL_S },
+        );
+        // The answer. A 200 takes the top token out of the bucket to the request, as the level
+        // and the line drop by one; a 429 finds no whole token there, and the request turns red.
+        const top = levelY(call.found, CAPACITY);
+        // A 200 is written on the request only as the token lands there (0.45 s in), never before
+        // its cause arrives; a 429 has no token to wait for.
+        const chipOut = q.leave(`request:${n}`, { runTime: call.ok ? 0.3 : ANSWER_S });
+        const chipIn = q.enter(`request:${n}`, {}, { runTime: call.ok ? 0.15 : ANSWER_S });
+        const answer: ScheduledAnimation[] = [
+          ...(call.ok ? [c.enter(`balance:spend:${n}`, { create: true }, { runTime: ANSWER_S })] : []),
+          c.enter(`balance:found:${n}`, {}, { runTime: ANSWER_S }),
+          new Transform(level, g.to('bucket:level'), { runTime: ANSWER_S }),
+          chipOut,
+          ...(call.ok ? [] : [chipIn]),
+          readout.sync({ match: 'index', runTime: ANSWER_S }),
+        ];
+        if (call.ok) {
+          const token = g.insert('bucket:token', coin([SHELL_X, top - 0.14], colours));
+          answer.push(
+            new Succession([
+              new Transform(token, coin([SHELL_X, top - 0.14], colours), { runTime: 0.18 }),
+              // rushFrom: the token is sent off, leaving the bucket at full speed and easing into the request.
+              new Transform(token, coin([chipX(i), CHIP_Y], colours), { runTime: 0.27, rateFunc: rushFrom }),
+              new AnimationGroup([g.leave('bucket:token', { runTime: 0.15 }), chipIn]),
             ]),
-          ]);
-        },
+          );
+        } else {
+          const ring = (opacity: number) => missingRing(opacity, call.found, CAPACITY, colours);
+          const missing = g.insert('bucket:missing', ring(0));
+          // thereAndBack: the request looks for a token where one would be and comes back empty: the empty ring
+          // shows and goes in one there-and-back, and is gone by the end of the answer.
+          answer.push(new Succession([new Transform(missing, ring(1), { runTime: 0.58, rateFunc: thereAndBack }), g.leave('bucket:missing', { runTime: 0.02 })]));
+        }
+        // The focus bar follows allow(): on the refill lines while the bucket refills, then on the
+        // line that answered.
+        const bar = k.own('code:bar');
+        return new Succession([
+          new AnimationGroup([refill, new Transform(bar, barAt(t.target(codeView) as CodeBlock, REFILL), { runTime: REFILL_S })]),
+          new AnimationGroup([
+            ...answer,
+            new Transform(bar, k.to('code:bar'), { runTime: ANSWER_S }),
+            g.rest({ runTime: ANSWER_S }),
+            c.rest({ runTime: ANSWER_S }),
+            q.rest({ runTime: ANSWER_S }),
+            k.rest({ runTime: ANSWER_S }),
+          ]),
+        ]);
       },
     });
 
@@ -270,9 +266,10 @@ export default class TokenBucketExplainer extends Scene {
     // The long wait: what refill would add without the cap, and when the balance reaches five.
     const wait = r10.at - r9.at,
       uncapped = r9.after + wait * rate,
-      fullAt = r9.at + (CAPACITY - r9.after) / rate;
+      fullAt = cappedAt(r9, r10, rate, CAPACITY);
+    const found = runs.map(st => st.calls[9]!.found);
     // The rates at which the same wait would pass five, for the case where this one does not.
-    const capped = runs.filter(st => st.calls[8]!.after + wait * st.rate > CAPACITY).map(st => st.rate);
+    const capped = runs.filter(st => cappedAt(st.calls[8]!, st.calls[9]!, st.rate, st.capacity) !== null).map(st => st.rate);
     const sendThrough = async (end: number) => {
       for (let i = this.state.calls.length; i < end; i++) await machine.send('request');
     };
@@ -284,10 +281,16 @@ export default class TokenBucketExplainer extends Scene {
       predict: { options: ['200', '429'], answer: String(code7) },
     });
     await sendThrough(6);
-    s.opening(part(chips, 'request:R5'), part(chips, 'request:R6'), names[4]!, names[5]!);
+    const empty = this.state;
+    s.opening(chips.current.find('request:R5')!, chips.current.find('request:R6')!, names[4]!, names[5]!);
 
     await this.step('refill', {
       title: `Answer: ${code7}. R7 finds ${tokens(r7.found)} after half a second`,
+      predict: {
+        prompt: `R9 leaves ${tokens(r9.after)}. After ${wait} seconds at ${perSecond(rate)}, how many tokens will R10 find?`,
+        options: [...new Set([r10.after, ...found, CAPACITY, uncapped])].sort((a, b) => a - b).map(String),
+        answer: String(r10.found),
+      },
       line: `R8 at 1 s finds ${f(7)}; R9 at the same instant finds what R8 left.`,
       caption: `Between calls the line climbs ${perSecond(rate)}. Half a second after the burst, R7 finds ${tokens(r7.found)}, ${r7.ok ? 'enough for one request' : 'less than the one a request needs'}, so it gets ${code7}. The rate decides it: the same half second buys ${listed(halfSecond)}. ${verdict}`,
     });
@@ -296,17 +299,16 @@ export default class TokenBucketExplainer extends Scene {
     s.opening(...['balance:refill:R7', 'balance:found:R7', 'balance:spend:R7', 'balance:found:R7:value', 'balance:tag:R6'].flatMap(k => chart.current.find(k) ?? []));
 
     // From the same empty bucket after R6, vary only the wait before another six arrive together.
-    const empty = TIMES.slice(0, 6).reduce(bucketRequest, bucketStart(rate));
-    const burstAfter = (seconds: number) => Array.from({ length: 6 }, () => seconds).reduce(bucketRequest, empty).allowed - empty.allowed;
+    const burstAfter = (seconds: number) => Array.from({ length: 6 }, () => empty.lastRefill + seconds).reduce(bucketRequest, empty).allowed - empty.allowed;
     const retry = `Suppose six more requests arrive together after the first burst leaves the bucket empty. At ${perSecond(rate)}, the bucket admits ${burstAfter(1)} of six after 1 s and ${burstAfter(4)} of six after 4 s.`;
     await this.step('later', {
-      title: uncapped > CAPACITY
+      title: fullAt !== null
         ? `R10 waits ${wait} s, but the bucket stops at ${r10.found} tokens`
         : `R10 waits ${wait} s and finds ${r10.found} tokens`,
-      line: uncapped > CAPACITY
+      line: fullAt !== null
         ? 'The line runs flat along five: min(5, …) throws the rest away.'
-        : `The line climbs to ${fmt(uncapped)}, under the cap of five.`,
-      caption: uncapped > CAPACITY
+        : r10.found === CAPACITY ? 'The line reaches five just as R10 arrives.' : `The line climbs to ${fmt(uncapped)}, under the cap of five.`,
+      caption: fullAt !== null
         ? `R9 left ${r9.after}. The ${wait} s wait would bring the balance to ${uncapped}, but it hits the cap of five at ${fullAt} s and the line runs flat. R10 spends one and leaves ${r10.after}. ${retry}`
         : `R9 left ${r9.after}. The ${wait} s wait brings the balance to ${uncapped}. R10 spends one and leaves ${r10.after}.${capped.length ? ` At ${listed(capped.map(perSecond))} the same wait fills the bucket to five.` : ''} ${retry}`,
     });
@@ -319,15 +321,12 @@ export default class TokenBucketExplainer extends Scene {
     await this.step('trace', {
       title: 'The same ten requests at 1, 2 and 4 tokens a second',
       line: `429s at 4 / s: ${listed(run(4).rejected)}; at 1 / s: ${listed(run(1).rejected)}.`,
-      caption: `Read down two columns. Circles mean 200, crosses 429. R6 is refused at every rate because the burst leaves no time to refill. R10 is accepted at every rate shown. After waiting ${wait} seconds, it finds at least ${Math.min(...runs.map(st => st.calls[9]!.found))} tokens. Try to break the pattern. Below a fifth of a token per second even R10 would fail. Capacity sets the burst. Rate determines recovery.`,
+      caption: `Read down two columns. Circles mean 200, crosses 429. R6 is refused at every rate because the burst leaves no time to refill. R10 is accepted at every rate shown. After waiting ${wait} seconds, it finds at least ${Math.min(...found)} tokens. Try to break the pattern. If earning one token took more than ${r10.at} seconds, even R10 would fail. Capacity sets the burst. Rate determines recovery.`,
     });
     // The curves explain refill in earlier steps. End on a large comparison of
     // their outcomes, so a phone reader sees all three rates together.
     await s.clear();
-    const comparison = s.view((state) =>
-      drawComparison(runs.map(st => [st.rate, st.rate === rate ? state.responses : st.responses] as const), rate, TIMES.length, colours),
-      'center',
-    );
+    const comparison = s.view(state => drawComparison(runs, state, colours), 'center');
     this.readout = comparison;
     await s.enter(comparison, {
       describe: () =>

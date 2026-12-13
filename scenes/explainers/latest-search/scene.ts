@@ -59,7 +59,7 @@ export default class LatestSearchExplainer extends Scene {
     /** A response leaves its search's dot, runs down the dashed line to each page, and is published or dropped there. */
     const land = (t: Transition<LatestSearchState, RaceEvent>, c: Choreography) => {
       const before = raceOf(t.before), after = raceOf(t.after);
-      const query = after.log.at(-1)!.split(' ')[0] as 'A' | 'B';
+      const query = t.event === 'A lands' ? 'A' : 'B';
       const x = tickX(after.log.length - 1);
       const was = raceTracks(before), now = raceTracks(after);
       // The search's bar reaches the landing and its dot appears; the line drops to the pages.
@@ -89,8 +89,7 @@ export default class LatestSearchExplainer extends Scene {
     };
     /** A search starts: its row appears and its bar grows from the keystroke; a running bar reaches on. */
     const start = (t: Transition<LatestSearchState, RaceEvent>, c: Choreography) => {
-      const after = raceOf(t.after);
-      const query = after.log.at(-1)!.split(' ')[1] as 'A' | 'B';
+      const query = t.event === 'start A' ? 'A' : 'B';
       const bar = c.to(`timeline-search:${query}:bar`);
       const grown = c.insert(`timeline-search:${query}:bar`, bar.copy().stretch(0.02, 0, { aboutPoint: [bar.box()![0], bar.center()[1]] }));
       return new Succession([
@@ -98,35 +97,31 @@ export default class LatestSearchExplainer extends Scene {
         together([new Transform(grown, bar, { runTime: 0.5 }), c.rest({ runTime: 0.5 })]),
       ]);
     };
-    /** One machine per rule, each with its own timeline view: the race's events, under that rule's handler. */
-    const raceMachine = (guarded: boolean) => {
-      const timeline = s.view((st, _shown, drawing) => raceTimeline(drawing, isRace(st) ? st : raceStart(guarded)));
+    const rules = {
+      events: RACE_EVENTS,
+      next: (st: LatestSearchState, event: RaceEvent) => raceNext(raceOf(st), event),
+    };
+    /** Begin each timeline on an empty page, then play the same events under its rule. */
+    const played = async ({ id, ...words }: RaceStep, guarded: boolean) => {
+      await this.step(id, { ...words, kind: 'short' });
+      await s.clear({ runTime: 0.18 });
+      this.state = raceStart(guarded);
+      const timeline = s.view((st, _shown, drawing) => raceTimeline(drawing, raceOf(st)));
       const machine = new Machine(this, {
-        start: raceStart(guarded),
-        events: RACE_EVENTS,
-        next: (st, event) => raceNext(raceOf(st), event),
+        ...rules,
         views: [timeline],
         transition: t => (t.event.startsWith('start') ? start : land)(t, t.choreograph(timeline)),
         runTime: ({ event }) => (event.startsWith('start') ? 0.8 : 1.86),
       });
-      return { timeline, machine };
-    };
-    const off = raceMachine(false), on = raceMachine(true);
-    /** A step whose timeline a machine plays: the race starts empty and the scenario's events play through it. */
-    const played = async ({ id, ...words }: RaceStep, { timeline, machine }: ReturnType<typeof raceMachine>) => {
-      await this.step(id, { ...words, kind: 'short' });
-      await s.clear({ runTime: 0.18 });
-      this.state = machine.spec.start;
-      timeline.rebuild();
       s.opening(timeline);
       await s.enter(timeline, { runTime: 0.24, describe: () => raceWords(raceOf(this.state)) });
       await machine.sendSequence(events);
     };
 
     await s.steps([race], { kind: 'short' });
-    await played(overwrite, off);
+    await played(overwrite, false);
     await s.steps(middle, { kind: 'short' });
-    await played(guard, on);
+    await played(guard, true);
 
     const arrivals = await repeatSearch(), first = arrivals[0]!, last = arrivals.at(-1)!;
     await s.steps([{
@@ -161,7 +156,7 @@ export default class LatestSearchExplainer extends Scene {
         { title: 'Published page', at: 'full', width: 12, size: 0.65 });
     });
     const pageMachine = new Machine(this, {
-      events: RACE_EVENTS, next: (st, event) => raceNext(raceOf(st), event),
+      ...rules,
       observe: st => raceOf(st).page, views: [page],
     });
     await s.enter(page);

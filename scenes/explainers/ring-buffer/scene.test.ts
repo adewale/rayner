@@ -73,6 +73,15 @@ test('the reading path asks about five pushes and invites the reader to act at t
     assert.equal(empty.predict!.options[empty.predict!.answer], 'length');
     assert.deepEqual([empty.state.head, empty.state.tail, empty.state.length], [0, 0, 0]);
     assert.deepEqual([full.state.head, full.state.tail, full.state.length], [0, 0, 5]);
+    for (const name of ['fill', 'next', 'result']) {
+      const overview = scenario.steps.find(s => s.step === name)!;
+      const detail = scenario.steps.find(s => s.step === `implementation-${name}`)!;
+      assert.deepEqual(detail.state, overview.state, `${scenario.name} replays ${name} in detail`);
+    }
+    const wrap = scenario.values.operations === 'wrap';
+    assert.equal(full.predict!.options[full.predict!.answer], wrap ? '1 and 2 leave; nothing else moves' : 'Throws Full');
+    const next = scenario.steps.find(s => s.step === 'implementation-next')!;
+    if (wrap) assert.equal(next.predict!.options[next.predict!.answer], 'Slots 0 and 1');
     const invitations = scenario.steps.filter(s => /\b(?:push|pop) (?:below|buttons?)\b/i.test(s.caption)).map(s => s.step);
     assert.deepEqual(invitations, ['result'], scenario.name);
     const live = scenario.machines?.find(m => m.step === 'result' && m.live);

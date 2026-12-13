@@ -106,7 +106,7 @@ export function raceLifetimes(st: RaceState): { query: Query; start: number; lan
  * What the page shows between events, as runSearch reports it, with `stale` on a span whose result
  * was published after a newer search had started: an older search replacing the latest intent.
  */
-export function racePage(st: RaceState): (PageSpan & { stale: boolean })[] {
+export function racePage(st: Pick<RaceState, 'guarded' | 'log'>): (PageSpan & { stale: boolean })[] {
   const spans: (PageSpan & { stale: boolean })[] = [{ from: 0, to: null, shown: null, stale: false }];
   let at = raceStart(st.guarded);
   st.log.forEach((event, tick) => {

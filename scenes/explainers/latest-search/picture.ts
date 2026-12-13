@@ -104,7 +104,7 @@ export function timeline(s: DrawContext, lifetimes: readonly Life[], tracks: rea
 export function raceTracks(st: RaceState): Track[] {
   return st.guarded
     ? [
-        { name: 'No guard', page: racePage(raceReplay(false, st.log)), key: 'timeline-page-off' },
+        { name: 'No guard', page: racePage({ guarded: false, log: st.log }), key: 'timeline-page-off' },
         { name: 'Guard on', page: racePage(st), key: 'timeline-page-on' },
       ]
     : [{ name: 'No guard', page: racePage(st), key: 'timeline-page-off' }];

@@ -3,7 +3,7 @@ import type { Vec } from '../../../src/index.ts';
 import { keyedParts } from '../../../explain/drawing.ts';
 import { TYPE, label, tile, emphasised } from '../../../explain/drawing.ts';
 import type { Stage, DrawContext, StagedStepsOptions, Look } from '../../../explain/index.ts';
-import type { RingState } from './model.ts';
+import { queueOrder, type RingState } from './model.ts';
 
 /**
  * The queue a ring buffer replaces: values kept in array order, popped with
@@ -80,6 +80,8 @@ export const polar = (a: number, r: number): Vec => [C[0] + Math.cos(a) * r, C[1
 /** The value a push hands the buffer, read back from the operation the model ran ("push 6" -> 6). */
 export const pushArg = (operation: unknown): number | null =>
   typeof operation === 'string' && operation.startsWith('push ') ? Number(operation.slice(5)) : null;
+
+export const outcome = (st: RingState) => st.error ?? (st.returned ? `returned ${st.returned.join(', ')}` : 'ok');
 
 /** The stage's colours the ring is drawn in: `emphasis` is the head pointer's and a pop's colour, `bad` a refusal's. */
 export type Ink = Pick<Look, 'ink' | 'soft' | 'paper' | 'emphasis' | 'bad'>;
@@ -232,12 +234,11 @@ export function drawOverview(st: RingState, s: DrawContext): Group {
     const [x, y] = at(slot);
     g.add(keyed(new Text(name, { fontSize: 0.6, color: name === 'H' ? s.look.emphasis : s.look.good }).moveTo([x + dx, y - 0.48]), `overview:marker:${name}`));
   }
-  const order = Array.from({ length: st.length }, (_, i) => st.data[(st.head + i) % SLOTS]!);
-  const returned = st.error ?? (st.returned ? `returned ${st.returned.join(', ')}` : st.operation ? 'ok' : 'ready');
+  const order = queueOrder(st);
   const words = [
     ['Queue order', 0.62, 2.1], [order.join('  ') || 'empty', 0.8, 1.2],
     [`H head: ${st.head}   T tail: ${st.tail}`, 0.6, 0.25], [`Length: ${st.length} / ${SLOTS}`, 0.62, -0.65],
-    [st.operation ? `${st.operation}: ${returned}` : 'No operation yet', 0.62, -1.65],
+    [st.operation ? `${st.operation}: ${outcome(st)}` : 'No operation yet', 0.62, -1.65],
     [`Next push: ${st.next}`, 0.6, -2.5],
     [st.tray ? `${st.tray.refused ? 'Refused' : 'Popped'}: ${st.tray.values.join(' ')}` : 'No returned values', 0.6, -3.35],
   ] as const;
@@ -247,7 +248,7 @@ export function drawOverview(st: RingState, s: DrawContext): Group {
 
 /** Words for the compact picture, without referring to the implementation's arrows or tray. */
 export function sayOverview(st: RingState): string {
-  const order = Array.from({ length: st.length }, (_, i) => st.data[(st.head + i) % SLOTS]!);
+  const order = queueOrder(st);
   return [
     `Five fixed slots: ${st.data.map((value, i) => `${i} holds ${value ?? 'nothing'}`).join(', ')}`,
     `H marks head ${st.head}; T marks tail ${st.tail}; length ${st.length} of ${SLOTS}`,

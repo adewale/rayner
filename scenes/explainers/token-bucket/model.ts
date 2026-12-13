@@ -45,12 +45,13 @@ export function bucketRequest(st: BucketState, at: number): BucketState {
   Object.assign(bucket, { tokens: st.tokens, lastRefill: st.lastRefill });
   const ok = bucket.allow(at),
     call: BucketCall = { at, ok, found: bucket.tokens + (ok ? 1 : 0), after: bucket.tokens };
+  // Keep the trace fields for inspection. All four readouts describe the same calls.
+  const calls = [...st.calls, call];
+  const rejected = calls.flatMap((c, i) => c.ok ? [] : [`R${i + 1}`]);
   return {
-    ...st, tokens: bucket.tokens, lastRefill: bucket.lastRefill,
-    calls: [...st.calls, call],
-    responses: [...st.responses, ok ? 200 : 429],
-    balances: [...st.balances, bucket.tokens],
-    allowed: st.allowed + (ok ? 1 : 0),
-    rejected: ok ? st.rejected : [...st.rejected, `R${st.calls.length + 1}`],
+    ...st, tokens: bucket.tokens, lastRefill: bucket.lastRefill, calls,
+    responses: calls.map(c => c.ok ? 200 : 429),
+    balances: calls.map(c => c.after),
+    allowed: calls.length - rejected.length, rejected,
   };
 }

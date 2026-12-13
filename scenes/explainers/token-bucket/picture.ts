@@ -21,8 +21,8 @@ export const startOf = (capacity: number) => ({ at: 0, after: capacity });
  */
 export function climb(prev: { at: number; after: number }, call: Call, rate: number, capacity: number): [number, number][] {
   const points: [number, number][] = [[prev.at, prev.after]];
-  if (prev.after + (call.at - prev.at) * rate > capacity + 1e-9)
-    points.push([prev.at + (capacity - prev.after) / rate, capacity]);
+  const full = cappedAt(prev, call, rate, capacity);
+  if (full !== null) points.push([full, capacity]);
   points.push([call.at, call.found]);
   return points;
 }
@@ -80,7 +80,8 @@ export function drawArrivals(times: readonly number[], { soft }: Pick<Ink, 'soft
  * Each call's climb, its drop when it spent a token, its dot, and the tags on the calls the captions name,
  * on the chart's axes; `last` is the index of the schedule's last request, whose cap note the captions name.
  */
-export function drawChart(st: BucketState, axes: Axes, { rate, capacity, last }: { rate: number; capacity: number; last: number }, { emphasis, good, bad }: Ink): Group {
+export function drawChart(st: BucketState, axes: Axes, last: number, { emphasis, good, bad }: Ink): Group {
+  const { rate, capacity } = st;
   const pic = keyedParts(), add = (m: Mobject | null, key: string) => { if (m) pic.add(m, key); };
   const notes: Mobject[] = [];
   st.calls.forEach((call, i) => {
@@ -112,16 +113,17 @@ export function drawChart(st: BucketState, axes: Axes, { rate, capacity, last }:
  * The closing comparison: a row per refill rate, a circle for each 200 and a cross for each 429, request
  * numbers along the top, and this scenario's row outlined. Large, so a phone reader sees all three rates together.
  */
-export function drawComparison(rows: readonly (readonly [number, readonly number[]])[], chosen: number, count: number, { ink, emphasis, good, bad }: Ink): Group {
+export function drawComparison(rows: readonly BucketState[], chosen: BucketState, { ink, emphasis, good, bad }: Ink): Group {
   const picture = new Group();
   const first = -3.7,
     pitch = 1.12;
-  for (let i = 0; i < count; i++)
+  for (let i = 0; i < chosen.calls.length; i++)
     picture.add(new Text(String(i + 1), { fontSize: 0.7, color: ink }).moveTo([first + i * pitch, 2.5]));
-  for (const [row, [r, responses]] of rows.entries()) {
+  for (const [row, run] of rows.entries()) {
+    const { rate: r, responses } = run.rate === chosen.rate ? chosen : run;
     const y = 1.05 - row * 1.65;
     picture.add(new Text(`${r} / s`, { fontSize: 0.7, color: ink }).moveTo([-6.25, y]));
-    if (r === chosen)
+    if (r === chosen.rate)
       picture.add(
         new Rectangle({
           width: 14.4,
@@ -207,7 +209,7 @@ export function drawLevel(n: number, capacity: number, { emphasis }: Pick<Ink, '
   return level;
 }
 /** The balance in the bucket. */
-export const drawGauge = (st: BucketState, capacity: number, colours: Pick<Ink, 'emphasis'>) => new Group(drawLevel(st.tokens, capacity, colours));
+export const drawGauge = (st: BucketState, colours: Pick<Ink, 'emphasis'>) => new Group(drawLevel(st.tokens, st.capacity, colours));
 /** The height of `n` tokens in the bucket. */
 export const levelY = (n: number, capacity: number) => Y0 + ((Y5 - Y0) * n) / capacity;
 /** The word under the bucket. */

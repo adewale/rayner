@@ -76,6 +76,10 @@ export interface RingState {
   marks: { slot: number; kind: 'push' | 'pop' | 'refused' }[];
   tray: { label: string; values: number[]; refused: boolean } | null;
 }
+/** From head, wrapping past the last slot. */
+export const queueOrder = ({ head, length, data }: Pick<RingState, 'head' | 'length' | 'data'>) =>
+  Array.from({ length }, (_, i) => data[(head + i) % data.length]!);
+
 export type RingEvent = 'push' | 'pop';
 export function ringStart(capacity: number): RingState {
   const empty = () => Array<boolean>(capacity).fill(false);

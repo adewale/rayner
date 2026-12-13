@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import type { View } from '../../../explain/index.ts';
 import assert from 'node:assert/strict';
-import { withSettings, loadFonts, assertViewFollowsState } from '../../../explain/testing.ts';
+import { describeExplainer, withSettings, loadFonts, assertViewFollowsState } from '../../../explain/testing.ts';
 import TokenBucketExplainer from './scene.ts';
 import { TokenBucket } from './model.ts';
 import { readFileSync } from 'node:fs';
@@ -14,7 +14,8 @@ import {drawAxes, drawLevel, drawShell, SHELL_X} from './picture.ts';
 import {paintedPixels} from '../lib/native-ink.ts';
 
 // The scene's metadata with its script's intent adopted, as the command adopts it.
-const scriptMeta = withIntent(TokenBucketExplainer, readFileSync('scenes/explainers/token-bucket/script.md', 'utf8'), 'scenes/explainers/token-bucket/script.md').meta as ExplainerMeta;
+const Bound = withIntent(TokenBucketExplainer, readFileSync('scenes/explainers/token-bucket/script.md', 'utf8'), 'scenes/explainers/token-bucket/script.md');
+const scriptMeta = Bound.meta as ExplainerMeta;
 
 test('token-bucket: the state readout shows scene.state at the end of every step, at every rate', async () => {
   await loadFonts();
@@ -24,6 +25,20 @@ test('token-bucket: the state readout shows scene.state at the end of every step
       (scene) => (scene as unknown as { readout: View | null }).readout,
     );
     assert.equal(checked, 5, `rate ${rate}: the readout is checked at all five steps`);
+  }
+});
+
+test('R10 asks about the capped balance before spending, then reveals it at every rate', async () => {
+  await loadFonts();
+  const { scenarios } = await describeExplainer(Bound, { drawings: false });
+  assert.deepEqual(scenarios.map(s => s.values.rate), ['1', '2', '4']);
+  for (const { values, steps } of scenarios) {
+    const refill = steps.find(s => s.step === 'refill')!, later = steps.find(s => s.step === 'later')!;
+    const found = values.rate === '1' ? 4 : 5;
+    assert.equal(refill.predict!.reveal, later.step);
+    assert.equal(refill.predict!.options[refill.predict!.answer], String(found));
+    assert.equal(later.state.tokens, found - 1);
+    assert.match(later.title, new RegExp(`${found} tokens`));
   }
 });
 

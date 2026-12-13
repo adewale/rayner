@@ -1,5 +1,5 @@
 // The answers to the script's reader questions, computed from the model: rayner check holds script.md's to these.
-import { RingBuffer } from './model.ts';
+import { RingBuffer, queueOrder } from './model.ts';
 import { arrayQueue } from './picture.ts';
 import { grouped } from '../lib/format.ts';
 
@@ -12,7 +12,7 @@ ring.push(7);
 const out = [ring.pop(), ring.pop(), ring.pop()],
   slot8 = ring.tail;
 ring.push(8);
-const left = Array.from({ length: ring.length }, (_, k) => ring.data[(ring.head + k) % ring.capacity]!);
+const left = queueOrder(ring);
 const carry = { out, slot8, head: ring.head, left };
 const eight = new RingBuffer<number>(8);
 for (let v = 1; v <= 8; v++) eight.push(v);
