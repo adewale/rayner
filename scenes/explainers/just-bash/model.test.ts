@@ -84,6 +84,21 @@ test('in every order of the script’s commands, s0 stays empty and only the kep
   assert.deepEqual(run(['CAT_S0', 'RUN_PIPELINE']), run(['RUN_PIPELINE', 'CAT_S0']));
 });
 
+test('the guided ending still answers old cat links and a fresh session makes command order matter', () => {
+  const afterEvents = (from: ShellSession, ...events: BashEvent[]) => events.reduce((state, event) => {
+    assert.ok(BASH_EVENTS.includes(event));
+    assert.equal(scriptBound(state, event), undefined);
+    return after(state, event)!;
+  }, from);
+  const ending = afterEvents(sessionOfShells(), 'RUN_PIPELINE', 'CAT_NEWEST', 'CAT_S0');
+  assert.deepEqual(afterEvents(ending, 'CAT_NEWEST', 'CAT_S0'), ending);
+  assert.deepEqual(ending.cats, ['', 'HELLO\n']);
+  const fresh = afterEvents(ending, 'FRESH');
+  assert.deepEqual(fresh, sessionOfShells());
+  assert.equal(after(fresh, 'FRESH'), undefined);
+  assert.deepEqual(afterEvents(fresh, 'CAT_NEWEST', 'RUN_PIPELINE', 'CAT_NEWEST'), ending);
+});
+
 test('the session refuses what exec refuses: ls in every state; and the script writes shout.txt once', () => {
   for (const { state, path } of reachable()) {
     // The refusal says what exec says, in the reader's words.

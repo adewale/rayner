@@ -325,7 +325,7 @@ export default class BashExplainer extends Scene {
       title: 'Keep the returned shell: the caller holds both and can cat either',
       line: `On s1 cat ${prints(newResult)}, on s0 it ${prints(oldResult)}; s0.fs is still ${JSON.stringify(old.fs)}.`,
       caption:
-        'Call the starting shell s0 and the shell exec returned s1. exec gives back the next shell and leaves its input alone, so the caller holds both at once: cat on s1 prints HELLO and cat on s0 prints nothing. Code that passes s1 to the next command sees the file; code that keeps using s0 has lost it, although the command ran.',
+        'exec returns a new shell s1 and leaves s0 alone. Only s1 holds the file. Press “Fresh session”, then “cat on the newest shell”. Run the pipeline and press that same cat button again. Which shell did it read each time?',
     });
     await s.clear();
     // The caller's shells, drawn from the session: each command line is an event of a machine whose model is exec.
@@ -364,7 +364,7 @@ export default class BashExplainer extends Scene {
       start,
       events: BASH_EVENTS,
       // What the player's buttons say: the script's lines as the reader would run them.
-      labels: { RUN_PIPELINE: 'Run the pipeline', CAT_NEWEST: 'cat on the newest shell', CAT_S0: 'cat on s0', LS: 'ls' },
+      labels: { FRESH: 'Fresh session', RUN_PIPELINE: 'Run the pipeline', CAT_NEWEST: 'cat on the newest shell', CAT_S0: 'cat on s0', LS: 'ls' },
       next: (st, event) => sessionNextShell(having(st, 'shells', 'cats'), event),
       bound: (st, event) => scriptBound(having(st, 'shells', 'cats'), event),
       views: [chain],
