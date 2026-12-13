@@ -1,7 +1,7 @@
 import { Group, Rectangle, Text, Code, keyed } from '../src/index.ts';
 import type { Vec, Box, Mobject } from '../src/index.ts';
 import type { Palette } from '../src/color.ts';
-import { soft, raised, rule, boxCenter, emphasis, good, bad, regionBox, emphasisSource, seenSource, checkSize } from './look.ts';
+import { soft, raised, rule, boxCenter, emphasis, good, bad, regionBox, emphasisSource, seenSource, checkSize, described } from './look.ts';
 import type { Region, Emphasis } from './look.ts';
 import type { Description } from './trace.ts';
 import { wordsFor } from './words.ts';
@@ -313,6 +313,61 @@ export class Card extends Group {
   }
 
 
+}
+
+/** @internal An implicit step whose natural card would cross the stage edge.
+ * Keep one keyed value per field and one description, even across printed lines. */
+export function wrappedFields(ctx: DrawContext, natural: Card, width: number, height: number) {
+  const size = natural.size, edge = natural.direction === 'ltr' ? 1 : -1;
+  const pitch = size * ROW;
+  const x = edge * (width / 2 - PAD);
+  const parts: Group[] = [];
+  let y = -PAD - size / 2;
+  for (const [name, label] of natural.labels) {
+    const value = natural.values.get(name)!;
+    const room = width - 2 * PAD - size - label.width();
+    const lines: Text[] = [];
+    if (value.width() <= room) lines.push(value);
+    else {
+      // Only ordinary spaces are break opportunities. Never split a word, glyph or number.
+      const line = (word: string) => new Text(word, {
+        fontSize: value.fontSize, font: value.font, color: ctx.palette.ink, anchor: value.anchor, shaping: ctx.shaping,
+      });
+      const words = value.text.split(' ');
+      let current = words[0]!;
+      for (const word of words.slice(1)) {
+        const next = current + ' ' + word;
+        if (current.trim() && value.shapeRun(next, value.fontSize).width > room) {
+          lines.push(line(current));
+          current = word;
+        } else current = next;
+      }
+      lines.push(line(current));
+    }
+    if (lines.some(t => t.width() > room || !t.text.trim()) || lines.map(t => t.text).join(' ') !== value.text)
+      throw new RangeError(`s.steps(): field ${JSON.stringify(name)} has no room to wrap. Use shorter words or supply draw(state, context)`);
+    const leading = Math.max(...lines.map(t => t.height())) + size * 0.06;
+    natural.remove(label, value);
+    label.moveTo([-x, y], [-edge, 0]);
+    lines.forEach((t, i) => t.moveTo([x, y - i * leading], [edge, 0]));
+    parts.push(keyed(label, 'label:' + name), keyed(lines.length === 1 ? lines[0]! : new Group(...lines), 'value:' + name));
+    y -= pitch + (lines.length - 1) * leading;
+  }
+  const h = -y + PAD - size * 1.05;
+  if (h > height) throw new RangeError('s.steps(): the card needs more lines than fit on the stage. Split the step or supply draw(state, context)');
+  const panel = keyed(panelRect(ctx.palette, width, h), 'state:panel');
+  parts.forEach(m => m.shift([0, h / 2]));
+  const words = wordsFor(ctx.lang);
+  const picture = described(new Group(panel, ...parts), self => {
+    const fields: Description['parts'] = [];
+    for (let i = 1; i < self.children.length; i += 2) {
+      const name = (self.children[i] as Text).text;
+      const value = self.children[i + 1]!.family().filter(t => t instanceof Text).map(t => t.text).join(' ');
+      fields.push({ name: words.pair(name, value) });
+    }
+    return { what: words.count(fields.length, words.labelledValue), parts: fields };
+  });
+  return { panel, picture };
 }
 
 export interface CodeBlockOptions {

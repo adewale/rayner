@@ -5,11 +5,11 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Scene, Group, Text } from '../src/index.ts';
+import { Scene, Group, Text, renderFrame, toSvgString } from '../src/index.ts';
 import { TraceSink, assertStepState } from '../explain/testing.ts';
 import { stage } from '../explain/index.ts';
 import type { StagedStep, DrawContext } from '../explain/index.ts';
-import { FanSink, ViewSink } from '../tools/lib/explain-check.ts';
+import { FanSink, ViewSink, KeySink, restingTextProblems } from '../tools/lib/explain-check.ts';
 
 const words = (s: DrawContext, n: number) => new Group(new Text(`count ${n}`, { fontSize: 0.5, color: s.look.ink, shaping: s.shaping }));
 
@@ -272,4 +272,90 @@ test('steps without a heading line keep the title, caption, local state and chec
   ]);
   assert.equal(views.checked, 2);
   assert.deepEqual([...views.problems, ...views.ignoringProblems()], []);
+});
+
+test('a wide implicit card keeps each value under one key, with the same state and description across line breaks', async () => {
+  const Input = '999999999, 888888888, 777777777', Keys = '"999999999", "888888888", "777777777"';
+  const Result = '777777777, 888888888, 999999999';
+  class Example extends Scene {
+    override async construct() {
+      await stage(this).steps([
+        { id: 'ask', title: 'Predict', caption: 'Consider the list.', state: { Input } },
+        { id: 'order', title: 'Order', caption: 'Compare the keys.', state: { Input, Keys, Result } },
+      ]);
+    }
+  }
+  const views = new ViewSink(), trace = new TraceSink(), keys = new KeySink();
+  const anchors: number[][] = [], frames: string[] = [];
+  const scene = new Example(new FanSink([trace, views, keys, {
+    async frame(s) { frames[s.frameCount] = toSvgString(s); },
+    async stepEnd(s) {
+      assert.deepEqual(restingTextProblems(s), []);
+      anchors.push(s.find('value:Input')!.box()!);
+      assert.ok(s.find('state:panel')!.width() < 15.11);
+    },
+  }]));
+  await scene.run();
+  assert.equal(views.checked, 2);
+  assert.deepEqual([...keys.problems, ...views.problems, ...views.ignoringProblems()], []);
+  assert.equal(anchors.length, 2);
+  assert.ok(anchors[1]!.every((x, i) => Math.abs(x - anchors[0]![i]!) < 1e-5));
+  const lines = scene.find('value:Keys')!.family().filter(t => t instanceof Text);
+  assert.deepEqual(lines.map(t => t.text), ['"999999999", "888888888",', '"777777777"']);
+  assert.ok(lines[0]!.box()![1] > lines[1]!.box()![3]);
+  const answer = trace.steps()[1]!;
+  assert.deepEqual(answer.state, { Input, Keys, Result });
+  assert.deepEqual((answer.derived!.picture as { entries: unknown[] }).entries, [
+    { what: '3 labelled values', items: ['Input: ' + Input, 'Keys: ' + Keys, 'Result: ' + Result] },
+  ]);
+  for (const f of [answer.frame1 - 4, answer.frame1])
+    assert.equal(toSvgString(await renderFrame(Example, f)), frames[f]);
+});
+
+test('wrapped values preserve punctuation and spaces in both directions and a stale continuation fails redraw', async () => {
+  const text = '  "a, b",  ordinary  words, café, party, walking  ';
+  for (const direction of ['ltr', 'rtl'] as const) for (const change of [false, true]) {
+    class Example extends Scene {
+      override async construct() {
+        await stage(this, { direction }).steps([
+          { id: 'list', title: 'Text', caption: 'What changed?', state: { List: text, Count: 2, Active: true } },
+        ]);
+        const lines = this.find('value:List')!.family().filter(m => m instanceof Text);
+        assert.ok(lines.length > 1);
+        assert.equal(lines.map(t => t.text).join(' '), text);
+        assert.equal(this.find('label:List')!.center()[0] < lines[0]!.center()[0], direction === 'ltr');
+        if (change) lines[1]!.setText('wrong');
+      }
+    }
+    const views = new ViewSink();
+    await new Example(views).run();
+    if (change) assert.match(views.problems[0]!, /step "list".*wrong/);
+    else assert.deepEqual(views.problems, []);
+  }
+});
+
+test('long scalar values keep whole words, with an explicit drawing available when the card cannot fit', async () => {
+  const large = [Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER];
+  const Input = large.join(', '), Keys = large.map(x => JSON.stringify(String(x))).join(', ');
+  const show = (state: Record<string, string>) => {
+    class Example extends Scene {
+      override async construct() {
+        await stage(this).steps([{ id: 'value', title: 'Value', caption: 'Read it.', state }]);
+      }
+    }
+    return new Example(new TraceSink()).run();
+  };
+  for (const [name, n] of [['Name', 30], ['ID', 33]] as const) {
+    const scene = await show({ [name]: 'W'.repeat(n) });
+    assert.deepEqual(restingTextProblems(scene), []);
+  }
+  await assert.rejects(show({ Input, Keys, Result: Input }), /s\.steps\(\).*more lines.*draw/);
+  await assert.rejects(show({ Token: 'W'.repeat(80) }), /s\.steps\(\).*Token.*wrap/);
+  class Custom extends Scene {
+    override async construct() {
+      await stage(this).steps([{ id: 'custom', title: 'Value', caption: 'Read it.', state: { Input, Keys, Result: Input },
+        draw: state => new Text(state.Input.slice(0, 4)) }]);
+    }
+  }
+  await new Custom(new TraceSink()).run();
 });

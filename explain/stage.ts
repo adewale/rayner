@@ -17,6 +17,7 @@ import { action } from './action.ts';
 import type { Action } from './action.ts';
 import { onCodeReplacement, type BeatPlan } from '../src/animation.ts';
 import type { ShowOptions, PictureNote } from './diagrams.ts';
+import { wrappedFields } from './panels.ts';
 import type { Card, CodeBlock, CardRow, CardOptions, CodeBlockOptions } from './panels.ts';
 import { card, code } from './drawing.ts';
 import { diagramKey, resolverOf } from './diagram-snapshot.ts';
@@ -100,19 +101,27 @@ type StepOf<S> = S extends object
   : never;
 
 /** The keys are the labels. Keep all the values in the checked view and its text description. */
-function stateCard(state: object, context: DrawContext, layout?: { width: number; top: number }): Card {
+function stateCard(state: object, context: DrawContext, layout?: { width: number; top: number }) {
   const rows = Object.entries(state);
   if (!rows.length || rows.some(([label, value]) =>
     !label.trim() || !['string', 'number', 'boolean'].includes(typeof value) || !String(value).trim()))
     throw new TypeError('s.steps(): give the card named, non-empty text, number or boolean fields, or supply draw(state, context)');
-  const panel = card(context, rows, { size: 0.64, width: layout?.width });
+  const width = CONTENT[2] - CONTENT[0];
+  let panel = card(context, rows, { size: 0.64, width: layout && layout.width < width ? layout.width : undefined });
+  if (panel.panel.width() > width) {
+    const wrapped = wrappedFields(context, panel, width, CONTENT[3] - CONTENT[1]);
+    const top = wrapped.panel.box()![3];
+    wrapped.picture.shift([0, (layout?.top ?? Math.min(top, CONTENT[3])) - top]);
+    return wrapped;
+  }
+  if (layout && layout.width >= width) panel = card(context, rows, { size: 0.64, width: layout.width });
   if (layout) panel.shift([0, layout.top - panel.panel.box()![3]]);
   keyed(panel.panel, 'state:panel');
   for (const [name, label] of panel.labels) {
     keyed(label, 'label:' + name);
     keyed(panel.values.get(name)!, 'value:' + name);
   }
-  return panel;
+  return { panel: panel.panel, picture: panel };
 }
 
 /** Options for `stage.steps`: `kind` puts every step on that path (default 'main'). */
@@ -887,7 +896,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         setStepState(begun, state);
         const context = this.drawing, size = layout;
         const picture = new View(scene, (st: object) => {
-          const drawn = step.draw === undefined ? stateCard(st, context, size) : step.draw(st, context);
+          const drawn = step.draw === undefined ? stateCard(st, context, size).picture : step.draw(st, context);
           if (kind === 'short') keyed(drawn, 'reader-picture');
           return drawn;
         }, { place: false, drawing: context }, state);
