@@ -91,10 +91,15 @@ export function drawChart(st: BucketState, axes: Axes, last: number, { emphasis,
     const dot = axes.dot(call.at, call.found, { radius: 0.085, color: call.ok ? good : bad });
     add(dot, `balance:found:${name(i)}`);
     // Refused calls are named by their dot; R7, the predicted call, also shows what it found.
-    if (i === 6)
-      // R7: centred above its dot, between the climb into it and the climb out.
-      add(new Text(`${name(i)}: ${fmt(call.found)}`, { fontSize: 0.22, color: call.ok ? good : bad }).moveTo([dot.center()[0], dot.center()[1] + 0.32], [0, 0]), 'balance:found:R7:value');
-    else if (!call.ok)
+    if (i === 6) {
+      const label = new Text(`${name(i)}: ${fmt(call.found)}`, { fontSize: 0.22, color: call.ok ? good : bad });
+      const [x, y] = dot.center(), left = axes.c2p(prev.at, 0)[0];
+      // A refusal leaves the rising line unbroken. When the axis compresses,
+      // tuck the value by the left axis so the line clears the last digit.
+      if (!call.ok && label.width() > x - left) label.moveTo([left + 0.1, y + 0.32], [-1, 0]);
+      else label.moveTo([x, y + 0.32], [0, 0]);
+      add(label, 'balance:found:R7:value');
+    } else if (!call.ok)
       // Refused: above and to the left, since the line climbs away to the right.
       add(new Text(name(i), { fontSize: 0.2, color: bad }).moveTo([dot.center()[0] - 0.12, dot.center()[1] + 0.28], [1, 0]), `balance:tag:${name(i)}`);
     // The flat run along five is the refill min(5, …) threw away; say so where it is.

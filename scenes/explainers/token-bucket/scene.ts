@@ -141,9 +141,11 @@ export default class TokenBucketExplainer extends Scene {
     // ---------------------------------------- the machine: one request at a time
     // Each request is one call of allow() on the model, at the time the schedule gives it. The
     // client sends ten, so an eleventh is refused; every balance stays within 0 and the capacity.
-    // A call takes 0.3 s to refill and 0.6 s to answer.
-    const REFILL_S = 0.3,
-      ANSWER_S = 0.6;
+    // Give the focus bar at least 0.3 s. A longer gap needs more screen time
+    // so even the fastest climb remains visible before the line flattens.
+    const refillSeconds = (before: BucketState, after: BucketState) =>
+      Math.max(0.3, (after.lastRefill - before.lastRefill) * 0.075);
+    const ANSWER_S = 0.6;
     const machine = new Machine(this, {
       events: ['request'],
       // The bucket would take a request at any time; this client sends ten. Past the schedule, another
@@ -151,9 +153,10 @@ export default class TokenBucketExplainer extends Scene {
       next: (st) => bucketRequest(st, TIMES[st.calls.length] ?? TIMES.at(-1)!),
       bound: (st) => (st.calls.length >= TIMES.length ? `The client sends ${TIMES.length} requests` : undefined),
       views: [gauge, chart, chips, readout, codeView],
-      runTime: REFILL_S + ANSWER_S,
+      runTime: ({ before, after }) => refillSeconds(before, after) + ANSWER_S,
       transition: (t) => {
         const { before, after } = t;
+        const refillTime = refillSeconds(before, after);
         const g = t.choreograph(gauge),
           c = t.choreograph(chart),
           q = t.choreograph(chips),
@@ -170,7 +173,7 @@ export default class TokenBucketExplainer extends Scene {
         const balanceAt = (t: number) => (t >= call.at ? call.found : Math.min(CAPACITY, prev.after + (t - prev.at) * rate));
         const refill = g.follow(
           { from: prev.at, to: call.at, draw: (t) => (rise ? [fill(balanceAt(t)), climbTo(axes, climbed, t, s.look.emphasis)] : fill(balanceAt(t))) },
-          { targets: [level, ...(rise ? [rise] : [])], runTime: REFILL_S },
+          { targets: [level, ...(rise ? [rise] : [])], runTime: refillTime },
         );
         // The answer. A 200 takes the top token out of the bucket to the request, as the level
         // and the line drop by one; a 429 finds no whole token there, and the request turns red.
@@ -208,7 +211,7 @@ export default class TokenBucketExplainer extends Scene {
         // line that answered.
         const bar = k.own('code:bar');
         return new Succession([
-          new AnimationGroup([refill, new Transform(bar, barAt(t.target(codeView) as CodeBlock, REFILL), { runTime: REFILL_S })]),
+          new AnimationGroup([refill, new Transform(bar, barAt(t.target(codeView) as CodeBlock, REFILL), { runTime: refillTime })]),
           new AnimationGroup([
             ...answer,
             new Transform(bar, k.to('code:bar'), { runTime: ANSWER_S }),
