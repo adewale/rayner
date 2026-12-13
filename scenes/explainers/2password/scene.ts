@@ -1,8 +1,8 @@
 import { frames as readerFrames } from './picture.ts';
-import { Scene, Arrow, FadeIn, Create } from '../../../src/index.ts';
-import { stage, setting, settingsOf, regionBox, answerOf } from '../../../explain/index.ts';
+import { Scene, Arrow, Create } from '../../../src/index.ts';
+import { stage, setting, settingsOf, regionBox, answerOf, having } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
-import type { Side, ExplainerMeta } from '../../../explain/index.ts';
+import type { DiagramPicture, ExplainerMeta } from '../../../explain/index.ts';
 import {
   ITEMS,
   ROTATED,
@@ -11,39 +11,26 @@ import {
   find,
   run,
   distance,
-  matches,
   terms,
 } from './model.ts';
 import { counted } from '../lib/format.ts';
-import { field } from '../lib/field.ts';
 
 const STYLE = 'excalidraw';
 const QUERIES = ['cloud api', 'databse'] as const;
 const BOUNDARY = 'graph LR\nAgent[Agent] --> Find[2password find]\nFind --> Op[op CLI]\nOp --> Vault[1Password vault]';
 const pad = (v: unknown, n: number) => String(v).padEnd(n);
 
-// How the boundary diagram is shown, apart from its source: the hops walked and what stays undimmed.
-// That is `shown`, not the model; its view draws it, and each change is a sync.
-type BoundaryShown = { walked: [string, string][]; dim: string[] | null };
-// The listing is a view; which columns it shows (each item's category and vault, or what each query
-// found) and the lines in focus are how the step shows the items, in `shown`.
-type ListingShown = { columns: 'item' | 'queries'; focus: [number, number] };
-// The reply marked and the notes are how the sequence is shown, drawn by its view from `shown`.
-type SequenceShown = { marked: string[]; notes: { id: string; text: string; side: Side }[] };
 /** What each step finds out: the matches, what find printed, the values it leaked, and what op started. */
 type PasswordState = {
-  matches?: Record<string, string[]>;
   found?: ReturnType<typeof find>;
   leaked?: number;
   argv?: string[];
   childEnv?: Record<string, string>;
 };
-/** Each picture's part of what is shown, from the step that first shows it; the command's focused line. */
-type PasswordShown = { boundary?: BoundaryShown; listing?: ListingShown; sequence?: SequenceShown; commandFocus?: number | null };
 
 export default class PasswordExplainer extends Scene {
   override state: PasswordState = {};
-  override shown: PasswordShown = {};
+  override shown: DiagramPicture = {};
 
   static meta = {
     sources: [
@@ -89,43 +76,36 @@ export default class PasswordExplainer extends Scene {
     });
     await s.clear();
     const boundary = await s.show({ source: BOUNDARY }, { box: 'top' });
-    this.shown.boundary = { walked: [], dim: null };
-    const boundaryView = s.diagramView(boundary, (_st, sh) => {
-      const b = field(sh, 'boundary');
-      return { marks: boundary.trail(b.walked), dim: b.dim };
-    });
     const handled: [string, string][] = [
       ['Agent', 'Find'],
       ['Find', 'Op'],
     ];
     await boundary.walk(handled);
-    this.shown.boundary.walked = handled;
+    const boundaryView = s.diagramView(boundary, (_state, shown) => shown);
+    this.shown.marks = boundary.trail(handled);
     await boundaryView.sync();
-    const W = 14;
-    const cell = (query: string, title: string) => {
-      if (matches(query, title)) return 'match';
-      const missing = terms(query).filter((t) => !title.toLowerCase().includes(t));
-      return `no ${missing.join(', ')}`;
-    };
-    const spelled = (title: string) => suggested.includes(title) ? 'close: suggested' : 'not close';
-    const listingLines = (columns: ListingShown['columns']) =>
-      columns === 'item'
-        ? [pad('title', W) + pad('category', 16) + 'vault', ...items.map((i) => pad(i.title, W) + pad(i.category, 16) + i.vault)]
-        : [
-            pad('title', W) + pad(hitQuery, 16) + missQuery,
-            ...items.map((i) => pad(i.title, W) + pad(cell(hitQuery, i.title), 16) + spelled(i.title)),
-          ];
-    this.shown.listing = { columns: 'item', focus: [1, items.length] };
-    const listing = s.view((_st, sh, drawing) => {
-        const l = field(sh, 'listing');
-        return code(drawing, listingLines(l.columns), {
-          at: [-5.5, -4.25, 5.5, -0.5],
-          size: 0.3,
-          lit: { lines: l.focus },
-          key: 'listing',
-        });
-      });
-    await s.enter(listing, { runTime: 0.4 });
+    // The listing changes when find returns. Match membership and suggestion rows come from its reply.
+    const row = (title: string) => 1 + items.findIndex(item => item.title === title);
+    const listing = await s.code(({ found }) => {
+      const W = 14;
+      const cell = (title: string) => {
+        if (found?.matches.some(m => m.title === title && 'queries' in m && m.queries.includes(hitQuery))) return 'match';
+        return 'no ' + terms(hitQuery).filter(t => !title.toLowerCase().includes(t)).join(', ');
+      };
+      const close = (title: string) => found?.suggestions?.some(s => s.query === missQuery && s.title === title);
+      const lines = found
+        ? [pad('title', W) + pad(hitQuery, 16) + missQuery,
+            ...items.map(i => pad(i.title, W) + pad(cell(i.title), 16) + (close(i.title) ? 'close: suggested' : 'not close'))]
+        : [pad('title', W) + pad('category', 16) + 'vault',
+            ...items.map(i => pad(i.title, W) + pad(i.category, 16) + i.vault)];
+      // The focus spans the rows being compared, including any non-match between the two results.
+      const focus = found?.fetched.length ? found.fetched.map(row) : [1, items.length];
+      return {
+        lines,
+        at: [-5.5, -4.25, 5.5, -0.5], size: 0.3, key: 'listing',
+        lit: { lines: [Math.min(...focus), Math.max(...focus)] },
+      };
+    });
 
     const near = suggested[0]!, word = near.toLowerCase();
     const editWords = counted(distance(missQuery, word), 'edit');
@@ -134,15 +114,10 @@ export default class PasswordExplainer extends Scene {
       line: `${match.title} contains every word of “${hitQuery}”; ${near} is ${editWords} from “${missQuery}”.`,
       caption: `${match.title} contains every word of “${hitQuery}”, so it matches. No title contains “${missQuery}”, so find compares spellings instead: “${missQuery}” is ${editWords} from “${word}”, close enough that ${near} comes back as a suggestion. Both answers compare the query with titles; neither looks at a secret.`,
     });
-    this.shown.boundary.dim = ['Agent', 'Find'];
+    this.shown.dim = ['Agent', 'Find'];
     await boundaryView.sync();
-    const row = (title: string) => 1 + items.findIndex(item => item.title === title);
-    this.shown.listing = { columns: 'queries', focus: [row(match.title), row(near)] };
-    await listing.sync();
-    this.state.matches = Object.fromEntries(
-      QUERIES.map((q) => [q, items.filter((i) => matches(q, i.title)).map((i) => i.title)]),
-    );
     this.state.found = found;
+    await listing.sync();
 
     // What reached the agent: every sample value, searched for in find's printed result.
     const values = items.flatMap((i) => i.fields.map((f) => f.value));
@@ -155,6 +130,7 @@ export default class PasswordExplainer extends Scene {
       caption: `find lists titles, then fetches ${found.fetched.join(' and ')} in one item get, whose reply holds the field values. The wrapper drops those values while decoding the reply and prints references and matching metadata. Upstream documents one desktop approval for the command.`,
     });
     await s.clear();
+    this.shown = {};
     const sequence = await s.show(
       {
         source: [
@@ -172,25 +148,16 @@ export default class PasswordExplainer extends Scene {
       },
       { box: 'full' },
     );
-    this.shown.sequence = { marked: [], notes: [] };
-    const sequenceView = s.diagramView(sequence, (_st, sh) => {
-      const q = field(sh, 'sequence');
-      return {
-        marks: Object.fromEntries(q.marked.map((id) => [id, sequence.emphasis])),
-        notes: q.notes,
-      };
-    });
     const reply = 'message:T->A#0';
-    this.shown.sequence = {
-      marked: [reply],
-      // What the two calls cost, said on op itself, and what the agent's reply holds, said on the reply.
+    const sequenceView = s.diagramView(sequence, state => state.leaked === undefined ? {} : {
+      marks: { [reply]: sequence.emphasis },
       notes: [
-        { id: 'O', text: `${found.opCalls.length} calls, ${counted(approvals, 'approval')}`, side: 'right' },
-        { id: reply, text: `secret values: ${leaked || 'none'}`, side: 'below' },
+        { id: 'O', text: `${having(state, 'found').found.opCalls.length} calls, ${counted(approvals, 'approval')}`, side: 'right' },
+        { id: reply, text: `secret values: ${state.leaked || 'none'}`, side: 'below' },
       ],
-    };
-    await sequenceView.sync();
+    });
     this.state.leaked = leaked;
+    await sequenceView.sync();
 
     await this.step('run', {
       title: 'op swaps the reference for the key as it starts the app',
@@ -198,26 +165,24 @@ export default class PasswordExplainer extends Scene {
       caption: 'The same command starts a new app. Compare API_KEY on both sides. The new value appears in the app’s environment. These panels show the model’s environments. Terminal output is separate. The op run documentation says it masks secrets in stdout and stderr by default.',
     });
     await s.clear();
-    // The command is a view; the line in focus is in `shown`.
-    this.shown.commandFocus = null;
-    const command = s.view((_st, sh, drawing) =>
-        code(drawing, [`2password run --env "API_KEY=${ref}" -- app`, `→ ${launched.argv.join(' ')}`], {
-          at: regionBox('top', { bottom: 1.2 }),
-          size: 0.3,
-          lit: sh.commandFocus == null ? null : { lines: sh.commandFocus },
-          key: 'command',
-        }));
-    await s.enter(command, { runTime: 0.4 });
-    const before = s.keep(code(s.drawing, Object.entries(launched.opEnv).map(([k, v]) => `${k}=${v}`), {
+    this.state.argv = launched.argv;
+    const command = await s.code(state => ({
+      lines: [`2password run --env "API_KEY=${ref}" -- app`, `→ ${having(state, 'argv').argv.join(' ')}`],
+      at: regionBox('top', { bottom: 1.2 }),
+      size: 0.3,
+      lit: state.childEnv ? { lines: 1 } : null,
+      key: 'command',
+    }));
+    const before = code(s.drawing, Object.entries(launched.opEnv).map(([k, v]) => `${k}=${v}`), {
       at: regionBox('full', { right: -0.75, top: 0.7 }),
       title: "op's environment",
       size: 0.26,
-    }));
-    const child = s.keep(code(s.drawing, Object.entries(launched.childEnv).map(([k, v]) => `${k}=${v}`), {
+    });
+    const child = code(s.drawing, Object.entries(launched.childEnv).map(([k, v]) => `${k}=${v}`), {
       at: regionBox('full', { left: 0.75, top: 0.7 }),
       title: "app's environment",
       size: 0.26,
-    }));
+    });
     const yArrow = (before.panel.box()![1] + before.panel.box()![3]) / 2;
     const pass = new Arrow([before.panel.box()![2] + 0.1, yArrow], [child.panel.box()![0] - 0.1, yArrow], {
       stroke: hot,
@@ -228,11 +193,9 @@ export default class PasswordExplainer extends Scene {
     await s.enter(before);
     await this.play(
       new Create(s.keep(pass, { describe: 'An arrow from op’s environment to the app’s' })),
-      new FadeIn(child),
+      s.enter(child),
     );
-    this.shown.commandFocus = 1;
-    await command.sync();
-    this.state.argv = launched.argv;
     this.state.childEnv = launched.childEnv;
+    await command.sync();
   }
 }

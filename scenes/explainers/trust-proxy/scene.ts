@@ -1,9 +1,8 @@
-import { Scene, Text, Group, FadeIn, keyed } from '../../../src/index.ts';
-import type { Box, FadeOptions } from '../../../src/index.ts';
+import { Scene, Text, Group, keyed } from '../../../src/index.ts';
+import type { Box } from '../../../src/index.ts';
 import { stage, settingsOf, regionBox, answerOf as scriptAnswerOf, having } from '../../../explain/index.ts';
-import type { View, ExplainerMeta } from '../../../explain/index.ts';
+import type { DiagramPicture, ExplainerMeta } from '../../../explain/index.ts';
 import { card, code, legend } from '../../../explain/drawing.ts';
-import type { CardOptions, CardRow } from '../../../explain/drawing.ts';
 import {
   ADDR,
   MACHINES,
@@ -15,17 +14,16 @@ import {
   TRUST_CODE,
   TRUST_KEYS,
   TRUST_LABEL,
-  answer,
   arrivals,
   atExpress,
   inRange,
   positions,
   readAddresses,
 } from './model.ts';
-import type { Outcome, Position, Reading, RequestKey, TrustKey, Verdict } from './model.ts';
+import type { Outcome, Position, Reading, RequestKey, TrustKey, Arrival } from './model.ts';
 import { listed, numberWord } from '../lib/format.ts';
 import { ROUTES, WHO_BOX, answerOf, drawAnswerTable, drawRoutesPanel, wrap } from './picture.ts';
-import type { Cell, Route } from './picture.ts';
+import type { Route } from './picture.ts';
 import { checkedBy } from '../lib/claims.ts';
 import { field } from '../lib/field.ts';
 
@@ -60,22 +58,6 @@ const NETWORK = [
   '  attacker:B --> B:balancer',
   '  balancer:R --> L:express',
 ].join('\n');
-const PATH: Record<RequestKey, [string, string][]> = {
-  client: [
-    ['client', 'edge'],
-    ['edge', 'balancer'],
-    ['balancer', 'express'],
-  ],
-  forged: [
-    ['attacker', 'edge'],
-    ['edge', 'balancer'],
-    ['balancer', 'express'],
-  ],
-  direct: [
-    ['attacker', 'balancer'],
-    ['balancer', 'express'],
-  ],
-};
 const DIAGRAM: Box = regionBox('full', { bottom: -1.2 });
 const BELOW: Box = [-7.55, -4.25, 7.55, -1.4];
 const FULL: Box = regionBox('full');
@@ -141,8 +123,6 @@ const answerLabel = (rs: readonly Reading[]) => {
   const r = rs.find((x) => x.verdict === 'answer')!;
   return `${r.index + 1}. ${owner(r.addr, r.index)}`;
 };
-/** Addresses as a step's state records them, [address, verdict] nearest first, read back as the model's readings. */
-const readingsOf = (pairs: readonly (readonly [string, Verdict])[]): Reading[] => pairs.map(([addr, verdict], index) => ({ addr, verdict, index }));
 /** Right or wrong, in words under a result: who req.ip belongs to. */
 const outcomeWords = (outcome: Outcome, sender: string) =>
   outcome === 'sender' ? `Right: the ${sender}’s own address.` : `Wrong: ${outcome === 'proxy' ? 'the CDN edge’s address' : 'an address the attacker wrote'}.`;
@@ -154,39 +134,22 @@ const recordOf = <K extends string, V>(keys: readonly K[], value: (key: K) => V)
 type TrustState = {
   addresses: typeof ADDR;
   setting: { trust: TrustKey; request: RequestKey };
-  arrivals?: [keyof typeof MACHINES, string, string | null][];
-  read?: [string, Verdict][];
+  arrivals?: Arrival[];
+  read?: Reading[];
   ip?: string;
   sender?: { name: string; addr: string };
   outcome?: Outcome;
-  /** Once set, the address req.ip takes and then the result's req.ip row are lit. */
-  /** Per setting, per route, [who, verdict] counted from Express. */
-  routes?: Record<string, Record<Route, [Position['who'], Verdict][]>>;
+  routes?: { count: TrustKey; byCount: Record<Route, Position[]>; byList: Record<Route, Position[]> };
   trust?: string;
-  answers?: Record<RequestKey, string>;
-  readings?: Record<RequestKey, [string, Verdict][]>;
-  outcomes?: Record<RequestKey, Outcome>;
-  /** How many request columns, from the left, have their req.ip lit. */
-  columnsMarked?: number;
+  readings?: Record<RequestKey, Reading[]>;
   why?: TrustKey;
-  /** The scenario's setting and the one it is compared with: each request's req.ip, and whose it is. */
-  compare?: Record<string, Record<RequestKey, string>>;
-  compareOutcomes?: Record<string, Record<RequestKey, Outcome>>;
-  table?: Record<TrustKey, string[]>;
-  tableAnswers?: Record<TrustKey, { outcome: Outcome; whose: string }[]>;
+  /** The chosen row, then the two compared rows, then every setting. */
+  table: Partial<typeof TABLE>;
 };
-// How the network is shown, apart from its source: the hops walked, each group of marked parts with
-// its colour (good or bad) and word, and what stays undimmed. That is `shown`, not the model; its view
-// draws it, and each change is a sync.
-type NetShown = { walked: [string, string][]; marked: { ids: string[]; tone: 'good' | 'bad'; as: string }[]; dim: string[] | null };
-// The two code panels are views; the lines each focuses, and what the description calls them, are in
-// `shown.trustCode` (none as they come in).
-type Focus = { lines: number | [number, number]; as: string } | null;
-type TrustCodeShown = { compile: Focus; loop: Focus };
-type TrustShown = { network?: NetShown; trustCode?: TrustCodeShown };
+type TrustShown = { network?: DiagramPicture; columnsMarked?: number };
 
 export default class TrustProxyExplainer extends Scene {
-  override state: TrustState = { addresses: { ...ADDR }, setting: { ...settingsOf(this, TrustProxyExplainer) } };
+  override state: TrustState = { table: {}, addresses: { ...ADDR }, setting: { ...settingsOf(this, TrustProxyExplainer) } };
   override shown: TrustShown = {};
 
   static meta = {
@@ -254,23 +217,13 @@ export default class TrustProxyExplainer extends Scene {
       trustKey = values.trust,
       reqKey = values.request;
     const req = REQUESTS[reqKey],
-      got = atExpress(req),
+      hops = arrivals(req),
+      got = hops.at(-1)!,
       trust = TRUSTS[trustKey],
       reading = readAddresses(got.socket, got.xff, trust),
-      mine = answer(trustKey, reqKey);
+      mine = TABLE[trustKey][reqKey];
     const s = stage(this, { style: STYLE, headingSize: 0.6 });
     const ink = s.look.ink;
-    /** A card drawn from the step's state: a view, so check compares it with the state at the end of every step. */
-    const cardView = (rowsOf: (st: TrustState) => CardRow[], opts: CardOptions | ((st: TrustState) => CardOptions)) =>
-      s.view((st, _shown, drawing) => card(drawing, rowsOf(st), typeof opts === 'function' ? opts(st) : opts));
-    /**
-     * Keep each view and fade them in together, in one play, as s.enter would. A card describes itself;
-     * `words` says what else a view shows.
-     */
-    const enterViews = async (views: readonly View[], fade: FadeOptions = {}, words?: (v: View) => string) => {
-      for (const v of views) if (words) s.keep(v, { describe: () => words(v) }); else s.keep(v);
-      await this.play(...views.map((v) => new FadeIn(v, fade)));
-    };
 
     // ------------------------------------------------------------------ paths
     // behind-proxies.mdx:31 (true), :53 (addresses), :60-63 (a number counts hops from Express).
@@ -289,55 +242,28 @@ export default class TrustProxyExplainer extends Scene {
     });
     await s.clear();
     const d = await s.show({ source: NETWORK }, { box: DIAGRAM });
-    const plainNet: NetShown = { walked: [], marked: [], dim: null };
-    const drawNet = (_st: TrustState, sh: TrustShown) => {
-      const n = field(sh, 'network');
-      return {
-        marks: {
-          ...d.trail(n.walked),
-          ...Object.fromEntries(n.marked.flatMap((g) => g.ids.map((id) => [id, { color: g.tone === 'good' ? s.look.good : s.look.bad, as: g.as }]))),
-        },
-        dim: n.dim,
-      };
-    };
-    this.shown.network = plainNet;
-    let netView = s.diagramView(d, drawNet);
-    const showNet = async (change: Partial<NetShown>) => {
-      this.shown.network = { ...field(this.shown, 'network'), ...change };
-      await netView.sync();
-    };
-    /** The network hidden: its view fades with what it marks, and that leaves `shown`. */
-    const hideNet = async () => {
-      await d.hide();
-      this.shown.network = plainNet;
-    };
-    // `setting`: the scenario's trust setting and request, which the second card names.
-    const addresses = cardView(
-      (st) => {
-        const a = st.addresses;
-        return [
+    const drawNet = (_st: TrustState, sh: TrustShown) => sh.network ?? {};
+    await this.play(
+      s.card(({ addresses: a }) => ({
+        rows: [
           ['Client', a.client],
           ['Attacker', a.attacker],
           ['CDN edge', a.edge],
           ['Load balancer', a.balancer],
-        ];
-      },
-      { at: regionBox(BELOW, { right: -0.15 }), align: 'top', size: SIZE, title: 'Addresses' },
+        ],
+        at: regionBox(BELOW, { right: -0.15 }), align: 'top', size: SIZE, title: 'Addresses',
+      })),
+      s.card(({ setting }) => ({
+        rows: [
+          ['trust proxy setting', TRUST_CODE[setting.trust]],
+          ['Request followed', REQUEST_LABEL[setting.request]],
+        ],
+        at: regionBox(BELOW, { left: 0.15 }), align: 'top', size: SIZE, title: 'This scenario',
+      })),
     );
-    const chosen = cardView(
-      (st) => {
-        const { trust: t, request: q } = st.setting;
-        return [
-          ['trust proxy setting', TRUST_CODE[t]],
-          ['Request followed', REQUEST_LABEL[q]],
-        ];
-      },
-      { at: regionBox(BELOW, { left: 0.15 }), align: 'top', size: SIZE, title: 'This scenario' },
-    );
-    await enterViews([addresses, chosen]);
 
     // ------------------------------------------------------------------ follow
-    const hops = arrivals(req);
+    const path = hops.map(({ at }, i): [string, string] => [i ? hops[i - 1]!.at.id : req.sender.id, at.id]);
     await this.step('follow', {
       title: 'Where will Express stop?',
       line: `Beyond its own connection, Express sees only X-Forwarded-For: ${got.xff}.`,
@@ -345,21 +271,22 @@ export default class TrustProxyExplainer extends Scene {
       predict: { prompt: 'Which address will become req.ip?', options: reading.map(r => r.addr), answer: mine.ip, reveal: 'read' },
     });
     await s.clearOverlays();
-    await d.walk(PATH[reqKey]);
-    await showNet({ walked: PATH[reqKey] });
-    this.state.arrivals = hops.map((h) => [h.at.id, h.socket, h.xff]);
+    await d.walk(path);
+    const routeView = s.diagramView(d, drawNet);
+    this.shown.network = { marks: d.trail(path) };
+    await routeView.sync();
+    this.state.arrivals = hops;
     // Each machine on the path with the header it receives; the last is Express, whose socket address closes the card.
-    const received = cardView(
-      (st) => {
-        const arrived = field(st, 'arrivals');
-        return [
-          ...arrived.map(([id, , xff]) => [`${capital(MACHINES[id].name)} receives`, xff ?? 'none'] as const),
-          ['Express’s socket address', arrived.at(-1)![1]],
-        ];
-      },
-      { at: BELOW, size: SIZE, title: 'X-Forwarded-For at each machine', width: 11 },
-    );
-    await enterViews([received], { runTime: 0.35, shift: [0, -0.08] });
+    await s.card(st => {
+      const arrived = field(st, 'arrivals');
+      return {
+        rows: [
+          ...arrived.map(({ at, xff }) => [`${capital(at.name)} receives`, xff ?? 'none'] as const),
+          ['Express’s socket address', arrived.at(-1)!.socket],
+        ],
+        at: BELOW, size: SIZE, title: 'X-Forwarded-For at each machine', width: 11,
+      };
+    });
 
     // ------------------------------------------------------------------ read
     // proxy-addr index.js:68-72: the loop tests every address but the last, so the last one, if reached,
@@ -391,17 +318,21 @@ export default class TrustProxyExplainer extends Scene {
         : `Express trusts ${count(trusted.length, 'address')}, then stops at the next.`,
       caption: `${why} Which address is marked as the stop? Does it belong to the sender?`,
     });
-    await hideNet();
+    await d.hide();
+    delete this.shown.network;
     await s.clearOverlays();
-    this.state.read = reading.map((r) => [r.addr, r.verdict]);
-    const readOf = (st: TrustState) => readingsOf(field(st, 'read'));
-    await s.enter(cardView((st) => readingRows(readOf(st)), (st) => ({
-      at: regionBox(FULL, { right: 1.2, top: 2.6 }),
-      align: 'top',
-      size: BIG,
-      title: 'Addresses in the order Express reads them',
-      lit: { row: answerLabel(readOf(st)), as: 'stop' },
-    })));
+    this.state.read = reading;
+    await s.card(st => {
+      const read = field(st, 'read');
+      return {
+        rows: readingRows(read),
+        at: regionBox(FULL, { right: 1.2, top: 2.6 }),
+        align: 'top',
+        size: BIG,
+        title: 'Addresses in the order Express reads them',
+        lit: { row: answerLabel(read), as: 'stop' },
+      };
+    });
 
     await this.step('read', {
       title:
@@ -439,7 +370,7 @@ export default class TrustProxyExplainer extends Scene {
     // model). utils.js:205 trusts index i while i < n; the list tests the address against its ranges.
     const counted: TrustKey = trustKey === 'list' ? '2' : trustKey;
     const routesOf = (t: TrustKey) =>
-      Object.fromEntries(ROUTES.map((q) => [q, positions(REQUESTS[q], TRUSTS[t])])) as Record<Route, Position[]>;
+      recordOf(ROUTES, (q) => positions(REQUESTS[q], TRUSTS[t]));
     const byCount = routesOf(counted),
       byList = routesOf('list');
     const countSays =
@@ -464,23 +395,12 @@ export default class TrustProxyExplainer extends Scene {
     await s.clearOverlays();
     /** The colours the routes panels and the table are drawn in. */
     const colours = s.look;
-    this.state.routes = Object.fromEntries(
-      [
-        [counted, byCount],
-        ['list', byList],
-      ].map(([t, rs]) => [t, recordOf(ROUTES, (q) => (rs as Record<Route, Position[]>)[q].map((p): [Position['who'], Verdict] => [p.who, p.verdict]))]),
-    );
-    /** The routes as the step's state records them: per setting, per route, [who, verdict] counted from Express. */
-    const routesState = (st: TrustState) => {
-      const all = field(st, 'routes');
-      const asPositions = (t: string) =>
-        Object.fromEntries(ROUTES.map((q) => [q, all[t]![q].map(([who, verdict], index) => ({ who, verdict, index, addr: '' }))])) as Record<Route, Position[]>;
-      // The count is the setting beside the address list.
-      const count = Object.keys(all).find((t) => t !== 'list') as TrustKey;
-      return { count, byCount: asPositions(count), byList: asPositions('list') };
-    };
-    const positionsPanel = s.view((st) => { const r = routesState(st); return drawRoutesPanel(r.count, r.byCount, -7.55, 'routes-positions', colours).panel; }),
-      addressesPanel = s.view((st) => drawRoutesPanel('list', routesState(st).byList, 0.15, 'routes-addresses', colours).panel);
+    this.state.routes = { count: counted, byCount, byList };
+    const positionsPanel = s.view((st) => {
+      const r = field(st, 'routes');
+      return drawRoutesPanel(r.count, r.byCount, -7.55, 'routes-positions', colours).panel;
+    });
+    const addressesPanel = s.view((st) => drawRoutesPanel('list', field(st, 'routes').byList, 0.15, 'routes-addresses', colours).panel);
     const tell = (t: TrustKey, routes: Record<Route, Position[]>) =>
       ROUTES.map(
         (q) =>
@@ -488,7 +408,7 @@ export default class TrustProxyExplainer extends Scene {
       ).join('; ') + ` (${t === 'list' ? 'the address list' : `trust proxy ${t}`})`;
     await s.enter(positionsPanel, addressesPanel, {
       describe: () => {
-        const r = routesState(this.state);
+        const r = field(this.state, 'routes');
         return `Two panels of the addresses Express reads, counted from Express, for the attacker through the CDN and skipping it. Left, trust proxy ${r.count}: ${tell(r.count, r.byCount)}. Right, the address list: ${tell('list', r.byList)}.`;
       },
     });
@@ -534,17 +454,16 @@ export default class TrustProxyExplainer extends Scene {
     await s.clearOverlays();
     const left = regionBox(FULL, { right: -0.1 }),
       right = regionBox(FULL, { left: 0.1 });
-    this.shown.trustCode = { compile: null, loop: null } satisfies TrustCodeShown;
-    const compile = s.view((_st, sh, drawing) =>
+    const compile = s.view((st, _shown, drawing) =>
         code(drawing, COMPILE[trustKey === 'true' || trustKey === 'list' ? trustKey : 'number'], {
           at: left,
           align: 'top',
           size: 0.3,
           title: 'express 5.3.0, lib/utils.js, compileTrust',
-          lit: field(sh, 'trustCode').compile,
+          lit: st.trust ? { lines: trustKey === 'list' ? [0, 5] : 2, as: 'this setting' } : null,
           key: 'compile',
         }));
-    const loop = s.view((_st, sh, drawing) =>
+    const loop = s.view((st, _shown, drawing) =>
         code(
           drawing,
           [
@@ -564,17 +483,13 @@ export default class TrustProxyExplainer extends Scene {
             align: 'top',
             size: 0.3,
             title: 'proxy-addr 2.0.8, index.js',
-            lit: field(sh, 'trustCode').loop,
+            lit: st.trust ? { lines: [2, 5], as: 'stops at the first untrusted address' } : null,
             key: 'loop',
           },
         ));
     await s.enter(compile, loop);
-    this.shown.trustCode = {
-      compile: { lines: trustKey === 'list' ? [0, 5] : 2, as: 'this setting' },
-      loop: { lines: [2, 5], as: 'stops at the first untrusted address' },
-    } satisfies TrustCodeShown;
-    await this.play(compile.sync(), loop.sync());
     this.state.trust = TRUST_CODE[trustKey];
+    await this.play(compile.sync(), loop.sync());
 
     // ------------------------------------------------------------------ requests
     const row = TABLE[trustKey];
@@ -602,22 +517,21 @@ export default class TrustProxyExplainer extends Scene {
         '.',
     });
     await s.clearOverlays();
-    // `readings` and `outcomes`: how Express reads each request under this setting, and whose address req.ip is.
-    this.state.answers = recordOf(REQUEST_KEYS, (q) => row[q].ip);
+    // One row of the final table supplies all three verdicts under this setting.
+    this.state.table = { [trustKey]: row };
     this.state.readings = recordOf(REQUEST_KEYS, (q) => {
       const r = atExpress(REQUESTS[q]);
-      return readAddresses(r.socket, r.xff, trust).map((x): [string, Verdict] => [x.addr, x.verdict]);
+      return readAddresses(r.socket, r.xff, trust);
     });
-    this.state.outcomes = recordOf(REQUEST_KEYS, (q) => row[q].outcome);
     const third = 15.1 / 3;
     const requestsOf = (st: TrustState) =>
       REQUEST_KEYS.map((q) => ({
         q,
-        readings: readingsOf(field(st, 'readings')[q]),
-        outcome: field(st, 'outcomes')[q],
+        readings: field(st, 'readings')[q],
+        outcome: field(st.table, st.setting.trust)[q].outcome,
       }));
     /** A card per request, each with whether its req.ip is right under it. */
-    const requestColumns = s.view((st, _shown, drawing) => {
+    const requestColumns = s.view((st, shown, drawing) => {
         const all = requestsOf(st);
         const columns = all.map(
           ({ q, readings }, k) =>
@@ -627,7 +541,7 @@ export default class TrustProxyExplainer extends Scene {
               size: BIG,
               title: REQUEST_LABEL[q],
               // `columnsMarked`: how many columns, from the left, have their req.ip lit.
-              ...(k < Number(st.columnsMarked ?? 0) ? { lit: { row: `${readings.find((x) => x.verdict === 'answer')!.index + 1}.`, as: 'req.ip' } } : {}),
+              ...(k < (shown.columnsMarked ?? 0) ? { lit: { row: `${readings.find((x) => x.verdict === 'answer')!.index + 1}.`, as: 'req.ip' } } : {}),
             }),
         );
         const verdicts = all.flatMap(({ q, outcome }, k) =>
@@ -635,11 +549,11 @@ export default class TrustProxyExplainer extends Scene {
         );
         return new Group(...columns, ...verdicts);
       });
-    await enterViews([requestColumns], {}, () =>
+    await s.enter(requestColumns, { describe: () =>
       requestsOf(this.state).map(({ q, outcome }) => outcomeWords(outcome, REQUESTS[q].sender.name)).join('. '),
-    );
+    });
     for (const k of REQUEST_KEYS.keys()) {
-      this.state.columnsMarked = k + 1;
+      this.shown.columnsMarked = k + 1;
       await requestColumns.sync({ match: 'text', staged: false, runTime: 0.4 });
     }
 
@@ -678,21 +592,18 @@ export default class TrustProxyExplainer extends Scene {
     await s.clearOverlays();
     // Hidden since the read step, the diagram is detached: the reveal brings its live parts back.
     await d.reveal('rest');
-    netView = s.diagramView(d, drawNet);
-    await showNet(
-      trustKey === 'list'
-        ? {
-            marked: [
-              { ids: ['service:edge', 'service:balancer'], tone: 'good', as: 'trusted by address' },
-              { ids: ['service:attacker'], tone: 'bad', as: 'not trusted' },
-            ],
-          }
-        : trustKey === 'true'
-          ? { marked: [{ ids: ['service:attacker'], tone: 'bad', as: 'writes the left-most entry' }] }
-          : trustKey === '1'
-            ? { marked: [{ ids: ['service:edge'], tone: 'bad', as: 'req.ip for every request through the CDN' }] }
-            : { dim: ['attacker', 'balancer', 'express'], marked: [{ ids: ['edge:attacker->balancer#0'], tone: 'bad', as: 'one proxy fewer' }] },
-    );
+    const reasonView = s.diagramView(d, drawNet);
+    const listedProxy = { color: s.look.good, as: 'trusted by address' };
+    const proxies = { 'service:edge': listedProxy, 'service:balancer': listedProxy };
+    const bad = s.look.bad;
+    this.shown.network = trustKey === 'list'
+      ? { marks: { ...proxies, 'service:attacker': { color: bad, as: 'not trusted' } } }
+      : trustKey === 'true'
+        ? { marks: { 'service:attacker': { color: bad, as: 'writes the left-most entry' } } }
+        : trustKey === '1'
+          ? { marks: { 'service:edge': { color: bad, as: 'req.ip for every request through the CDN' } } }
+          : { dim: ['attacker', 'balancer', 'express'], marks: { 'edge:attacker->balancer#0': { color: bad, as: 'one proxy fewer' } } };
+    await reasonView.sync();
     const quote = wrap(QUOTE[trustKey], [BELOW[0] + 0.3, BELOW[3] - 0.1], BELOW[2] - BELOW[0] - 0.6, 0.28, ink);
     const cite = new Text(
       `Express guide, “Express behind proxies”, the ${trustKey === 'true' ? 'Boolean' : trustKey === 'list' ? 'IP addresses' : 'Number'} setting`,
@@ -719,24 +630,14 @@ export default class TrustProxyExplainer extends Scene {
           : `It gives the real sender for all three requests, where ${setting(trustKey)} gets ${numberWord(wrong.length)} wrong. The list is safe as long as each trusted range holds your proxies and no other machine.`),
     });
     await s.clearOverlays();
-    await showNet({ dim: null, marked: [{ ids: ['service:edge', 'service:balancer'], tone: 'good', as: 'trusted by address' }] });
-    // `compareOutcomes`: whether each of the six answers is the real sender, which the cards mark right or wrong.
-    this.state.compare = Object.fromEntries(
-      [trustKey, other].map((t) => [t, recordOf(REQUEST_KEYS, (q) => TABLE[t][q].ip)]),
-    );
-    this.state.compareOutcomes = Object.fromEntries(
-      [trustKey, other].map((t) => [t, recordOf(REQUEST_KEYS, (q) => TABLE[t][q].outcome)]),
-    );
-    /** One side of the comparison: the scenario's setting (the paths step's, still in the state), or the other one compared. */
-    const side = (which: 0 | 1, box: Box, key: string) =>
+    this.shown.network = { marks: proxies };
+    await reasonView.sync();
+    this.state.table = { ...this.state.table, [other]: TABLE[other] };
+    const side = (t: TrustKey, box: Box, key: string) =>
       s.view((st, _shown, drawing) => {
-          const current = st.setting.trust,
-            { compare, compareOutcomes } = having(st, 'compare', 'compareOutcomes'),
-            t = which === 0 ? current : (Object.keys(compare).find((k) => k !== current) as TrustKey),
-            ips = field(compare, t),
-            outcomes = field(compareOutcomes, t);
+          const answers = field(st.table, t);
           return keyed(
-            card(drawing, REQUEST_KEYS.map((q) => [REQUEST_LABEL[q], `${ips[q]}  ${outcomes[q] === 'sender' ? 'right' : 'wrong'}`] as const),
+            card(drawing, REQUEST_KEYS.map((q) => [REQUEST_LABEL[q], `${answers[q].ip}  ${answers[q].outcome === 'sender' ? 'right' : 'wrong'}`] as const),
               { at: box, align: 'top', size: SIZE, title: `trust proxy ${t === 'list' ? TRUST_CODE.list : TRUST_LABEL[t]}` },
             ),
             key,
@@ -744,9 +645,9 @@ export default class TrustProxyExplainer extends Scene {
         });
     // The comparison's six answers are the ranges step's evidence. The
     // network panel behind the preceding quote is context when it is revealed.
-    const a = side(0, regionBox(BELOW, { right: -0.1 }), 'ranges-current'),
-      b = side(1, regionBox(BELOW, { left: 0.1 }), 'ranges-alternative');
-    await enterViews([a, b]);
+    const a = side(trustKey, regionBox(BELOW, { right: -0.1 }), 'ranges-current'),
+      b = side(other, regionBox(BELOW, { left: 0.1 }), 'ranges-alternative');
+    await s.enter(a, b);
     // The network's view draws its parts under the diagram's keys.
     s.opening(a.current, b.current, this.find('service:edge')!, this.find('service:balancer')!);
 
@@ -761,30 +662,19 @@ export default class TrustProxyExplainer extends Scene {
       caption: `Each row is a setting and each column a request; green marks the real sender’s address. Out of three requests, true gets ${rights[0]} right, 1 gets ${rights[1]}, 2 gets ${rights[2]} and the address list gets ${rights[3]}. This scenario, ${TRUST_LABEL[trustKey]} with ${lowerFirst(REQUEST_LABEL[reqKey])}, is outlined.`,
     });
     await s.clearOverlays();
-    await hideNet();
-    // `tableAnswers`: whose address each of the twelve is, which colours and labels each cell.
-    this.state.table = recordOf(TRUST_KEYS, (t) => REQUEST_KEYS.map((q) => TABLE[t][q].ip));
-    this.state.tableAnswers = recordOf(TRUST_KEYS, (t) => REQUEST_KEYS.map((q) => ({ outcome: TABLE[t][q].outcome, whose: TABLE[t][q].whose })));
-    /** The twelve answers from the step's state, by setting then request, and the scenario the table outlines. */
-    const tableOf = (st: TrustState) => {
-      const { table: ips, tableAnswers: answers } = having(st, 'table', 'tableAnswers'),
-        setting = st.setting;
-      const cell = (t: TrustKey, q: RequestKey): Cell => ({ ip: ips[t][REQUEST_KEYS.indexOf(q)]!, ...answers[t][REQUEST_KEYS.indexOf(q)]! });
-      return { cell, setting };
-    };
-    await s.enter(s.view((st) => {
-      const { cell: cellOf, setting } = tableOf(st);
-      return drawAnswerTable(cellOf, setting, REQUEST_LABEL, { head: SIZE, body: BIG }, colours);
-    }), {
+    await d.hide();
+    delete this.shown.network;
+    this.state.table = TABLE;
+    await s.enter(s.view(({ table, setting }) => drawAnswerTable(table, setting, REQUEST_LABEL, { head: SIZE, body: BIG }, colours)), {
       describe: () => {
-        const { cell: cellOf, setting } = tableOf(this.state);
+        const { table, setting } = this.state;
         return (
           'A table of req.ip for each setting and request. ' +
           TRUST_KEYS.map(
             (t) =>
               `trust proxy ${TRUST_LABEL[t]}: ` +
               REQUEST_KEYS.map((q) => {
-                const cell = cellOf(t, q);
+                const cell = field(table, t)[q];
                 return `${REQUEST_LABEL[q].toLowerCase()} ${cell.ip} (${cell.outcome === 'sender' ? 'real sender' : cell.whose})`;
               }).join(', '),
           ).join('. ') +

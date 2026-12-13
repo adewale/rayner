@@ -1,6 +1,6 @@
 import { Text, Rectangle, Group, keyed } from '../../../src/index.ts';
 import { ADDR, TRUST_KEYS, TRUST_LABEL, REQUEST_KEYS } from './model.ts';
-import type { Outcome, Position, RequestKey, TrustKey } from './model.ts';
+import type { TABLE, Position, RequestKey, TrustKey } from './model.ts';
 
 /** The stage's colours these pictures are drawn in. */
 export type Ink = { ink: string; soft: string; good: string; bad: string; emphasis: string };
@@ -124,15 +124,12 @@ export function drawRoutesPanel(t: TrustKey, routes: Record<Route, Position[]>, 
   return { panel: new Group(...parts, subject), subject };
 }
 
-/** One of the twelve answers: req.ip, and whose address it is. */
-export type Cell = { ip: string; outcome: Outcome; whose: string };
-
 /**
  * The twelve answers as a table: a row per setting, a column per request, each address green for the
  * real sender and red otherwise, with whose it is under it; the scenario on show is outlined.
  */
 export function drawAnswerTable(
-  cellOf: (t: TrustKey, q: RequestKey) => Cell,
+  table: Partial<typeof TABLE>,
   setting: { trust: TrustKey; request: RequestKey },
   requestLabel: Record<RequestKey, string>,
   sizes: { head: number; body: number },
@@ -156,7 +153,7 @@ export function drawAnswerTable(
       new Text(TRUST_LABEL[t], { fontSize: sizes.body, color: c.ink, font: 'mono', anchor: 'start' }).moveTo([x0, y], [-1, 0]),
     );
     REQUEST_KEYS.forEach((q, j) => {
-      const cell = cellOf(t, q),
+      const cell = table[t]![q],
         x = x0 + col0 + j * colW;
       const color = cell.outcome === 'sender' ? c.good : c.bad;
       cells.push(

@@ -2,8 +2,8 @@
 // the pods, drawn from what the step records. The cluster diagram itself is Mermaid source, built in the scene.
 import { Group, Rectangle, Text, VMobject, keyed } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
-import { add, frac, percent, podsOf, q, value } from './model.ts';
-import type { Policy, Q } from './model.ts';
+import { frac, percent, podsOf, value } from './model.ts';
+import type { Flow, Policy, Q } from './model.ts';
 
 export const NODES = ['Node 1', 'Node 2', 'Node 3'];
 export const POLICY: Record<Policy, string> = { cluster: 'Cluster', local: 'Local' };
@@ -30,27 +30,18 @@ function band(a0: number, a1: number, ya: number, b0: number, b1: number, yb: nu
   v.closePath();
   return v;
 }
-/** A fraction as the state records it ("1/6", "0"), read back as the model's exact fraction. */
-export const parse = (f: string): Q => {
-  const [num, den = '1'] = f.split('/');
-  return q(Number(num), Number(den));
-};
-/** What the flow step records of one policy: each node's share, and every band as [node, pod, share]. */
+/** The model's exact fractions stay intact until the panel formats them. */
 export interface FlowState {
-  nodes: string[];
-  bands: [string, string, string][];
+  nodes: Q[];
+  bands: Flow[];
+  shares: Record<string, Q>;
 }
 /**
  * One policy's flow, centred at x = cx, drawn from what the step records: the node shares and the
  * bands, each pod's share being the bands that reach it. The keys name the panel, each band and each pod.
  */
 export function flowPanel(counts: readonly number[], policy: Policy, flow: FlowState, cx: number, ink: string, paper: string, mine: boolean) {
-  const pods = podsOf(counts),
-    node = flow.nodes.map(parse),
-    bands = flow.bands.map(([at, pod, f]) => ({ node: NODES.indexOf(at), pod, share: parse(f) }));
-  const share: Record<string, Q> = Object.fromEntries(
-    pods.map((p) => [p.id, bands.filter((b) => b.pod === p.id).reduce((sum, b) => add(sum, b.share), q(0))]),
-  );
+  const pods = podsOf(counts), { nodes: node, bands, shares: share } = flow;
   const w = (x: Q) => value(x) * FLOW_W;
   const text = (words: string, color = ink, size = FLOW_TEXT, bold = false) =>
     new Text(words, { fontSize: size, color, weight: bold ? 'bold' : 'normal' });

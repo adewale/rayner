@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import type { FidelityRun } from '../../../test/lib/fidelity.ts';
 import type { Trace } from '../../../explain/testing.ts';
 import { assertStepState } from '../../../explain/testing.ts';
 import {
@@ -5,10 +7,8 @@ import {
   PLACEMENTS,
   endpointsOn,
   flows,
-  frac,
   nodeShares,
   passes,
-  podsOf,
   ruleShares,
   rules,
   secondHop,
@@ -18,42 +18,46 @@ import {
 import type { PlacementKey, Policy } from './model.ts';
 
 /** Every scenario's step state equals the model's answers for its policy and placement. */
-export function check(trace: Trace, values: Record<string, string>): void {
+export function check(trace: Trace, values: Record<string, string>, { walks }: FidelityRun): void {
   const policy = values.policy as Policy,
     counts = PLACEMENTS[values.pods as PlacementKey];
-  const ids = podsOf(counts).map((p) => p.id);
-  const table = (p: Policy) => {
-    const s = shares(counts, p);
-    return Object.fromEntries(ids.map((id) => [id, frac(s[id]!)]));
-  };
+  const answer = policy === 'local' && values.pods === '3-1-0' ? 'No' : 'Yes';
+  assert.equal(trace.steps.find(s => s.step === 'topology')!.meta.predict?.answer, answer);
+  assert.ok(trace.steps.find(s => s.step === 'shares')!.meta.title?.startsWith(answer + '.'));
+  const node = policy === 'cluster' ? 'k3' : 'k1';
+  const pod = policy === 'local' ? 'a' : values.pods === '1-1-1' ? 'b' : 'd';
+  const visits = policy === 'cluster' ? ['second-hop', 'snat'] : ['local-path'];
+  assert.deepEqual(walks, visits.flatMap(step => [
+    { step, from: 'lb', to: node, edge: `edge:lb->${node}#0` },
+    { step, from: node, to: pod, edge: `edge:${node}->${pod}#0` },
+  ]));
   // The setup card is a view of the policy, the placement and the client's address the step records.
   assertStepState(trace, 'topology', { placement: [...counts], policy, client: CLIENT_IP });
   // The chain shown is Node 1's: every pod under Cluster, Node 1's own under Local.
   const chain = endpointsOn(counts, policy, 0).map((p) => p.id);
   assertStepState(trace, 'rules', {
-    chain: rules(chain).map((r) => r.probability),
-    chainShares: ruleShares(chain.length).map(frac),
-    // The code panel is a view of the chain: each rule's probability and the pod it jumps to.
-    chainPods: chain,
+    chain: rules(chain),
+    chainShares: ruleShares(chain.length),
   });
   if (policy === 'cluster') {
-    assertStepState(trace, 'second-hop', { secondHop: frac(secondHop(counts, 'cluster')) });
+    assertStepState(trace, 'second-hop', { secondHop: secondHop(counts, 'cluster') });
     assertStepState(trace, 'snat', { seen: seenSource('cluster', 2) });
   } else {
     assertStepState(trace, 'health', { passes: counts.map((_, j) => passes(counts, 'local', j)) });
     assertStepState(trace, 'local-path', { seen: seenSource('local', 0) });
   }
-  assertStepState(trace, 'shares', { shares: table(policy) });
+  assertStepState(trace, 'shares', { shares: shares(counts, policy) });
   // The flow picture: each policy's node shares and every band, node to pod, as wide as its share.
-  const NODE = ['Node 1', 'Node 2', 'Node 3'];
   const flow = (p: Policy) => ({
-    nodes: nodeShares(counts, p).map(frac),
-    bands: flows(counts, p).map((b) => [NODE[b.node], b.pod, frac(b.share)]),
+    nodes: nodeShares(counts, p),
+    bands: flows(counts, p),
+    shares: shares(counts, p),
   });
-  assertStepState(trace, 'flow', { flow: { cluster: flow('cluster'), local: flow('local') } });
+  const both = { cluster: flow('cluster'), local: flow('local') };
+  assertStepState(trace, 'flow', { flow: both });
   // Each policy's card is a view of its shares and of its second hop, which the step records beside them.
   assertStepState(trace, 'compare', {
-    compare: { cluster: table('cluster'), local: table('local') },
-    hops: { cluster: frac(secondHop(counts, 'cluster')), local: frac(secondHop(counts, 'local')) },
+    flow: both,
+    hops: { cluster: secondHop(counts, 'cluster'), local: secondHop(counts, 'local') },
   });
 }
