@@ -86,7 +86,7 @@ const boxOf = (spans: CodeSpan[], color: string) =>
 
 /** The diagram with the links the socket travelled in the trail's colour. */
 export const drawTrails = (d: Diagram, st: SocketState) =>
-  new Group(keyed(d.picture(d.trail(st.travelled.map((l) => l.split(':') as [string, string]))), 'diagram'));
+  new Group(keyed(d.picture(d.trail(st.travelled)), 'diagram'));
 // What the views mark is emphasis the phone's close-ups visit first and review holds to the caption:
 // the ring and the branch of send() run, each tagged where it is drawn; the travelled links are the
 // diagram picture's marks, which report themselves.
@@ -98,7 +98,7 @@ export const drawBranch = (st: SocketState, spans: ReturnType<typeof branchSpans
   const parts: Mobject[] = [];
   if (st.branch) {
     const color = st.branch === 'throw' ? REJECT : NOW, b = spans(st.branch);
-    parts.push(keyed(emphasised(boxOf(b, color), `${st.branch === 'throw' ? 'throw' : st.branch}: ${st.result}`), `send:box:${st.branch}`));
+    parts.push(keyed(emphasised(boxOf(b, color), `${st.branch}: ${st.result}`), `send:box:${st.branch}`));
   }
   return new Group(...parts);
 };

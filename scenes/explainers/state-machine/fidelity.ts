@@ -8,7 +8,10 @@ import type { Trace } from '../../../explain/testing.ts';
  * reaches the server, and after close() a send() returns without sending.
  */
 export async function check(trace: Trace, values: Record<string, string>): Promise<void> {
-  if (values.when === 'connecting') {
+  const connecting = values.when === 'connecting';
+  assert.equal(trace.steps.find(s => s.step === 'ask')!.meta.predict?.answer, connecting ? 'It throws an error' : 'It returns, sends nothing');
+  assertStepState(trace, 'answer', { travelled: connecting ? [] : [['CONNECTING', 'OPEN'], ['OPEN', 'CLOSING']] });
+  if (connecting) {
     assertStepState(trace, 'answer', { ready: 'CONNECTING', event: 'send()', result: 'throws InvalidStateError', branch: 'throw', delivered: 0 });
     assertStepState(trace, 'open', { ready: 'OPEN', event: 'server accepts', result: 'fires open', branch: null, delivered: 0 });
     assertStepState(trace, 'send', { ready: 'OPEN', event: 'send()', result: 'sends the message', branch: 'queue', delivered: 1 });

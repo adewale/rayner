@@ -44,8 +44,8 @@ export type SocketState = {
   branch: Branch | null;
   /** Messages the server has received. */
   delivered: number;
-  /** Every link the socket travelled, as 'from:to', in order. */
-  travelled: string[];
+  /** Every link the socket travelled, in order. */
+  travelled: [Ready, Ready][];
 };
 
 /** A socket just made with new WebSocket(url): the handshake is under way. */
@@ -55,7 +55,7 @@ export const socketStart = (): SocketState => ({ ready: 'CONNECTING', event: nul
 export const MOST = 2;
 
 const moved = (st: SocketState, event: SocketEvent, ready: Ready, result: Result): SocketState => ({
-  ...st, ready, event, result, branch: null, travelled: [...st.travelled, `${st.ready}:${ready}`],
+  ...st, ready, event, result, branch: null, travelled: [...st.travelled, [st.ready, ready]],
 });
 
 /**
