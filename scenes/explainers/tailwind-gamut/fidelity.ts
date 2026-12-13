@@ -25,6 +25,7 @@ export function check(trace: Trace, values: Record<string, string>): void {
   // The headings say the model's counts.
   const title = (step: string) => String(trace.steps.find((s) => s.step === step)!.meta.title);
   assert.ok(title('palette').startsWith(`${sum.outsideSrgb.length} of the ${all.length} ${shade} shades`), title('palette'));
+  assert.ok(title('share').startsWith(shade === '300' ? 'Yes. ' : 'No. '), title('share'));
   assert.ok(title('share').endsWith(`${sum.mostOfSrgb.value.toFixed(1)}%`), title('share'));
   // The scenario's screen picks its last step.
   assertSteps(trace, ['srgb-edge', 'palette', 'share', 'p3-edge', screen === 'srgb' ? 'srgb-screen' : 'p3-screen']);

@@ -1,11 +1,10 @@
-import { frames as readerFrames, radar, sideLines, radarKey, CHROMA, SHARE, SIDE, SIZE } from './picture.ts';
+import { frames as readerFrames, radar, sideLines, radarKey, CHROMA, SHARE, SIDE } from './picture.ts';
 import type { Curve } from './picture.ts';
-import { Scene, Group, Text } from '../../../src/index.ts';
+import { Scene, Group } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
 import { stage, setting, settingsOf } from '../../../explain/index.ts';
-import { card } from '../../../explain/drawing.ts';
-import type { Diagram, PictureNote, Side, View, ExplainerMeta } from '../../../explain/index.ts';
-import { SHADES, rows, summarize } from './model.ts';
+import type { DiagramPicture, Side, ExplainerMeta } from '../../../explain/index.ts';
+import { SHADES, summarize } from './model.ts';
 import type { Row } from './model.ts';
 import { listed, percent } from '../lib/format.ts';
 
@@ -38,7 +37,7 @@ type GamutState = {
 
 export default class TailwindGamutExplainer extends Scene {
   override state: GamutState = {};
-  override shown: { dotNotes?: PictureNote[] } = {};
+  override shown: DiagramPicture = {};
 
   static meta = {
     sources: [
@@ -57,74 +56,28 @@ export default class TailwindGamutExplainer extends Scene {
     ],
   } satisfies ExplainerMeta;
   static settings = [
-    {
-      id: 'shade',
-      label: 'Shade',
-      default: '500',
-      options: SHADES.map((v) => ({ value: v, label: v })),
-    },
+    setting('shade', 'Shade', SHADES, '500'),
     setting('screen', 'Screen', [['srgb', 'sRGB'], ['p3', 'Display P3']]),
   ] as const;
 
   override async construct() {
-    const values = settingsOf(this, TailwindGamutExplainer),
-      shade = values.shade,
-      screen = values.screen;
-    const all = rows(shade),
-      sum = summarize(shade);
+    const { shade, screen } = settingsOf(this, TailwindGamutExplainer);
+    const sum = summarize(shade), all = sum.rows;
     const s = stage(this, { style: STYLE, headingSize: 0.6 });
     const ink = s.look.ink;
     const n = sum.count,
       out = sum.outsideSrgb.length;
     const tw = `Tailwind ${shade}`;
 
-    /** Lines of text wrapped to the side column, from `top` down. */
-    const lines = (texts: readonly string[], top: number, size = SIZE) => sideLines(texts, top, ink, size);
-    /** The key: one swatch per curve shown, in the curve's own colour, at the foot of the side column. */
-    const key = (d: Diagram, curves: readonly Curve[]) => radarKey(d, curves, ink);
-    /** A card at the top of the side column, lines under it, and the key at its foot, entering together. */
-    const column = async (
-      d: Diagram | null,
-      cardRows: readonly (readonly [string, string])[],
-      texts: readonly string[],
-      curves: readonly Curve[] = [],
-    ) => {
-      const c = cardRows.length ? card(s.drawing, cardRows, { at: SIDE, align: 'top', size: SIZE }) : null;
-      if (c) c.shift([SIDE[0] - c.box()![0], 0]);
-      const { made } = lines(texts, SIDE[3] - (c ? c.height() + 0.3 : 0));
-      if (c || made.length) await s.enter(...(c ? [c] : []), ...made);
-      if (d && curves.length) {
-        const k = key(d, curves);
-        await s.enter(new Group(...k.mobs), { describe: k.describe });
-      }
+    const column = async (texts: readonly string[], legend = curves) => {
+      const { made } = sideLines(texts, SIDE[3], ink);
+      await s.enter(...made);
+      const key = radarKey(d, legend, ink);
+      await s.enter(new Group(...key.mobs), { describe: key.describe });
     };
 
-    /**
-     * A colour's value, said on its Tailwind dot in a note, whose spoke name is beside it: on the
-     * first side, across the spoke first, where the note meets none of the chart's words (spoke
-     * names and ring values) or the notes so far; failing that, where it covers least.
-     */
-    const said: Box[] = [];
-    // The notes on the dots are how the radar is shown, not the model: they live in `shown`, the radar
-    // is shown by a view that draws them, and a note is `shown` changed and the view synced. For a
-    // reveal or a morph the live radar comes back.
-    const dotNotes = () => this.shown.dotNotes ?? [];
-    let radarView: View | null = null;
-    const showNotes = async (notes: PictureNote[]) => {
-      this.shown.dotNotes = notes;
-      await radarView!.sync({ runTime: 0.35 });
-    };
-    /** The next step's slate: the notes leave `shown`, the live radar comes back, and the side column goes. */
-    const nextSlate = async (d: Diagram) => {
-      if (radarView) {
-        await showNotes([]);
-        s.liveDiagram(d);
-        radarView = null;
-      }
-      await s.clearOverlays();
-      said.length = 0;
-    };
-    const onDot = async (d: Diagram, family: string, text: string) => {
+    // Prefer notes across the spoke. Measure the actual note, including the frame clamp.
+    const onDot = async (family: string, text: string) => {
       const i = all.findIndex((r) => r.family === family);
       const dot = d.get(`dot:tw:${i}`).box()!,
         ring = d.get('ring:0').box()!;
@@ -150,30 +103,19 @@ export default class TailwindGamutExplainer extends Scene {
         .filter((id) => id.startsWith('axis-label:') || id.startsWith('tick'))
         .map((id) => d.get(id).box())
         .filter((b): b is Box => !!b);
-      const taken = [...words, ...said];
-      const size = 0.22,
-        w = new Text(text, { fontSize: size }).width() + size * 1.4,
-        h = size * 1.85;
-      const cx = (dot[0] + dot[2]) / 2,
-        cy = (dot[1] + dot[3]) / 2;
-      // Where note() puts a note on each side, 0.14 off the dot.
-      const boxAt = (side: Side): Box =>
-        side === 'right'
-          ? [dot[2] + 0.14, cy - h / 2, dot[2] + 0.14 + w, cy + h / 2]
-          : side === 'left'
-            ? [dot[0] - 0.14 - w, cy - h / 2, dot[0] - 0.14, cy + h / 2]
-            : side === 'above'
-              ? [cx - w / 2, dot[3] + 0.14, cx + w / 2, dot[3] + 0.14 + h]
-              : [cx - w / 2, dot[1] - 0.14 - h, cx + w / 2, dot[1] - 0.14];
+      const notes = this.shown.notes ?? [];
+      const taken = [...words, ...notes.map(note => d.notePicture(note.id, note.text, note).box()!)];
+      const id = `dot:tw:${i}`;
       const overlap = (a: Box, b: Box) =>
         Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) *
         Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
-      const cost = (sd: Side) => taken.reduce((sum, b) => sum + overlap(boxAt(sd), b), 0);
       const sides = [...across, ...along];
-      const best = sides.find((sd) => cost(sd) === 0) ?? sides.reduce((a, b) => (cost(b) < cost(a) ? b : a));
-      said.push(boxAt(best));
-      radarView ??= s.diagramView(d, (_st, sh) => ({ notes: sh.dotNotes ?? [] }));
-      await showNotes([...dotNotes(), { id: `dot:tw:${i}`, text, side: best, size }]);
+      const best = sides.map(side => {
+        const box = d.notePicture(id, text, { side }).box()!;
+        return { side, cost: taken.reduce((sum, b) => sum + overlap(box, b), 0) };
+      }).reduce((a, b) => b.cost < a.cost ? b : a);
+      this.shown.notes = [...notes, { id, text, side: best.side }];
+      await radarView.sync({ runTime: 0.35 });
     };
 
     // ------------------------------------------------------------------ the opening
@@ -181,12 +123,12 @@ export default class TailwindGamutExplainer extends Scene {
     // (l.322–323) are hex. The 17 coloured families come first (l.10–212), then nine greys. Blog l.358–360: "We've upgraded the entire default
     // color palette from rgb to oklch, taking advantage of the wider gamut to make the colors more vivid in
     // places where we were previously limited by the sRGB color space."
-    await readerFrames(s, shade, screen, { kind: 'short' });
+    await readerFrames(s, sum, screen, { kind: 'short' });
     // Colours that round to the leader's share: the radar draws them at the same radius.
     const level = all.filter((r) => r.family !== sum.mostOfSrgb.family && r.ofSrgb === sum.mostOfSrgb.value).map((r) => r.family);
 
     // ------------------------------------------------------------------ srgb-edge
-    const srgbCurve: Curve = { id: 'srgb', label: 'sRGB edge', values: all.map((r) => r.srgb) };
+    const srgbCurve = { id: 'srgb', label: 'sRGB edge', values: all.map((r) => r.srgb) } satisfies Curve;
     const twCurve: Curve = { id: 'tw', label: tw, values: all.map((r) => r.C) };
     const gap = sum.hueGap;
     await this.step('srgb-edge', {
@@ -195,11 +137,10 @@ export default class TailwindGamutExplainer extends Scene {
       caption: `Each spoke is one of Tailwind’s ${n} coloured families at shade ${shade}, labelled with its hue. The outline marks the most chroma an sRGB screen can show at that colour’s own lightness and hue, its sRGB edge. A single chroma cutoff would not work: the limit depends on lightness and hue together. The spokes are evenly spaced; the hues are not: ${gap.lo.from} to ${gap.lo.to} is ${gap.lo.value}°, ${gap.hi.from} to ${gap.hi.to} ${gap.hi.value}°.`,
     });
     await s.clear();
-    const d = await s.show({ source: radar(all, [srgbCurve, twCurve], CHROMA) }, { box: 'main', build: 'frame', runTime: 0.55 });
+    let curves: Curve[] = [srgbCurve, twCurve], scale = CHROMA;
+    const d = await s.show({ source: radar(all, curves, scale) }, { box: 'main', build: 'frame', runTime: 0.55 });
     await d.reveal(['curve:srgb']);
     await column(
-      d,
-      [],
       [
         'Distance from the centre: chroma, rings 0.05 apart.',
         `Each spoke keeps its own colour’s lightness and hue, so this is not one slice of the colour space.`,
@@ -208,82 +149,85 @@ export default class TailwindGamutExplainer extends Scene {
       [srgbCurve],
     );
     this.state.palette = all.map((r) => [r.family, r.L, r.C, r.h]);
-    this.state.srgbEdge = all.map((r) => r.srgb);
+    this.state.srgbEdge = srgbCurve.values;
 
     // ------------------------------------------------------------------ palette
+    const stillLeads = sum.mostOfSrgb.family === sum.furthest.family;
     await this.step('palette', {
       title: `${out} of the ${n} ${shade} shades lie outside sRGB`,
       line: 'Keep the palette fixed. Change how you measure the overshoot.',
       predict: {
         prompt: `Will ${sum.furthest.family} still lead as a percentage of its own sRGB limit?`,
         options: ['Yes', 'No'],
-        answer: sum.mostOfSrgb.family === sum.furthest.family ? 'Yes' : 'No',
+        answer: stillLeads ? 'Yes' : 'No',
       },
       caption: `Most of these colours lie outside sRGB, so an sRGB screen shows them less vivid than written. Tailwind’s own chroma for each colour is drawn over the edge: ${out} of ${n} lie outside, and only ${listed(sum.insideSrgb)} fit. In raw chroma, ${sum.furthest.family}-${shade} overshoots most, by ${sum.furthest.value.toFixed(3)}. Each spoke has its own limit, so a smaller overshoot can take up a larger share.`,
     });
-    await nextSlate(d);
+    await s.clearOverlays();
     await d.reveal(['curve:tw']);
-    await onDot(d, sum.furthest.family, `+${sum.furthest.value.toFixed(3)}`);
-    await column(d, [], [`Inside sRGB: ${listed(sum.insideSrgb)}.`], [srgbCurve, twCurve]);
+    const radarView = s.diagramView(d, (_st, shown) => shown);
+    // Each comparison states the new curves once. The same IDs drive the edit and legend.
+    const compare = async (next: Curve[]) => {
+      this.shown = {};
+      await radarView.sync({ runTime: 0.35 });
+      await s.clearOverlays();
+      const ops: Record<string, unknown>[] = [];
+      if (scale !== SHARE) ops.push({ kind: 'set_config', ...SHARE });
+      for (const curve of next) {
+        const { id, label, values } = curve;
+        const previous = curves.find(c => c.id === id);
+        if (!previous) ops.push({ kind: 'add_curve', id, label, values });
+        else {
+          if (previous.values !== values) ops.push({ kind: 'set_curve_values', id, values });
+          if (previous.label !== label) ops.push({ kind: 'set_curve_label', id, label });
+        }
+      }
+      await s.liveDiagram(d, () => d.morph({ source: radar(all, next, SHARE) }, { ops }));
+      scale = SHARE;
+      curves = next;
+    };
+    await onDot(sum.furthest.family, `+${sum.furthest.value.toFixed(3)}`);
+    await column([`Inside sRGB: ${listed(sum.insideSrgb)}.`]);
     this.state.outsideSrgb = sum.outsideSrgb;
     this.state.furthest = sum.furthest;
 
     // ------------------------------------------------------------------ share
     const edge100 = all.map(() => 100);
-    const shareCurves: Curve[] = [
-      { ...srgbCurve, values: edge100 },
-      { ...twCurve, values: all.map((r) => r.ofSrgb) },
-    ];
+    const srgb100 = { ...srgbCurve, values: edge100 };
+    const twOfSrgb = { ...twCurve, values: all.map((r) => r.ofSrgb) };
+    const shareCurves = [srgb100, twOfSrgb];
     await this.step('share', {
-      title: `Answer: as a share of its edge, ${sum.mostOfSrgb.family}-${shade} reaches ${pct(sum.mostOfSrgb.value)}`,
+      title: `${stillLeads ? 'Yes' : 'No'}. As a share of its edge, ${sum.mostOfSrgb.family}-${shade} reaches ${pct(sum.mostOfSrgb.value)}`,
       line: `The edge is now the 100 ring; ${sum.leastOfSrgb.family} has most room, at ${pct(sum.leastOfSrgb.value)}.`,
       caption: `The same colours, each as a percentage of the sRGB edge on its own spoke: the edge becomes the 100 ring, and every colour past it shows. ${sum.mostOfSrgb.family} goes furthest, to ${pct(sum.mostOfSrgb.value)}${
-        sum.mostOfSrgb.family === sum.furthest.family ? '' : `: its edge is lower than ${sum.furthest.family}’s, so a smaller overshoot is a larger share of it`
+        stillLeads ? '' : `: its edge is lower than ${sum.furthest.family}’s, so a smaller overshoot is a larger share of it`
       }.${level.length ? ` ${listed(level)} ${level.length === 1 ? 'is' : 'are'} level with it to one decimal.` : ''} ${sum.leastOfSrgb.family} has the most room, at ${pct(sum.leastOfSrgb.value)}. The centre is now 50%, and the rings are 25 points apart.`,
     });
-    await nextSlate(d);
-    await d.morph(
-      { source: radar(all, shareCurves, SHARE) },
-      {
-        ops: [
-          { kind: 'set_config', min: SHARE.min, max: SHARE.max, ticks: SHARE.ticks },
-          { kind: 'set_curve_values', id: 'srgb', values: [...shareCurves[0]!.values] },
-          { kind: 'set_curve_values', id: 'tw', values: [...shareCurves[1]!.values] },
-        ],
-      },
-    );
-    await onDot(d, sum.mostOfSrgb.family, pct(sum.mostOfSrgb.value));
-    await onDot(d, sum.leastOfSrgb.family, pct(sum.leastOfSrgb.value));
-    await column(d, [], ['Ring 100 is the sRGB edge.', 'Rings: 75, 100, 125 and 150% of the edge.'], shareCurves);
-    this.state.ofSrgb = all.map((r) => r.ofSrgb);
+    await compare(shareCurves);
+    await onDot(sum.mostOfSrgb.family, pct(sum.mostOfSrgb.value));
+    await onDot(sum.leastOfSrgb.family, pct(sum.leastOfSrgb.value));
+    await column(['Ring 100 is the sRGB edge.', 'Rings: 75, 100, 125 and 150% of the edge.']);
+    this.state.ofSrgb = twOfSrgb.values;
 
     // ------------------------------------------------------------------ p3-edge
-    const p3Curve: Curve = { id: 'p3', label: 'Display P3 edge', values: all.map((r) => r.p3OfSrgb) };
-    const withP3 = [...shareCurves, p3Curve];
+    const p3Curve = { id: 'p3', label: 'Display P3 edge', values: all.map((r) => r.p3OfSrgb) } satisfies Curve;
     const near = sum.nearestP3;
     await this.step('p3-edge', {
       title: `None of the ${n} lie outside Display P3`,
       line: `Closest to the P3 edge: ${near.family}-${shade}, at ${pct(near.value)} of it.`,
       caption: `The Display P3 edge on the same scale lies beyond sRGB’s on every spoke, from ${pct(sum.p3OfSrgb.lo.value)} at ${sum.p3OfSrgb.lo.family} to ${pct(sum.p3OfSrgb.hi.value)} at ${sum.p3OfSrgb.hi.family}. All ${n} colours fit inside it. The closest is ${near.family}-${shade}, at ${pct(near.value)} of the P3 edge, ${near.spare.toFixed(3)} chroma short of it.`,
     });
-    await nextSlate(d);
-    await d.morph(
-      { source: radar(all, withP3, SHARE) },
-      { ops: [{ kind: 'add_curve', id: 'p3', label: p3Curve.label, values: [...p3Curve.values] }] },
-    );
-    await onDot(d, near.family, pct(near.value));
+    await compare([...shareCurves, p3Curve]);
+    await onDot(near.family, pct(near.value));
     await column(
-      d,
-      [],
       [
         `Outside P3: ${sum.outsideP3.length ? `${sum.outsideP3.length} of ${n}` : 'none'}.`,
         `${near.family}-${shade} reaches ${pct(near.value)} of the P3 edge, ${near.spare.toFixed(3)} chroma short of it.`,
       ],
-      withP3,
     );
     this.state.outsideP3 = sum.outsideP3;
     this.state.nearestP3 = near;
-    this.state.p3OfSrgb = all.map((r) => r.p3OfSrgb);
+    this.state.p3OfSrgb = p3Curve.values;
 
     // ------------------------------------------------------------------ screen
     if (screen === 'srgb') {
@@ -296,64 +240,44 @@ export default class TailwindGamutExplainer extends Scene {
       const mapped: Curve = { id: 'tw', label: `${tw} on sRGB`, values: all.map((r) => r.shownOfSrgb) };
       const lost = sum.lost;
       await this.step('srgb-screen', {
-          title: `On an sRGB screen, the ${out} land on its edge`,
+        title: `On an sRGB screen, the ${out} land on its edge`,
         line: `Chroma drops to the edge; ${lost.family}-${shade} loses most, ${lost.from.toFixed(3)} to ${lost.to.toFixed(3)}.`,
         caption: `The authored colours stayed fixed. In this model, binary search lowers chroma at fixed lightness and hue, then clips. Hue moves by up to ${sum.hueShift.value}°. These numbers describe the mapping, not a measurement of your screen. ${lost.family}-${shade} loses most chroma: ${lost.from.toFixed(3)} to ${lost.to.toFixed(3)}.`,
       });
-      await nextSlate(d);
-      await d.morph(
-        { source: radar(all, [shareCurves[0]!, mapped, p3Curve], SHARE) },
-        {
-          ops: [
-            { kind: 'set_curve_values', id: 'tw', values: [...mapped.values] },
-            { kind: 'set_curve_label', id: 'tw', label: mapped.label },
-          ],
-        },
-      );
-      await onDot(d, lost.family, `−${lost.value.toFixed(3)}`);
+      await compare([srgb100, mapped, p3Curve]);
+      await onDot(lost.family, `−${lost.value.toFixed(3)}`);
       await column(
-        d,
-        [],
         [
           `${out} of ${n} lowered; hue moves up to ${sum.hueShift.value}°.`,
           `${lost.family}-${shade}: chroma ${lost.from.toFixed(3)} to ${lost.to.toFixed(3)}.`,
           'Each lowered colour is measured against the edge at its new lightness and hue.',
           'CSS Color 4 also allows two other methods, EdgeSeeker and ray trace; these numbers are binary search’s.',
         ],
-        [shareCurves[0]!, mapped, p3Curve],
       );
       this.state.shown = all.map((r) => [r.family, r.shown, r.hueShift, r.shownOfSrgb]);
     } else {
       // Overview.bs l.6439–6440: the CSS gamut mapping algorithms "implement a relative colorimetric intent,
       // thus colors inside the destination gamut are unchanged".
-      const p3Share: Curve[] = [
-        { ...srgbCurve, values: all.map((r) => r.srgbOfP3) },
-        { ...twCurve, values: all.map((r) => r.ofP3) },
-        { ...p3Curve, values: edge100 },
-      ];
       await this.step('p3-screen', {
-          title: `On a Display P3 screen, all ${n} show as written`,
+        title: `On a Display P3 screen, all ${n} show as written`,
         line: `Ring 100 is now the P3 edge; sRGB’s falls to ${pct(sum.srgbOfP3.lo.value)}–${pct(sum.srgbOfP3.hi.value)} of it.`,
         caption: `Now each spoke is measured against the Display P3 edge, the new 100 ring. All ${n} colours fit without changing any Tailwind value. This models the P3 gamut and cannot establish how your display is calibrated. The sRGB edge falls to ${pct(sum.srgbOfP3.lo.value)}–${pct(sum.srgbOfP3.hi.value)} of P3’s; ${near.family} comes closest, at ${pct(near.value)}.`,
       });
-      await nextSlate(d);
-      await d.morph(
-        { source: radar(all, p3Share, SHARE) },
-        { ops: p3Share.map((c) => ({ kind: 'set_curve_values', id: c.id, values: [...c.values] })) },
-      );
-      await onDot(d, near.family, pct(near.value));
-      if (sum.leastOfP3.family !== near.family) await onDot(d, sum.leastOfP3.family, pct(sum.leastOfP3.value));
+      this.state.srgbOfP3 = all.map((r) => r.srgbOfP3);
+      this.state.ofP3 = all.map((r) => r.ofP3);
+      await compare([
+        { ...srgbCurve, values: this.state.srgbOfP3 },
+        { ...twCurve, values: this.state.ofP3 },
+        { ...p3Curve, values: edge100 },
+      ]);
+      await onDot(near.family, pct(near.value));
+      if (sum.leastOfP3.family !== near.family) await onDot(sum.leastOfP3.family, pct(sum.leastOfP3.value));
       await column(
-        d,
-        [],
         [
           'Ring 100 is now the Display P3 edge.',
           'Each spoke is now a percentage of the P3 edge at that colour’s lightness and hue.',
         ],
-        p3Share,
       );
-      this.state.ofP3 = all.map((r) => r.ofP3);
-      this.state.srgbOfP3 = all.map((r) => r.srgbOfP3);
     }
   }
 }

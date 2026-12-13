@@ -1,7 +1,7 @@
 import { Group, Line, Rectangle, Text } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
-import { rows, summarize, cssMap, linearRgb, THEME_LINES } from './model.ts';
-import type { Row, Shade, Space } from './model.ts';
+import { cssMap, linearRgb, THEME_LINES } from './model.ts';
+import type { Row, Summary, Space } from './model.ts';
 import { label } from '../../../explain/drawing.ts';
 import type { Diagram, Stage, StagedStepsOptions } from '../../../explain/index.ts';
 import { mermaid, regionBox } from '../../../explain/index.ts';
@@ -19,10 +19,9 @@ function painted(L: number, C: number, h: number): string {
  * The opening: the shade's colour that goes furthest past sRGB, as written and as an sRGB screen paints
  * it. The comparison is the same whichever screen the reader picks; the screen decides the last step.
  */
-export function frames(stage: Stage, shade: Shade, screen: Space, opts?: StagedStepsOptions): Promise<void> {
-  const all = rows(shade),
-    sum = summarize(shade),
-    most = all.find((r) => r.family === sum.mostOfSrgb.family)!;
+export function frames(stage: Stage, sum: Summary, screen: Space, opts?: StagedStepsOptions): Promise<void> {
+  const { shade, rows } = sum;
+  const most = rows.find((r) => r.family === sum.mostOfSrgb.family)!;
   const preview = painted(most.L, most.C, most.h);
   const written = /oklch\([^)]*\)/.exec(THEME_LINES[most.line]!)![0];
   const name = `${most.family}-${shade}`;

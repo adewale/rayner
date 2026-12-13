@@ -44,8 +44,8 @@
 // ray trace), not a reader's screen, its calibration, colour management or a browser's own mapping.
 
 export type Space = 'srgb' | 'p3';
-export type Shade = '300' | '500' | '700';
-export const SHADES: readonly Shade[] = ['300', '500', '700'];
+export const SHADES = ['300', '500', '700'] as const;
+export type Shade = (typeof SHADES)[number];
 export const FAMILIES = [
   'red', 'orange', 'amber', 'yellow', 'lime', 'green', 'emerald', 'teal', 'cyan',
   'sky', 'blue', 'indigo', 'violet', 'purple', 'fuchsia', 'pink', 'rose',
@@ -318,6 +318,7 @@ export interface Fact {
 }
 export interface Summary {
   shade: Shade;
+  rows: readonly Row[];
   count: number;
   outsideSrgb: Family[];
   insideSrgb: Family[];
@@ -358,6 +359,7 @@ export function summarize(shade: Shade): Summary {
   return {
     shade,
     count: all.length,
+    rows: all,
     outsideSrgb: all.filter((r) => r.outsideSrgb).map((r) => r.family),
     insideSrgb: all.filter((r) => !r.outsideSrgb).map((r) => r.family),
     outsideP3: all.filter((r) => r.outsideP3).map((r) => r.family),
