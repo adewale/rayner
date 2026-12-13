@@ -1,7 +1,7 @@
 import { frames as readerFrames, colourKey, giveUpTable, heatMap, KEY_TOP, KEY_PITCH } from './picture.ts';
 import { Scene, Create, keyed } from '../../../src/index.ts';
 import { callout } from '../../../explain/drawing.ts';
-import { stage, settingsOf, answerOf } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, answerOf } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import {
   COLOURS,
@@ -10,7 +10,6 @@ import {
   PARTICIPANTS,
   SCORE,
   SESSION,
-  colourOf,
   gaveUp,
   giveUps,
   journey,
@@ -73,7 +72,7 @@ type FilesState = {
   key?: Record<string, number | null>;
   giveUps?: { mine: number[]; others: Record<string, Participant[]>; total: number };
   /** Each task the journey shows, with this participant's score on it. */
-  journey?: [number, number | null][];
+  journey?: [number, number][];
 };
 
 export default class GnomeFilesExplainer extends Scene {
@@ -87,21 +86,12 @@ export default class GnomeFilesExplainer extends Scene {
       'every one of the six gave up at least once',
     ),
   } satisfies ExplainerMeta;
-  static settings = [
-    {
-      id: 'participant',
-      label: 'Participant',
-      default: 'P1',
-      options: PARTICIPANTS.map((p) => ({ value: p, label: p })),
-    },
-  ] as const;
+  static settings = [setting('participant', 'Participant', PARTICIPANTS, 'P1')];
 
   override async construct() {
     const answer = answerOf(this);
     const p = settingsOf(this, GnomeFilesExplainer).participant;
     const s = stage(this, { style: STYLE, headingSize: 0.6 });
-    const ink = s.look.ink,
-      colours = s.look;
 
     // ------------------------------------------------------------------ who was studied, and how it was scored
     await this.step('test', {
@@ -116,20 +106,20 @@ export default class GnomeFilesExplainer extends Scene {
         'Researchers for GNOME’s design team watched six first-time GNOME users, aged 21 to 47, try eleven tasks in test builds of Files 47. Their report colours each attempt from green, no difficulty, to black, could not complete; gray marks an approach the study excluded. This page also scores green 5 down to black 1 for its charts; that spacing is its choice, not a measured interval.',
     });
     await s.clear();
-    const key = keyed(colourKey(ink, SIZE), 'colour-key');
+    const key = keyed(colourKey(s.look.ink, SIZE), 'colour-key');
     await s.enter(key, {
       describe: `The report’s colour key with this page’s scores: ${COLOURS.map((c) => `${c}, ${SCORE[c] ?? 'no score'}, ${MEANING[c]}`).join('; ')}`,
     });
     s.opening(key);
     await s.note('Colours and meanings: the report, page 7.', {
-      at: [0, KEY_TOP - 6 * KEY_PITCH - 0.1],
+      at: [0, KEY_TOP - COLOURS.length * KEY_PITCH - 0.1],
       size: SIZE,
     });
     await s.note('Scores: this page’s, for its charts.', {
-      at: [0, KEY_TOP - 6 * KEY_PITCH - 0.75],
+      at: [0, KEY_TOP - COLOURS.length * KEY_PITCH - 0.75],
       size: SIZE,
     });
-    this.state.key = Object.fromEntries(COLOURS.map((c) => [c, SCORE[c]]));
+    this.state.key = { ...SCORE };
 
     // ------------------------------------------------------------------ one task, then all six people
     await s.steps(readerFrames(p), { kind: 'short' });
@@ -150,7 +140,7 @@ export default class GnomeFilesExplainer extends Scene {
     });
     await s.clear();
     {
-      const { table, rest, outline } = giveUpTable(p, lost, all.length, colours);
+      const { table, rest, outline } = giveUpTable(p, lost, all.length, s.look);
       s.opening(table, rest);
       await s.enter(table, rest, outline, {
         describe: `Give-ups by task and participant, ${p} outlined: ${lost
@@ -171,7 +161,7 @@ export default class GnomeFilesExplainer extends Scene {
     });
     await s.clear();
     {
-      const { grid, outline, rowBox } = heatMap(p, colours);
+      const { grid, outline, rowBox } = heatMap(p, s.look);
       await s.enter(grid, outline, {
         describe: `The whole heat map as scores, rows in session order, ${p} outlined: ${SESSION.map(
           (n) => `${n} ${name(n)}: ${PARTICIPANTS.map((q) => `${q} ${scoreOf(n, q) ?? 'gray'}`).join(', ')}`,
@@ -197,9 +187,9 @@ export default class GnomeFilesExplainer extends Scene {
     const first = GROUPS.findIndex((group) => group.includes(mine[0]!)),
       j = journey(p, first),
       group = GROUPS[first]!,
-      shown = j.sections.flatMap((x) => x.tasks.map((t) => t.n)),
-      quit = group.filter((n) => colourOf(n, p) === 'black'),
-      calm = shown.filter((n) => !quit.includes(n) && scoreOf(n, p)! >= 4);
+      shown = j.sections.flatMap((section) => section.tasks),
+      quit = shown.filter((t) => t.score === SCORE.black).map((t) => t.n),
+      calm = shown.filter((t) => t.score >= 4).map((t) => t.n);
     const gray = shown.length < group.length ? ` ${p}’s Select All is outside the study’s scope, the report’s gray: no column.` : '';
     await this.step('journey', {
       kind: 'detail',
@@ -219,7 +209,7 @@ export default class GnomeFilesExplainer extends Scene {
         ),
       ),
     }));
-    this.state.journey = shown.map((n) => [n, scoreOf(n, p)]);
+    this.state.journey = shown.map(({ n, score }) => [n, score]);
     await journeyView.sync({ runTime: 0.45 });
   }
 }
