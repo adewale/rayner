@@ -179,8 +179,8 @@ export function pkceFlow(attacker: boolean, verifier = VERIFIER, guess = GUESS):
  * with the server's answer. The order is the network's and the device's, so any order the protocol allows can
  * happen; `signInNext` refuses what it does not allow. The state is who holds what, not the order that got there.
  */
-export type SignInEvent = 'AUTHORIZE' | 'AUTHORIZE_S256' | 'REDIRECT' | 'INTERCEPT' | 'CLIENT_REDEEMS' | 'APP_REDEEMS';
-export const SIGN_IN_EVENTS: readonly SignInEvent[] = ['AUTHORIZE', 'AUTHORIZE_S256', 'REDIRECT', 'INTERCEPT', 'CLIENT_REDEEMS', 'APP_REDEEMS'];
+export const SIGN_IN_EVENTS = ['AUTHORIZE', 'AUTHORIZE_S256', 'REDIRECT', 'INTERCEPT', 'CLIENT_REDEEMS', 'APP_REDEEMS'] as const;
+export type SignInEvent = typeof SIGN_IN_EVENTS[number];
 /** What one app holds: the code, once a redirect brought it, and the server's answer to its token request. */
 export interface Holder {
   code: boolean;

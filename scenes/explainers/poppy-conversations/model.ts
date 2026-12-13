@@ -395,9 +395,9 @@ export type LineKey = keyof typeof LINES;
 /** One turn of speech: who said it, what, and at which table (the conversation, or the Direct Conversation). */
 export type Turn = { speaker: Speaker; line: LineKey; at: 'main' | 'direct' };
 
-export type TableEvent = 'ask' | 'you' | 'read' | 'person' | 'joins' | 'invite' | 'direct' | 'close';
 /** Every event, in the order the player shows its buttons: the agent's requests, then the Company's moves. */
-export const TABLE_EVENTS: readonly TableEvent[] = ['ask', 'you', 'read', 'person', 'joins', 'invite', 'direct', 'close'];
+export const TABLE_EVENTS = ['ask', 'you', 'read', 'person', 'joins', 'invite', 'direct', 'close'] as const;
+export type TableEvent = typeof TABLE_EVENTS[number];
 
 /**
  * The table. `main` is the conversation the agent started, with its four state fields (null before

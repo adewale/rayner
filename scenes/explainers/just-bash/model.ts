@@ -50,8 +50,8 @@ export const FILE = 'shout.txt';
  * The script's command lines: the pipeline with its redirect, run on the newest shell, whose returned shell the caller
  * keeps; cat shout.txt on the newest shell; cat shout.txt on s0, the shell the caller started with; and ls.
  */
-export type BashEvent = 'RUN_PIPELINE' | 'CAT_NEWEST' | 'CAT_S0' | 'LS';
-export const BASH_EVENTS: readonly BashEvent[] = ['RUN_PIPELINE', 'CAT_NEWEST', 'CAT_S0', 'LS'];
+export const BASH_EVENTS = ['RUN_PIPELINE', 'CAT_NEWEST', 'CAT_S0', 'LS'] as const;
+export type BashEvent = typeof BASH_EVENTS[number];
 /** The command line each event runs, as the reader types it. */
 export const COMMAND: Record<BashEvent, string> = {
   RUN_PIPELINE: `echo hello | tr a-z A-Z > ${FILE}`,

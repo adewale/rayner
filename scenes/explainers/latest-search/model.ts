@@ -51,8 +51,8 @@ export const SEARCH_CODE = [
  * runs: publish if there is no guard, or if the search's ticket is still the latest. `raceNext` is
  * pure, so exploring it reaches every interleaving; the test compares each with real promises.
  */
-export type RaceEvent = 'start A' | 'start B' | 'A lands' | 'B lands';
-export const RACE_EVENTS: readonly RaceEvent[] = ['start A', 'start B', 'A lands', 'B lands'];
+export const RACE_EVENTS = ['start A', 'start B', 'A lands', 'B lands'] as const;
+export type RaceEvent = typeof RACE_EVENTS[number];
 export interface RaceState {
   guarded: boolean;
   /** The counter a search takes its ticket from. */

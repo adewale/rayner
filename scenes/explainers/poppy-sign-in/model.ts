@@ -406,9 +406,9 @@ export type World = {
   last: Last | null;
 };
 
-export type SignInEvent = 'ask' | 'approve-all' | 'approve-read' | 'collect' | 'trick' | 'thief' | 'sign-out' | 'disconnect';
 /** Every event, in the order the player shows its buttons. */
-export const SIGN_IN_EVENTS: readonly SignInEvent[] = ['ask', 'approve-all', 'approve-read', 'collect', 'trick', 'thief', 'sign-out', 'disconnect'];
+export const SIGN_IN_EVENTS = ['ask', 'approve-all', 'approve-read', 'collect', 'trick', 'thief', 'sign-out', 'disconnect'] as const;
+export type SignInEvent = typeof SIGN_IN_EVENTS[number];
 
 export const start = (flow: Flow): World => ({ flow, sign: null, holds: null, ended: false, last: null });
 

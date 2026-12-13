@@ -5,9 +5,9 @@ import type { Refusal } from '../../../explain/index.ts';
 // and draws nothing, so its test can check every state and every refusal.
 
 export type Door = 'open' | 'closed' | 'locked';
-export type DoorEvent = 'open' | 'close' | 'lock' | 'unlock';
 /** Every event, in the order the player shows its buttons. */
-export const DOOR_EVENTS: readonly DoorEvent[] = ['open', 'close', 'lock', 'unlock'];
+export const DOOR_EVENTS = ['open', 'close', 'lock', 'unlock'] as const;
+export type DoorEvent = typeof DOOR_EVENTS[number];
 export type DoorState = { door: Door };
 
 /** Where the door starts: open. */

@@ -418,8 +418,8 @@ export const BASE_WEB: Web = {
 };
 
 /** Who serves the document the agent fetches: the events a reader chooses between. */
-export type Server = 'shop' | 'uk' | 'copy' | 'claim' | 'upload' | 'small' | 'outage';
-export const SERVER_ORDER: readonly Server[] = ['shop', 'copy', 'claim', 'upload', 'small', 'outage', 'uk'];
+export const SERVER_ORDER = ['shop', 'copy', 'claim', 'upload', 'small', 'outage', 'uk'] as const;
+export type Server = typeof SERVER_ORDER[number];
 /** For each: the domain the agent starts from, the web it sees and the issuer it already knows. */
 export const SERVERS: Record<Server, { start: string; web: Web; known: string | null }> = {
   shop: { start: 'www.example.com', web: BASE_WEB, known: null },

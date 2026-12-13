@@ -168,9 +168,9 @@ export type World = {
   last: Exchange | null;
 };
 
-export type PoppyEvent = 'discover' | 'cart' | 'browse' | 'chat' | 'exchange' | 'sign-in' | 'thief' | 'sign-out';
 /** Every event, in the order the player shows its buttons. */
-export const POPPY_EVENTS: readonly PoppyEvent[] = ['discover', 'cart', 'browse', 'chat', 'exchange', 'sign-in', 'thief', 'sign-out'];
+export const POPPY_EVENTS = ['discover', 'cart', 'browse', 'chat', 'exchange', 'sign-in', 'thief', 'sign-out'] as const;
+export type PoppyEvent = typeof POPPY_EVENTS[number];
 
 /** Before anything is sent: the Company knows nothing, and the agent holds no token. */
 export const start = (approves: readonly Scope[]): World => ({ approves, found: false, started: false, cart: false, grant: false, linked: 'no', last: null });

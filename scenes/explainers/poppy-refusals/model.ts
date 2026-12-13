@@ -289,8 +289,8 @@ export function healthy(key: OpKey = 'exchange', o: Setup = {}) {
 }
 
 /** The troubles the reader can cause, each sending the request into one refusal. */
-export type Trouble = 'expire' | 'read-only' | 'delegation' | 'end' | 'old-copy' | 'too-fast' | 'mcp';
-export const TROUBLES: readonly Trouble[] = ['expire', 'read-only', 'delegation', 'end', 'old-copy', 'too-fast', 'mcp'];
+export const TROUBLES = ['expire', 'read-only', 'delegation', 'end', 'old-copy', 'too-fast', 'mcp'] as const;
+export type Trouble = typeof TROUBLES[number];
 /** The operation a trouble sends: the jacket exchange, or the MCP sizing call. */
 export const opFor = (t: Trouble): OpKey => (t === 'mcp' ? 'sizes' : 'exchange');
 

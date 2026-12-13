@@ -408,9 +408,9 @@ export function tokenFor(signIn: SignIn): WebToken | null {
   return userToken(signIn === 'signed in' ? ['orders:read', 'orders:write', BROWSER_SIGN_IN] : ['orders:read', 'orders:write']);
 }
 
-export type JoinEvent = 'fetch' | 'load' | 'authorize' | 'submit' | 'browse' | 'forge' | 'phish';
 /** Every event, in the order the player shows its buttons. */
-export const JOIN_EVENTS: readonly JoinEvent[] = ['fetch', 'load', 'authorize', 'submit', 'browse', 'forge', 'phish'];
+export const JOIN_EVENTS = ['fetch', 'load', 'authorize', 'submit', 'browse', 'forge', 'phish'] as const;
+export type JoinEvent = typeof JOIN_EVENTS[number];
 /** The page the agent fetches without a browser, for contrast: a help article. */
 export const HELP_URL = 'https://example.com/help/exchanges';
 

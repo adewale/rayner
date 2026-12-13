@@ -531,8 +531,8 @@ export type World = {
   last: Exchange | null;
 };
 
-export type CoverageEvent = 'read tasks' | 'close account' | 'gift card' | 'report' | 'use alternative' | 'use skill';
-export const COVERAGE_EVENTS: readonly CoverageEvent[] = ['read tasks', 'close account', 'gift card', 'report', 'use alternative', 'use skill'];
+export const COVERAGE_EVENTS = ['read tasks', 'close account', 'gift card', 'report', 'use alternative', 'use skill'] as const;
+export type CoverageEvent = typeof COVERAGE_EVENTS[number];
 
 export const start = (company: Company, approves: readonly Scope[] = ['orders:read', 'orders:write']): World =>
   ({ company, approves, board: false, close: 'no', gift: 'no', skill: false, last: null });
