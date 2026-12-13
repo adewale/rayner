@@ -4,7 +4,7 @@ import { field } from './field.ts';
 
 test('a view requires the chosen field on this step, even when the state changes shape', () => {
   function read(state: { answer?: number | null } | { question: string }, key: 'answer' | 'question') {
-    return field(state, key);
+    return field(state, key) satisfies number | string | null;
   }
   const zero: ReturnType<typeof read> = 0;
   const prompt: ReturnType<typeof read> = '?';
