@@ -269,7 +269,8 @@ export default class PoppyBrowser extends Scene {
     await this.step('phish', {
       title: 'A cookie without a stamp',
       line: 'Try both cases. Which check protects each one?',
-      caption: 'A code arrives in a message. The other browser has the matching cookie, but your agent stamps only codes it reads on its own browser’s join page. No check at the shop prevents this. Only your agent’s own rule does. Try the two failures in either order.',
+      caption: 'The other browser has the cookie. Your agent refuses to stamp a code from a message. Only its own rule protects you here. '
+        + 'Open the join page, authorize the code' + (lacking ? ' twice' : '') + ' and submit the form. Now try the attacks in either order.',
     });
     await play();
   }
