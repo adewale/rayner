@@ -55,6 +55,19 @@ function fixture(): DiagramSnapshot {
 }
 const bound = (S: import('../src/index.ts').SceneClass) => bindSnapshots(S, { [diagramKey(spec)]: fixture() });
 
+test('walk and trail require pairs even when the letters of a flat path spell real links', async () => {
+  const d = new Diagram(new Scene(new NullSink()), spec, fixture(), { box: 'full' });
+  await d.build('all');
+  const path = [['A', 'B'], ['B', 'C']] as const;
+  for (const bad of [['AB', 'BC'], ['KV', 'D1'], [['A', 'B', 'C']], [['A']], [['A', 1]], [path[0], , path[1]], null]) {
+    const hops = bad as unknown as typeof path;
+    await assert.rejects(async () => d.walk(hops), { name: 'TypeError', message: /^d\.walk\(\): .*\[\['A', 'B'\]\]/ });
+    assert.throws(() => d.trail(hops), { name: 'TypeError', message: /^d\.trail\(\): .*\[\['A', 'B'\]\]/ });
+  }
+  await d.walk(path);
+  assert.deepEqual(Object.keys(d.trail(path)), ['edge:A->B#0', 'edge:B->C#0']);
+});
+
 test('the heading follows step titles; a fixed or absent heading is still possible', async () => {
   const seen: string[] = [];
   class Steps extends Scene {
