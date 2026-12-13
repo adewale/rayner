@@ -39,6 +39,23 @@ export function curveCount(v: VMobject, i: number | null = null): number {
   return v.subpaths.reduce((s, _, j) => s + curveCount(v, j), 0);
 }
 
+/** @internal Append a known run of straight segments without copying its growing prefix on every edge. */
+export function appendPolyline(path: VMobject, points: readonly Vec[]): void {
+  if (!points.length) return;
+  const data = new Float32Array(2 + 6 * (points.length - 1));
+  data.set(points[0]!);
+  for (let i = 1, offset = 2; i < points.length; i++, offset += 6) {
+    // addLineTo reads the previous anchor after Float32 rounding. Preserve that rounding here too.
+    const last: Vec = [data[offset - 2]!, data[offset - 1]!], point = points[i]!;
+    data.set(V.lerp(last, point, 1 / 3), offset);
+    data.set(V.lerp(last, point, 2 / 3), offset + 2);
+    data.set(point, offset + 4);
+  }
+  path.subpaths.push(data);
+  path.closed.push(false);
+  path.invalidateBox();
+}
+
 export class VMobject extends Mobject {
   subpaths: Float32Array[];
   closed: boolean[];

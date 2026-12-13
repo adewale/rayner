@@ -16,6 +16,7 @@
 import { Group, VMobject, Dot, Circle, keyed } from '../src/index.ts';
 import type { Mobject, Vec, Box } from '../src/index.ts';
 import { center } from '../src/box.ts';
+import { appendPolyline } from '../src/vmobject.ts';
 
 /** A point in the model: x toward latitude 0, longitude 0; y toward longitude 90° E; z toward the north pole. */
 export type Vec3 = readonly [number, number, number];
@@ -361,8 +362,7 @@ const isSurface = (points: readonly Vec3[], l: Lens) => points.every((p) => l.on
 function path(style: ConstructorParameters<typeof VMobject>[0], lines: Vec3[][], l: Lens, closed = false): VMobject {
   const m = new VMobject(style);
   for (const line of lines) {
-    m.startNewPath(l.project(line[0]!));
-    for (const p of line.slice(1)) m.addLineTo(l.project(p));
+    appendPolyline(m, line.map(p => l.project(p)));
     if (closed) m.closePath();
   }
   return m;
