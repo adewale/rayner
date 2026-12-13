@@ -130,7 +130,10 @@ test('check CLI accepts ordinary evidence and internal aliases but rejects sibli
     const initialized = cli(dir, 'init', '--machine', scene);
     assert.equal(initialized.status, 0, initialized.stderr);
     const scriptFile = join(scene, 'script.md'), script = await readFile(scriptFile, 'utf8');
-    const cite = async (name: string) => writeFile(scriptFile, script.replace(/(\*\*Checked against:\*\*[^\n]*)/, '$1 Additional local evidence: `' + name + '`.'));
+    const cite = async (names: string[]) => {
+      const paths = names.map(name => '`' + name + '`').join(', ');
+      await writeFile(scriptFile, script.replace(/(\*\*Checked against:\*\*[^\n]*)/, '$1 Additional local evidence: ' + paths + '.'));
+    };
     await writeFile(join(scene, 'ordinary.parquet'), 'independent local rows');
     await writeFile(join(dir, 'external.parquet'), 'sibling rows');
     await symlink('ordinary.parquet', join(scene, 'inside.parquet'));
@@ -140,20 +143,32 @@ test('check CLI accepts ordinary evidence and internal aliases but rejects sibli
     await symlink('../peer/inner', join(scene, 'nested'));
     await mkdir(join(scene, 'evidence'));
     await symlink('evidence', join(scene, 'folder-link'));
-    for (const name of ['ordinary.parquet', 'inside.parquet', 'evidence/../ordinary.parquet', 'folder-link/../ordinary.parquet', 'evidence/']) {
-      await cite(name);
-      const checked = cli(dir, 'check', scene, '--out', join(dir, 'checks'), '--json');
-      assert.equal(checked.status, 0, checked.stderr);
-      const report = JSON.parse(checked.stdout);
-      assert.ok(report.checkedAgainst.includes(name));
-      assert.equal(report.model.passed, 2);
-    }
-    for (const [name, diagnostic] of [['outside.parquet', /resolves outside/], ['gone.parquet', /is not in/], ['missing.unlisted-suffix', /is not in/], ['nested/../ordinary.parquet', /resolves outside/], ['missing/../ordinary.parquet', /is not in/], ['ordinary.parquet/', /is not in/]] as const) {
-      await cite(name);
-      const checked = cli(dir, 'check', scene, '--out', join(dir, 'checks'));
-      assert.equal(checked.status, 1, checked.stderr);
-      assert.match(checked.stderr, diagnostic);
-      assert.ok(checked.stderr.includes(name));
-    }
+    // Check one real project with multiple citations, without rebuilding it for each alias.
+    const accepted = ['ordinary.parquet', 'inside.parquet', 'evidence/../ordinary.parquet', 'folder-link/../ordinary.parquet', 'evidence/'];
+    await cite(accepted);
+    const checked = cli(dir, 'check', scene, '--out', join(dir, 'checks'), '--json');
+    assert.equal(checked.status, 0, checked.stderr);
+    const report = JSON.parse(checked.stdout);
+    assert.ok(Array.isArray(report.checkedAgainst));
+    for (const name of accepted) assert.ok(report.checkedAgainst.includes(name), name);
+    assert.equal(report.model.passed, 2);
+
+    const reject = async (expected: Record<string, string>) => {
+      await cite(Object.keys(expected));
+      const failed = cli(dir, 'check', scene, '--out', join(dir, 'checks'));
+      assert.equal(failed.status, 1, failed.stderr);
+      for (const [path, reason] of Object.entries(expected)) {
+        assert.ok(failed.stderr.includes('`' + path + '` ' + reason + " the explainer's folder"), failed.stderr);
+      }
+    };
+    // Each failure class must be sufficient alone. A mixed list must pair every path with its own reason.
+    await reject({ 'outside.parquet': 'resolves outside' });
+    await reject({ 'missing.unlisted-suffix': 'is not in' });
+    await reject({
+      'gone.parquet': 'is not in',
+      'nested/../ordinary.parquet': 'resolves outside',
+      'missing/../ordinary.parquet': 'is not in',
+      'ordinary.parquet/': 'is not in',
+    });
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
