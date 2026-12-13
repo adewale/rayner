@@ -358,7 +358,7 @@ In the scene, `s.view((st, _shown, drawing) => new Group(drawSlots(drawing, 'LRU
 
 ## Explore a puzzle
 
-Try moving the disks yourself after the guided solution. This is [`scenes/tutorial/hanoi`](../scenes/tutorial/hanoi), a Tower of Hanoi with three disks, or four with the **Disks** setting. `rayner check` explores all 27 arrangements of three disks and all 81 of four, and [`test/explain-tutorial.test.ts`](https://github.com/adewale/rayner/blob/main/test/explain-tutorial.test.ts) fails if the files below differ from those in the repository.
+Try moving the disks yourself after the guided solution. This is [`scenes/tutorial/hanoi`](../scenes/tutorial/hanoi), a Tower of Hanoi that starts with three disks. Use **Disks** to try a taller tower. `rayner check` explores each arrangement at each offered size, including all 27 arrangements of three disks and all 81 of four. The test in [`test/explain-tutorial.test.ts`](https://github.com/adewale/rayner/blob/main/test/explain-tutorial.test.ts) fails if the files below differ from those in the repository.
 
 ![The explainer's four steps for three disks: the tower on peg A; disks 1 and 2 moved to B; disk 3 moved to C; the tower rebuilt on C after 7 moves.](https://raw.githubusercontent.com/adewale/rayner/main/docs/images/hanoi-steps.png)
 
@@ -368,13 +368,13 @@ The script's header is what the explainer must achieve. Rayner reads it: the que
 ```md
 # How few moves can carry a tower to another peg?
 
-- **Reader:** knows the rules of the puzzle, or can read them in one sentence, and has never asked why the answer is seven.
+- **Reader:** knows how to move a disk and wants to find the shortest route.
 - **Answer:** the smaller tower moves twice and the largest disk once.
-- **Changed condition:** four disks. The count becomes 15, and disk 1's first move flips from C to B, which shows the plan nesting inside itself.
-- **Reader's own work:** predict the count first; at the end, carry the tower from the full stack on A and try to beat seven.
-- **Checked against:** nothing external. In `model.test.ts`, a search of every arrangement of three, four and five disks checks the shortest solution for each size.
+- **Changed condition:** add one disk. The smaller tower must reach B first, so the opening move switches pegs. The minimum doubles and increases by one.
+- **Reader's own work:** predict the minimum, then predict the first move for a tower one disk taller. Try a different route from A and see if it beats the guided one.
+- **Checked against:** nothing external. In `model.test.ts`, a search of every arrangement from two through six disks checks the shortest solution for each size.
 - **Grounding:** none
-- **Leaves out:** more than three pegs, and towers of more than five disks, which rest on the pattern.
+- **Leaves out:** extra pegs and other puzzle rules. The drawing is for two through five disks. The question about one more disk can reach six.
 
 ## Check yourself
 
@@ -385,21 +385,21 @@ The script's header is what the explainer must achieve. Rayner reads it: the que
 
 ## Why this explainer
 
-Most people meet the Tower of Hanoi as a puzzle about patience and learn the answer, seven, as a fact. The point of this explainer is that seven is not a fact to memorise: it falls out of one observation about the largest disk. It cannot move until everything above it is out of the way, and the only place to put "everything above it" is the spare peg. That is the same puzzle one size smaller, and once it is solved it has to be solved again to put the tower back. Three, one, three.
+The largest disk cannot move until the smaller tower is out of the way. To go directly from A to C it needs C empty too. The smaller tower must therefore reach B. After the largest disk lands, moving that same tower from B to C costs just as much. Going by way of B would require yet another transfer.
 
-The four-disk setting is there to stop the reader treating that as a trick for three disks. Fifteen is seven, one, seven; and the first move flipping to B is the plan visibly nesting, which a reader who has only memorised moves cannot explain.
+Adding a disk turns the whole solution into the first part of the next one. Its destination changes from C to B. Ask where disk 1 goes before explaining why switching the two pegs switches the first move.
 
-The live ending matters because a reader who believes seven is the minimum should be able to try to beat it and fail, with the rules refusing each illegal move and saying why.
+The guided solution ends on C. The reader can start over from A, try a different first move and see why an illegal move is refused.
 ```
 
-The model is the rules: what a move does, and why the rules refuse one, in the words the reader will see. Its [test](../scenes/tutorial/hanoi/model.test.ts) searches every arrangement, confirms that no route beats 7 moves for three disks, 15 for four or 31 for five, and checks that `solve()` takes that many:
+The model gives each move its effect or a reason for refusing it. Its [test](../scenes/tutorial/hanoi/model.test.ts) searches every arrangement for two through six disks and compares the shortest routes with `solve()`. The [scene test](../scenes/tutorial/hanoi/scene.test.ts) searches again using a separate representation of the puzzle, then checks every move and both predictions.
 
 <!-- hanoi/model.ts -->
 ```ts
 import { refuse } from 'rayner/explain';
 // The Tower of Hanoi's constraints: three pegs, one disk moved at a time from the top of a peg,
 // onto an empty peg or a larger disk. What it leaves out: more than three pegs; and the fewest-move
-// counts are proved by searching every arrangement of three, four and five disks (model.test.ts),
+// counts are proved by searching every arrangement from two through six disks (model.test.ts),
 // so larger towers rest on the pattern solve() follows, not on a search.
 
 export const MOVES = ['A→B', 'A→C', 'B→A', 'B→C', 'C→A', 'C→B'] as const;
@@ -448,17 +448,21 @@ The scene is the explanation: each step's words, and which moves it plays. How o
 ```ts
 import { Scene } from 'rayner';
 import { stage, setting, settingsOf, Machine } from 'rayner/explain';
-import { MOVES, endpoints, finished, next, plan, start } from './model.ts';
+import { MOVES, endpoints, finished, next, plan, solve, start } from './model.ts';
 import { drawTower, lift, sayTower } from './picture.ts';
 
 export default class Hanoi extends Scene {
   static meta = { sources: ['https://en.wikipedia.org/wiki/Tower_of_Hanoi'] };
-  static settings = [setting('disks', 'Disks', [['3', '3'], ['4', '4']])];
+  static settings = [setting('disks', 'Disks', ['3', '4'], '3')];
   override state = start(Number(settingsOf(this, Hanoi).disks));
 
   override async construct() {
     const n = this.state.pegs[0]!.length, [clear, largest, rebuild] = plan(n);
     const half = clear.length, total = half + 1 + rebuild.length;
+    const trip = `${half} ${half === 1 ? 'move' : 'moves'}`;
+    const taller = solve(n + 1), firstPeg = taller[0]!.at(-1)!;
+    // Compare the full route with stopping at the largest move or counting one visit per disk per peg.
+    const guesses = [half + 1, n * this.state.pegs.length, total].sort((a, b) => a - b).map(String);
     const s = stage(this, { headingSize: 0.54 });
     const tower = s.view(drawTower);
     const machine = new Machine(this, {
@@ -469,23 +473,28 @@ export default class Hanoi extends Scene {
 
     await this.step('start', { title: 'From A to C', line: 'How few moves will it take?',
       caption: `Move one top disk at a time. Place it on an empty peg or a larger disk. What must happen before disk ${n} can move?`,
-      predict: { options: ['7', '10', '15'], answer: String(total), reveal: 'solved' } });
+      predict: { options: guesses, answer: String(total), reveal: 'solved' } });
     await s.enter(tower, { describe: () => sayTower(this.state) });
     s.opening(tower, { keep: true });
 
-    await this.step('clear', { title: 'Make room', line: `${half} moves · the smaller tower is on B`,
-      caption: `To move disk ${n} straight from A to C, clear its top and empty C. That leaves B for the smaller disks. Moving them there was the same puzzle, one size smaller.` });
+    await this.step('clear', { title: 'Make room', line: `${trip} to park the smaller tower on B`,
+      caption: `To move disk ${n} from A to C, uncover it and leave C empty. That puts the smaller tower on B. Watch disk 1. It goes first to ${clear[0]!.at(-1)}. What if one more disk sat beneath the whole tower?`,
+      predict: { prompt: `With ${n + 1} disks, where should disk 1 go first?`, options: ['B', 'C'], answer: firstPeg } });
     await machine.sendSequence(clear);
 
     await this.step('largest', { title: 'Move the largest disk', line: `Disk ${n} is home after ${half + 1} moves`,
-      caption: `Disk 1 went first to ${clear[0]!.at(-1)}. Adding a disk makes the old tower head for B instead of C, so its first move flips too. How many moves remain?` });
+      caption: `With ${n + 1} disks, disk 1 goes first to ${firstPeg}. The tower you see here would have to reach B first. Swapping B and C swaps its first move too. Back to ${n} disks. How many moves remain?` });
     await machine.send(largest);
 
     await this.step('solved', { title: `${half} + 1 + ${half} = ${total} moves`, line: 'Can you do it in fewer?',
-      caption: `The smaller tower moves twice and the largest disk once. Clearing it and rebuilding it each take at least ${half} moves. Try your own route from A. A refused move tells you why.` });
+      caption: `The smaller tower moves twice and the largest disk once. Each trip with the smaller tower takes at least ${trip}. Add one disk and this whole route becomes one trip. That gives ${total} + 1 + ${total} = ${taller.length} moves. Try your own route from A. A refused move tells you why.` });
     await machine.sendSequence(rebuild);
   }
 }
 ```
 
 Preview the puzzle with `npm run rayner -- preview scenes/tutorial/hanoi --watch`.
+
+To offer a shorter tower, include `'2'` at the start of the **Disks** choices. Keep the final argument `'3'` so a link without a size still opens on three disks. Select **2**. After one move, disk 1 is on B. Predict its first destination if you added a disk underneath, then switch to **3** and check the first move. The same plan gives the choices, the animation and the count. The drawing supports two through five disks.
+
+When editing this repository, run `node tools/repo/docs-code.ts --write` to refresh the printed source blocks.

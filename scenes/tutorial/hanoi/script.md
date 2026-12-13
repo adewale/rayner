@@ -1,12 +1,12 @@
 # How few moves can carry a tower to another peg?
 
-- **Reader:** knows the rules of the puzzle, or can read them in one sentence, and has never asked why the answer is seven.
+- **Reader:** knows how to move a disk and wants to find the shortest route.
 - **Answer:** the smaller tower moves twice and the largest disk once.
-- **Changed condition:** four disks. The count becomes 15, and disk 1's first move flips from C to B, which shows the plan nesting inside itself.
-- **Reader's own work:** predict the count first; at the end, carry the tower from the full stack on A and try to beat seven.
-- **Checked against:** nothing external. In `model.test.ts`, a search of every arrangement of three, four and five disks checks the shortest solution for each size.
+- **Changed condition:** add one disk. The smaller tower must reach B first, so the opening move switches pegs. The minimum doubles and increases by one.
+- **Reader's own work:** predict the minimum, then predict the first move for a tower one disk taller. Try a different route from A and see if it beats the guided one.
+- **Checked against:** nothing external. In `model.test.ts`, a search of every arrangement from two through six disks checks the shortest solution for each size.
 - **Grounding:** none
-- **Leaves out:** more than three pegs, and towers of more than five disks, which rest on the pattern.
+- **Leaves out:** extra pegs and other puzzle rules. The drawing is for two through five disks. The question about one more disk can reach six.
 
 ## Check yourself
 
@@ -17,8 +17,8 @@
 
 ## Why this explainer
 
-Most people meet the Tower of Hanoi as a puzzle about patience and learn the answer, seven, as a fact. The point of this explainer is that seven is not a fact to memorise: it falls out of one observation about the largest disk. It cannot move until everything above it is out of the way, and the only place to put "everything above it" is the spare peg. That is the same puzzle one size smaller, and once it is solved it has to be solved again to put the tower back. Three, one, three.
+The largest disk cannot move until the smaller tower is out of the way. To go directly from A to C it needs C empty too. The smaller tower must therefore reach B. After the largest disk lands, moving that same tower from B to C costs just as much. Going by way of B would require yet another transfer.
 
-The four-disk setting is there to stop the reader treating that as a trick for three disks. Fifteen is seven, one, seven; and the first move flipping to B is the plan visibly nesting, which a reader who has only memorised moves cannot explain.
+Adding a disk turns the whole solution into the first part of the next one. Its destination changes from C to B. Ask where disk 1 goes before explaining why switching the two pegs switches the first move.
 
-The live ending matters because a reader who believes seven is the minimum should be able to try to beat it and fail, with the rules refusing each illegal move and saying why.
+The guided solution ends on C. The reader can start over from A, try a different first move and see why an illegal move is refused.

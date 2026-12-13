@@ -440,7 +440,7 @@ test('the three short starts and their suggested edits change the recorded answe
 
 test('Hanoi initialises frame zero from the bound disk setting', async () => {
   const project = await collectProject('scenes/tutorial/hanoi/', { write: false });
-  assert.equal(project.scenarios.length, 2);
+  assert.deepEqual(project.scenarios.map(s => s.values.disks), project.Scene.settings![0]!.options.map(o => o.value));
   for (const { values, Scene, trace } of project.scenarios) {
     const scene = await renderFrame(Scene, 0);
     assert.deepEqual(scene.stateJson(), trace.steps[0]!.before);

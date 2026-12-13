@@ -1,7 +1,7 @@
 import { refuse } from '../../../explain/index.ts';
 // The Tower of Hanoi's constraints: three pegs, one disk moved at a time from the top of a peg,
 // onto an empty peg or a larger disk. What it leaves out: more than three pegs; and the fewest-move
-// counts are proved by searching every arrangement of three, four and five disks (model.test.ts),
+// counts are proved by searching every arrangement from two through six disks (model.test.ts),
 // so larger towers rest on the pattern solve() follows, not on a search.
 
 export const MOVES = ['A→B', 'A→C', 'B→A', 'B→C', 'C→A', 'C→B'] as const;
