@@ -1,23 +1,16 @@
 import { frames as readerFrames, files, prints, shellsPicture, shellsWords, commandLine, faded } from './picture.ts';
-import type { Choreography, Diagram, PictureNote, View, ExplainerMeta } from '../../../explain/index.ts';
-import { Scene, Text, Transform, AnimationGroup, Succession, FadeIn, FadeOut } from '../../../src/index.ts';
-import type { Animation, Box } from '../../../src/index.ts';
+import type { Choreography, Diagram, DiagramPicture, PictureNote, View, ExplainerMeta } from '../../../explain/index.ts';
+import { Scene, Text, Transform, AnimationGroup, Succession } from '../../../src/index.ts';
+import type { Animation } from '../../../src/index.ts';
 import { stage, regionBox, answerOf, Machine, having } from '../../../explain/index.ts';
-import { card, code } from '../../../explain/drawing.ts';
-import type { CardRow, CardOptions } from '../../../explain/drawing.ts';
+import type { CardRow } from '../../../explain/drawing.ts';
 import { exec, FILE, PIPELINE } from './model.ts';
 import type { Shell } from './model.ts';
 import { sessionOfShells, sessionNextShell, scriptBound, BASH_EVENTS } from './model.ts';
-import type { ShellSession } from './model.ts';
+import type { BashEvent, ShellSession } from './model.ts';
 import { field } from '../lib/field.ts';
 const STYLE = 'chalkboard';
 const q = (v: string) => JSON.stringify(v);
-/** The word a diagram's mark gives its parts by default, in this explainer's language. */
-const MARKED = 'marked';
-/** How a diagram is shown besides its source, kept in `shown`: its marks (trails included) and its notes. */
-type DiagramShown = { marks: Record<string, string | { color: string; as?: string }>; notes: PictureNote[] };
-const PLAIN: DiagramShown = { marks: {}, notes: [] };
-type Focus = number | [number, number] | null;
 /** Ask the model whether it can run a command name. Pure: no animation inside the catch. */
 function lookup(name: string): 'builtin' | 'unsupported' {
   try {
@@ -37,11 +30,14 @@ const TOP = regionBox('top', { bottom: -0.2 }),
  * session of shells that the lesson's machine drives.
  */
 type BashState = { oldShell?: Shell; newShell?: Shell; stdout?: string; cat?: string } & Partial<ShellSession>;
-type DiagramName = 'ast' | 'flow' | 'policy';
-type CodeName = 'api' | 'call' | 'loop' | 'dispatch' | 'story';
-type CardName = 'before' | 'after' | 'picked';
-/** Each diagram's marks and notes, each code panel's focus, each card's lit row, and whether the redirect has written. */
-type BashShown = { [d in DiagramName]?: DiagramShown } & { [c in CodeName]?: Focus } & { [c in CardName]?: string } & { written?: boolean };
+// Only one diagram and one script are visible at a time. The original and returned
+// cards overlap and can both stay lit, so their highlighted rows are independent.
+type BashShown = DiagramPicture & {
+  focus?: { lines: number | [number, number] };
+  written?: boolean;
+  original?: { row: string };
+  returned?: { row: string };
+};
 
 export default class BashExplainer extends Scene {
   override state: BashState = {};
@@ -62,39 +58,23 @@ export default class BashExplainer extends Scene {
       ink = s.look.ink,
       accent = s.look.emphasis;
     const old: Shell = { fs: {}, steps: 0 };
-    // How each picture is shown, apart from the model: a code panel's focus, a diagram's marks and
-    // notes, a card's lit row. That is `shown`, under each picture's name; views draw it.
-    const shownOf = (name: DiagramName) => field(this.shown, name);
-    const show = async <K extends keyof BashShown>(v: View, name: K, value: BashShown[K], runTime = 0.45) => {
-      this.shown = { ...this.shown, [name]: value };
-      await v.sync({ runTime });
+    const focus = (panel: View, lines: number | [number, number]) => {
+      this.shown.focus = { lines };
+      return panel.sync({ runTime: 0.4 });
     };
-    /** A code panel as s.code draws it, its lit bar on `shown[name]`. */
-    const codePanel = async (lines: readonly string[], opts: { at: Box | 'side'; size: number }, name: CodeName) => {
-      const v = s.view((_st, sh, drawing) => code(drawing, lines, { ...opts, lit: sh[name] == null ? null : { lines: sh[name] }, key: name }));
-      await s.enter(v, { runTime: 0.4 });
-      return v;
-    };
-    const focus = (v: View, name: CodeName, lines: Focus) => show(v, name, lines, 0.4);
-    /** Diagram `d` shown by a view of `shown[name]`. */
-    const diagramView = (d: Diagram, name: DiagramName) => {
-      this.shown = { ...this.shown, [name]: PLAIN };
-      return s.diagramView(d, (_st, sh) => field(sh, name));
-    };
-    /** These changes to how diagram `name` is shown, synced. */
-    const showDiagram = (v: View, name: DiagramName, change: (was: DiagramShown) => Partial<DiagramShown>) =>
-      show(v, name, { ...shownOf(name), ...change(shownOf(name)) });
-    /** A walk's token, then its trail left in `shown[name]`, in `color` (the diagram's accent by default). */
-    const walked = async (d: Diagram, v: View, name: DiagramName, hops: [string, string][], color?: string) => {
-      await d.walk(hops);
-      await showDiagram(v, name, (was) => ({ marks: { ...was.marks, ...d.trail(hops, color) } }));
-    };
-    const noted = (v: View, name: DiagramName, note: PictureNote) => showDiagram(v, name, (was) => ({ notes: [...was.notes, note] }));
-    /** A card as s.card draws it, its lit row on `shown[name]`. */
-    const cardView = async (rows: (st: BashState, sh: BashShown) => readonly CardRow[], opts: Omit<CardOptions, 'lit' | 'key'>, name: CardName) => {
-      const v = s.view((st, sh, drawing) => card(drawing, rows(st, sh), { ...opts, lit: sh[name] == null ? null : { row: sh[name] }, key: name }));
-      await s.enter(v, { runTime: 0.35, shift: [0, -0.08] });
-      return v;
+    // As the command runs, keep the route already taken and each result beside its command.
+    const route = (d: Diagram) => {
+      const view = s.diagramView(d, (_, shown) => shown);
+      const note = (next: PictureNote) => {
+        this.shown.notes = [...(this.shown.notes ?? []), next];
+        return view.sync({ runTime: 0.45 });
+      };
+      const walk = async (hops: [string, string][], color?: string) => {
+        await d.walk(hops);
+        this.shown.marks = { ...this.shown.marks, ...d.trail(hops, color) };
+        await view.sync({ runTime: 0.45 });
+      };
+      return { view, note, walk };
     };
     // ── command: a line of text and a shell value ──────────────────────
     await readerFrames(s, answerOf(this), { kind: 'short' });
@@ -106,26 +86,26 @@ export default class BashExplainer extends Scene {
         'This teaching shell passes strings through a pipeline and writes to an in-memory filesystem. It starts empty. The rules here belong to this model. Test your shell library separately before relying on the same behaviour.',
     });
     await s.clear();
+    const echo = PIPELINE[0].join(' '), tr = PIPELINE[1].join(' ');
     const parts: [string, string][] = [
-      ['echo hello', 'command'],
+      [echo, 'command'],
       ['|', 'pipe'],
-      ['tr a-z A-Z', 'command'],
+      [tr, 'command'],
       ['>', 'redirect'],
       [FILE, 'file'],
     ];
     const { line, roles } = commandLine(parts, ink, accent, s.look.soft);
     await s.enter(line, { runTime: 0.5 });
     await s.enter(roles, { runTime: 0.5 });
-    const api = await codePanel(
-      [
+    const api = await s.code((_, shown) => ({
+      key: 'api', at: BOTTOM, size: 0.3, lit: shown.focus,
+      lines: [
         `shell = { fs: ${JSON.stringify(old.fs)}, steps: ${old.steps} }`,
         'exec(shell, pipeline, redirect)',
         '  → { shell, stdout }',
       ],
-      { at: BOTTOM, size: 0.3 },
-      'api',
-    );
-    await focus(api, 'api', 0);
+    }));
+    await focus(api, 0);
     // ── parse: the command is a tree ────────────────────────────────────
     await this.step('parse', {
       kind: 'detail',
@@ -135,25 +115,25 @@ export default class BashExplainer extends Scene {
         'A script holds a pipeline of two commands, echo and tr; the redirect records where the final output goes. The tree becomes the arguments the executor receives.',
     });
     await s.clear();
+    this.shown = {};
     const ast = await s.show(
       {
         source:
-          'graph TD\nScript[Script] --> Pipeline[Pipeline]\nPipeline --> Echo[echo hello]\nPipeline --> Tr[tr a-z A-Z]\nScript --> Redirect[redirect to shout.txt]',
+          `graph TD\nScript[Script] --> Pipeline[Pipeline]\nPipeline --> Echo[${echo}]\nPipeline --> Tr[${tr}]\nScript --> Redirect[redirect to ${FILE}]`,
       },
       { box: 'main' },
     );
-    const astView = diagramView(ast, 'ast');
-    const call = await codePanel(
-      ['exec(shell,', '  [["echo", "hello"],', '   ["tr", "a-z", "A-Z"]],', `  "${FILE}")`],
-      {
-        at: 'side',
-        size: 0.3,
-      },
-      'call',
-    );
-    await showDiagram(astView, 'ast', () => ({ marks: { Echo: { color: ast.emphasis, as: MARKED }, Tr: { color: ast.emphasis, as: MARKED } } }));
-    await focus(call, 'call', [1, 2]);
-    await noted(astView, 'ast', { id: 'Redirect', text: 'not a command', side: 'below' });
+    const astRoute = route(ast);
+    const call = await s.code((_, shown) => ({
+      key: 'call', at: 'side', size: 0.3, lit: shown.focus,
+      lines: ['exec(shell,', ...PIPELINE.map((args, i) =>
+        `  ${i ? ' ' : '['}[${args.map(q).join(', ')}]${i === PIPELINE.length - 1 ? ']' : ''},`), `  "${FILE}")`],
+    }));
+    const builtin = { color: ast.emphasis, as: 'marked' };
+    this.shown.marks = { Echo: builtin, Tr: builtin };
+    await astRoute.view.sync({ runTime: 0.45 });
+    await focus(call, [1, PIPELINE.length]);
+    await astRoute.note({ id: 'Redirect', text: 'not a command', side: 'below' });
     // ── reduce: stdout threads through the builtins ─────────────────────
     const afterEcho = exec(old, [PIPELINE[0]]).stdout,
       afterTr = exec(old, PIPELINE).stdout;
@@ -165,31 +145,27 @@ export default class BashExplainer extends Scene {
         'Start with empty text. Echo replaces it with hello and a newline, and tr uppercases it. The note under each builtin is stdout after it runs: one string handed to the next, with no kernel pipe between them.',
     });
     await s.clear();
-    const flow = await s.show(
-      {
-        source: `graph LR\nInput[empty stdin] --> Echo[echo hello]\nEcho --> Tr[tr a-z A-Z]\nTr --> Output[stdout]`,
-      },
-      { box: TOP },
-    );
-    const flowView = diagramView(flow, 'flow');
-    const loop = await codePanel(
-      [
+    this.shown = {};
+    const pipeline = `graph LR\nInput[empty stdin] --> Echo[${echo}]\nEcho --> Tr[${tr}]\nTr --> `;
+    const flow = await s.show({ source: pipeline + 'Output[stdout]' }, { box: TOP });
+    const flowRoute = route(flow);
+    const loop = await s.code((_, shown) => ({
+      key: 'loop', at: BOTTOM, size: 0.3, lit: shown.focus,
+      lines: [
         'stdout = ""',
         'for each [name, ...args] in stages:',
         '  echo: stdout = args + "\\n"',
         '  tr:   stdout = upper(stdout)',
       ],
-      { at: BOTTOM, size: 0.3 },
-      'loop',
-    );
-    await focus(loop, 'loop', 0);
-    await walked(flow, flowView, 'flow', [['Input', 'Echo']]);
-    await focus(loop, 'loop', 2);
-    await noted(flowView, 'flow', { id: 'Echo', text: q(afterEcho), side: 'below' });
-    await walked(flow, flowView, 'flow', [['Echo', 'Tr']]);
-    await focus(loop, 'loop', 3);
-    await noted(flowView, 'flow', { id: 'Tr', text: q(afterTr), side: 'below' });
-    await walked(flow, flowView, 'flow', [['Tr', 'Output']]);
+    }));
+    await focus(loop, 0);
+    await flowRoute.walk([['Input', 'Echo']]);
+    await focus(loop, 2);
+    await flowRoute.note({ id: 'Echo', text: q(afterEcho), side: 'below' });
+    await flowRoute.walk([['Echo', 'Tr']]);
+    await focus(loop, 3);
+    await flowRoute.note({ id: 'Tr', text: q(afterTr), side: 'below' });
+    await flowRoute.walk([['Tr', 'Output']]);
     const run = exec(old, PIPELINE, FILE);
     this.state = { oldShell: old, newShell: run.shell, stdout: run.stdout };
     // ── redirect: the write lands in a new value ────────────────────────
@@ -200,44 +176,40 @@ export default class BashExplainer extends Scene {
         'The redirect stores HELLO in shout.txt and empties stdout, but the file does not go into the shell the caller passed in. exec copies that shell’s files into a new shell value, adds shout.txt there and returns it, so the original shell on the left still has no files and its step count is still 0.',
     });
     // The code panel goes, and the diagram's notes and trail with it; the live diagram takes the edit.
-    this.shown = { ...this.shown, flow: PLAIN };
-    await this.play(flowView.sync({ runTime: 0.3 }), new FadeOut(loop, { runTime: 0.3 }));
+    this.shown = {};
+    await this.play(flowRoute.view.sync({ runTime: 0.3 }), s.clearOverlays());
     await s.liveDiagram(flow, () => flow.morph({
-      source: `graph LR\nInput[empty stdin] --> Echo[echo hello]\nEcho --> Tr[tr a-z A-Z]\nTr --> File[${FILE}]`,
+      source: pipeline + `File[${FILE}]`,
     }));
-    await noted(flowView, 'flow', { id: 'File', text: q(run.shell.fs[FILE]!), side: 'below' });
-    const before = await cardView(
-      (st) => [
-        ['files', files(field(st, 'oldShell'))],
-        ['steps run', field(st, 'oldShell').steps],
-      ],
-      { at: BOTTOM_LEFT, align: 'top', title: 'Original shell', size: 0.3, width: 5.2 },
-      'before',
-    );
-    // The returned shell's card starts as the copy exec makes, then shows what the redirect wrote.
-    const after = await cardView(
-      (st, sh) => {
-        const { newShell, stdout } = having(st, 'newShell', 'stdout');
-        return sh.written
-          ? [
-              ['files', files(newShell)],
-              [FILE, q(newShell.fs[FILE]!)],
-              ['steps run', newShell.steps],
-              ['stdout', q(stdout)],
-            ]
-          : [
-              ['files', files(old)],
-              [FILE, '—'],
-              ['steps run', old.steps],
-              ['stdout', q(afterTr)],
-            ];
-      },
-      { at: BOTTOM_RIGHT, align: 'top', title: 'Returned shell', size: 0.3, width: 5.2 },
-      'after',
-    );
-    await show(after, 'written', true);
-    await show(after, 'after', FILE, 0.4);
-    await show(before, 'before', 'files', 0.4);
+    await flowRoute.note({ id: 'File', text: q(run.shell.fs[FILE]!), side: 'below' });
+    const side = { align: 'top', size: 0.3, width: 5.2 } as const;
+    const before = await s.card((st, sh) => {
+      const shell = field(st, 'oldShell');
+      return {
+        ...side, at: BOTTOM_LEFT, title: 'Original shell', key: 'before', lit: sh.original,
+        rows: [['files', files(shell)], ['steps run', shell.steps]],
+      };
+    });
+    // The copy receives the same write that removed the output from stdout.
+    const after = await s.card((st, sh) => {
+      const { oldShell, newShell, stdout } = having(st, 'oldShell', 'newShell', 'stdout');
+      const shell = sh.written ? newShell : oldShell;
+      return {
+        ...side, at: BOTTOM_RIGHT, title: 'Returned shell', key: 'after', lit: sh.returned,
+        rows: [
+          ['files', files(shell)],
+          [FILE, shell.fs[FILE] == null ? '—' : q(shell.fs[FILE]!)],
+          ['steps run', shell.steps],
+          ['stdout', q(sh.written ? stdout : afterTr)],
+        ],
+      };
+    });
+    this.shown.written = true;
+    await after.sync({ runTime: 0.45 });
+    this.shown.returned = { row: FILE };
+    await after.sync({ runTime: 0.4 });
+    this.shown.original = { row: 'files' };
+    await before.sync({ runTime: 0.4 });
     // ── lookup: names resolve through a policy ──────────────────────────
     await this.step('lookup', {
       kind: 'detail',
@@ -247,8 +219,10 @@ export default class BashExplainer extends Scene {
         'Exec dispatches on the command name: echo, tr and cat each have a branch, and any other name, such as ls, falls through to the last line and throws “Unknown model command”.',
     });
     await s.clear();
-    const names = ['echo', 'tr', 'cat', 'ls'],
-      found = names.map((n) => [n, lookup(n)] as const);
+    this.shown = {};
+    const names = [...PIPELINE.map(([name]) => name), 'cat', 'ls'];
+    const builtins = names.filter(n => lookup(n) === 'builtin');
+    const unsupported = names.filter(n => !builtins.includes(n));
     const policy = await s.show(
       {
         source:
@@ -256,39 +230,30 @@ export default class BashExplainer extends Scene {
       },
       { box: TOP },
     );
-    const policyView = diagramView(policy, 'policy');
-    const dispatch = await codePanel(
-      [
-        'if (name === "echo") …',
-        'else if (name === "tr") …',
-        'else if (name === "cat") …',
+    const policyRoute = route(policy);
+    const dispatch = await s.code((_, shown) => ({
+      key: 'dispatch', at: BOTTOM, size: 0.3, lit: shown.focus,
+      lines: [
+        ...builtins.map((name, i) => `${i ? 'else ' : ''}if (name === ${q(name)}) …`),
         'else throw Error("Unknown model command")',
       ],
-      { at: BOTTOM, size: 0.3 },
-      'dispatch',
-    );
-    await walked(policy, policyView, 'policy', [
+    }));
+    await policyRoute.walk([
       ['Name', 'Builtin'],
       ['Builtin', 'Run'],
     ]);
-    await noted(policyView, 'policy', {
+    await policyRoute.note({
       id: 'Run',
-      text: found
-        .filter(([, r]) => r === 'builtin')
-        .map(([n]) => n)
-        .join(' · '),
+      text: builtins.join(' · '),
       side: 'above',
     });
-    await walked(policy, policyView, 'policy', [['Builtin', 'Error']], s.look.bad);
-    await noted(policyView, 'policy', {
+    await policyRoute.walk([['Builtin', 'Error']], s.look.bad);
+    await policyRoute.note({
       id: 'Error',
-      text: found
-        .filter(([, r]) => r === 'unsupported')
-        .map(([n]) => n)
-        .join(' · '),
+      text: unsupported.join(' · '),
       side: 'below',
     });
-    await focus(dispatch, 'dispatch', 3);
+    await focus(dispatch, builtins.length);
     // ── cat: the same command against two shells ────────────────────────
     const chosen = run.shell,
       result = exec(chosen, [['cat', FILE]]),
@@ -301,6 +266,7 @@ export default class BashExplainer extends Scene {
         'Cat receives the returned shell, finds shout.txt and prints HELLO. The write is visible because the caller passed exec’s returned shell to this call; the original would print nothing.',
     });
     await s.clear();
+    this.shown = {};
     await s.code([`exec(${'returned'}, [["cat", "${FILE}"]])`], {
       at: regionBox('top', { bottom: 1.6 }),
       size: 0.4,
@@ -314,9 +280,13 @@ export default class BashExplainer extends Scene {
       newResult = result.stdout;
     const oldCard = await s.card(shellRows(old, oldResult), { at: regionBox('left', { top: 1.3 }), title: 'Original shell', size: 0.32 });
     // The returned shell's card is the one cat reads: its cat stdout row lights, from `shown`.
-    const newCard = await cardView(() => shellRows(run.shell, newResult), { at: regionBox('right', { top: 1.3 }), title: 'Returned shell', size: 0.32 }, 'picked');
+    const newCard = await s.card((st, sh) => ({
+      at: regionBox('right', { top: 1.3 }), title: 'Returned shell', size: 0.32, key: 'picked', lit: sh.returned,
+      rows: shellRows(field(st, 'newShell'), newResult),
+    }));
     await this.play(new Transform(oldCard, faded(oldCard), { runTime: 0.4 }));
-    await show(newCard, 'picked', 'cat stdout', 0.4);
+    this.shown.returned = { row: 'cat stdout' };
+    await newCard.sync({ runTime: 0.4 });
     this.state.cat = result.stdout;
     // ── lesson: the shell as a chain of values ──────────────────────────
 
@@ -327,11 +297,11 @@ export default class BashExplainer extends Scene {
         'exec returns a new shell s1 and leaves s0 alone. Only s1 holds the file. Press “Fresh session”, then “cat on the newest shell”. Run the pipeline and press that same cat button again. Which shell did it read each time?',
     });
     await s.clear();
+    this.shown = {};
     // The caller's shells, drawn from the session: each command line is an event of a machine whose model is exec.
     this.state = sessionOfShells();
     const chain = s.view((st, _shown, drawing) => shellsPicture(having(st, 'shells', 'cats'), drawing));
     const session = () => having(this.state, 'shells', 'cats');
-    s.keep(chain, { describe: () => shellsWords(session()) });
     // Checked on every frame, and through every transition from every state rayner check reaches: whatever ran, s0
     // is the empty shell the caller started with, in the model and in the picture.
     this.addInvariant('s0 stays the empty shell', (scene) => {
@@ -342,22 +312,16 @@ export default class BashExplainer extends Scene {
       if (said.length && said.join(' ') !== `files: ${files(old)}`) return `the picture says s0 holds ${said.join(' ')}`;
       return true;
     });
-    await this.play(new FadeIn(chain, { runTime: 0.4 }));
+    await s.enter(chain, { describe: () => shellsWords(session()), runTime: 0.4 });
     // The script's code, its focus bar on the line the lesson runs next: shown, set between replays. The cat
     // command is named once, so each line fits one of the live step's phone close-ups whole and reads there.
-    this.shown = { story: 0 };
-    const story = s.view((_st, sh, drawing) =>
-        code(
-          drawing,
-          [
-            `s1 = exec(s0, pipeline, "${FILE}").shell`,
-            `catFile = [["cat", "${FILE}"]]`,
-            `exec(s1, catFile).stdout   // ${q(newResult)}`,
-            `exec(s0, catFile).stdout   // ${q(oldResult)}`,
-            `s0.fs                      // ${JSON.stringify(old.fs)}`,
-          ],
-          { at: BOTTOM, size: 0.3, lit: sh.story == null ? null : { lines: sh.story }, key: 'story' },
-        ));
+    const script: { line: string; event?: BashEvent }[] = [
+      { line: `s1 = exec(s0, pipeline, "${FILE}").shell`, event: 'RUN_PIPELINE' },
+      { line: `catFile = [["cat", "${FILE}"]]` },
+      { line: `exec(s1, catFile).stdout   // ${q(newResult)}`, event: 'CAT_NEWEST' },
+      { line: `exec(s0, catFile).stdout   // ${q(oldResult)}`, event: 'CAT_S0' },
+      { line: `s0.fs                      // ${JSON.stringify(old.fs)}` },
+    ];
     const machine = new Machine(this, {
       events: BASH_EVENTS,
       // What the player's buttons say: the script's lines as the reader would run them.
@@ -368,13 +332,16 @@ export default class BashExplainer extends Scene {
       runTime: ({ event }) => (event === 'RUN_PIPELINE' ? 2.15 : 1.3),
       transition: t => commandRuns(t.choreograph(chain)),
     });
-    await s.enter(story, { runTime: 0.4 });
-    // The lesson's three calls, in order: the write on s0, whose returned shell is kept, then cat on each shell.
-    for (const [line, event] of [[0, 'RUN_PIPELINE'], [2, 'CAT_NEWEST'], [3, 'CAT_S0']] as const) {
-      await focus(story, 'story', line);
+    this.shown.focus = { lines: script.findIndex(x => x.event) };
+    const story = await s.code((_, sh) => ({
+      lines: script.map(x => x.line), at: BOTTOM, size: 0.3, lit: sh.focus, key: 'story',
+    }));
+    for (const [line, { event }] of script.entries()) {
+      if (!event) continue;
+      await focus(story, line);
       await machine.send(event);
     }
-    await focus(story, 'story', 2);
+    await focus(story, script.findIndex(x => x.event === 'CAT_NEWEST'));
   }
 }
 
