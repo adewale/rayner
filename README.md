@@ -36,20 +36,18 @@ Each explainer’s `script.md` says what its model is checked against, how, and 
 
 Writing, checking and building an explainer requires Node 24 or later. `rayner review` and diagram capture also need Chromium. Authoring targets Ubuntu and macOS; Windows is not yet supported.
 
-These steps are for Rayner 0.2.0, the version this repository describes. Check what npm has with `npm view rayner versions`. Until it lists 0.2.0 (npm's `rayner` 0.1.0 is an earlier release whose `init` writes a different starter), build the package from a clone and install it from there:
+These steps install Rayner 0.2.0, the version this repository describes, from npm. Name the version: npm's `rayner` 0.1.0 is an earlier release whose `init` writes a different starter.
 
 ```sh
-git clone https://github.com/adewale/rayner
-(cd rayner && npm ci && npm pack)
 mkdir my-rayner && cd my-rayner
 npm init -y
 npm pkg set type=module
-npm install --save-dev ../rayner/rayner-0.2.0.tgz
+npm install --save-dev rayner@0.2.0
 npx rayner init my-explainer
 npx rayner preview my-explainer/scene.ts --watch
 ```
 
-Once npm lists 0.2.0, `npm install --save-dev rayner@0.2.0` replaces the clone and the archive.
+To try an unreleased change, build the archive from a clone instead: `git clone https://github.com/adewale/rayner`, then `(cd rayner && npm ci && npm pack)`, and install `../rayner/rayner-<version>.tgz` in place of `rayner@0.2.0`.
 
 Rayner is one package, as 0.1.0 was. Scenes import `rayner`: the vocabulary, the drawing kits and the runtime. The same package carries the `rayner` command, with the player it bundles into each page, and installs what the command needs: esbuild, TypeScript, Playwright's library (for `review`) and resvg (for PNG contact sheets). A host serving the built pages needs none of it. Mermaid diagrams and extra lettering are [add-ons](#add-ons-diagrams-and-lettering).
 

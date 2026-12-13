@@ -69,7 +69,7 @@ Its `facts` object holds what a project page's panel shows beside the explainers
 "facts": {
   "name": "rayner",
   "version": "0.2.0",
-  "install": "Rayner 0.2.0, which these guides describe, is not on npm yet: …",
+  "install": "Install Rayner 0.2.0, which these guides describe, from npm with …",
   "installGuide": "https://github.com/adewale/rayner#quick-start",
   "requirements": "Node 24 or later to write, check and build. …",
   "publishes": "One HTML page of steps and a transcript, with no runtime network requests.",
