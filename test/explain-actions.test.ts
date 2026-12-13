@@ -513,3 +513,48 @@ test('the diagrams a scene made are counted on that scene, so another run in the
   await b.s.show(spec, { build: 'frame', box: 'left' });
   assert.deepEqual([diagramsOn(a.scene), diagramsOn(b.scene)], [1, 2]);
 });
+
+test('a projected card follows model and emphasis together and keeps its identity across sync', async () => {
+  class Stock extends Scene {
+    override state = { count: 3 };
+    override shown = { marked: false };
+    override async construct() {
+      const s = stage(this, { heading: false });
+      await this.step('stock');
+      const entry = s.card((state, shown) => ({
+        title: 'Stock', rows: [['Available', state.count]],
+        lit: shown.marked ? { row: 'Available', as: 'changed' } : null,
+      }));
+      const stock = await entry;
+      assert.equal(stock, entry.value);
+      assert.equal(stock.current.values.get('Available')!.text, '3');
+      assert.equal(stock.current.bar.style.opacity, 0);
+      const label = stock.current.labels.get('Available')!;
+      const other = await s.card(state => ({ rows: [['Available', state.count]], at: 'right' }));
+      assert.notEqual(other.current.key, stock.current.key);
+      this.state.count++;
+      this.shown.marked = true;
+      await stock.sync();
+      assert.equal(stock.current.values.get('Available')!.text, '4');
+      assert.equal(stock.current.bar.style.opacity, 1);
+      assert.equal(stock.current.labels.get('Available')!.key, label.key);
+      assert.equal(other.current.values.get('Available')!.text, '3');
+      await s.clearOverlays();
+      assert.ok(!this.mobjects.includes(stock) && !this.mobjects.includes(other));
+      if (false) {
+        // @ts-expect-error State is inferred from the scene.
+        s.card(state => ({ rows: [['Available', state.amount]] }));
+      }
+    }
+  }
+  await new Stock(new NullSink()).run();
+});
+
+test('a projected card refuses misplaced options or missing rows before entry', () => {
+  const { s } = setUp();
+  const draw = () => ({ rows: [['Key', 'Value']] as const });
+  // @ts-expect-error A projection owns its options.
+  assert.throws(() => s.card(draw, { title: 'Ignored' }).value, /return options with rows/);
+  for (const bad of [undefined, [], { rows: 'x' }, Object.create(draw())])
+    assert.throws(() => s.card(() => bad).value, /object with a rows array/);
+});

@@ -485,6 +485,30 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     restore();
   }
 
+  // Number views at creation, never on redraw. Two simultaneous cards can have the same rows.
+  let cards = 0;
+  type CardDraw = (state: S, shown: Sh) => CardOptions & { rows: readonly CardRow[] };
+  function showCard(draw: CardDraw): Action<View<Card, S, Sh>>;
+  function showCard(rows: readonly CardRow[], opts?: CardOptions): Action<Card>;
+  function showCard(input: CardDraw | readonly CardRow[], opts?: CardOptions) {
+    return act<Card | View<Card, S, Sh>>('s.card()', () => {
+      const make = (ctx: DrawContext, rows: readonly CardRow[], options?: CardOptions) =>
+        card(ctx, rows, { ...options, api: 's.card()' } as CardOptions);
+      const fade = { runTime: 0.35, shift: [0, -0.08] as Vec };
+      if (typeof input !== 'function') return enterPanel(make(drawing, input, opts), fade);
+      if (opts !== undefined) throw new TypeError('s.card(): return options with rows inside the drawing function');
+      const defaultKey = 'stage:card:' + ++cards;
+      const panel = api.view((state, shown, ctx) => {
+        const picture = input(state, shown);
+        if (!picture || !Object.hasOwn(picture, 'rows') || !Array.isArray(picture.rows))
+          throw new TypeError('s.card(): the drawing function must return an object with a rows array');
+        const { rows, key = defaultKey, ...options } = picture;
+        return make(ctx, rows, { ...options, key });
+      });
+      return enterPanel(panel, fade);
+    });
+  }
+
   const api = {
     scene,
     /** The stage's current detached drawing context. An adopted palette creates a new snapshot. */
@@ -605,10 +629,8 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     get direction(): LayoutDirection {
       return direction;
     },
-    /** Labelled values, entered: the kit's `card(s, rows, opts)`, faded in and kept. */
-    card(rows: readonly CardRow[], opts: CardOptions = {}): Action<Card> {
-      return act('s.card()', () => enterPanel(card(drawing, rows, { ...opts, api: 's.card()' } as CardOptions), { runTime: 0.35, shift: [0, -0.08] }));
-    },
+    /** Enter a card. A projection returns rows and options together and gives a view for later syncs. */
+    card: showCard,
     /** Keep these subjects together in the reader's opening when they fit legibly.
      * Other artwork remains available in the close-up tour. Call after step().
      * With `{ keep: true }` last, they are the opening of this step and of every later one, until
