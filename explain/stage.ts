@@ -513,7 +513,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         if (address) {
           for (const [other, key] of panelKeys)
             if (other instanceof View && key === address)
-              throw new Error(`${call}: ${address} is in use by a projected panel. Choose a distinct key or clear that panel first.`);
+              throw new Error(`${call}: ${address} is in use by a projected panel. Choose a distinct key or clear that panel first`);
           panelKeys.set(panel, address);
         }
         return enterPanel(panel, fade);
@@ -527,7 +527,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         if (!picture || !Object.hasOwn(picture, field) || !Array.isArray(picture[field]))
           throw new TypeError(`${call}: the drawing function must return an object with a ${field} array`);
         if (picture.key?.startsWith(panelPrefix))
-          throw new TypeError(`${call}: ${panelPrefix} is reserved for automatic panel keys. Omit key or choose a different prefix.`);
+          throw new TypeError(`${call}: ${panelPrefix} is reserved for automatic panel keys. Omit key or choose a different prefix`);
         return make(ctx, picture[field], { ...picture, key: picture.key ?? defaultKey });
       }, { drawing, place: false });
       panelKeys.set(panel, defaultKey);

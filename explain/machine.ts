@@ -191,12 +191,11 @@ function validateModel<S extends object, E extends string>(spec: Pick<Rules<S, E
 // Both prediction and playback use array index order, independent of custom iteration
 // or map methods. Capture the entire list before any rule or timing callback runs.
 function sequenceEvents<E extends string>(events: readonly E[], api: string): E[] {
-  const message = `${api}: expected a dense array of event names`;
-  if (!Array.isArray(events)) throw new TypeError(message);
+  if (!Array.isArray(events)) throw new TypeError(`${api}: expected a dense array of event names`);
   const snapshot: E[] = [];
   for (let i = 0, n = events.length; i < n; i++) {
     const event: E | undefined = Object.hasOwn(events, i) ? events[i] : undefined;
-    if (typeof event !== 'string') throw new TypeError(`${message}, missing or invalid entry at index ${i}`);
+    if (typeof event !== 'string') throw new TypeError(`${api}: expected a dense array of event names, missing or invalid entry at index ${i}`);
     snapshot.push(event);
   }
   return snapshot;
