@@ -60,7 +60,8 @@ export function check(trace: Trace, values: Record<string, string>): void {
       chosenKernel: chosen.kernel,
     });
     const words = pictureWordsAt(trace, 'chosen').full;
-    const display = (n: number) => n.toLocaleString('en-US');
+    // Read whole block counts in groups of three, independent of the scene formatter and host locale.
+    const display = (n: number) => String(n).match(/\d{1,3}(?=(?:\d{3})*$)/g)!.join(',');
     assert.ok(words.includes(`Users at 5%: ${display(sp.users)}; Users at ${m}%: ${display(chosen.users)}`), words);
     assert.ok(words.includes(`Metadata unchanged: ${display(l.metadata)}`), words);
     assert.equal(chosen.layout.metadata, l.metadata);

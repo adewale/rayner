@@ -30,7 +30,8 @@ export function check(trace: Trace, values: Record<string, string>): void {
   const next = impot(rni, enfants, 2025).impot;
   assertStepState(trace, 'revenus-2025', { impot2025: next });
   // The two adjacent cards must highlight this household and agree on its bill.
-  const amount = (n: number) => n.toLocaleString('fr-FR').replace(/\s/g, ' ') + ' €';
+  // Tax is rounded to whole euros. The picture text below normalizes the narrow spaces.
+  const amount = (n: number) => String(n).match(/\d{1,3}(?=(?:\d{3})*$)/g)!.join(' ') + ' €';
   const label = `${enfants} enfant${enfants > 1 ? 's' : ''}`;
   const words = (step: string) => pictureWordsAt(trace, step).full.replace(/\s+/g, ' ');
   assert.ok(words('decote').includes(`Impôt : ${amount(r.impot)} (en évidence)`));
