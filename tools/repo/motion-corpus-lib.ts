@@ -15,7 +15,7 @@ import { loadFonts } from '../../explain/testing.ts';
 import { exploreMachines, keyedMotionSink } from '../lib/explain-check.ts';
 import { collectProject } from '../lib/explain-project.ts';
 import { ROOT } from '../lib/roots.ts';
-import type { CorpusEntry, Edit } from '../../test/fixtures/motion-corpus/corpus.ts';
+import { CORPUS, type CorpusEntry, type Edit } from '../../test/fixtures/motion-corpus/corpus.ts';
 
 /** The folders a variant copies: every Poppy chapter (they import each other's models) and the shared kit. */
 export const POPPY_FOLDERS = ['lib', 'poppy', 'poppy-browser', 'poppy-conversations', 'poppy-coverage', 'poppy-discovery', 'poppy-refusals', 'poppy-sessions', 'poppy-sign-in'] as const;
@@ -73,6 +73,22 @@ export type Variant = Pick<CorpusEntry, 'id' | 'chapter' | 'edits' | 'events' | 
 /** The baseline of `chapter`: its frozen scene with no edits, which the full corpus run requires to be free of findings. */
 export const baseline = (chapter: string): Variant => ({ id: `base-${chapter}`, chapter, edits: [] });
 
+// Live proof runs give variants fresh IDs. Match the exact historical edits instead.
+// The current event switch indents the poll one level deeper and shares choreography
+// across events. Keep the poll shortcut and the missing re-layout fade unchanged.
+function currentEdit(edit: Edit): Edit {
+  if (edit.file !== 'poppy-sign-in/scene.ts') return edit;
+  const matches = (id: string) => CORPUS.find(entry => entry.id === id)?.edits.some(
+    e => e.file === edit.file && e.find === edit.find && e.replace === edit.replace,
+  );
+  if (matches('sign-in-poll-over-card')) return { ...edit, find: edit.find.replaceAll('\n', '\n  ') };
+  if (matches('sign-in-ask-people-slide')) {
+    const shared = 'c = t.choreograph(world), ';
+    return { ...edit, find: edit.find.replace(shared, ''), replace: edit.replace.replace(shared, '') };
+  }
+  return edit;
+}
+
 /**
  * Builds a variant: the Poppy folders, from the frozen copy or the current scenes, copied to
  * out/motion-corpus-<id>/ (three levels below the root, as scenes/explainers/<id>/ is, so the scenes'
@@ -84,7 +100,7 @@ export async function buildVariant(entry: Variant, root = ROOT, { from = 'curren
   await mkdir(dir, { recursive: true });
   for (const f of POPPY_FOLDERS) await cp(join(root, poppySource(from), f), join(dir, f), { recursive: true });
   const byFile = new Map<string, Edit[]>();
-  for (const e of entry.edits) byFile.set(e.file, [...(byFile.get(e.file) ?? []), e]);
+  for (const e of entry.edits) byFile.set(e.file, [...(byFile.get(e.file) ?? []), from === 'current' ? currentEdit(e) : e]);
   for (const [file, edits] of byFile) {
     const path = join(dir, file);
     await writeFile(path, applyEdits(await readFile(path, 'utf8'), edits, `${entry.id}, ${file}`));
