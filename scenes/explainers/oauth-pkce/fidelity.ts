@@ -5,6 +5,8 @@ import { pkceFlow, lanes, readable } from './model.ts';
 
 /** Each authored scenario's steps against the program the explainer explains. */
 export async function check(trace: Trace, values: Record<string, string>): Promise<void> {
+  const code = trace.steps.find(s => s.step === 'code')!;
+  assert.equal(code.meta.predict?.answer, values.attacker === 'yes' ? 'invalid_grant' : 'Access token');
   assertStepState(trace, 'exchange', {
     challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
     accepted: true,

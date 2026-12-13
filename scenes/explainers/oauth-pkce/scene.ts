@@ -47,13 +47,13 @@ function sequence(messages: Message[]): string {
   ].join('\n');
 }
 /** Each message's part id in the drawn diagram: the messages between one pair are numbered in order. */
-function messageIds(messages: Message[]): string[] {
+function numbered(messages: Message[]) {
   const seen = new Map<string, number>();
   return messages.map((m) => {
     const pair = `${m.from}->${m.to}`,
       n = seen.get(pair) ?? 0;
     seen.set(pair, n + 1);
-    return `message:${pair}#${n}`;
+    return { ...m, id: `message:${pair}#${n}` };
   });
 }
 export default class OAuthExplainer extends Scene {
@@ -89,11 +89,10 @@ export default class OAuthExplainer extends Scene {
       caption:
         'A mobile or desktop app often gets its authorization code back as a redirect to a custom URI scheme. Another app on the device can register the same scheme, and the operating system may hand it the redirect and its code (RFC 7636 §1). This public client has no client secret. The thief knows the ordinary token-request fields, such as the client ID and redirect URI, so presenting the stolen code gets it an access token in this unprotected exchange.',
     });
-    const stolen = theftFlow(),
-      stolenIds = messageIds(stolen);
+    const stolen = numbered(theftFlow());
     const theft = await s.show({ source: sequence(stolen) }, { box: 'full', build: 'frame' });
-    const thief = stolenIds.filter((_, i) => stolen[i]!.from === 'M' || stolen[i]!.to === 'M');
-    await theft.reveal(stolenIds.filter((id) => !thief.includes(id)));
+    const thief = stolen.filter(m => m.from === 'M' || m.to === 'M').map(m => m.id);
+    await theft.reveal(stolen.map(m => m.id).filter(id => !thief.includes(id)));
     await theft.reveal(thief);
     // How each diagram is shown, its marks and notes, is in `shown` under its own name; a view draws them.
     const diagramOf = (d: Diagram, name: 'theft' | 'seq') => s.diagramView(d, (_st, sh) => having(sh, name)[name]);
@@ -125,7 +124,7 @@ export default class OAuthExplainer extends Scene {
       },
       { box: regionBox('full', { bottom: 0, top: 3.15 }) },
     );
-    this.shown = { derive: { walked: [], marked: false, lit: null } satisfies Derived };
+    this.shown = { derive: { walked: [], marked: false, lit: null } };
     const derived = () => having(this.shown, 'derive').derive;
     const deriveView = s.diagramView(derive, (_st, sh) => {
       const dv = having(sh, 'derive').derive;
@@ -157,17 +156,13 @@ export default class OAuthExplainer extends Scene {
     await values.sync({ runTime: 0.4 });
     this.state = { verifier: VERIFIER, challenge };
 
-    const flow = pkceFlow(attacker, VERIFIER, GUESS),
-      ids = messageIds(flow);
-    /** The diagram id of the first message the predicate picks. */
-    const idOf = (pred: (m: Message) => boolean) => ids[flow.findIndex(pred)]!;
-    const authorize = idOf((m) => 'code_challenge' in m.carries),
-      redirect = idOf((m) => m.to === 'C' && 'code' in m.carries),
-      caught = attacker ? idOf((m) => m.to === 'X' && 'code' in m.carries) : undefined,
-      guess = attacker ? idOf((m) => m.from === 'X') : undefined,
-      refused = attacker ? idOf((m) => m.from === 'S' && m.to === 'X' && m.channel === 'tls') : undefined,
-      request = idOf((m) => m.carries.code_verifier === VERIFIER),
-      token = idOf((m) => m.from === 'S' && m.to === 'C' && m.channel === 'tls');
+    const flow = numbered(pkceFlow(attacker));
+    const authorize = flow.find(m => 'code_challenge' in m.carries)!.id;
+    const redirect = flow.find(m => m.to === 'C' && 'code' in m.carries)!.id;
+    // The same messages supply both the arrows and the answer to the prediction.
+    const attack = flow.filter(m => m.from === 'X' || m.to === 'X');
+    const exchange = flow.filter(m => m.channel === 'tls' && (m.from === 'C' || m.to === 'C'));
+    const reply = (attacker ? attack : exchange).at(-1)!;
 
     await this.step('authorize', {
       title: 'The authorization request carries the challenge and S256',
@@ -200,13 +195,12 @@ export default class OAuthExplainer extends Scene {
     // Short enough to read whole in one phone close-up.
     await revealMarked([authorize], CHALLENGE, 'carries the challenge', say(authorize, 'challenge + S256; verifier not sent', CHALLENGE));
 
-    const reply = flow.find(m => m.to === 'X' && m.channel === 'tls');
     await this.step('code', {
       title: 'The redirect carries a short-lived code bound to the challenge',
       line: attacker
         ? 'Predict: the malicious app catches this code again. What happens when it redeems it?'
-        : 'Can you spot the one value missing from the redirect?',
-      ...(reply ? { predict: { options: ['Access token', 'invalid_grant'], answer: reply.text } } : {}),
+        : 'Predict: the client redeems this code with its original verifier. What will the server return?',
+      predict: { options: ['Access token', 'invalid_grant'], answer: reply.text },
       caption: 'The server binds a short-lived code to the challenge. An app reading the redirect can see the code. Even knowing the public challenge leaves it one secret short. The verifier stayed with the client.',
     });
     await revealMarked([redirect], CODE, 'carries the code', say(redirect, 'code bound to the challenge', CODE));
@@ -220,10 +214,9 @@ export default class OAuthExplainer extends Scene {
       });
       const bad = pkceChallenge(GUESS);
       this.state.attackerChallenge = bad;
-      this.state.attackerAccepted = reply!.text === 'Access token';
-      const attack = [caught!, guess!, refused!];
+      this.state.attackerAccepted = reply.text === 'Access token';
       // The server's check, said where it happens: the guess as sent, then the answer.
-      await revealMarked(attack, s.look.bad, 'attack', say(refused!, `S256(guess) = ${prefix(bad)} ≠ ${prefix(challenge)}`, s.look.bad));
+      await revealMarked(attack.map(m => m.id), s.look.bad, 'attack', say(reply.id, `S256(guess) = ${prefix(bad)} ≠ ${prefix(challenge)}`, s.look.bad));
     }
 
     await this.step('exchange', {
@@ -235,12 +228,13 @@ export default class OAuthExplainer extends Scene {
         'The real client sends the code with the verifier it kept. The server computes S256 of the verifier, finds that it equals the challenge stored with the code, and returns an access token, provided its usual checks on the code and the client also pass.',
     });
     const recomputed = pkceChallenge(VERIFIER);
-    const accepted = flow.find((m) => m.to === 'C' && m.channel === 'tls')!.text === 'Access token';
+    const token = exchange.at(-1)!;
+    const accepted = token.text === 'Access token';
     await revealMarked(
-      [request, token],
+      exchange.map(m => m.id),
       s.look.good,
       'accepted',
-      say(token, `S256(verifier) = ${prefix(recomputed)} ${recomputed === challenge ? '=' : '≠'} bound challenge`, accepted ? s.look.good : s.look.bad),
+      say(token.id, `S256(verifier) = ${prefix(recomputed)} ${recomputed === challenge ? '=' : '≠'} bound challenge`, accepted ? s.look.good : s.look.bad),
     );
     this.state.accepted = accepted;
 
@@ -251,14 +245,13 @@ export default class OAuthExplainer extends Scene {
       caption:
         'Follow the code through both lanes. Another app can read the challenge and the code on the browser and redirect route. The verifier goes only in the client’s own TLS request with the code. Finding a verifier whose S256 matches the challenge is infeasible. The protection depends on keeping the verifier secret. An attacker who can read the app’s memory gets both.',
     });
-    const map = lanes(flow),
-      held = readable(flow);
+    const map = lanes(flow);
     this.state.lanes = map;
-    this.state.readable = Object.keys(held);
+    this.state.readable = Object.keys(readable(flow));
     await s.clear();
     await s.enter(...channelMap(map, s.drawing), {
       runTime: 0.5,
-      describe: `Two lanes between the client on the left and the auth server on the right. The red, dashed lane is the browser and the redirect, which another app can read: ${laneWords(map.browser)}. The green lane is the client’s own TLS connection to the token endpoint: ${laneWords(map.tls)}. Another app can read ${listed(Object.keys(held))}, and not the code_verifier.`,
+      describe: `Two lanes between the client on the left and the auth server on the right. The red, dashed lane is the browser and the redirect, which another app can read: ${laneWords(map.browser)}. The green lane is the client’s own TLS connection to the token endpoint: ${laneWords(map.tls)}. Another app can read ${listed(this.state.readable)}, and not the code_verifier.`,
     });
     if (attacker) await this.anyOrder(s);
   }
