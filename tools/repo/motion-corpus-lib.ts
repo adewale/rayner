@@ -74,14 +74,18 @@ export type Variant = Pick<CorpusEntry, 'id' | 'chapter' | 'edits' | 'events' | 
 export const baseline = (chapter: string): Variant => ({ id: `base-${chapter}`, chapter, edits: [] });
 
 // Live proof runs give variants fresh IDs. Match the exact historical edits instead.
-// The current event switch indents the poll one level deeper and shares choreography
-// across events. Keep the poll shortcut and the missing re-layout fade unchanged.
+// The current event switch nests the poll and the password/tag beats more deeply,
+// and shares choreography across events. Only adjust those source locations.
 function currentEdit(edit: Edit): Edit {
   if (edit.file !== 'poppy-sign-in/scene.ts') return edit;
   const matches = (id: string) => CORPUS.find(entry => entry.id === id)?.edits.some(
     e => e.file === edit.file && e.find === edit.find && e.replace === edit.replace,
   );
   if (matches('sign-in-poll-over-card')) return { ...edit, find: edit.find.replaceAll('\n', '\n  ') };
+  if (matches('sign-in-password-hand-and-flight') || matches('sign-in-tag-over-scopes')) {
+    const indent = (text: string) => text.replace(/^(?= )/gm, '    ');
+    return { ...edit, find: indent(edit.find), replace: indent(edit.replace) };
+  }
   if (matches('sign-in-ask-people-slide')) {
     const shared = 'c = t.choreograph(world), ';
     return { ...edit, find: edit.find.replace(shared, ''), replace: edit.replace.replace(shared, '') };
