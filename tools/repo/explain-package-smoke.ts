@@ -260,19 +260,25 @@ try {
       await page.locator('.predict .option', { hasText: 'Middle' }).click();
       await page.getByRole('button', { name: 'Next step', exact: true }).click();
       await page.waitForFunction(() => document.querySelector('[aria-current=step]')?.getAttribute('data-step') === 'result');
-      assert.match(await page.locator('.caption').innerText(), /By default, sort\(\) compares strings/);
+      const comparator = 'Your comparator uses numbers instead.', revised = 'Now compare by value.';
+      const caption = page.locator('.caption'), initial = await caption.innerText();
+      assert.match(initial, /By default, sort\(\) compares strings/);
+      assert.ok(!initial.includes(comparator), initial);
       // meta.id defaults to the starter's folder name, so the page is first.html.
       await page.goto(url + '/first.html?order=numeric&step=result');
       await page.waitForSelector('[data-ready=true]');
-      assert.match(await page.locator('.caption').innerText(), /your comparator uses numbers/);
+      const numeric = await caption.innerText();
+      assert.ok(numeric.includes(comparator) && !numeric.includes(revised), numeric);
       const source = join(folder, 'first/scene.ts');
       const previous = await readFile(source, 'utf8');
-      const edit = previous.replace('The quotes have gone because your comparator uses numbers.', 'Now compare by value.');
+      const edit = previous.replace(comparator, revised);
       assert.notEqual(edit, previous);
       await writeFile(source, edit);
       // Watch reloads the current linked state, including the active comparison.
       await waitUntil(() => log.includes('Rebuilt'), () => `Installed watch rebuild timed out: ${log}`);
-      await page.locator('[data-ready=true] .caption').filter({ hasText: 'Now compare by value' }).waitFor();
+      await page.locator('[data-ready=true] .caption').filter({ hasText: revised }).waitFor();
+      const rebuilt = await caption.innerText();
+      assert.equal(rebuilt, numeric.replace(comparator, revised));
       assert.equal(new URL(page.url()).searchParams.get('order'), 'numeric');
       assert.equal(new URL(page.url()).searchParams.get('step'), 'result');
       assert.deepEqual(errors, []);
