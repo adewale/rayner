@@ -236,7 +236,7 @@ import { Group, Mobject, VMobject, Circle, Polygon, Arc, Cross, CurvedArrow, Bra
 import type { Box, Vec, SceneState, ScheduledAnimation, MatchKey, FadeOptions, FontName, SceneClass, Sink, Style, Palette } from 'rayner';
 import { callout, dimension, pin, legend, keyedParts } from 'rayner/drawing';
 import { Machine, refuse, isRefusal, answerOf, settingsOf, regionBox, mermaid } from 'rayner/explain';
-import type { Refusal, Transition, Choreography, Side, PictureNote, DiagramPicture, Stage, ExplainerClass, ExplainerMeta, Setting, StepKind, Description } from 'rayner/explain';
+import type { Refusal, Transition, MachineSpec, Choreography, Side, PictureNote, DiagramPicture, Stage, ExplainerClass, ExplainerMeta, Setting, StepKind, Description } from 'rayner/explain';
 import { MoveAlongPath } from 'rayner';
 import { seenFrom, seenPictures, depthOrder, latLon, toLatLon, greatArc, circleOn, between, project } from 'rayner/geo';
 import type { Model3D, Part, SeenPiece, SeenOptions, SeenPicture, Vec3, Viewpoint } from 'rayner/geo';
@@ -313,10 +313,22 @@ export class Collection extends Scene {
 
     await this.step('door', { title: 'A machine', caption: 'Open and close the door.' });
     const door = view(this, (st) => keyed(new Text(st.door === 'open' ? 'Open' : 'Closed', { color: s.look.ink }), 'door'));
-    const machine = new Machine<CollectionModel, DoorEvent>(this, {
+    const move = (t: Transition<CollectionModel, DoorEvent>) => {
+      const c: Choreography = t.choreograph(door);
+      return c.morph('door', { rateFunc: rushFrom });
+    };
+    const spec: MachineSpec<CollectionModel, DoorEvent> = {
       start: { door: 'open', status: 'start', count: 0 }, events: ['open', 'close'], next: doorNext, views: [door],
-      transition: { close: (t: Transition<CollectionModel, DoorEvent>) => { const c: Choreography = t.choreograph(door); return c.morph('door', { rateFunc: rushFrom }); } },
-    });
+      transition: { close: move },
+    };
+    const machine = new Machine<CollectionModel, DoorEvent>(this, spec);
+    // A consumer can choose one rule or a partial map without rebuilding the rest of the spec.
+    const custom = new Machine(this, { ...spec, transition: this.state.count ? move : spec.transition });
+    void [spec.transition?.close, custom.spec.transition?.open];
+    // @ts-expect-error The motion choice cannot widen the event list.
+    custom.send('opened');
+    // @ts-expect-error A shared rule still sees a door event, never an arbitrary event.
+    new Machine(this, { ...spec, transition: (_: Transition<CollectionModel, 'unknown'>) => new Pulse(door.current) });
     await s.enter(door);
     machine.offer();
     await this.play(machine.send('close'));

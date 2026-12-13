@@ -47,7 +47,7 @@ export const motionObservers = new WeakMap<Scene, ObserveMotion>();
 
 type EventTransition<S extends object, E extends string> = (t: Transition<S, E>) => Animation | AnimationGroup;
 
-export interface MachineSpec<S extends object, E extends string> {
+interface MachineInput<S extends object, E extends string> {
   /** Pure observation the picture must distinguish; it must return a JSON value, which is checked when it runs (typed `unknown` so a value of an interface type is accepted). Omitted means the full model. Never changes exploration identity or which events are checked. */
   observe?: (state: Readonly<S>) => unknown;
   /** Where the machine starts: what `reachable()` explores from. The scene need not be in it yet. */
@@ -89,7 +89,7 @@ export interface MachineSpec<S extends object, E extends string> {
    * views take the pictures of `after`; `rayner check` plays every reachable transition and fails
    * one that does not end on them, or breaks an invariant on the way.
    */
-  transition?: Partial<Record<E, EventTransition<S, E>>>;
+  transition?: EventTransition<S, E> | MachineSpec<S, E>['transition'];
   /** Keyed context that must be present or absent during an actual travel beat. Evaluated by rayner check at the event's turn. */
   motion?: (t: Pick<Transition<S, E>, 'event' | 'before' | 'after' | 'target'>) => readonly MotionRule[];
   /** Pictures of the scene's state, made with view(scene, draw), synced after each event. */
@@ -108,6 +108,11 @@ export interface MachineSpec<S extends object, E extends string> {
   limit?: number;
   /** Start reader events from the model's start even when the authored resting state can still move. */
   liveStart?: 'start';
+}
+
+/** The event-indexed form. A shared rule passed to the constructor becomes a map here. */
+export interface MachineSpec<S extends object, E extends string> extends MachineInput<S, E> {
+  transition?: Partial<Record<E, EventTransition<S, E>>>;
 }
 
 /**
@@ -167,10 +172,6 @@ export function isRefusal(value: unknown): value is Refusal {
  * machine's identity and exploration are computed from it.
  */
 type MachineModel<S extends object, E extends string> = Readonly<Required<Pick<MachineSpec<S, E>, 'match' | 'runTime' | 'limit'>> & MachineSpec<S, E>>;
-
-// A single rule covers every event. Keep the per-event record on machine.spec for existing readers.
-type MachineInput<S extends object, E extends string> = MachineSpec<S, E> |
-  (Omit<MachineSpec<S, E>, 'transition'> & { transition: EventTransition<S, E> });
 
 // Exploration uses the same rules with or without a scene. A view or an observation
 // can hide distinctions that change the next event, so only full model states identify visits.
@@ -477,19 +478,20 @@ export function observedValue<S extends object, E extends string>(machine: Machi
  */
 function frozenSpec<S extends object, E extends string>(spec: MachineInput<S, E>): MachineModel<S, E> {
   const { transition, ...fields } = spec;
+  const events = Object.freeze([...spec.events]);
   const transitions = typeof transition === 'function'
-    ? Object.fromEntries(spec.events.map(event => [event, transition]))
-    : transition;
+    ? Object.fromEntries(events.map(event => [event, transition])) as MachineSpec<S, E>['transition']
+    : transition && { ...transition };
   const copy = (state: S): S => cloneJson(state, 'new Machine()', 'start') as S;
   const start = copy(spec.start);
-  const kept = { match: { by: 'key', text: 'whole' } as Match, runTime: 0.6, ...fields, limit: spec.limit ?? DEFAULT_LIMIT };
-  return Object.freeze(Object.defineProperties(kept, {
-    start: { get: () => copy(start), enumerable: true },
-    events: { value: Object.freeze([...spec.events]), enumerable: true },
-    views: { value: Object.freeze([...spec.views]), enumerable: true },
-    ...(spec.labels ? { labels: { value: Object.freeze({ ...spec.labels }), enumerable: true } } : {}),
-    ...(transitions ? { transition: { value: Object.freeze({ ...transitions }), enumerable: true } } : {}),
-  }));
+  return Object.freeze({
+    match: { by: 'key', text: 'whole' } as Match, runTime: 0.6, ...fields, limit: spec.limit ?? DEFAULT_LIMIT,
+    get start() { return copy(start); },
+    events,
+    views: Object.freeze([...spec.views]),
+    ...(spec.labels ? { labels: Object.freeze({ ...spec.labels }) } : {}),
+    ...(transitions ? { transition: Object.freeze(transitions) } : {}),
+  });
 }
 
 /**

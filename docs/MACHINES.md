@@ -95,9 +95,11 @@ event types from the initialized scene, the event list and the model’s `next` 
 TypeScript catches `machine.send('unlok')` before playback. Keep explicit types
 when a model leaves an input unconstrained, for example when `next` ignores its event.
 
-Write a shared transition directly in the constructor to use those same types.
-The constructor expands that shorthand into the event map used by `machine.spec`.
-An explicitly typed `MachineSpec<S, E>` uses that map form.
+To reuse one motion rule, type its argument as `Transition<S, E>`. You can choose
+which events use it in the constructor, for example
+`transition: allEvents ? move : { close: move }`. The machine stores a frozen
+event map in `machine.spec`. The `MachineSpec<S, E>` type describes that map form.
+
 A scene whose machine drives
 one chapter of a state that changes shape ([typed state](REFERENCE.md#typed-state-and-shown)) narrows in
 `next` and in its transitions: `next: (st, e) => roundNext(having(st, 'pick'), e)`.
