@@ -7,11 +7,18 @@ import { TiB, space } from './model.ts';
 
 const store = await loadSnapshots('scenes/explainers/ext4-space');
 
-test('the animated answer pie follows its recorded source in every disk and reserve scenario', async () => {
+test('the opening counts both reserves and the animated pie follows its recorded source in every scenario', async () => {
   let checked = 0;
   await loadProject(Ext4Space, import.meta.dirname, {
     atRest(scene, step) {
       if (step.name !== 'df' && step.name !== 'reserve') return;
+      // Recorded statfs f_bfree − f_bavail at the opening default (model.test.ts).
+      // At 1 GiB root alone covers just 13,107 of the 30,222 unavailable blocks.
+      if (step.name === 'df') assert.equal(step.meta.predict?.answer, 'Mostly free but reserved');
+      else {
+        const held = { '1g': '17,203', '1t': '13,425,868', '20t': '268,439,552' }[scene.state.disk.size];
+        assert.ok(step.meta.caption?.includes(`${held} are still free`));
+      }
       const pies = scene.mobjects.filter((m): m is View =>
         'draw' in m && typeof m.draw === 'function' && m.family().some(p => p.key === 'slice:Users can write'));
       assert.equal(pies.length, 1);

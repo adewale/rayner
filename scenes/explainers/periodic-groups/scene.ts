@@ -2,7 +2,6 @@ import { Scene, AnimationGroup, FadeIn, linear, keyed } from '../../../src/index
 import type { View, ExplainerMeta } from '../../../explain/index.ts';
 import { stage, setting, settingsOf, answerOf } from '../../../explain/index.ts';
 import {
-  position,
   POSITIONS,
   CAPACITY,
   NIST_UP_TO,
@@ -128,7 +127,7 @@ export default class PeriodicGroupsExplainer extends Scene {
       line: `Predict: what makes the jumps down the column ${list(distinct.map(String))}?`,
       // Each jump is a row length the filling rule makes, so rows lower down are longer; the next step shows the rows.
       predict: { options: ['Longer rows lower down', 'Missing elements', 'Heavier atoms'], answer: jumps.every((j) => ROW_CELLS.includes(j)) ? 'Longer rows lower down' : 'Missing elements' },
-      caption: `${Name} is element ${z}, in group ${group}. Down its column the atomic number rises by ${list(jumps.map(String))}. Rows of equal length would give equal jumps, so the lower rows must hold more elements. To see why, add electrons one at a time in the order an atom fills them, then line up the runs they make.`,
+      caption: `${Name} is element ${z}, in group ${group}. Down its column the atomic number rises by ${list(jumps.map(String))}. Compare the jumps with the shape of the table.`,
     });
     await s.clear();
     this.state = { ...base, note: 'column', band: true, members: members.map((m) => m.z), gaps: jumps };
@@ -157,7 +156,7 @@ export default class PeriodicGroupsExplainer extends Scene {
     await this.step('fill', {
       title: 'One electron per cell, in runs laid side by side',
       line: 'Predict: slide the runs so that runs of one length share columns. What shape do you get?',
-      caption: `A neutral atom with atomic number Z has Z electrons, one per cell. A filling rule groups them into runs; every full run is 2, 6, 10 or 14 long. ${ownRuns} Each run of 2 starts a row, giving rows of ${list(ROW_CELLS.map(String))} cells: every jump down step 1’s column is one of those row lengths.`,
+      caption: `Equal rows would give equal jumps. The lower rows hold more elements. A neutral atom with atomic number Z has Z electrons, one per cell. A filling rule groups them into runs; every full run is 2, 6, 10 or 14 long. ${ownRuns} Each run of 2 starts a row, giving rows of ${list(ROW_CELLS.map(String))} cells: every jump down step 1’s column is one of those row lengths.`,
     });
     {
       const fillState = (lit: number, runs: number, done: boolean): PeriodicState => ({
@@ -201,9 +200,9 @@ export default class PeriodicGroupsExplainer extends Scene {
       title: 'Stack runs of one length in the same columns',
       line: 'Follow helium. Stacking by width puts its two electrons over beryllium.',
       predict: {
-        prompt: 'Which element sits below helium in the finished table?',
+        prompt: 'Shell 1 holds 2 electrons and shell 2 holds 2 + 6. Which atom fills both shells exactly, beryllium with 4 electrons or neon with 10?',
         options: ['Beryllium', 'Neon'],
-        answer: position(2).group === position(10).group ? 'Neon' : 'Beryllium',
+        answer: counted(listed(10), 10) === CAPACITY.s + CAPACITY.p ? 'Neon' : 'Beryllium',
       },
       caption: `Slide every run of 6 to the right edge and every run of 10 into the middle. The detached 14 still count toward 32. Rows 2 and 3 lack the middle run. ${answer}. ${
         (
@@ -234,7 +233,7 @@ export default class PeriodicGroupsExplainer extends Scene {
     await this.step('names', {
       title: 'The runs have names; helium needs one move',
       line: 's holds 2, p holds 6, d holds 10 and f holds 14 electrons.',
-      caption: `Each run is a subshell, named by its shell number and a letter for its length: s holds 2, p 6, d 10 and f 14. By the filling rule, ${name}’s runs read ${configText(filling)}. Widths alone leave helium over beryllium; the table puts it over neon because its 1s² completes shell 1, as 2s² 2p⁶ completes neon’s shell 2. The widths explain the gaps. Helium shows where we also need chemistry.`,
+      caption: `Each run is a subshell, named by its shell number and a letter for its length: s holds 2, p 6, d 10 and f 14. By the filling rule, ${name}’s runs read ${configText(filling)}. Beryllium’s 2s² fills one run. Neon’s 2s² 2p⁶ completes shell 2, just as helium’s 1s² completes shell 1. That puts helium above neon instead of beryllium. The widths explain the gaps. Helium shows where we also need chemistry.`,
     });
     this.state = { ...base, note: 'names', blocks: true, lit: POSITIONS.length, strip: 'named', helium: 'over-ne', capacity: CAPACITY };
     await this.play(both(1.2));

@@ -1,4 +1,4 @@
-# Why must you keep the returned shell?
+# Which shell holds the file after a redirect?
 
 - **Reader:** a programmer calling a sandboxed or in-memory shell library from code (an agent tool, a test harness), who knows a pipeline and a redirect from the command line and expects a write to change the shell it ran on.
 - **Answer:** exec returns a new shell holding the write and leaves the shell you passed in unchanged

@@ -1,4 +1,4 @@
-# Why does send() throw on a new WebSocket but not after close()?
+# What does send() do before a WebSocket opens and after close()?
 
 - **Reader:** writes JavaScript that talks to a server over a WebSocket, has met "InvalidStateError" from send() (Chrome words it "Still in CONNECTING state"), and expects a send() after close() to fail the same way.
 - **Answer:** send() sends only in OPEN: before open it throws InvalidStateError, and after close() it quietly sends nothing

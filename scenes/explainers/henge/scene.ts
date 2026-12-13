@@ -74,13 +74,14 @@ export default class Henge extends Scene {
     const [firstHalf, secondHalf] = m.aligned.half, [firstFull, secondFull] = m.aligned.full;
     const slot = (2 * Math.atan(15.25 / where.metres) * 180) / Math.PI;
     const view1: StreetState = { bearing: m.bearing, metres: where.metres, suns: [disc('aligned', firstHalf!)] };
+    const counts = ['Once', 'Twice', 'Four times'];
     const before = [
       { id: 'street', title: 'Why does the Sun line up on so few evenings?', line: 'Predict: will the low Sun line up again tomorrow?',
         caption: `Stand on ${where.name} and look west down ${where.street}. At ${when(firstHalf!)} 2026 the setting Sun sat half above the horizon in the slot between the buildings, drawn true size. ${manhattan ? 'The Hayden Planetarium calls this Manhattanhenge' : 'Chicago calls this Chicagohenge'}. The street points the same way all year, so what changes must be where the Sun sets.`,
         state: { ...view1, legend: `Half Sun, ${dayName(firstHalf!.date)} 2026, ${clock(m.place, firstHalf!.utc)} ${where.zone}` }, draw: streetView,
         opening: ['henge-view-window:0', 'henge-view-name:aligned', 'henge-view-legend'], describe: (st: StreetState) => seenDown(st) },
       { id: 'evenings', title: 'A week either side, the Sun sets behind the buildings', line: 'Half Sun on four evenings of 2026, true size, seen from one spot.',
-        caption: `${answer}. The next evening, ${dayName(ev.next.date)}, half Sun stood ${Math.abs(off(ev.next) - off(ev.aligned)).toFixed(2)}° farther ${off(ev.next) > off(ev.aligned) ? 'right' : 'left'}, partly out of a slot ${slot.toFixed(2)}° wide. A week before, it set ${aside(ev.before)}; a week after, ${aside(ev.after)}: behind the buildings, dashed. On ${dayName(ev.other.date)}, when ${other.street} in ${other.city} lines up, it set ${aside(ev.other)}.`,
+        caption: `The next evening, ${dayName(ev.next.date)}, half Sun stood ${Math.abs(off(ev.next) - off(ev.aligned)).toFixed(2)}° farther ${off(ev.next) > off(ev.aligned) ? 'right' : 'left'}, partly out of a slot ${slot.toFixed(2)}° wide. A week before, it set ${aside(ev.before)}; a week after, ${aside(ev.after)}: behind the buildings, dashed. On ${dayName(ev.other.date)}, when ${other.street} in ${other.city} lines up, it set ${aside(ev.other)}.`,
         state: { bearing: m.bearing, metres: where.metres, suns: (['before', 'aligned', 'next', 'after'] as const).map((r) => disc(r, ev[r])),
           aside: { name: dayName(ev.other.date), azimuth: ev.other.azimuth }, legend: 'Half Sun, true size. Dashed: behind the buildings' }, draw: streetView,
         opening: ['henge-view-window:0', 'henge-view-name:before', 'henge-view-name:aligned', 'henge-view-name:next', 'henge-view-name:after', 'henge-view-aside', 'henge-view-legend'], describe: (st: StreetState) => seenDown(st) },
@@ -92,7 +93,7 @@ export default class Henge extends Scene {
           : `From above, ${where.street} points ${offWest(m.bearing)}, measured between two OpenStreetMap points ${(where.metres / 1000).toFixed(1)} km apart: Chicago’s grid runs east–west. Its other end points ${offEast(m.alignment.back)}. On an alignment evening, near an equinox, the setting Sun lies on that line, and that morning it rose up the street’s other end, within ${Math.abs(m.alignment.back - m.alignment.sunrise).toFixed(1)}°. Both ends line up on nearly the same days.`,
         state: { alignment: m.alignment, backCrossings: m.backCrossings, bearing: m.bearing }, draw: overhead },
       { id: 'globe', title: 'The Sun sets toward the place where it stands overhead', line: 'Earth from space: the place, its street carried on, and where the Sun is overhead.',
-        caption: `At any moment the Sun stands overhead at one point on Earth, and from ${where.city} it sets toward that point once the point is a quarter of the way round the globe away. At ${when(firstHalf!)} it was overhead at ${Math.abs(firstHalf!.overhead.lat).toFixed(1)}° ${firstHalf!.overhead.lat >= 0 ? 'N' : 'S'}, over the Pacific, where ${where.street}, carried on along the ground, meets that ring. Through the year the point slides between the tropics, crossing the street’s line twice.`,
+        caption: `At any moment the Sun stands overhead at one point on Earth, and from ${where.city} it sets toward that point once the point is a quarter of the way round the globe away. At ${when(firstHalf!)} it was overhead at ${Math.abs(firstHalf!.overhead.lat).toFixed(1)}° ${firstHalf!.overhead.lat >= 0 ? 'N' : 'S'}, over the Pacific, where ${where.street}, carried on along the ground, meets that ring. Through the year the point slides between the tropics.`,
         state: { name: where.city, latitude: m.latitude, longitude: where.longitude, bearing: m.bearing, meets: m.meets,
           suns: [{ key: 'aligned', name: dayName(firstHalf!.date), ...firstHalf!.overhead }, { key: 'other', name: dayName(ev.other.date), ...ev.other.overhead }] }, draw: globe,
         opening: ['henge-globe:seen', 'henge-globe-here', 'henge-globe-sun:aligned', 'henge-globe-sun:other', 'henge-globe-key'],
@@ -100,6 +101,10 @@ export default class Henge extends Scene {
           `Earth from space, with ${st.name} on it. A red line carries the street on along the ground to a gold ring a quarter of the way round the globe, meeting it at ${Math.abs(st.meets.lat).toFixed(1)}° ${st.meets.lat >= 0 ? 'north' : 'south'}. The Sun stands overhead on that ring at half Sun: ${st.suns.map((d) => `on ${d.name} at ${Math.abs(d.lat).toFixed(1)}° ${d.lat >= 0 ? 'north' : 'south'}`).join(', ')}.` },
       { id: 'sky', title: `June’s Sun sets ${offWest(june!.azimuth)}, December’s ${offWest(december!.azimuth).replace(' of west', '')}`,
         line: `Red: the street’s arc, rising from the horizon where the street points, ${offWest(m.bearing)}.`,
+        predict: {
+          prompt: 'From one December solstice to the next, how often will sunset cross the street’s direction?',
+          options: counts, answer: counts[[1, 2, 4].indexOf(m.ideal.length)]!,
+        },
         caption: `${where.city}’s sky as a dome, seen from outside, west of it. Each day the Sun’s centre goes round a circle about the celestial pole; the bold arc is its day, ending at a flat horizon. June’s circle lies more above the horizon and ends ${offWest(june!.azimuth)}, ${manhattan ? `${(june!.azimuth - m.bearing).toFixed(1)}° beyond the street` : 'far north of the street'}. December’s shorter path ends ${offWest(december!.azimuth)}${manhattan ? ', far short of it' : ', and the equinox path ends on the street'}. The circle shifts because Earth’s axis is tilted.`,
         state: { bearing: m.bearing, latitude: m.latitude, city: where.city, days: m.seasons.map(({ latitude, declination, azimuth, hourAngle }) => ({ latitude, declination, hourAngle, azimuth })) }, draw: dome },
     ] as const;
@@ -146,10 +151,8 @@ export default class Henge extends Scene {
     const dayAt: DayAt = (longitude) => { const d = sunset(m.latitude, declination(longitude)); return { latitude: m.latitude, declination: d.declination, hourAngle: d.hourAngle, azimuth: d.azimuth }; };
     const start = this.winter;
     await this.step('sweep', {
-      title: 'Follow the sunset through a year', line: 'Predict: how many times will the sunset cross the street?',
-      // The idealised model's crossings of the street's bearing in one year.
-      predict: { options: ['Once', 'Twice', 'Four times'], answer: ['Once', 'Twice', 'Four times'][[1, 2, 4].indexOf(m.ideal.length)]! },
-      caption: `Now let a year run, from the December solstice to the next. The Sun’s daily circle slides north, and its sunset, the gold band along the horizon, travels north with it. ${manhattan ? 'It passes the street, turns back in June, and passes it again.' : 'It reaches the street near the March equinox, turns back in June, and reaches it again near the September equinox.'} One fixed direction, crossed on the way out and on the way back. These circles come from an idealised circular orbit.`,
+      title: 'Follow the sunset through a year', line: 'Follow the gold sunset point along the horizon.',
+      caption: `${answer}. From December the Sun’s daily circle slides north, and its sunset travels north with it. ${manhattan ? 'It passes the street, turns back in June, and passes it again.' : 'It reaches the street near the March equinox, turns back in June, and reaches it again near the September equinox.'} One fixed direction, crossed on the way out and on the way back. These circles come from an idealised circular orbit.`,
     });
     await s.clear({ runTime: 0.18 });
     this.state = { ...start };

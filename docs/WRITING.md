@@ -1,6 +1,6 @@
 # Writing your own explainer
 
-[The tutorial](TUTORIAL.md) gives you a finished explainer to read and break. This guide starts from nothing. It takes one question, "Why does `[10, 9, 1].sort()` give `[1, 10, 9]`?", from `rayner init --blank` to a page that passes `rayner review`. At each stage it says what to write and why, and shows what `rayner check` prints once you have written it.
+[The tutorial](TUTORIAL.md) gives you a finished explainer to read and break. This guide starts from nothing. It takes one question, "How does `sort()` order `[10, 9, 1]`?", from `rayner init --blank` to a page that passes `rayner review`. At each stage it says what to write and why, and shows what `rayner check` prints once you have written it.
 
 You can follow it without having read the tutorial. Do each step in a terminal as you read: the guide is ordered so that every command's output matches what is printed here.
 
@@ -44,7 +44,7 @@ You write them in that order, top to bottom. `init --blank` creates four of them
 
 Before any file, test the subject against four questions. If it fails one, pick a different subject or publish something simpler than an explainer.
 
-**Is it one question, with an answer that fits in a sentence?** A subject is a question a particular reader asks after seeing a result they did not expect, so write it as they would ask it. "How does sorting work in JavaScript?" is a topic. "Why does `[10, 9, 1].sort()` give `[1, 10, 9]`?" is a question, and it has a one-sentence answer: `sort()` compares the elements as strings.
+**Is it one question, with an answer that fits in a sentence?** Make the question specific and leave room for a prediction. “How does `sort()` order `[10, 9, 1]`?” gives readers the input. Putting the sorted array in the title would give away the answer. Save the rule for the next step. With no compare function, `sort()` compares the elements as strings.
 
 **Is there one input that changes the outcome?** This is the **changed condition**: an input that, when changed, changes the result in a way the reader can predict once they understand the answer. For `sort()` it is the compare function. With none, `[10, 9, 1]` sorts to `[1, 10, 9]`. With `(a, b) => a - b`, it sorts to `[1, 9, 10]`. A reader who has understood "as strings" can say in advance what the second one does. Each option of a changed condition becomes a scenario, so it has to earn its place: a setting whose other option only changes the numbers, or recolours the picture, doubles the scenarios and teaches nothing ([FAQ](../FAQ.md#how-many-scenarios-can-one-explainer-have)).
 
@@ -52,12 +52,12 @@ Before any file, test the subject against four questions. If it fails one, pick 
 
 **Is there something real to check the model against?** The model is your account of the system, and it can be wrong in the same way your understanding is. An oracle catches that. For `sort()` the oracle is Node itself, which is already installed because Rayner runs on it. If you cannot name anything real, you can still write the explainer, but its page will say that nothing outside its own tests checked it, and a reader should trust it less. Section 4 covers the choice.
 
-`sort()` passes all four, and its answer is small enough that the whole explainer is 182 lines ([What it costs](#what-it-costs)).
+`sort()` passes all four. [What it costs](#what-it-costs) counts the lines in the finished example.
 
 ## 2. Start from a blank explainer
 
 ```sh
-npx rayner init --blank sort-as-text --question "Why does [10, 9, 1].sort() give [1, 10, 9]?"
+npx rayner init --blank sort-as-text --question "How does sort() order [10, 9, 1]?"
 npx rayner check sort-as-text/scene.ts --json
 ```
 
@@ -94,7 +94,7 @@ The finished script, with the two lines that section 4 adds:
 
 <!-- sort-as-text/script.md -->
 ```md
-# Why does [10, 9, 1].sort() give [1, 10, 9]?
+# How does sort() order [10, 9, 1]?
 
 - **Reader:** a JavaScript developer who expects sort() with no arguments to order numbers by size.
 - **Answer:** sort() compares the elements as strings
@@ -137,12 +137,12 @@ The four grades ([`explain/grounding.ts`](https://github.com/adewale/rayner/blob
 
 | Grade | What it means | Catalogued example |
 | --- | --- | --- |
-| `live` | The model's tests run the real system each time they run | **python-dict**: `oracle/cpython_dict.py` builds a dict in CPython 3.12, reads its index and entries from memory before and after `del d[0]`, and the model's test runs it and compares |
-| `recorded` | The real system was run once and its answers are frozen; the tests compare with them | **pg-page**: a Postgres 18.6 server in Docker, measured on 2026-10-25; the page sizes are constants in `model.test.ts`, under a comment saying how they were measured |
-| `read` | A specification or source was read and transcribed; nothing was run | **poppy** and its seven sibling chapters: the Personal Agent Protocol draft, with tests naming the section each rule comes from, and the project's published JSON Schemas copied into `fixtures/` |
-| `none` | Nothing outside the model's own tests | **seasons**: the model computes cited formulas, and its tests check them by property and by hand-worked values |
+| `live` | Compare with the running system when available | **python-dict** reruns `oracle/cpython_dict.py` when CPython 3.12 is available. The saved comparison still runs if the live test skips. |
+| `recorded` | Compare with saved results from a real run | **pg-page** compares page sizes with measurements from Postgres 18.6 in Docker on 2026-10-25. The values and method are in `model.test.ts`. |
+| `read` | Check a rule against a specification or source text | **poppy** names the relevant sections of the Personal Agent Protocol draft. Its tests also check the project’s published JSON Schemas. |
+| `none` | Check the model internally | **seasons** tests properties and hand-worked values. Its `fidelity.ts` also checks the arithmetic shown to readers against the model. |
 
-These labels describe how the evidence was obtained. Its strength also depends on independence, coverage, relevance and version: a live check of one easy case can establish less than a careful recording or specification comparison. Choose the approach that fits your subject:
+These labels describe the evidence an author cites. Check the test log to see which comparisons actually ran. Its strength also depends on independence, coverage, relevance and version: a live check of one easy case can establish less than a careful recording or specification comparison. Choose the approach that fits your subject:
 
 1. **Can the real thing run where the tests run?** Then run it: the grade is `live`. A language's built-in (`sort()`, `len()`, `Intl.Segmenter`), a CLI (`git`, `rustc`) or a library can all be called from a test.
 2. **Can you run it once by hand?** Then record it: the grade is `recorded`. A database server, a Docker image or a paid API fits here. Keep the program that ran it in `oracle/`, have it write its answers to `fixtures/`, and make `model.test.ts` compare the model with the fixture. Write down in the fixture, or beside the constants, exactly what was run: the version, the date and the commands, as pg-page's comment does. You can keep both kinds. python-dict has the fixture its oracle wrote, `fixtures/cpython-dict.json`, and a test that runs the oracle again when CPython 3.12 is there.
@@ -167,7 +167,7 @@ On the page, under Sources, that Grounding line reads:
 
 <!-- receipt -->
 ```text
-Checked live, each time the model’s tests run, against Array.prototype.sort in the Node that runs the model's tests (Node 24 when written).
+Live comparison with Array.prototype.sort in the Node that runs the model's tests (Node 24 when written).
 ```
 
 Write both lines into `script.md` and run `check`. The script is done, and the list is down to the model's test and the picture:
@@ -320,7 +320,7 @@ Decide that before drawing, from the script:
 
 - **The array as written, and the result under it.** The question is about a before and an after, so both stay on screen, one row above the other. The reader compares them without remembering either.
 - **The strings.** The answer is that `sort()` compares strings. With no compare function, the sorted row shows each element in quotes, `"10"`, which is the thing `sort()` compared. With `a - b` it shows plain numbers. The reason is then in the picture as well as the caption.
-- **The comparison in force.** A line below the sorted row says "sort() compares them as text" or "sort((a, b) => a - b) compares them as numbers". Keeping it below the row leaves the incoming numbers a clear route. It is the one place where the two scenarios' pictures differ before the sort.
+- **The comparison in force.** Show the call before the reader predicts. When the result appears, extend that same label to explain whether the comparison uses text or numbers. The label sits below the result so incoming numbers have a clear route.
 - **Nothing else.** The row has to hold six boxes on a phone after the reader has added three numbers, so each box is a number and no more.
 
 ### How it is drawn
@@ -358,11 +358,13 @@ export function drawSort(st: State, _shown: object, s: DrawContext): Group {
   const across = row(st.values.length);
   parts.add(label(s, 'The array', { at: [0, 1.5], color: t.soft }), 'array:name');
   st.values.forEach((n, i) => parts.add(numberBox(s, String(n), [across(i), 0.6], `array:${n}`), `array:${n}`));
-  const how = st.compare === 'none' ? 'sort() compares them as text' : 'sort((a, b) => a - b) compares them as numbers';
+  const asText = st.compare === 'none';
+  const call = asText ? 'sort()' : 'sort((a, b) => a - b)';
+  const how = st.sorted ? `${call} compares them as ${asText ? 'text' : 'numbers'}` : call;
   parts.add(label(s, how, { at: [0, -3], color: t.soft }), 'sorted:name');
   if (st.sorted)
     sorted(st.values, st.compare).forEach((n, i) =>
-      parts.add(numberBox(s, st.compare === 'none' ? `"${n}"` : String(n), [across(i), -1.9], `sorted:${n}`), `sorted:${n}`));
+      parts.add(numberBox(s, asText ? `"${n}"` : String(n), [across(i), -1.9], `sorted:${n}`), `sorted:${n}`));
   return parts.group();
 }
 ```
@@ -439,8 +441,8 @@ export default class SortAsText extends Scene {
     await s.enter(picture);
 
     await this.step('answer', {
-      title: asText ? 'Answer: 10 sorts before 9' : 'Answer: 10 sorts last',
-      line: asText ? 'As text, "10" begins with "1".' : 'a - b is negative when a is smaller.',
+      title: 'How 10 and 9 compare',
+      line: 'Find 10 in each row and see which neighbours changed.',
       caption: asText
         ? `With no compare function, ${answerOf(this)}. "10" begins with "1", which comes before "9", so 10 goes between 1 and 9, whatever the numbers are worth.`
         : `With no compare function, ${answerOf(this)}, and 10 would go before 9. (a, b) => a - b compares them as numbers: a negative result puts a first, so 10, the largest, goes last.`,
@@ -449,7 +451,7 @@ export default class SortAsText extends Scene {
     await picture.sync();
 
     await this.step('add', {
-      title: asText ? '100 lands before 9' : '100 lands last',
+      title: 'Add 100 and sort again',
       line: 'Press add: where will each number land?',
       caption: (asText ? 'As text, "100" begins with "10", so it falls between "10" and "9".' : 'As a number, 100 is the largest value.')
         + ' Will 25 land before or after 9? Try add 25. Switch the comparison rule, then try the same move. Which digit explains the difference?',
@@ -688,7 +690,7 @@ The review happens at five points, and the earlier ones are cheaper:
 
 1. **The commission.** The person names the system, its version and the question.
 2. **The script, before anything is drawn.** The writer fills in `script.md`'s header and the person reads it. Is the question one a reader would ask? Is the **Answer** what the system actually does? Does the **Changed condition** change the outcome? Is **Checked against** the real system, at the version they care about, and is the **Grounding** grade honest? Is **Leaves out** where they would draw the line? This is the cheapest place to stop a wrong explainer, which is why sections 3 and 4 come before any code.
-3. **The receipt, on the page.** Under Sources there is the one-sentence receipt from the Grounding line, and behind "How it was checked", the full Checked against line. The person checks that it says what was actually done: "Checked by reading, not running" means nothing was run.
+3. **The evidence, on the page.** Under Sources, compare the short Grounding statement and the full Checked against line with the test log. A live comparison may have skipped on this machine. Name the checks that ran and disclose any skips.
 4. **The review's output.** `rayner review` passing, its screenshots in `out/review/<id>/` at phone and desktop widths, and every scenario read as text (`rayner see`, `rayner describe`). For a series, or anything with authored motion, frames of the transitions too, since the checks do not catch every motion defect ([keyed motion](REFERENCE.md#keyed-motion) lists what they miss).
 5. **The pull request.** It says what was run and what was not. Reviews of the models find things the checks cannot: a code review of #102 reported ten findings, five of them defects in the Poppy models, each fixed with a test in #103.
 
@@ -700,7 +702,7 @@ These are this repository's own numbers, from its Git history and pull requests.
 
 | Explainer | Grounding | script.md | model.ts | model.test.ts | scene.ts | picture.ts | Whole folder |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| sort-as-text (this guide) | live | 18 | 40 | 24 | 66 | 29 | 177 |
+| sort-as-text (this guide) | live | 18 | 40 | 24 | 66 | 31 | 179 |
 | galton-board | live | 30 | 115 | 140 | 175 | 140 | 765 |
 | float-sum | live | 30 | 177 | 175 | 181 | 58 | 794 |
 | unified-diff | live | 28 | 152 | 196 | 191 | 46 | 745 |

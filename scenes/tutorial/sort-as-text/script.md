@@ -1,4 +1,4 @@
-# Why does [10, 9, 1].sort() give [1, 10, 9]?
+# How does sort() order [10, 9, 1]?
 
 - **Reader:** a JavaScript developer who expects sort() with no arguments to order numbers by size.
 - **Answer:** sort() compares the elements as strings

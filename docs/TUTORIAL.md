@@ -153,7 +153,7 @@ Open the saved file offline. To share the numeric result, copy its link on a [ho
 In a project with Rayner installed, create a blank example. Its first check lists what remains to write.
 
 ```sh
-npx rayner init --blank sort-as-text --question "Why does [10, 9, 1].sort() give [1, 10, 9]?"
+npx rayner init --blank sort-as-text --question "How does sort() order [10, 9, 1]?"
 npx rayner check sort-as-text/scene.ts
 ```
 

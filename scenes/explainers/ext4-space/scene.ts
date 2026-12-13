@@ -181,6 +181,7 @@ export default class Ext4SpaceExplainer extends Scene {
 
     // ------------------------------------------------------------------ the question: df on a new disk
     const gone = l.blocks - sp.users;
+    const held = sp.root + sp.kernel;
     const gib = (blocks: number) => `${((blocks * BLOCK) / 2 ** 30).toFixed(1)} GiB`;
     // The opening pie names only what df shows: what users can write, and what they cannot.
     const openPie: Slice[] = [
@@ -202,9 +203,8 @@ export default class Ext4SpaceExplainer extends Scene {
     };
     await this.step('df', {
       title: `A new ${name} disk: users can write only ${of(sp.users)} of it`,
-      line: `Predict: no file is written yet. Where did ${size === '1g' ? bytesOf(gone) : gib(gone)} go?`,
-      // The larger share of what users cannot write, from the model's layout: root's reserve or the metadata.
-      predict: { options: ['Mostly the root reserve', 'Mostly metadata'], answer: sp.root > l.metadata ? 'Mostly the root reserve' : 'Mostly metadata' },
+      line: `Predict: you haven’t added files yet. Where did ${size === '1g' ? bytesOf(gone) : gib(gone)} go?`,
+      predict: { options: ['Mostly free but reserved', 'Mostly in use'], answer: held > l.metadata ? 'Mostly free but reserved' : 'Mostly in use' },
       // Linux super.c:6807-6831 ext4_statfs; measured with statfs on the mounted filesystem.
       caption: `Does unavailable mean occupied? We formatted ${grouped(l.blocks)} blocks of ${BLOCK} bytes with mkfs.ext4 1.47.3, using its defaults. After mounting, df showed ${grouped(sp.users)} blocks available to ordinary users. Of the ${grouped(gone)} missing blocks, are more already in use or still free but reserved?`,
     });
@@ -239,9 +239,9 @@ export default class Ext4SpaceExplainer extends Scene {
       line: `Which takes more of the ${grouped(l.metadata)} metadata blocks?`,
       predict: { options: ['Inode tables', 'Journal'], answer: l.inodeTables > l.journal ? 0 : 1, reveal: 'journal' },
       // mke2fs.c:2375-2378, 2832-2833; mke2fs.8.in:637-644; Linux super.c:4255-4283, balloc.c:620-665.
-      caption: `${answer}. Without -m, mke2fs reserves 5% of the blocks for root, ${grouped(sp.root)} here, free but kept for privileged use. The metadata is ${grouped(l.metadata)} blocks, ${of(l.metadata)}; once mounted the kernel holds back ${grouped(sp.kernel)} more${
+      caption: `${answer}. Metadata uses ${grouped(l.metadata)} blocks (${of(l.metadata)}). Without -m, mke2fs reserves ${grouped(sp.root)} blocks for root. At mount the kernel holds back ${grouped(sp.kernel)} more${
         kernelDrawn ? '' : `, ${of(sp.kernel)}, too thin to draw`
-      }. Users can write the free blocks less both reserves.`,
+      }. Of the ${grouped(gone)} unavailable blocks, ${grouped(held)} are still free.`,
     });
     await s.clearOverlays();
     this.state.reserve = {

@@ -58,8 +58,8 @@ export default class StateMachineExplainer extends Scene {
 
     const said = answerOf(this);
     await this.step('answer', {
-      title: which === 'connecting' ? 'Answer: it throws InvalidStateError' : 'Answer: no error, and nothing is sent',
-      line: which === 'connecting' ? 'readyState is CONNECTING, and send() throws there.' : 'close() made it CLOSING at once, and send() returns there.',
+      title: `send() in ${asked.ready}`,
+      line: 'Match the ring on the diagram to the boxed branch in the code.',
       caption:
         which === 'connecting'
           ? `${said}. Here the server has not accepted the handshake, so readyState is still CONNECTING, and send()'s first check throws at the boxed line. The ring marks the state: send() moves it along no arrow.`
@@ -176,12 +176,12 @@ export default class StateMachineExplainer extends Scene {
     if (which === 'connecting') {
       await this.step('open', {
         title: 'The server accepts: OPEN',
-        line: 'The open event fires, and send() can work from here.',
+        line: 'Check the message count when the open event fires.',
         caption: 'The handshake succeeds. The ring moves to OPEN and the open event fires. Before sending again, check the message count. Did the server get the earlier attempt?',
       });
       await this.play(machine.sendSequence(['server accepts']));
       await this.step('send', {
-        title: 'The same send(), now sent',
+        title: 'Try send() again in OPEN',
         line: 'Press close(), then send(): what happens now?',
         caption: 'The earlier call threw. This call queues the message in OPEN. Now try close() followed by send(). Compare the message count with the return value. Could you tell from the lack of an error whether the server got another message?',
       });
@@ -189,7 +189,7 @@ export default class StateMachineExplainer extends Scene {
     } else {
       await this.step('closed', {
         title: 'The server answers: CLOSED',
-        line: 'Press send() or close(): neither changes anything now.',
+        line: 'Try send() or close(). Watch readyState and the message count.',
         caption: 'The close event fires and the ring moves to CLOSED. Try send() once more. It returns quietly, but the server count stays put. Checking for OPEN before sending helps avoid this silent loss. Delivery still needs its own confirmation.',
       });
       await this.play(machine.sendSequence(['server answers close()']));

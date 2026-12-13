@@ -1,4 +1,4 @@
-# Why does the host’s rule change the odds of switching?
+# What are the odds of winning if you switch after the host shows a goat?
 
 - **Reader:** has met the Monty Hall puzzle, or can follow it in a sentence, and either distrusts the 2-in-3 answer or knows it as a slogan without knowing why it depends on the host.
 - **Answer:** Switching wins 2 in 3 if the host knows where the car is and picks at random between two goats, but 1 in 2 if he opened a random door and showed a goat

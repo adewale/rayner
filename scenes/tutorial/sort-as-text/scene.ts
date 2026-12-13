@@ -46,8 +46,8 @@ export default class SortAsText extends Scene {
     await s.enter(picture);
 
     await this.step('answer', {
-      title: asText ? 'Answer: 10 sorts before 9' : 'Answer: 10 sorts last',
-      line: asText ? 'As text, "10" begins with "1".' : 'a - b is negative when a is smaller.',
+      title: 'How 10 and 9 compare',
+      line: 'Find 10 in each row and see which neighbours changed.',
       caption: asText
         ? `With no compare function, ${answerOf(this)}. "10" begins with "1", which comes before "9", so 10 goes between 1 and 9, whatever the numbers are worth.`
         : `With no compare function, ${answerOf(this)}, and 10 would go before 9. (a, b) => a - b compares them as numbers: a negative result puts a first, so 10, the largest, goes last.`,
@@ -56,7 +56,7 @@ export default class SortAsText extends Scene {
     await picture.sync();
 
     await this.step('add', {
-      title: asText ? '100 lands before 9' : '100 lands last',
+      title: 'Add 100 and sort again',
       line: 'Press add: where will each number land?',
       caption: (asText ? 'As text, "100" begins with "10", so it falls between "10" and "9".' : 'As a number, 100 is the largest value.')
         + ' Will 25 land before or after 9? Try add 25. Switch the comparison rule, then try the same move. Which digit explains the difference?',

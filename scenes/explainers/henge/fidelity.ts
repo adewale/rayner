@@ -25,6 +25,8 @@ export function check(trace: Trace, values: Record<string, string>): void {
     bearing: model.bearing, latitude: model.latitude,
     days: model.seasons.map(({ latitude, declination, azimuth, hourAngle }) => ({ latitude, declination, hourAngle, azimuth })),
   });
+  // Ask on the dome, before the year view paints its crossing count.
+  assert.equal(trace.steps.find(s => s.step === 'sky')!.meta.predict?.answer, 'Twice');
   // The year's turn ends a full orbit after the December solstice, having passed both crossings.
   assertStepState(trace, 'sweep', { bearing: model.bearing, latitude: model.latitude, start: -90, longitude: 270, crossings: model.ideal });
   assertStepState(trace, 'crossings', { bearing: model.bearing, year: model.year, crossings: [firstHalf!, secondHalf!].map((e) => ({ date: e.date, name: dayName(e.date) })) });

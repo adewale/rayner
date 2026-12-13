@@ -13,6 +13,7 @@ export function check(trace: Trace, values: Record<string, string>): void {
   const symbol = CHOSEN[values.element!]!;
   const z = atomicNumber(symbol), p = position(z), group = p.group!, core = coreOf(z);
   assertSteps(trace, ['column', 'fill', 'stack', 'names'], 'story');
+  assert.equal(trace.steps.find(s => s.step === 'column')!.meta.predict?.answer, 'Longer rows lower down');
   assert.equal(trace.steps.find(s => s.step === 'stack')!.meta.predict?.answer, 'Neon');
   assertSteps(trace, ['blocks', 'family'], 'detail');
   assertStepState(trace, 'column', { element: symbol, z, group, members: membersOf(group).map((m) => m.z), gaps: gaps(group) });
