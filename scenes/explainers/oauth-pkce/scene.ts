@@ -1,7 +1,7 @@
 import { Scene, Text, Arrow, Dot, AnimationGroup, Succession, FadeIn } from '../../../src/index.ts';
 import type { Choreography, DiagramPicture, Stage, View, ExplainerMeta } from '../../../explain/index.ts';
 import type { ScheduledAnimation } from '../../../src/index.ts';
-import { stage, setting, settingsOf, regionBox, Machine, having } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, regionBox, Machine, having, answerOf } from '../../../explain/index.ts';
 import { card } from '../../../explain/drawing.ts';
 import { pkceChallenge, sha256 } from './model.ts';
 import { pkceFlow, theftFlow, lanes, readable, signInStart, signInNext, SIGN_IN_EVENTS, VERIFIER, type Message, type SignIn, type SignInEvent } from './model.ts';
@@ -110,7 +110,7 @@ export default class OAuthExplainer extends Scene {
       title: 'Answer: bind the code to a secret the real client keeps',
       line: 'The challenge is the base64url SHA-256 of the verifier.',
       caption:
-        'Anyone could extract a fixed secret from a copy of the app. For each sign-in, the client generates a fresh random code_verifier. It sends the server a code_challenge computed by hashing the verifier with SHA-256 and encoding the result in base64url. The server stores that challenge. Redeeming the code requires the verifier, which never passes through the redirect. This is PKCE (Proof Key for Code Exchange). The card uses RFC 7636’s example verifier.',
+        `Anyone could extract a fixed secret from a copy of the app. For each sign-in, the client generates a fresh random code_verifier. It sends the server a code_challenge computed by hashing the verifier with SHA-256 and encoding the result in base64url. The server stores that challenge. ${answerOf(this)}. This is PKCE (Proof Key for Code Exchange). The card uses RFC 7636’s example verifier.`,
     });
     await s.clear();
     const derive = await s.show(
