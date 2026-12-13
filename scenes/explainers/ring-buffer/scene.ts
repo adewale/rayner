@@ -105,17 +105,17 @@ export default class RingBufferExplainer extends Scene {
       await overviewMachine.sendSequence(replays[i]!);
     }
     const shifted = [arrayQueue([1, 2, 3, 4, 5]), arrayQueue([2, 3, 4, 5])];
+    const start = ringStart(SLOTS);
+    const counters = ['head', 'tail', 'length'] as const;
     await this.step('implementation-slots', {
       kind: 'detail',
       title: 'Answer: keep the values still, and move two markers instead',
-      line: 'Predict: after five pushes, where are head and tail?',
-      // Where the model's ring leaves both markers after the fifth push.
-      predict: { options: ['Both at slot 0', 'Head at slot 0, tail at slot 4', 'Head at slot 4, tail at slot 0'], answer: ((r) => [[0, 0], [0, 4], [4, 0]].findIndex(([h, t]) => h === r.head && t === r.tail))(full) },
+      line: 'Which field tells a full ring from an empty one?',
+      predict: { options: [...counters], answer: counters.findIndex(field => start[field] !== full[field]) },
       caption:
         'Keep five fixed slots and remember two positions: head, the slot pop reads next, and tail, the slot push writes next. Push writes at tail and moves tail on; pop reads at head and moves head on. Values stay in their slots while head and tail move, and both wrap back to slot 0 to reuse freed slots. Queue order starts at head, not at the leftmost or lowest-numbered slot. The three fields start at 0.',
     });
     await s.clear();
-    const start = ringStart(SLOTS);
     this.state = { ...start };
     const ring = (this.ring = s.view(ringPicture));
     s.keep(ring, { describe: ringWords });

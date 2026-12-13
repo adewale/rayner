@@ -66,6 +66,13 @@ test('the reading path asks about five pushes and invites the reader to act at t
     const fill = scenario.steps.find(s => s.step === 'fill')!;
     assert.deepEqual([fill.state.head, fill.state.tail], [0, 0]);
     assert.equal(slots.predict!.options[slots.predict!.answer], 'Both at slot 0');
+    const empty = scenario.steps.find(s => s.step === 'implementation-slots')!;
+    const full = scenario.steps.find(s => s.step === 'implementation-fill')!;
+    assert.match(empty.line, /full ring.*empty/i);
+    assert.equal(empty.predict!.reveal, full.step);
+    assert.equal(empty.predict!.options[empty.predict!.answer], 'length');
+    assert.deepEqual([empty.state.head, empty.state.tail, empty.state.length], [0, 0, 0]);
+    assert.deepEqual([full.state.head, full.state.tail, full.state.length], [0, 0, 5]);
     const invitations = scenario.steps.filter(s => /\b(?:push|pop) (?:below|buttons?)\b/i.test(s.caption)).map(s => s.step);
     assert.deepEqual(invitations, ['result'], scenario.name);
     const live = scenario.machines?.find(m => m.step === 'result' && m.live);

@@ -20,11 +20,14 @@ export default class DoorMachine extends Scene {
       } },
     });
 
+    const unlocked = doorNext({ door: 'locked' }, 'unlock');
+    if (!('door' in unlocked) || unlocked.door === 'locked') throw new Error('The key must unlock the door');
+    const outcomes = { open: 'Opens the door', closed: 'Leaves the door closed' };
     await this.step('door', {
       title: 'Open, closed or locked?',
       line: 'After you unlock the door, is it open?',
       caption: 'The door starts open. Close it, then lock it. What does one turn of the key change?',
-      predict: { options: ['Opens the door', 'Leaves the door closed'], answer: 'Leaves the door closed' },
+      predict: { options: Object.values(outcomes), answer: outcomes[unlocked.door] },
     });
     await s.enter(door, { describe: () => `A door, ${this.state.door}` });
 
