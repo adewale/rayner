@@ -22,7 +22,7 @@ To look at the finished page before you write anything, run `npm run rayner -- p
 
 The rest of the guide uses five words for the parts of that page:
 
-- A **step** is one picture with a title, a short line under the title, and a caption.
+- A **step** is one picture with a title and a caption.
 - A **scenario** is the explainer under one choice of its settings. This explainer has two, one for each compare function.
 - The **model** is the system being explained, rewritten as a small program that draws nothing. Every value on the page comes from it.
 - The **oracle** is the real thing the model is tested against. Here it is Node's own `sort()`.
@@ -71,7 +71,7 @@ rayner: This explainer still has placeholders, each marked TODO:. To do, in orde
 1. script.md: fill in the intent header: write Reader, Answer, Changed condition, Reader's own work, Leaves out, Check yourself question 1 and Why this explainer in place of each TODO
 2. script.md: write Checked against and Grounding: the real system model.test.ts compares the model with, and how (live, recorded, read or none, then the system and its version)
 3. model.test.ts fails: the model agrees with the real system (TODO: replace this placeholder with a comparison of the model against something real: a reference implementation run live, published test vectors, or a recorded run of the real system)
-4. scene.ts: step "start" still says TODO in its title, line and caption: draw the model's state and say what the picture shows
+4. scene.ts: step "start" still says TODO in its title and caption: draw the model's state and say what the picture shows
 ```
 
 Each item names a file and what to write in it. The order is the method. First what the explainer must achieve (item 1), then what it is checked against (item 2), then a model that agrees with that (item 3), and only then the picture (item 4). The picture comes last because it is drawn from the model's state. Sections 3 to 7 take the items in turn, and the list shrinks as you go.
@@ -121,7 +121,7 @@ The answer is one comparison, so a still of [1, 10, 9] with "1" < "9" under it w
 rayner: This explainer still has placeholders, each marked TODO:. To do, in order:
 1. script.md: write Checked against and Grounding: the real system model.test.ts compares the model with, and how (live, recorded, read or none, then the system and its version)
 2. model.test.ts fails: the model agrees with the real system (TODO: replace this placeholder with a comparison of the model against something real: a reference implementation run live, published test vectors, or a recorded run of the real system)
-3. scene.ts: step "start" still says TODO in its title, line and caption: draw the model's state and say what the picture shows
+3. scene.ts: step "start" still says TODO in its title and caption: draw the model's state and say what the picture shows
 ```
 
 ## 4. Choose the oracle
@@ -176,7 +176,7 @@ Write both lines into `script.md` and run `check`. The script is done, and the l
 ```text
 rayner: This explainer still has placeholders, each marked TODO:. To do, in order:
 1. model.test.ts fails: the model agrees with the real system (TODO: replace this placeholder with a comparison of the model against something real: a reference implementation run live, published test vectors, or a recorded run of the real system)
-2. scene.ts: step "start" still says TODO in its title, line and caption: draw the model's state and say what the picture shows
+2. scene.ts: step "start" still says TODO in its title and caption: draw the model's state and say what the picture shows
 ```
 
 ## 5. Write the model, and test it against the oracle
@@ -299,7 +299,7 @@ Run `check`. The scene still has its placeholders, so the failing test joins the
 ```text
 rayner: This explainer still has placeholders, each marked TODO:. To do, in order:
 1. model.test.ts fails: the model sorts as Node sorts, with no compare function and with (a, b) => a - b ([10,9,1] with none + actual - expected [); every array the live step reaches sorts as Node sorts it (Expected values to be strictly deep-equal: + actual - expected [)
-2. scene.ts: step "start" still says TODO in its title, line and caption: draw the model's state and say what the picture shows
+2. scene.ts: step "start" still says TODO in its title and caption: draw the model's state and say what the picture shows
 ```
 
 Both of the tests that call the oracle fail, and the first names its case: `[10,9,1] with none`. The oracle has caught the misconception the explainer is about. Once no placeholder is left, a failing model test stops `check` before it looks at anything else, with the same reasons after "The model test fails". Put the real rule back and run `check` again. The test passes, and one item is left:
@@ -307,7 +307,7 @@ Both of the tests that call the oracle fail, and the first names its case: `[10,
 <!-- check: tested -->
 ```text
 rayner: This explainer still has placeholders, each marked TODO:. To do, in order:
-1. scene.ts: step "start" still says TODO in its title, line and caption: draw the model's state and say what the picture shows
+1. scene.ts: step "start" still says TODO in its title and caption: draw the model's state and say what the picture shows
 ```
 
 ## 6. Draw the picture
@@ -385,7 +385,7 @@ The script's Reader's own work line already lists them. Give each step one thing
 | `answer` | The array and the sorted row | Sees where 10 went, and reads why |
 | `add` | The same, after 100 is added | Tests the rule on 2 and 25 |
 
-Each step has three pieces of text. The **title** says what the picture proves. The **line** under it says where to look or what to do, in about ten words. The **caption** connects what is visible to what follows from it, and it must hold for the scenario it is shown in. This explainer has two scenarios, so most of its text is written twice, once for each.
+The **title** names the question or finding. Add a short **line** under it when a reader needs help finding the relevant detail. The **caption** connects what is visible to what follows from it, and it must hold for the scenario it is shown in. This explainer has two scenarios, so most of its text is written twice, once for each.
 
 ### The scene
 

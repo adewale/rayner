@@ -254,3 +254,22 @@ test('default cards keep the same input visible while the answer appears and cha
   assert.ok(ends[1]!.includes('400'));
   assert.ok(ends[2]!.includes('0') && !ends[2]!.includes('400'));
 });
+
+test('steps without a heading line keep the title, caption, local state and checked picture', async () => {
+  class Minimal extends Scene {
+    override async construct() {
+      await stage(this).steps([
+        { id: 'input', title: 'Before', caption: 'Start with two items.', state: { Count: 2 } },
+        { id: 'output', title: 'After', caption: 'One item remains.', state: { left: 1 }, draw: (st, ctx) => words(ctx, st.left) },
+      ]);
+    }
+  }
+  const trace = new TraceSink(), views = new ViewSink();
+  await new Minimal(new FanSink([trace, views])).run();
+  assert.deepEqual(trace.steps().map(({ meta, state }) => [meta, state]), [
+    [{ title: 'Before', caption: 'Start with two items.' }, { Count: 2 }],
+    [{ title: 'After', caption: 'One item remains.' }, { left: 1 }],
+  ]);
+  assert.equal(views.checked, 2);
+  assert.deepEqual([...views.problems, ...views.ignoringProblems()], []);
+});

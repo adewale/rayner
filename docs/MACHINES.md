@@ -49,7 +49,8 @@ import { Machine } from 'rayner/explain';
 //   if (!handled) return refuse(`no ${event} arrow leaves ${config.join(' or ')}, so the machine ignores ${event}`);
 
 const machine = new Machine(this, { events: DOOR_EVENTS, next: doorNext, views: [door] });
-await machine.sendSequence(['close', 'lock']);
+const toLock = ['close', 'lock'] as const;
+await machine.sendSequence(toLock);
 ```
 
 A reader who tries the door here starts with it locked. Exploration still starts with it open.
@@ -104,9 +105,9 @@ default) and refuses to play from any other, so a replay cannot drift from the m
 [action](REFERENCE.md#actions): await it, or hand it to `play()`, a `Succession` or a group, and a
 step that ends with one never played fails, as it does for a stage verb.
 
-If a prediction needs a future value, reuse the events you will play. For example,
-`const [, closed, locked] = machine.preview(['close', 'lock'])` gives the two outcomes after
-the starting state. `preview(events, from?)` returns the starting model followed by one model
+If a prediction needs a future value, reuse the events you will play. Before sending
+`toLock`, `machine.preview([...toLock, 'unlock']).at(-1)!` tells you whether unlocking opens
+the door. `preview(events, from?)` returns the starting model followed by one model
 per event. It starts at the current scene state by default and stops with the same refusal or
 story limit as playback. It leaves the scene alone, makes no animations and records no events.
 Playback runs the pure rules again. For values already reached, read the scene state directly.

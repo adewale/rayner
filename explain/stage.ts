@@ -90,10 +90,13 @@ export interface StagedStep<S extends object = Record<string, unknown>> {
    */
   describe?: (state: S) => string;
 }
+// Accept the same optional heading line as scene.step without widening existing
+// StagedStep records, whose consumers can rely on reading a string.
+type StepInput<S extends object> = Omit<StagedStep<S>, 'line'> & { line?: string };
 /** A step can omit its drawing when all the state fields fit a labelled card. */
-type CardStep<S extends object> = Omit<StagedStep<S>, 'draw'> & { draw?: never };
+type CardStep<S extends object> = Omit<StepInput<S>, 'draw'> & { draw?: never };
 type StepOf<S> = S extends object
-  ? StagedStep<S> | (S extends Record<keyof S, string | number | boolean> ? CardStep<S> : never)
+  ? StepInput<S> | (S extends Record<keyof S, string | number | boolean> ? CardStep<S> : never)
   : never;
 
 /** The keys are the labels. Keep all the values in the checked view and its text description. */

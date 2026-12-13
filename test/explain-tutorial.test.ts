@@ -109,7 +109,7 @@ const BLANK_TODO = [
   "script.md: fill in the intent header: write the # question, Reader, Answer, Changed condition, Reader's own work, Leaves out, Check yourself question 1 and Why this explainer in place of each TODO",
   'script.md: write Checked against and Grounding: the real system model.test.ts compares the model with, and how (live, recorded, read or none, then the system and its version)',
   'model.test.ts fails: the model agrees with the real system (TODO: replace this placeholder with a comparison of the model against something real: a reference implementation run live, published test vectors, or a recorded run of the real system)',
-  'scene.ts: step "start" still says TODO in its title, line and caption: draw the model\'s state and say what the picture shows',
+  'scene.ts: step "start" still says TODO in its title and caption: draw the model\'s state and say what the picture shows',
 ];
 /** The failure `rayner check` prints for these to-do items, numbered from 1. */
 const todoOutput = (items: readonly string[]) =>
@@ -134,6 +134,7 @@ test('`rayner init --blank` writes an explainer to write: an unfilled intent hea
     assert.match(read('model.test.ts'), /assert\.fail\('TODO: replace this placeholder with a comparison of the model against something real/);
     assert.match(read('scene.ts'), /^import \{ Scene \} from 'rayner';\nimport \{ stage \} from 'rayner\/explain';\nimport \{ start \} from '\.\/model\.ts';/);
     assert.match(read('scene.ts'), /id: 'start', state: start\(\)/);
+    assert.doesNotMatch(read('scene.ts'), /\bline:/, 'the starter needs only a title and caption');
     // --question seeds the title.
     const asked = join(folder, 'asked');
     execFileSync(process.execPath, ['tools/explain.ts', 'init', '--blank', '--question', 'Why does [10, 9, 1].sort() give [1, 10, 9]?', asked], { stdio: 'pipe' });

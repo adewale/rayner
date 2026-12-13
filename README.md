@@ -51,11 +51,19 @@ In that project use `npx rayner` wherever the checkout uses `npm run rayner --`.
 
 ## Start with what you have
 
-**State → operation → new state → observable difference.** The [starter](scenes/tutorial/sort/scene.ts) uses the same result to check the prediction and draw the answer. Rayner draws and describes a row for each field.
+**State → operation → new state → observable difference.** For a first picture, give each step a stable link name, a title, a caption and the values the reader needs. In the [sorting starter](scenes/tutorial/sort/scene.ts), the model supplies `input` and `result`. This shorter version shows just the order.
 
 ```ts
-state: { Input, Keys, Result: result.join(', ') },
+const Input = input.join(', ');
+await stage(this).steps([
+  { id: 'predict', title: 'Sort these numbers', caption: 'Which number will come first?',
+    state: { Input } },
+  { id: 'result', title: 'Read the new order', caption: 'Compare the first number in each row.',
+    state: { Input, Result: result.join(', ') } },
+]);
 ```
+
+Rayner draws and describes the rows and updates the card between steps. To explain the comparison, add `Keys` to the second step’s state as in the starter. Keep both IDs so existing step links still work.
 
 | Starting point | What to show | Example |
 | --- | --- | --- |

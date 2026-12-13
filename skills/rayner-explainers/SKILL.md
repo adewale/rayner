@@ -15,13 +15,13 @@ Rayner connects explanations to executable, testable accounts of reality. [Try t
 - **Working together** — agree on a prediction. Find the smallest counterexample and replay it together.
 - **Working independently** — establish an external expectation. Show a plausible wrong rule fails. Record the revision, source, cases, bounds and gaps. Never report a diagram, diff or generated example as a measurement.
 
-## Choose the smallest picture
+## Start with one picture
 
-Derive the question and answer from the same input. In the Sort starter, change just the three integers in `model.ts`. Try a case where both rules agree. Give `stage(this).steps(...)` named values. Add `draw` for geometry. To track objects, give them stable keys. Create `const v = s.view(draw)` and show it once with `await s.enter(v)`. After changing state, `await v.sync()`. Group simultaneous actions with `this.play`. Leave unchanged objects still unless movement explains something.
+In the Sort starter, edit the three integers in `model.ts`. Reuse the result for the prediction and reveal. Try a case where both rules agree.
 
-Settings compare assumptions. For reader choices, give a [machine](../../docs/MACHINES.md) the model’s ordered events, `next` rule and views. Initialize the scene first. Supply `start` only for a different exploration origin. If every event has a button, derive the event type from that list as in [Door](../../scenes/tutorial/door/model.ts).
+For a new explanation, use `stage(this).steps([...])` with `{ id, title, caption, state }` per step. Pick a short, stable `id` for links. Give `state` the named values a reader should see. The stage draws, describes and updates the rows. Add `line` only for a separate reading cue. Ask for a prediction before the title, caption or picture reveals the answer. Keep it optional.
 
-Let readers predict before the title, caption or drawing reveals the answer. Keep the choice optional. Keep the evidence legible on a phone and with reduced motion. [Writing guide](../../docs/WRITING.md) · [Review rubric](../../docs/EXPLAINER-RUBRIC.md)
+When position carries meaning, supply `draw` on that step. When the same picture must stay on stage, follow the [guide to views](../../docs/VIEWS.md). For reader-controlled events, start from [Door](../../scenes/tutorial/door) and the [machine guide](../../docs/MACHINES.md). Check the evidence on a phone and with reduced motion. [Writing guide](../../docs/WRITING.md) · [Review rubric](../../docs/EXPLAINER-RUBRIC.md)
 
 ## Iterate at the scale of the edit
 

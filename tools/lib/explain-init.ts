@@ -69,7 +69,6 @@ export default class Explainer extends Scene {
     await stage(this).steps([{
       id: 'start', state: start(),
       title: 'TODO: what this picture shows',
-      line: 'TODO: where to look',
       caption: 'TODO: what the reader can conclude',
     }]);
   }
