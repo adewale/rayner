@@ -74,23 +74,37 @@ export type Variant = Pick<CorpusEntry, 'id' | 'chapter' | 'edits' | 'events' | 
 export const baseline = (chapter: string): Variant => ({ id: `base-${chapter}`, chapter, edits: [] });
 
 // Live proof runs give variants fresh IDs. Match the exact historical edits instead.
-// The current event switch nests the poll and the password/tag beats more deeply,
-// and shares choreography across events. Only adjust those source locations.
+// Only these known changes of location or calling convention have a second anchor.
 function currentEdit(edit: Edit): Edit {
-  if (edit.file !== 'poppy-sign-in/scene.ts') return edit;
-  const matches = (id: string) => CORPUS.find(entry => entry.id === id)?.edits.some(
+  const id = CORPUS.find(entry => entry.edits.some(
     e => e.file === edit.file && e.find === edit.find && e.replace === edit.replace,
-  );
-  if (matches('sign-in-poll-over-card')) return { ...edit, find: edit.find.replaceAll('\n', '\n  ') };
-  if (matches('sign-in-password-hand-and-flight') || matches('sign-in-tag-over-scopes')) {
-    const indent = (text: string) => text.replace(/^(?= )/gm, '    ');
-    return { ...edit, find: indent(edit.find), replace: indent(edit.replace) };
+  ))?.id;
+  // Some anchors start mid-line. Shift only the lines that include their indentation.
+  const indent = (spaces: number) => {
+    const shift = (text: string) => text.replace(/^(?= )/gm, ' '.repeat(spaces));
+    return { ...edit, find: shift(edit.find), replace: shift(edit.replace) };
+  };
+  switch (id) {
+    case 'sign-in-poll-over-card': return indent(2);
+    case 'sign-in-password-hand-and-flight':
+    case 'sign-in-tag-over-scopes': return indent(4);
+    case 'sign-in-ask-people-slide': {
+      const shared = 'c = t.choreograph(world), ';
+      return { ...edit, find: edit.find.replace(shared, ''), replace: edit.replace.replace(shared, '') };
+    }
+    case 'browser-record-after-halves': return edit.replace === '' ? indent(2) : edit;
+    case 'browser-halves-together': {
+      // The shared helper takes a list of flights instead of variadic arguments.
+      const shifted = indent(2);
+      shifted.replace = shifted.replace.replace('...together(', '...together([').replace(/\),$/, ']),');
+      return shifted;
+    }
+    case 'browser-forge-tiny-words':
+      return { ...edit, find: edit.find.replace('shortCode(ATTACK_CODE)', 'id') };
+    case 'coverage-skill-card-twice':
+      return { ...edit, find: edit.find.replace('sent.at(-1) as Animation', 'sent.at(-1)!') };
+    default: return edit;
   }
-  if (matches('sign-in-ask-people-slide')) {
-    const shared = 'c = t.choreograph(world), ';
-    return { ...edit, find: edit.find.replace(shared, ''), replace: edit.replace.replace(shared, '') };
-  }
-  return edit;
 }
 
 /**
