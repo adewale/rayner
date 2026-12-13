@@ -360,7 +360,8 @@ export default class SignIn extends Scene {
       if (answer === trick) await trickStep();
     }
 
-    const prior = after.findLast(state => state.last?.kind === 'approve')!.holds!;
+    const prior = after.find(state => state.last?.kind === 'approve' && state.holds)?.holds;
+    if (!prior) throw new Error('the second approval should retain the first grant');
     await this.step('reask', {
       title: 'To do more, ask for everything again',
       line: 'You tick both boxes. Which tag works before the new tokens arrive?',

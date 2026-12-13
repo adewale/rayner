@@ -24,6 +24,7 @@ export function storyStates<S extends object, E extends string>(
  */
 export function storyPlayer<S extends object, E extends string>(machine: Machine<S, E>, steps: readonly (E | readonly E[])[]) {
   const groups = steps.map(step => typeof step === 'string' ? [step] : [...step]);
+  if (groups.some(group => group.length === 0)) throw new RangeError('a story step needs an event');
   const after = machine.preview(groups.flat());
   let played = 0;
   const play = async (count = 1) => {

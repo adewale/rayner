@@ -103,6 +103,7 @@ test('grouped lookahead and playback use the same JSON, stop at story bounds and
       { count: state.count + ('extra' in state ? 10 : 1), extra: undefined },
     bound: state => state.count >= 3 ? 'only three' : undefined,
   });
+  assert.throws(() => storyPlayer(machine, [['add'], []]), /a story step needs an event/);
   const pair: ('add' | 'stop')[] = ['add', 'add'];
   const { after, play } = storyPlayer(machine, [pair, 'add']);
   pair[1] = 'stop';

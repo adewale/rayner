@@ -209,9 +209,10 @@ export default class PoppyBrowser extends Scene {
     await play();
 
     // Give both browsers the same unspent code. The first trial is the story's own submission.
-    const stamped = after.findLast(state => state.last?.event === 'authorize')!;
     const joined = after.find(state => state.last?.event === 'submit')?.last;
     if (joined?.event !== 'submit' || joined.answer.status !== 303) throw new Error('the original browser did not join');
+    const stamped = after.find(({ last }) => last?.event === 'authorize' && last.code === joined.code && last.answer.status === 204);
+    if (!stamped) throw new Error('the joined code has no successful authorization');
     const other = submit(stamped.company, newBrowser('fresh browser'), joined.code).answer;
     const code = shortCode(joined.code);
     const lacking = stamped.dropped;
