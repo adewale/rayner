@@ -8,12 +8,14 @@ Use the [quick start](../README.md#quick-start) to generate `sort` with Node 24 
 
 ## Try a different input
 
-Open the result step with **Compare function** set to **None**. In `sort/model.ts`, change `[10, 9, 1]` to `[9, 10, 1]`. Where will 10 finish?
+Open the result step with **Compare function** set to **None**. In `sort/model.ts`, start with `[10, 9, 1]`. Swap the first two numbers to get `[9, 10, 1]`. Where will 10 finish?
 
 1. Save. The preview reloads. **Input** changes but **Result** stays `1, 10, 9`.
 2. Select `(a, b) => a - b`. The quotes disappear from **Keys**. Now **Result** reads `1, 9, 10`.
 
-**What changed the answer?** The comparison rule. Expand any file below to see how the starter works.
+Now try `[25, 4, 7]`. The question follows 25 automatically. With **None**, "25" comes before "4". With a numeric comparator, 25 goes last. Try `[4, 7, 9]` to find a case where the two rules agree.
+
+The example takes three positive integers. If the largest appears twice, predict its first position. Expand any file below to see how it works.
 
 ## Compute the answer
 
@@ -60,21 +62,22 @@ export default class Sort extends Scene {
     const numeric = settingsOf(this, Sort).order === 'numeric';
     const { keys, result } = ordered(input, numeric);
     const places = ['First', 'Middle', 'Last'];
+    if (input.length !== places.length) throw new Error('Choose three numbers to predict first, middle or last.');
+    const largest = Math.max(...input);
     const Input = input.join(', ');
     const Keys = keys.map(k => JSON.stringify(k)).join(', ');
 
     await stage(this).steps([
       {
-        id: 'predict', title: 'Where will 10 go?', line: 'Predict its place after sorting.',
-        caption: numeric ? 'Now compare numbers with (a, b) => a - b. Where does 10 finish?' : 'Call sort() on these numbers. Does the largest number come last?',
-        predict: { options: places, answer: places[result.indexOf(10)]! },
+        id: 'predict', title: `Where will ${largest} go?`, line: 'Predict where it first appears after sorting.',
+        caption: 'Look at the selected comparison rule. Will the largest number come last?',
+        predict: { options: places, answer: places[result.indexOf(largest)]! },
         state: { Input },
       },
       {
-        id: 'result', title: numeric ? '10 is larger than 9' : 'Compare the first digits',
-        line: numeric ? '10 - 9 is positive.' : '"10" starts with "1".',
-        caption: numeric ? 'By default, sort() compares strings. Look at Keys. The quotes have gone because your comparator uses numbers. Try the same input with no comparator.'
-          : 'By default, sort() compares strings. The quotes in Keys show why "10" beats "9". The result still contains numbers. Switch to numeric comparison and watch which pair trades places.',
+        id: 'result', title: 'What did sort() compare?', line: 'Look for quotes in the Keys row.',
+        caption: numeric ? 'By default, sort() compares strings. The quotes have gone because your comparator uses numbers. When a - b is negative, a comes first. Try None. Does the order change?'
+          : 'By default, sort() compares strings. Compare the quoted keys from the left. The first different digit decides. If one key starts with the other, the shorter key comes first. Switch to numeric comparison. Does the order change?',
         state: { Input, Keys, Result: result.join(', ') },
       },
     ]);
@@ -118,12 +121,12 @@ The script supplies the title, the evidence under **Sources** and a question for
 
 <!-- sort/script.md -->
 ```md
-# Why does JavaScript put 10 before 9?
+# Does JavaScript put the largest number last?
 
-- **Reader:** A developer sorting a list of positive integers.
+- **Reader:** A developer sorting three positive integers.
 - **Answer:** By default, sort() compares strings
 - **Changed condition:** Supply a numeric comparator for the same array.
-- **Reader's own work:** Predict where 10 goes, then change the comparison rule.
+- **Reader's own work:** Predict where the largest number first appears, then switch the comparison rule.
 - **Checked against:** Node's Array.prototype.sort on four arrays in `model.test.ts`.
 - **Grounding:** live: Array.prototype.sort in the Node version running the test
 - **Leaves out:** Other data types, missing entries and sorting algorithms.

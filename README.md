@@ -24,7 +24,7 @@ npm run rayner -- preview sort --watch
 
 Open the preview URL, predict the answer and step forward. Change **Compare function** from **None** to `(a, b) => a - b`. The quotes disappear from **Keys** and 10 moves from the middle to the end.
 
-Now edit the result caption in `sort/scene.ts`. Save to see the change at the same step. Stop the preview with Ctrl+C, then check and save the page with [Chromium](docs/REFERENCE.md#finding-chromium).
+In `sort/model.ts`, change the input to `[25, 4, 7]` and save. The question and answer now follow 25. Where does it land with **None**? Stop the preview with Ctrl+C, then check and save the page with [Chromium](docs/REFERENCE.md#finding-chromium).
 
 ```sh
 npm run rayner -- review sort --out public/sort.html

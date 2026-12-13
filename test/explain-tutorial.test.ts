@@ -40,6 +40,34 @@ test('`rayner init` writes the sorting tutorial with package imports and its che
   }
 });
 
+test('changing only the starter input updates both predictions and results', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'rayner-input-'));
+  try {
+    const sort = join(folder, 'sort');
+    execFileSync(process.execPath, ['tools/explain.ts', 'init', sort], { stdio: 'pipe' });
+    const model = join(sort, 'model.ts');
+    const source = readFileSync(model, 'utf8');
+    for (const input of [[25, 4, 7], [4, 7, 9], [11, 11, 1]]) {
+      await writeFile(model, source.replace('[10, 9, 1]', JSON.stringify(input)));
+      const { scenarios } = await collectProject(join(sort, 'scene.ts'), { capture: false });
+      assert.deepEqual(scenarios.map(s => s.values.order), ['default', 'numeric']);
+      for (const { values, trace } of scenarios) {
+        const sorted = values.order === 'numeric' ? input.toSorted((a, b) => a - b) : input.toSorted();
+        const largest = Math.max(...input);
+        assertSteps(trace, ['predict', 'result']);
+        const { title, predict } = trace.steps[0]!.meta;
+        assert.ok(title?.includes(String(largest)));
+        assert.equal(predict?.answer, ['First', 'Middle', 'Last'][sorted.indexOf(largest)]);
+        assertStepState(trace, 'result', { Result: sorted.join(', ') });
+      }
+    }
+    await writeFile(model, source.replace('[10, 9, 1]', '[25, 4, 7, 9]'));
+    await assert.rejects(collectProject(join(sort, 'scene.ts'), { capture: false }), /Choose three numbers/);
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+});
+
 test('`rayner init --machine` writes the machine starter, and `rayner check` passes it as written', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'rayner-init-machine-'));
   try {

@@ -17,7 +17,7 @@ Rayner connects explanations to executable, testable accounts of reality. [Try t
 
 ## Choose the smallest picture
 
-Give `stage(this).steps(...)` named values. Add `draw` for geometry. To track objects, give them stable keys. Create `const v = s.view(draw)` and show it once with `await s.enter(v)`. After changing state, `await v.sync()`. Group simultaneous actions with `this.play`. Leave unchanged objects still unless movement explains something.
+Derive the question and answer from the same input. In the Sort starter, change just the three integers in `model.ts`. Try a case where both rules agree. Give `stage(this).steps(...)` named values. Add `draw` for geometry. To track objects, give them stable keys. Create `const v = s.view(draw)` and show it once with `await s.enter(v)`. After changing state, `await v.sync()`. Group simultaneous actions with `this.play`. Leave unchanged objects still unless movement explains something.
 
 Settings compare assumptions. For reader choices, give a [machine](../../docs/MACHINES.md) the model’s ordered events, `next` rule and views. Initialize the scene first. Supply `start` only for a different exploration origin. If every event has a button, derive the event type from that list as in [Door](../../scenes/tutorial/door/model.ts).
 
