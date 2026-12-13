@@ -220,7 +220,7 @@ export default class MontyHall extends Scene {
     };
     // Before the first step the picture is the choice, with no door picked yet.
     // Which picture is shown (`shown.chapter`) is not part of the model: the round, the host and the odds are.
-    const start = roundStart(host);
+    const start = having(this.state, 'pick');
     const roundOf = (st: MontyState) => ('pick' in st ? st : start);
     /** The machine's round: the state while the round is played. */
     const round = (st: MontyState) => having(st, 'pick');
@@ -275,7 +275,6 @@ export default class MontyHall extends Scene {
     };
     const together = (anims: ScheduledAnimation[]) => new AnimationGroup(anims);
     const machine = new Machine(this, {
-      start,
       events: ROUND_EVENTS,
       next: (st, event) => roundNext(round(st), event),
       views: [main],
@@ -327,12 +326,11 @@ export default class MontyHall extends Scene {
           : `A car is behind one of three doors, and goats are behind the other two. You pick ${X}. The host doesn’t know where the car is; he opened ${B} at random and happened to reveal a goat. Had he opened the car, the round would be over. He offers you ${C}. With two doors still closed, the odds look even.`,
     });
     shown('choice');
-    this.state = { ...start };
     main.rebuild();
     s.keep(main, describe);
     await this.play(new FadeIn(main, { runTime: 0.6 }));
     // The round is played: you pick, and the host opens a door.
-    await this.play(machine.sendSequence([`pick ${X}`, `open ${B}: goat`] as RoundEvent[]));
+    await machine.sendSequence([`pick ${X}`, `open ${B}: goat`] as RoundEvent[]);
 
     await this.step('predict', {
       title: `Stay with ${X}, or switch to ${C}?`,

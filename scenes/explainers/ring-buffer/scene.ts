@@ -85,7 +85,7 @@ export default class RingBufferExplainer extends Scene {
     const overview = s.view((st, _shown, drawing) => drawOverview(st, drawing));
     await s.enter(overview, { describe: () => sayOverview(this.state) });
     const overviewMachine = new Machine(this, {
-      start: this.state, events: ['push', 'pop'], next: ringNext, views: [overview], runTime: 0.4,
+      events: ['push', 'pop'], next: ringNext, views: [overview], runTime: 0.4,
       bound: (st, event) => event === 'push' && st.next > 9 ? 'This story pushes the values 1 to 9' : undefined,
     });
     for (let i = 0; i < replays.length; i++) {
@@ -193,7 +193,6 @@ export default class RingBufferExplainer extends Scene {
       return [together(out)];
     };
     const machine = new Machine(this, {
-      start,
       events: ['push', 'pop'],
       next: ringNext,
       // The ring would take 10 and on; this story pushes the values 1 to 9.
@@ -305,7 +304,7 @@ export default class RingBufferExplainer extends Scene {
         ...(predictions[g] ? { predict: predictions[g] } : {}),
       });
       // The active code and result follow the same event.
-      await this.play(machine.sendSequence(replays[g]!));
+      await machine.sendSequence(replays[g]!);
       // Open on the same whole picture the phone shows after each press.
       if (g === replays.length - 1) s.opening(ring, readout, results, codePanel);
     }

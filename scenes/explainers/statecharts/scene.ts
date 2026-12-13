@@ -155,7 +155,7 @@ export default class Statecharts extends Scene {
       show(chapter);
       this.state = machine.spec.start;
       await main.sync({ match: byKey, staged: chapter === 'frother', runTime: 1.2 });
-      await this.play(machine.sendSequence(events));
+      await machine.sendSequence(events);
     };
 
     // 1. A concrete machine, and the change that will hurt it.

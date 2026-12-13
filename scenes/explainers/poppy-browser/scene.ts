@@ -89,7 +89,6 @@ export default class PoppyBrowser extends Scene {
     };
 
     const machine = new Machine(this, {
-      start: this.state,
       events: JOIN_EVENTS,
       labels: {
         fetch: 'Fetch a help page', load: 'Open the join page', authorize: 'Authorize the code', submit: 'Submit the form',

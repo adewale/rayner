@@ -119,7 +119,6 @@ export default class Conversations extends Scene {
       return new Succession([...(out.length ? [new AnimationGroup(out)] : []), c.rest({ runTime: 0.7 }), ...(back.length ? [new AnimationGroup(back)] : [])]);
     };
     const machine = new Machine(this, {
-      start: this.state,
       events: TABLE_EVENTS,
       labels: {
         ask: 'Agent writes', you: 'You write', read: 'Read replies', person: 'Ask for a person',

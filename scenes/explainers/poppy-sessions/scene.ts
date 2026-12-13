@@ -93,7 +93,6 @@ export default class Sessions extends Scene {
       }, { fresh: ['verdict:', 'ticket', 'hole', 'tear', 'link'], lead: ['chain:'] });
     };
     const machine = new Machine(this, {
-      start: this.state,
       events: TAMPERS,
       labels: {
         send: 'Send the exchange', replay: 'Copy it 10 s later', url: 'Copy it to another URL', aud: 'Replay from shoes.example',

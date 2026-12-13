@@ -98,11 +98,9 @@ export default class PythonDict extends Scene {
     // Replay identical events under both policies. Keep the second machine for the missing-key lookup.
     const play = async (policy: DictPolicy) => {
       await s.clear({ runTime: 0.18 });
-      const start = dictStart(policy);
-      this.state = { ...start };
+      this.state = dictStart(policy);
       const pictures = s.view((st, _shown, drawing) => picture(drawing, stateView(st)));
       const machine = new Machine(this, {
-        start,
         events: DICT_EVENTS,
         next: dictNext,
         views: [pictures],

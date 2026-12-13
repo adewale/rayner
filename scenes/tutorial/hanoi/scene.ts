@@ -13,7 +13,7 @@ export default class Hanoi extends Scene {
     const s = stage(this, { headingSize: 0.54 });
     const tower = s.view(drawTower, 'center');
     const machine = new Machine(this, {
-      start: this.state, events: MOVES, next, views: [tower], runTime: 1,
+      events: MOVES, next, views: [tower], runTime: 1,
       end: t => finished(t, n) ? 'the tower is on C' : undefined,
       transition: t => lift(t.choreograph(tower), endpoints(t.before, t.event).from.at(-1)!),
     });

@@ -6,6 +6,7 @@
 // `machine.send` (`runLive` in explain/live.ts, which the command runs too), so a frame is still a
 // function of time and a link with the log reopens the same picture. See docs/MACHINES.md, "The player".
 
+import { cloneJson } from '../src/internal.ts';
 import type { Machine } from '../explain/index.ts';
 import type { LiveSession } from '../explain/internal.ts';
 import { PAGE_QUERY } from '../explain/internal.ts';
@@ -44,7 +45,7 @@ export function acceptedLog(machine: AnyMachine, start: object, log: readonly st
   states: object[];
   stopped?: LogStop;
 } {
-  const states = [start], { kept, stopped } = walkLog(machine, start, log, state => states.push(state));
+  const states: object[] = [], { kept, stopped } = walkLog(machine, start, log, state => states.push(state));
   return { kept, states, ...(stopped ? { stopped } : {}) };
 }
 
@@ -55,7 +56,8 @@ export function acceptedLogEnd(machine: AnyMachine, start: object, log: readonly
 }
 function walkLog(machine: AnyMachine, start: object, log: readonly string[], visit?: (state: object) => void): { kept: string[]; state: object; stopped?: LogStop } {
   const kept: string[] = [];
-  let state = start;
+  let state: object = cloneJson(start, 'acceptedLog()', 'start');
+  visit?.(state);
   for (const event of log) {
     if (!machine.spec.events.includes(event)) return { kept, state, stopped: { event, kind: 'unknown', reason: null } };
     const o = machine.outcome(state, event);

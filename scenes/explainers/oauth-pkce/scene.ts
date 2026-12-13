@@ -270,8 +270,7 @@ export default class OAuthExplainer extends Scene {
         'Here the malicious app catches the redirect first and redeems at once. The server compares S256 of its guess with the stored challenge and answers invalid_grant; in this model the code stays unused, so the client’s request with the verifier still gets the token. With the challenge in the authorization request, in every order of these messages the malicious app never gets a token. Without it, whichever app redeems first gets the token: a code is used once.',
     });
     await s.clear();
-    const start = signInStart();
-    this.state = { ...start };
+    this.state = signInStart();
     // The sequence diagrams are gone: the machine plays under nothing shown.
     this.shown = {};
     /** The sign-in the machine plays: the state from here on. */
@@ -299,7 +298,6 @@ export default class OAuthExplainer extends Scene {
       ];
     };
     const machine = new Machine<OAuthState, SignInEvent>(this, {
-      start,
       events: SIGN_IN_EVENTS,
       // What the player's buttons say: who sends what.
       labels: {
@@ -318,7 +316,7 @@ export default class OAuthExplainer extends Scene {
         return new Succession([...moves, c.rest({ runTime: 0.4 })]);
       },
     });
-    await this.play(machine.sendSequence(['AUTHORIZE_S256', 'INTERCEPT', 'APP_REDEEMS', 'REDIRECT', 'CLIENT_REDEEMS']));
+    await machine.sendSequence(['AUTHORIZE_S256', 'INTERCEPT', 'APP_REDEEMS', 'REDIRECT', 'CLIENT_REDEEMS']);
     // A phone opens on the malicious app's request and the server's refusal.
     s.opening(...['app-request', 'app-answer'].map((id) => sheet.current.find(`sign-in:label:${id}`)!));
   }

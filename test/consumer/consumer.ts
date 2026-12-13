@@ -5,7 +5,7 @@
 import { Scene, Rectangle, Text, Labeled, Arrow, FadeIn, Create, Transform } from 'rayner';
 import type { AudioClip, ScoreNote, StepAudio } from 'rayner/explain';
 import { StringSink, renderFrame } from 'rayner';
-import { traceScene } from 'rayner/testing';
+import { exploreModel, traceScene } from 'rayner/testing';
 import { Line, Dot } from 'rayner';
 import { GrowFromEdge, PulseAlongPath, rushInto, rushFrom, thereAndBack, ArcBetweenPoints } from 'rayner/extras';
 import type { GrowFromEdgeOptions } from 'rayner/extras';
@@ -322,6 +322,18 @@ export class Collection extends Scene {
       transition: { close: move },
     };
     const machine = new Machine<CollectionModel, DoorEvent>(this, spec);
+    const fromScene = new Machine(this, {
+      events: ['open', 'close'], views: [door], next: (state, event) => doorNext(state, event),
+    });
+    const resolved: MachineSpec<CollectionModel, DoorEvent> = fromScene.spec;
+    exploreModel(resolved);
+    // @ts-expect-error Omitting start still infers only the declared events.
+    fromScene.send('opened');
+    const { start, ...rules } = resolved;
+    // @ts-expect-error A resolved spec always includes its start.
+    rules satisfies MachineSpec<CollectionModel, DoorEvent>;
+    // @ts-expect-error Exploration without a scene needs an explicit start.
+    exploreModel<CollectionModel, DoorEvent>(rules);
     // A consumer can choose one rule or a partial map without rebuilding the rest of the spec.
     const custom = new Machine(this, { ...spec, transition: this.state.count ? move : spec.transition });
     void [spec.transition?.close, custom.spec.transition?.open];

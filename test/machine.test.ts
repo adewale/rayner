@@ -5,7 +5,7 @@ import type { Transition, View } from '../explain/index.ts';
 import { ViewSync } from '../explain/view.ts';
 import assert from 'node:assert/strict';
 import { Scene, Text, Group, Rectangle, Transform, Animation, AnimationGroup, Succession, keyed } from '../src/index.ts';
-import type { Mobject } from '../src/index.ts';
+import type { KeyMatch, Mobject } from '../src/index.ts';
 import { NullSink, renderFrame } from '../src/timeline.ts';
 import { StringSink } from '../src/svg.ts';
 import { SnapshotSink } from '../src/svg.ts';
@@ -14,7 +14,7 @@ import { machinesOf } from '../explain/internal.ts';
 import { stage, having, Machine, refuse, isRefusal, view } from '../explain/index.ts';
 import { SetState } from '../explain/state.ts';
 import { exploreMachines } from '../tools/lib/explain-check.ts';
-import { decodeLog, encodeLog } from '../app/embed-live.ts';
+import { acceptedLog, decodeLog, encodeLog } from '../app/embed-live.ts';
 import { liveBase, liveSteps, logStart, runLive } from '../explain/live.ts';
 import { whenReady, beginAnimation, interpolateAnimation, finishAnimation, matchRows } from '../src/animation.ts';
 import { describeScenario } from '../explain/describe.ts';
@@ -55,6 +55,106 @@ type Lamp = { level: number };
 class LampHost extends Scene { override state: Lamp = { level: 0 }; }
 const LEVELS = ['off', 'dim', 'bright'] as const;
 const next = (s: Lamp, e: 'UP' | 'OFF'): Lamp => ({ level: e === 'OFF' ? 0 : Math.min(2, s.level + 1) });
+
+test('an omitted start snapshots the scene at construction, while an explicit undefined is invalid', () => {
+  const scene = new LampHost(new NullSink());
+  const rules = { events: ['UP', 'OFF'] as const, next, views: [] };
+  assert.throws(() => new Machine(scene, { ...rules, start: undefined as never }), /^TypeError: new Machine\(\): start must /);
+  assert.deepEqual(machinesOf(scene), []);
+  const machine = new Machine(scene, rules);
+  scene.state.level = 2;
+  assert.deepEqual(machine.spec.start, { level: 0 });
+  assert.deepEqual(machine.explore().states[0], { state: { level: 0 }, path: [] });
+});
+
+type Counter = { n: number; omitted?: boolean };
+const count = (s: Counter): Counter | undefined =>
+  s.n >= 3 ? undefined : { n: 'omitted' in s ? 99 : s.n + 1, omitted: undefined };
+const ticks = ['tick', 'tick', 'tick'] as const;
+const counted = [{ n: 0 }, { n: 1 }, { n: 2 }, { n: 3 }];
+
+test('sendSequence follows the same JSON states as single sends even when next tests field presence', async () => {
+  for (const start of [{ n: 0 }, { n: 0, omitted: undefined }]) {
+    const plays = [];
+    for (const sequence of [false, true]) {
+      const scene = Object.assign(new Scene(new NullSink()), { state: start });
+      const states: object[] = [scene.stateJson()];
+      const machine = new Machine<Counter, 'tick'>(scene, {
+        start, events: ['tick'], views: [], next: count,
+        result: ({after}) => { states.push(after); return undefined; },
+      });
+      if (sequence) await machine.sendSequence(ticks);
+      else for (const tick of ticks) await machine.send(tick);
+      assert.deepEqual(scene.state, { n: 3 });
+      plays.push(states);
+    }
+    assert.deepEqual(plays, [counted, counted]);
+  }
+});
+
+test('the reader log and both explorations follow JSON successors with undefined fields omitted', () => {
+  const start = { n: 0, omitted: undefined };
+  const scene = Object.assign(new Scene(new NullSink()), { state: start });
+  const rules = { start, events: ['tick'] as const, views: [], next: count };
+  const machine = new Machine<Counter, 'tick'>(scene, rules);
+  const paths = counted.map((state, i) => ({ state, path: ticks.slice(0, i) }));
+  assert.deepEqual(exploreModel<Counter, 'tick'>(rules), paths);
+  const log = acceptedLog(machinesOf(scene)[0]!, start, ticks);
+  assert.deepEqual({ log, graph: machine.explore(start) }, {
+    log: { kept: ticks, states: counted }, graph: { states: paths, complete: true },
+  });
+});
+
+test('sendSequence computes next once per scheduled event', async () => {
+  const scene = new LampHost(new NullSink()), calls: number[] = [];
+  const machine = new Machine(scene, {
+    start: scene.state, events: ['UP'], views: [],
+    next: s => { calls.push(s.level); return next(s, 'UP'); },
+  });
+  await machine.sendSequence(['UP', 'UP']);
+  assert.deepEqual(calls, [0, 1]);
+});
+
+test('default sync schedules one runTime for both views and none without views', async () => {
+  const scene = new LampHost(new NullSink());
+  const draw = (s: Lamp) => keyed(new Rectangle({ width: 1 + s.level, height: 1 }), 'box');
+  const views = [view(scene, draw), view(scene, draw)];
+  scene.add(...views);
+  let calls = 0;
+  const rules = { start: scene.state, events: ['UP', 'OFF'] as const, next, runTime: () => { calls++; return 0.2; } };
+  await new Machine(scene, { ...rules, views: [] }).send('OFF');
+  assert.equal(calls, 0);
+  const action = new Machine(scene, { ...rules, views }).send('UP');
+  assert.equal(calls, 1);
+  await action;
+  assert.equal(calls, 1);
+});
+
+test('authored transitions receive one detached JSON result per event and never borrow unrelated shown.result', async () => {
+  const scene = new LampHost(new NullSink());
+  const response = { body: { status: 200 }, omitted: undefined };
+  const calls: string[] = [], seen: unknown[] = [];
+  const rules = {
+    start: scene.state, events: ['UP', 'OFF'] as const, next, views: [],
+    transition(t: Transition<Lamp, 'UP' | 'OFF'>) {
+      seen.push(t.result);
+      if (t.result) assert.notEqual(t.result, (scene.shown as { result?: object }).result);
+      return new Animation(new Group(), { runTime: 0.1 });
+    },
+  };
+  const machine = new Machine(scene, {
+    ...rules, result: ({event}) => { calls.push(event); return event === 'UP' ? response : undefined; },
+  });
+  await machine.send('UP');
+  assert.deepEqual(scene.shown, { result: { body: { status: 200 } } });
+  await machine.send('OFF');
+  assert.deepEqual(scene.shown, {});
+  scene.shown = { result: { other: true } };
+  await new Machine(scene, rules).send('UP');
+  assert.deepEqual(scene.shown, { result: { other: true } });
+  response.body.status = 500;
+  assert.deepEqual({ calls, seen }, { calls: ['UP', 'OFF'], seen: [{ body: { status: 200 } }, undefined, undefined] });
+});
 
 test('a machine refuses invalid JSON in start at construction, with its field path', () => {
   const scene = new Scene(new NullSink());
@@ -225,15 +325,24 @@ test('machine exploration distinguishes a closed graph exactly at its limit from
   assert.deepEqual(singleton.explore(), { states: [{ state: { level: 0 }, path: [] }], complete: true });
 });
 
-test('Machine rejects invalid exploration limits at JavaScript boundaries before registration', () => {
+test('Machine rejects invalid limits before registration, fills undefined defaults and snapshots key matching', () => {
   const scene = new LampHost(new NullSink());
   for (const limit of [0, -1, 1.5, Infinity, -Infinity, NaN, '3', new Number(3), null, {}]) {
     assert.throws(() => new Machine(scene, { start: { level: 0 }, events: ['UP', 'OFF'], next, views: [], limit: limit as number }),
       /^RangeError: new Machine\(\): limit must be a positive finite integer$/);
     assert.equal(machinesOf(scene).length, 0);
   }
-  const defaulted = new Machine(scene, { start: { level: 0 }, events: ['UP', 'OFF'], next, views: [], limit: undefined });
-  assert.equal(defaulted.spec.limit, 256);
+  const rules = { start: scene.state, events: ['UP', 'OFF'] as const, next, views: [] };
+  assert.throws(() => new Machine(scene, { ...rules, match: null as never }), /^TypeError: new Machine\(\): a match object/);
+  assert.deepEqual(new Machine(scene, { ...rules, match: { by: 'key' } }).spec.match, { by: 'key' });
+  const { limit, runTime, match } = new Machine(scene, { ...rules, limit: undefined, runTime: undefined, match: undefined }).spec;
+  const keys: KeyMatch = { by: 'key', text: 'by-place' };
+  const custom = new Machine(scene, { ...rules, match: keys });
+  keys.text = 'whole';
+  assert.deepEqual({ limit, runTime, match, custom: custom.spec.match }, {
+    limit: 256, runTime: 0.6, match: { by: 'key', text: 'whole' }, custom: { by: 'key', text: 'by-place' },
+  });
+  assert.ok(Object.isFrozen(match) && Object.isFrozen(custom.spec.match));
 });
 
 test('Machine rejects a same-shaped view of another scene before it can read the wrong state', () => {

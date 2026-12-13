@@ -209,17 +209,14 @@ export default class BloomFilter extends Scene {
     // The reader's own row: cat and dog taken again, and buttons that take eel or owl, check wolf, owl
     // or cat, and clear dog's bits as dog leaves. Every event is the model's (rowNext), and check draws
     // every row the buttons reach. The step takes eel, so the reader starts from a row with three names.
-    const start = rowStart(size);
     await this.step('try', {
       title: 'Can you fool the filter twice?',
       line: 'Check wolf. Then clear dog’s bits and check cat. Did the filter miss a taken name?',
       caption: `Start with cat and dog. Now eel sets bits ${listed(locations('eel', size))}. Check wolf and trace each 1 to its owners. The filter sees only bits. Clear dog’s bits, then check cat. Try the other memory size. When does removing one name hide another?`,
     });
     await s.clear({ runTime: 0.18 });
-    this.state = start;
     const row = s.view((st, _shown, drawing) => drawRow(drawing, st));
     const machine = new Machine(this, {
-      start,
       events: ROW_EVENTS,
       labels: { 'take eel': 'Take eel', 'take owl': 'Take owl', 'check wolf': 'Check wolf', 'check owl': 'Check owl', 'check cat': 'Check cat', 'clear dog': 'Clear dog’s bits' },
       next: rowNext,
@@ -229,6 +226,6 @@ export default class BloomFilter extends Scene {
     s.keep(row, { describe: () => row.current.family().filter((t): t is Text => t instanceof Text).map((t) => t.text).filter(Boolean).join('. ') });
     s.opening(row);
     await this.play(new FadeIn(row, { runTime: 0.24 }));
-    await this.play(machine.sendSequence(['take eel']));
+    await machine.send('take eel');
   }
 }

@@ -19,7 +19,7 @@ Rayner connects explanations to executable, testable accounts of reality. [Try t
 
 Give `stage(this).steps(...)` named values. Add `draw` for geometry. To track objects, give them stable keys. Create `const v = s.view(draw)` and show it once with `await s.enter(v)`. After changing state, `await v.sync()`. Group simultaneous actions with `this.play`. Leave unchanged objects still unless movement explains something.
 
-Settings compare assumptions. For reader choices, give a [machine](../../docs/MACHINES.md) the model’s ordered events and `next` rule. If every event has a button, derive the event type from that list as in [Door](../../scenes/tutorial/door/model.ts).
+Settings compare assumptions. For reader choices, give a [machine](../../docs/MACHINES.md) the model’s ordered events, `next` rule and views. Initialize the scene first. Supply `start` only for a different exploration origin. If every event has a button, derive the event type from that list as in [Door](../../scenes/tutorial/door/model.ts).
 
 Let readers predict before the title, caption or drawing reveals the answer. Keep the choice optional. Keep the evidence legible on a phone and with reduced motion. [Writing guide](../../docs/WRITING.md) · [Review rubric](../../docs/EXPLAINER-RUBRIC.md)
 

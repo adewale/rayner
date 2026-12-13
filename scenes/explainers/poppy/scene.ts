@@ -60,7 +60,6 @@ export default class Poppy extends Scene {
       return beats(c, flight(c, 'ticket', [SEAL_AT, ...routeOf(lane).slice(1, 3)], TOKEN), { then: ['barrier'], lead: LEAD, fresh: FRESH });
     };
     const machine = new Machine(this, {
-      start: this.state,
       // The last picture keeps the signed-out Session; the reader's own errand
       // starts before discovery, so every step of the promised protocol is available.
       liveStart: 'start',

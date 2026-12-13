@@ -119,7 +119,6 @@ export default class Coverage extends Scene {
       }
     };
     const machine = new Machine(this, {
-      start: this.state,
       events: COVERAGE_EVENTS,
       labels: {
         'read tasks': 'Read the shop’s list', 'close account': 'Close my account', 'gift card': 'Pay by gift card',

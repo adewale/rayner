@@ -68,7 +68,7 @@ state: { Input, Keys, Result: result.join(', ') },
 
 In [Latest Search](https://oshineye.dev/projects/rayner/latest-search), can a page show a stale answer and still finish on the right one? Predict the result, inspect the tickets and change the order of replies. [Construct a counterexample](docs/DOMAIN-MODEL.md#a-difference-you-can-investigate) and send someone the moment the two rules first disagree.
 
-The progress bar follows one route. The model can loop, revisit states or have several things in flight. In [Hanoi](scenes/tutorial/hanoi/scene.ts), the demonstration and your own moves obey the same rule. See how `s.view(drawTower, 'center')` keeps the [picture](docs/VIEWS.md) centred as disks move. [From a card to an animated model](docs/DOMAIN-MODEL.md)
+The progress bar follows one route. The model can loop, revisit states or have several things in flight. In [Hanoi](scenes/tutorial/hanoi/scene.ts), one rule governs the demonstration and your moves. The initial tower also gives Rayner the starting point for [exploring possible moves](docs/MACHINES.md#making-one). See how `s.view(drawTower, 'center')` keeps the [picture](docs/VIEWS.md) centred as disks move. [From a card to an animated model](docs/DOMAIN-MODEL.md)
 
 ## How are you working?
 

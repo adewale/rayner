@@ -110,7 +110,6 @@ export default class StateMachineExplainer extends Scene {
         ? [new Succession([k.leave(`socket:${field}`, { runTime: runTime / 2 }), k.enter(`socket:${field}`, {}, { runTime: runTime / 2 })])]
         : [];
     const machine = new Machine(this, {
-      start,
       events: SOCKET_EVENTS,
       next: socketNext,
       bound: socketBound,
@@ -169,7 +168,7 @@ export default class StateMachineExplainer extends Scene {
       },
     });
 
-    await this.play(machine.sendSequence(calls));
+    await machine.sendSequence(calls);
     // A phone opens on the check send() failed and the line it ran, which is the answer.
     const ran = which === 'connecting' ? [2, 3, ...BRANCH_LINES.throw] : [8, 9, 10, 11, ...BRANCH_LINES.return];
     s.opening(...ran.map((i) => codeLines()[i]!), branch.current.find(`send:box:${this.state.branch}`)!);
@@ -179,20 +178,20 @@ export default class StateMachineExplainer extends Scene {
         line: 'Check the message count when the open event fires.',
         caption: 'The handshake succeeds. The ring moves to OPEN and the open event fires. Before sending again, check the message count. Did the server get the earlier attempt?',
       });
-      await this.play(machine.sendSequence(['server accepts']));
+      await machine.send('server accepts');
       await this.step('send', {
         title: 'Try send() again in OPEN',
         line: 'Press close(), then send(): what happens now?',
         caption: 'The earlier call threw. This call queues the message in OPEN. Now try close() followed by send(). Compare the message count with the return value. Could you tell from the lack of an error whether the server got another message?',
       });
-      await this.play(machine.sendSequence(['send()']));
+      await machine.send('send()');
     } else {
       await this.step('closed', {
         title: 'The server answers: CLOSED',
         line: 'Try send() or close(). Watch readyState and the message count.',
         caption: 'The close event fires and the ring moves to CLOSED. Try send() once more. It returns quietly, but the server count stays put. Checking for OPEN before sending helps avoid this silent loss. Delivery still needs its own confirmation.',
       });
-      await this.play(machine.sendSequence(['server answers close()']));
+      await machine.send('server answers close()');
     }
     s.opening(...codeLines(), diagram.current.find('diagram')!, ring.current.find(`socket:ring:${this.state.ready}`)!, readout.current);
   }

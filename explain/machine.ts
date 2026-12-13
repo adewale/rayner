@@ -50,8 +50,8 @@ type EventTransition<S extends object, E extends string> = (t: Transition<S, E>)
 interface MachineInput<S extends object, E extends string> {
   /** Pure observation the picture must distinguish; it must return a JSON value, which is checked when it runs (typed `unknown` so a value of an interface type is accepted). Omitted means the full model. Never changes exploration identity or which events are checked. */
   observe?: (state: Readonly<S>) => unknown;
-  /** Where the machine starts: what `reachable()` explores from. The scene need not be in it yet. */
-  start: S;
+  /** Exploration starts from a snapshot of scene.state at construction unless given another origin. */
+  start?: S;
   /** Every event the machine accepts, in order: what a reader's buttons would be. */
   events: readonly E[];
   /** How the player's button names an event, where the event's own name would not read well (default: the event). */
@@ -112,6 +112,7 @@ interface MachineInput<S extends object, E extends string> {
 
 /** The event-indexed form. A shared rule passed to the constructor becomes a map here. */
 export interface MachineSpec<S extends object, E extends string> extends MachineInput<S, E> {
+  start: S;
   transition?: Partial<Record<E, EventTransition<S, E>>>;
 }
 
@@ -178,7 +179,7 @@ type MachineModel<S extends object, E extends string> = Readonly<Required<Pick<M
 type Rules<S extends object, E extends string> = Pick<MachineSpec<S, E>, 'start' | 'events' | 'next' | 'bound' | 'end' | 'limit'>;
 const DEFAULT_LIMIT = 256;
 
-function validateModel<S extends object, E extends string>(spec: Rules<S, E>, api: string) {
+function validateModel<S extends object, E extends string>(spec: Pick<Rules<S, E>, 'events' | 'limit'>, api: string) {
   if (!Array.isArray(spec.events) || !spec.events.length) throw new RangeError(`${api}: it needs at least one event`);
   for (const event of spec.events)
     if (!isIdentifier('event', event)) throw new RangeError(`${api}: ${JSON.stringify(event)} is not an event name; an event is ${identifierRule('event')}`);
@@ -192,20 +193,24 @@ function modelOf<S extends object, E extends string>(spec: Rules<S, E>, state: S
   return next === undefined ? { refused: null } : isRefusal(next) ? { refused: next.reason } : { next };
 }
 
-function outcomeOf<S extends object, E extends string>(spec: Rules<S, E>, state: S, event: E): Outcome<S> {
+function outcomeOf<S extends object, E extends string>(spec: Rules<S, E>, state: S, event: E, api: string): Outcome<S> {
   const beyond = spec.bound?.(state, event);
   if (beyond !== undefined) return { beyond };
   const model = modelOf(spec, state, event);
-  const ended = 'next' in model ? spec.end?.(state) : undefined;
-  return ended === undefined ? model : { beyond: ended };
+  if (!('next' in model)) return model;
+  const ended = spec.end?.(state);
+  if (ended !== undefined) return { beyond: ended };
+  // The next rule, a link and a drawing must see the same JSON fields as playback.
+  return { next: cloneJson(model.next, api, `next(state, ${JSON.stringify(event)})`) as S };
 }
 
-function walk<S extends object, E extends string>(spec: Rules<S, E>, from: S, snapshot = (state: S) => state) {
-  const states = [{ state: snapshot(from), path: [] as E[] }];
-  const seen = new Set([canonicalJson(from)]);
+function walk<S extends object, E extends string>(spec: Rules<S, E>, from: S, api: string, snapshot = (state: S) => state) {
+  const start = snapshot(cloneJson(from, api, 'start') as S);
+  const states = [{ state: start, path: [] as E[] }];
+  const seen = new Set([canonicalJson(start)]);
   for (const { state, path } of states) {
     for (const event of spec.events) {
-      const result = outcomeOf(spec, state, event);
+      const result = outcomeOf(spec, state, event, api);
       if (!('next' in result)) continue;
       const next = snapshot(result.next);
       const key = canonicalJson(next);
@@ -225,8 +230,7 @@ function walk<S extends object, E extends string>(spec: Rules<S, E>, from: S, sn
  */
 export function exploreModel<S extends object, E extends string>(spec: Rules<S, E>): { state: S; path: E[] }[] {
   validateModel(spec, 'exploreModel()');
-  const { states, complete } = walk({ ...spec, events: [...spec.events] }, spec.start,
-    state => deepFreeze(cloneJson(state, 'exploreModel()', 'state')) as S);
+  const { states, complete } = walk({ ...spec, events: [...spec.events] }, spec.start, 'exploreModel()', deepFreeze);
   if (!complete) throw new RangeError(`exploreModel(): more than ${states.length} states reachable, raise limit or bound the model`);
   return states;
 }
@@ -255,7 +259,7 @@ export class Machine<S extends object, E extends string> {
     if (spec.views.some((view) => !view.belongsTo(scene)))
       throw new RangeError('new Machine(): every view must belong to this scene; make it with view(scene, draw)');
     this.scene = scene;
-    this.spec = frozenSpec(spec);
+    this.spec = frozenSpec(spec, scene);
     machinesOf(scene).push(this as unknown as Machine<object, string>);
   }
 
@@ -298,7 +302,7 @@ export class Machine<S extends object, E extends string> {
    */
   outcome(state: S, event: E): Outcome<S> {
     if (!this.spec.events.includes(event)) throw new RangeError(`machine.send(): this machine takes ${this.spec.events.join(', ')}, not ${String(event)}`);
-    return outcomeOf(this.spec, state, event);
+    return outcomeOf(this.spec, state, event, 'machine.send()');
   }
 
   /** @internal What the model alone says of `event` from `state`, the story's bound aside: the next state, or a refusal and its reason. */
@@ -323,7 +327,8 @@ export class Machine<S extends object, E extends string> {
       if (!placed.has(view)) placed.set(view, view.placed(after));
       return placed.get(view)!;
     };
-    const result = this.spec.result?.({event, before, after});
+    // present() adopted this event's response before the views began moving.
+    const result = this.spec.result ? this.scene.shownJson().result as SceneState | undefined : undefined;
     const observe = motionObservers.get(this.scene);
     const register = observe && this.spec.motion
       ? observe(this, event, this.spec.motion({event, before, after, target}), views, target)
@@ -350,12 +355,12 @@ export class Machine<S extends object, E extends string> {
    * state, and a refused event is refused here, before anything plays.
    */
   send(event: E, from: S = this.scene.state): Action {
-    const schedule = this.schedule(event, from);
-    return turnAction(this.scene, 'machine.send()', schedule.runTime, () => schedule, [stateTarget(this.scene)]);
+    const { play } = this.schedule(event, from);
+    return turnAction(this.scene, 'machine.send()', play.runTime, () => play, [stateTarget(this.scene)]);
   }
 
   /** What one event plays from `from` (see send): its state change, then the views' morph or the transition and the views' finish. */
-  private schedule(event: E, from: S): Succession {
+  private schedule(event: E, from: S) {
     const before = cloneJson(from, 'machine.send()', 'from') as S;
     const o = this.outcome(before, event);
     if ('beyond' in o) throw new RangeError(`machine.send(): ${String(event)} is beyond the story in ${JSON.stringify(before)}: ${o.beyond}`);
@@ -364,7 +369,7 @@ export class Machine<S extends object, E extends string> {
     const { views } = this.spec;
     const transition = this.transitionPlay(event, before, after);
     const built = canonicalJson(before);
-    return new Succession([
+    const play = new Succession([
       new SetState(this.scene, (current) => {
         if (canonicalJson(current) !== built) throw new Error(`machine.send(): ${String(event)} was built for ${JSON.stringify(before)} but plays from ${JSON.stringify(current)}; send it when the state it plays from is the state now`);
         this.playedInStep = this.scene.currentStep?.path ?? null;
@@ -379,6 +384,7 @@ export class Machine<S extends object, E extends string> {
         // No authored motion: each view's keyed morph, staged, so what goes is gone before what comes appears.
         : this.defaultPlay(event, before, after),
     ]);
+    return { play, after };
   }
 
   /**
@@ -388,7 +394,8 @@ export class Machine<S extends object, E extends string> {
    */
   defaultPlay(event: E, before: S, after: S): AnimationGroup {
     const { views, match } = this.spec;
-    const syncs = views.map(v => new ViewSync(v, { match, runTime: this.runTimeOf(event, before, after) }));
+    const runTime = views.length ? this.runTimeOf(event, before, after) : 0;
+    const syncs = views.map(v => new ViewSync(v, { match, runTime }));
     if (!this.spec.motion) return new AnimationGroup(syncs);
     // A declaration still needs a witness when an author removes the whole travel transition.
     const machine = this;
@@ -422,9 +429,9 @@ export class Machine<S extends object, E extends string> {
   sendSequence(events: readonly E[], from: S = this.scene.state): Action {
     let at = from;
     const schedule = new Succession(events.map((e) => {
-      const step = this.schedule(e, at);
-      at = this.after(at, e)!;
-      return step;
+      const { play, after } = this.schedule(e, at);
+      at = after;
+      return play;
     }));
     return turnAction(this.scene, 'machine.sendSequence()', schedule.runTime, () => schedule, events.length ? [stateTarget(this.scene)] : []);
   }
@@ -445,7 +452,7 @@ export class Machine<S extends object, E extends string> {
    * Keep this result before combining origins; deduplicating states cannot establish completeness.
    */
   explore(from: S = this.spec.start): { states: { state: S; path: E[] }[]; complete: boolean } {
-    return walk(this.spec, from);
+    return walk(this.spec, from, 'machine.explore()');
   }
 }
 
@@ -471,21 +478,31 @@ export function observedValue<S extends object, E extends string>(machine: Machi
   }
 }
 
+// Copy the declared options, including getters on a structural KeyMatch.
+function frozenMatch(match: Match = { by: 'key', text: 'whole' }): Match {
+  if (typeof match !== 'object') return match;
+  if (!match || match.by !== 'key') throw new TypeError("new Machine(): a match object must specify by: 'key'");
+  const { text, unkeyed, fallback } = match;
+  return Object.freeze({ by: 'key', ...(text !== undefined && { text }),
+    ...(unkeyed !== undefined && { unkeyed }), ...(fallback !== undefined && { fallback }) });
+}
+
 /**
  * `spec` with its defaults, kept apart from the caller's object: a frozen copy whose events, views,
  * labels and transitions are frozen copies too, and whose `start` is copied at construction and again
  * at every read, so neither the caller nor a reader can change what the machine explores.
  */
-function frozenSpec<S extends object, E extends string>(spec: MachineInput<S, E>): MachineModel<S, E> {
-  const { transition, ...fields } = spec;
+function frozenSpec<S extends object, E extends string>(spec: MachineInput<S, E>, scene: SceneInputs<S>): MachineModel<S, E> {
+  const { transition, start: origin, match, runTime = 0.6, ...fields } = spec;
   const events = Object.freeze([...spec.events]);
   const transitions = typeof transition === 'function'
     ? Object.fromEntries(events.map(event => [event, transition])) as MachineSpec<S, E>['transition']
     : transition && { ...transition };
-  const copy = (state: S): S => cloneJson(state, 'new Machine()', 'start') as S;
-  const start = copy(spec.start);
+  const copy = (state: unknown): S => cloneJson(state, 'new Machine()', 'start') as S;
+  const start = copy('start' in spec ? origin : scene.state);
   return Object.freeze({
-    match: { by: 'key', text: 'whole' } as Match, runTime: 0.6, ...fields, limit: spec.limit ?? DEFAULT_LIMIT,
+    ...fields, runTime, limit: spec.limit ?? DEFAULT_LIMIT,
+    match: frozenMatch(match),
     get start() { return copy(start); },
     events,
     views: Object.freeze([...spec.views]),

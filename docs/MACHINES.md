@@ -35,8 +35,8 @@ picture module that draws the state, a scene whose last step is live, and the re
 
 In `model.ts`, `DOOR_EVENTS` sets the button order and defines the `DoorEvent` type. Removing
 a button also makes stale references to that event a type error. `doorNext` returns the next
-state or a refusal. The scene starts the machine from `this.state` and passes `drawDoor`
-directly to `s.view`. The frame, panel, word and bolt each have a key. In `scene.ts`, the `close` transition obtains `t.choreograph(door)`, morphs
+state or a refusal. The door starts open. The constructor takes a snapshot of `this.state`, so
+the same value initializes the picture and the model. The frame, panel, word and bolt each have a key. In `scene.ts`, the `close` transition obtains `t.choreograph(door)`, morphs
 `door:panel` for 0.3 seconds, then calls `c.rest({runTime:0.25})`. The new word appears after
 the panel closes. The other events use the default keyed sync. When replacing the starter,
 change the model and its independent test, draw its states, then author motion between those
@@ -48,33 +48,26 @@ import { Machine } from 'rayner/explain';
 // In the model module: a new state, or refuse(reason) where the state refuses the event.
 //   if (!handled) return refuse(`no ${event} arrow leaves ${config.join(' or ')}, so the machine ignores ${event}`);
 
-const machine = new Machine(this, {
-  start: machineAt(initial(chart)),       // where exploring starts
-  events: events(chart),                  // one button each in the player
-  next: (state, event) => machineAt(send(chart, state.config, event).config), // the tested model
-  views: [main],                          // pictures of this.state, synced after each event
-});
-this.state = machine.spec.start;
-await machine.sendSequence(['POWER_ON', 'START', 'FROTH']);
+const machine = new Machine(this, { events: DOOR_EVENTS, next: doorNext, views: [door] });
+await machine.sendSequence(['close', 'lock']);
 ```
 
-`machine.spec` is the spec with its defaults filled in, frozen: the machine keeps its own copies
-of the events, views, labels and transitions, and of `start`, which it copies again at every
-read. Changing the object passed to `new Machine`, or what `machine.spec.start` returns, changes
-nothing the machine explores.
+A reader who tries the door here starts with it locked. Exploration still starts with it open.
+For a different exploration origin, pass `start` explicitly. [Sort as Text](../scenes/tutorial/sort-as-text/scene.ts)
+starts the demonstration with unsorted numbers and lets readers add numbers to the sorted row.
 
-Since a frame is a pure function of time ([invariant 1](ENGINE.md#correctness-by-construction)),
-a reader's events can be ordinary input to a schedule. Each event becomes a member of a
-`Succession`: a change of state at its turn, to the state `next` computes from the
-state when it plays, recorded as `{ kind: 'event', event }`; then a staged keyed sync
-of every view ([the default transition](#the-default-transition)), or the event's
-authored transition. The state changes inside the schedule, not before the play,
-because the schedule is built before it plays: each sync draws the state its own
-event reached. A replayed machine therefore seeks, traces and records like any other play.
+`machine.spec` contains the resolved rules. It keeps frozen copies of the event list, views list,
+labels and transition map. Each read of `machine.spec.start` returns a fresh copy.
+A standalone `exploreModel` call always needs a starting state because there is no scene.
+
+A sequence computes each successor once as it builds the schedule. Each event adopts its
+successor at its turn, records the event and animates all its views together. The next event,
+the reader’s link and the explorer see the same JSON fields. An optional field set to
+`undefined` disappears. Use `null` for an explicit empty value.
 
 | Spec field | What it says |
 | --- | --- |
-| `start` | Where exploration starts; the scene need not be in it yet |
+| `start` | The exploration origin. Defaults to the scene state when you construct the machine |
 | `events` | Every event, in the order the player shows them; distinct and at least one. An event is words with no comma, since a link joins the events a reader sent with commas; `new Machine` refuses an empty name or one with a comma |
 | `labels` | A button's name for an event whose own name would not read well (default: the event) |
 | `next(state, event)` | The model's step, from the model module: a new state, or `refuse(reason)` when the state refuses the event, the reason in the reader's words (`undefined` refuses with no reason) |
@@ -98,7 +91,7 @@ when a model leaves an input unconstrained, for example when `next` ignores its 
 To reuse one motion rule, type its argument as `Transition<S, E>`. You can choose
 which events use it in the constructor, for example
 `transition: allEvents ? move : { close: move }`. The machine stores a frozen
-event map in `machine.spec`. The `MachineSpec<S, E>` type describes that map form.
+event map in `machine.spec`. The `MachineSpec<S, E>` type describes that map form and requires `start`.
 
 A scene whose machine drives
 one chapter of a state that changes shape ([typed state](REFERENCE.md#typed-state-and-shown)) narrows in

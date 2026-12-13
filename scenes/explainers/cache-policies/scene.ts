@@ -50,7 +50,7 @@ export default class CachePolicies extends Scene {
     });
     await send(repeat);
     new Machine(this, {
-      start: this.state, events: KEYS, next: request, views, runTime,
+      events: KEYS, next: request, views, runTime,
       bound: st => st.history.length >= 11 ? 'This comparison stops after eleven requests; Undo or Reset to try another continuation' : undefined,
     }).offer();
   }

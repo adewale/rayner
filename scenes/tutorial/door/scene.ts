@@ -12,7 +12,7 @@ export default class DoorMachine extends Scene {
     const s = stage(this);
     const door = s.view(drawDoor, 'center');
     const machine = new Machine(this, {
-      start: this.state, events: DOOR_EVENTS, next: doorNext, views: [door],
+      events: DOOR_EVENTS, next: doorNext, views: [door],
       // Close the panel before its new word appears. All other events use keyed sync.
       transition: { close(t) {
         const c = t.choreograph(door);

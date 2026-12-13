@@ -95,7 +95,6 @@ export default class PoppyDiscovery extends Scene {
     };
 
     const machine = new Machine(this, {
-      start: this.state,
       events: EVENTS,
       labels: {
         shop: 'Real shop', copy: 'Copy on examp1e.com', claim: 'evil.example claims the issuer', upload: 'Upload via redirect',

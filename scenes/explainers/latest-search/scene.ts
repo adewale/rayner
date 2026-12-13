@@ -109,18 +109,18 @@ export default class LatestSearchExplainer extends Scene {
         transition: t => (t.event.startsWith('start') ? start : land)(t, t.choreograph(timeline)),
         runTime: ({ event }) => (event.startsWith('start') ? 0.8 : 1.86),
       });
-      return { timeline, machine, guarded };
+      return { timeline, machine };
     };
     const off = raceMachine(false), on = raceMachine(true);
     /** A step whose timeline a machine plays: the race starts empty and the scenario's events play through it. */
-    const played = async ({ id, ...words }: RaceStep, { timeline, machine, guarded }: ReturnType<typeof raceMachine>) => {
+    const played = async ({ id, ...words }: RaceStep, { timeline, machine }: ReturnType<typeof raceMachine>) => {
       await this.step(id, { ...words, kind: 'short' });
       await s.clear({ runTime: 0.18 });
-      this.state = raceStart(guarded);
+      this.state = machine.spec.start;
       timeline.rebuild();
       s.opening(timeline);
       await s.enter(timeline, { runTime: 0.24, describe: () => raceWords(raceOf(this.state)) });
-      await this.play(machine.sendSequence(events));
+      await machine.sendSequence(events);
     };
 
     await s.steps([race], { kind: 'short' });
@@ -143,8 +143,8 @@ export default class LatestSearchExplainer extends Scene {
         { title: 'Published page', at: 'full', width: 12, size: 0.65 });
     });
     const pageMachine = new Machine(this, {
-      start: raceStart(true), events: RACE_EVENTS, next: (st, event) => raceNext(raceOf(st), event),
-      observe: st => raceOf(st).page, views: [page], runTime: 0.6,
+      events: RACE_EVENTS, next: (st, event) => raceNext(raceOf(st), event),
+      observe: st => raceOf(st).page, views: [page],
     });
     await s.enter(page);
     s.opening(page);

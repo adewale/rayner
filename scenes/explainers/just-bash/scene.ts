@@ -330,8 +330,7 @@ export default class BashExplainer extends Scene {
     });
     await s.clear();
     // The caller's shells, drawn from the session: each command line is an event of a machine whose model is exec.
-    const start = sessionOfShells();
-    this.state = { ...start };
+    this.state = sessionOfShells();
     const chain = s.view((st, _shown, drawing) => shellsPicture(having(st, 'shells', 'cats'), drawing));
     const session = () => having(this.state, 'shells', 'cats');
     s.keep(chain, { describe: () => shellsWords(session()) });
@@ -362,7 +361,6 @@ export default class BashExplainer extends Scene {
           { at: BOTTOM, size: 0.3, lit: sh.story == null ? null : { lines: sh.story }, key: 'story' },
         ));
     const machine = new Machine(this, {
-      start,
       events: BASH_EVENTS,
       // What the player's buttons say: the script's lines as the reader would run them.
       labels: { FRESH: 'Fresh session', RUN_PIPELINE: 'Run the pipeline', CAT_NEWEST: 'cat on the newest shell', CAT_S0: 'cat on s0', LS: 'ls' },
@@ -376,7 +374,7 @@ export default class BashExplainer extends Scene {
     // The lesson's three calls, in order: the write on s0, whose returned shell is kept, then cat on each shell.
     for (const [line, event] of [[0, 'RUN_PIPELINE'], [2, 'CAT_NEWEST'], [3, 'CAT_S0']] as const) {
       await focus(story, 'story', line);
-      await this.play(machine.sendSequence([event]));
+      await machine.send(event);
     }
     await focus(story, 'story', 2);
   }

@@ -117,7 +117,6 @@ export default class Refusals extends Scene {
       return beats(c, () => [...product(), ...sendAgain()], { fresh: ['ticket', 'barrier', 'outcome', 'panel', 'slip:leader', 'slip:ring'], lead: RAIL_PARTS });
     };
     const machine = new Machine(this, {
-      start: this.state,
       events: REFUSAL_EVENTS,
       labels: {
         expire: 'Token expires', 'read-only': 'Approve read only', delegation: 'Delegation expires', end: 'Session ends',

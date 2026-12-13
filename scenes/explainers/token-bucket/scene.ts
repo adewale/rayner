@@ -175,7 +175,6 @@ export default class TokenBucketExplainer extends Scene {
     const REFILL_S = 0.3,
       ANSWER_S = 0.6;
     const machine = new Machine<BucketState, 'request'>(this, {
-      start: this.state,
       events: ['request'],
       // The bucket would take a request at any time; this client sends ten. Past the schedule, another
       // request at the last request's time shows the model would go on, and the bound stops the story.
