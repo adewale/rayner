@@ -237,17 +237,17 @@ export const drawChips = (st: BucketState, count: number, colours: Ink) =>
   new Group(...Array.from({ length: count }, (_, i) => drawRequest(i, st.calls[i]?.ok ?? null, colours)));
 
 /**
- * The bucket's balance, each value written by `format`: a card without a panel under the code,
+ * The bucket's balance on a card without a panel under the code,
  * its balance row keyed so a phone can find it.
  */
-export function drawReadout(s: DrawContext, state: BucketState, format: (v: unknown) => string) {
+export function drawReadout(s: DrawContext, state: BucketState) {
   const balance = card(
     s,
     [
-      ['Tokens left', format(state.tokens)],
-      ['Last refill (s)', format(state.lastRefill)],
-      ['Accepted', format(state.allowed)],
-      ['Rejected', format(state.rejected)],
+      ['Tokens left', String(state.tokens)],
+      ['Last refill (s)', String(state.lastRefill)],
+      ['Accepted', String(state.allowed)],
+      ['Rejected', state.rejected.join(', ') || 'none'],
     ],
     { title: 'Bucket balance', size: 0.22, at: [3.3, -4.45, 6.6, -2.3], align: 'top', panel: false },
   );
