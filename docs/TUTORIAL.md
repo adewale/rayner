@@ -15,7 +15,11 @@ Open the result step with **Compare function** set to **None**. In `sort/model.t
 
 Now try `[25, 4, 7]`. The question follows 25 automatically. With **None**, "25" comes before "4". With a numeric comparator, 25 goes last. Try `[4, 7, 9]` to find a case where the two rules agree.
 
-The example takes three positive integers. If the largest appears twice, predict its first position. Expand any file below to see how it works.
+Now add a second 10 to `[9, 10, 1]` to get `[9, 10, 1, 10]`. Count from the left, starting at 1. Predict the **first** 10. With **None**, the two copies land in positions 2 and 3. With the numeric comparator, they land in positions 3 and 4.
+
+Try `[-1, 0, -2]`. Zero comes last either way. The negatives trade places because `"-1"` comes before `"-2"` as text.
+
+Change just the array in `model.ts`. Choose two to six finite numbers that fit on one card. Three numbers get **First**, **Middle** and **Last** buttons. Other lengths get numbered positions. If the preview says the card needs more lines than fit, try shorter numbers. Expand any file below to see how it works.
 
 ## Compute the answer
 
@@ -59,28 +63,32 @@ export default class Sort extends Scene {
   static settings = [setting('order', 'Compare function', [['default', 'None'], ['numeric', '(a, b) => a - b']])];
 
   override async construct() {
+    if (!Array.isArray(input) || input.length < 2 || input.length > 6 || ![...input].every(Number.isFinite))
+      throw new Error('Choose 2 to 6 finite numbers, one per prediction button.');
+
     const numeric = settingsOf(this, Sort).order === 'numeric';
     const { keys, result } = ordered(input, numeric);
-    const places = ['First', 'Middle', 'Last'];
-    if (input.length !== places.length) throw new Error('Choose three numbers to predict first, middle or last.');
+    const places = input.length === 3 ? ['First', 'Middle', 'Last'] : input.map((_, i) => `Position ${i + 1}`);
     const largest = Math.max(...input);
+    const first = result.indexOf(largest), last = result.lastIndexOf(largest);
+    const place = places[first]!;
+    const copies = first === last ? '' : `The copies of ${largest} fill positions ${first + 1} to ${last + 1}. `;
     const Input = input.join(', ');
     const Keys = keys.map(k => JSON.stringify(k)).join(', ');
-    const place = places[result.indexOf(largest)]!;
 
     await stage(this).steps([
       {
-        id: 'predict', title: `Where will ${largest} go?`, line: 'Predict where it first appears after sorting.',
-        caption: 'Look at the selected comparison rule. Will the largest number come last?',
+        id: 'predict', title: `Where will ${largest} first appear after sorting?`,
+        caption: 'Look at the selected comparison rule. Count from the left, starting at 1. For a tie, choose the first copy.',
         predict: { options: places, answer: place },
         state: { Input },
       },
       {
-        id: 'result', title: `Where did ${largest} land? ${place}.`, line: 'What did sort() compare? Look for quotes in the Keys row.',
-        caption: `By default, sort() compares strings. ${numeric
-          ? 'Your comparator uses numbers instead. When a - b is negative, a comes first. Switch to None.'
-          : 'Read the quoted keys from the left. The first different digit decides. If one key starts with the other, the shorter key comes first. Switch to numeric comparison.'
-        } Does ${largest} stay in the same place?`,
+        id: 'result', title: `Where did ${largest} first appear? ${place}.`, line: 'What did sort() compare? Look for quotes around the keys.',
+        caption: `By default, sort() compares strings. ${copies}${numeric
+          ? 'Your comparator uses numbers instead. When a - b is negative, a comes first. Equal numbers tie. Switch to None.'
+          : 'Read the quoted keys from the left. The first different character decides. If one key starts with the other, the shorter key comes first. Switch to numeric comparison.'
+        } Does the first ${largest} stay in the same place?`,
         state: { Input, Keys, Result: result.join(', ') },
       },
     ]);
@@ -124,9 +132,9 @@ The script supplies the title, the evidence under **Sources** and a question for
 
 <!-- sort/script.md -->
 ```md
-# Does JavaScript put the largest number last?
+# Where does JavaScript put the largest number?
 
-- **Reader:** A developer sorting three positive integers.
+- **Reader:** A developer sorting a short list of numbers.
 - **Answer:** By default, sort() compares strings
 - **Changed condition:** Supply a numeric comparator for the same array.
 - **Reader's own work:** Predict where the largest number first appears, then switch the comparison rule.

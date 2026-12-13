@@ -24,7 +24,7 @@ npm run rayner -- preview sort --watch
 
 Open the preview URL, predict the answer and step forward. Change **Compare function** from **None** to `(a, b) => a - b`. The quotes disappear from **Keys** and 10 moves from the middle to the end.
 
-In `sort/model.ts`, change the input to `[25, 4, 7]` and save. The question and answer now follow 25. Where does it land with **None**? Stop the preview with Ctrl+C, then check and save the page with [Chromium](docs/REFERENCE.md#finding-chromium).
+In `sort/model.ts`, change the input to `[25, 4, 7]` and save. The question and answer now follow 25. Where does it land with **None**? Try `[9, 10, 1, 10]` and predict the position of the first 10. Stop the preview with Ctrl+C, then check and save the page with [Chromium](docs/REFERENCE.md#finding-chromium).
 
 ```sh
 npm run rayner -- review sort --out public/sort.html
@@ -51,16 +51,16 @@ In that project use `npx rayner` wherever the checkout uses `npm run rayner --`.
 
 ## Start with what you have
 
-**State → operation → new state → observable difference.** For a first picture, give each step a stable link name, a title, a caption and the values the reader needs. To try a shorter version of the [sorting starter](scenes/tutorial/sort/scene.ts), keep the line that sets `numeric` in `construct()` and replace the rest of that method with this code.
+**State → operation → new state → observable difference.** For a first picture, give each step a stable link name, a title, a caption and the values the reader needs. To try a shorter version of the [sorting starter](scenes/tutorial/sort/scene.ts), keep everything through the line that sets `numeric` in `construct()` and replace the rest of that method with this code.
 
 ```ts
 const { result } = ordered(input, numeric);
 const Input = input.join(', ');
 await stage(this).steps([
-  { id: 'predict', title: 'Sort these numbers', caption: 'Will the largest number come last?',
+  { id: 'predict', title: 'Sort these numbers', caption: 'Where will the largest number first appear?',
     state: { Input } },
   { id: 'result', title: 'Read the new order',
-    caption: 'By default, sort() compares strings. Switch the comparison rule. Where does the largest number go?',
+    caption: 'By default, sort() compares strings. Switch the comparison rule. Where does the largest number first appear?',
     state: { Input, Result: result.join(', ') } },
 ]);
 ```

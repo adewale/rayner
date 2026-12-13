@@ -1,6 +1,6 @@
-# Does JavaScript put the largest number last?
+# Where does JavaScript put the largest number?
 
-- **Reader:** A developer sorting three positive integers.
+- **Reader:** A developer sorting a short list of numbers.
 - **Answer:** By default, sort() compares strings
 - **Changed condition:** Supply a numeric comparator for the same array.
 - **Reader's own work:** Predict where the largest number first appears, then switch the comparison rule.

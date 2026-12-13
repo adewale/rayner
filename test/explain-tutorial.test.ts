@@ -48,7 +48,12 @@ test('changing only the starter input updates both predictions and results', asy
     execFileSync(process.execPath, ['tools/explain.ts', 'init', sort], { stdio: 'pipe' });
     const model = join(sort, 'model.ts');
     const source = readFileSync(model, 'utf8');
-    for (const input of [[25, 4, 7], [4, 7, 9], [11, 11, 1]]) {
+    for (const input of [
+      [10, 9, 1], [25, 4, 7], [4, 7, 9], [11, 11, 1], [1000, 9, 1],
+      [0, 10, 9], [-1, 0, -2], [-10, -9, -1], [2.5, 3, 10], [1.125e-7, 9, 10], [Number.MAX_VALUE, 1, 2],
+      [1000000, 2000000, 3000000], [1000, 999, 999, 999, 999, 999],
+      [9, 9], [25, 4, 7, 9], [9, 10, 1, 10], [2, 3, 11, 22, 10], [999, 999, 999, 999, 999, 999],
+    ]) {
       await writeFile(model, source.replace('[10, 9, 1]', JSON.stringify(input)));
       const { scenarios } = await collectProject(join(sort, 'scene.ts'), { capture: false });
       assert.deepEqual(scenarios.map(s => s.values.order), ['default', 'numeric']);
@@ -58,12 +63,24 @@ test('changing only the starter input updates both predictions and results', asy
         assertSteps(trace, ['predict', 'result']);
         const { title, predict } = trace.steps[0]!.meta;
         assert.ok(title?.includes(String(largest)));
-        assert.equal(predict?.answer, ['First', 'Middle', 'Last'][sorted.indexOf(largest)]);
-        assertStepState(trace, 'result', { Result: sorted.join(', ') });
+        const options = input.length === 3 ? ['First', 'Middle', 'Last']
+          : ['Position 1', 'Position 2', 'Position 3', 'Position 4', 'Position 5', 'Position 6'].slice(0, input.length);
+        const first = sorted.indexOf(largest), last = sorted.lastIndexOf(largest);
+        assert.deepEqual(predict?.options, options);
+        assert.equal(predict?.answer, options[first]);
+        assertStepState(trace, 'predict', { Input: input.join(', ') });
+        const keys = input.map(n => values.order === 'numeric' ? String(n) : `"${n}"`).join(', ');
+        assertStepState(trace, 'result', { Keys: keys, Result: sorted.join(', ') });
+        const { meta } = trace.steps[1]!;
+        assert.doesNotMatch(meta.caption!, /first different digit/);
+        if (first !== last) assert.ok(meta.caption?.includes(`copies of ${largest} fill positions ${first + 1} to ${last + 1}`));
+        else assert.doesNotMatch(meta.caption!, /copies/);
       }
     }
-    await writeFile(model, source.replace('[10, 9, 1]', '[25, 4, 7, 9]'));
-    await assert.rejects(collectProject(join(sort, 'scene.ts'), { capture: false }), /Choose three numbers/);
+    for (const invalid of ['[]', '[1]', '[1,2,3,4,5,6,7]', '[2,,3]', '[1,NaN]', '[1,Infinity]', '[Infinity,-Infinity]', '[1,null]', '[1,"2"]', 'null']) {
+      await writeFile(model, source.replace('[10, 9, 1]', invalid));
+      await assert.rejects(collectProject(join(sort, 'scene.ts'), { capture: false }), /Choose 2 to 6 finite numbers/);
+    }
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
@@ -344,13 +361,19 @@ test('the shorter README picture still answers the starter question under both c
     assert.ok(prefix, 'the starter sets numeric before the shorter example');
     await cp('scenes/tutorial/sort', folder, { recursive: true });
     await writeFile(scene, prefix + fragment + '  }\n}\n');
-    const project = await collectProject(scene, { capture: false });
-    assert.deepEqual(project.scenarios.map(s => s.values.order), ['default', 'numeric']);
-    for (const { trace, values } of project.scenarios) {
-      assertSteps(trace, ['predict', 'result']);
-      assertStepState(trace, 'predict', { Input: '10, 9, 1' });
-      assertStepState(trace, 'result', { Result: values.order === 'numeric' ? '1, 9, 10' : '1, 10, 9' });
-      assert.deepEqual(scriptReport(project.Scene.meta, trace.steps).answer, { step: 'result', at: 2 });
+    const model = join(folder, 'model.ts');
+    const original = readFileSync(model, 'utf8');
+    for (const input of [[10, 9, 1], [-1, 0, -2], [1000000, 2000000, 3000000], [9, 10, 1, 10]]) {
+      await writeFile(model, original.replace('[10, 9, 1]', JSON.stringify(input)));
+      const project = await collectProject(scene, { capture: false });
+      assert.deepEqual(project.scenarios.map(s => s.values.order), ['default', 'numeric']);
+      for (const { trace, values } of project.scenarios) {
+        assertSteps(trace, ['predict', 'result']);
+        const sorted = values.order === 'numeric' ? input.toSorted((a, b) => a - b) : input.toSorted();
+        assertStepState(trace, 'predict', { Input: input.join(', ') });
+        assertStepState(trace, 'result', { Result: sorted.join(', ') });
+        assert.deepEqual(scriptReport(project.Scene.meta, trace.steps).answer, { step: 'result', at: 2 });
+      }
     }
   } finally {
     await rm(temp, { recursive: true, force: true });
