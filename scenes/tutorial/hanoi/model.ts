@@ -29,10 +29,15 @@ export function next(tower: Tower, move: Move) {
   return copy;
 }
 
-/** Carry the top `n` disks: the `n − 1` above go to the spare peg, disk `n` moves, then they follow it. */
+/** Clear the largest disk, carry it, then bring the smaller tower back on top. */
+export function plan(n: number, from = 'A', to = 'C', spare = 'B'): [Move[], Move, Move[]] {
+  if (n < 1) throw new RangeError('A tower needs at least one disk');
+  return [solve(n - 1, from, spare, to), `${from}→${to}` as Move, solve(n - 1, spare, to, from)];
+}
+
+/** All moves in order. With no smaller disks there is nothing to move. */
 export function solve(n: number, from = 'A', to = 'C', spare = 'B'): Move[] {
-  if (n === 0) return [];
-  return [...solve(n - 1, from, spare, to), `${from}→${to}` as Move, ...solve(n - 1, spare, to, from)];
+  return n === 0 ? [] : plan(n, from, to, spare).flat();
 }
 
 /** Whether all `n` disks are on C, where the story ends. */

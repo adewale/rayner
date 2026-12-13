@@ -1,6 +1,6 @@
 import { Scene } from '../../../src/index.ts';
 import { stage, setting, settingsOf, Machine } from '../../../explain/index.ts';
-import { MOVES, endpoints, finished, next, solve, start } from './model.ts';
+import { MOVES, endpoints, finished, next, plan, start } from './model.ts';
 import { drawTower, lift, sayTower } from './picture.ts';
 
 export default class Hanoi extends Scene {
@@ -9,9 +9,10 @@ export default class Hanoi extends Scene {
   override state = start(Number(settingsOf(this, Hanoi).disks));
 
   override async construct() {
-    const n = this.state.pegs[0]!.length, moves = solve(n), half = (moves.length - 1) / 2;
+    const n = this.state.pegs[0]!.length, [clear, largest, rebuild] = plan(n);
+    const half = clear.length, total = half + 1 + rebuild.length;
     const s = stage(this, { headingSize: 0.54 });
-    const tower = s.view(drawTower, 'center');
+    const tower = s.view(drawTower);
     const machine = new Machine(this, {
       events: MOVES, next, views: [tower], runTime: 1,
       end: t => finished(t, n) ? 'the tower is on C' : undefined,
@@ -20,20 +21,20 @@ export default class Hanoi extends Scene {
 
     await this.step('start', { title: 'From A to C', line: 'How few moves will it take?',
       caption: `Move one top disk at a time. Place it on an empty peg or a larger disk. What must happen before disk ${n} can move?`,
-      predict: { options: ['7', '10', '15'], answer: String(moves.length), reveal: 'solved' } });
+      predict: { options: ['7', '10', '15'], answer: String(total), reveal: 'solved' } });
     await s.enter(tower, { describe: () => sayTower(this.state) });
     s.opening(tower, { keep: true });
 
     await this.step('clear', { title: 'Make room', line: `${half} moves · the smaller tower is on B`,
       caption: `To move disk ${n} straight from A to C, clear its top and empty C. That leaves B for the smaller disks. Moving them there was the same puzzle, one size smaller.` });
-    await machine.sendSequence(moves.slice(0, half));
+    await machine.sendSequence(clear);
 
     await this.step('largest', { title: 'Move the largest disk', line: `Disk ${n} is home after ${half + 1} moves`,
-      caption: `Disk 1 went first to ${moves[0]!.at(-1)}. Adding a disk makes the old tower head for B instead of C, so its first move flips too. How many moves remain?` });
-    await machine.send(moves[half]!);
+      caption: `Disk 1 went first to ${clear[0]!.at(-1)}. Adding a disk makes the old tower head for B instead of C, so its first move flips too. How many moves remain?` });
+    await machine.send(largest);
 
-    await this.step('solved', { title: `${half} + 1 + ${half} = ${moves.length} moves`, line: 'Can you do it in fewer?',
+    await this.step('solved', { title: `${half} + 1 + ${half} = ${total} moves`, line: 'Can you do it in fewer?',
       caption: `The smaller tower moves twice and the largest disk once. Clearing it and rebuilding it each take at least ${half} moves. Try your own route from A. A refused move tells you why.` });
-    await machine.sendSequence(moves.slice(half + 1));
+    await machine.sendSequence(rebuild);
   }
 }
