@@ -20,8 +20,9 @@ export default class DoorMachine extends Scene {
       } },
     });
 
-    const unlocked = doorNext({ door: 'locked' }, 'unlock');
-    if (!('door' in unlocked) || unlocked.door === 'locked') throw new Error('The key must unlock the door');
+    const toLock = ['close', 'lock'] as const;
+    const unlocked = machine.preview([...toLock, 'unlock']).at(-1)!;
+    if (unlocked.door === 'locked') throw new Error('The key must unlock the door');
     const outcomes = { open: 'Opens the door', closed: 'Leaves the door closed' };
     await this.step('door', {
       title: 'Open, closed or locked?',
@@ -36,6 +37,6 @@ export default class DoorMachine extends Scene {
       line: 'Try open. Then try unlock followed by open.',
       caption: 'A locked door must unlock before it opens. Press open while the bolt is out and read the refusal. Now press unlock. The bolt disappears. Did the panel move? Press open again and compare.',
     });
-    await machine.sendSequence(['close', 'lock']);
+    await machine.sendSequence(toLock);
   }
 }

@@ -129,6 +129,10 @@ export type SumId = keyof typeof SUMS;
 export function sumStory({ a, b, expected }: Sum) {
   const sa = store(a), sb = store(b), se = store(expected);
   const total = add(exact(sa.chosen), exact(sb.chosen)), rounded = round(total);
+  const stored = (typed: string, r: Rounding) => {
+    const fraction = exact(r.chosen);
+    return { typed, double: r.chosen, digits: decimal(fraction), fraction, high: r.chosen === r.above && r.where !== 'exact', exact: r.where === 'exact' };
+  };
   // The line the page draws: the doubles from the lowest in play to one above the highest, a gap apart.
   const lowest = Math.min(se.below, rounded.below), highest = Math.max(se.above, rounded.above);
   const ticks = [lowest];
@@ -138,7 +142,7 @@ export function sumStory({ a, b, expected }: Sum) {
   return {
     a, b, expected,
     /** Each typed decimal as stored: the double, its exact digits, and it as a fraction over a power of two. */
-    stored: [sa, sb, se].map((r, i) => ({ typed: [a, b, expected][i]!, double: r.chosen, digits: decimal(exact(r.chosen)), fraction: exact(r.chosen), high: r.chosen === r.above && r.where !== 'exact', exact: r.where === 'exact' })),
+    stored: [stored(a, sa), stored(b, sb), stored(expected, se)] as const,
     /** The exact sum of the two stored numbers, every digit, and how it sits between two doubles. */
     total: decimal(total), rounded,
     /** The doubles the line shows, lowest first, each with its exact digits and what it prints as. */

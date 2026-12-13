@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { Trace } from '../../../explain/testing.ts';
-import { assertStepState } from '../../../explain/testing.ts';
+import { assertStepState, pictureWordsAt } from '../../../explain/testing.ts';
 import {
   CHARS,
   LINEUP,
@@ -38,4 +38,7 @@ export function check(trace: Trace, values: Record<string, string>): void {
   assertStepState(trace, 'int', { int: intOf(c) });
   assertStepState(trace, 'outcome', { outcome: guarded(c, guard).outcome });
   assertStepState(trace, 'match', { accepts: Object.fromEntries(PREDICATES.map((k) => [k, accepts(k)])) });
+  // The selected guard is the marked row. Counts come from the frozen Unicode 17 scan.
+  const extra = { isdecimal: '0', isdigit: '128', isnumeric: '1,253' };
+  assert.ok(pictureWordsAt(trace, 'match').full.includes(`${guard}() but not int(): ${extra[guard]} (this scenario’s check)`));
 }

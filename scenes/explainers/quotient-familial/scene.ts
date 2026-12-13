@@ -1,8 +1,8 @@
 import { Scene, Group, Create } from '../../../src/index.ts';
-import { callout, card, code } from '../../../explain/drawing.ts';
-import type { CardRow, CardOptions, Card } from '../../../explain/drawing.ts';
+import { callout, code } from '../../../explain/drawing.ts';
+import type { CardRow } from '../../../explain/drawing.ts';
 import { stage, answerOf, setting, settingsOf, regionBox, mermaid, having } from '../../../explain/index.ts';
-import type { View, Diagram, Having, ExplainerMeta } from '../../../explain/index.ts';
+import type { Diagram, ExplainerMeta } from '../../../explain/index.ts';
 import { impot, bareme, tranche, repartition, BAREME, PARAMS, euros, pourcent, partsTexte, NNBSP } from './model.ts';
 import type { Impot } from './model.ts';
 import { drawRegle } from './picture.ts';
@@ -23,7 +23,8 @@ const deux = `${nb}:`,
  * Card values are set in JetBrains Mono, which has no U+202F; every space in a monospaced face
  * is one cell wide anyway, so values take the plain no-break space instead.
  */
-const mono = (t: string) => t.replace(/\u202f/g, '\u00a0');
+const mono = (rows: readonly CardRow[]) =>
+  rows.map(([label, value]) => [label, String(value).replace(/\u202f/g, '\u00a0')] as const);
 const ENFANTS = ['sans enfant', 'un enfant', 'deux enfants', 'trois enfants'];
 const eur2 = (x: number) => euros(x, 2);
 const tauxUnique = BAREME[2024][1]!.rate;
@@ -133,7 +134,7 @@ export default class QuotientFamilialExplainer extends Scene {
     ],
   } satisfies ExplainerMeta;
   static settings = [
-    setting('enfants', 'Enfants à charge', [['0', '0'], ['1', '1'], ['2', '2'], ['3', '3']], '1'),
+    setting('enfants', 'Enfants à charge', ['0', '1', '2', '3'], '1'),
     setting('revenu', 'Revenu net imposable', [
       ['30000', euros(30000)],
       ['65673.88', euros(65673.88, 2)],
@@ -146,36 +147,7 @@ export default class QuotientFamilialExplainer extends Scene {
       tous = [0, 1, 2, 3].map((n) => impot(rni, n)),
       r25 = impot(rni, enfants, 2025);
     const s = stage(this, { style: STYLE, headingSize: 0.6 });
-    type Rows = Parameters<typeof s.card>[0];
-    const monoCard = (rows: Rows, opts: Parameters<typeof s.card>[1]) =>
-      s.card(
-        rows.map(([label, value]) => [label, mono(String(value))] as const),
-        opts,
-      );
     const rniTexte = rniTexteDe(rni);
-    /**
-     * A card drawn from the state: a view that builds it from `rows(state)`, values in the card's
-     * monospaced face, so check holds it to the state. `mark` names the row it lights, if any; the
-     * lit row is part of the drawn card, so check holds the bar too.
-     */
-    const cardOf = <K extends keyof QfState>(
-      needs: readonly [K, ...K[]],
-      rows: (st: Having<QfState, K>) => readonly CardRow[],
-      opts: CardOptions | ((st: Having<QfState, K>) => CardOptions),
-    ) => ({
-      rows: (state: QfState) => rows(having(state, ...needs)),
-      opts: typeof opts === 'function' ? (state: QfState) => opts(having(state, ...needs)) : opts,
-    });
-    /** Enter a card view as s.card enters a card, with its row `mark` lit. */
-    const enterCard = async ({ rows, opts }: ReturnType<typeof cardOf>, mark?: string, as?: string) => {
-      const v: View<Card> = s.view((st, _shown, drawing) => {
-          return card(drawing, rows(st).map(([label, value]) => [label, mono(String(value))] as const), {
-            ...(typeof opts === 'function' ? opts(st) : opts),
-            ...(mark ? { lit: { row: mark, ...(as ? { as } : {}) } } : {}),
-          });
-        });
-      await s.enter(v, { runTime: 0.35, shift: [0, -0.08] });
-    };
 
     // The pipeline sits on top for the first ten steps; each step's picture is below it.
     const TOP = regionBox('top', { bottom: -0.3 }),
@@ -193,7 +165,7 @@ export default class QuotientFamilialExplainer extends Scene {
     const flow = await s.show({ source: FLOW }, { box: TOP });
     /** A callout drawn from the state, drawn in and kept. */
     const calloutOf = async (draw: (st: QfState) => Group) => {
-      const v = s.view((st) => draw(st));
+      const v = s.view(draw);
       s.keep(v);
       await this.play(new Create(v, { runTime: 0.6, lagRatio: 0.15 }));
       return v;
@@ -242,19 +214,16 @@ export default class QuotientFamilialExplainer extends Scene {
       this.shown[name] = [];
     };
     await showFlow({ current: ['RNI'] });
-    await enterCard(
-      cardOf(
-        ['rni', 'enfants'],
-        (st) => [
-          ['Foyer', 'couple marié ou pacsé'],
-          ['Enfants à charge', String(st.enfants)],
-          ['Revenu net imposable', rniTexteDe(st.rni)],
-          ['Revenus de l’année', '2024'],
-        ],
-        { at: LEFT, title: 'Ce foyer' },
-      ),
-    );
-    await monoCard(
+    await s.card(st => ({
+      at: LEFT, title: 'Ce foyer',
+      rows: mono([
+        ['Foyer', 'couple marié ou pacsé'],
+        ['Enfants à charge', String(st.enfants)],
+        ['Revenu net imposable', rniTexteDe(st.rni)],
+        ['Revenus de l’année', '2024'],
+      ]),
+    }));
+    await s.card(
       [
         ['Réductions, crédits d’impôt', 'non'],
         ['Seuil de recouvrement de 61 €', 'non'],
@@ -427,7 +396,7 @@ export default class QuotientFamilialExplainer extends Scene {
         ? `2 × barème(${eur2(rni / 2)})${pv} l’écart de ${eur2(r.avantage)} vient des enfants.`
         : `Les deux calculs donnent ${eur2(r.sansEnfants)}${pv} l’écart est nul.`,
       caption: enfants
-        ? `Pour mesurer l’avantage des enfants, on compare au même revenu pour un couple sans enfant, sur deux parts. L’écart entre les deux impôts est le gain apporté par les parts supplémentaires. C’est ce gain que le plafond va limiter.`
+        ? `Pour mesurer l’avantage des enfants, on compare au même revenu pour un couple sans enfant, sur deux parts. L’écart entre les deux impôts est le gain apporté par les parts supplémentaires. Le plafond va-t-il réduire ce gain${nb}? Comparez le même foyer avec un autre revenu.`
         : `La référence est le même revenu pour un couple sur deux parts. Sans enfant, ce foyer a déjà deux parts${deux} les deux calculs sont identiques et l’avantage des enfants est nul.`,
     });
     await s.clearOverlays();
@@ -436,18 +405,17 @@ export default class QuotientFamilialExplainer extends Scene {
     await walkFlow([['RNI', 'REF']]);
     this.state.sansEnfants = r.sansEnfants;
     this.state.avantage = r.avantage;
-    await enterCard(
-      cardOf(
-        ['avantage', 'brut', 'parts', 'sansEnfants'],
-        (st) => [
+    await s.card(state => {
+      const st = having(state, 'avantage', 'brut', 'parts', 'sansEnfants');
+      return {
+        at: regionBox(BELOW, { left: -3.8, right: 3.8 }), lit: { row: 'Avantage des enfants' },
+        rows: mono([
           ['Impôt sur 2 parts (sans enfants)', eur2(st.sansEnfants)],
           [`Impôt sur ${partsTexte(st.parts)} parts`, eur2(st.brut)],
           ['Avantage des enfants', eur2(st.avantage)],
-        ],
-        { at: regionBox(BELOW, { left: -3.8, right: 3.8 }) },
-      ),
-      'Avantage des enfants',
-    );
+        ]),
+      };
+    });
 
     // ----------------------------------------------------------- plafond
     const lies = tous.filter((t) => t.plafonne).map((t) => t.enfants);
@@ -506,18 +474,17 @@ export default class QuotientFamilialExplainer extends Scene {
     this.state.plafQf = r.plafQf;
     // The half-parts the plafond counts, which the card's first row multiplies.
     this.state.demiParts = r.demiParts;
-    await enterCard(
-      cardOf(
-        ['avantage', 'demiParts', 'plafQf', 'plafond'],
-        (st) => [
+    await s.card(state => {
+      const st = having(state, 'avantage', 'demiParts', 'plafQf', 'plafond');
+      return {
+        at: RIGHT, lit: { row: 'Impôt après plafonnement' },
+        rows: mono([
           [`Plafond (${st.demiParts} demi-part${st.demiParts > 1 ? 's' : ''} × ${plafondTexte})`, euros(st.plafond)],
           ['Avantage des enfants', eur2(st.avantage)],
           ['Impôt après plafonnement', eur2(st.plafQf)],
-        ],
-        { at: RIGHT },
-      ),
-      'Impôt après plafonnement',
-    );
+        ]),
+      };
+    });
 
     // ------------------------------------------------------------ décote
     const seuil = PARAMS[2024].decoteSeuil,
@@ -553,28 +520,23 @@ export default class QuotientFamilialExplainer extends Scene {
     this.state.parEnfants = tous.map((t) => t.impot);
     // The share of the income the tax takes, the household card's last row.
     this.state.tauxMoyen = r.tauxMoyen;
-    await enterCard(
-      cardOf(
-        ['decote', 'impot', 'parEnfants', 'plafQf', 'tauxMoyen'],
-        (st) => [
+    await s.card(state => {
+      const st = having(state, 'decote', 'impot', 'plafQf', 'tauxMoyen');
+      return {
+        at: LEFT, title: 'Ce foyer', lit: { row: 'Impôt' },
+        rows: mono([
           ['Impôt après plafonnement', eur2(st.plafQf)],
           ['Décote', '− ' + euros(st.decote)],
           ['Impôt', euros(st.impot)],
           ['Part du revenu', pourcent(st.tauxMoyen, 1)],
-        ],
-        { at: LEFT, title: 'Ce foyer' },
-      ),
-      'Impôt',
-    );
-    await enterCard(
-      cardOf(
-        ['parEnfants'],
-        (st) => st.parEnfants.map((v, n) => [COUNTS[n]!, euros(v)] as const),
-        (st) => ({ at: RIGHT, title: `Impôt, revenu de ${rniTexteDe(st.rni)}` }),
-      ),
-      COUNTS[this.state.enfants]!,
-      'ce foyer',
-    );
+        ]),
+      };
+    });
+    await s.card(st => ({
+      at: RIGHT, title: `Impôt, revenu de ${rniTexteDe(st.rni)}`,
+      lit: { row: COUNTS[st.enfants]!, as: 'ce foyer' },
+      rows: mono(field(st, 'parEnfants').map((v, n) => [COUNTS[n]!, euros(v)] as const)),
+    }));
 
     // ----------------------------------------------------- revenus 2025
     // Each threshold rises by 0,896 % to 0,901 %; the title names the rounded figure only if all four share it.
@@ -595,35 +557,34 @@ export default class QuotientFamilialExplainer extends Scene {
     // panel's left padding, and the panel keys each line by its text, so a line both years share stays.
     const yamlOpts = { at: regionBox('full', { right: 0.2 }), align: 'top', size: 0.21, fitHeight: true } as const;
     this.shown.bareme = 2024;
-    const baremeView = s.view((_st, sh, drawing) => {
-        const year = field(sh, 'bareme'),
-          lines = yaml(year);
-        const panel = code(drawing, lines, {
-          ...yamlOpts,
-          width: code(drawing, yaml(2024), yamlOpts).panel.width(),
-          added: year === 2025 ? lines.flatMap((l, i) => (l === '    2025-01-01:' ? [i, i + 1] : [])) : [],
-          key: 'bareme',
-        });
-        return panel;
-      });
-    await s.enter(baremeView, { runTime: 0.4 });
+    const width = code(s.drawing, yaml(2024), yamlOpts).panel.width();
+    const baremeView = await s.code((_st, sh) => {
+      const year = field(sh, 'bareme'),
+        lines = yaml(year);
+      return {
+        lines, ...yamlOpts,
+        width,
+        added: year === 2025 ? lines.flatMap((l, i) => (l === '    2025-01-01:' ? [i, i + 1] : [])) : [],
+        key: 'bareme',
+      };
+    });
     this.shown.bareme = 2025;
     await baremeView.sync({ runTime: 0.9 });
     this.state.impot2025 = r25.impot;
     // The thresholds, rates and parameters are the same in every scenario; the household's tax is its state.
-    await enterCard(
-      cardOf(
-        ['impot', 'impot2025'],
-        (st) => [
+    await s.card(state => {
+      const st = having(state, 'impot', 'impot2025');
+      return {
+        at: regionBox('full', { left: 0.6 }), title: 'bareme.yaml et paramètres, 2024 → 2025',
+        lit: { row: 'Impôt de ce foyer' },
+        rows: mono([
           ['Seuils', '+' + hausse],
           ['Taux', 'inchangés'],
           ['Plafond par demi-part', `${euros(PARAMS[2024].plafond)} → ${euros(PARAMS[2025].plafond)}`],
           ['Décote, couple', `${euros(PARAMS[2024].decoteSeuil)} → ${euros(PARAMS[2025].decoteSeuil)}`],
           ['Impôt de ce foyer', `${euros(st.impot)} → ${euros(st.impot2025)}`],
-        ],
-        { at: regionBox('full', { left: 0.6 }), title: 'bareme.yaml et paramètres, 2024 → 2025' },
-      ),
-      'Impôt de ce foyer',
-    );
+        ]),
+      };
+    });
   }
 }

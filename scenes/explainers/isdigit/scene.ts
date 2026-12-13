@@ -116,9 +116,7 @@ export default class IsDigitExplainer extends Scene {
 
   override async construct() {
     const scriptAnswer = answerOf(this);
-    const values = settingsOf(this, IsDigitExplainer);
-    const id = values.char,
-      guard = values.guard;
+    const { char: id, guard } = settingsOf(this, IsDigitExplainer);
     const c = CHARS[id];
     const s = stage(this, { style: STYLE, headingSize: 0.6 });
     const type = numericType(c),
@@ -200,26 +198,20 @@ export default class IsDigitExplainer extends Scene {
       return { parsed: 'value' in result, said: `int('${st.char}')  ${'value' in result ? `returns ${result.value}` : 'raises ValueError'}` };
     };
     // The source is the same in every scenario; the branch this character takes is its state's.
-    const transform = s.view((st, _shown, drawing) =>
-        code(
-          drawing,
-          [
-            '// unicodeobject.c:9538-9552, abridged',
-            'if (ch < 127) out[i] = ch;',
-            "else if (Py_UNICODE_ISSPACE(ch)) out[i] = ' ';",
-            'else {',
-            '    int decimal = Py_UNICODE_TODECIMAL(ch);',
-            "    if (decimal < 0) { out[i] = '?'; break; }",
-            "    out[i] = '0' + decimal; }",
-          ],
-          {
-            at: [-WIDE, -2.75, WIDE, TOP],
-            size: SIZE,
-            lit: { lines: answer(st).parsed ? 6 : 5, as: 'the branch this character takes' },
-            key: 'transform',
-          },
-        ));
-    await s.enter(transform, { runTime: 0.4 });
+    await s.code(st => ({
+      lines: [
+        '// unicodeobject.c:9538-9552, abridged',
+        'if (ch < 127) out[i] = ch;',
+        "else if (Py_UNICODE_ISSPACE(ch)) out[i] = ' ';",
+        'else {',
+        '    int decimal = Py_UNICODE_TODECIMAL(ch);',
+        "    if (decimal < 0) { out[i] = '?'; break; }",
+        "    out[i] = '0' + decimal; }",
+      ],
+      at: [-WIDE, -2.75, WIDE, TOP], size: SIZE,
+      lit: { lines: answer(st).parsed ? 6 : 5, as: 'the branch this character takes' },
+      key: 'transform',
+    }));
     // What int() does with it: a view of the state's answer, where the stage's note went.
     await s.enter(s.view((st, _shown, drawing) =>
       new Text(answer(st).said, { fontSize: SIZE, color: drawing.look.soft, shaping: drawing.shaping }).moveTo([0, -3.55])), { runTime: 0.3 });
@@ -313,28 +305,24 @@ export default class IsDigitExplainer extends Scene {
           ]
         : [`# UnicodeData.txt:${c.ucdLine}`, ...rowLines(c)];
     // The quoted lines, the line with the numeric value or fields in focus.
-    const quoted = s.view((st, _shown, drawing) =>
-        code(drawing, field(st, 'ucd'), {
-          at: [-WIDE, -0.05, WIDE, TOP],
-          size: SIZE,
-          lit: { lines: id === 'han' ? 3 : 2, as: id === 'han' ? 'the numeric value' : 'the numeric fields' },
-        }));
-    await s.enter(quoted, { runTime: 0.4 });
-    const row = quoted.current;
+    const quoted = await s.code(st => ({
+      lines: field(st, 'ucd'), at: [-WIDE, -0.05, WIDE, TOP], size: SIZE,
+      lit: { lines: id === 'han' ? 3 : 2, as: id === 'han' ? 'the numeric value' : 'the numeric fields' },
+    }));
     // The three fields, a view of the state's: each check's field and what the row puts in it.
     const blank = (v: string) => v || 'empty';
-    const fieldRows = (st: DigitState) => {
+    await s.card(st => {
       const got = field(st, 'fields');
-      return [
-        ['Field 6: int(), isdecimal()', blank(got.decimal)],
-        ['Field 7: isdigit()', blank(got.digit)],
-        [id === 'han' ? 'Field 8 (Unihan): isnumeric()' : 'Field 8: isnumeric()', blank(got.numeric)],
-      ] as const;
-    };
-    await s.enter(s.view((st, _shown, drawing) => card(drawing, fieldRows(st), {
-      at: [-7.55, BOTTOM, 7.55, row.panel.box()![1] - 0.3],
-      align: 'top', size: SIZE, width: 10, direction: 'ltr'
-    })), { runTime: 0.35, shift: [0, -0.08] });
+      return {
+        at: [-7.55, BOTTOM, 7.55, quoted.current.panel.box()![1] - 0.3],
+        align: 'top', size: SIZE, width: 10, direction: 'ltr',
+        rows: [
+          ['Field 6: int(), isdecimal()', blank(got.decimal)],
+          ['Field 7: isdigit()', blank(got.digit)],
+          [id === 'han' ? 'Field 8 (Unihan): isnumeric()' : 'Field 8: isnumeric()', blank(got.numeric)],
+        ],
+      };
+    });
 
     // ------------------------------------------------------------------ the nested sets
     await s.steps([
@@ -377,19 +365,20 @@ export default class IsDigitExplainer extends Scene {
       title: 'For one character, only isdecimal() matches int()',
       line: 'To test a whole string, call int() and catch ValueError.',
       // functions.rst:1078-1082: int() takes a sign, surrounding whitespace and single underscores.
-      caption: `These counts measure how often the guard lets one invalid character through. Now try the opposite mistake. Would you reject “-7” because the minus sign fails isdecimal()? int("-7") returns -7. For a whole string, let the parser decide and catch ValueError.`,
+      caption: `Each row counts characters a guard lets through even though int() rejects them. Select ² and switch between isdigit() and isdecimal(). Which guard blocks the error? Now try the opposite mistake. Would you reject “-7” because the minus sign fails isdecimal()? int("-7") returns -7. For a whole string, let the parser decide and catch ValueError.`,
     });
     await s.clear();
     this.state.accepts = Object.fromEntries(PREDICATES.map((k) => [k, accepts(k)]));
     // The counts, a view of the state's, with this scenario's check marked.
-    const countRows = (st: DigitState) =>
-      PREDICATES.map((k) => [`${k}() but not int()`, grouped(field(st, 'accepts')[k]!)] as const);
-    const MARKED = `${guard}() but not int()`;
-    const counts = s.view((st, _shown, drawing) =>
-        card(drawing, countRows(st), {
-          at: [-7.55, -0.75, 7.55, 2.4], align: 'top', size: SIZE, width: 11, direction: 'ltr', lit: { row: MARKED, as: 'this scenario’s check' },
-        }));
-    await s.enter(counts, { runTime: 0.35, shift: [0, -0.08] });
+    const counts = await s.card(st => {
+      const rejected = field(st, 'accepts');
+      const label = (k: Predicate) => `${k}() but not int()`;
+      return {
+        at: [-7.55, -0.75, 7.55, 2.4], align: 'top', size: SIZE, width: 11, direction: 'ltr',
+        lit: { row: label(field(st, 'guard').predicate), as: 'this scenario’s check' },
+        rows: PREDICATES.map(k => [label(k), grouped(rejected[k]!)] as const),
+      };
+    });
     // The answer's code right under the counts, the pair centred down the stage.
     await s.code(['try: n = int(s)', 'except ValueError: n = None'], {
       at: [-7.55, BOTTOM, 7.55, counts.box()![1] - 0.5],

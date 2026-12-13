@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { Trace } from '../../../explain/testing.ts';
-import { assertStepState } from '../../../explain/testing.ts';
+import { assertStepState, pictureWordsAt } from '../../../explain/testing.ts';
 import { impot, bareme, tranche, repartition, BAREME } from './model.ts';
 
 /** Every scenario's step state equals the model's answers for its number of children and income. */
@@ -27,5 +27,13 @@ export function check(trace: Trace, values: Record<string, string>): void {
     // The household card's last row: the share of the income the tax takes.
     tauxMoyen: r.tauxMoyen,
   });
-  assertStepState(trace, 'revenus-2025', { impot2025: impot(rni, enfants, 2025).impot });
+  const next = impot(rni, enfants, 2025).impot;
+  assertStepState(trace, 'revenus-2025', { impot2025: next });
+  // The two adjacent cards must highlight this household and agree on its bill.
+  const amount = (n: number) => n.toLocaleString('fr-FR').replace(/\s/g, ' ') + ' €';
+  const label = `${enfants} enfant${enfants > 1 ? 's' : ''}`;
+  const words = (step: string) => pictureWordsAt(trace, step).full.replace(/\s+/g, ' ');
+  assert.ok(words('decote').includes(`Impôt : ${amount(r.impot)} (en évidence)`));
+  assert.ok(words('decote').includes(`${label} : ${amount(r.impot)} (ce foyer)`));
+  assert.ok(words('revenus-2025').includes(`Impôt de ce foyer : ${amount(r.impot)} → ${amount(next)} (en évidence)`));
 }
