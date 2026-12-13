@@ -20,7 +20,7 @@ export function endpoints({ pegs }: Tower, move: Move) {
 
 /** The tower after `move`, or the rule that refuses it. */
 export function next(tower: Tower, move: Move) {
-  const copy = structuredClone(tower);
+  const copy = { pegs: tower.pegs.map(p => p.slice()) };
   const { from, to } = endpoints(copy, move);
   const disk = from.pop(), under = to.at(-1);
   if (disk === undefined) return refuse(`peg ${move[0]} is empty`);
