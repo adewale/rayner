@@ -53,8 +53,8 @@ export default class Henge extends Scene {
   } satisfies ExplainerMeta;
   static settings = [
     setting('place', 'Place', [
-      ['manhattan', 'Manhattan: 42nd Street, 29° north of west'],
-      ['chicago', 'Chicago: Randolph Street, due west'],
+      ['manhattan', `Manhattan: ${PLACES.manhattan.street}, ${offWest(PLACES.manhattan.bearing)}`],
+      ['chicago', `Chicago: ${PLACES.chicago.street}, ${offWest(PLACES.chicago.bearing)}`],
     ]),
   ];
   override async construct() {
@@ -138,8 +138,8 @@ export default class Henge extends Scene {
     await sweep.tween((t) => ({ ...start, longitude: start.longitude + (270 - start.longitude) * t }), { runTime: 4.5, rateFunc: linear });
 
     await s.steps([
-      { id: 'crossings', title: `Across the street in ${month(firstHalf!.date)}, back across it in ${month(secondHalf!.date)}`, line: 'Try a parallel street nearby. Would the dates move? Now change cities.',
-        caption: `Every evening of 2026 as a chart. Day 0 was ${dayName(firstHalf!.date)}. The sunset curve crosses ${where.street} again on ${dayName(secondHalf!.date)}. A parallel street at the same location with the same horizon would give the same dates. ${manhattan ? 'Chicago’s Randolph Street points due west, so the sunset crosses it in March and September.' : 'Manhattan’s 42nd Street points 29° north of west, so the sunset crosses it in May and July.'}`,
+      { id: 'crossings', title: `Across the street in ${month(firstHalf!.date)}, back across it in ${month(secondHalf!.date)}`, line: 'Find the two places where the gold curve cuts the street line.',
+        caption: `Every evening of 2026 as a chart. The half Sun lined up with ${where.street} on ${dayName(firstHalf!.date)} (Day 0) and again on ${dayName(secondHalf!.date)}. A parallel street at the same location with the same horizon would give the same dates. In ${other.city}, ${other.street} points ${offWest(other.bearing)}. Switch cities. Do the crossings move closer together or farther apart?`,
         state: { bearing: m.bearing, street: where.street, year: m.year, crossings: [firstHalf!, secondHalf!].map((e) => ({ date: e.date, name: dayName(e.date) })) }, draw: annual },
       { id: 'tilt', kind: 'detail', title: 'One axis direction, opposite sides of the Sun', line: 'Why the Sun’s daily circle shifts: Earth’s tilt, seen from beside its orbit.',
         caption: `Earth’s axis keeps nearly the same direction through the year. In June the north leans sunward; in December it leans away. The red dot is ${where.city} at noon, on the circle Earth’s daily turn carries it round: gold where that circle is in sunlight, dark where it is in night. In June ${percent(june!)} of the circle is in sunlight, in December ${percent(december!)}. Sizes and distances here are schematic.`,

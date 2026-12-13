@@ -4,7 +4,7 @@ import { card, code } from '../../../explain/drawing.ts';
 import type { Card } from '../../../explain/drawing.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 
-const INITIAL = 123, UPDATED = 456;
+export const INITIAL = 123, UPDATED = 456;
 // The code panel leaves out the cards' width, font size and titles: they affect neither placement nor field order.
 const CARD = { width: 7.2, size: 0.8 } as const;
 
@@ -64,7 +64,7 @@ export default class LayoutDirectionExplainer extends Scene {
               `s.card(rows, { at: '${st.end.at}',`,
               `               direction: '${st.end.direction}' })`,
             ],
-            { at: 'full', size: 0.56 },
+            { at: 'full', size: 0.56, key: 'layout' },
           ),
       },
     ]);
@@ -73,11 +73,11 @@ export default class LayoutDirectionExplainer extends Scene {
     await this.step('columns', {
       title: rtl ? `Start lands on the right, its Field name right of ${INITIAL}` : 'Start lands on the left, and both cards put Field first',
       line: rtl
-        ? 'The End card’s own ltr puts its Field name on the left.'
-        : 'The End card’s ltr matches the stage, so here it changes nothing.',
-      caption: rtl
-        ? `The rtl stage maps start to the right half and end to the left. The Start card also takes rtl columns from the stage, so its Field name sits right of the value, while the End card’s ltr puts its name on the left. Both still read ${INITIAL}: columns swap sides, the digits inside a field do not. ${answer}.`
-        : `The ltr stage maps start to the left half and end to the right. The Start card takes ltr columns from the stage, so both cards put Field before ${INITIAL}, and the End card’s own ltr makes no visible difference. ${answer}; on an rtl stage the Start card’s columns flip while the End card’s stay.`,
+        ? 'Find End on the left. Its own ltr puts Field to the left of the number.'
+        : 'Find End on the right. Its own ltr matches the stage.',
+      caption: `${answer}. Both cards read ${INITIAL}. The digits keep their order. ${rtl
+        ? 'Switch to ltr. Which card moves across the stage but keeps Field on the left?'
+        : 'Switch to rtl. Both cards move. Which one also swaps the positions of Field and its number?'}`,
     });
     await s.clear();
     this.state.field = INITIAL;
@@ -100,8 +100,8 @@ export default class LayoutDirectionExplainer extends Scene {
 
     // 3. An update keeps each card's columns.
     await this.step('updates', {
-      title: 'Changing a value does not reorder the fields',
-      line: `Both values become ${UPDATED}; the columns stay put.`,
+      title: 'Change the number. Does Field move?',
+      line: `Follow Field as both cards change from ${INITIAL} to ${UPDATED}.`,
       caption: `Change the digits. Field stays on the ${rtl ? 'right' : 'left'} in Start and on the left in End. Switch the stage direction and watch which label follows it.`,
     });
     this.state.field = UPDATED;
@@ -112,16 +112,17 @@ export default class LayoutDirectionExplainer extends Scene {
     // 4. The countercase: physical regions do not follow the stage.
     await this.step('physical', {
       title: rtl ? 'A card placed at left stays on the left' : 'At left and at start name the same half here',
-      line: rtl ? 'Same rtl stage; these cards name sides, not logical places.' : 'Here they coincide; on an rtl stage start moves to the right.',
+      line: `Back to ${INITIAL}. Switch directions and follow the card named Left.`,
       caption: rtl
         ? 'Placed at left and at right, the cards keep those halves on this rtl stage, where start was the right. Use start and end for panels that should follow the reading direction, and left or right for something that must keep its side, such as a flowchart whose arrows run left to right. These cards hold Latin labels and digits; the page does not show how Arabic or Hebrew text is shaped.'
         : 'On this ltr stage the card at left sits where the Start card did, so the two names cannot be told apart. On an rtl stage start moves to the right half and left stays put. These cards hold Latin labels and digits; the page does not show how Arabic or Hebrew text is shaped.',
     });
     stopMeasuringStart();
     await s.clear();
+    this.state.field = INITIAL;
     const rows = [['Field', INITIAL]] as const;
-    const left = card(s.drawing, rows, { at: 'left', ...CARD, title: `Left, ${direction}` });
-    const right = card(s.drawing, rows, { at: 'right', ...CARD, title: `Right, ${direction}` });
+    const left = card(s.drawing, rows, { at: 'left', key: 'left-card', ...CARD, title: `Left, ${direction}` });
+    const right = card(s.drawing, rows, { at: 'right', key: 'right-card', ...CARD, title: `Right, ${direction}` });
     await s.enter(left, right);
     s.opening(left, right);
     this.state.cards = { left: layoutOf(left), right: layoutOf(right) };

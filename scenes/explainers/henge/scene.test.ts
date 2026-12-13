@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import type { SeenPiece } from '../../../explain/geo.ts';
 import { depthOrder, project } from '../../../explain/geo.ts';
 import type { View } from '../../../explain/index.ts';
@@ -8,7 +9,7 @@ import { declination, sunset, henge, TILT, REFRACTION, PLACES, dayName } from '.
 import type { Place } from './model.ts';
 import Henge from './scene.ts';
 import { check as checkHengeScene } from './fidelity.ts';
-import { Scene, Transform } from '../../../src/index.ts';
+import { Scene, Text, Transform } from '../../../src/index.ts';
 import { loadFonts, loadProject, assertViewFollowsState, sampleAnimation } from '../../../explain/testing.ts';
 import type { Mobject, VMobject, Sink } from '../../../src/index.ts';
 import { azAlt, sunsetOf, dome, year, crossedBy, look, lookView, globes } from './sky.ts';
@@ -43,7 +44,27 @@ const sink: Sink = { async frame() {} };
 const bare = () => new (class extends Scene { override async construct() {} })(sink);
 
 test('Henge both place scenarios expose their geometry at all ten resting steps', async () => {
-  const project=await loadProject(Henge,'scenes/explainers/henge');
+  const oracle = JSON.parse(readFileSync(new URL('./fixtures/henge-sun.json', import.meta.url), 'utf8'));
+  const checked: string[] = [];
+  const project = await loadProject(Henge, import.meta.dirname, { atRest(scene, step, values) {
+    if (step.name !== 'crossings') return;
+    const dates: string[] = oracle.places[values.place!].alignments.half;
+    assert.equal(dates.length, 2);
+    const labels = dates.map((date, i) => {
+      const key = `henge-annual-date:${i}`;
+      const matches = scene.familyMembers().filter(m => m.key === key);
+      assert.equal(matches.length, 1, key);
+      const [label] = matches;
+      assert.ok(label instanceof Text);
+      const full = new Date(date).toLocaleDateString('en-GB', { timeZone: 'UTC', month: 'long', day: 'numeric' });
+      assert.ok(label.text === full || label.text === full.slice(0, full.indexOf(' ') + 4), `${key} should show ${full}, got ${label.text}`);
+      assert.equal(label.text, dayName(date), 'the chart and caption use the same date');
+      return label;
+    });
+    assert.ok(labels[0]!.box()![2] < labels[1]!.box()![0], 'earlier date on the left');
+    checked.push(values.place!);
+  } });
+  assert.deepEqual(checked.sort(), ['chicago', 'manhattan']);
   assert.equal(project.scenarios.length,2);
   assert.deepEqual(project.scenarios.map(scenario => scenario.values.place).sort(), ['chicago', 'manhattan']);
   for (const scenario of project.scenarios) {

@@ -43,8 +43,8 @@ export function check(trace: Trace, values: Record<string, string>): void {
   const caption = trace.steps.find(step => step.step === 'crossings')!.meta.caption as string;
   for (const step of trace.steps.slice(0, 6)) {
     const { title, line, caption } = step.meta;
-    assert.doesNotMatch([title, line, caption].join(' '), /\d+ (March|May|July|September)\b/, step.step);
+    assert.doesNotMatch([title, line, caption].join(' '), /\d+ (Mar(ch)?|May|Jul(y)?|Sep(tember)?)\b/, step.step);
   }
-  for (const e of model.aligned.half) assert.ok(caption.includes(dayName(e.date)));
-  assert.match(caption, model.place === 'chicago' ? /March.*September/ : /May.*July/);
+  const first = caption.indexOf(dayName(firstHalf!.date)), second = caption.indexOf(dayName(secondHalf!.date));
+  assert.ok(first >= 0 && second > first, 'the caption names the two half-Sun evenings in order');
 }
