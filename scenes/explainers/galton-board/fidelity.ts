@@ -9,7 +9,9 @@ export function check(trace: Trace): void {
   assertSteps(trace, ['drop', 'predict', 'pile', 'paths', 'bell', 'edges']);
   // One ball, down the first route: it lies in the bin its rights name.
   assertStepState(trace, 'drop', { rows: ROWS, dropped: 1, counts: none.map((_, k) => (k === binOf(FIRST) ? 1 : 0)), routes: [[...FIRST]] });
-  assertStepState(trace, 'predict', { rows: ROWS, dropped: 0, counts: none, routes: [] });
+  const swapped = [FIRST[1]!, FIRST[0]!, ...FIRST.slice(2)];
+  assert.notDeepEqual(swapped, FIRST);
+  assertStepState(trace, 'predict', { rows: ROWS, dropped: 0, counts: none, routes: [[...FIRST], swapped] });
   // One ball down every route: the pile is the model's count of routes per bin.
   for (const step of ['pile', 'paths', 'bell', 'edges']) assertStepState(trace, step, { rows: ROWS, dropped: 2 ** ROWS, counts: pile(ROWS) });
   // The routes the paths step draws are routes of the model: the only one to the left edge, and three to the middle.
@@ -23,7 +25,7 @@ export function check(trace: Trace): void {
   const meta = (step: string) => trace.steps.find((s) => s.step === step)!.meta;
   // The prediction's answer is the model's fullest bin, and the next step's words give the same counts.
   assert.equal(meta('predict').predict?.answer, m.most === ROWS / 2 ? 'The middle bin' : 'An edge bin');
-  assert.equal(meta('pile').predict?.answer, 'Same bin');
+  assert.equal(meta('drop').predict?.answer, binOf(swapped) === binOf(FIRST) ? 'Same bin' : 'Different bin');
   assert.equal(meta('pile').title, `The middle bin gets ${m.counts[m.most]} balls, each edge bin ${m.counts[0]}`);
   assert.match(String(meta('pile').caption), /20 of those routes end in the middle bin while only 1 ends in each edge bin/);
   assert.match(String(meta('pile').caption), /a ball is 20 times as likely to finish in the middle as at the far left/);

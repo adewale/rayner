@@ -12,6 +12,7 @@ import {
   LIMIT,
   FIXED_INTERVAL,
   ariSummary,
+  defaultRenewalOffset,
   dueOffset,
   simulate,
   summarize,
@@ -205,6 +206,7 @@ export default class CertRenewalExplainer extends Scene {
       'https://github.com/certbot/certbot/commit/3cbe1288c90e856e32e719e410147d12b7de1545',
       'https://github.com/certbot/certbot/blob/v5.8.0/certbot/CHANGELOG.md',
       'https://github.com/certbot/certbot/blob/v5.8.0/certbot/docs/using.rst',
+      'https://eff-certbot.readthedocs.io/en/stable/using.html',
       'https://github.com/certbot/certbot/blob/v5.8.0/acme/src/acme/client.py#L115-L135',
       'https://github.com/certbot/certbot/blob/v5.8.0/acme/src/acme/client.py#L307-L371',
     ],
@@ -407,10 +409,10 @@ export default class CertRenewalExplainer extends Scene {
     // --------------------------------------------------------------- new-rule
     const payoff =
       f30.due === 0
-        ? `Thirty days outlasts a ${adjective} certificate: under the old rule every run tries to renew; the new one waits until ${at(frac.due, short)}.`
+        ? `With a 30-day margin every run tries to renew. The default waits until ${at(frac.due, short)}.`
         : f30.due === frac.due
           ? `On a ${adjective} certificate both fall due at ${at(frac.due, short)}.`
-          : `On a ${adjective} certificate the old rule falls due at ${at(f30.due, short)}, the new one at ${at(frac.due, short)}.`;
+          : `The threshold moves from ${at(f30.due, short)} to ${at(frac.due, short)}.`;
     // The scenario's own lifetime, with the replacement each rule makes: the answer to the old-rule step's prediction.
     const share = short ? 'half' : 'two thirds',
       both = f30.renewsAt === frac.renewsAt,
@@ -432,12 +434,17 @@ export default class CertRenewalExplainer extends Scene {
       ],
       '%d %b',
     );
+    // Exact notAfter − notBefore spans. issue() shortens a nominal lifetime by one second.
+    const thresholds = [239, 240, 241].map(hours => {
+      const minutes = Math.round(defaultRenewalOffset(hours) * 60);
+      return `${hours}h → ${Math.floor(minutes / 60)}h${minutes % 60 ? `${minutes % 60}m` : ''}`;
+    });
     await this.step('new-rule', {
       title: `Certbot 4.1 renews ${short ? 'half way' : 'two thirds of the way'} through a ${adjective} certificate`,
       line: both
         ? `${upperFirst(share)} of ${life.label} is ${at(frac.due, short)}, where the 30-day rule renews too.`
         : `${upperFirst(share)} of ${life.label} is ${at(frac.due, short)}${byRun}; the 30-day rule renews at ${at(f30.renewsAt, short)}.`,
-      caption: `Certbot 4.1 changed the rule: ${answer}. With renew_before_expiry unset, it renews two thirds of the way through, or half way under ten days, unless the CA’s ARI answer (RFC 9773) sets the window. A fraction scales with the lifetime; a fixed margin does not. ${payoff}`,
+      caption: `Certbot 4.1 changed the rule to ${answer}. ${payoff} Without renew_before_expiry or an ARI window, Certbot 5.8.0 uses half below ten days and two thirds otherwise. Compare exact lifetimes and thresholds. ${listed(thresholds)}. The guide we checked included ten days, implying 120h at 240h.`,
     });
     // The margin picture gives way to the replacements each rule makes, in the chart's place above the code.
     await this.play(new FadeOut(marginView, { runTime: 0.3 }));

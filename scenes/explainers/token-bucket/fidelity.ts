@@ -13,6 +13,10 @@ export async function check(trace: Trace, values: Record<string, string>): Promi
     return ok ? 200 : 429;
   });
   assertStepState(trace, 'trace', { tokens: bucket.tokens, lastRefill: 5, responses });
+  // Once empty, six simultaneous calls can spend only the capped refill during the wait.
+  const admitted = (wait: number) => Math.min(5, Number(values.rate) * wait);
+  const later = String(trace.steps.find(s => s.step === 'later')!.meta.caption);
+  assert.ok(later.includes(`${admitted(1)} of six after 1 s and ${admitted(4)} of six after 4 s`), later);
   // The gauge followed elapsed time: one Follow per request, from the previous arrival to this
   // one, always writing the gauge, and the climbing line too when time passed. Recorded as each
   // began, so the intervals are the ones the frames sampled.

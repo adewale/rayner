@@ -43,6 +43,10 @@ export function check(trace: Trace, values: Record<string, string>): void {
   assertStepState(trace, 'week', { week: weekGrid(feed, date), date });
   assertStepState(trace, 'day-before', { dayBefore: { date: before, running: tripsOn(feed, before).map((t) => t.trip_id) } });
   const running = tripsOn(feed, date);
+  const active = [...new Set(running.map((trip) => trip.service_id))];
+  const prediction = trace.steps.find((s) => s.step === 'day-before')!.meta.predict!;
+  assert.deepEqual(prediction.options, ['FULLW', 'WE', 'Both', 'Neither']);
+  assert.equal(prediction.answer, active.length === 2 ? 'Both' : active[0] ?? 'Neither');
   assertStepState(trace, 'day', { day: { date, running: running.map((t) => t.trip_id), edits: ganttEdits(feed, before, date).length } });
   const day = stopDay(feed, stop, date);
   const leaves = day.departures.length + day.headways.length > 0;

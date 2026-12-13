@@ -48,10 +48,16 @@ export default class GaltonBoard extends Scene {
     const fadeOut = (...mobs: Mobject[]) => mobs.map((x) => new FadeOut(x, { runTime: 0.3 }));
 
     // 1. One ball: a hop for every turn of its route, each hop its own arc.
+    const swapped = [FIRST[1]!, FIRST[0]!, ...FIRST.slice(2)];
     await this.step('drop', {
       title: 'One ball, six coin flips',
       line: 'At every peg the ball goes left or right.',
-      caption: `A Galton board is a triangle of pegs over a row of bins. A ball dropped at the top hits a peg and falls to its left or its right, as likely one way as the other, then meets another peg. After six pegs it drops into one of seven bins. This ball went right ${binOf(FIRST)} times and left ${rows - binOf(FIRST)} times, so it ends in the middle bin: a bin is the number of rights.`,
+      predict: {
+        prompt: `Swap the first two turns of ${FIRST.join('')}. Where does the ball land?`,
+        options: ['Same bin', 'Different bin'],
+        answer: binOf(swapped) === binOf(FIRST) ? 'Same bin' : 'Different bin',
+      },
+      caption: `At each peg a ball is equally likely to turn left or right. Follow its six turns down to one of seven bins. This ball went right ${binOf(FIRST)} times and left ${rows - binOf(FIRST)} times. It landed in the middle.`,
     });
     this.state = { rows, dropped: 1, counts: empty.counts.map((_, k) => (k === binOf(FIRST) ? 1 : 0)), routes: [[...FIRST]] };
     const board = drawBoard(s.drawing, rows);
@@ -59,7 +65,7 @@ export default class GaltonBoard extends Scene {
     const said = sideWords(s.drawing, [
       { text: 'This ball’s turns', soft: true },
       { text: FIRST.join(' '), size: 0.8, bold: true, mono: true },
-      { text: `${binOf(FIRST)} rights: the middle bin` },
+      { text: `${binOf(FIRST)} right, ${rows - binOf(FIRST)} left` },
     ]);
     await s.enter(board, { describe: `A triangle of pegs, ${rows} rows deep, over ${rows + 1} bins` });
     await s.enter(first, ...said, { describe: () => `A ball that turns ${FIRST.map((t) => (t === 'R' ? 'right' : 'left')).join(', ')} and rests in the middle bin, its route drawn behind it` });
@@ -75,35 +81,39 @@ export default class GaltonBoard extends Scene {
     await this.step('predict', {
       title: 'One ball down every route: which bin fills highest?',
       line: 'Predict: an edge bin, the middle bin, or all the same?',
-      caption: `Six pegs, two ways at each: ${m.total} different routes from the top to the bins, each as likely as any other. The arcs show every hop a ball could make. Drop exactly one ball down each of the ${m.total} routes. Will the balls spread evenly over the seven bins, pile up at an edge, or pile up in the middle?`,
+      caption: `The two paths meet again after two turns. Both turn right ${binOf(FIRST)} times. Six left-or-right choices give ${m.total} routes, each as likely as any other. The arcs show every hop a ball could make. Drop exactly one ball down each of the ${m.total} routes. Which bin fills highest?`,
       // The reader commits before the balls drop; the answer is the model's fullest bin.
       predict: {
         options: ['An edge bin', 'The middle bin', 'All bins the same'],
         answer: new Set(m.counts).size === 1 ? 'All bins the same' : m.most === rows / 2 ? 'The middle bin' : 'An edge bin',
       },
     });
-    this.state = empty;
+    this.state = { ...empty, routes: [[...FIRST], swapped] };
     const lattice = drawLattice(s.drawing, rows);
-    const asked = sideWords(s.drawing, [{ text: `${m.total} routes,` }, { text: 'one ball down each.' }, { text: 'Which bin fills', size: 0.64, bold: true, gap: 0.16 }, { text: 'highest?', size: 0.64, bold: true }]);
-    await this.play(...fadeOut(first, trail, ...said));
+    const secondTrail = keyed(routePath(swapped, { stroke: accent, strokeWidth: 0.055 }), 'swapped');
+    const asked = sideWords(s.drawing, [
+      { text: FIRST.join(' '), mono: true },
+      { text: swapped.join(' '), mono: true, bold: true },
+      { text: `Both have ${binOf(swapped)} rights.` },
+      { text: `${m.total} routes, one ball each.` },
+      { text: 'Which bin fills highest?', bold: true },
+    ]);
+    await this.play(...fadeOut(first, ...said));
     s.keep(lattice, { describe: 'An arc for every hop a ball could make: two from each peg' });
     await this.play(new Create(lattice, { runTime: 1.2, lagRatio: 0.02 }));
+    s.keep(secondTrail, { describe: `${FIRST.join('')} and ${swapped.join('')} meet after two turns and end in the middle bin` });
+    await this.play(new Create(secondTrail, { runTime: 1.2, rateFunc: linear }));
     await s.enter(...asked);
 
     // 3. The pile: a token down each route, the bins growing from their floor, the count running up.
     await this.step('pile', {
       title: `The middle bin gets ${m.counts[m.most]} balls, each edge bin ${m.counts[0]}`,
       line: `${answerOf(this)}.`,
-      predict: {
-        prompt: `Swap the first two turns of ${FIRST.join('')}. Where does the ball land?`,
-        options: ['Same bin', 'Different bin'],
-        answer: binOf([FIRST[1]!, FIRST[0]!, ...FIRST.slice(2)]) === binOf(FIRST) ? 'Same bin' : 'Different bin',
-      },
-      caption: `No ball was steered. Each of the ${m.total} routes carried one ball, and ${m.counts[m.most]} of those routes end in the middle bin while only ${m.counts[0]} ends in each edge bin. ${answerOf(this)}, and since every route is equally likely, a ball is ${m.counts[m.most]! / m.counts[0]!} times as likely to finish in the middle as at the far left.`,
+      caption: `The pile counts routes exactly. One ball took each of the ${m.total} routes. ${m.counts[m.most]} of those routes end in the middle bin while only ${m.counts[0]} ends in each edge bin. ${answerOf(this)}, and since every route is equally likely, a ball is ${m.counts[m.most]! / m.counts[0]!} times as likely to finish in the middle as at the far left.`,
     });
     const full: BoardState = { rows, dropped: m.total, counts: m.counts, routes: [] };
     this.state = full;
-    await this.play(...fadeOut(...asked));
+    await this.play(...fadeOut(trail, secondTrail, ...asked));
     const number = (n: number) => new DecimalNumber(n, { fontSize: 1.6, color: ink, anchor: 'start', shaping: this.textShaping }).moveTo([0.75, 1.5], [-1, 0]);
     const count = keyed(number(0), 'dropped');
     const counted = sideWords(s.drawing, [{ text: 'balls dropped,' }, { text: 'one down every route' }], 0.45);
@@ -119,24 +129,25 @@ export default class GaltonBoard extends Scene {
       new Transform(count, number(m.total), { runTime: stream.runTime, rateFunc: linear }),
     );
     const counts = drawCounts(s.drawing, rows, m.counts);
-    await s.enter(counts, { runTime: 0.4 });
+    const probability = sideWords(s.drawing, [{ text: `Middle bin: ${m.counts[m.most]}/${m.total}`, bold: true }], -1.6);
+    await s.enter(counts, ...probability, { runTime: 0.4 });
 
     // 4. Why: a bin is a number of rights, and a route is one order for them.
     const edge = all[0]!;
     await this.step('paths', {
       title: `One way to reach the edge, ${m.counts[m.most]} ways to reach the middle`,
-      line: 'Swapping R and L keeps three rights. Make a fourth route to the middle.',
+      line: 'Make another route to the middle. Can you do the same at the edge?',
       caption: `Try a route missing from the list. Any order of three rights and three lefts ends in the middle, so all ${m.counts[m.most]} such routes feed one bin. Now try to reach the far left a second way. A single right would take you out of that bin.`,
     });
     this.state = { ...full, routes: [edge, ...MIDDLE_ROUTES] };
-    await this.play(...fadeOut(count, ...counted, lattice));
+    await this.play(...fadeOut(count, ...counted, ...probability, lattice));
     const drawn = (route: Turn[], key: string, stroke: string, strokeWidth: number) => keyed(routePath(route, { stroke, strokeWidth }), key);
     const edgeRoute = drawn(edge, 'route:edge', ink, 0.08);
     const middleRoutes = MIDDLE_ROUTES.map((route) => drawn(route, `route:${route.join('')}`, accent, 0.05));
     const listed = sideWords(s.drawing, [
       { text: `Left edge bin: ${m.counts[0]} route`, gap: 0.14 },
       { text: edge.join(''), size: 0.64, mono: true, gap: 0.5 },
-      { text: `Middle bin: ${m.counts[m.most]} routes`, gap: 0.14 },
+      { text: `Middle bin: ${m.counts[m.most]}/${m.total}`, gap: 0.14 },
       ...MIDDLE_ROUTES.map((route) => ({ text: route.join(''), size: 0.64, mono: true, gap: 0.14 })),
       { text: `and ${m.counts[m.most]! - MIDDLE_ROUTES.length} more`, soft: true },
     ]);

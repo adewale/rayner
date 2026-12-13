@@ -39,6 +39,9 @@ export function check(trace: Trace, values: Record<string, string>): void {
       fraction: { due: share.due, renewsAt: share.renewsAt },
     },
   });
+  const threshold = String(trace.steps.find(s => s.step === 'new-rule')!.meta.caption);
+  assert.match(threshold, /239h → 119h30m, 240h → 160h and 241h → 160h40m/);
+  assert.match(threshold, /guide.*120h at 240h/);
   // The year's strips are views of these runs, so the state also holds the lifetime and window the axis is drawn to.
   assertStepState(trace, 'year', {
     year: { rule, issued: run(rule).issued, refused: run(rule).refused, renewalsPerYear: mine.renewalsPerYear, lifetime: key, window },

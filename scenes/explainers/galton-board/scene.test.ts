@@ -24,6 +24,11 @@ test('galton-board: the bars are as tall as the model’s counts, the labels say
         const [x, y] = part('ball').center(), [rx, ry] = restAt(ROWS, binOf(FIRST));
         assert.ok(close(x, rx) && close(y, ry), `the ball is at ${x}, ${y}`);
       }
+      if (step.name === 'predict') {
+        const [left, right] = [part('swapped'), part('trail')];
+        assert.ok(left.box()![0] < right.box()![0], 'the swapped route first turns left');
+        assert.ok(!scene.familyMembers().some((p) => p.key === 'pile'), 'the pile is still hidden');
+      }
       if (step.name === 'pile' || step.name === 'bell') {
         m.counts.forEach((count, bin) => {
           const [x0, y0, x1, y1] = part(`bar:${bin}`).box()!;
@@ -35,7 +40,10 @@ test('galton-board: the bars are as tall as the model’s counts, the labels say
           assert.equal(label.text, String(count));
         });
       }
-      if (step.name === 'pile') assert.equal((part('dropped') as Text).text, String(m.total));
+      if (step.name === 'pile') {
+        assert.equal((part('dropped') as Text).text, String(m.total));
+        assert.ok(scene.familyMembers().some((p) => p instanceof Text && p.text === 'Middle bin: 20/64'));
+      }
       if (step.name === 'bell') {
         // The brace runs from the left wall of the first bin it counts to the right wall of the last.
         const [x0, , x1] = part('brace').box()!;

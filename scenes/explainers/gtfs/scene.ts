@@ -203,6 +203,10 @@ export default class GtfsExplainer extends Scene {
 
     // ------------------------------------------------------------------ day-before
     const tripsToday = tripsOn(FEED, date);
+    const today = servicesOn(FEED, date);
+    const running = today.filter((x) => x.runs).map((x) => x.serviceId);
+    const patternForDate = today.map((x) => `${x.serviceId} = ${Number(x.weekday)}`).join(', ');
+    const exception = FEED.calendarDates.find((row) => row.exception_type === '2')!;
     const was = tripsOn(FEED, before);
     const wasServices = servicesOn(FEED, before)
       .filter((x) => x.runs)
@@ -215,11 +219,13 @@ export default class GtfsExplainer extends Scene {
           : `none of the ${FEED.trips.length} trips`;
     await this.step('day-before', {
       title: `On ${longDate(before)}, the sample feed runs ${of(was.length)}`,
-      line: `Predict: how many trips run the next day, ${longDate(date)}?`,
-      predict: { options: ['0 trips', '4 trips', '7 trips', '11 trips'], answer: `${tripsToday.length} trips` },
-      caption: `You can still find the route in the timetable. Will anything leave tomorrow? Google’s sample feed has ${FEED.routes.length} routes on the left. The right count tracks trips in service. On ${shortDate(before)} ${
-        wasServices.length === 2 ? 'both timetables run' : wasServices.length ? `only ${wasServices[0]} runs` : 'neither runs'
-      }. Advance one day and watch which count changes.`,
+      line: 'Read the weekday column, then check for a dated exception.',
+      predict: {
+        prompt: `Which services run tomorrow, ${longDate(date)}?`,
+        options: ['FULLW', 'WE', 'Both', 'Neither'],
+        answer: running.length === 2 ? 'Both' : running[0] ?? 'Neither',
+      },
+      caption: `On ${shortDate(before)} ${wasServices.length === 2 ? 'both timetables run' : wasServices.length ? `only ${wasServices[0]} runs` : 'neither runs'}. In calendar.txt the ${weekday(date)} column shows ${patternForDate}. A 1 schedules service and a 0 leaves it off. The one exception in calendar_dates.txt removes ${exception.service_id} on ${longDate(exception.date!)}.`,
     });
     this.state.dayBefore = { date: before, running: was.map((t) => t.trip_id!) };
     await s.enter(s.view((st, _shown, drawing) => {
@@ -236,16 +242,14 @@ export default class GtfsExplainer extends Scene {
     const services2 = (trips: readonly Row[]) => [...new Set(trips.map((t) => t.service_id!))];
     await this.step('day', {
       title: `${longDate(date)} runs ${of(tripsToday.length)}`,
-      line: tripsToday.length
-        ? 'Predict: nothing in routes.txt changed overnight. What decides which trips run?'
-        : `Predict: all ${FEED.routes.length} routes are still in routes.txt. Why does none run?`,
-      caption: `The date is now ${shortDate(date)}. The route list has not changed, but the active trips have: ${
+      line: `${running.length ? listed(running) + (running.length === 1 ? ' runs' : ' run') : 'Neither service runs'}. The same ${FEED.routes.length} routes remain in routes.txt.`,
+      caption: `On ${shortDate(date)}, ${
         started.length
           ? `${numberWord(started.length)} trips under ${listed(services2(started))} start, on route${routesOf(started).length > 1 ? 's' : ''} ${listed(routesOf(started))}.`
           : ''
       }${
         stopped.length
-          ? `${started.length ? ' ' + numberWord(stopped.length, { capital: true }) : numberWord(stopped.length)} trips under ${listed(services2(stopped))} stop.${tripsToday.length ? '' : ` All ${FEED.routes.length} routes are still in routes.txt, and none has a trip running: a rider asking for today’s departures gets nothing.`}`
+          ? `${started.length ? ' ' + numberWord(stopped.length, { capital: true }) : numberWord(stopped.length)} trips under ${listed(services2(stopped))} stop.${tripsToday.length ? '' : ` A rider asking for today’s departures gets nothing.`}`
           : ''
       } To see why, follow one trip, AB1, from its route to its dates.`,
     });
@@ -313,7 +317,6 @@ export default class GtfsExplainer extends Scene {
         : x.calendar
           ? 'calendar.txt only'
           : 'calendar_dates.txt only';
-    const today = servicesOn(FEED, date);
     const removedBy = today.filter((x) => x.exception === 2).map((x) => x.serviceId);
     await this.step('service', {
       title: `AB1 runs only on the dates its service, ${ab1Row.service_id}, runs`,
@@ -333,7 +336,6 @@ export default class GtfsExplainer extends Scene {
     await column((st) => field(st, 'services').flatMap((x) => [{ head: `${x.id}, ${x.trips} trips` }, `In ${where(x)}`]));
 
     // ------------------------------------------------------------------ evaluate
-    const running = today.filter((x) => x.runs).map((x) => x.serviceId);
     const day = weekday(date);
     await this.step('evaluate', {
       title: running.length

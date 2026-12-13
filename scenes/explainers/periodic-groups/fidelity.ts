@@ -15,6 +15,10 @@ export function check(trace: Trace, values: Record<string, string>): void {
   assertSteps(trace, ['column', 'fill', 'stack', 'names'], 'story');
   assert.equal(trace.steps.find(s => s.step === 'column')!.meta.predict?.answer, 'Longer rows lower down');
   assert.equal(trace.steps.find(s => s.step === 'stack')!.meta.predict?.answer, 'Neon');
+  if (symbol === 'Cu') {
+    assert.equal(trace.steps.find(s => s.step === 'fill')!.meta.predict?.answer, '25th');
+    assert.match(String(trace.steps.find(s => s.step === 'stack')!.meta.caption), /Au and Rg.*25th.*column 2 \+ 9 = 11/);
+  }
   assertSteps(trace, ['blocks', 'family'], 'detail');
   assertStepState(trace, 'column', { element: symbol, z, group, members: membersOf(group).map((m) => m.z), gaps: gaps(group) });
   // The fill step runs the filling rule over all 118 cells; its note is the element's own runs.

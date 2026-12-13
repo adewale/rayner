@@ -153,9 +153,18 @@ export default class PeriodicGroupsExplainer extends Scene {
     const ownRuns = partial
       ? `${Name}’s ${z} are runs of ${list(full.map(String))}, then ${last.electrons} into a run of ${CAPACITY[last.l]}.`
       : `${Name}’s ${z} fill ${full.length === 1 ? `one run of ${full[0]}` : `runs of ${list(full.map(String))}`}.`;
+    const longRows = members.slice(-2);
+    const place = ordinal(longRows[0]!.z - coreOf(longRows[0]!.z));
     await this.step('fill', {
       title: 'One electron per cell, in runs laid side by side',
-      line: 'Predict: slide the runs so that runs of one length share columns. What shape do you get?',
+      line: choice === 'cu' ? 'Find Cu in row 4. Count from the left edge of each long row.' : 'Predict: slide the runs so that runs of one length share columns. What shape do you get?',
+      ...(choice === 'cu' && {
+        predict: {
+          prompt: 'Which cell in each 32-cell row will line up with Cu when the black runs of 14 move below?',
+          options: ['11th', '16th', '25th'],
+          answer: place,
+        },
+      }),
       caption: `Lower rows hold more elements. In a neutral atom, the atomic number counts electrons. Here every full run is 2, 6, 10 or 14 long. ${ownRuns} Runs of 2 start rows of ${list(ROW_CELLS.map(String))} cells, so every jump down step 1’s column is one of those row lengths.`,
     });
     {
@@ -210,7 +219,7 @@ export default class PeriodicGroupsExplainer extends Scene {
             na: 'Sodium’s 11th electron starts a run of 2, so it lands in column 1.',
             cl: `Chlorine’s 17th electron is the 5th in a run of 6, which starts after 2 + 10 columns: column ${landed}.`,
             fe: `Iron’s 26th electron is the 6th in a run of 10, which starts after 2 columns: column ${landed}.`,
-            cu: `Copper’s 29th electron is the 9th in a run of 10: column 2 + 9 = ${landed}.`,
+            cu: `${list(longRows.map(m => m.symbol))} each start in the ${place} cell. Move 14 below and they line up with Cu in column 2 + 9 = ${landed}.`,
             he: 'Should helium’s two electrons decide its column?',
           } satisfies Record<Choice, string>
         )[choice]

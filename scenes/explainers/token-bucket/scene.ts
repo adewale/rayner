@@ -295,6 +295,10 @@ export default class TokenBucketExplainer extends Scene {
     // R7 and R6's tag, where the climb to R7 starts, are read together.
     s.opening(...['balance:refill:R7', 'balance:found:R7', 'balance:spend:R7', 'balance:found:R7:value', 'balance:tag:R6'].flatMap(k => chart.current.find(k) ?? []));
 
+    // From the same empty bucket after R6, vary only the wait before another six arrive together.
+    const empty = TIMES.slice(0, 6).reduce(bucketRequest, bucketStart(rate));
+    const burstAfter = (seconds: number) => Array.from({ length: 6 }, () => seconds).reduce(bucketRequest, empty).allowed - empty.allowed;
+    const retry = `Suppose six more requests arrive together after the first burst leaves the bucket empty. At ${perSecond(rate)}, the bucket admits ${burstAfter(1)} of six after 1 s and ${burstAfter(4)} of six after 4 s.`;
     await this.step('later', {
       title: uncapped > CAPACITY
         ? `R10 waits ${wait} s, but the bucket stops at ${r10.found} tokens`
@@ -303,8 +307,8 @@ export default class TokenBucketExplainer extends Scene {
         ? 'The line runs flat along five: min(5, …) throws the rest away.'
         : `The line climbs to ${fmt(uncapped)}, under the cap of five.`,
       caption: uncapped > CAPACITY
-        ? `R9 left ${r9.after}. A wait of ${wait} s at ${perSecond(rate)} would bring the balance to ${uncapped}, but min(5, …) stops it at five, reached at ${fullAt} s, and the line runs flat from there. However long a client waits, its next burst is at most five requests. R10 spends one and leaves ${r10.after}.`
-        : `R9 left ${r9.after}, and a wait of ${wait} s at ${perSecond(rate)} brings the balance to ${uncapped}, under min(5, …)'s cap. R10 spends one and leaves ${r10.after}.${capped.length ? ` At ${listed(capped.map(perSecond))} the same wait would pass five, and min(5, …) would stop the balance there.` : ''}`,
+        ? `R9 left ${r9.after}. The ${wait} s wait would bring the balance to ${uncapped}, but it hits the cap of five at ${fullAt} s and the line runs flat. R10 spends one and leaves ${r10.after}. ${retry}`
+        : `R9 left ${r9.after}. The ${wait} s wait brings the balance to ${uncapped}. R10 spends one and leaves ${r10.after}.${capped.length ? ` At ${listed(capped.map(perSecond))} the same wait fills the bucket to five.` : ''} ${retry}`,
     });
     await sendThrough(TIMES.length);
     s.opening(shell, gauge, bucketLabel, axes, need, needLabel, chart, chips, ...times, ...names, readout, codeView);
