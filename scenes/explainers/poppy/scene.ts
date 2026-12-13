@@ -1,9 +1,9 @@
 import { AnimationGroup, Scene } from '../../../src/index.ts';
 import { answerOf, setting, settingsOf, stage, Machine } from '../../../explain/index.ts';
-import type { ExplainerMeta, Transition } from '../../../explain/index.ts';
+import type { ExplainerMeta } from '../../../explain/index.ts';
 import { POPPY_STAGE, beats, carry, flight, pass, storyPlayer } from '../lib/poppy-kit.ts';
-import { POPPY_EVENTS, STORY, agentRequest, answer, next, start } from './model.ts';
-import type { PoppyEvent, Scope, World } from './model.ts';
+import { POPPY_EVENTS, STEPS, agentRequest, answer, next, start } from './model.ts';
+import type { Scope, World } from './model.ts';
 import { DOCUMENT_ROUTE, LANES, LANE_Y, REQUEST_TOKEN_SCALE, SEAL_AT, THIEF_FROM, documentToken, drawWorld, keyRoute, routeOf, sayWorld } from './picture.ts';
 import type { Lane } from './picture.ts';
 
@@ -20,7 +20,7 @@ const APPROVALS: Record<string, readonly Scope[]> = { 'read-write': ['orders:rea
 
 // One errand, the jacket exchange of the specification's examples, as a machine: reading
 // poppy.json, each request, sign-in and sign-out is an event of the model, the picture is a view of
-// its state, and the last step is live. The story is the model's STORY, replayed step by step.
+// its state, and the last step is live. The story is the model's STEPS, replayed step by step.
 //
 // The motion is the explanation's, built with the series' kit (beats, flight, pass): poppy.json
 // crosses from the Company to the agent before the lanes it lists are drawn; a request's lane lights,
@@ -54,11 +54,6 @@ export default class Poppy extends Scene {
     const s = stage(this, POPPY_STAGE);
     const world = s.view(drawWorld);
 
-    /** A request leaves the agent: its ticket appears on the agent's seal, follows its lane and stops where it rests. */
-    const request = (t: Transition<World, PoppyEvent>) => {
-      const c = t.choreograph(world), lane = laneOf(c.to('ticket').center()[1]!);
-      return beats(c, flight(c, 'ticket', [SEAL_AT, ...routeOf(lane).slice(1, 3)], TOKEN), { then: ['barrier'], lead: LEAD, fresh: FRESH });
-    };
     const machine = new Machine(this, {
       // The last picture keeps the signed-out Session; the reader's own errand
       // starts before discovery, so every step of the promised protocol is available.
@@ -85,47 +80,31 @@ export default class Poppy extends Scene {
         return [];
       },
       runTime: ({ event }) => (event === 'sign-out' ? 2.1 : event === 'discover' ? 2.7 : event === 'exchange' || event === 'thief' ? 2.5 : 2.2),
-      transition: {
-        // poppy.json crosses from the Company to the agent, and then the lanes it lists are drawn.
-        discover: (t) => {
-          const c = t.choreograph(world);
+      transition: (t) => {
+        const c = t.choreograph(world);
+        if (t.event === 'discover') {
+          // The file crosses first, then the lanes it lists are drawn.
           return beats(c, () => {
             const lanes = LANES.map((name) => c.enter(`lane:${name}:line`, { create: true }, { runTime: 0.6 }));
             return [...pass(c, 'document', documentToken(s.drawing), DOCUMENT_ROUTE), new AnimationGroup(lanes)];
           }, { fresh: FRESH });
-        },
-        cart: request,
-        browse: request,
-        chat: request,
-        exchange: request,
-        // The key comes to the agent from the Company's counter, where the User approved it, along the sign-in lane.
-        'sign-in': (t) => {
-          const c = t.choreograph(world);
+        }
+        if (t.event === 'sign-in')
           return beats(c, flight(c, 'agent:key', keyRoute().slice(0, -1), { scale: 0.5 }), { lead: LEAD, fresh: FRESH });
-        },
-        // A thief's ticket comes from under the map, not from the agent, and stops where the Company refuses it.
-        thief: (t) => {
-          const c = t.choreograph(world);
-          return beats(c, flight(c, 'ticket', [THIEF_FROM], TOKEN), { then: ['barrier'], lead: LEAD, fresh: FRESH });
-        },
-        // The key goes back the way it came, to the Company's sign-in stop, and is gone.
-        'sign-out': (t) => {
-          const c = t.choreograph(world);
-          return beats(c, () => {
-            return carry(c, 'agent:key:return', 'agent:key', [...keyRoute()].reverse().slice(1), {
-              token: c.from('agent:key').copy().scale(0.5), appear: 0.2, move: 0.9, leave: 0.25,
-            });
-          }, { lead: LEAD, fresh: FRESH });
-        },
+        if (t.event === 'sign-out')
+          return beats(c, () => carry(c, 'agent:key:return', 'agent:key', [...keyRoute()].reverse().slice(1), {
+            token: c.from('agent:key').copy().scale(0.5), appear: 0.2, move: 0.9, leave: 0.25,
+          }), { lead: LEAD, fresh: FRESH });
+        // A thief's ticket starts under the map. The agent's ticket starts on the seal and follows its lane.
+        const path = t.event === 'thief' ? [THIEF_FROM] : [SEAL_AT, ...routeOf(laneOf(c.to('ticket').center()[1]!)).slice(1, 3)];
+        return beats(c, flight(c, 'ticket', path, TOKEN), { then: ['barrier'], lead: LEAD, fresh: FRESH });
       },
     });
-    const { after, play } = storyPlayer(machine, STORY);
-    const answered = (event: number) => {
-      const last = after[event + 1]!.last;
-      if (last?.kind !== 'request') throw new Error(`the story expected a request at event ${event}`);
-      return last.answer;
-    };
-    const challenge = answered(4), both = answered(6), thief = answered(7);
+    const { after, play } = storyPlayer(machine, STEPS);
+    const requests = after.flatMap(({ last }) => last?.kind === 'request' ? [last] : []);
+    const challenge = requests.find(r => r.op === 'exchange' && !r.token)!.answer;
+    const both = requests.find(r => r.op === 'exchange' && r.token)!.answer;
+    const thief = requests.find(r => r.by === 'thief')!.answer;
 
     await this.step('errand', {
       title: 'A stranger at the shop’s door',
@@ -156,7 +135,7 @@ export default class Poppy extends Scene {
       caption:
         'A fresh seal identifies the same agent on each lane. The agent’s browser joins the Session with a one-time code, so the website sees the same visitor and the same cart. In the chat, the Company’s own agent answers a question about sizes, and each message says whether a person or an AI wrote it. Look at what the Company knows: the Session has not changed.',
     });
-    await play(2);
+    await play();
 
     await this.step('challenge', {
       title: 'A seal is not a key',

@@ -4,8 +4,8 @@ import { answerOf, setting, settingsOf, stage, Machine } from '../../../explain/
 import type { ExplainerMeta, Transition } from '../../../explain/index.ts';
 import { POPPY_STAGE, beats, flight, storyPlayer, storyStates } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
-import { OTHER_USER, STORY, TAMPERS, next, receive, renewedExchange, start } from './model.ts';
-import type { SealWorld, Tamper, Verdict } from './model.ts';
+import { OTHER_USER, STEPS, TAMPERS, next, receive, renewedExchange, start } from './model.ts';
+import type { SealWorld, Tamper } from './model.ts';
 import { ALL_SHOWN, SOURCE, TICKET_PORT, drawWorld, punchOrder, sayWorld, sourceOf } from './picture.ts';
 import type { Shown } from './picture.ts';
 
@@ -125,9 +125,11 @@ export default class Sessions extends Scene {
       },
       transition: check,
     });
-    const { after, play } = storyPlayer(machine, STORY);
-    const verdict = (t: Tamper): Verdict => after[STORY.indexOf(t) + 1]!.last!.verdict;
-    const sent = verdict('send'), url = verdict('url'), replay = verdict('replay'), leaked = verdict('other-user');
+    const { after, play } = storyPlayer(machine, STEPS);
+    const attempt = (tamper: Tamper) => after.find(w => w.last?.tamper === tamper)!;
+    const sent = attempt('send').last!.verdict, url = attempt('url').last!.verdict;
+    const replay = attempt('replay').last!.verdict, leaked = attempt('other-user').last!.verdict;
+    const expired = attempt('expired');
 
     await this.step('stranger', {
       title: 'A seal from a stranger',
@@ -168,7 +170,7 @@ export default class Sessions extends Scene {
       line: 'Another URL, or another shop: refused.',
       caption: `A thief copies the whole request, seal and token, to read the order instead: the seal says POST /exchanges, so ${url.answer.status} ${url.answer.error}. Next, shoes.example. Its own poppy.json named example.com’s cart URL, which nobody checks, so the agent signed for that URL with aud shoes.example. Replayed here, every signature is genuine, and aud refuses it. Look at who: you are usr_m4Tz9P there, under another key.`,
     });
-    await play(2);
+    await play();
 
     await this.step('signer', {
       title: 'The wrong hand on the seal',
@@ -177,16 +179,16 @@ export default class Sessions extends Scene {
       caption:
         'A thief copies your access token and seals it with its own valid chain. The chain holds, as thief.example’s, but the token was issued to agent.example, so the token check refuses it. Then an agent seals with its published key directly. There is no delegation, so it is refused: a shop that took it would let the published key sign things that name you and a shop.',
     });
-    await play(2);
+    await play();
 
     const fresh = renewedExchange();
-    const checked = receive(fresh.request, fresh.now, policy, after[STORY.indexOf('expired') + 1]!.memory);
+    const checked = receive(fresh.request, fresh.now, policy, expired.memory);
     await this.step('clock', {
       title: 'Copies go stale',
       line: remembers ? 'The quick copy is refused by jti, an optional check.' : `Without the optional jti check, the quick copy gets ${replay.answer.status}.`,
-      caption: `After ten seconds ${remembers ? 'the shop recognises the request ID (jti) and refuses the copy.' : 'the shop skips the jti check and answers ' + replay.answer.status + '.'} After two minutes both policies reject the signing time (iat). At 07:00 the pictured request gets ${verdict('expired').answer.status}. Its delegation expired at 06:00. Must the Session ID change? Assume the Session is still open. Imagine a different request signed with newly delegated key ${fresh.request.session.signedBy}, keeping ID ${fresh.request.session.sid}. The header ${checked.failed ? 'fails' : 'passes'}. Without a token the exchange gets ${checked.answer.status}.`,
+      caption: `After ten seconds ${remembers ? 'the shop recognises the request ID (jti) and refuses the copy.' : 'the shop skips the jti check and answers ' + replay.answer.status + '.'} After two minutes both policies reject the signing time (iat). At 07:00 the pictured request gets ${expired.last!.verdict.answer.status}. Its delegation expired at 06:00. Must the Session ID change? Assume the Session is still open. Imagine a different request signed with newly delegated key ${fresh.request.session.signedBy}, keeping ID ${fresh.request.session.sid}. The header ${checked.failed ? 'fails' : 'passes'}. Without a token the exchange gets ${checked.answer.status}.`,
     });
-    await play(2);
+    await play();
 
     await this.step('one-user', {
       title: 'One key, one User',
@@ -200,7 +202,7 @@ export default class Sessions extends Scene {
     // A detail, where the shop remembers: the other history, in which the leaked key is used before
     // the agent sends. The picture is the model's state after those two tampers, from the start.
     if (remembers) {
-      const first = storyStates(start(policy), ['other-user', 'send'], next).at(-1)!;
+      const first = storyStates(after[0], ['other-user', 'send'], next).at(-1)!;
       await this.step('first-use', {
         title: 'If the leaked key comes first',
         line: 'The shop refuses your own request.',
@@ -215,7 +217,7 @@ export default class Sessions extends Scene {
     // The minute-old limit is independent of optional replay memory and the
     // delegation's lifetime. Keep the eight tamper controls, and show this other
     // history as a separately keyed detail, as with the leaked key used first.
-    const late = storyStates(start(policy), ['send', 'late'], next).at(-1)!;
+    const late = storyStates(after[0], ['send', 'late'], next).at(-1)!;
     await this.step('late-copy', {
       title: 'An exact copy, two minutes later',
       line: 'Compare when it was signed with when it arrived.',

@@ -59,21 +59,22 @@ test('storyStates records only the events supplied, stopping at the first refuse
   assert.throws(() => storyStates(start, ['stop'], () => undefined), /stop is refused$/);
 });
 
-test('storyPlayer keeps repeated events in order and rejects an oversized group without consuming it', async () => {
+test('storyPlayer keeps repeated events in order and rejects a playback count without consuming a step', async () => {
   const scene = new (class extends Scene { override state = { log: '' }; })({ async frame() {} });
   const machine = new Machine(scene, {
     start: scene.state, views: [], events: ['a', 'b'],
     next: (state, event) => ({ log: state.log + event }),
   });
-  const { after, play } = storyPlayer(machine, ['a', 'a', 'b']);
+  const { after, play } = storyPlayer(machine, ['a', ['a', 'b']]);
   assert.deepEqual(after.map(state => state.log), ['', 'a', 'aa', 'aab']);
   await play();
   assert.equal(scene.state.log, 'a');
-  await assert.rejects(play(3), /Cannot play 3 events with 2 left/);
+  // @ts-expect-error Counts at the point of playback would restate the story.
+  await assert.rejects(play(3), /without a count/);
   assert.equal(scene.state.log, 'a');
-  await play(2);
+  await play();
   assert.equal(scene.state.log, 'aab');
-  await assert.rejects(play(), /with 0 left/);
+  await assert.rejects(play(), /No steps left/);
 });
 
 test('parallel flights align phases, preserve their order and let longer flights finish', () => {

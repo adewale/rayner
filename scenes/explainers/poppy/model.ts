@@ -265,4 +265,5 @@ export function ruleOf(last: Exchange | null): Rule {
 }
 
 /** The events of the story, in order: what the steps replay. */
-export const STORY: readonly PoppyEvent[] = ['discover', 'cart', 'browse', 'chat', 'exchange', 'sign-in', 'exchange', 'thief', 'sign-out'];
+export const STEPS = ['discover', 'cart', ['browse', 'chat'], 'exchange', 'sign-in', 'exchange', 'thief', 'sign-out'] as const;
+export const STORY: readonly PoppyEvent[] = STEPS.flat();

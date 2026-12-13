@@ -27,14 +27,13 @@ export function storyPlayer<S extends object, E extends string>(machine: Machine
   if (groups.some(group => group.length === 0)) throw new RangeError('a story step needs an event');
   const after = machine.preview(groups.flat());
   let played = 0;
-  const play = async (count = 1) => {
-    if (!Number.isInteger(count) || count < 1 || played + count > groups.length) {
-      const unit = groups.some(group => group.length !== 1) ? 'steps' : 'events';
-      throw new RangeError(`Cannot play ${count} ${unit} with ${groups.length - played} left in the story`);
-    }
-    await machine.sendSequence(groups.slice(played, played + count).flat());
-    played += count;
-  };
+  async function play() {
+    if (arguments.length) throw new RangeError('Group events in the story and call play() without a count');
+    const group = groups[played];
+    if (!group) throw new RangeError('No steps left in the story');
+    await machine.sendSequence(group);
+    played++;
+  }
   return { after, play };
 }
 

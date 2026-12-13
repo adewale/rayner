@@ -448,4 +448,5 @@ export function ruleOf(last: SealWorld['last']): { section: string; says: string
 }
 
 /** The tampers of the story, in order: what the steps replay. */
-export const STORY: readonly Tamper[] = ['send', 'url', 'aud', 'thief', 'published', 'replay', 'expired', 'other-user'];
+export const STEPS = ['send', ['url', 'aud'], ['thief', 'published'], ['replay', 'expired'], 'other-user'] as const;
+export const STORY: readonly Tamper[] = STEPS.flat();

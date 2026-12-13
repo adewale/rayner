@@ -107,3 +107,21 @@ test('both policies expose a late-copy detail with painted signing time, arrival
   assert.equal(inverse, 2, 'both native missing-time controls rejected and restored');
   assert.equal(partial, 2, 'both native partial-time controls rejected and restored');
 });
+
+test('the saved Session keeps each pair together and the first-use detail starts its own history', async () => {
+  const { scenarios } = await loadProject(Sessions, import.meta.dirname);
+  for (const { trace, values } of scenarios) {
+    const remembers = values.company === 'remembers';
+    const events = trace.steps.flatMap(({ step, evidence }) => {
+      const group = evidence?.filter(e => e.kind === 'event').map(e => e.event);
+      return group?.length ? [[step, ...group]] : [];
+    });
+    assert.deepEqual(events, [
+      ['send', 'send'], ['moved', 'url', 'aud'], ['signer', 'thief', 'published'],
+      ['clock', 'replay', 'expired'], ['one-user', 'other-user'],
+    ]);
+    const first = trace.steps.find(s => s.step === 'first-use');
+    assert.equal(first !== undefined, remembers);
+    if (first) assert.deepEqual([first.after.last?.tamper, first.after.last?.verdict.failed], ['send', 'one-user']);
+  }
+});
