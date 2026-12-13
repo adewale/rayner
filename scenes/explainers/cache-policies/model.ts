@@ -1,4 +1,5 @@
 /** Two independent replacement policies, with recency stored newest first. */
+export const SLOTS = 3;
 export const KEYS = ['A', 'B', 'C', 'D'] as const;
 export type Key = typeof KEYS[number];
 export type Policy = 'lru' | 'mru';
@@ -10,7 +11,7 @@ export const initial = (): Comparison => ({ lru: emptyCache(), mru: emptyCache()
 /** One cache's decision; this function neither reads nor writes the other cache. */
 export function requestCache(policy: Policy, before: Cache, key: Key): Cache {
   const hit = before.order.includes(key);
-  const evicted = !hit && before.order.length === 3 ? policy === 'lru' ? before.order.at(-1)! : before.order[0]! : null;
+  const evicted = !hit && before.order.length === SLOTS ? policy === 'lru' ? before.order.at(-1)! : before.order[0]! : null;
   return {
     order: [key, ...before.order.filter(item => item !== key && item !== evicted)],
     hits: before.hits + Number(hit), misses: before.misses + Number(!hit), evicted, hit,
