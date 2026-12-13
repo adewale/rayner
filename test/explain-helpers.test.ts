@@ -169,6 +169,45 @@ test('persistent views and local specimens replay their captured colours after t
   await new (bindSnapshots(Adopting, { [diagramKey(spec)]: fixture() }))(new NullSink()).run();
 });
 
+test('scoped diagram edits restore the same view with its latest draw, even after refusal, without undoing hide', async () => {
+  class Scoped extends Scene {
+    override shown = { prefix: 'before:' };
+    override async construct() {
+      const s = stage(this);
+      await this.step('one');
+      const d = await s.show(spec, { build: 'frame' });
+      const v = s.diagramView(d);
+      s.diagramView(d, (_st, shown) => ({ prefix: shown.prefix }));
+      await s.liveDiagram(d, async () => {
+        assert.ok(this.mobjects.includes(d.root) && !this.mobjects.includes(v));
+        await assert.rejects(s.liveDiagram(d, () => d.hide()), /an edit needs a view made by this stage/);
+        await d.reveal(['A']);
+        this.shown.prefix = 'after:';
+      });
+      assert.deepEqual(d.presentation, { kind: 'viewed', view: v });
+      assert.ok(this.mobjects.includes(v) && !this.mobjects.includes(d.root));
+      assert.equal(this.familyMembers().filter(m => m.key === 'after:A').length, 1);
+      await assert.rejects(s.liveDiagram(d, () => d.enlarge([])), /needs at least one part/);
+      assert.deepEqual(d.presentation, { kind: 'viewed', view: v });
+      const first = new Error('edit failed'), second = new Error('draw failed');
+      s.diagramView(d, () => {
+        if (this.shown.prefix === 'invalid') throw second;
+        return {};
+      });
+      await assert.rejects(s.liveDiagram(d, async () => {
+        this.shown.prefix = 'invalid';
+        throw first;
+      }), (error) => error instanceof AggregateError && error.cause === first && error.errors[1] === second);
+      assert.deepEqual(d.presentation, { kind: 'live', replaced: v });
+      assert.equal(s.diagramView(d), v);
+      await s.liveDiagram(d, () => d.hide());
+      assert.deepEqual(d.presentation, { kind: 'detached' });
+      assert.ok(!this.mobjects.includes(v) && !this.mobjects.includes(d.root));
+    }
+  }
+  await new (bindSnapshots(Scoped, { [diagramKey(spec)]: fixture() }))(new NullSink()).run();
+});
+
 test('a diagram’s presentation is one value, the view a live diagram replaced included: diagramView, liveDiagram, hide and clear set it, and a viewed diagram refuses a reveal, enlargement or morph', async () => {
   const next = { source: 'graph LR\nA --> B\nB --> C', style: 'nord' };
   const after = fixedSnapshot(next, fixture().parts.filter((p) => p.id !== '__frame'), { palette: fixture().palette });
@@ -204,6 +243,8 @@ test('a diagram’s presentation is one value, the view a live diagram replaced 
       const own = d.picture();
       this.add(own);
       d.showBy(own);
+      await assert.rejects(s.liveDiagram(d, () => d.reveal(['A'])), /an edit needs a view made by this stage/);
+      assert.deepEqual(d.presentation, { kind: 'viewed', view: own });
       assert.throws(() => s.diagramView(d), /^Error: s\.diagramView\(\): the diagram is shown by a view of the scene's own/);
       s.liveDiagram(d);
       assert.deepEqual(d.presentation, { kind: 'live', replaced: own });

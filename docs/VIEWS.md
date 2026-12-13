@@ -303,8 +303,15 @@ await flow.sync();
 
 A diagram shown by a view keeps its live parts off the stage (its `d.presentation` is
 `{ kind: 'viewed', view }`). A `reveal`, `morph` or `enlarge` moves the live parts, so it refuses a
-viewed diagram: hand the stage back with `s.liveDiagram(d)` first and call `s.diagramView` again
-afterwards, which shows it by the same view. A walk runs over the view as it is; its token travels the same routes the picture draws.
+viewed diagram. Give the stage a live edit to run, for example
+`await s.liveDiagram(d, () => d.morph({ source: next }))`. The stage hands the diagram
+to the edit and redraws the same view afterwards. Clear any marks whose parts disappear
+before the edit, or update `shown` inside the callback before it returns.
+
+The callback form needs a view created by this stage with `s.diagramView`. A rejected edit
+restores that view too. If both the edit and redraw fail, an `AggregateError` reports both
+and the live diagram stays on stage. Hiding, clearing or replacing the picture ends the handoff.
+To leave the diagram live, call `s.liveDiagram(d)` on its own. A walk runs over a view as it is.
 
 - **Marks are part of the picture.** `lit` puts the bar on a card row
   (`{ row, as }`) or code lines (`{ lines, as }`). `as` names it in the

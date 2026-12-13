@@ -457,6 +457,34 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     };
   }
 
+  /** Hand the stage to a live diagram. With an edit, restore the same stage view and draw afterwards. */
+  function liveDiagram(d: Diagram, edit: () => PromiseLike<unknown>): Promise<void>;
+  function liveDiagram(d: Diagram): void;
+  function liveDiagram(d: Diagram, edit?: () => PromiseLike<unknown>) {
+    if (typeof edit !== 'function') { d.showLive(); return; }
+    return editDiagram(d, edit);
+  }
+  async function editDiagram(d: Diagram, edit: () => PromiseLike<unknown>) {
+    const p = d.presentation;
+    const entry = p.kind === 'viewed' && p.view instanceof View && viewDraws.get(p.view);
+    if (!entry) throw new Error('s.liveDiagram(): an edit needs a view made by this stage with s.diagramView()');
+    d.showLive();
+    const live = d.presentation;
+    const restore = () => {
+      // A hide, clear or explicit handoff has already ended this edit's ownership.
+      if (d.presentation === live) api.diagramView(d, entry.draw);
+    };
+    try {
+      await edit();
+    } catch (error) {
+      try { restore(); } catch (redraw) {
+        throw new AggregateError([error, redraw], 's.liveDiagram(): the edit and redraw both failed', { cause: error });
+      }
+      throw error;
+    }
+    restore();
+  }
+
   const api = {
     scene,
     /** The stage's current detached drawing context. An adopted palette creates a new snapshot. */
@@ -569,10 +597,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
       d.showBy(v);
       return v;
     },
-    /** The live diagram back in its view's place, for a morph, a reveal or an enlargement (see diagramView). */
-    liveDiagram(d: Diagram): void {
-      d.showLive();
-    },
+    liveDiagram,
     /**
      * The stage's direction: where the logical regions `'start'` and `'end'` fall, and the field
      * order of the cards the kit's `card` builds on it.
