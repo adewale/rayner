@@ -48,7 +48,7 @@ export default class FloatSum extends Scene {
     const s = stage(this, { style: 'nord', headingSize: 0.6 });
     const m = this.sum;
     const { a, b, expected } = m, sum = expression(m);
-    const other = choices.find(input => input.value !== this.choice)!;
+    const other = sumStory(choices.find(input => input.value !== this.choice)!);
     const ticks = m.ticks.map((t) => t.double), prints = m.ticks.map((t) => t.prints);
     const [first, , third] = m.stored;
     const sides = m.stored.map((v) => (v.high ? 'a little high' : 'a little low'));
@@ -64,9 +64,7 @@ export default class FloatSum extends Scene {
           options: ['Before addition', 'At addition or later'],
           answer: m.stored.slice(0, 2).every(v => v.exact) ? 'At addition or later' : 'Before addition',
         },
-        caption: m.equal
-          ? `JavaScript says ${sum} equals ${expected}, yet ${expression(other)} == ${other.expected} is false. Both use binary64 addition. Which numbers does the machine actually add?`
-          : `JavaScript prints ${m.prints} for ${sum}. Change the second input to ${other.b} and the result looks exact. Both use binary64 addition. Which numbers does the machine actually add?`,
+        caption: `JavaScript prints ${m.prints} for ${sum}. Try ${expression(other)}. It prints ${other.prints}, so comparing it with ${other.expected} gives ${other.equal}. Both use binary64 addition. Which numbers does the machine actually add?`,
         state: this.state,
         draw: (st, s) =>
           new Group(table(s, ['You type', 'It prints'], [

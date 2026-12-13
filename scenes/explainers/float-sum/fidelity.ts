@@ -25,6 +25,9 @@ export function check(trace: Trace, values: Record<string, string>): void {
   for (const step of ['round', 'print']) assertStepState(trace, step, { ticks, expectedAt: m.expectedAt, expectedTick: m.expectedTick, sumAt: m.sumAt, sumTick: m.sumTick });
   assertStepState(trace, 'others', { others: others() });
   const meta = (step: string) => trace.steps.find((s) => s.step === step)!.meta;
+  const other = SUMS[Object.entries(CHOICE).find(([value]) => value !== values.sum)![1]];
+  const result = Number(other.a) + Number(other.b);
+  assert.ok(String(meta('surprise').caption).includes(`${other.a} + ${other.b}. It prints ${result}, so comparing it with ${other.expected} gives ${result === Number(other.expected)}`));
   assert.equal(meta('surprise').predict?.answer, 'Before addition');
   assert.equal(meta('predict').predict?.answer, m.equal ? `The same double as ${m.expected}` : 'A different double');
   // The words follow the outcome: the title of the rounding step, and the line that says whether == holds.

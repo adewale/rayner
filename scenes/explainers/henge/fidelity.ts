@@ -13,6 +13,11 @@ export function check(trace: Trace, values: Record<string, string>): void {
   const other = model.place === 'manhattan' ? 'Day -68' : 'Day +68';
   const ev = Object.fromEntries(model.evenings.map((e) => [e.role, e]));
   assertSteps(trace, ['street', 'evenings', 'overhead', 'globe', 'sky', 'sweep', 'crossings', 'tilt', 'look', 'disc']);
+  // The two cities give different answers when the displacement is measured in apparent Sun widths.
+  const widths = Math.abs(ev.next!.azimuth - ev.aligned!.azimuth) / (2 * ev.aligned!.semidiameter);
+  assert.equal(widths > 0.5, model.place === 'chicago');
+  assert.equal(trace.steps[0]!.meta.predict?.answer, widths > 0.5 ? 'Yes' : 'No');
+  assert.ok(String(trace.steps[1]!.meta.caption).includes(`${widths.toFixed(2)} of its width`));
   // The street views draw the Sun where the ephemeris puts it at half Sun, lifted by the standard refraction.
   assertStepState(trace, 'street', { bearing: model.bearing, metres: model.where.metres, suns: [disc('aligned', firstHalf!, 'Day 0')] });
   assertStepState(trace, 'evenings', { suns: (['before', 'aligned', 'next', 'after'] as const).map((r, i) => disc(r, ev[r]!, ['Day -7', 'Day 0', 'Day +1', 'Day +7'][i])), aside: { name: other, azimuth: ev.other!.azimuth } });

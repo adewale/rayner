@@ -4,6 +4,13 @@ import { loadProject, loadFonts } from '../../../explain/testing.ts';
 import Seasons from './scene.ts';
 import { sideOf } from './picture.ts';
 
+test('each observer starts with its own solstice data', () => {
+  const sink = { async frame() {} };
+  const first = new Seasons(sink), second = new Seasons(sink);
+  assert.deepEqual(first.state.june, second.state.june);
+  assert.notEqual(first.state.june, second.state.june);
+});
+
 test('latitude emphasis is reproduced by a fresh state drawing in every scenario', async () => {
   let compared = 0;
   const project = await loadProject(Seasons, import.meta.dirname, {

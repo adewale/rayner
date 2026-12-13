@@ -39,6 +39,12 @@ export interface Frame { at: Vec; width: number; height: number; field: number; 
 /** The street in metres: 42nd Street's 100 ft, walls of one height, the eye at standing height. */
 const street = (metres: number): Canyon => ({ half: 15.25, height: 60, near: 20, far: metres, eye: 1.7 });
 
+/** The gap between the far ends of the same walls, seen from street level, in degrees. */
+export function slotWidth(metres: number) {
+  const { half, far } = street(metres);
+  return 2 * Math.atan(half / far) / rad;
+}
+
 /** The view's lens: the eye at the sky's centre, level, facing down the street, `field` degrees to each side edge. */
 export function lensOf(frame: Frame, bearing: number): { vp: Viewpoint; o: { at: Vec; scale: number } } {
   return { vp: facing('gnomonic', bearing, 0, 'inside', { limit: 80 }),

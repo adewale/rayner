@@ -1,7 +1,7 @@
-import { Scene, VMobject, Succession } from '../../../src/index.ts';
+import { Scene, Succession } from '../../../src/index.ts';
 import type { Viewpoint } from '../../../explain/geo.ts';
-import { depthOrder, seenPictures, latLon, toLatLon, between } from '../../../explain/geo.ts';
-import type { Vec } from '../../../src/index.ts';
+import { depthOrder, latLon, toLatLon, between } from '../../../explain/geo.ts';
+import { checkStraight } from '../lib/straight.ts';
 import { stage, setting, settingsOf, answerOf } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import { greatCircle, pole, london, madrid, haversine, rhumb, tens, RADIUS_KM } from './model.ts';
@@ -25,27 +25,13 @@ const GNOMONIC: Viewpoint = { kind: 'gnomonic', yaw: -58, pitch: 50, limit: 51 }
 // ---------------------------------------------------------------- checks every frame is held to
 /** A great circle seen with the eye in its plane (or on the gnomonic map) must be drawn straight. */
 function straight(scene: Scene): true | string | undefined {
-  let checked: true | undefined;
-  for (const g of scene.mobjects.flatMap((m) => seenPictures(m))) {
-    const meta = g.seenPicture;
-    for (const piece of g.children) {
-      if (!piece.key?.startsWith('route:') || piece.key.endsWith(':hidden') || !(piece instanceof VMobject)) continue;
-      const pts = piece.seen.lines.flat();
-      if (pts.length < 3) continue;
-      const n = pole(toLatLon(pts[0]!), toLatLon(pts.at(-1)!));
-      const v = latLon(meta.viewpoint.pitch, meta.viewpoint.yaw);
-      const edgeOn = meta.viewpoint.kind === 'gnomonic' || (meta.viewpoint.kind === 'orthographic' && Math.abs(n[0] * v[0] + n[1] * v[1] + n[2] * v[2]) < 1e-6);
-      if (!edgeOn) continue;
-      const drawn = piece.subpaths.flatMap((a) => Array.from({ length: (a.length - 2) / 6 + 1 }, (_, i) => [a[i * 6]!, a[i * 6 + 1]!] as Vec));
-      const a = drawn[0]!, b = drawn.at(-1)!, len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      for (const q of drawn) {
-        const off = Math.abs((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])) / len;
-        if (off > 1e-3) return `${piece.key} is seen edge-on from ${meta.viewpoint.kind} yaw ${meta.viewpoint.yaw}, pitch ${meta.viewpoint.pitch} but drawn ${off.toFixed(3)} off a straight line`;
-      }
-      checked = true;
-    }
-  }
-  return checked;
+  return checkStraight(scene, (key, view, from, to) => {
+    if (!key.startsWith('route:') || key.endsWith(':hidden')) return;
+    const n = pole(toLatLon(from), toLatLon(to));
+    const v = latLon(view.pitch, view.yaw);
+    const edgeOn = view.kind === 'gnomonic' || (view.kind === 'orthographic' && Math.abs(n[0] * v[0] + n[1] * v[1] + n[2] * v[2]) < 1e-6);
+    if (edgeOn) return `is seen edge-on from ${view.kind} yaw ${view.yaw}, pitch ${view.pitch}`;
+  });
 }
 
 export default class GreatCircle extends Scene {
@@ -84,22 +70,14 @@ export default class GreatCircle extends Scene {
     const answer = answerOf(this);
     const s = stage(this, { style: 'github-light', headingSize: 0.6 });
     const second = settingsOf(this, GreatCircle).second;
-    const westKm = rhumb(M.from, M.to).km;
     const pairs: Pair[] = [
       [{ code: 'A', city: 'A', lat: 0, lon: -75 }, { code: 'B', city: 'B', lat: 0, lon: -15 }],
       [{ code: 'C', city: 'C', lat: -25, lon: 10 }, { code: 'D', city: 'D', lat: 25, lon: 10 }],
     ].map(([from, to]) => ({ from: from!, to: to!, km: haversine(from!, to!), rhumbKm: rhumb(from!, to!).km }));
+    const compare = second === 'madrid' ? M : pairs[0]!;
     // Held on every frame by rayner check, the turn included: nothing behind the globe is drawn in
     // front of it, and a great circle seen edge-on (or on the gnomonic map) is drawn straight.
-    this.addInvariant('nothing behind the globe is drawn in front', (scene) => {
-      let held: true | undefined;
-      for (const m of scene.mobjects) {
-        const r = depthOrder(m);
-        if (typeof r === 'string') return r;
-        if (r) held = true;
-      }
-      return held;
-    });
+    this.addInvariant('nothing behind the globe is drawn in front', depthOrder);
     this.addInvariant('a great circle seen edge-on is drawn straight', straight);
 
     await s.steps([
@@ -138,14 +116,18 @@ export default class GreatCircle extends Scene {
 
     await s.steps([
       { id: 'north', title: `The sheet tips north, so the route peaks at ${Math.round(L.top.lat)}° N`, line: 'Grey: the equator, the one line of latitude that is a great circle.',
-        caption: `The plane through these cities and Earth’s centre tilts north. The arc between them reaches ${Math.round(L.top.lat)} degrees north, over southern Greenland. Could a route along a line of latitude ever be the shortest? The equator is the one parallel whose plane passes through Earth’s centre. Between the equator and either pole, every line of latitude is a smaller circle. At each pole it shrinks to a point. Compare the second route.`,
+        predict: {
+          prompt: `${second === 'madrid' ? 'Madrid to New York' : 'Between two cities on the equator'}: does the string still save distance?`,
+          options: ['Yes', 'No'], answer: compare.rhumbKm - compare.km > 1e-6 ? 'Yes' : 'No',
+        },
+        caption: `The plane through these cities and Earth’s centre tilts north. The arc between them reaches ${Math.round(L.top.lat)} degrees north, over southern Greenland. The equator is the one parallel whose plane passes through Earth’s centre. Between the equator and either pole, every line of latitude is a smaller circle. At each pole it shrinks to a point. Will the ruler catch up with the string on the second route?`,
         state: { viewpoint: TILTED, route: L }, draw: (st, s) => globe(st, s, { sheet: true, top: true, equatorLine: true }) },
       second === 'madrid'
-        ? { id: 'another', title: `Madrid to New York: due west is ${tens(westKm - M.km)} km longer`, line: 'Blue: Madrid’s line of latitude, a smaller circle. Red: the great circle.',
-          caption: `Madrid and New York lie almost on the same line of latitude. Heading due west from Madrid covers ${tens(westKm)} kilometres; the great circle starts out west-north-west, reaches ${Math.round(M.top.lat)} degrees north and arrives after ${tens(M.km)}. The saving is smaller because the cities are closer together and farther from the pole. Only on the equator, or on a route running due north or south, do the ruler and the string agree: set the second route to the equator to see it.`,
-          state: { viewpoint: ATLANTIC, route: M, westKm }, draw: westward }
+        ? { id: 'another', title: `Madrid to New York: the ruler is ${tens(M.extraKm)} km longer`, line: 'Blue dashed: the ruler, close to Madrid’s latitude. Red: the great circle.',
+          caption: `Madrid and New York lie almost on the same line of latitude. Heading almost due west from Madrid covers ${tens(M.rhumbKm)} kilometres; the great circle starts out west-north-west, reaches ${Math.round(M.top.lat)} degrees north and arrives after ${tens(M.km)}. The saving is smaller because the cities are closer together and farther from the pole. Now switch to the equator, where the plane of the circle passes through Earth’s centre. Only on the equator, or on a route running due north or south, do the ruler and the string agree.`,
+          state: { viewpoint: ATLANTIC, route: M, westKm: M.rhumbKm }, draw: westward }
         : { id: 'another', title: 'On the equator, the ruler and the string agree', line: 'Red and blue dashed: one line here, the string and the ruler’s.',
-          caption: `What if both cities sat on the equator? The equator is a great circle, so the shortest route follows it and the ruler’s line is the string: ${tens(pairs[0]!.km)} km either way, no saving at all. A route due north, along a meridian, is the other such case. Only on the equator, or on a route running due north or south, do the two maps draw the same line.`,
+          caption: `What if both cities sat on the equator? The equator is a great circle, so the shortest route follows it and the ruler’s line is the string: ${tens(pairs[0]!.km)} km either way, no saving at all. Switch to Madrid to see what changes farther north. A route due north, along a meridian, is the other such case. Only on the equator, or on a route running due north or south, do the two maps draw the same line.`,
           state: { viewpoint: TROPICS, pairs }, draw: onEquator },
       { id: 'gnomonic', title: 'A map seen from the Earth’s centre draws shortest routes straight', line: 'The gnomonic map: the eye at the centre, the paper touching the globe.',
         caption: 'Is there a flat map on which every shortest route is a ruler’s line? Put the eye at the Earth’s centre and project each place onto a flat sheet touching the globe. Every great circle lies in a plane through the eye, which meets the sheet in a straight line. On this gnomonic map every shortest route is drawn straight, like the turned globe’s edge-on view, for every route at once. The price: it cannot show even half the world.',

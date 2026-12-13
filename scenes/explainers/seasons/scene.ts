@@ -1,6 +1,6 @@
 import { Scene, FadeIn, FadeOut, Create, keyed } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
-import { stage, setting, settingsOf } from '../../../explain/index.ts';
+import { stage, settingsOf } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import { emphasised, dimension, callout } from '../../../explain/drawing.ts';
 import { sunlight, daylightYear, noonShare, noonPatch, sunDistance, declinationOn, MID_MONTH } from './model.ts';
@@ -8,20 +8,23 @@ import {
   SUN, TILT, R, CY, JUNE_C, DEC_C,
   degrees, pct, metres, hours, latitudeName, exactly, drawSpread,
   drawGuess, drawOrbit, drawNearestNote, sideOf, daylightAnchor, belowHorizonNote, shareNote, formulaOf, drawNoon,
-  drawSolsticeMonths, drawLatitudeCircles, tableBox, drawDaylightTable, dayAt, xOn, LEVEL_X, drawDaylightAxes,
+  drawSolsticeMonths, drawLatitudeCircles, tableBox, dayAt, xOn, LEVEL_X, drawDaylightAxes,
   drawYearCurve, drawGuides, drawEventMarks, drawLevels, drawJanuaryMarker, drawMirror, drawBars, drawTags,
   type SeasonState,
 } from './picture.ts';
 import { checkedBy } from '../lib/claims.ts';
 import { field } from '../lib/field.ts';
 
-const PLACES: Record<string, { name: string; lat: number }> = {
-  tromso: { name: 'Tromsø', lat: 69.65 },
-  london: { name: 'London', lat: 51.5 },
-  quito: { name: 'Quito', lat: 0 },
-  sydney: { name: 'Sydney', lat: -33.87 },
-};
-const ORDER = ['tromso', 'london', 'quito', 'sydney'] as const;
+// The same observations supply the selector, the question and both comparison tables.
+function observe(value: string, name: string, lat: number) {
+  const june = sunlight(lat, TILT), december = sunlight(lat, -TILT);
+  return { value, name, lat, june, december, swing: Math.abs(june.daylight - december.daylight) };
+}
+const tromso = observe('tromso', 'Tromsø', 69.65);
+const london = observe('london', 'London', 51.5);
+const quito = observe('quito', 'Quito', 0);
+const sydney = observe('sydney', 'Sydney', -33.87);
+const places = [tromso, london, quito, sydney];
 /** Hours as the year's dimension prints them, rounded to a tenth. */
 const tenths = (h: number) => Math.round(h * 10) / 10;
 const daylightOn = (lat: number, day: number) => sunlight(lat, declinationOn(day)).daylight;
@@ -37,8 +40,9 @@ const EVENTS = [
 ] as const;
 
 export default class SeasonsExplainer extends Scene {
-  private readonly place = PLACES[settingsOf(this, SeasonsExplainer).place]!;
-  override state: SeasonState = { place: this.place.name, latitude: this.place.lat, june: sunlight(this.place.lat, TILT) };
+  private readonly choice = settingsOf(this, SeasonsExplainer).place;
+  private readonly place = places.find(p => p.value === this.choice)!;
+  override state: SeasonState = { place: this.place.name, latitude: this.place.lat, june: { ...this.place.june } };
 
   static meta = {
     sources: [
@@ -59,28 +63,29 @@ export default class SeasonsExplainer extends Scene {
       ),
     ],
   } satisfies ExplainerMeta;
-  static settings = [
-    setting('place', 'Observe from', [
-      ['tromso', 'Tromsø'],
-      ['london', 'London'],
-      ['quito', 'Quito'],
-      ['sydney', 'Sydney'],
-    ], 'london'),
-  ];
+  static settings = [{
+    id: 'place', label: 'Observe from', default: london.value,
+    options: places.map(({ value, name }) => ({ value, label: name })),
+  }] as const;
   override async construct() {
-    const key = settingsOf(this, SeasonsExplainer).place,
-      place = this.place,
-      s = stage(this, { headingSize: 0.6, style: 'tokyo-night' });
+    const place = this.place, june = this.state.june, december = { ...place.december };
+    const flat = place.swing <= 0.05;
+    const s = stage(this, { headingSize: 0.6, style: 'tokyo-night' });
     const soft = s.look.soft;
     const colours = s.look;
 
     // ------------------------------------------------------------- nearest
     // The common guess, as a prediction: if nearness made summer, the north would be nearest in July.
+    const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const distances = MID_MONTH.map(sunDistance);
     await this.step('nearest', {
       title: 'Earth’s distance from the Sun changes through the year',
       line: 'Predict: in which month is Earth nearest the Sun?',
       // The month whose 15th is nearest, from the model's distance.
-      predict: { options: ['January', 'April', 'July', 'October'], answer: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][((d) => d.indexOf(Math.min(...d)))(MID_MONTH.map(sunDistance))]! },
+      predict: {
+        options: monthNames.filter((_, i) => i % 3 === 0),
+        answer: monthNames[distances.indexOf(Math.min(...distances))]!,
+      },
       caption:
         'London and Sydney travel together around the Sun. If distance alone made summer, could one city be in winter while the other basks in summer? The drawing exaggerates the oval orbit.',
     });
@@ -93,7 +98,7 @@ export default class SeasonsExplainer extends Scene {
     await this.step('tilt', {
       title: 'Nearest the Sun in early January, while the north tilts away',
       line: `Predict: in June, does ${place.name} get more or less than 12 hours of daylight?`,
-      predict: { options: ['More', 'Less', 'About 12 hours'], answer: ((h) => (h > 12.05 ? 'More' : h < 11.95 ? 'Less' : 'About 12 hours'))(sunlight(place.lat, TILT).daylight) },
+      predict: { options: ['More', 'Less', 'About 12 hours'], answer: june.daylight > 12.05 ? 'More' : june.daylight < 11.95 ? 'Less' : 'About 12 hours' },
       caption:
         'Earth is nearest the Sun in early January, when the north has winter and the south summer. Distance cannot explain opposite seasons at once. The tilt of Earth’s axis, not its distance from the Sun, makes the seasons: the tilted axis keeps pointing the same way, so the north leans sunward in June and away in December. Sizes and distances are not to scale.',
     });
@@ -117,8 +122,6 @@ export default class SeasonsExplainer extends Scene {
     // dimensions and the pen-drawn curve are the stage's (a draw cannot call them); they say what the
     // state holds.
     const now = () => this.state;
-    const june = this.state.june,
-      december = sunlight(place.lat, -TILT);
     // The orbit's Sun, carried here; the side views draw it at the same size.
     const sun = tilt.sun;
     /**
@@ -157,12 +160,12 @@ export default class SeasonsExplainer extends Scene {
       line: `Red dot: ${place.name}; yellow: its daylight, along its line.`,
       caption:
         (place.lat < 0
-          ? `In June the north end of the axis leans toward the Sun. Sydney is south of the equator, so its noon Sun is low and most of its latitude circle, the line through the dot, is on the night side: ${hours(june.daylight)} of daylight in its winter.`
-          : place.lat > 60
+          ? `In June the north end of the axis leans toward the Sun. ${place.name} is south of the equator, so its noon Sun is low and most of its latitude circle, the line through the dot, is on the night side: ${hours(june.daylight)} of daylight in its winter.`
+          : june.daylight === 24
             ? 'In June the north end leans toward the Sun far enough that Tromsø’s whole latitude circle sits on the day side. As Earth turns, Tromsø never enters the night half, so the Sun stays up for all 24 hours.'
             : place.lat === 0
               ? 'In June the north end leans toward the Sun, but the day–night line still cuts the equator exactly in half. Quito’s circle is half day and half night, so it gets 12 hours of daylight.'
-              : `In June the north end leans toward the Sun, so most of London’s latitude circle, the line through the dot, is on the day side: as Earth turns, London spends ${hours(june.daylight)} in daylight, and its noon Sun stands high.`) + ` At noon in June the Sun is overhead at ${exactly(TILT)} N; that latitude is the Sun’s declination, and through the year it moves between ${exactly(TILT)} N and ${exactly(TILT)} S.`,
+              : `In June the north end leans toward the Sun, so most of ${place.name}’s latitude circle, the line through the dot, is on the day side: as Earth turns, ${place.name} spends ${hours(june.daylight)} in daylight, and its noon Sun stands high.`) + ` At noon in June the Sun is overhead at ${exactly(TILT)} N; that latitude is the Sun’s declination, and through the year it moves between ${exactly(TILT)} N and ${exactly(TILT)} S.`,
     });
     // The orbit goes, but its Sun stays: carried to the middle, with June's Earth grown into a side view.
     await this.play(
@@ -212,19 +215,18 @@ export default class SeasonsExplainer extends Scene {
     // ------------------------------------------------------------ december
     await this.step('december', {
       title:
-        Math.abs(june.daylight - december.daylight) > 0.05
+        !flat
           ? `December: the same axis, and ${place.name}’s daylight goes ${hours(june.daylight)} to ${hours(december.daylight)}`
           : `December: the same axis, and ${place.name}’s daylight stays ${hours(december.daylight)}`,
-      line: 'Predict: of Tromsø, London, Quito and Sydney, whose daylight changes most?',
-      // The place whose June and December daylight differ most, from the model; the latitude step shows the swings.
+      line: 'Predict: whose daylight changes most between June and December?',
       predict: {
-        options: ORDER.map((k) => PLACES[k]!.name),
-        answer: ((swings) => ORDER.indexOf(ORDER.reduce((a, b) => (swings[b]! > swings[a]! ? b : a))))(Object.fromEntries(ORDER.map((k) => [k, Math.abs(sunlight(PLACES[k]!.lat, TILT).daylight - sunlight(PLACES[k]!.lat, -TILT).daylight)])) as Record<string, number>),
+        options: places.map(p => p.name),
+        answer: places.reduce((a, b) => b.swing > a.swing ? b : a).name,
         reveal: 'latitude',
       },
       caption:
         'Half an orbit later the axis still points the same way, so the south end now leans sunward and the hemispheres swap seasons. ' +
-        (Math.abs(june.daylight - december.daylight) > 0.05
+        (!flat
           ? `${place.name}’s daylight ${december.daylight > june.daylight ? 'rises' : 'falls'} to ${hours(december.daylight)}. ` +
             (december.altitude > 0
               ? `Its noon Sun is ${december.altitude > june.altitude ? 'higher' : 'lower'}, ${degrees(december.altitude)} up, ${december.altitude > june.altitude ? 'concentrating' : 'spreading'} the beam over ${december.altitude > june.altitude ? 'less' : 'more'} ground: ${pct(decShare)} of overhead sunlight per m², against ${pct(juneShare)} in June. `
@@ -303,22 +305,19 @@ export default class SeasonsExplainer extends Scene {
     s.opening(spread);
 
     // ------------------------------------------------------------ latitude
-    const swing = (k: string) => [sunlight(PLACES[k]!.lat, TILT).daylight, sunlight(PLACES[k]!.lat, -TILT).daylight] as const;
-    const [tromsoJune, tromsoDec] = swing('tromso'),
-      [quitoJune] = swing('quito');
     await this.step('latitude', {
-      title: `Tromsø swings from ${hours(tromsoJune)} to ${hours(tromsoDec)}; Quito stays at ${hours(quitoJune)}`,
+      title: `${tromso.name} swings from ${hours(tromso.june.daylight)} to ${hours(tromso.december.daylight)}; ${quito.name} stays at ${hours(quito.june.daylight)}`,
       line: 'Yellow: the lit part of each circle, which latitude sets.',
       caption:
         'Each line follows one place as Earth turns; yellow marks the daylight part. Tromsø’s circle is all day in June and all night in December, while the equator’s is always cut in half. London and Sydney sit between those extremes. These ideal day lengths count the Sun’s centre above a flat horizon, leaving out atmospheric bending and local terrain.',
     });
     // `daylightTable`: each place's daylight at each solstice, as the tables print it.
     this.state.daylightTable = {
-      june: Object.fromEntries(ORDER.map((k) => [PLACES[k]!.name, hours(sunlight(PLACES[k]!.lat, TILT).daylight)])),
-      december: Object.fromEntries(ORDER.map((k) => [PLACES[k]!.name, hours(sunlight(PLACES[k]!.lat, -TILT).daylight)])),
+      june: Object.fromEntries(places.map(p => [p.name, hours(p.june.daylight)])),
+      december: Object.fromEntries(places.map(p => [p.name, hours(p.december.daylight)])),
     };
     await this.play(new FadeOut(spread, { runTime: 0.3 }));
-    const extra = drawLatitudeCircles(ORDER.map((k) => ({ ...PLACES[k]!, here: k === key })), soft);
+    const extra = drawLatitudeCircles(places.map(p => ({ ...p, here: p === place })), soft);
     await this.play(
       J.globe.sync({ match: 'key', runTime: 0.3 }),
       D.globe.sync({ match: 'key', runTime: 0.3 }),
@@ -326,21 +325,13 @@ export default class SeasonsExplainer extends Scene {
     await s.enter(extra, {
       describe: 'The other places’ latitude circles on both views, yellow where lit',
     });
-    // Four places in two months: a table, one under each globe, each a view of the state's daylight table
-    // with this place's row marked.
-    const table = (month: 'june' | 'december', title: string, box: ReturnType<typeof tableBox>) => {
-      const card = s.view((st, _shown, drawing) => {
-          const rows = Object.entries(field(st, 'daylightTable')[month]);
-          return drawDaylightTable(drawing, rows, title, box, place.name);
-        });
-      keyed(card, `${month}-daylight-table`);
-      return card;
-    };
-    const juneTable = table('june', 'June', tableBox(JUNE_C));
-    const decTable = table('december', 'December', tableBox(DEC_C));
-    // Each table describes itself, its marked row included, and says that it emphasises that row.
-    await s.enter(juneTable, { runTime: 0.35, shift: [0, -0.08] });
-    await s.enter(decTable, { runTime: 0.35, shift: [0, -0.08] });
+    // Each table sits under its globe and describes its own marked row.
+    for (const [month, title, centre] of [['june', 'June', JUNE_C], ['december', 'December', DEC_C]] as const) {
+      await s.card(st => ({
+        key: `${month}-daylight-table`, rows: Object.entries(field(st, 'daylightTable')[month]),
+        title, at: tableBox(centre), size: 0.27, align: 'top', direction: 'ltr', lit: { row: st.place },
+      }));
+    }
 
     // ---------------------------------------------------------------- year
     // A native chart of the model itself: `plot` samples daylightAt for this
@@ -351,13 +342,14 @@ export default class SeasonsExplainer extends Scene {
       polarNight = days.filter((d) => d <= 0).length,
       longest = Math.max(...days),
       shortest = Math.min(...days);
-    const flat = Math.abs(june.daylight - december.daylight) < 0.05;
+    const noTilt = sunlight(place.lat, 0).daylight;
+    const lengths = ['Under 12 hours', '12 hours', 'Over 12 hours'];
     await this.step('year', {
       title: `${place.name}’s daylight through the year`,
       predict: {
         prompt: `Without axial tilt, how much daylight would ${place.name} get in June?`,
-        options: ['Under 12 hours', '12 hours', 'Over 12 hours'],
-        answer: ['Under 12 hours', '12 hours', 'Over 12 hours'][1 + Math.sign(sunlight(place.lat, 0).daylight - 12)]!,
+        options: lengths,
+        answer: lengths[1 + Math.sign(noTilt - 12)]!,
       },
       line: polarDay
         ? `By the model, 24 h for ${polarDay} days and 0 h for ${polarNight}; an almanac’s polar night is shorter.`
@@ -450,7 +442,7 @@ export default class SeasonsExplainer extends Scene {
       farther = Math.round((farthest / nearest - 1) * 1000) / 10,
       stronger = Math.round(((farthest / nearest) ** 2 - 1) * 100);
     const shares = [juneShare, decShare].sort((a, b) => a - b);
-    const distanceSaid = `Without tilt, ${place.name} gets ${hours(sunlight(place.lat, 0).daylight)} of daylight year-round. Distance still gives an equally oriented surface about ${stronger}% more light in January than in July.`;
+    const distanceSaid = `Without tilt, ${place.name} gets ${hours(noTilt)} of daylight year-round. Distance still gives an equally oriented surface about ${stronger}% more light in January than in July.`;
     await this.step('distance', {
       title:
         place.lat !== 0
@@ -463,7 +455,7 @@ export default class SeasonsExplainer extends Scene {
       caption:
         place.lat !== 0
           ? `${distanceSaid} With tilt restored, compare the curves on 15 January. ${place.name} gets ${hours(year[0]!)} and ${latitudeName(-place.lat)} gets ${hours(mirror[0]!)}. Both share the same distance from the Sun. The daylight gap comes from tilt.`
-          : `${distanceSaid} Even with tilt, the equator has ${hours(year[0]!)} of daylight and the same noon Sun height at both solstices. Compare 15 January in London (${hours(daylightYear(PLACES.london!.lat)[0]!)}) and Sydney (${hours(daylightYear(PLACES.sydney!.lat)[0]!)}).`,
+          : `${distanceSaid} Even with tilt, the equator has ${hours(year[0]!)} of daylight and the same noon Sun height at both solstices. Compare 15 January in London (${hours(daylightYear(london.lat)[0]!)}) and Sydney (${hours(daylightYear(sydney.lat)[0]!)}).`,
     });
     // `mirror`: the same model at the mirrored latitude, month by month.
     this.state.mirror = mirror;
