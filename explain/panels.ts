@@ -386,9 +386,7 @@ export class CodeBlock extends Group {
     const box = at.length === 4 ? (at as Box) : null;
     this.title = options.title;
     const pad = 0.3;
-    const head = options.title
-      ? new Text(options.title, { fontSize: 0.2, color: soft(colors), anchor: 'start', shaping })
-      : null;
+    const titleHeight = options.title ? 0.42 : 0;
     if (box) {
       const room = (options.width ?? box[2] - box[0]) - 0.7;
       // Room for at least a glyph's width of code beside the padding.
@@ -398,7 +396,7 @@ export class CodeBlock extends Group {
         this.code.scale(this.scaled);
       }
       // Taller than the box: shrink so the panel fits it.
-      const tall = box[3] - box[1] - 2 * pad - (head ? 0.42 : 0) - 1e-4;
+      const tall = box[3] - box[1] - 2 * pad - titleHeight - 1e-4;
       if (options.fitHeight && tall > 0 && this.code.height() > tall) {
         const k = tall / this.code.height();
         this.code.scale(k);
@@ -406,13 +404,17 @@ export class CodeBlock extends Group {
       }
     }
     const width = Math.max(options.width ?? 0, this.code.width() + 2 * pad + 0.1),
-      height = this.code.height() + 2 * pad + (head ? 0.42 : 0);
+      height = this.code.height() + 2 * pad + titleHeight;
     this.panel = panelRect(colors, width, height);
-    this.code.moveTo([0, head ? -0.21 : 0]);
+    this.code.moveTo([0, -titleHeight / 2]);
     // Code reads from the left: in a panel wider than it needs (a fixed `width`), the code keeps
     // its left padding rather than floating to the middle.
     this.code.shift([-width / 2 + pad + 0.05 - this.code.box()![0], 0]);
-    // A title wider than the panel shrinks to fit it, as a card's does.
+    // Match the fitted code in a close-up, within the existing title band.
+    const titleSize = Math.max(0.2, Math.min(0.3, fontSize * this.scaled));
+    const head = options.title
+      ? new Text(options.title, { fontSize: titleSize, color: soft(colors), anchor: 'start', shaping })
+      : null;
     if (head && head.width() > width - 2 * pad) head.scale((width - 2 * pad) / head.width());
     if (head) head.moveTo([-width / 2 + pad, height / 2 - 0.3], [-1, 0]);
     this.bar = tint(emphasis(colors), width - 0.14, 0.1).setOpacity(0);

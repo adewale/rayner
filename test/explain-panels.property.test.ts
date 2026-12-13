@@ -275,6 +275,19 @@ test('scale probe: a keyed sync of 600 lines of code pairs its repeated lines qu
   assert.ok(performance.now() - t < 10_000);
 });
 
+test('the heading tracks fitted code inside its existing band without resizing the code', () => {
+  const colors = { paper: '#000000', ink: '#ffffff', accent: '#ff8800', muted: '#888888' };
+  for (const size of [0.16, 0.28, 0.45]) {
+    for (const width of [4, 8]) {
+      const block = code(colors, ['01234567890123456789'], { at: [-4, -3, 4, 3], width, size, title: 'Master' });
+      const head = block.children.find((m): m is Text => m instanceof Text && m.text === 'Master')!;
+      const body = block.code.lines[0]!.textSize();
+      assert.ok(Math.abs(body - Math.min(size, (width - 0.7) / 12)) < EPS);
+      assert.ok(Math.abs(head.textSize() - Math.max(0.2, Math.min(0.3, body))) < EPS);
+    }
+  }
+});
+
 test('a titled block keeps its title inside the panel and above the code', () => {
   fc.assert(
     fc.property(palette, lines(1), fc.option(placed, { nil: undefined }), knobs.filter((k) => !!k.title?.trim()), (colors, text, at, k) => {

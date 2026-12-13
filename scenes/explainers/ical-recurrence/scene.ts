@@ -114,11 +114,6 @@ export default class IcalRecurrenceExplainer extends Scene {
     });
     await s.clear();
     this.state.series = calendarObject(SERIES);
-    // Keep the title in view at the code’s reading size when the master is highlighted.
-    const [left, bottom, right, top] = CODE, titleHeight = 1.5 * CODE_SIZE;
-    const heading = new Text('Alice’s stored object, some lines left out', { fontSize: CODE_SIZE, color: s.look.soft })
-      .moveTo([(left + right) / 2, top - titleHeight / 2]);
-    await s.enter(heading, { runTime: 0.3, describe: heading.text });
     // Only the latest edit contributes added lines.
     const codeView = await s.code(st => {
       const history = [field(st, 'series'), st.invite, st.change].filter(v => v !== undefined);
@@ -127,8 +122,8 @@ export default class IcalRecurrenceExplainer extends Scene {
       const previous = versions.at(-2) ?? current;
       const added = diffLines(previous, current).flatMap(h => Array.from({ length: h.newLines }, (_, k) => h.newStart - 1 + k));
       return {
-        at: [left, bottom, right, top - titleHeight], align: 'top',
-        width: 6, size: CODE_SIZE, fitHeight: true,
+        at: CODE, align: 'top', size: CODE_SIZE, width: 6, fitHeight: true,
+        title: 'Alice’s stored object, some lines left out',
         lines: current,
         added,
         lit: st.change?.change === 'none' ? { lines: [0, versions[0]!.length - 1], as: 'the master' } : null,
