@@ -1,6 +1,6 @@
 import { Scene } from '../../../src/index.ts';
 import { setting, settingsOf, stage } from '../../../explain/index.ts';
-import { input, key, ordered } from './model.ts';
+import { input, ordered } from './model.ts';
 
 export default class Sort extends Scene {
   static meta = { sources: ['https://tc39.es/ecma262/#sec-comparearrayelements'] };
@@ -8,10 +8,10 @@ export default class Sort extends Scene {
 
   override async construct() {
     const numeric = settingsOf(this, Sort).order === 'numeric';
-    const result = ordered(input, numeric);
+    const { keys, result } = ordered(input, numeric);
     const places = ['First', 'Middle', 'Last'];
     const Input = input.join(', ');
-    const Keys = input.map(n => JSON.stringify(key(n, numeric))).join(', ');
+    const Keys = keys.map(k => JSON.stringify(k)).join(', ');
 
     await stage(this).steps([
       {
