@@ -558,3 +558,26 @@ test('a projected card refuses misplaced options or missing rows before entry', 
   for (const bad of [undefined, [], { rows: 'x' }, Object.create(draw())])
     assert.throws(() => s.card(() => bad).value, /object with a rows array/);
 });
+
+test('projected code can change lines and focus together, with a stable name for the retained line', async () => {
+  class CodeSample extends Scene {
+    override state = { lines: ['read()', 'write()'] };
+    override shown = { line: 0 };
+    override async construct() {
+      const s = stage(this, { heading: false });
+      const view = await s.code((state, shown) => ({ lines: state.lines, lit: { lines: shown.line } }));
+      const before = view.current.code.lines[1]!.key;
+      assert.ok(before);
+      this.state = { lines: ['open()', 'read()', 'write()'] };
+      this.shown.line = 2;
+      await view.sync();
+      assert.equal(view.current.code.lines[2]!.key, before);
+      assert.equal(view.current.code.lines[2]!.text, 'write()');
+      assert.match(view.current.describe().parts[2]!.name, /write\(\)/);
+      assert.equal(view.current.describe().parts[2]!.mark, 'focused');
+      this.shown.line = 3;
+      await assert.rejects(async () => await view.sync(), /lit names lines 3..3/);
+    }
+  }
+  await new CodeSample(new NullSink()).run();
+});

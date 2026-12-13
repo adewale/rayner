@@ -485,28 +485,40 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     restore();
   }
 
-  // Number views at creation, never on redraw. Two simultaneous cards can have the same rows.
-  let cards = 0;
-  type CardDraw = (state: S, shown: Sh) => CardOptions & { rows: readonly CardRow[] };
-  function showCard(draw: CardDraw): Action<View<Card, S, Sh>>;
-  function showCard(rows: readonly CardRow[], opts?: CardOptions): Action<Card>;
-  function showCard(input: CardDraw | readonly CardRow[], opts?: CardOptions) {
-    return act<Card | View<Card, S, Sh>>('s.card()', () => {
-      const make = (ctx: DrawContext, rows: readonly CardRow[], options?: CardOptions) =>
-        card(ctx, rows, { ...options, api: 's.card()' } as CardOptions);
-      const fade = { runTime: 0.35, shift: [0, -0.08] as Vec };
+  // A projected panel has one identity for its lifetime, even as its content and emphasis change.
+  type DrawPanel<Options> = (state: S, shown: Sh) => Options;
+  let panelNumber = 0;
+  function panelEntry<K extends 'lines' | 'rows', T, O extends { key?: string }, P extends Mobject>(
+    call: string, field: K, build: (ctx: DrawContext, items: readonly T[], options: O) => P,
+    input: readonly T[] | DrawPanel<O & Record<K, readonly T[]>>, opts: O,
+    fade: FadeOptions & { runTime: number },
+  ) {
+    return act<P | View<P, S, Sh>>(call, () => {
+      const make = (ctx: DrawContext, items: readonly T[], options: O) =>
+        build(ctx, items, { ...options, api: call });
       if (typeof input !== 'function') return enterPanel(make(drawing, input, opts), fade);
-      if (opts !== undefined) throw new TypeError('s.card(): return options with rows inside the drawing function');
-      const defaultKey = 'stage:card:' + ++cards;
-      const panel = api.view((state, shown, ctx) => {
+      if (Object.keys(opts).length) throw new TypeError(`${call}: return options with ${field} inside the drawing function`);
+      const defaultKey = 'stage:panel:' + ++panelNumber;
+      const panel = view(scene, (state, shown, ctx) => {
         const picture = input(state, shown);
-        if (!picture || !Object.hasOwn(picture, 'rows') || !Array.isArray(picture.rows))
-          throw new TypeError('s.card(): the drawing function must return an object with a rows array');
-        const { rows, key = defaultKey, ...options } = picture;
-        return make(ctx, rows, { ...options, key });
-      });
+        if (!picture || !Object.hasOwn(picture, field) || !Array.isArray(picture[field]))
+          throw new TypeError(`${call}: the drawing function must return an object with a ${field} array`);
+        return make(ctx, picture[field], { ...picture, key: picture.key ?? defaultKey });
+      }, { drawing, place: false });
       return enterPanel(panel, fade);
     });
+  }
+  type CardDraw = DrawPanel<CardOptions & { rows: readonly CardRow[] }>;
+  function showCard(draw: CardDraw): Action<View<Card, S, Sh>>;
+  function showCard(rows: readonly CardRow[], opts?: CardOptions): Action<Card>;
+  function showCard(input: CardDraw | readonly CardRow[], opts: CardOptions = {}) {
+    return panelEntry('s.card()', 'rows', card, input, opts, { runTime: 0.35, shift: [0, -0.08] });
+  }
+  type CodeDraw = DrawPanel<CodeBlockOptions & { lines: readonly string[] }>;
+  function showCode(draw: CodeDraw): Action<View<CodeBlock, S, Sh>>;
+  function showCode(lines: readonly string[], opts?: CodeBlockOptions): Action<CodeBlock>;
+  function showCode(input: CodeDraw | readonly string[], opts: CodeBlockOptions = {}) {
+    return panelEntry('s.code()', 'lines', code, input, opts, { runTime: 0.4 });
   }
 
   const api = {
@@ -644,10 +656,8 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
       if (keep) { kept = [...subjects]; keptZoom = zoom; }
       opening(scene, ...subjects, {zoom});
     },
-    /** Code on a panel, entered: the kit's `code(s, source, opts)`, faded in and kept. */
-    code(lines: readonly string[], opts: CodeBlockOptions = {}): Action<CodeBlock> {
-      return act('s.code()', () => enterPanel(code(drawing, lines, { ...opts, api: 's.code()' } as CodeBlockOptions), { runTime: 0.4 }));
-    },
+    /** Enter code. A projection returns lines and options together and gives a view for later syncs. */
+    code: showCode,
     /** A plain line of supporting text in the stage's secondary colour. */
     note(text: string, { at = [0, -3.9], size = 0.24 }: { at?: Vec; size?: number } = {}): Action<Text> {
       return act('s.note()', () => {
