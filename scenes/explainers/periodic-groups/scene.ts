@@ -280,6 +280,7 @@ export default class PeriodicGroupsExplainer extends Scene {
       listedCount: counted(actual, z),
       ghost: symbol === 'He',
     }, 1.2);
+    s.opening(notes);
 
     // ---- 5. the family: the jumps, explained --------------------------------------------
     await this.step('family', {

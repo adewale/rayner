@@ -5,7 +5,8 @@
     { "step": "fill", "targets": [{ "text": "run of 2" }, { "text": "run of 6" }, { "text": "run of 10" }, { "text": "run of 14" }, { "text": "Every full run is 2, 6, 10 or 14 cells" }] },
     { "step": "stack", "opening": true, "targets": [{ "key": "periodic-width:s" }, { "key": "periodic-width:d" }, { "key": "periodic-width:p" }, { "key": "periodic-width:f" }] },
     { "step": "names", "targets": [{ "text": "s: 2 columns" }, { "text": "d: 10 columns" }, { "text": "p: 6 columns" }, { "key": "periodic-symbol:2" }] },
-    { "step": "blocks", "targets": [{ "text": "d: 10 columns" }, { "text": "p: 6 columns" }, { "text": "2 + 10 + 6 = 18 numbered columns" }, { "key": "periodic-landing" }] },
+    { "step": "blocks", "targets": [{ "text": "d: 10 columns" }, { "text": "p: 6 columns" }] },
+    { "step": "blocks", "opening": true, "targets": [{ "text": "2 + 10 + 6 = 18 numbered columns" }, { "key": "periodic-landing" }] },
     { "step": "blocks", "settings": { "element": "he" }, "targets": [{ "text": "He?" }] },
     { "step": "family", "settings": { "element": "fe" }, "targets": [{ "text": "4d⁷ 5s¹" }, { "text": "3d⁶ 4s²" }, { "text": "Ru" }] }
   ]
