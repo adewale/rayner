@@ -318,7 +318,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
   const overlays = new Map<Mobject, (() => string) | undefined>();
   // Plain code speaks through its visible lines. An author's description belongs to the
   // object it was written for, and an explicit registration of the target wins.
-  onCodeReplacement(scene, (before, after) => {
+  const diffFrames = onCodeReplacement(scene, (before, after) => {
     if (overlays.has(before) && !overlays.get(before) && !overlays.has(after)) overlays.set(after, undefined);
   });
   const diagrams = new Set<Diagram>();
@@ -383,7 +383,9 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     for (const [m, describe] of overlays) {
       if (!present.has(m)) continue;
       // A part that describes itself says so whatever else describes the object; `describe` speaks for the rest.
-      const parts = partsSeen(m, (t) => !!t.text.trim() && (t.style.opacity ?? 1) >= 0.5);
+      const target = !describe && diffFrames.get(m);
+      const shown = target && !overlays.get(target) && !present.has(target) && scene.mobjects.includes(m) ? target : m;
+      const parts = partsSeen(shown, (t) => !!t.text.trim() && (t.style.opacity ?? 1) >= 0.5);
       seen.push(...parts.seen);
       if (describe) {
         if (!told.has(describe)) seen.push({ what: describe(), parts: [] });

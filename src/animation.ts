@@ -1869,6 +1869,10 @@ export function bindSuccessions(anims: readonly ScheduledAnimation[], scene: Sce
     // A scene-bound animation (one that changes its scene's state, such as an action) names its scene under playsOn.
     const host = (a as { [playsOn]?: Scene })[playsOn];
     if (host && host !== scene) throw new Error(`this.play(): ${animationName(a)} belongs to another scene; play it on the scene it was made for`);
+    if (a instanceof TransformDiff && replacesCode(a)) {
+      const stage = codeReplacements.get(scene);
+      if (stage) diffFrames.set(a, stage.frames);
+    }
     if (!(a instanceof AnimationGroup)) continue;
     a[playScene] = scene;
     bindSuccessions(membersOf(a), scene);
@@ -2433,10 +2437,17 @@ import { diffLines, diffTokens, hunkHeader } from './diff.ts';
 import type { Hunk } from './diff.ts';
 
 type CodeReplacement = (before: Code, after: Code) => void;
-const codeReplacements = new WeakMap<Scene, CodeReplacement>();
-/** @internal Notify the scene's stage when a diff replaces a top-level code block. */
-export function onCodeReplacement(scene: Scene, follow: CodeReplacement): void {
-  codeReplacements.set(scene, follow);
+type DiffFrame = WeakMap<Mobject, Code>;
+const codeReplacements = new WeakMap<Scene, { follow: CodeReplacement; frames: DiffFrame }>();
+const diffFrames = new WeakMap<TransformDiff, DiffFrame>();
+const replacesCode = (a: TransformDiff) =>
+  a.replace && !isRemover(a) && a.mobject === a.before && a.target === a.after;
+
+/** @internal Follow top-level code replacements. A seek can stop on the target frame before cleanup. */
+export function onCodeReplacement(scene: Scene, follow: CodeReplacement): DiffFrame {
+  const frames: DiffFrame = new WeakMap();
+  codeReplacements.set(scene, { follow, frames });
+  return frames;
 }
 
 export interface TransformDiffOptions extends AnimationOptions, Pick<TransformOptions, 'replace' | 'staged' | 'fadeMismatches'> {
@@ -2521,12 +2532,22 @@ export class TransformDiff extends Transform {
     this.doInterpolate(0);
   }
 
+  /** @internal At the target the old root still contains both sets of labels.
+   * Read the new lines without moving cleanup ahead of the frame sink. */
+  protected override doInterpolate(alpha: number): void {
+    super.doInterpolate(alpha);
+    const frames = diffFrames.get(this);
+    if (alpha === 1) frames?.set(this.before, this.after);
+    else frames?.delete(this.before);
+  }
+
   /** @internal */
   override [cleanUp](scene: Scene): void {
-    const replaced = this.replace && !isRemover(this) && this.mobject === this.before &&
-      this.target === this.after && scene.mobjects.includes(this.before);
+    const replaced = replacesCode(this) && scene.mobjects.includes(this.before);
     super[cleanUp](scene);
-    if (replaced && scene.mobjects.includes(this.after)) codeReplacements.get(scene)?.(this.before, this.after);
+    diffFrames.get(this)?.delete(this.before);
+    diffFrames.delete(this);
+    if (replaced && scene.mobjects.includes(this.after)) codeReplacements.get(scene)?.follow(this.before, this.after);
   }
 
   /** What it did with each glyph, once begun: how many were matched, morphed, faded out and faded in. */

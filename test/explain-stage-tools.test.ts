@@ -330,3 +330,44 @@ test('diff registration leaves custom descriptions, parent groups and untracked 
     assert.equal(scene.familyMembers().includes(b), mode !== 'explicit' && mode !== 'parent', mode);
   }
 });
+
+test('the last diff frame names exactly the landed lines even when there is no caption hold', async () => {
+  class Edit extends Scene {
+    override async construct() {
+      const s = stage(this, { heading: false });
+      const a = new Code(['const n = 5', 'n < 5  // false']);
+      const b = new Code(['const n = 5', 'n < 6  // true']);
+      await this.step('before');
+      await s.enter(a, { runTime: 0.2 });
+      await this.step('edit');
+      await this.play(new TransformDiff(a, b, { runTime: 0.5 }));
+    }
+  }
+  const frames = new StringSink(), scene = new Edit(frames);
+  await scene.run();
+  const end = scene.frameCount;
+  assert.equal(end, 21);
+  assert.equal(frames.frames.length, end + 1);
+  const final = await renderFrame(Edit, end);
+  assert.equal(toSvgString(final), frames.frames[end]);
+  const expected = { entries: [{ what: '2 labels', items: ['const n = 5', 'n < 6  // true'] }], changed: ['n < 6  // true'] };
+  assert.deepEqual(scene.derivedJson().picture, expected);
+  assert.deepEqual(final.derivedJson().picture, expected);
+});
+
+test('simultaneous code descriptions follow eased progress independently, including motion back from the target', async () => {
+  await loadFonts();
+  const frames: unknown[] = [];
+  const scene = new Scene({ async frame(s) { frames.push(s.derivedJson().picture); } });
+  const s = stage(scene, { heading: false });
+  const left = s.keep(new Code(['left v1'])), right = s.keep(new Code(['right v1']));
+  scene.add(left, right);
+  await scene.play(
+    new TransformDiff(left, new Code(['left v2']), { runTime: 0.2, rateFunc: t => 2 * Math.min(t, 1 - t) }),
+    new TransformDiff(right, new Code(['right v2']), { runTime: 0.2, rateFunc: t => Math.min(1, 2 * t) }),
+  );
+  assert.equal(frames.length, 6);
+  assert.deepEqual(frames[2], { entries: [{ what: '2 labels', items: ['left v2', 'right v2'] }] });
+  assert.match(JSON.stringify(frames[5]), /left v1/);
+  assert.doesNotMatch(JSON.stringify(frames[5]), /right v1/);
+});
