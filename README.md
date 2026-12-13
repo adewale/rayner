@@ -78,7 +78,9 @@ Rayner draws and describes the rows and updates the card between steps. The full
 
 In [Latest Search](https://oshineye.dev/projects/rayner/latest-search), can a page show a stale answer and still finish on the right one? Predict the result, inspect the tickets and change the order of replies. [Construct a counterexample](docs/DOMAIN-MODEL.md#a-difference-you-can-investigate) and send someone the moment the two rules first disagree.
 
-The progress bar follows one route. The model can loop, revisit states or have several things in flight. In [Hanoi](scenes/tutorial/hanoi/scene.ts), one rule governs the demonstration and your moves. The initial tower also gives Rayner the starting point for [exploring possible moves](docs/MACHINES.md#making-one). See how `s.view(drawTower, 'center')` keeps the [picture](docs/VIEWS.md) centred as disks move. [From a card to an animated model](docs/DOMAIN-MODEL.md)
+The progress bar follows one route. A model can loop, revisit states or have several things in flight. In [Hanoi](scenes/tutorial/hanoi/scene.ts), watch where disk 1 goes first. With one more disk, would it go to B or C? After the reveal, switch **Disks** from 3 to 4 and check your prediction. At the end, try your own route. The same rule governs the demonstration and your moves.
+
+The [drawing](scenes/tutorial/hanoi/picture.ts) fixes each peg in place. [`s.view(drawTower)`](docs/VIEWS.md) keeps those coordinates as the disks move. Rayner uses the initial tower to [explore possible moves](docs/MACHINES.md#making-one). [From a card to an animated model](docs/DOMAIN-MODEL.md)
 
 ## How are you working?
 
