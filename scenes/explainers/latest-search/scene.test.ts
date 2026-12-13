@@ -45,7 +45,7 @@ test('the public story compares both rules and shows each ticket decision in bot
   const p = await loadProject(LatestSearch, 'scenes/explainers/latest-search');
   assert.equal(p.scenarios.length,2);
   for(const v of p.scenarios){
-    assert.deepEqual(v.trace.steps.map(s=>s.step),['race','overwrite','tickets','reader-first','reader-ticket','reader-guard','page-only']);
+    assert.deepEqual(v.trace.steps.map(s=>s.step),['race','overwrite','tickets','reader-first','reader-ticket','reader-guard','repeat','page-only']);
     const order=v.values.order as 'new-first'|'old-first';
     const off=await runSearch(false,order),on=await runSearch(true,order);
     // The overwrite and guard steps are the race machines' states after the scenario's events: A and B start, then

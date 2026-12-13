@@ -66,7 +66,13 @@ export default class LruMru extends Scene {
     await show(4, 'Evicted');
 
     const lruHits = trace.lru.filter((r) => r.hit).length, mruHits = trace.mru.filter((r) => r.hit).length;
+    const replay = run('mru', SIZE, [...'ABCBD']);
     await this.step('rest', {
+      predict: {
+        prompt: 'Try A B C B D instead. The second B is a hit. Which item does MRU drop for D?',
+        options: trace.mru[2]!.cache,
+        answer: replay[4]!.evicted!,
+      },
       title: `LRU ${lruHits} hits, MRU ${mruHits}`,
       caption: next === 'loop'
         ? 'The loop asks for A, B, C and D again. LRU dropped A for D. Getting A back costs B, the next request. The pattern repeats and all eight requests miss. MRU dropped C, so A, B and D hit and only C misses on the second pass.'
@@ -75,10 +81,11 @@ export default class LruMru extends Scene {
     await show(8, 'Evicted');
 
     await this.step('verdict', {
+      line: `In A B C B D, the hit changes the order to ${replay[3]!.cache.join(' ')}. MRU now drops ${replay[4]!.evicted}.`,
       title: next === 'loop' ? 'A loop favours MRU' : 'Reuse favours LRU',
       caption: next === 'loop'
-        ? `On this loop MRU hits ${mruHits} times and LRU ${lruHits}. Four items do not fit in three slots, which is when Chou and DeWitt recommend MRU for a repeated scan; a file that fits should stay in memory. The counts leave out what tracking recency costs.`
-        : `On this pattern LRU hits ${lruHits} times and MRU ${mruHits}, because the items just used are the next ones requested. The counts cover eight requests through three slots and leave out what tracking recency costs.`,
+        ? `On the card’s original loop MRU hits ${mruHits} times and LRU ${lruHits}. Four items do not fit in three slots, which is when Chou and DeWitt recommend MRU for a repeated scan; a file that fits should stay in memory. The counts leave out what tracking recency costs.`
+        : `On the card’s original pattern LRU hits ${lruHits} times and MRU ${mruHits}, because the items just used are the next ones requested. The counts cover eight requests through three slots and leave out what tracking recency costs.`,
     });
     await show(8, 'Hits');
   }

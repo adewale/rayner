@@ -8,7 +8,7 @@ import type { Stage, DrawContext, StagedStepsOptions, Diagram } from '../../../e
 
 /** The reader's program for each scenario, and the line whose send() the page asks about. */
 export const PROGRAMS = {
-  connecting: { lines: ['const ws = new WebSocket(url);', 'ws.send("hi");'], ask: 1, server: 'The server has not answered yet' },
+  connecting: { lines: ['const ws = new WebSocket(url);', 'ws.send("bye");'], ask: 1, server: 'The server has not answered yet' },
   closing: { lines: ['const ws = new WebSocket(url);', 'ws.onopen = () => {', '  ws.send("hi");', '  ws.close();', '  ws.send("bye");', '};'], ask: 4, server: 'The server accepted, so open fired' },
 } as const;
 export type When = keyof typeof PROGRAMS;
@@ -20,10 +20,10 @@ export function frames(stage: Stage, which: When, predict: { options: string[]; 
     {
       id: 'ask',
       title: 'What does this send() do?',
-      line: 'Predict, then press Next.',
+      line: 'Predict what happens to "bye", then try the other timing.',
       caption:
         which === 'connecting'
-          ? 'You create a WebSocket and, on the very next line, call ws.send("hi"). The server has not answered the handshake yet. Does send() throw, send the message, or return without sending it?'
+          ? 'You create a WebSocket and, on the very next line, call ws.send("bye"). The server has not answered the handshake yet. Does send() throw, send the message, or return without sending it?'
           : 'Your socket opens, and its open handler sends "hi", calls ws.close(), then calls ws.send("bye") on the next line. Does that last send() throw, send the message, or return without sending it?',
       predict,
       state: { lines: [...program.lines], ask: program.ask, server: program.server },

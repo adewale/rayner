@@ -13,8 +13,7 @@ export function frames(stage: Stage, which: Request, answer: string) {
       title: 'Does this request need the database?',
       line: `Predict: how many database reads does a cache ${which} need?`,
       predict: { options: ['0', '1', '2'], answer: String(reads) },
-      caption:
-        'You are reviewing a change to getUser. Today a repeat visit one second later costs another database query. The proposed cache checks for a saved user first. A hit finds the user, a miss does not. Count database reads separately from cache operations.',
+      caption: `Call getUser twice for Ada. The cache starts empty, so the first lookup misses. The second finds Ada’s saved row under user:7 while it is visible and fresh. Focus on the ${which === 'hit' ? 'second' : 'first'} lookup. Count database reads separately from cache operations.`,
       state: { request: which, beforeReads: 1, afterReads: reads },
       draw: (st, s) =>
         new Group(
@@ -26,10 +25,7 @@ export function frames(stage: Stage, which: Request, answer: string) {
       id: 'reader-outcome',
       title: which === 'hit' ? 'Answer: the hit skips the database' : 'Answer: the miss still reads the database',
       line: which === 'hit' ? 'The key already has a stored value.' : 'The key has no stored value yet.',
-      caption:
-        which === 'hit'
-          ? `${answer}. KV, the cache, already holds this user, so the request returns the saved value with zero database reads. Switch to the miss to see what the saving costs when the value is not there.`
-          : `${answer}. Trace a miss. The request checks KV, queries the database and saves the result in KV. If each visitor has a different user ID and KV starts empty, which operation will this change save?`,
+      caption: `${answer}. The first lookup reads Ada’s row from D1 and saves it in KV under user:7 for 300 seconds. The second returns that saved row. Together they cost ${counted(readCount('miss') + readCount('hit'), 'database read', { words: true })} instead of two.`,
       state: { request: which, reads },
       draw: (st, s) =>
         new Group(

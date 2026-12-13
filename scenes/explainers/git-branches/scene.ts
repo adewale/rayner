@@ -26,7 +26,8 @@ export default class GitBranches extends Scene {
       merged = frames.at(-1)!,
       moved = moveMainToFeature(before),
       lost = unreachable(moved),
-      other = gitStory(!advanced).at(-1)!;
+      other = gitStory(!advanced).at(-1)!,
+      empty = gitStory(true, null).at(-1)!;
     const shown = (frame: GitFrame, extra: Record<string, unknown> = {}) => ({
       frame,
       files: currentFiles(frame),
@@ -37,6 +38,7 @@ export default class GitBranches extends Scene {
     type Shown = { frame: GitFrame; advanced: boolean };
     // After the merge: M with two parents when main had moved on, else main moved to B.
     const mergeNote = (st: Shown) => (st.advanced ? 'M records parents C and B.' : 'main moves to existing commit B.');
+    const predictMerge = (frame: GitFrame) => ({ options: ['Move main to B', 'Create M'], answer: frame.merge === 'commit' ? 'Create M' : 'Move main to B' });
     const intro =
       'Both branches started at A, where colour.txt is blue. On feature, B made it green.';
     const lessons = [
@@ -75,7 +77,7 @@ export default class GitBranches extends Scene {
           : 'Main’s commit, A, is B’s parent, so B already holds everything main had. git merge feature moves main from A to B without a new commit, which Git calls a fast-forward and does by default, and colour.txt turns green. A merge needs a new commit when each branch has a commit the other lacks; here A is already reachable from B.',
         state: shown(merged),
         // Whether the other history's merge writes a commit, from the model.
-        predict: { options: ['Move main to B', 'Create M'], answer: other.merge === 'commit' ? 'Create M' : 'Move main to B' },
+        predict: predictMerge(other),
         draw: (st: Shown, s: DrawContext) => picture(s, st.frame, mergeNote(st)),
       },
       {
@@ -85,9 +87,17 @@ export default class GitBranches extends Scene {
         caption: advanced
           ? 'Here main still points at A, B’s parent. git merge feature moves main to B without a new commit, which Git calls a fast-forward, and colour.txt turns green. Git fast-forwards by default; the option --no-ff would make a merge commit here anyway, by choice, though no edit would be lost without one.'
           : 'Here main made C, adding Home. B does not contain C, so moving main to B would drop that edit from main’s history. git merge feature creates M with parents C and B, keeping green and Home. --no-ff can request a commit even when a fast-forward could keep both histories.',
+        predict: { ...predictMerge(empty), prompt: 'Suppose main makes an empty commit C after A. What does git merge feature do by default?' },
         state: { frame: other, files: currentFiles(other), advanced: !advanced },
-        // The other history's merge: its state says which.
         draw: (st: Shown, s: DrawContext) => picture(s, st.frame, mergeNote(st)),
+      },
+      {
+        id: 'empty',
+        title: 'Even an empty C makes Git create M here',
+        line: 'Follow the arrows from B. Can you reach C?',
+        caption: 'An empty commit C has exactly the files of its parent A. Before merging, main still has blue and feature has green, just as in the fast-forward case. But B cannot reach C. Git creates M with parents C and B to keep both histories. Compare the files below with the fast-forward result. They match exactly.',
+        state: { frame: empty, files: currentFiles(empty) },
+        draw: (st: { frame: GitFrame }, s: DrawContext) => picture(s, st.frame, 'M and B have identical files.'),
       },
     ];
     await stage(this, { style: 'github-light', headingSize: 0.6 }).steps(lessons);

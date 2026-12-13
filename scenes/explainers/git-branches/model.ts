@@ -1,5 +1,5 @@
-// The git-branches explainer's model: two branches from A, feature's B changing colour.txt, main's C (in the
-// diverged history) adding title.txt, and the merge: M with parents C and B, or main fast-forwarded to B.
+// The git-branches explainer's model: two branches from A, feature's B changing colour.txt, main's optional
+// C (adding title.txt or leaving A’s files untouched), and the merge: M with parents C and B, or main fast-forwarded to B.
 // Its ordinary merges match real Git with merge.ff=true (model.test.ts). It does not model
 // squash merges, rebases, conflicts or octopus merges; --ff-only (which would refuse the diverged merge) and
 // --no-ff (which can choose a commit where a fast-forward would do) are not states it draws. "No branch
@@ -7,7 +7,7 @@
 // outside it, and an unreachable commit is still stored.
 export interface LessonCommit {id: string; parents: string[]; colour: string; title: string | null}
 export interface GitFrame {commits: LessonCommit[]; main: string; feature: string | null; head: 'main' | 'feature'; current: string; merge: 'none' | 'commit' | 'fast-forward'}
-export function gitStory(advanced: boolean): GitFrame[] {
+export function gitStory(advanced: boolean, title: 'Home' | null = 'Home'): GitFrame[] {
   const commits: LessonCommit[] = [{id: 'A', parents: [], colour: 'blue', title: null}];
   let main = 'A', feature: string | null = null, head: 'main' | 'feature' = 'main';
   const frames: GitFrame[] = [];
@@ -16,9 +16,9 @@ export function gitStory(advanced: boolean): GitFrame[] {
   feature = 'A'; frame();
   head = 'feature'; commits.push({id: 'B', parents: ['A'], colour: 'green', title: null}); feature = 'B'; frame();
   head = 'main'; frame();
-  if (advanced) {commits.push({id: 'C', parents: ['A'], colour: 'blue', title: 'Home'}); main = 'C';}
+  if (advanced) {commits.push({id: 'C', parents: ['A'], colour: 'blue', title}); main = 'C';}
   frame();
-  if (advanced) {commits.push({id: 'M', parents: ['C', 'B'], colour: 'green', title: 'Home'}); main = 'M';}
+  if (advanced) {commits.push({id: 'M', parents: ['C', 'B'], colour: 'green', title}); main = 'M';}
   else main = 'B';
   frame(advanced ? 'commit' : 'fast-forward');
   return frames;

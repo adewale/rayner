@@ -3,7 +3,7 @@ import type { Refusal } from '../../../explain/index.ts';
 // A controlled JavaScript promise run, not a network benchmark. Search A is
 // started first; search B is the latest intent. We choose the completion order
 // by resolving their promises explicitly, without sleeps or invented latency.
-// Its limits: both requests succeed, the page starts empty (so "nothing yet" is not
+// Its limits: all requests succeed, the page starts empty (so "nothing yet" is not
 // an application that keeps earlier results), and in the two drawn orders both have
 // started before either lands (the race machine also explores "ca" landing before
 // "cat" starts). There is no debounce, abort, retry, loading state, error UI or
@@ -21,9 +21,9 @@ export interface SearchSnapshot {
 }
 
 /** The same ticket check that the scene displays in its code panel. */
-export function createSearch(guarded: boolean, publish: (result: Query) => void) {
+export function createSearch<T = Query>(guarded: boolean, publish: (result: T) => void) {
   let latest = 0;
-  return (job: Promise<Query>) => {
+  return (job: Promise<T>) => {
     const ticket = ++latest;
     return job.then(result => {
       if (!guarded || ticket === latest) publish(result);
@@ -127,13 +127,33 @@ export interface Lifetime { query: Query; start: number; land: number }
 /** What the page shows from one event's tick until the next change; `to` is null for the final display. */
 export interface PageSpan { from: number; to: number | null; shown: Query | null }
 
+function pending<T = Query>() {
+  let resolve!: (result: T) => void;
+  const promise = new Promise<T>(done => { resolve = done; });
+  return { promise, resolve };
+}
+
+/** A changing index gives the two “ca” requests different hit counts. Resolve newest first. */
+export async function repeatSearch() {
+  const requests = [{ query: 'ca', hits: 2 }, { query: 'cat', hits: 1 }, { query: 'ca', hits: 8 }];
+  let byTicket = 0, byText = 0;
+  const start = createSearch<number>(true, hits => { byTicket = hits; });
+  const jobs = requests.map(({ query, hits }, i) => {
+    const { promise, resolve } = pending<number>();
+    return { ticket: i + 1, query, hits, resolve, done: start(promise) };
+  });
+  const arrivals = [];
+  for (const { ticket, query, hits, resolve, done } of jobs.reverse()) {
+    resolve(hits);
+    await done;
+    if (query === requests.at(-1)!.query) byText = hits;
+    arrivals.push({ ticket, query, hits, byText, byTicket });
+  }
+  return arrivals;
+}
+
 /** Ticks count the run's events in order (each start, then each landing); they are not elapsed time. */
 export async function runSearch(guarded: boolean, order: CompletionOrder): Promise<{ snapshots: SearchSnapshot[]; lifetimes: Lifetime[]; page: PageSpan[] }> {
-  const pending = () => {
-    let resolve!: (result: Query) => void;
-    const promise = new Promise<Query>(done => { resolve = done; });
-    return { promise, resolve };
-  };
   const a = pending(), b = pending();
   const writes: Query[] = [], completed: Query[] = [];
   let shown: Query | null = null;

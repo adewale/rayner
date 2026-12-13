@@ -107,7 +107,7 @@ At 5 the result flips from false to true. Set `n` to 4. The edit still happens, 
 npm run rayner -- preview scenes/tutorial/lru-mru --watch
 ```
 
-Which cache entry should you drop? Change only the last four requests to reverse the winner. Here the same two columns persist while a different row lights up. A [view](VIEWS.md) keeps those columns tied to the model.
+Which cache entry should you drop? Change only the last four requests to reverse the winner. Then predict what a second request for B would change just before D arrives. Here the same two columns persist while a different row lights up. A [view](VIEWS.md) keeps those columns tied to the model.
 
 ### `script.md`
 
@@ -118,7 +118,7 @@ Which cache entry should you drop? Change only the last four requests to reverse
 - **Reader:** a developer choosing a replacement policy who assumes recently used data is always worth keeping.
 - **Answer:** LRU evicts the item used longest ago
 - **Changed condition:** the last four of eight requests through three slots. After A B C D, repeating A B C D gives LRU 0 hits and MRU 3; changing them to C D C D gives LRU 4 and MRU 0. The first four requests, and so the first eviction, are the same in both.
-- **Reader's own work:** predict which item each policy evicts when D arrives; switch the requests between A B C D again and C D C D; answer the reader questions.
+- **Reader's own work:** Predict which item each policy evicts for D. Switch the last four requests. Then predict what MRU would drop if B were requested again just before D.
 - **Checked against:** the four-slot eviction sequences in Wikipedia’s worked examples, tested in `model.test.ts`. The three-slot hit counts come from this model.
 - **Grounding:** read: Wikipedia’s “Cache replacement policies” (revision 1376205644) and Chou and DeWitt on repeated scans (VLDB 1985)
 - **Leaves out:** the cost of tracking recency, latency, and random access, where Chou and DeWitt report that the choice is immaterial; the hit counts are for eight requests through three slots.
@@ -184,6 +184,14 @@ test("LRU matches Wikipedia's example: E replaces A, then F replaces B", () => {
 
 test("MRU matches Wikipedia's example: E replaces D, then D replaces C", () => {
   assert.equal(evictions('mru', 'ABCDECDB'), '- - - - D - C -');
+});
+
+test('a hit on B before D changes the MRU victim from C to B', () => {
+  const replay = run('mru', 3, [...'ABCBD']);
+  assert.equal(run('mru', 3, [...'ABCD'])[3]!.evicted, 'C');
+  assert.equal(replay[3]!.hit, true);
+  assert.deepEqual(replay[3]!.cache, ['B', 'C', 'A']);
+  assert.equal(replay[4]!.evicted, 'B');
 });
 ```
 
@@ -259,7 +267,13 @@ export default class LruMru extends Scene {
     await show(4, 'Evicted');
 
     const lruHits = trace.lru.filter((r) => r.hit).length, mruHits = trace.mru.filter((r) => r.hit).length;
+    const replay = run('mru', SIZE, [...'ABCBD']);
     await this.step('rest', {
+      predict: {
+        prompt: 'Try A B C B D instead. The second B is a hit. Which item does MRU drop for D?',
+        options: trace.mru[2]!.cache,
+        answer: replay[4]!.evicted!,
+      },
       title: `LRU ${lruHits} hits, MRU ${mruHits}`,
       caption: next === 'loop'
         ? 'The loop asks for A, B, C and D again. LRU dropped A for D. Getting A back costs B, the next request. The pattern repeats and all eight requests miss. MRU dropped C, so A, B and D hit and only C misses on the second pass.'
@@ -268,10 +282,11 @@ export default class LruMru extends Scene {
     await show(8, 'Evicted');
 
     await this.step('verdict', {
+      line: `In A B C B D, the hit changes the order to ${replay[3]!.cache.join(' ')}. MRU now drops ${replay[4]!.evicted}.`,
       title: next === 'loop' ? 'A loop favours MRU' : 'Reuse favours LRU',
       caption: next === 'loop'
-        ? `On this loop MRU hits ${mruHits} times and LRU ${lruHits}. Four items do not fit in three slots, which is when Chou and DeWitt recommend MRU for a repeated scan; a file that fits should stay in memory. The counts leave out what tracking recency costs.`
-        : `On this pattern LRU hits ${lruHits} times and MRU ${mruHits}, because the items just used are the next ones requested. The counts cover eight requests through three slots and leave out what tracking recency costs.`,
+        ? `On the card’s original loop MRU hits ${mruHits} times and LRU ${lruHits}. Four items do not fit in three slots, which is when Chou and DeWitt recommend MRU for a repeated scan; a file that fits should stay in memory. The counts leave out what tracking recency costs.`
+        : `On the card’s original pattern LRU hits ${lruHits} times and MRU ${mruHits}, because the items just used are the next ones requested. The counts cover eight requests through three slots and leave out what tracking recency costs.`,
     });
     await show(8, 'Hits');
   }

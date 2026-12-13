@@ -8,7 +8,8 @@ test('the displayed functions incur the reads on each route and only fill KV on 
   const execute = (code: string[]) => runInNewContext(`(${code.join('\n')})`, { SQL: 'query' });
   const before = execute(BEFORE_CODE), after = execute(AFTER_CODE);
   const calls: string[] = [];
-  let cached: string | null = null, row: { id: number } | null = { id: 7 };
+  const ada = { id: 7, name: 'Ada' };
+  let cached: string | null = null, row: typeof ada | null = ada;
   const env = {
     KV: {
       get(key: string, format: string) {
@@ -37,7 +38,10 @@ test('the displayed functions incur the reads on each route and only fill KV on 
   assert.deepEqual(await before(7, env), row);
   assert.deepEqual(calls.splice(0), ['D1']);
   for (const request of ['miss', 'hit'] as const) {
-    assert.deepEqual(await after(7, env), row);
+    const result = await after(7, env);
+    assert.deepEqual(result, ada);
+    assert.equal(cached, JSON.stringify(ada), 'the first lookup stores Ada under user:7 for the second');
+    if (request === 'hit') assert.notEqual(result, ada, 'the second lookup returns the parsed KV copy');
     assert.equal(readCount(request), calls.filter(op => op === 'D1').length);
     assert.deepEqual(calls.splice(0), request === 'miss' ? ['get', 'D1', 'put'] : ['get']);
   }

@@ -8,6 +8,8 @@ import {labelPaperPixels} from '../lib/oracle/diagram-paper-native.ts';
 test('state-machine: its socket card shows the traced state at every step after the opening, in every scenario', async () => {
   const project = await loadProject(StateMachine, 'scenes/explainers/state-machine');
   for (const scenario of project.scenarios) {
+    const opening = scenario.trace.steps[0]!.state as { lines: string[]; ask: number };
+    assert.equal(opening.lines[opening.ask]!.trim(), 'ws.send("bye");', 'both predictions ask about the same message');
     const expected = scenario.values.when === 'connecting' ? ['ask', 'answer', 'open', 'send'] : ['ask', 'answer', 'closed'];
     assert.deepEqual(scenario.trace.steps.map((s) => s.step), expected);
     const checked = await viewFollowsState(scenario.Scene, (scene) => (scene as unknown as { readout?: StateView }).readout);

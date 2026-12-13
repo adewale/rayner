@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import type { TraceOf } from '../../../explain/testing.ts';
 import { having } from '../../../explain/index.ts';
-import { assertStepState } from '../../../explain/testing.ts';
+import { assertStepState, pictureWordsAt } from '../../../explain/testing.ts';
 import { raceLifetimes, racePage, raceReplay } from './model.ts';
 import type { RaceState } from './model.ts';
 import type { Decision } from './picture.ts';
@@ -24,6 +24,9 @@ export async function check(trace: TraceOf<typeof LatestSearchExplainer>, values
     assert.equal(r.latest, 2);
     assert.equal(r.accepted, query === 'B');
   }
+  const repeated = pictureWordsAt(trace, 'repeat').full;
+  assert.ok(repeated.includes('Ticket. Query. Hits. By text. By ticket. 3. ca. 8. 8. 8. 2. cat. 1. 8. 8. 1. ca. 2. 2. 8.'), 'both “ca” responses in landing order and both page counts');
+  assert.match(repeated, /Text shows 2 hits\. Tickets keep 8\./);
   const before = reading('reader-first');
   assert.equal(before.off.shown, first);
   assert.equal(before.on.shown, newFirst ? 'B' : null);

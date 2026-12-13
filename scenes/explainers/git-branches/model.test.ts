@@ -6,15 +6,15 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { gitStory, currentFiles, history, moveMainToFeature, unreachable } from './model.ts';
 
-test('branch labels, parents and checked-out files match real Git through both merge histories',()=>{
-  for(const advanced of [false,true]) {
+test('branch labels, parents and checked-out files match real Git through the linear, edited and empty-commit histories',()=>{
+  for(const [advanced,title] of [[false,null],[true,'Home'],[true,null]] as const) {
     const dir=mkdtempSync(join(tmpdir(),'rayner-git-lesson-'));
     const git=(...args:string[])=>execFileSync('git',args,{cwd:dir,encoding:'utf8',env:{...process.env,GIT_CONFIG_NOSYSTEM:'1',GIT_CONFIG_GLOBAL:'/dev/null',GIT_AUTHOR_NAME:'Lesson',GIT_AUTHOR_EMAIL:'lesson@example.invalid',GIT_COMMITTER_NAME:'Lesson',GIT_COMMITTER_EMAIL:'lesson@example.invalid',GIT_AUTHOR_DATE:'2026-01-01T00:00:00Z',GIT_COMMITTER_DATE:'2026-01-01T00:00:00Z'}}).trim();
     const commit=(name:string)=>{git('add','.');git('-c','commit.gpgsign=false','commit','-m',name);};
     const contents=(file:string)=>{try{return readFileSync(join(dir,file),'utf8').trim();}catch{return null;}};
     try {
       git('init','-q','-b','main');writeFileSync(join(dir,'colour.txt'),'blue\n');commit('A');
-      const frames=gitStory(advanced);
+      const frames=gitStory(advanced,title);
       const compare=(i:number)=>{
         const expected=frames[i]!;
         assert.equal(git('branch','--show-current'),expected.head);
@@ -34,9 +34,15 @@ test('branch labels, parents and checked-out files match real Git through both m
       compare(0);git('branch','feature');compare(1);
       git('switch','-q','feature');writeFileSync(join(dir,'colour.txt'),'green\n');commit('B');compare(2);
       git('switch','-q','main');compare(3);
-      if(advanced){writeFileSync(join(dir,'title.txt'),'Home\n');commit('C');}compare(4);
+      if(advanced && title){writeFileSync(join(dir,'title.txt'),'Home\n');commit('C');}
+      else if(advanced) git('commit','-q','--allow-empty','-m','C');
+      compare(4);
       git('-c','merge.ff=true','-c','commit.gpgsign=false','merge','--no-edit','-m','M','feature');compare(5);
       assert.equal(frames[5]!.merge,advanced?'commit':'fast-forward');
+      if (advanced && !title) {
+        assert.equal(git('rev-parse','main^1^{tree}'),git('rev-parse','main^1^1^{tree}'),'C has A’s tree');
+        assert.equal(git('rev-parse','main^{tree}'),git('rev-parse','feature^{tree}'),'M has B’s tree');
+      }
     } finally {rmSync(dir,{recursive:true,force:true});}
   }
 });

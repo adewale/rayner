@@ -70,7 +70,7 @@ test('send() throws InvalidStateError only in CONNECTING, and returns without se
 });
 
 test('the page’s two opening programs, run as written on Node’s WebSocket', async () => {
-  // const ws = new WebSocket(url); ws.send("hi");
+  // const ws = new WebSocket(url); ws.send("bye");
   assert.deepEqual(await program(server, 'connecting'), { threw: 'InvalidStateError', received: [], clean: true });
   // ws.onopen = () => { ws.send("hi"); ws.close(); ws.send("bye"); };
   assert.deepEqual(await program(server, 'closing'), { threw: null, received: ['hi'], clean: true });

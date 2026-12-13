@@ -4,9 +4,9 @@
 - **Answer:** A hit saves the database read; a miss still makes it, and adds a cache read and write
 - **Changed condition:** the request followed. A hit reads KV and returns with zero database reads; a miss makes the original database query and fills KV, adding a KV read and a KV write, so it does more work than before the change.
 - **Reader's own work:** predict the database read count for a hit and a miss before the change is shown; switch between the hit and the miss; the three check questions apply the paths to a hit rate, a job that never repeats a lookup, and a user who does not exist.
-- **Checked against:** the real git CLI: `fidelity.ts` diffs the before and after code (`code.ts`) with `git diff --no-index` and holds the diff step's TransformDiff hunks and line counts to it, and checks each scenario's read count and walked path. `model.test.ts` runs both displayed functions against local KV and D1 stand-ins and counts their operations, including two requests for a missing user. It does not contact Cloudflare.
+- **Checked against:** the real git CLI: `fidelity.ts` diffs the before and after code (`code.ts`) with `git diff --no-index` and holds the diff step's TransformDiff hunks and line counts to it, and checks each scenario's read count and walked path. `model.test.ts` runs both displayed functions against local KV and D1 stand-ins and counts their operations, including two consecutive lookups of Ada under user:7 and two requests for a missing user. It does not contact Cloudflare.
 - **Grounding:** live: git diff, run on the before and after code
-- **Leaves out:** latency and price (it counts database reads, not a benchmark); expiry beyond the 300-second TTL, invalidation, failed writes, concurrent fills, service failures, and the delay before a write made in one location is visible in another. It demonstrates the code and diagram edit and one request's path, not a deployed cache.
+- **Leaves out:** latency and price (it counts database reads, not a benchmark); expiry beyond the 300-second TTL, invalidation, failed writes, concurrent fills, service failures, and the delay before a write made in one location is visible in another. The two lookups assume the first write is visible to the second while the entry is still fresh.
 
 ## Check yourself
 

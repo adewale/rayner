@@ -2,7 +2,7 @@ import { exploreModel } from '../../../explain/testing.ts';
 import { test } from 'node:test';
 import { isRefusal } from '../../../explain/index.ts';
 import assert from 'node:assert/strict';
-import { createSearch, runSearch, SEARCH_CODE, raceStart, raceNext, raceReplay, raceShowsStale, RACE_EVENTS } from './model.ts';
+import { createSearch, runSearch, repeatSearch, SEARCH_CODE, raceStart, raceNext, raceReplay, raceShowsStale, RACE_EVENTS } from './model.ts';
 import type { Lifetime, Query, RaceEvent } from './model.ts';
 
 /** The page after `events`, from createSearch and real promises resolved in that order. */
@@ -26,6 +26,11 @@ async function promiseRun(guarded: boolean, events: readonly RaceEvent[]) {
 }
 
 test('tickets distinguish repeated query text and do not invent an error fallback', async () => {
+  assert.deepEqual(await repeatSearch(), [
+    { ticket: 3, query: 'ca', hits: 8, byText: 8, byTicket: 8 },
+    { ticket: 2, query: 'cat', hits: 1, byText: 8, byTicket: 8 },
+    { ticket: 1, query: 'ca', hits: 2, byText: 2, byTicket: 8 },
+  ]);
   const deferred = () => {
     let resolve!: (value: 'A' | 'B') => void;
     const promise = new Promise<'A' | 'B'>(done => { resolve = done; });

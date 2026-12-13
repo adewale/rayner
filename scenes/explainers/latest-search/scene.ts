@@ -1,13 +1,13 @@
-import { Scene, Transform, AnimationGroup, Succession, Cross } from '../../../src/index.ts';
+import { Scene, Group, Transform, AnimationGroup, Succession, Cross } from '../../../src/index.ts';
 import { rushInto } from '../../../extras/index.ts';
 import type { Choreography, Transition, ExplainerMeta } from '../../../explain/index.ts';
 import type { ScheduledAnimation } from '../../../src/index.ts';
 import { stage, setting, settingsOf, answerOf, Machine, having } from '../../../explain/index.ts';
 import { TYPED, story, raceTimeline, raceTracks, raceWords, tickX, trackY } from './picture.ts';
 import type { RaceStep, LatestSearchState } from './picture.ts';
-import { raceStart, raceNext, raceShowsStale, RACE_EVENTS } from './model.ts';
+import { raceStart, raceNext, raceShowsStale, repeatSearch, RACE_EVENTS } from './model.ts';
 import type { RaceState, RaceEvent } from './model.ts';
-import { card } from '../../../explain/drawing.ts';
+import { card, table, label } from '../../../explain/drawing.ts';
 import { checkedBy } from '../lib/claims.ts';
 
 // The story (script.md): the race without a guard first, then the ticket as its fix. Search A is
@@ -34,7 +34,7 @@ export default class LatestSearchExplainer extends Scene {
     ],
   } satisfies ExplainerMeta;
   static settings = [
-    setting('order', 'Which search answers first', [
+    setting('order', 'First reply in the two-search race', [
       ['new-first', '“cat” answers first'],
       ['old-first', '“ca” answers first'],
     ]),
@@ -127,6 +127,24 @@ export default class LatestSearchExplainer extends Scene {
     await played(overwrite, off);
     await s.steps(middle, { kind: 'short' });
     await played(guard, on);
+
+    const arrivals = await repeatSearch(), first = arrivals[0]!, last = arrivals.at(-1)!;
+    await s.steps([{
+      id: 'repeat',
+      title: `A separate example repeats “${first.query}” after “${arrivals[1]!.query}”`,
+      line: `Tickets arrive in order ${arrivals.map(r => r.ticket).join(', ')}. Which count should stay?`,
+      caption: `A shop adds stock between two searches for “${first.query}”. Ticket ${first.ticket} finds ${first.hits} matches and arrives first. Both checks ignore the reply for “${arrivals[1]!.query}”. Ticket ${last.ticket} arrives last with ${last.hits} matches. Its text matches the input again, so a text check shows ${last.byText} hits. The ticket check keeps ${last.byTicket}.`,
+      state: { arrivals },
+      draw: (st, s) => {
+        const last = st.arrivals.at(-1)!;
+        return new Group(
+          table(s, ['Ticket', 'Query', 'Hits', 'By text', 'By ticket'],
+            st.arrivals.map(r => ({ key: String(r.ticket), cells: [r.ticket, r.query, r.hits, r.byText, r.byTicket] })),
+            { key: 'replies', columns: { left: -7, right: 7 }, at: [0, 2], gap: 1.25, size: 0.68 }),
+          label(s, `Text shows ${last.byText} hits. Tickets keep ${last.byTicket}.`, { at: [0, -3.1], size: 0.64 }),
+        );
+      },
+    }], { kind: 'short' });
 
     await this.step('page-only', {
       title: 'A blank page can hide a running search',

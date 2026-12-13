@@ -201,9 +201,7 @@ export default class CacheMRExplainer extends Scene {
       line: hit
           ? 'Lines 2 to 4 run; the hit returns before line 5’s D1 query.'
           : 'After the empty lookup, lines 5 to 10 read D1, write KV and return.',
-      caption: hit
-          ? 'Walked through the edited diagram and code, the hit takes KV’s hit branch: lines 2 and 3 read KV and line 4 returns what it found, before line 5’s D1 query. The two rows put both paths side by side: the miss row carries the read this request avoids and the 300-second write it does not need.'
-          : 'Walked through the edited diagram and code, the miss finds nothing at line 4 and runs on: lines 5 and 6 read D1 as before the change, lines 7 to 9 write the row to KV for 300 seconds, and line 10 returns it. A later lookup for the same user can take the hit row until that entry expires, although KV can take 60 seconds or longer to show a new write in other locations.',
+      caption: `Walked through the edited diagram and code, the ${which} is Ada’s ${hit ? 'second' : 'first'} lookup. With KV empty, getUser(7, env) reads Ada’s row from D1 at lines 5 and 6. Lines 7 to 9 save it under user:7 for 300 seconds. While that entry is visible and fresh, the next getUser(7, env) returns Ada at line 4. D1 reads drop from ${readCount('miss')} to ${readCount('hit')}. Other locations can take 60 seconds or longer to see the write.`,
     });
     await showFlow({ notes: [], dim: [...new Set(path.flat())] });
     await flow.walk(path);
