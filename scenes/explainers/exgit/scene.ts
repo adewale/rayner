@@ -2,10 +2,10 @@ import type { Evidence, Box } from '../../../src/index.ts';
 import { Scene, FadeIn, FadeOut } from '../../../src/index.ts';
 import { stage, setting, settingsOf, regionBox, answerOf, having } from '../../../explain/index.ts';
 import type { Diagram, Side, View, ExplainerMeta } from '../../../explain/index.ts';
-import type { CodeBlock } from '../../../explain/drawing.ts';
+import { code } from '../../../explain/drawing.ts';
 import { type Repo, parseTree } from './model.ts';
 import { objectLines, secondCommit } from './objects.ts';
-import { short, blobCells, blobIdRow, rowWords, codePanel, hashArrow, abbrevBrace, commitRows, sharedBlob, idLabel, changedId, pairCounts } from './picture.ts';
+import { short, blobCells, blobIdRow, rowWords, hashArrow, abbrevBrace, commitRows, sharedBlob, idLabel, changedId, pairCounts } from './picture.ts';
 import type { RowState } from './picture.ts';
 import { checkedBy } from '../lib/claims.ts';
 import { field } from '../lib/field.ts';
@@ -88,27 +88,27 @@ export default class GitExplainer extends Scene {
       s = stage(this, { headingSize: 0.6, style: STYLE }),
       emphasis = s.look.emphasis,
       colours = s.look;
-    /**
-     * A code view: the lines `lines(state)` gives, laid out as s.code lays them out, with its bar on the
-     * focus `shown` records for `name`. The panel describes itself and says what it emphasises.
-     */
+    // A panel owns its highlight. Its key, recorded focus and view share one name.
     const codeView = (name: string, at: Box, lines: (g: GitState) => string[]) => {
-      const draw = (g: GitState, shown: GitShown) => {
-        const focus = shown.focus?.[name];
-        return codePanel(s.drawing, name, lines(g), at, focus);
+      const v = s.view((state, shown, drawing) => {
+        const lit = shown.focus?.[name];
+        return code(drawing, lines(state), { at, key: `exgit-${name}`, lit: lit ? { lines: lit } : null });
+      });
+      const focus = (first: number, last = first) => {
+        this.shown.focus = { ...this.shown.focus, [name]: [first, last] };
+        return v.sync({ match: 'index', runTime: 0.4 });
       };
-      return { v: s.view(draw) };
-    };
-    const focus = async (code: { v: View }, name: string, lines: [number, number]) => {
-      this.shown.focus = { ...(this.shown.focus ?? {}), [name]: lines };
-      await code.v.sync({ match: 'index', runTime: 0.4 });
+      return { v, focus };
     };
 
     // ── blob: the bytes that are hashed ────────────────────────────────
-    const { repo, hello, t1, c1, nextBlob, t2, c2, written: fresh } = secondCommit(which);
+    const { repo, hello, t1, c1, nextBlob, t2, c2, written } = secondCommit(which);
     if (!nextBlob) throw new Error('Both illustrated changes must write a blob');
-    const written = fresh.length;
-    const reused = parseTree(repo.objects[t2]!.bytes).some(([, , id]) => id === hello);
+    // Derive names, links, row labels and the prediction from the stored entries.
+    const trees = { [t1]: treeOf(repo, t1), [t2]: treeOf(repo, t2) };
+    const first = trees[t1]!, second = trees[t2]!;
+    const shared = second.entries.find(e => e.id === hello)?.name ?? null;
+    const reused = shared !== null;
     const object = repo.objects[hello]!,
       header = new TextEncoder().encode(`${object.type} ${object.bytes.length}\0`),
       all = [...header, ...object.bytes];
@@ -117,45 +117,39 @@ export default class GitExplainer extends Scene {
       line: 'Does a complete snapshot require another copy of the files?',
       caption: `Look for “hello.txt” in the bytes Git hashes. You can find hello and a newline, plus a header giving their type and length. Where does Git put the filename? Could another file with these bytes use the same blob, ${short(hello)}?`,
     });
-    await s.clear();
     this.state.hello = hello;
     // The bytes Git hashes: the header's and the content's, and the id they hash to.
     this.state.blob = { id: hello, bytes: all, header: header.length };
     const body = s.view((state) => blobCells(field(state, 'blob'), 'content', colours)),
       head = s.view((state) => blobCells(field(state, 'blob'), 'header', colours));
-    const blobOf = () => field(this.state, 'blob');
     await s.enter(body, {
       runTime: 0.5,
-      describe: () => `The content bytes ${JSON.stringify(new TextDecoder().decode(new Uint8Array(blobOf().bytes.slice(blobOf().header))))}, one cell each with its hex value`,
+      describe: `The content bytes ${JSON.stringify(repo.text(hello))}, one cell each with its hex value`,
     });
     await s.enter(head, {
       runTime: 0.6,
       shift: [0.6, 0],
-      describe: () => {
-        const words = new TextDecoder().decode(new Uint8Array(blobOf().bytes.slice(0, blobOf().header - 1)));
-        return `The header bytes “${words}” and a zero byte, in front of the content`;
-      },
+      describe: `The header bytes “${new TextDecoder().decode(header.slice(0, -1))}” and a zero byte, in front of the content`,
     });
     const { arrow, how } = hashArrow(s.look.soft);
     const idView = s.view((state) => blobIdRow(field(state, 'blob').id, colours));
     await s.enter(arrow, how, { runTime: 0.4, describe: 'An arrow labelled SHA-1 from the bytes to their id' });
-    await s.enter(idView, { runTime: 0.6, describe: () => `The blob id ${blobOf().id}, its first seven digits highlighted` });
+    await s.enter(idView, { runTime: 0.6, describe: `The blob id ${hello}, its first seven digits highlighted` });
     // The short name every later picture uses is this prefix of the real id.
     const abbrev = s.view((state) => abbrevBrace(field(state, 'blob').id, colours));
     await s.enter(abbrev, {
       runTime: 0.4,
-      describe: () => `A brace under the first seven digits, ${short(blobOf().id)}: the name later pictures give the blob`,
+      describe: `A brace under the first seven digits, ${short(hello)}: the name later pictures give the blob`,
     });
 
     // The diagram of the objects, from the source the state records, built from the model's ids. It is laid out
     // from its pinned snapshot by the live diagram, which builds and morphs it; between morphs a view draws it
     // with the marks the state records, and the live diagram, off the stage, keeps its geometry and description.
     let d: Diagram;
-    const colorOf: Record<Tone, string> = { emphasis };
     const picture = (_state: GitState, shown: GitShown) => {
       const g = field(shown, 'diagram');
       if (d.spec.source !== g.source) throw new Error('The diagram on show is not the one the state records');
-      return { marks: Object.fromEntries(g.marks.map((m) => [m.part, { color: colorOf[m.tone], as: m.as }])) };
+      return { marks: Object.fromEntries(g.marks.map((m) => [m.part, { color: emphasis, as: m.as }])) };
     };
     let diagramView: View | undefined;
     /** The view takes the live diagram's place: the same picture, now drawn from the state, and described as the diagram with its marks and notes. */
@@ -164,13 +158,14 @@ export default class GitExplainer extends Scene {
       diagramView = s.diagramView(d, picture);
       s.keep(diagramView);
     };
-    const mark = async (marks: NonNullable<GitShown['diagram']>['marks'], runTime = 0.45) => {
+    const mark = async (parts: string[], as = 'marked') => {
+      const marks = parts.map(part => ({ part, tone: 'emphasis' as const, as }));
       this.shown.diagram = { ...field(this.shown, 'diagram'), marks };
-      await diagramView!.sync({ match: 'index', runTime });
+      await diagramView!.sync({ match: 'index', runTime: 0.45 });
     };
     // Notes beside the diagram's parts, each its own view of the state, as Diagram.note draws and places one;
     // each describes itself and says what it emphasises.
-    const notes = new Map<string, View>();
+    const notes: View[] = [];
     const notePicture = (id: string) => (_state: GitState, shown: GitShown) => {
       const n = field(shown, 'notes').find((x) => x.id === id)!;
       return d.notePicture(n.part, n.text, { side: n.side, color: emphasis, key: `exgit-note:${id}` });
@@ -178,27 +173,25 @@ export default class GitExplainer extends Scene {
     const note = async (id: string, part: string, text: string, side: Side) => {
       this.shown.notes = [...(this.shown.notes ?? []), { id, part, text, side }];
       const v = s.view(notePicture(id));
-      notes.set(id, v);
+      notes.push(v);
       await s.enter(v, { runTime: 0.35, shift: [0, -0.06] });
     };
     /** The marks go and the notes fade, then the live diagram, back in the view's place, morphs to `next`. */
     const morph = async (next: string) => {
-      const going = [...notes.values()];
+      const going = notes.splice(0);
       if (going.length || field(this.shown, 'diagram').marks.length) {
         this.shown.diagram = { ...field(this.shown, 'diagram'), marks: [] };
         this.shown.notes = [];
-        notes.clear();
         await this.play(diagramView!.sync({ match: 'index', runTime: 0.4 }), ...going.map((v) => new FadeOut(v, { runTime: 0.4 })));
       }
       s.liveDiagram(d);
       await d.morph({ source: next });
       adopt();
     };
-    const walk = async (hops: [string, string][], trail: NonNullable<GitShown['diagram']>['marks']) => {
+    const walk = async (hops: [string, string][]) => {
       await d.walk(hops);
-      await mark(trail);
+      await mark(hops.map(([a, b]) => d.link(a, b).id), 'travelled');
     };
-    const travelled = (hops: [string, string][]) => hops.map(([a, b]) => ({ part: d.link(a, b).id, tone: 'emphasis' as const, as: 'travelled' }));
 
     // ── tree: names live in the tree ────────────────────────────────────
     await this.step('tree', {
@@ -209,20 +202,20 @@ export default class GitExplainer extends Scene {
     // The bytes go; their id is carried into the tree entry that names it, where the tree's bytes take it up.
     await this.play(...[head, body, arrow, how, abbrev].map((m) => new FadeOut(m, { runTime: 0.4 })));
     this.state.t1 = t1;
-    this.state.trees = { [t1]: treeOf(repo, t1) };
+    this.state.trees = { [t1]: first };
     const treeCode = codeView('tree', BOTTOM, (g) => {
       const { trees, t1 } = having(g, 'trees', 't1');
       return treeLines(trees[t1]!, t1);
     });
-    await s.carry(idView, (treeCode.v.current as CodeBlock).code.token(1, hello).box()!);
+    await s.carry(idView, treeCode.v.current.code.token(1, hello).box()!);
     s.keep(treeCode.v);
     await this.play(new FadeIn(treeCode.v, { runTime: 0.4 }), new FadeOut(idView, { runTime: 0.4 }));
     const B1 = `Hello["blob<br/>${short(hello)}"]`;
-    const T1 = `T1["tree ${short(t1)}<br/>hello.txt"]`;
+    const T1 = `T1["tree ${short(t1)}<br/>${first.entries[0]!.name}"]`;
     const TREE = `graph LR\n${T1}\n${B1}\nT1 --> Hello`;
     d = await s.show({ source: TREE }, { box: DIAGRAM });
     adopt();
-    await focus(treeCode, 'tree', [1, 1]);
+    await treeCode.focus(1);
 
     // ── commit: a commit names a tree; a branch names a commit ─────────
     await this.step('commit', {
@@ -246,31 +239,32 @@ export default class GitExplainer extends Scene {
     s.keep(commitCode.v);
     await this.play(new FadeOut(treeCode.v), new FadeIn(commitCode.v));
     await morph(COMMIT);
-    const toBlob: [string, string][] = [
+    await walk([
       ['Main', 'C1'],
       ['C1', 'T1'],
       ['T1', 'Hello'],
-    ];
-    await walk(toBlob, travelled(toBlob));
-    await focus(commitCode, 'commit', [0, 0]);
+    ]);
+    await commitCode.focus(0);
 
     // ── change: a second commit writes only what is new ────────────────
     await this.step('change', {
-      title: add
+      title: reused
         ? `Answer: yes. Tree two names blob ${short(hello)} again`
         : `Answer: no. A new blob, a new tree and a new commit`,
-      line: add
-        ? `${written} new objects: world’s blob, tree two and commit two.`
+      line: reused
+        ? `${written.length} new objects: world’s blob, tree two and commit two.`
         : 'Changed bytes change every id above them.',
-      caption: add ? `${answer}. The new tree adds world.txt while naming hello’s original blob again. It needs a new tree, world’s blob and a new commit, but the two snapshots share hello’s unchanged content.` : `${answer}. Editing hello changes its blob’s bytes and id. That id changes the tree’s bytes, and the changed tree id changes the commit. The old objects remain intact; the new commit’s parent reference leads back to the earlier history.`,
+      caption: reused
+        ? `${answer}. Compare hello.txt in the two rows. Both point to ${short(hello)}. The new tree adds world.txt, so Git writes its blob, the new tree and the new commit. Both snapshots share the original hello blob.`
+        : `${answer}. Compare hello.txt in the two rows. The name stays the same, but the blob changes from ${short(hello)} to ${short(nextBlob)}. The new blob id changes the tree, and its id changes the commit. The parent link still leads to the original snapshot.`,
     });
     const B2 = `New["blob<br/>${short(nextBlob)}"]`,
-      T2 = `T2["tree ${short(t2)}<br/>${add ? 'hello.txt, world.txt' : 'hello.txt'}"]`,
+      T2 = `T2["tree ${short(t2)}<br/>${second.entries.map(e => e.name).join(', ')}"]`,
       C2 = `C2["commit<br/>${short(c2)}"]`;
     const objects =
       `${C2}\n${C1}\n${T2}\n${T1}\n${B2}\n${B1}\n` +
       `C1 --> T1\nT1 --> Hello\nC2 --> C1\nC2 --> T2\n` +
-      (add ? `T2 --> Hello\nT2 --> New` : `T2 --> New`);
+      second.entries.map(e => `T2 --> ${e.id === hello ? 'Hello' : 'New'}`).join('\n');
     const CHANGE = `graph LR\nMain([main])\n${objects}\nMain --> C1`;
     Object.assign(this.state, { nextBlob, t2, c2 });
     this.shown.focus = {};
@@ -287,12 +281,12 @@ export default class GitExplainer extends Scene {
         commit,
         tree,
         parents: text.filter((l) => l.startsWith('parent ')).map((l) => l.slice(7)),
-        entries: parseTree(repo.objects[tree]!.bytes).map(([, file, blob]) => ({ file, blob, text: repo.text(blob) })),
+        entries: trees[tree]!.entries.map(({ name: file, id: blob }) => ({ file, blob, text: repo.text(blob) })),
       };
     };
-    const shared = reused ? 'hello.txt' : null;
     // The rows the state records: commit one's alone, then both, with the blob they share outlined in each.
-    this.state.rows = { commits: [rowOf('commit one', c1)], shared: null };
+    const original = rowOf('commit one', c1);
+    this.state.rows = { commits: [original], shared: null };
     const rows = s.view((state) => commitRows(field(state, 'rows'), colours));
     const rowsInWords = () => {
       const r = field(this.state, 'rows');
@@ -303,16 +297,16 @@ export default class GitExplainer extends Scene {
     };
     await s.enter(rows, { runTime: 0.5, describe: rowsInWords });
     // Redrawn with commit two's row under it, morphed by shape: what is the same stays, the rest grows in.
-    this.state.rows = { commits: [rowOf('commit one', c1), rowOf('commit two', c2)], shared };
+    this.state.rows = { commits: [original, rowOf('commit two', c2)], shared };
     await rows.sync({ match: 'shapes', staged: false, runTime: 1.2 });
     const [grown] = lastMatches(this, 1);
     if (grown!.removed !== 0 || grown!.morphed !== 0) throw new Error('The morph did not keep commit one’s row whole');
     // The diagram's marks come first, so commit one's redrawn row has settled before anything copies from it.
-    if (add) {
-      await mark(['Hello', 'edge:T1->Hello#0', 'edge:T2->Hello#0'].map((part) => ({ part, tone: 'emphasis', as: 'marked' })));
+    if (reused) {
+      await mark(['Hello', 'edge:T1->Hello#0', 'edge:T2->Hello#0']);
       await note('shared', 'Hello', 'one blob, two trees', 'above');
     } else {
-      await mark(['C2', 'T2', 'New'].map((part) => ({ part, tone: 'emphasis', as: 'marked' })));
+      await mark(['C2', 'T2', 'New']);
       await note('new', 'New', 'new bytes, new id', 'below');
     }
     let same: View | null = null;
@@ -341,13 +335,12 @@ export default class GitExplainer extends Scene {
     await morph(HEADS);
     await note('head', 'HEAD', 'ref: refs/heads/main', 'above');
     await note('main', 'Main', `${short(c1)} → ${short(c2)}`, 'below');
-    const toNew: [string, string][] = [
+    await walk([
       ['HEAD', 'Main'],
       ['Main', 'C2'],
       ['C2', 'T2'],
       ['T2', 'New'],
-    ];
-    await walk(toNew, travelled(toNew));
+    ]);
     await note('parent', 'edge:C2->C1#0', 'parent', 'below');
 
     // ── hashes: every id covers the ids beneath it ──────────────────────
@@ -363,9 +356,8 @@ export default class GitExplainer extends Scene {
     this.record('samePlace', inPlace);
     this.state.samePlace = inPlace;
     // Everything but the diagram goes: the rows, the shared blob and the notes.
-    const leaving = [rows, ...(same ? [same] : []), ...notes.values()];
+    const leaving = [rows, ...(same ? [same] : []), ...notes];
     this.shown.notes = [];
-    notes.clear();
     await this.play(...leaving.map((m) => new FadeOut(m, { runTime: 0.3 })));
     this.state.commits = { ...this.state.commits, [c2]: objectLines(repo, c2) };
     const bodyCode = codeView('body', LEFT, (g) => {
@@ -408,9 +400,9 @@ export default class GitExplainer extends Scene {
       return pairCounts(g.paired, g.samePlace, idX, drawing.look.soft);
     }), { runTime: 0.4 });
     await mark([]);
-    await mark(['C2', 'T2', 'C1', 'edge:C2->T2#0', 'edge:C2->C1#0'].map((part) => ({ part, tone: 'emphasis', as: 'marked' })));
+    await mark(['C2', 'T2', 'C1', 'edge:C2->T2#0', 'edge:C2->C1#0']);
     await note('parent', 'edge:C2->C1#0', 'parent', 'below');
-    await focus(bodyCode, 'body', [0, 1]);
+    await bodyCode.focus(0, 1);
     Object.assign(this.state, { shared: reused });
   }
 }

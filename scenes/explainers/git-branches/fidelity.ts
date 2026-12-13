@@ -24,6 +24,9 @@ export function check(trace:Trace,values:Record<string,string>) {
     const moved=moveMainToFeature(frames[4]!);
     assertStepState(trace,'lost',{advanced,frame:moved,files:currentFiles(moved),lost:['C']});
   }
+  const prediction = (name: string) => trace.steps.find(s => s.step === name)!.meta.predict?.answer;
+  assert.equal(prediction('question'), advanced ? 'The Home edit' : 'No, nothing');
+  assert.equal(prediction('merge'), advanced ? 'Move main to B' : 'Create M');
   const other=gitStory(!advanced).at(-1)!;
   assertStepState(trace,'countercase',{advanced:!advanced,frame:other,files:currentFiles(other)});
   const empty=gitStory(true,null).at(-1)!;

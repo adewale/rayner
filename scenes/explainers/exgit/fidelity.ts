@@ -34,6 +34,16 @@ export async function check(trace: Trace, values: Record<string, string>): Promi
   // of the two ids share, wherever they sit.
   const stepOf = (step: string) => trace.steps.find((s) => s.step === step)!;
   const evidence = (step: string, kind: string) => (stepOf(step).evidence ?? []).filter((e) => e.kind === kind);
+  const add = values.change === 'add';
+  assert.equal(stepOf('commit').meta.predict?.answer, add ? 'Yes' : 'No');
+  const change = stepOf('change');
+  const rowsShown = change.after.rows as { shared: string | null; commits: { entries: { file: string; blob: string }[] }[] };
+  assert.equal(rowsShown.shared, add ? 'hello.txt' : null);
+  const helloEntry = ['hello.txt', hello];
+  assert.deepEqual(rowsShown.commits.map(row => row.entries.map(e => [e.file, e.blob])),
+    [[helloEntry], add ? [helloEntry, ['world.txt', nextBlob]] : [['hello.txt', nextBlob]]]);
+  assert.ok(String(change.meta.caption).includes(hello.slice(0, 7)));
+  if (!add) assert.ok(String(change.meta.caption).includes(nextBlob.slice(0, 7)));
   const [grown] = evidence('change', 'match');
   assert.ok(grown && grown.removed === 0 && grown.morphed === 0 && (grown.added as number) > 0);
   const ids = evidence('hashes', 'match');

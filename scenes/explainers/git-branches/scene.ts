@@ -20,24 +20,23 @@ export default class GitBranches extends Scene {
     ]),
   ];
   override async construct() {
-    const advanced = settingsOf(this, GitBranches).history === 'diverged',
-      frames = gitStory(advanced),
+    const frames = gitStory(settingsOf(this, GitBranches).history === 'diverged'),
       before = frames.at(-2)!,
       merged = frames.at(-1)!,
       moved = moveMainToFeature(before),
       lost = unreachable(moved),
+      advanced = merged.merge === 'commit',
       other = gitStory(!advanced).at(-1)!,
       empty = gitStory(true, null).at(-1)!;
-    const shown = (frame: GitFrame, extra: Record<string, unknown> = {}) => ({
+    const was = currentFiles(before), now = currentFiles(moved);
+    const shown = (frame: GitFrame) => ({
       frame,
       files: currentFiles(frame),
-      advanced,
-      ...extra,
+      advanced: frame.commits.some(c => c.id === 'C'),
     });
-    /** A step's picture: its frame, and words under it. */
-    type Shown = { frame: GitFrame; advanced: boolean };
-    // After the merge: M with two parents when main had moved on, else main moved to B.
-    const mergeNote = (st: Shown) => (st.advanced ? 'M records parents C and B.' : 'main moves to existing commit B.');
+    type Shown = { frame: GitFrame };
+    const drawMerge = ({ frame }: Shown, s: DrawContext) => picture(s, frame,
+      frame.merge === 'commit' ? 'M records parents C and B.' : 'main moves to existing commit B.');
     const predictMerge = (frame: GitFrame) => ({ options: ['Move main to B', 'Create M'], answer: frame.merge === 'commit' ? 'Create M' : 'Move main to B' });
     const intro =
       'Both branches started at A, where colour.txt is blue. On feature, B made it green.';
@@ -50,9 +49,9 @@ export default class GitBranches extends Scene {
           : 'Predict: if the main label moved to B, would main lose anything?',
         caption: `${intro} ${advanced ? 'On main, C added title.txt with the word Home.' : 'Main still points at A.'} HEAD marks main as checked out, so the files below belong to ${before.main}. Start at B and follow parent arrows. Can you reach ${before.main}?`,
         state: shown(before),
-        // What the moved label would lose, from the model: the commits neither branch reaches any more.
+        // Compare checkouts to answer the question about lost edits.
         predict: advanced
-          ? { options: ['Nothing', 'The green edit', 'The Home edit'], answer: lost.some((id) => moved.commits.find((c) => c.id === id)!.title) ? 'The Home edit' : lost.length ? 'The green edit' : 'Nothing' }
+          ? { options: ['Nothing', 'The green edit', 'The Home edit'], answer: was.title && !now.title ? 'The Home edit' : was.colour === 'green' && now.colour !== 'green' ? 'The green edit' : 'Nothing' }
           : { options: ['Yes, an edit', 'No, nothing'], answer: lost.length ? 'Yes, an edit' : 'No, nothing' },
         draw: (st: Shown, s: DrawContext) => picture(s, st.frame, 'Arrows point from a commit to its parent.'),
       },
@@ -63,7 +62,7 @@ export default class GitBranches extends Scene {
               title: 'Answer: the Home edit. No branch would reach C',
               line: `B’s history is ${history(moved, 'B').join(', then ')}; C is not in it.`,
               caption: `Follow B back to A. Neither label reaches C, so title.txt disappears from the checkout. C is still stored. To preserve history, the new tip must lead back to the old tip. A merge needs a new commit when each branch has a commit the other lacks.`,
-              state: shown(moved, { lost }),
+              state: { ...shown(moved), lost },
               draw: (st: Shown, s: DrawContext) => picture(s, st.frame, 'C is outside both branch histories.'),
             },
           ]
@@ -78,7 +77,7 @@ export default class GitBranches extends Scene {
         state: shown(merged),
         // Whether the other history's merge writes a commit, from the model.
         predict: predictMerge(other),
-        draw: (st: Shown, s: DrawContext) => picture(s, st.frame, mergeNote(st)),
+        draw: drawMerge,
       },
       {
         id: 'countercase',
@@ -88,16 +87,16 @@ export default class GitBranches extends Scene {
           ? 'Here main still points at A, B’s parent. git merge feature moves main to B without a new commit, which Git calls a fast-forward, and colour.txt turns green. Git fast-forwards by default; the option --no-ff would make a merge commit here anyway, by choice, though no edit would be lost without one.'
           : 'Here main made C, adding Home. B does not contain C, so moving main to B would drop that edit from main’s history. git merge feature creates M with parents C and B, keeping green and Home. --no-ff can request a commit even when a fast-forward could keep both histories.',
         predict: { ...predictMerge(empty), prompt: 'Suppose main makes an empty commit C after A. What does git merge feature do by default?' },
-        state: { frame: other, files: currentFiles(other), advanced: !advanced },
-        draw: (st: Shown, s: DrawContext) => picture(s, st.frame, mergeNote(st)),
+        state: shown(other),
+        draw: drawMerge,
       },
       {
         id: 'empty',
         title: 'Even an empty C makes Git create M here',
         line: 'Follow the arrows from B. Can you reach C?',
-        caption: 'An empty commit C has the same files as its parent A. Following B’s parent arrow takes you to A, so moving main to B would leave C out of its history. Git instead creates M with parents C and B. The checked-out files match the fast-forward result. Here colour.txt contains green and title.txt is absent.',
+        caption: 'Look at the files below M. You get green and no title.txt, just as when main moved straight to B. What changed? C has A’s files but its own identity. Follow B’s arrow back to A and you miss C. M keeps C and B as parents, preserving both histories even when the checked-out files are identical.',
         state: { frame: empty, files: currentFiles(empty) },
-        draw: (st: { frame: GitFrame }, s: DrawContext) => picture(s, st.frame, 'M and B have identical files.'),
+        draw: (st: Shown, s: DrawContext) => picture(s, st.frame, 'M and B have identical files.'),
       },
     ];
     await stage(this, { style: 'github-light', headingSize: 0.6 }).steps(lessons);

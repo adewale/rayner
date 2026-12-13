@@ -18,9 +18,16 @@ export function gitStory(advanced: boolean, title: 'Home' | null = 'Home'): GitF
   head = 'main'; frame();
   if (advanced) {commits.push({id: 'C', parents: ['A'], colour: 'blue', title}); main = 'C';}
   frame();
-  if (advanced) {commits.push({id: 'M', parents: ['C', 'B'], colour: 'green', title}); main = 'M';}
-  else main = 'B';
-  frame(advanced ? 'commit' : 'fast-forward');
+  // Git can move main directly precisely when feature already reaches it.
+  const before = frames.at(-1)!;
+  if (history(before, feature).includes(main)) {
+    main = feature;
+    frame('fast-forward');
+  } else {
+    commits.push({id: 'M', parents: [main, feature], colour: 'green', title: currentFiles(before).title});
+    main = 'M';
+    frame('commit');
+  }
   return frames;
 }
 export function currentFiles(frame: GitFrame) {
