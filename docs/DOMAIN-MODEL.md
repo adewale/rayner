@@ -13,13 +13,13 @@ A picture projects the state. Animation lets you follow the change. Evidence tel
 | Following the same objects | Give the parts stable keys in `s.view(draw)`. Update the model and call `sync()`. | [The sorting animation](../scenes/tutorial/sort-as-text/scene.ts) |
 | Readers choose the next event | Give a `Machine` the model rules and views. Offer it at a step. | [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle) |
 
-Give readers the pleasures and familiar cues of a good short film. Cut to a detail, keep a landmark in view, let an object travel where the eye can follow it. Show simultaneous events together when their timing matters. Keep the result, order and identities intelligible in the resting picture and words for anyone using reduced motion.
+Keep an unchanged object still unless moving it helps explain the change. Follow a disk as it moves or hold a landmark steady as the camera turns. Show events together when their timing matters. For readers using reduced motion, preserve identities, order and outcomes in the resting picture and words.
 
-The player’s segments describe a guided route. A recording would capture one performance of it. The portable page also carries the other choices. For example, [Latest Search](https://github.com/adewale/rayner/tree/main/scenes/explainers/latest-search) can have two unfinished searches behind one blank screen. Either can finish next. The page is a useful observation, but using it as the identity of the state would erase the race.
+A player follows one route. The model carries other possibilities. In [Latest Search](https://github.com/adewale/rayner/tree/main/scenes/explainers/latest-search), a blank screen can hide two pending searches. Either might finish next. The screen alone cannot identify the state.
 
 ## Iterate on one question
 
-Run these commands in a checkout. In an installed project substitute `npx rayner` for `npm run rayner --`. Pick the row that answers the question you have now.
+Choose the smallest check that can catch your mistake. In an installed project replace `npm run rayner --` with `npx rayner`.
 
 | What changed? | Feedback to use |
 | --- | --- |
@@ -30,11 +30,11 @@ Run these commands in a checkout. In an installed project substitute `npx rayner
 | A shared rule or caption | `npm run rayner -- check sort --json` covers the scene’s scenarios. Use `describe sort` for their states and words. |
 | The page you will share | `npm run rayner -- review sort --out public/sort.html` checks the built page in Chromium. |
 
-For pair work agree on one prediction first. The agent can return a counterexample and its shortest replay, and the human can judge whether the picture accounts for it. An autonomous run should keep the input, external expectation, local revision and actual outcome together. Reproduce the failure first, change one thing, replay it, then widen the checks. A batch of generated variations is useful only when the differences matter to the claim.
+Reproduce the failure, change one thing and replay it. With an assistant, ask for a second case where the same fix might fail. An independent agent should return the revision, input, expected result and its source, actual result and shortest replay. Widen the checks before sharing.
 
 ### A difference you can investigate
 
-Try [Latest Search](https://oshineye.dev/projects/rayner/latest-search). One question can invite several kinds of participation. A reader can stop wherever their question is answered.
+Try [Latest Search](https://oshineye.dev/projects/rayner/latest-search).
 
 | Reader | Invitation |
 | --- | --- |
@@ -47,27 +47,20 @@ Try [Latest Search](https://oshineye.dev/projects/rayner/latest-search). One que
 | Falsify | Can you disprove “If the final result is right, the page never showed a stale answer”? |
 | Explain | Send someone the link just before the last reply. Explain why the earlier search can finish even when its answer is ignored. |
 
-An author or agent can replay the decisive moment locally. Both searches have started and the older reply arrives. Try the same three events under both rules.
+Replay the same three events under both rules. Both requests start and the older reply arrives.
 
 ```sh
 npm run rayner -- see scenes/explainers/latest-search --link '?step=overwrite&sent=start+A,start+B,A+lands'
 npm run rayner -- see scenes/explainers/latest-search --link '?step=reader-guard&sent=start+A,start+B,A+lands'
 ```
 
-The unguarded handler publishes A. The guarded one still shows a blank page. Append `,B+lands` to each query. Both finish on B. Comparing only the final picture would hide a stale publication. The [test](https://github.com/adewale/rayner/blob/main/scenes/explainers/latest-search/model.test.ts) checks these histories against controlled JavaScript promises. It makes no claim about network timing.
+The unguarded handler publishes A. The guarded page stays blank. Append `,B+lands` to both queries. Both finish on B, hiding the earlier disagreement. With `--json`, inspect `live.state.writes` for each history. The [test](https://github.com/adewale/rayner/blob/main/scenes/explainers/latest-search/model.test.ts) checks controlled JavaScript promises. It makes no claim about network timing.
 
 ## State, presentation and a picture
 
-A scene with a persistent model and separate presentation initializes its two authored inputs as class fields. `scene.state` is the
-persistent model: tokens left, a door's position, or a cache's contents.
-`scene.shown` is presentation: which chapter is visible or which row is emphasised.
-Use `s.view(draw)` to draw the model on its stage. The function receives the state,
-what is shown and the stage’s drawing context. By default the drawing chooses its
-own coordinates. Use `s.view(draw, 'center')` to keep the centre fixed as a label
-grows. After changing the model, play `view.sync()` to update the picture.
+Keep what the system remembers in `scene.state` and what the reader is looking at in `scene.shown`. The view receives both and the stage’s drawing context. Create it once, show it and call `sync()` after a change.
 
-This fragment shows the separation; a complete explainer also has its script and
-tests of the model beside it:
+By default `s.view(draw)` uses the drawing’s coordinates. The example keeps the centre fixed as the label grows with `s.view(draw, 'center')`. A standalone `view(this, draw)` already centres by default.
 
 ```ts
 import { Scene, Text } from 'rayner';
@@ -96,9 +89,7 @@ export default class Bucket extends Scene {
 }
 ```
 
-The counter is model state; the word `request` is presentation. The description of
-the picture is derived from what is drawn. It belongs to neither authored object.
-The [views guide](VIEWS.md) explains identity, placement and how a sync plays.
+The token count belongs to the model. The chapter is presentation. The description follows the picture. [Views](VIEWS.md) covers identity, placement and motion.
 
 ## A local example does not replace the model
 
@@ -172,11 +163,12 @@ that assumption. Both methods return an `Action`. Await it or combine it with
 other actions. `machine.offer()` gives the reader controls without sending an
 event. [Machines](MACHINES.md)
 
-## What can I publish?
+## The CLI workflow and its evidence
 
-`preview` prepares assets as you work. `snapshots` explicitly prepares pinned diagrams and lettering for other commands. A build produces HTML and a receipt. A review also checks the scene and its served page. Publish the exact artifact you reviewed. Recheck after changing the source, assets or review expectations. [Command reference](REFERENCE.md#command-line)
+`preview` prepares assets as you work. Use `snapshots` to prepare pinned diagrams and lettering for other commands. A build produces HTML and a receipt. A review also checks the scene and its served page.
 
-For a complete first project, follow the [tutorial](TUTORIAL.md). For the names,
-use the [vocabulary](VOCABULARY.md); for implementation rules, use the
-[engine map](ENGINE.md); for a picture kept equal to its inputs, use
-[views](VIEWS.md); for reader-driven models, use [machines](MACHINES.md).
+### What can I publish?
+
+Publish the reviewed file. Recheck after changes to source, assets or expectations. [Command reference](REFERENCE.md#command-line)
+
+[Tutorial](TUTORIAL.md) · [Vocabulary](VOCABULARY.md) · [Engine map](ENGINE.md) · [Views](VIEWS.md) · [Machines](MACHINES.md)

@@ -1,46 +1,56 @@
 # Your first explainer
 
-Why does JavaScript put 10 before 9? Give the reader a chance to predict the result, then let them change one thing and try again.
+Why does JavaScript put 10 before 9? Change one thing at a time to find out.
 
 ## Before you start
 
-Follow the [quick start](../README.md#quick-start) to generate `sort` with Node 24 or later. Run these commands in the checkout. In a project with the package installed, use `npx rayner` in place of `npm run rayner --`.
+Use the [quick start](../README.md#quick-start) to generate `sort` with Node 24 or later. If you stopped the preview, restart it with `npm run rayner -- preview sort --watch`. In an installed project use `npx rayner` for `npm run rayner --`.
 
 ## Try a different input
 
-Open `sort/model.ts`. Change `[10, 9, 1]` to `[9, 10, 1]`. Will that change where 10 finishes? Save and reload the preview. The **Input** row changes. The **Result** stays the same. Now select the numeric comparator and compare the **Keys** row. The quotes disappear because the comparator uses numbers.
+Open the result step with **Compare function** set to **None**. In `sort/model.ts`, change `[10, 9, 1]` to `[9, 10, 1]`. Where will 10 finish?
 
-The explanation follows one rule. **Compute the state, then draw that state.** The four files below are what `init` wrote. You can edit them in place.
+1. Save. The preview reloads. **Input** changes but **Result** stays `1, 10, 9`.
+2. Select `(a, b) => a - b`. The quotes disappear from **Keys**. Now **Result** reads `1, 9, 10`.
+
+**What changed the answer?** The comparison rule. Expand any file below to see how the starter works.
 
 ## Compute the answer
 
-The model inserts each number at the first position where its key belongs. With the default rule it compares strings, so the first digit of `"10"` puts it before `"9"`.
+The model inserts each number according to its key. By default the keys are strings, so the first digit of `"10"` puts it before `"9"`.
+
+<details>
+<summary>sort/model.ts · original input and rule</summary>
 
 <!-- sort/model.ts -->
 ```ts
 export const input = [10, 9, 1];
 
-export const key = (n: number, numeric: boolean) => numeric ? n : String(n);
-
-export function ordered(values: number[], numeric: boolean) {
+export function ordered(values: readonly number[], numeric: boolean) {
+  const key = (n: number) => numeric ? n : String(n);
   const result: number[] = [];
   for (const value of values) {
-    const at = result.findIndex(other => key(value, numeric) < key(other, numeric));
+    const at = result.findIndex(other => key(value) < key(other));
     result.splice(at < 0 ? result.length : at, 0, value);
   }
-  return result;
+  return { keys: values.map(key), result };
 }
 ```
 
+</details>
+
 ## Draw the result
 
-The first step shows the input. The second adds the comparison keys and result. Both the prediction and the result row use the same calculation. You never have to position the numbers or decide how they travel.
+The scene uses one model result for both the prediction and the answer. Rayner draws a row for each field in `state`. To customise one step, give it a [drawing function](REFERENCE.md#stage). Keep its `id` stable so links survive edits.
+
+<details>
+<summary>sort/scene.ts · prediction and result</summary>
 
 <!-- sort/scene.ts -->
 ```ts
 import { Scene } from 'rayner';
 import { setting, settingsOf, stage } from 'rayner/explain';
-import { input, key, ordered } from './model.ts';
+import { input, ordered } from './model.ts';
 
 export default class Sort extends Scene {
   static meta = { sources: ['https://tc39.es/ecma262/#sec-comparearrayelements'] };
@@ -48,10 +58,10 @@ export default class Sort extends Scene {
 
   override async construct() {
     const numeric = settingsOf(this, Sort).order === 'numeric';
-    const result = ordered(input, numeric);
+    const { keys, result } = ordered(input, numeric);
     const places = ['First', 'Middle', 'Last'];
     const Input = input.join(', ');
-    const Keys = input.map(n => JSON.stringify(key(n, numeric))).join(', ');
+    const Keys = keys.map(k => JSON.stringify(k)).join(', ');
 
     await stage(this).steps([
       {
@@ -72,11 +82,14 @@ export default class Sort extends Scene {
 }
 ```
 
-For a trace, map the moments worth explaining to steps. Pick a stable `id` for each moment so a link survives an edit. A flat record of named values gets a card. To replace one card, add [`draw(state, context)`](REFERENCE.md#stage) to that step. You can mix custom drawings and cards on the same page.
+</details>
 
 ## Check the answer independently
 
-The model never calls `sort()`. The test does. It compares both rules against Node for four arrays.
+The model never calls `sort()`. The test checks the keys and compares each result with Node’s `sort()` on four arrays.
+
+<details>
+<summary>sort/model.test.ts · check both comparison rules</summary>
 
 <!-- sort/model.test.ts -->
 ```ts
@@ -86,17 +99,22 @@ import { input, ordered } from './model.ts';
 
 test('the comparison rule predicts both Node results', () => {
   for (const a of [input, [2, 9], [2, 10], [9, 90, 100, 9]]) {
-    assert.deepEqual(ordered(a, false), [...a].sort());
-    assert.deepEqual(ordered(a, true), [...a].sort((a, b) => a - b));
+    assert.deepEqual(ordered(a, false), { keys: a.map(String), result: [...a].sort() });
+    assert.deepEqual(ordered(a, true), { keys: a, result: [...a].sort((x, y) => x - y) });
   }
 });
 ```
 
-Try replacing `numeric ? n : String(n)` with `n`. Run `npm run rayner -- check sort`. The default comparison now disagrees with Node. Restore the rule and run the check again.
+</details>
+
+Replace `numeric ? n : String(n)` with `n`. Run `node --test sort/model.test.ts` in a second terminal. Node and the model now disagree on the default order. Undo that edit and run `npm run rayner -- check sort` to check the pictures too.
 
 ## Tell the reader what you checked
 
-The question becomes the page title. The evidence appears under Sources. The last question asks the reader to choose an input that distinguishes the two rules.
+The script supplies the title, the evidence under **Sources** and a question for readers to try.
+
+<details>
+<summary>sort/script.md · scope, evidence and reader question</summary>
 
 <!-- sort/script.md -->
 ```md
@@ -116,19 +134,23 @@ The question becomes the page title. The evidence appears under Sources. The las
    Choose [2, 10]. String comparison gives [10, 2] and numeric comparison gives [2, 10]. Both rules leave [2, 9] unchanged.
 ```
 
-A test can catch the wrong order while missing a false caption. For instance, “JavaScript always sorts numbers as strings” would mislead anyone using a numeric comparator. Read both cases before sharing.
+</details>
+
+“JavaScript always sorts numbers as strings” could pass the checks. The numeric example disproves it. Read the captions under both settings.
 
 ## Share a moment
+
+Stop the preview. With [Chromium](REFERENCE.md#finding-chromium) available, save the reviewed page.
 
 ```sh
 npm run rayner -- review sort --out public/sort.html
 ```
 
-Review needs [Chromium](REFERENCE.md#finding-chromium). Open the saved file, select the numeric comparator and step forward. Copy the link on a [hosted page](PUBLISHING.md) to give someone else that same state. Try `npm run rayner -- see sort --link '?order=numeric&step=result'` against your local version. Add `--json` to give an agent the same step. Ask it to explain why changing the order of the input preserved the result while changing the comparison changed it. [Choose a check for your next edit](DOMAIN-MODEL.md#iterate-on-one-question).
+Open the saved file offline. To share the numeric result, copy its link on a [hosted page](PUBLISHING.md). Replay it locally with `npm run rayner -- see sort --link '?order=numeric&step=result'`. Append `--json` for an agent. [Choose your next check](DOMAIN-MODEL.md#iterate-on-one-question).
 
 ## Start your own
 
-If you prefer a blank project, these commands run in a project with Rayner installed. The first check lists the unfinished parts.
+In a project with Rayner installed, create a blank example. Its first check lists what remains to write.
 
 ```sh
 npx rayner init --blank sort-as-text --question "Why does [10, 9, 1].sort() give [1, 10, 9]?"

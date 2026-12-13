@@ -5,33 +5,33 @@ description: Author, check and publish Rayner explainers as reader-paced HTML em
 
 # Rayner explainers
 
-Rayner is for connecting explanations to executable, testable accounts of reality. Keep the question small enough to answer with one concrete run. [Try the starter](../../docs/TUTORIAL.md).
+Rayner connects explanations to executable, testable accounts of reality. [Try the starter](../../docs/TUTORIAL.md).
 
-## Script first
+## Start with one question
 
-**State → operation → new state → observable difference.** What would surprise this reader? What evidence could settle it? Start from a function, recording, Mermaid change or code diff. Write the question, prediction and scope in `script.md`. For an existing explanation, reproduce the reported moment before rewriting anything.
+**State → operation → new state → observable difference.** Choose a function, trace, Mermaid change or code diff. In `script.md`, name the reader’s prediction, evidence and limits. For an existing explanation, reproduce the reported moment first.
 
-- **Helping a human author** — preserve their example and voice. Show one edit and its visible consequence. Leave them a link they can replay.
-- **Working together** — agree on the claim and independent expectation. Find a counterexample, share the smallest replay, then let the author judge what needs explaining.
-- **Working independently** — make the expectation and its source explicit before implementing. Check a plausible wrong rule fails. Record the revision, bounds, cases, failures and remaining uncertainty. Never infer a runtime measurement from a diagram, diff or generated example.
+- **Helping a human author** — preserve their example and voice. Return one visible edit and its step link.
+- **Working together** — agree on a prediction. Find the smallest counterexample and replay it together.
+- **Working independently** — establish an external expectation. Show a plausible wrong rule fails. Record the revision, source, cases, bounds and gaps. Never report a diagram, diff or generated example as a measurement.
 
 ## Choose the smallest picture
 
-Start with `stage(this).steps(...)` and named scalar values. Use `draw` for geometry. To follow an object across changes, keep its key in `s.view(draw)`. Use settings to compare assumptions. For reader choices, give a [machine](../../docs/MACHINES.md) the model’s ordered events and `next` function. When every event has a button, derive the event type from that list as in [Door](../../scenes/tutorial/door/model.ts).
+Give `stage(this).steps(...)` named values. Add `draw` for geometry. To follow objects across changes, give them stable keys and keep their view with `const v = s.view(draw)`. After changing state, `await v.sync()`. Group simultaneous actions with `this.play`. Leave unchanged objects still unless movement explains something.
 
-Animate identity, relationships, timing and changes of perspective. Await a single action directly (`await v.sync()`). Group actions with `this.play` when their timing matters together. Watch the motion, then inspect the step with reduced motion.
+Settings compare assumptions. For reader choices, give a [machine](../../docs/MACHINES.md) the model’s ordered events and `next` rule. If every event has a button, derive the event type from that list as in [Door](../../scenes/tutorial/door/model.ts).
 
-Use a guided route through the model. Let readers predict, change a condition, construct an example, challenge a claim or explain an exception where useful. Avoid requiring a quiz to proceed. Keep the evidence in view on a phone. [Writing guide](../../docs/WRITING.md) · [Review rubric](../../docs/EXPLAINER-RUBRIC.md)
+Invite prediction, experimentation or a challenge without blocking progress. Keep the evidence legible on a phone and with reduced motion. [Writing guide](../../docs/WRITING.md) · [Review rubric](../../docs/EXPLAINER-RUBRIC.md)
 
 ## Iterate at the scale of the edit
 
-Use `npx rayner` in an installed project or `npm run rayner --` in a checkout. The same files serve all three workflows.
+Prefix commands with `npx rayner` in an installed project or `npm run rayner --` in a checkout.
 
-- Rule — rerun the model test. For finite models, `exploreModel` from `rayner/testing` finds a shortest path per reachable state. Replay a failing path against the real system. A bounded model cannot establish what the real system always does.
-- Moment — `see <folder> --link '<copied link>' --json` replays local code. Compare `step` with `live` only when they share an origin. Keep private data out of links and logs.
-- Visual edit — open the precise step in `preview <folder> --watch`. Save the edit and replay the transition after the automatic reload. Check that an unchanged object stays put unless the explanation needs it to move. Use `film` to inspect difficult frames.
-- Shared change — inspect `describe` and run `check --json` for affected explainers. For catalog work follow [test ownership](../../docs/TESTING.md).
-- Delivery — `review <folder> --out public/example.html --json` checks and saves that page. Check its evidence and hand over the reviewed file, one useful replay and any limits.
+- Moment — `see <folder> --link '<copied link>' --json` runs local code. Match the revision. Inspect `step` for the authored moment and `live` for replayed events. Omit private data from links and logs.
+- Rule — run the model test. For finite models, `exploreModel` from `rayner/testing` finds shortest paths to explored states. Replay failures against the real system.
+- Picture — `preview <folder> --watch` reloads the same step on save. Replay the transition. Use `film` for hard-to-see frames.
+- Shared change — inspect `describe` and run `check <folder> --json` across affected examples. Follow [test ownership](../../docs/TESTING.md).
+- Delivery — `review <folder> --out public/example.html --json` checks and saves the page. Return that file, one useful replay and the limits of the evidence.
 
 ## Start from an example
 

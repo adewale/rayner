@@ -4,15 +4,15 @@ Rayner is for connecting explanations to executable, testable accounts of realit
 
 Test a TypeScript model against the system you’re explaining. Rayner draws its state and animates what changes. Readers can follow the story, try their own moves and share the moment that surprised them. The result is one HTML page of steps and a transcript, with no runtime network requests.
 
-**Why does Python leave a marker when you delete a dictionary entry?** If slot 0 looked empty, a search for key 8 would stop there and miss the pear in slot 1. The marker tells the search to keep going. [Try the lookup](https://oshineye.dev/projects/rayner/python-dict) and switch to key 16. The [model test](https://github.com/adewale/rayner/blob/main/scenes/explainers/python-dict/model.test.ts) compares the model with CPython’s actual storage.
+**Why does Python leave a marker when you delete a dictionary entry?** Without it, a search for key 8 would stop at slot 0 and miss the pear in slot 1. [Try the lookup](https://oshineye.dev/projects/rayner/python-dict) and switch to key 16. The [model test](https://github.com/adewale/rayner/blob/main/scenes/explainers/python-dict/model.test.ts) compares the model with CPython’s actual storage.
 
 [![Step 3 of the Python dict explainer: slot 0 holds D, the deleted marker, so the lookup for key 8 moves on to slot 1 and finds pear. A setting switches the lookup to key 16, and the step list and caption sit beside and below the picture.](https://raw.githubusercontent.com/adewale/rayner/main/docs/images/python-dict-marker.png)](https://oshineye.dev/projects/rayner/python-dict)
 
-Stop and think. Go back a step. Inspect the state. Copy a link to the moment a lookup goes wrong and ask a colleague or an agent why. Readers can use the keyboard, reduce motion or read the transcript. [Browse the explainers](https://oshineye.dev/projects/rayner/).
+Pause, go back or share the exact step with a colleague or agent. Readers can use the keyboard, reduce motion or read the transcript. [Browse the explainers](https://oshineye.dev/projects/rayner/).
 
 ## Quick start
 
-With Node 24 or later on Ubuntu or macOS, start in a fresh checkout.
+Where will 10 land when JavaScript sorts `[10, 9, 1]`? Try it with Node 24 or later on Ubuntu or macOS.
 
 ```sh
 git clone https://github.com/adewale/rayner
@@ -22,21 +22,15 @@ npm run rayner -- init sort
 npm run rayner -- preview sort --watch
 ```
 
-Open the URL printed by `preview`. Where will 10 land when JavaScript sorts `[10, 9, 1]`? Make a prediction, step forward, then change the comparison function. The same numbers come out in a different order.
+Open the preview URL, predict the answer and step forward. Change **Compare function** from **None** to `(a, b) => a - b`. The quotes disappear from **Keys** and 10 moves from the middle to the end.
 
-**State → operation → new state → observable difference.** In [the starter](scenes/tutorial/sort/scene.ts), the model computes `result`. A step gives Rayner the values to show. Each field becomes a labelled row in the picture and its text description. The input stays in place as the keys and result appear.
-
-```ts
-state: { Input, Keys, Result: result.join(', ') },
-```
-
-Try editing the caption in `sort/scene.ts` while looking at the result. Save the file and the preview returns to the same step and comparison. Stop the preview with Ctrl+C. This command runs the model test, checks the pictures, opens the page at phone and desktop widths in [Chromium](docs/REFERENCE.md#finding-chromium) and saves the exact page it reviewed.
+Now edit the result caption in `sort/scene.ts`. Save to see the change at the same step. Stop the preview with Ctrl+C, then check and save the page with [Chromium](docs/REFERENCE.md#finding-chromium).
 
 ```sh
 npm run rayner -- review sort --out public/sort.html
 ```
 
-Open `public/sort.html` directly or [embed it in your site](docs/PUBLISHING.md). [Edit the example](docs/TUTORIAL.md) to see which mistakes the tests catch.
+Open `public/sort.html` offline or [embed it](docs/PUBLISHING.md). [Change the input](docs/TUTORIAL.md) to see what the tests catch.
 
 <details>
 <summary>Install Rayner in a separate project</summary>
@@ -57,6 +51,12 @@ In that project use `npx rayner` wherever the checkout uses `npm run rayner --`.
 
 ## Start with what you have
 
+**State → operation → new state → observable difference.** The [starter](scenes/tutorial/sort/scene.ts) uses the same result to check the prediction and draw the answer. Rayner draws and describes a row for each field.
+
+```ts
+state: { Input, Keys, Result: result.join(', ') },
+```
+
 | Starting point | What to show | Example |
 | --- | --- | --- |
 | A function and example inputs | Predict the result. Change one argument and compare. | [JavaScript sorting](scenes/tutorial/sort) |
@@ -66,31 +66,29 @@ In that project use `npx rayner` wherever the checkout uses `npm run rayner --`.
 
 ## What can a reader do?
 
-Watch a story one beat at a time. Predict the next result. Inspect the state. Change a condition and compare outcomes. In [Latest Search](https://oshineye.dev/projects/rayner/latest-search), can you get the **right final result** and still show a stale answer along the way? [Construct a counterexample](docs/DOMAIN-MODEL.md#a-difference-you-can-investigate), share the moment it happens and explain it to someone else.
+In [Latest Search](https://oshineye.dev/projects/rayner/latest-search), can a page show a stale answer and still finish on the right one? Predict the result, inspect the tickets and change the order of replies. [Construct a counterexample](docs/DOMAIN-MODEL.md#a-difference-you-can-investigate) and send someone the moment the two rules first disagree.
 
-The progress bar follows one route. The model can loop, revisit a state or have several things in flight. In [Hanoi](scenes/tutorial/hanoi/scene.ts), `s.view(drawTower, 'center')` keeps the [picture](docs/VIEWS.md) centred as disks move. The same rule decides which moves are legal during the demonstration and when you play. Animate changes together when readers need to see their relationship. [From a card to an animated model](docs/DOMAIN-MODEL.md) shows how to choose the simplest useful picture.
+The progress bar follows one route. The model can loop, revisit states or have several things in flight. In [Hanoi](scenes/tutorial/hanoi/scene.ts), the demonstration and your own moves obey the same rule. See how `s.view(drawTower, 'center')` keeps the [picture](docs/VIEWS.md) centred as disks move. [From a card to an animated model](docs/DOMAIN-MODEL.md)
 
 ## How are you working?
 
-| Author | Start small | Widen the check |
+| Author | First edit | Check it |
 | --- | --- | --- |
-| On your own | Edit one input in [the starter](docs/TUTORIAL.md) and watch the result. | Change the rule and run its test. Follow [the writing guide](docs/WRITING.md) when you need custom motion. |
-| With an AI assistant | Give it a failing example or a copied player link. Ask it to reproduce the result and find a case where the explanation fails. | Inspect the proposed change together at that moment, then try a second case. |
-| An agent working independently | Use the [authoring Skill](skills/rayner-explainers/SKILL.md). Run the model against independent evidence, then inspect one step as JSON. | Check all scenarios, review the served page and report the evidence and its limits. |
+| On your own | Swap 9 and 10 in [the starter’s input](docs/TUTORIAL.md). | Did the result change? Try a different comparison. [Add custom motion](docs/WRITING.md) when the movement matters. |
+| With an AI assistant | Send the step link and your prediction. Ask for the smallest input that disproves it. | Replay that case together. Change one input and predict again. |
+| An agent working independently | Follow the [authoring Skill](skills/rayner-explainers/SKILL.md). Test the rule against independent evidence. | Check every scenario, review the served page and report any gaps. |
 
-Everyone edits the same files. [Choose a check to match your edit](docs/DOMAIN-MODEL.md#iterate-on-one-question).
-
-## What can I trust?
-
-The model test asks whether the program agrees with an independent source. The picture check asks whether drawing the recorded state again gives the same result. Browser review checks what readers can see and operate. A consistent picture can still illustrate a mistaken model or sit beside a misleading caption.
-
-The Sources section tells readers what the author ran, recorded or read, or whether the model has only its own tests. That statement comes from the author. [Checks and limits](docs/REFERENCE.md#checks) explain what Rayner verifies, including [bounded exploration](docs/MACHINES.md#what-check-does-with-a-machine). Our [comparison with simpler pages](https://github.com/adewale/rayner/blob/main/bench/premise/README.md) found the same factual benefit when they used the same models and evidence. It did not measure learning.
-
-To investigate a reader’s link locally, pass it to `see`. Append `--json` for an agent. Compare the same revision of the explainer.
+[Choose a check to match your edit](docs/DOMAIN-MODEL.md#iterate-on-one-question). To replay a link, run `see` on the same local revision. Append `--json` for an agent.
 
 ```sh
 npm run rayner -- see sort --link '?order=numeric&step=result'
 ```
+
+## What can I trust?
+
+The model test compares the rule with its evidence. Picture checks test whether recorded state reproduces the drawing. Browser review checks the page readers get. All three can pass with a misleading caption.
+
+**Sources** tells readers what the author ran, recorded or read. See [checks and limits](docs/REFERENCE.md#checks), including [bounded exploration](docs/MACHINES.md#what-check-does-with-a-machine). [Simpler pages](https://github.com/adewale/rayner/blob/main/bench/premise/README.md) using the same models and evidence showed the same factual benefit. That comparison did not measure learning.
 
 [Write your own explainer](docs/WRITING.md) · [Agent guide](skills/rayner-explainers/SKILL.md) · [FAQ](FAQ.md) · [Reference](docs/REFERENCE.md) · [Extend Rayner](docs/EXTENDING.md)
 
