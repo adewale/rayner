@@ -20,7 +20,7 @@ import { renderElements, toSvgString } from '../../src/svg.ts';
 import { CORPUS } from '../../test/fixtures/motion-corpus/corpus.ts';
 import { loadScene } from '../lib/explain-project.ts';
 import { ROOT } from '../lib/roots.ts';
-import { buildVariant } from './motion-corpus-lib.ts';
+import { buildVariantWithEdits } from './motion-corpus-lib.ts';
 import { routes, type AuditRoute } from './motion-audit-routes.ts';
 // The default continues to reproduce the frozen capture. A fresh capture has an
 // explicit, separate revision/output namespace, inherited by its bounded children.
@@ -157,12 +157,12 @@ async function runCase(id:string,supplement?:{route:AuditRoute;label:string}){
   const entry=CORPUS.find(e=>e.id===id);assert.ok(entry,'known case');const route=supplement?.route??routes[id]!;const parent=supplement?join(OUT,'supplemental'):OUT;const label=supplement?id+'--'+supplement.label:id;const temp=join(parent,'.partial-'+label),final=join(parent,label);await rm(temp,{recursive:true,force:true});await mkdir(temp,{recursive:true});
   const variantId='current-'+id+'-'+randomUUID();let result:unknown;
   try{
-    await loadFonts();const variant=await buildVariant({...entry,id:variantId});
+    await loadFonts();const {file:variant,edits:mutation}=await buildVariantWithEdits({...entry,id:variantId});
     const baseline=await capture(join(ROOT,'scenes/explainers',entry.chapter,'scene.ts'),'baseline',route,temp);
     const changed=await capture(variant,'variant',route,temp);
     await contacts(temp,baseline,changed);
     result={schema:1,id,index:CORPUS.indexOf(entry),revision:REVISION,supplement:supplement?{label:supplement.label,policy:'Reviewer-requested separate route; primary inventory preserved'}:undefined,captureDriverSha256:sha(await readFile(new URL(import.meta.url))),claim:{chapter:entry.chapter,kind:entry.kind,what:entry.what,method:entry.method,historicalCommit:entry.commit},
-      route,routeSha256:sha(json(route)),mutation:entry.edits,mutationSha256:sha(json(entry.edits)),provenanceOnly:true,
+      route,routeSha256:sha(json(route)),mutation,mutationSha256:sha(json(mutation)),provenanceOnly:true,
       baseline:{status:baseline.status,frameCount:baseline.frameCount},variant:{status:changed.status,frameCount:changed.frameCount},
       timingPolicy:'30fps authored native timing; caption holds untouched; no duration normalization. Typed refusal is never completed footage.',
       matchedInitialModel:baseline.mark&&changed.mark?JSON.stringify(baseline.mark.before)===JSON.stringify(changed.mark.before):null,

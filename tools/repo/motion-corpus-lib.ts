@@ -99,17 +99,32 @@ function currentEdit(edit: Edit): Edit {
  * relative imports resolve) with its edits made. Returns the path of the edited chapter's scene.
  */
 export async function buildVariant(entry: Variant, root = ROOT, { from = 'current' }: { from?: VariantSource } = {}): Promise<string> {
+  return (await buildVariantWithEdits(entry, root, { from })).file;
+}
+
+/** The audit records the exact substitutions made, in the order they were applied. */
+export async function buildVariantWithEdits(entry: Variant, root = ROOT, { from = 'current' }: { from?: VariantSource } = {}) {
   const dir = join(root, 'out', `motion-corpus-${entry.id}`);
   await rm(dir, { recursive: true, force: true });
   await mkdir(dir, { recursive: true });
   for (const f of POPPY_FOLDERS) await cp(join(root, poppySource(from), f), join(dir, f), { recursive: true });
-  const byFile = new Map<string, Edit[]>();
-  for (const e of entry.edits) byFile.set(e.file, [...(byFile.get(e.file) ?? []), from === 'current' ? currentEdit(e) : e]);
-  for (const [file, edits] of byFile) {
-    const path = join(dir, file);
-    await writeFile(path, applyEdits(await readFile(path, 'utf8'), edits, `${entry.id}, ${file}`));
+  const files = new Map<string, string>();
+  const edits: Edit[] = [];
+  for (const original of entry.edits) {
+    const file = original.file, where = `${entry.id}, ${file}`;
+    const text = files.get(file) ?? await readFile(join(dir, file), 'utf8');
+    const translated = from === 'current' ? currentEdit(original) : original;
+    // Earlier current revisions can still match the original. Never guess between
+    // two anchors or retry a duplicated anchor with a looser match.
+    const found = text.includes(original.find);
+    if (found && translated.find !== original.find && text.includes(translated.find))
+      throw new Error(`${where}: both historical and current anchors match the same corpus edit`);
+    const edit = found ? original : translated;
+    files.set(file, applyEdits(text, [edit], where));
+    edits.push(edit);
   }
-  return join(dir, entry.chapter, 'scene.ts');
+  for (const [file, text] of files) await writeFile(join(dir, file), text);
+  return { file: join(dir, entry.chapter, 'scene.ts'), edits };
 }
 
 /** Normalize older textual receipts at ingestion; new results carry these fields as JSON. */
