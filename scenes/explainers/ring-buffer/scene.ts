@@ -79,8 +79,11 @@ export default class RingBufferExplainer extends Scene {
     const overview = s.view((st, _shown, drawing) => drawOverview(st, drawing));
     const overviewMachine = new Machine(this, { ...rules, views: [overview], runTime: 0.4 });
     const full = overviewMachine.preview(fill).at(-1)!;
+    if (full.length !== 5 || full.head !== 0 || full.tail !== 0 || full.next !== 6) {
+      throw new Error('The wrap and refusal examples need five pushes into an empty five-slot ring before push 6');
+    }
     const written = full.marks[0]!.slot;
-    const positions = ['Both at slot 0', `Head at slot 0, tail at slot ${full.tail || written}`];
+    const positions = ['Both at slot 0', `Head at slot 0, tail at slot ${written}`];
     const answer = full.head === full.tail ? 0 : 1;
     await this.step('slots', {
       title: 'Must every value move when the first leaves?',
