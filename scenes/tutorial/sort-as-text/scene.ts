@@ -9,7 +9,7 @@ export default class SortAsText extends Scene {
   static meta = {
     sources: ['https://tc39.es/ecma262/2025/#sec-sortcompare'],
   } satisfies ExplainerMeta;
-  static settings = [setting('compare', 'Compare function', ['none', ['numbers', '(a, b) => a - b']])];
+  static settings = [setting('compare', 'Compare function', [['none', 'none'], ['numbers', '(a, b) => a - b']])];
 
   override state: State = start(settingsOf(this, SortAsText).compare);
 
@@ -18,22 +18,6 @@ export default class SortAsText extends Scene {
     const { compare, values } = this.state;
     const asText = compare === 'none';
     const picture = s.view(drawSort, 'center');
-    // The reader's buttons: each puts a number on the end of the array. Its sorted box flies down
-    // from just under where the number joins the array, along the gap between the rows and down into
-    // its place, over no other number, after the boxes it passes have made room.
-    const machine = new Machine(this, {
-      start: { ...this.state, sorted: true },
-      events: EVENTS,
-      next,
-      bound,
-      views: [picture],
-      transition: t => {
-        const n = t.event.slice(4), c = t.choreograph(picture), [x] = c.to(`array:${n}`).center(), [to] = c.to(`sorted:${n}`).center();
-        return beats(c, flight(c, `sorted:${n}`, [[x!, -0.2], [to!, -0.2]]), { fresh: [`sorted:${n}`], lead: ['array:', 'sorted:'] });
-      },
-      runTime: 2.2,
-    });
-
     await this.step('ask', {
       title: 'Where does 10 go?',
       line: 'Predict where 10 lands relative to 1 and 9.',
@@ -51,6 +35,21 @@ export default class SortAsText extends Scene {
     });
     this.state = { ...this.state, sorted: true };
     await picture.sync();
+
+    // The reader's buttons: each puts a number on the end of the array. Its sorted box flies down
+    // from just under where the number joins the array, along the gap between the rows and down into
+    // its place, over no other number, after the boxes it passes have made room.
+    const machine = new Machine(this, {
+      events: EVENTS,
+      next,
+      bound,
+      views: [picture],
+      transition: t => {
+        const n = t.event.slice(4), c = t.choreograph(picture), [x] = c.to(`array:${n}`).center(), [to] = c.to(`sorted:${n}`).center();
+        return beats(c, flight(c, `sorted:${n}`, [[x!, -0.2], [to!, -0.2]]), { fresh: [`sorted:${n}`], lead: ['array:', 'sorted:'] });
+      },
+      runTime: 2.2,
+    });
 
     await this.step('add', {
       title: 'Add 100 and sort again',

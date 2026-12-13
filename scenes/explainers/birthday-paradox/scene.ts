@@ -31,10 +31,11 @@ export default class BirthdayParadox extends Scene {
       { says: 'one square for every card before it', shown: true as const },
     ],
   } satisfies ExplainerMeta;
-  static settings = [setting('people', 'People in the room', ['10', '23', '40'], '23')];
+  static settings = [setting('people', 'People in the room', ['10', '23', '40'], '23')] as const;
   override async construct() {
     const m = birthdayStory(Number(settingsOf(this, BirthdayParadox).people));
     const { people, chance, pairs, others, one, even, evenPairs, evenOthers, matchedPairs, dates, factors, noMatch, shortcut } = m;
+    const alternatives = BirthdayParadox.settings[0].options.filter(o => Number(o.value) !== people);
     const { first: days, ...sample } = m.sample;
     const shared = m.shared.map((d) => d.date);
     const doubling = m.growth.filter(r => r.people === 5 || r.people === 10);
@@ -56,7 +57,7 @@ export default class BirthdayParadox extends Scene {
         title: shared.length
           ? `This room of ${people} already has ${numberWord(shared.length)} shared birthdays`
           : `No shared birthday in this room of ${people}`,
-        line: `Is that typical for ${people} people? Try ${people === even ? 40 : even} and compare the odds.`,
+        line: `Is that typical for ${people} people? Try ${alternatives.at(-1)!.label} and compare the odds.`,
         caption: `${
           shared.length
             ? m.shared.every((d) => d.people === m.shared[0]!.people)
@@ -91,7 +92,7 @@ export default class BirthdayParadox extends Scene {
           matchedPairs.length
             ? `The red squares are this room’s matches, on ${listed(shared)}.`
             : `No square here pairs two cards with the same date.`
-        } Try ${people === even ? 10 : even} people. Compare your column with the triangle.`,
+        } Try ${alternatives[0]!.label} people. Compare your column with the triangle.`,
         state: { people, pairs, others, chance, one, even, evenPairs, evenOthers, matchedPairs, sharedDates: shared, doubling },
         draw: (st, s) =>
           pairGrid(s, {

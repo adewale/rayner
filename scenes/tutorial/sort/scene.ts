@@ -1,5 +1,5 @@
 import { Scene } from '../../../src/index.ts';
-import { answerOf, setting, settingsOf, stage } from '../../../explain/index.ts';
+import { setting, settingsOf, stage } from '../../../explain/index.ts';
 import { input, ordered } from './model.ts';
 
 export default class Sort extends Scene {
@@ -25,7 +25,7 @@ export default class Sort extends Scene {
       },
       {
         id: 'result', title: `Where did ${largest} land? ${place}.`, line: 'What did sort() compare? Look for quotes in the Keys row.',
-        caption: `${answerOf(this)}. ${numeric
+        caption: `By default, sort() compares strings. ${numeric
           ? 'Your comparator uses numbers instead. When a - b is negative, a comes first. Switch to None.'
           : 'Read the quoted keys from the left. The first different digit decides. If one key starts with the other, the shorter key comes first. Switch to numeric comparison.'
         } Does ${largest} stay in the same place?`,

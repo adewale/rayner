@@ -404,7 +404,7 @@ export default class SortAsText extends Scene {
   static meta = {
     sources: ['https://tc39.es/ecma262/2025/#sec-sortcompare'],
   } satisfies ExplainerMeta;
-  static settings = [setting('compare', 'Compare function', ['none', ['numbers', '(a, b) => a - b']])];
+  static settings = [setting('compare', 'Compare function', [['none', 'none'], ['numbers', '(a, b) => a - b']])];
 
   override state: State = start(settingsOf(this, SortAsText).compare);
 
@@ -413,22 +413,6 @@ export default class SortAsText extends Scene {
     const { compare, values } = this.state;
     const asText = compare === 'none';
     const picture = s.view(drawSort, 'center');
-    // The reader's buttons: each puts a number on the end of the array. Its sorted box flies down
-    // from just under where the number joins the array, along the gap between the rows and down into
-    // its place, over no other number, after the boxes it passes have made room.
-    const machine = new Machine(this, {
-      start: { ...this.state, sorted: true },
-      events: EVENTS,
-      next,
-      bound,
-      views: [picture],
-      transition: t => {
-        const n = t.event.slice(4), c = t.choreograph(picture), [x] = c.to(`array:${n}`).center(), [to] = c.to(`sorted:${n}`).center();
-        return beats(c, flight(c, `sorted:${n}`, [[x!, -0.2], [to!, -0.2]]), { fresh: [`sorted:${n}`], lead: ['array:', 'sorted:'] });
-      },
-      runTime: 2.2,
-    });
-
     await this.step('ask', {
       title: 'Where does 10 go?',
       line: 'Predict where 10 lands relative to 1 and 9.',
@@ -447,6 +431,21 @@ export default class SortAsText extends Scene {
     this.state = { ...this.state, sorted: true };
     await picture.sync();
 
+    // The reader's buttons: each puts a number on the end of the array. Its sorted box flies down
+    // from just under where the number joins the array, along the gap between the rows and down into
+    // its place, over no other number, after the boxes it passes have made room.
+    const machine = new Machine(this, {
+      events: EVENTS,
+      next,
+      bound,
+      views: [picture],
+      transition: t => {
+        const n = t.event.slice(4), c = t.choreograph(picture), [x] = c.to(`array:${n}`).center(), [to] = c.to(`sorted:${n}`).center();
+        return beats(c, flight(c, `sorted:${n}`, [[x!, -0.2], [to!, -0.2]]), { fresh: [`sorted:${n}`], lead: ['array:', 'sorted:'] });
+      },
+      runTime: 2.2,
+    });
+
     await this.step('add', {
       title: 'Add 100 and sort again',
       line: 'Press add: where will each number land?',
@@ -464,7 +463,7 @@ Read it from the top.
 
 **The stage and the view.** `stage(this)` draws the paper and a heading that follows each step's title and line. `s.view` captures the stage’s colours and lettering. Here `'center'` keeps the centre fixed when the picture changes size. Pass `drawSort` directly. It receives the current state, any presentation choices in `shown` and the stage’s drawing context. When a step changes the model, `picture.sync()` moves the picture to match. `check` redraws every view from every step's state and fails one that differs, so the picture cannot drift from the state.
 
-**The machine.** A `Machine` is what makes the last step live. It takes the model's `EVENTS`, `next` and `bound`, the state it starts in (the model's start, with the sorted row showing), and the views to redraw. One `transition` handles every press. The new number's sorted box flies down from where the number joined the array, along the gap between the rows, after the boxes it passes have made room. `beats` and `flight` are the kit's functions for that. `runTime: 2.2` is the transition's length in seconds, and section 8 shows what happens without it.
+**The machine.** A `Machine` is what makes the last step live. Create it once the sorted row appears. The machine uses that state as its starting point. Give it the model’s `EVENTS`, `next` and `bound` and the views to redraw. One `transition` handles every press. The new number's sorted box flies down from where the number joined the array, along the gap between the rows, after the boxes it passes have made room. `beats` and `flight` are the kit's functions for that. `runTime: 2.2` is the transition's length in seconds, and section 8 shows what happens without it.
 
 **A step.** `await this.step(name, { title, line, caption })` starts a step, and the lines after it, up to the next `this.step`, are what happens in that step:
 
@@ -699,7 +698,7 @@ These are this repository's own numbers, from its Git history and pull requests.
 
 | Explainer | Grounding | script.md | model.ts | model.test.ts | scene.ts | picture.ts | Whole folder |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| sort-as-text (this guide) | live | 18 | 40 | 24 | 63 | 31 | 176 |
+| sort-as-text (this guide) | live | 18 | 40 | 24 | 62 | 31 | 175 |
 | galton-board | live | 30 | 115 | 140 | 175 | 140 | 765 |
 | float-sum | live | 30 | 177 | 175 | 181 | 58 | 794 |
 | unified-diff | live | 28 | 152 | 196 | 191 | 46 | 745 |
