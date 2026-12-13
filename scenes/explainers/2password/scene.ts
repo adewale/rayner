@@ -85,7 +85,6 @@ export default class PasswordExplainer extends Scene {
     this.shown.marks = boundary.trail(handled);
     await boundaryView.sync();
     // The listing changes when find returns. Match membership and suggestion rows come from its reply.
-    const row = (title: string) => 1 + items.findIndex(item => item.title === title);
     const listing = await s.code(({ found }) => {
       const W = 14;
       const cell = (title: string) => {
@@ -93,17 +92,19 @@ export default class PasswordExplainer extends Scene {
         return 'no ' + terms(hitQuery).filter(t => !title.toLowerCase().includes(t)).join(', ');
       };
       const close = (title: string) => found?.suggestions?.some(s => s.query === missQuery && s.title === title);
+      // Group returned titles only after the prediction. Preserve input order within each group.
+      const returned = new Set(found?.fetched);
+      const results = items.toSorted((a, b) => Number(returned.has(b.title)) - Number(returned.has(a.title)));
       const lines = found
         ? [pad('title', W) + pad(hitQuery, 16) + missQuery,
-            ...items.map(i => pad(i.title, W) + pad(cell(i.title), 16) + (close(i.title) ? 'close: suggested' : 'not close'))]
+            ...results.map(i => pad(i.title, W) + pad(cell(i.title), 16) + (close(i.title) ? 'close: suggested' : 'not close'))]
         : [pad('title', W) + pad('category', 16) + 'vault',
             ...items.map(i => pad(i.title, W) + pad(i.category, 16) + i.vault)];
-      // The focus spans the rows being compared, including any non-match between the two results.
-      const focus = found?.fetched.length ? found.fetched.map(row) : [1, items.length];
+      const count = found ? returned.size : items.length;
       return {
         lines,
         at: [-5.5, -4.25, 5.5, -0.5], size: 0.3, key: 'listing',
-        lit: { lines: [Math.min(...focus), Math.max(...focus)] },
+        lit: count ? { lines: [1, count] } : null,
       };
     });
 

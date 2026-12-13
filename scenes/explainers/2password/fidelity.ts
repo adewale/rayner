@@ -16,6 +16,7 @@ export async function check(trace: Trace, values: Record<string, string>): Promi
   const listing = pictureWordsAt(trace, 'match').full.replace(/\s+/g, ' ');
   assert.ok(listing.includes('Cloud API match not close (focused)'), listing);
   assert.ok(listing.includes('Cloud Login no api not close'), listing);
+  assert.equal(listing.split('(focused)').length - 1, 2, listing);
   assert.ok(listing.includes('Database no cloud, api close: suggested (focused)'), listing);
   assertStepState(trace, 'references', { leaked: 0 });
   assertStepState(trace, 'run', { argv: launched.argv, childEnv: launched.childEnv });
