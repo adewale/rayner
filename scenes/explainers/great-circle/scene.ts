@@ -3,10 +3,10 @@ import type { Viewpoint } from '../../../explain/geo.ts';
 import { depthOrder, seenPictures, latLon, toLatLon, between } from '../../../explain/geo.ts';
 import type { Vec } from '../../../src/index.ts';
 import { stage, setting, settingsOf, answerOf } from '../../../explain/index.ts';
-import type { DrawContext, ExplainerMeta } from '../../../explain/index.ts';
+import type { ExplainerMeta } from '../../../explain/index.ts';
 import { greatCircle, pole, london, madrid, haversine, rhumb, tens, RADIUS_KM } from './model.ts';
 import { MERCATOR, TROPICS, mercator, stretched, globe, westward, gnomonic, onEquator, turnWords } from './picture.ts';
-import type { MapState, GlobeState, Pair } from './picture.ts';
+import type { GlobeState, Pair } from './picture.ts';
 import { grouped } from '../lib/format.ts';
 import { checkedBy } from '../lib/claims.ts';
 
@@ -89,41 +89,6 @@ export default class GreatCircle extends Scene {
       [{ code: 'A', city: 'A', lat: 0, lon: -75 }, { code: 'B', city: 'B', lat: 0, lon: -15 }],
       [{ code: 'C', city: 'C', lat: -25, lon: 10 }, { code: 'D', city: 'D', lat: 25, lon: 10 }],
     ].map(([from, to]) => ({ from: from!, to: to!, km: haversine(from!, to!), rhumbKm: rhumb(from!, to!).km }));
-    const before = [
-      { id: 'question', title: 'Why does a flight from London to Los Angeles pass over Greenland?', line: 'Predict: which line is shorter, the bent one or the ruler’s?',
-        caption: 'Los Angeles is south of London. Why does the route on the seat-back map start north-west? It turns south over Greenland and crosses Hudson Bay on its way to California. Compare it with a ruler laid across the map. Which route saves distance?',
-        state: { viewpoint: MERCATOR, route: L }, draw: (st: MapState, s: DrawContext) => mercator(st, s, false), opening: ['map'],
-        // The shorter route by the model's distances: the great circle's against the rhumb line's.
-        predict: { options: ['The bent one', 'The ruler’s line'], answer: L.km < L.rhumbKm ? 'The bent one' : 'The ruler’s line' } },
-      { id: 'shorter', title: `Answer: the bent line, by ${tens(L.extraKm)} km`, line: 'Red: the plane’s route. Blue dashed: the ruler’s line.',
-        caption: `The bent one, by a long way: ${tens(L.km)} kilometres against ${tens(L.rhumbKm)}. The ruler’s line is about ${tens(L.extraKm)} kilometres longer. ${answer}. On the globe the shortest route lies along the circle that a flat plane cuts when it passes through both cities and the centre of the Earth. Look at that circle from inside its plane and it is a straight line.`,
-        state: { viewpoint: MERCATOR, route: L }, draw: (st: MapState, s: DrawContext) => mercator(st, s, true) },
-      { id: 'stretch', title: 'Mercator’s map stretches the north sideways', line: 'Each bar spans 1,000 km at a different latitude.',
-        caption: `Compare the bars. Mercator keeps compass directions true by using the same scale north–south and east–west at every point on the map. A bar at London’s latitude looks ${L.stretch.from.toFixed(1)} times as long as at the equator. Over Greenland it looks about twice as long. Neither pole fits on the map. This stretching makes the shortcut north look like a detour. The ruler’s line keeps one compass heading but covers more distance.`,
-        state: { viewpoint: MERCATOR, route: L, km: 1000, stretch: L.stretch }, draw: stretched },
-      { id: 'globe', title: 'On a globe, a tight string swings north', line: 'The pale sheet passes through both cities and the Earth’s centre.',
-        caption: 'Now hold a globe, pin London and Los Angeles, and pull a string tight between them. A tight string takes the shortest path along the surface, and it swings north of both pins. Every point on the string lies on one flat sheet through London, Los Angeles and the centre of the globe. That sheet cuts the largest circle the sphere can hold, a great circle, and the shortest route between two places always runs along one.',
-        state: { viewpoint: HELD, route: L }, draw: (st: GlobeState, s: DrawContext) => globe(st, s), opening: ['globe:seen'] },
-    ];
-    const after = [
-      { id: 'north', title: `The sheet tips north, so the route peaks at ${Math.round(L.top.lat)}° N`, line: 'Grey: the equator, the one line of latitude that is a great circle.',
-        caption: `The plane through these cities and Earth’s centre tilts north. The arc between them reaches ${Math.round(L.top.lat)} degrees north, over southern Greenland. Could a route along a line of latitude ever be the shortest? The equator is the one parallel whose plane passes through Earth’s centre. Between the equator and either pole, every line of latitude is a smaller circle. At each pole it shrinks to a point. Compare the second route.`,
-        state: { viewpoint: TILTED, route: L }, draw: (st: GlobeState, s: DrawContext) => globe(st, s, { sheet: true, top: true, equatorLine: true }) },
-      second === 'madrid'
-        ? { id: 'another', title: `Madrid to New York: due west is ${tens(westKm - M.km)} km longer`, line: 'Blue: Madrid’s line of latitude, a smaller circle. Red: the great circle.',
-          caption: `Madrid and New York lie almost on the same line of latitude. Heading due west from Madrid covers ${tens(westKm)} kilometres; the great circle starts out west-north-west, reaches ${Math.round(M.top.lat)} degrees north and arrives after ${tens(M.km)}. The saving is smaller because the cities are closer together and farther from the pole. Only on the equator, or on a route running due north or south, do the ruler and the string agree: set the second route to the equator to see it.`,
-          state: { viewpoint: ATLANTIC, route: M, westKm }, draw: westward }
-        : { id: 'another', title: 'On the equator, the ruler and the string agree', line: 'Red and blue dashed: one line here, the string and the ruler’s.',
-          caption: `What if both cities sat on the equator? The equator is a great circle, so the shortest route follows it and the ruler’s line is the string: ${tens(pairs[0]!.km)} km either way, no saving at all. A route due north, along a meridian, is the other such case. Only on the equator, or on a route running due north or south, do the two maps draw the same line.`,
-          state: { viewpoint: TROPICS, pairs }, draw: onEquator },
-      { id: 'gnomonic', title: 'A map seen from the Earth’s centre draws shortest routes straight', line: 'The gnomonic map: the eye at the centre, the paper touching the globe.',
-        caption: 'Is there a flat map on which every shortest route is a ruler’s line? Put the eye at the Earth’s centre and project each place onto a flat sheet touching the globe. Every great circle lies in a plane through the eye, which meets the sheet in a straight line. On this gnomonic map every shortest route is drawn straight, like the turned globe’s edge-on view, for every route at once. The price: it cannot show even half the world.',
-        state: { viewpoint: GNOMONIC, routes: [L, M] }, draw: gnomonic, opening: ['gnomonic:seen'] },
-      { id: 'limits', title: 'The shortcut over Greenland is the shortest way on a round Earth', line: `${tens(L.km)} km on a sphere of radius ${grouped(RADIUS_KM)} km.`,
-        caption: 'Compare this map with the previous one. The same shortest route looks curved here and straight there. The calculation minimises distance on a sphere. Winds, available airports and airspace restrictions can make a real flight follow a different route.',
-        state: { viewpoint: MERCATOR, route: L }, draw: (st: MapState, s: DrawContext) => mercator(st, s, true) },
-    ];
-
     // Held on every frame by rayner check, the turn included: nothing behind the globe is drawn in
     // front of it, and a great circle seen edge-on (or on the gnomonic map) is drawn straight.
     this.addInvariant('nothing behind the globe is drawn in front', (scene) => {
@@ -137,7 +102,22 @@ export default class GreatCircle extends Scene {
     });
     this.addInvariant('a great circle seen edge-on is drawn straight', straight);
 
-    await s.steps(before);
+    await s.steps([
+      { id: 'question', title: 'Why does a flight from London to Los Angeles pass over Greenland?', line: 'Predict: which line is shorter, the bent one or the ruler’s?',
+        caption: 'Los Angeles is south of London. Why does the route on the seat-back map start north-west? It turns south over Greenland and crosses Hudson Bay on its way to California. Compare it with a ruler laid across the map. Which route saves distance?',
+        state: { viewpoint: MERCATOR, route: L }, draw: (st, s) => mercator(st, s, false), opening: ['map'],
+        // The shorter route by the model's distances: the great circle's against the rhumb line's.
+        predict: { options: ['The bent one', 'The ruler’s line'], answer: L.km < L.rhumbKm ? 'The bent one' : 'The ruler’s line' } },
+      { id: 'shorter', title: `Answer: the bent line, by ${tens(L.extraKm)} km`, line: 'Red: the plane’s route. Blue dashed: the ruler’s line.',
+        caption: `The bent one, by a long way: ${tens(L.km)} kilometres against ${tens(L.rhumbKm)}. The ruler’s line is about ${tens(L.extraKm)} kilometres longer. ${answer}. On the globe the shortest route lies along the circle that a flat plane cuts when it passes through both cities and the centre of the Earth. Look at that circle from inside its plane and it is a straight line.`,
+        state: { viewpoint: MERCATOR, route: L }, draw: (st, s) => mercator(st, s, true) },
+      { id: 'stretch', title: 'Mercator’s map stretches the north sideways', line: 'Each bar spans 1,000 km at a different latitude.',
+        caption: `Compare the bars. Mercator keeps compass directions true by using the same scale north–south and east–west at every point on the map. A bar at London’s latitude looks ${L.stretch.from.toFixed(1)} times as long as at the equator. Over Greenland it looks about twice as long. Neither pole fits on the map. This stretching makes the shortcut north look like a detour. The ruler’s line keeps one compass heading but covers more distance.`,
+        state: { viewpoint: MERCATOR, route: L, km: 1000, stretch: L.stretch }, draw: stretched },
+      { id: 'globe', title: 'On a globe, a tight string swings north', line: 'The pale sheet passes through both cities and the Earth’s centre.',
+        caption: 'Now hold a globe, pin London and Los Angeles, and pull a string tight between them. A tight string takes the shortest path along the surface, and it swings north of both pins. Every point on the string lies on one flat sheet through London, Los Angeles and the centre of the globe. That sheet cuts the largest circle the sphere can hold, a great circle, and the shortest route between two places always runs along one.',
+        state: { viewpoint: HELD, route: L }, draw: globe, opening: ['globe:seen'] },
+    ]);
 
     // The aha: the same globe, turned. The viewpoint is state; the view tweened over its pitch draws
     // the globe afresh at every angle, so a seek lands on the frame a full play shows.
@@ -156,6 +136,23 @@ export default class GreatCircle extends Scene {
       picture.tween((t) => ({ ...base, viewpoint: between(from, to, t) }), { runTime });
     await this.play(new Succession([turnTo(HELD, PAST, 2.6), turnTo(PAST, EDGE_ON, 1.4)]));
 
-    await s.steps(after);
+    await s.steps([
+      { id: 'north', title: `The sheet tips north, so the route peaks at ${Math.round(L.top.lat)}° N`, line: 'Grey: the equator, the one line of latitude that is a great circle.',
+        caption: `The plane through these cities and Earth’s centre tilts north. The arc between them reaches ${Math.round(L.top.lat)} degrees north, over southern Greenland. Could a route along a line of latitude ever be the shortest? The equator is the one parallel whose plane passes through Earth’s centre. Between the equator and either pole, every line of latitude is a smaller circle. At each pole it shrinks to a point. Compare the second route.`,
+        state: { viewpoint: TILTED, route: L }, draw: (st, s) => globe(st, s, { sheet: true, top: true, equatorLine: true }) },
+      second === 'madrid'
+        ? { id: 'another', title: `Madrid to New York: due west is ${tens(westKm - M.km)} km longer`, line: 'Blue: Madrid’s line of latitude, a smaller circle. Red: the great circle.',
+          caption: `Madrid and New York lie almost on the same line of latitude. Heading due west from Madrid covers ${tens(westKm)} kilometres; the great circle starts out west-north-west, reaches ${Math.round(M.top.lat)} degrees north and arrives after ${tens(M.km)}. The saving is smaller because the cities are closer together and farther from the pole. Only on the equator, or on a route running due north or south, do the ruler and the string agree: set the second route to the equator to see it.`,
+          state: { viewpoint: ATLANTIC, route: M, westKm }, draw: westward }
+        : { id: 'another', title: 'On the equator, the ruler and the string agree', line: 'Red and blue dashed: one line here, the string and the ruler’s.',
+          caption: `What if both cities sat on the equator? The equator is a great circle, so the shortest route follows it and the ruler’s line is the string: ${tens(pairs[0]!.km)} km either way, no saving at all. A route due north, along a meridian, is the other such case. Only on the equator, or on a route running due north or south, do the two maps draw the same line.`,
+          state: { viewpoint: TROPICS, pairs }, draw: onEquator },
+      { id: 'gnomonic', title: 'A map seen from the Earth’s centre draws shortest routes straight', line: 'The gnomonic map: the eye at the centre, the paper touching the globe.',
+        caption: 'Is there a flat map on which every shortest route is a ruler’s line? Put the eye at the Earth’s centre and project each place onto a flat sheet touching the globe. Every great circle lies in a plane through the eye, which meets the sheet in a straight line. On this gnomonic map every shortest route is drawn straight, like the turned globe’s edge-on view, for every route at once. The price: it cannot show even half the world.',
+        state: { viewpoint: GNOMONIC, routes: [L, M] }, draw: gnomonic, opening: ['gnomonic:seen'] },
+      { id: 'limits', title: 'The shortcut over Greenland is the shortest way on a round Earth', line: `${tens(L.km)} km on a sphere of radius ${grouped(RADIUS_KM)} km.`,
+        caption: 'Compare this map with the previous one. The same shortest route looks curved here and straight there. The calculation minimises distance on a sphere. Winds, available airports and airspace restrictions can make a real flight follow a different route.',
+        state: { viewpoint: MERCATOR, route: L }, draw: (st, s) => mercator(st, s, true) },
+    ]);
   }
 }

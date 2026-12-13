@@ -2,12 +2,11 @@ import { Scene, Group, Brace, MathTex, Create, FadeIn, MoveAlongPath, Transform,
 import { ArcBetweenPoints } from '../../../extras/index.ts';
 import type { Vec } from '../../../src/index.ts';
 import { stage, setting, settingsOf, answerOf } from '../../../explain/index.ts';
-import type { DrawContext, ExplainerMeta } from '../../../explain/index.ts';
+import type { ExplainerMeta } from '../../../explain/index.ts';
 import { table } from '../../../explain/drawing.ts';
 import { SUMS, others, sumStory } from './model.ts';
 import type { SumState } from './model.ts';
 import { DIGITS, LINE_Y, digitsAt, drawLine, flag, ring, square, startAt, stored } from './picture.ts';
-import { field } from '../lib/field.ts';
 
 const CHOICE = { 'two-tenths': '0.1+0.2', 'three-tenths': '0.1+0.3' } as const;
 /** A fraction of a gap, in words: the model's places are fifths and halves here. */
@@ -62,7 +61,7 @@ export default class FloatSum extends Scene {
           ? `JavaScript says ${sum} equals ${expected}, yet 0.1 + 0.2 == 0.3 is false. Both use binary64 addition. Which numbers does the machine actually add?`
           : `JavaScript prints ${m.prints} for ${sum}. Change the second input to 0.3 and the result looks exact. Both use binary64 addition. Which numbers does the machine actually add?`,
         state: base,
-        draw: (st: SumState, s: DrawContext) =>
+        draw: (st, s) =>
           new Group(table(s, ['You type', 'It prints'], [
             { key: 'sum', cells: [`${st.a} + ${st.b}`, st.prints] },
             { key: 'expected', cells: [st.expected, st.expectedPrints] },
@@ -181,9 +180,9 @@ export default class FloatSum extends Scene {
         title: 'Whether a sum looks right depends on where it falls',
         line: 'Four sums, what each prints as, and whether that is the decimal expected.',
         caption: `Sums of decimals go through the same two roundings; what differs is where the exact sum falls between two doubles. ${list[1]!.sum} rounds onto the double for ${list[1]!.expected}, ${list[2]!.sum} rounds to the double below the one for ${list[2]!.expected}, and only ${list[3]!.sum} is exact, because halves and quarters are whole numbers over a power of two. So do not test sums of decimals with ==: compare within a tolerance, or count in whole units such as cents.`,
-        state: { ...base, stored: kept, ticks, others: list } as SumState,
-        draw: (st: SumState, s: DrawContext) =>
-          new Group(table(s, ['Sum', 'Prints as', 'Against'], field(st, 'others').map((o) => ({ key: o.sum.replace(/[^0-9]+/g, '-'), cells: [o.sum, o.prints, `${o.equal ? 'equals' : 'not'} ${o.expected}`] })),
+        state: { ...base, stored: kept, ticks, others: list } satisfies SumState,
+        draw: (st, s) =>
+          new Group(table(s, ['Sum', 'Prints as', 'Against'], st.others.map((o) => ({ key: o.sum.replace(/[^0-9]+/g, '-'), cells: [o.sum, o.prints, `${o.equal ? 'equals' : 'not'} ${o.expected}`] })),
             { key: 'others', columns: { left: -7.1, gap: 0.7 }, at: [0, 2.3], gap: 1.15, size: 0.58 })),
       },
     ]);

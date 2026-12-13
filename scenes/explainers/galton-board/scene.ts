@@ -2,14 +2,13 @@ import { Scene, Group, Text, Brace, DecimalNumber, Create, FadeIn, FadeOut, Tran
 import { PulseAlongPath, GrowFromEdge } from '../../../extras/index.ts';
 import type { Box, Mobject } from '../../../src/index.ts';
 import { stage, answerOf } from '../../../explain/index.ts';
-import type { DrawContext, ExplainerMeta } from '../../../explain/index.ts';
+import type { ExplainerMeta } from '../../../explain/index.ts';
 import { bars } from '../../../explain/drawing.ts';
 import { FIRST, ROWS, binOf, boardStory, routes } from './model.ts';
 import type { BoardState, Turn } from './model.ts';
 import { FLOOR, SIZE, W, ball, binAxes, binX, drawBell, drawBoard, drawCounts, drawLattice, drawPile, hops, routePath, sideWords } from './picture.ts';
 import { percent } from '../lib/format.ts';
 import { checkedBy } from '../lib/claims.ts';
-import { field } from '../lib/field.ts';
 
 /** The three routes to the middle bin the page draws: rights first, lefts first, and alternating. */
 const MIDDLE_ROUTES: Turn[][] = [[...'RRRLLL'] as Turn[], [...'LLLRRR'] as Turn[], [...'RLRLRL'] as Turn[]];
@@ -44,7 +43,7 @@ export default class GaltonBoard extends Scene {
     const s = stage(this, { style: 'github-light', headingSize: 0.6 });
     const m = boardStory(), rows = ROWS, all = routes(rows);
     const ink = s.look.ink, accent = s.look.emphasis;
-    const none = Array<number>(rows + 1).fill(0);
+    const empty = this.state;
     const pct = (x: number, digits = 1) => percent(x, { digits });
     const fadeOut = (...mobs: Mobject[]) => mobs.map((x) => new FadeOut(x, { runTime: 0.3 }));
 
@@ -54,7 +53,7 @@ export default class GaltonBoard extends Scene {
       line: 'At every peg the ball goes left or right.',
       caption: `A Galton board is a triangle of pegs over a row of bins. A ball dropped at the top hits a peg and falls to its left or its right, as likely one way as the other, then meets another peg. After six pegs it drops into one of seven bins. This ball went right ${binOf(FIRST)} times and left ${rows - binOf(FIRST)} times, so it ends in the middle bin: a bin is the number of rights.`,
     });
-    this.state = { rows, dropped: 1, counts: none.map((_, k) => (k === binOf(FIRST) ? 1 : 0)), routes: [[...FIRST]] };
+    this.state = { rows, dropped: 1, counts: empty.counts.map((_, k) => (k === binOf(FIRST) ? 1 : 0)), routes: [[...FIRST]] };
     const board = drawBoard(s.drawing, rows);
     const first = keyed(ball(s.drawing), 'ball');
     const said = sideWords(s.drawing, [
@@ -83,7 +82,7 @@ export default class GaltonBoard extends Scene {
         answer: new Set(m.counts).size === 1 ? 'All bins the same' : m.most === rows / 2 ? 'The middle bin' : 'An edge bin',
       },
     });
-    this.state = { rows, dropped: 0, counts: none, routes: [] };
+    this.state = empty;
     const lattice = drawLattice(s.drawing, rows);
     const asked = sideWords(s.drawing, [{ text: `${m.total} routes,` }, { text: 'one ball down each.' }, { text: 'Which bin fills', size: 0.64, bold: true, gap: 0.16 }, { text: 'highest?', size: 0.64, bold: true }]);
     await this.play(...fadeOut(first, trail, ...said));
@@ -102,7 +101,8 @@ export default class GaltonBoard extends Scene {
       },
       caption: `No ball was steered. Each of the ${m.total} routes carried one ball, and ${m.counts[m.most]} of those routes end in the middle bin while only ${m.counts[0]} ends in each edge bin. ${answerOf(this)}, and since every route is equally likely, a ball is ${m.counts[m.most]! / m.counts[0]!} times as likely to finish in the middle as at the far left.`,
     });
-    this.state = { rows, dropped: m.total, counts: m.counts, routes: [] };
+    const full: BoardState = { rows, dropped: m.total, counts: m.counts, routes: [] };
+    this.state = full;
     await this.play(...fadeOut(...asked));
     const number = (n: number) => new DecimalNumber(n, { fontSize: 1.6, color: ink, anchor: 'start', shaping: this.textShaping }).moveTo([0.75, 1.5], [-1, 0]);
     const count = keyed(number(0), 'dropped');
@@ -128,7 +128,7 @@ export default class GaltonBoard extends Scene {
       line: 'Swapping R and L keeps three rights. Make a fourth route to the middle.',
       caption: `Try a route missing from the list. Any order of three rights and three lefts ends in the middle, so all ${m.counts[m.most]} such routes feed one bin. Now try to reach the far left a second way. A single right would take you out of that bin.`,
     });
-    this.state = { rows, dropped: m.total, counts: m.counts, routes: [edge, ...MIDDLE_ROUTES] };
+    this.state = { ...full, routes: [edge, ...MIDDLE_ROUTES] };
     await this.play(...fadeOut(count, ...counted, lattice));
     const drawn = (route: Turn[], key: string, stroke: string, strokeWidth: number) => keyed(routePath(route, { stroke, strokeWidth }), key);
     const edgeRoute = drawn(edge, 'route:edge', ink, 0.08);
@@ -150,7 +150,7 @@ export default class GaltonBoard extends Scene {
       line: `Bins inside the brace: ${pct(m.exact)} counted, ${pct(m.curve)} under the curve.`,
       caption: `The smooth line is the normal curve, the bell curve, drawn with the pile’s own middle and spread. It was not used to make the pile; it is laid over it. The three bins inside the brace hold ${m.middle} of the ${m.total} balls, ${pct(m.exact)}. The shaded area under the curve across the same three bins is ${pct(m.curve)} of the curve’s whole area: the same share to within a quarter of a percentage point.`,
     });
-    this.state = { rows, dropped: m.total, counts: m.counts, routes: [], span: { lo: m.lo, hi: m.hi, middle: m.middle, exact: m.exact, curve: m.curve } };
+    this.state = { ...full, span: { lo: m.lo, hi: m.hi, middle: m.middle, exact: m.exact, curve: m.curve } };
     await this.play(...fadeOut(edgeRoute, ...middleRoutes, ...listed));
     const { curve, area } = drawBell(s.drawing, axes, rows, m.total, m.lo, m.hi);
     const span: Box = [binX(rows, m.lo) - W / 2, FLOOR - 0.72, binX(rows, m.hi) + W / 2, FLOOR];
@@ -175,9 +175,9 @@ export default class GaltonBoard extends Scene {
         title: 'At the edges the curve drifts from the count',
         line: 'The board ends at its last bin; the curve runs on past it.',
         caption: `The curve is an approximation, and the edges show it. One route in ${m.total} reaches the left edge bin, ${pct(m.edgeExact, 2)} of the balls; the curve gives that bin ${pct(m.edgeCurve, 2)}. The curve also keeps going past the last bin, putting ${pct(m.beyond, 2)} of its area on each side where the board has no bins at all. Use the curve for the middle of a pile like this, and count routes at its edges.`,
-        state: { rows, dropped: m.total, counts: m.counts, routes: [], tails: { beyond: m.beyond, edgeCurve: m.edgeCurve, edgeExact: m.edgeExact } } as BoardState,
-        draw: (st: BoardState, s: DrawContext) => {
-          const t = field(st, 'tails'), total = 2 ** st.rows;
+        state: { ...full, tails: { beyond: m.beyond, edgeCurve: m.edgeCurve, edgeExact: m.edgeExact } } satisfies BoardState,
+        draw: (st, s) => {
+          const t = st.tails, total = st.dropped;
           const rows = [
             { label: `Left edge bin: ${st.counts[0]} route in ${total}`, value: t.edgeExact * 100, display: pct(t.edgeExact, 2) },
             { label: 'Left edge bin, under the curve', value: t.edgeCurve * 100, display: pct(t.edgeCurve, 2) },

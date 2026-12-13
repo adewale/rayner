@@ -1,13 +1,12 @@
 import { Scene, Group, Text, FadeIn, FadeOut, SurroundingRectangle, keyed, Transform } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
 import { stage, answerOf } from '../../../explain/index.ts';
-import type { DrawContext, ExplainerMeta } from '../../../explain/index.ts';
+import type { ExplainerMeta } from '../../../explain/index.ts';
 import { bars, table } from '../../../explain/drawing.ts';
 import { WORDS, apart, clusters, cutStory, lengths, word } from './model.ts';
 import type { LengthState } from './model.ts';
 import { CELL, byteBoxes, cell, cells, grouped, names, spread, words } from './picture.ts';
 import { numberWord } from '../lib/format.ts';
-import { field } from '../lib/field.ts';
 
 const count = (n: number) => numberWord(n);
 const Count = (n: number) => numberWord(n, { capital: true });
@@ -47,8 +46,8 @@ export default class StringLength extends Scene {
         title: `One word, three lengths: ${hi.bytes}, ${hi.points} and ${hi.characters}`,
         line: 'The form accepts this name. Why might storage reject it?',
         caption: `A name field accepts ten characters. The database allows ten bytes. Someone enters ${hi.text}, namaste. The same input measures ${hi.bytes} bytes, ${hi.points} code points, or the ${hi.characters} characters a reader sees. ${answerOf(this)}. Which limit does the name exceed?`,
-        state: { ...base(hi), view: 'whole' } as LengthState,
-        draw: (st: LengthState, s: DrawContext) => {
+        state: { ...base(hi), view: 'whole' } satisfies LengthState,
+        draw: (st, s) => {
           const chart = bars(s, [
             { label: 'Bytes, in UTF-8', value: st.bytes, display: String(st.bytes) },
             { label: 'Code points', value: st.points, display: String(st.points) },
@@ -159,10 +158,10 @@ export default class StringLength extends Scene {
         title: 'Five greetings, three counts each',
         line: 'Only hello has one length.',
         caption: `A test with hello can hide a bug. All three measurements give ${rows[0]!.bytes}. The Chinese greeting separates bytes from code points. Hebrew and Arabic vowel marks also separate code points from characters. Choose a test word that can tell the counts apart.`,
-        state: { ...base(hi), view: 'whole', table: rows } as LengthState,
-        draw: (st: LengthState, s: DrawContext) =>
+        state: { ...base(hi), view: 'whole', table: rows } satisfies LengthState,
+        draw: (st, s) =>
           new Group(table(s, ['In', 'Word', 'Bytes', 'Code points', 'Characters'],
-            field(st, 'table').map((r) => ({ key: r.id, cells: [WORDS.find((w) => w.id === r.id)!.script, r.text, r.bytes, r.points, r.characters] })),
+            st.table.map((r) => ({ key: r.id, cells: [WORDS.find((w) => w.id === r.id)!.script, r.text, r.bytes, r.points, r.characters] })),
             { key: 'greetings', columns: { left: -7, right: 7 }, at: [0, 2.5], gap: 1.05, size: 0.62 })),
       },
       {
@@ -170,9 +169,9 @@ export default class StringLength extends Scene {
         title: 'Cut by bytes or code points and a character can be cut in half',
         line: 'To shorten text for a reader, cut between characters.',
         caption: `The form’s limit has to cut somewhere. Keep ${cuts[0]!.n} bytes and the fourth code point is split, so it goes: three bare letters are left, and the last character has lost its joined letter and its vowel. Keep ${cuts[1]!.n} code points and the word ends on a joiner with nothing to join, a stray stroke under the last letter. Keep ${cuts[2]!.n} characters and both are whole. Store and send bytes; count and cut what people read in characters.`,
-        state: { ...base(hi), view: 'whole', cuts } as LengthState,
-        draw: (st: LengthState, s: DrawContext) =>
-          new Group(...field(st, 'cuts').flatMap((c, i) => {
+        state: { ...base(hi), view: 'whole', cuts } satisfies LengthState,
+        draw: (st, s) =>
+          new Group(...st.cuts.flatMap((c, i) => {
             const y = 1.9 - i * 2.1, unit = { bytes: 'bytes', points: 'code points', characters: 'characters' }[c.unit];
             return [
               words(s, `The first ${c.n} ${unit}`, [0, y + 0.36]).moveTo([-7.2, y + 0.36], [-1, 0]),

@@ -298,7 +298,7 @@ export function drawSlots(s: DrawContext, policy: string, cache: readonly string
 }
 ```
 
-- `label` draws a line of words, centred on `at` unless `align` says its start or end, at `TYPE.small` unless given one of the kit's other sizes; anything smaller is refused, because a phone could not read it. Scenes draw words with it, not with the engine's `Text`.
+- This drawing uses `label` for each line of text. By default it centres the line on `at` and uses `TYPE.small`. Set `align` to place the start or end there. Choose a larger kit size for emphasis. The kit rejects smaller sizes to keep the text legible on phones.
 - `tones(s)` names the stage's colours by role: `soft` for secondary words, `idle` for what is not in use, `ink` for what is.
 - `tile` with `raised: true` draws a slot as a structure's body, in use when `active`. Given a `key`, it keys its two parts, the box and its label, and `addAll` adds them under their own keys. A slot is keyed by its item, so when C moves from newest to second, `view.sync()` slides it there instead of fading one C out and another in.
 - `connector` draws a line through points, with rounded corners when there are any. It is a `Line`, so `rayner check` fails one that crosses a label.

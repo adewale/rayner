@@ -1,7 +1,7 @@
 import { Scene, Group, Line, Brace, Create, FadeIn, FadeOut, Succession, SurroundingRectangle, Text, Transform, TransformDiff, parseUnifiedDiff, keyed } from '../../../src/index.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
-import { stage, setting, settingsOf, answerOf, having } from '../../../explain/index.ts';
-import type { DrawContext, ExplainerMeta } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, answerOf } from '../../../explain/index.ts';
+import type { ExplainerMeta } from '../../../explain/index.ts';
 import { emphasised } from '../../../explain/drawing.ts';
 import { AFTER, BEFORE, COPIES, LOOKALIKE, NAME, PATCH, apply, header, newSide, oldSide, placed, report, sectionAt } from './model.ts';
 import type { Hunk, PatchState } from './model.ts';
@@ -189,9 +189,9 @@ export default class UnifiedDiff extends Scene {
         title: 'A patch can apply cleanly in the wrong place',
         line: 'Git matched the lines. It cannot know which section was meant.',
         caption: `Read the section above the outline. ${section} already matches at line ${landed.at}, so Git stops looking. ${target} still has two workers. With three lines of context this hunk would include ${target} itself and Git would refuse it here. Check where an edit landed even when Git reports success.`,
-        state: { file: [...LOOKALIKE], header: head, tried: landed.tried, at: landed.at, offset: landed.offset, applied: true, report: report(wrong, NAME), result: wrong.file, landed: section, meant: target } as PatchState,
-        draw: (state: PatchState, s: DrawContext) => {
-          const st = having(state, 'result', 'landed', 'meant'), at = st.at ?? 1;
+        state: { file: [...LOOKALIKE], header: head, tried: landed.tried, at: landed.at, offset: landed.offset, applied: true, report: report(wrong, NAME), result: wrong.file, landed: section, meant: target } satisfies PatchState,
+        draw: (st, s) => {
+          const { at } = st;
           const shown = fileAt(s, st.result, COPY_AT, 'copy');
           const size = newSide(hunk).length, box = linesBox(COPY_AT, at, at + size - 1, WIDE_FILE, { gutter: true });
           const mark = emphasised(keyed(new SurroundingRectangle(box, { buff: 0.03, cornerRadius: 0.1, stroke: s.look.emphasis, strokeWidth: 0.06 }), 'landed'), 'outlined: the lines the patch changed');

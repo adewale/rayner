@@ -62,6 +62,11 @@ Decide where the next state comes from.
 | A value changes continuously | `await v.tween(stateAt)`, or `await tweenState(scene, stateAt, { views })` for several views | A fresh drawing at each sample keeps a dot [on its circle](CHOREOGRAPHY.md#following-one-number). |
 | An event needs a particular order of motion | In the [transition](MACHINES.md#refused-events-bounds-and-authored-transitions), use `const c = t.choreograph(v)`. | Use `c.follow` to move keyed parts with a sampled value. `c.rest()` brings the remaining parts to their final positions. |
 
+In `s.steps([...])`, TypeScript infers each `draw` input from that step’s `state`.
+To check the [empty bucket](DOMAIN-MODEL.md#a-local-example-does-not-replace-the-model)
+against `Model`, write `state: { tokens: 0 } satisfies Model`. The draw can use
+`state.tokens` directly. Other steps can supply different fields.
+
 Await one [action](REFERENCE.md#actions) directly. To show two changes together,
 use `await this.play(v.sync(), d.walk(hops))`. Stage and diagram actions take
 their inputs when called. A sync reads state when it plays.
@@ -117,10 +122,6 @@ Use `await v.sync()` for a visible change. If the state changed after constructi
 but before the view appears, call `v.rebuild()` to replace its child immediately.
 Both respect the view’s [placement](#placement).
 
-Most draws read only the model, `state`. A picture that depends on which of several
-pictures is showing, which is not part of the model, reads it from `shown`, the
-scene's `this.shown`.
-
 For several pictures of one continuously changing model, use `tweenState` from
 `rayner/explain`. It samples `stateAt(t)` once and gives that state to every listed
 view before drawing the frame. Each view must belong to the same scene. Two
@@ -129,13 +130,18 @@ scheduler refuses them before either sampler runs; sequence them or use one shar
 sampler. The same write check covers a machine's state adoption. Ordinary unrelated
 picture animations can still run alongside the sampled views.
 
-For a view that needs a field present only in one chapter, use
-`s.view(st => year(having(st, 'longitude')))`. `having` returns the same
-object narrowed to `Having<S, K>`. It throws if a named field is missing,
-inherited or `undefined`. It also works for optional presentation data,
-as in `having(sh, 'flow').flow`. When [checking state dependence](#the-fidelity-check-the-picture-side),
-Rayner can try the drawing on another step’s state. Rejecting a different
-shape shows that the drawing depends on its input.
+For a model field present only in one chapter, use
+`s.view(st => year(having(st, 'longitude')))`. `having` returns the same object
+narrowed to `Having<S, K>`. It throws if a named field is missing, inherited or
+`undefined`. Rejecting a different chapter’s state helps Rayner
+[check that the drawing reads its input](#the-fidelity-check-the-picture-side).
+
+In `s.view((st, sh) => …)`, `sh` holds the presentation state.
+Suppose `this.shown` has two optional fields, `flow` and `map`.
+If a drawing needs both fields, write `having(sh, 'flow', 'map')`.
+If `key` is `'flow' | 'map'`, read only `having(sh, key)[key]`.
+TypeScript can treat both fields as present even though the call checks only
+the selected one.
 
 - **Identity.** Hold the View, which stays in its parent through every sync.
   Read `v.current` again after a sync because its child may have changed.
