@@ -119,7 +119,8 @@ Which cache entry should you drop? Change only the last four requests to reverse
 - **Answer:** LRU evicts the item used longest ago
 - **Changed condition:** the last four of eight requests through three slots. After A B C D, repeating A B C D gives LRU 0 hits and MRU 3; changing them to C D C D gives LRU 4 and MRU 0. The first four requests, and so the first eviction, are the same in both.
 - **Reader's own work:** predict which item each policy evicts when D arrives; switch the requests between A B C D again and C D C D; answer the reader questions.
-- **Checked against:** the worked LRU and MRU examples in Wikipedia's "Cache replacement policies", in `model.test.ts`; Chou and DeWitt (VLDB 1985) for when MRU suits a file scanned over and over.
+- **Checked against:** the four-slot eviction sequences in Wikipedia’s worked examples, tested in `model.test.ts`. The three-slot hit counts come from this model.
+- **Grounding:** read: Wikipedia’s “Cache replacement policies” (revision 1376205644) and Chou and DeWitt on repeated scans (VLDB 1985)
 - **Leaves out:** the cost of tracking recency, latency, and random access, where Chou and DeWitt report that the choice is immaterial; the hit counts are for eight requests through three slots.
 
 ## Check yourself
@@ -320,7 +321,8 @@ The script's header is what the explainer must achieve. Rayner reads it: the que
 - **Answer:** the smaller tower moves twice and the largest disk once.
 - **Changed condition:** four disks. The count becomes 15, and disk 1's first move flips from C to B, which shows the plan nesting inside itself.
 - **Reader's own work:** predict the count first; at the end, carry the tower from the full stack on A and try to beat seven.
-- **Checked against:** a search of every arrangement of three, four and five disks, in the model's own tests (`model.test.ts`); no outside system.
+- **Checked against:** nothing external. In `model.test.ts`, a search of every arrangement of three, four and five disks checks the shortest solution for each size.
+- **Grounding:** none
 - **Leaves out:** more than three pegs, and towers of more than five disks, which rest on the pattern.
 
 ## Check yourself

@@ -207,7 +207,9 @@ test('Hanoi\'s scene declares no title, answer or questions, and its page shows 
   try {
     const { html } = await buildExplainer(project, join(folder, 'hanoi.html'));
     assert.match(html, /<title>How few moves can carry a tower to another peg\?<\/title>/);
-    assert.match(html, /The model is checked against: a search of every arrangement of three, four and five disks/);
+    assert.deepEqual(meta.grounding, { grade: 'none' });
+    assert.match(html, /<p class="grounding" data-grade="none">Not checked against an outside system/);
+    assert.match(html, /<details class="grounding-details">.*?a search of every arrangement of three, four and five disks/);
     assert.match(html, /Suppose the tower must end on B instead\./);
   } finally {
     await rm(folder, { recursive: true, force: true });
