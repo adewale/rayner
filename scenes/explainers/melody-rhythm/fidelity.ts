@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { Trace } from '../../../explain/testing.ts';
-import { assertStepState } from '../../../explain/testing.ts';
+import { assertStepState, pictureWordsAt } from '../../../explain/testing.ts';
 import {musicStory} from './model.ts';
 import type {Timing} from './model.ts';
 
@@ -14,8 +14,14 @@ export function check(trace:Trace,values:Record<string,string>) {
   // One tempo, 96 BPM: the tempo setting changed no conclusion and is gone.
   assert.equal(values.tempo,undefined);
   const m=musicStory(values.timing as Timing,96);
+  assert.equal(trace.steps.find(s=>s.step==='pulse')!.meta.predict?.answer,
+    values.timing==='straight'?'E':'No new note');
   assert.equal(trace.steps.find(s=>s.step==='bar')!.meta.predict?.answer,
     values.timing==='straight'?'Yes':'No');
+  const shifted = values.timing === 'syncopated';
+  const G = shifted ? 4.5 : 4, E = shifted ? 5.5 : 5;
+  assert.ok(pictureWordsAt(trace, 'bar').full.includes(`B, counting eight beats: C on 1, D on 2, E on 3, G on ${G}, E on ${E}`));
+  assert.ok(pictureWordsAt(trace, 'rhythm').full.includes(`B, counting eight beats: C on 1, C on 2, C on 3, C on ${G}, C on ${E}`));
   for(const step of trace.steps) {
     const clips=step.step==='rhythm'?m.flat:m.clips;
     assertStepState(trace,step.step,{clips,bpm:m.bpm,beatMs:m.beatMs,timing:m.timing,movedStarts:m.movedStarts,movedDurations:m.movedDurations,

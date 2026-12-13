@@ -1,12 +1,12 @@
 // How the galton-board explainer draws its board: pegs in a triangle, a bin under each gap, the
 // arcs a ball hops along, and the chart the pile makes. Everything is placed from the model's rows
 // and turns, so a route drawn here is a route the model lists.
-import { Axes, Dot, Group, Line, Text, VMobject, keyed } from '../../../src/index.ts';
+import { Axes, Brace, Dot, Group, Line, Text, VMobject, keyed } from '../../../src/index.ts';
 import { ArcBetweenPoints } from '../../../extras/index.ts';
 import type { Vec } from '../../../src/index.ts';
 import type { DrawContext } from '../../../explain/index.ts';
 import { bell } from './model.ts';
-import type { Turn } from './model.ts';
+import type { BoardStory, Turn } from './model.ts';
 
 /** Bins are one unit apart; the board's centre line, its first peg, the gap between rows and the bins' floor. */
 export const W = 1, CX = -3.7, TOP = 2.35, DY = 0.42, FLOOR = -2.45;
@@ -119,11 +119,18 @@ export function drawCounts(s: DrawContext, rows: number, counts: readonly number
 }
 
 /** The bell curve with the pile's mean and spread, scaled to `total` balls, and its area over bins `lo` to `hi`. */
-export function drawBell(s: DrawContext, axes: Axes, rows: number, total: number, lo: number, hi: number) {
+export function drawBell(s: DrawContext, axes: Axes, { rows, total, lo, hi, middle }: BoardStory) {
+  // The brace and fill share the bin walls, in the same coordinates as the curve.
+  const left = lo - 0.5, right = hi + 0.5;
+  const brace = keyed(new Brace([binX(rows, left), FLOOR - 0.72, binX(rows, right), FLOOR],
+    [0, -1], { stroke: s.look.ink, strokeWidth: 0.04 }), 'brace');
+  const held = new Text(`${middle} of ${total} balls`, { fontSize: SIZE, color: s.look.ink, shaping: s.shaping });
+  brace.putAtTip(held, 0.12);
   const height = (x: number) => total * bell(rows, x);
   return {
+    brace, held,
     curve: keyed(axes.plot(height, { xRange: [-0.5, rows + 0.5], samples: 97, color: s.look.ink, strokeWidth: 0.05 }), 'bell:curve'),
-    area: keyed(axes.areaUnder(height, [lo - 0.5, hi + 0.5], { color: s.look.ink, fillOpacity: 0.22 }), 'bell:area'),
+    area: keyed(axes.areaUnder(height, [left, right], { color: s.look.ink, fillOpacity: 0.22 }), 'bell:area'),
   };
 }
 

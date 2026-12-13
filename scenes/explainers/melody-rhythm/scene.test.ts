@@ -77,6 +77,11 @@ test('both piano rolls put every played pitch, onset and duration at its stated 
           assert.ok(Math.abs(y - ((lane === 0 ? 0.25 : -2.5) + heights[i]!)) < 1e-5);
           assert.ok(Math.abs(rect.width() - (duration[i]! * 1.65 - 0.08)) < 1e-5);
           assert.equal(text.text, names[i]);
+          // The pulse outlines A's two bar starts. The answer outlines starts on beat five
+          // and marks B's G, whether it ends on that beat or holds across it.
+          const outlined = (step.name === 'pulse' && lane === 0 && (i === 0 || i === 4)) ||
+            (step.name === 'bar' && ((lane === 1 && i === 3) || (i === 4 && !shifted)));
+          assert.equal(rect.style.strokeWidth, outlined ? 0.065 : 0.03, `${step.name} ${id}/${i} outline`);
           notes++;
         }
       }

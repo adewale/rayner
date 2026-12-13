@@ -29,6 +29,8 @@ export function check(trace: Trace): void {
   assert.equal(meta('pile').title, `The middle bin gets ${m.counts[m.most]} balls, each edge bin ${m.counts[0]}`);
   assert.match(String(meta('pile').caption), /20 of those routes end in the middle bin while only 1 ends in each edge bin/);
   assert.match(String(meta('pile').caption), /a ball is 20 times as likely to finish in the middle as at the far left/);
+  assert.ok(m.edgeCurve > m.edgeExact);
+  assert.equal(meta('bell').predict?.answer, 'More');
   assert.match(String(meta('bell').caption), /hold 50 of the 64 balls, 78\.1%\..*is 77\.9% of the curve’s whole area/);
   assert.match(String(meta('edges').caption), /1\.56% of the balls; the curve gives that bin 1\.85%.*putting 0\.21% of its area/);
 }

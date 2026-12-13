@@ -1,9 +1,9 @@
-import { Scene, Group, Text, FadeIn, Transform, AnimationGroup, Succession, keyed } from '../../../src/index.ts';
+import { Scene, Group, Text, Transform, AnimationGroup, Succession, keyed } from '../../../src/index.ts';
 import type { Choreography, Transition, ExplainerMeta } from '../../../explain/index.ts';
 import type { ScheduledAnimation, Mobject, Match } from '../../../src/index.ts';
 import { stage, setting, settingsOf, Machine, having } from '../../../explain/index.ts';
 import { monty, montyExample, threeDoorWorlds, threeDoorCells, oddsAfter, roundStart, roundNext, roundDoor, roundResult, ROUND_EVENTS } from './model.ts';
-import type { Host, Opener, Round, RoundEvent } from './model.ts';
+import type { Host, Round, RoundEvent } from './model.ts';
 import { label, tile, stat, emphasised } from '../../../explain/drawing.ts';
 import { door, X0, X1, F, SLOT, NAME, HEADS, ALONE, left, strip, heads, type Cell } from './picture.ts';
 import { listed, percent } from '../lib/format.ts';
@@ -37,7 +37,8 @@ type MontyFacts = {
 type MontyState = Round | MontyFacts;
 
 export default class MontyHall extends Scene {
-  override state: MontyState = roundStart(settingsOf(this, MontyHall).host);
+  private readonly host = settingsOf(this, MontyHall).host;
+  override state: MontyState = roundStart(this.host);
   override shown: { chapter?: Chapter } = {};
 
   static meta = {
@@ -61,29 +62,31 @@ export default class MontyHall extends Scene {
     ]),
   ];
   override async construct() {
-    const settings = settingsOf(this, MontyHall),
-      host = settings.host,
+    const host = this.host,
       other: Host = host === 'informed' ? 'random' : 'informed',
       // The first pick is A: picking B or C only relabels the doors.
       choice = 0,
       example = montyExample(choice, 'switch'),
-      m = monty(3, host),
       informed = monty(3, 'informed'),
       random = monty(3, 'random'),
-      worlds = threeDoorWorlds(choice, host),
       informedWorlds = threeDoorWorlds(choice, 'informed'),
       randomWorlds = threeDoorWorlds(choice, 'random'),
-      cells = { informed: threeDoorCells(choice, 'informed'), random: threeDoorCells(choice, 'random') } as Record<Host, Cell[]>;
+      cells = { informed: threeDoorCells(choice, 'informed'), random: threeDoorCells(choice, 'random') };
     const X = door(choice),
       B = door(example.opened),
       C = door(example.offered),
       others = [0, 1, 2].filter((i) => i !== choice).map(door);
-    const seen = { informed: oddsAfter(choice, 'informed', B), random: oddsAfter(choice, 'random', B) } as Record<Opener, ReturnType<typeof oddsAfter>>;
+    const seen = { informed: oddsAfter(choice, 'informed', B), random: oddsAfter(choice, 'random', B) };
     const s = stage(this, { style: 'github-light', headingSize: 0.6 });
     // The first strip shows every round; from the next on, only the rounds where he opened B to a goat count and the rest are greyed.
     const dim = (c: Cell) => c.opened !== B || c.shows === 'car';
     const KEY = 'Each cell: opens · shows · wins';
-    let words: string[] = [];
+    const odds = { informed, random }[host];
+    const worlds = { informed: informedWorlds, random: randomWorlds }[host];
+    const chances = [
+      ['1 in 3', 1 / 3], ['1 in 2', 1 / 2], ['2 in 3', 2 / 3],
+    ] as const;
+    const wins = (h: Host) => chances.find(([, value]) => Math.abs(value - seen[h].switchChance) < 1e-9)![0];
 
     // The round, drawn from the machine's state: every part keyed, so a transition can move each.
     const DOOR_X = (i: number) => (i - 1) * 4.6,
@@ -143,7 +146,6 @@ export default class MontyHall extends Scene {
             : result
               ? `The car is behind ${door(r.car!)}: ${r.decision === 'switch' ? 'switching' : 'staying'} ${result === 'win' ? 'wins' : 'loses'}.`
               : `The car is behind ${listed(closed, { or: true })}.`;
-      words = [roundWords(r)];
       return new Group(
         ...[0, 1, 2].flatMap((i) => [
           keyed(label(s.drawing, door(i), { at: [DOOR_X(i), 2.7], color: s.look.soft, size: 0.64 }), `monty-letter-${i}`),
@@ -176,18 +178,18 @@ export default class MontyHall extends Scene {
      * The picture for a chapter: the round (the model) while the doors show, else a function of what is
      * shown alone, so the trace's view check and rayner check can redraw it.
      */
-    const picture = (chapter: Chapter, round: Round): Group => {
+    const strips = (chapter: Chapter, h: Host) => chapter === 'copy' && h === other ? cells[host] : cells[h];
+    const picture = (chapter: Chapter, state: MontyState): Group => {
       switch (chapter) {
         case 'choice':
         case 'predict':
-          return doors(round, chapter);
+          return doors(having(state, 'pick'), chapter);
         case 'rounds':
         case 'odds': {
           // The key sits under the strip it explains; in odds the two figures take the stage's lower part, clear of it.
           const dy = chapter === 'rounds' ? ALONE : 0,
             y = SLOT.informed + dy,
             ruled = chapter === 'odds' ? dim : undefined;
-          words = [describeStrip(host, cells[host], ruled), KEY];
           return new Group(
             heads(s.drawing, HEADS + dy),
             titleOf(host, y + NAME),
@@ -204,14 +206,12 @@ export default class MontyHall extends Scene {
         case 'copy':
         case 'worlds': {
           // Copy: the other host's strip starts as a copy of this host's, then takes its own rounds.
-          const list = (h: Host) => (chapter === 'copy' && h === other ? cells[host] : cells[h]);
-          words = [...HOSTS.map((h) => describeStrip(h, list(h), dim)), KEY];
           return new Group(
             heads(s.drawing, HEADS),
             ...HOSTS.flatMap((h) => [
               titleOf(h, SLOT[h] + NAME),
               ...(chapter === 'worlds' ? [readout(SLOT[h] + NAME, seen[h].switchChance, `monty-readout-${h}`)] : []),
-              strip(s.drawing, list(h), SLOT[h], h, dim),
+              strip(s.drawing, strips(chapter, h), SLOT[h], h, dim),
             ]),
             cellKey(SLOT.random - NAME),
           );
@@ -220,17 +220,16 @@ export default class MontyHall extends Scene {
     };
     // Before the first step the picture is the choice, with no door picked yet.
     // Which picture is shown (`shown.chapter`) is not part of the model: the round, the host and the odds are.
-    const start = having(this.state, 'pick');
-    const roundOf = (st: MontyState) => ('pick' in st ? st : start);
     /** The machine's round: the state while the round is played. */
     const round = (st: MontyState) => having(st, 'pick');
     // What the round marks is emphasis the phone's close-ups visit first and review holds to the
     // caption: your door, and the door the host opened, while the round plays (the prediction asks
     // about the same doors; its caption is the question, so it marks nothing new).
     const main = s.view((st, sh) => {
-      const chapter = sh.chapter ?? 'choice', r = roundOf(st);
-      const drawn = keyed(picture(chapter, r), 'monty-picture');
+      const chapter = sh.chapter ?? 'choice';
+      const drawn = keyed(picture(chapter, st), 'monty-picture');
       if (chapter === 'choice') {
+        const r = round(st);
         const yours = roundDoor(r), mine = yours === null ? undefined : drawn.find(`door-${yours}`);
         if (mine) emphasised(mine, `your door: ${door(yours!)}`);
         const opened = r.opened === null ? undefined : drawn.find(`door-${r.opened}`);
@@ -238,22 +237,16 @@ export default class MontyHall extends Scene {
       }
       return drawn;
     });
-    const shown = (next: Chapter) => { this.shown = { chapter: next }; };
-    const describe = { describe: () => words.join('. ') };
-    const fresh = async (next: Chapter) => {
-      await s.clear({ runTime: 0.3 });
-      shown(next);
-      main.rebuild();
-      s.keep(main, describe);
-      await this.play(new FadeIn(main, { runTime: 0.5 }));
+    // A redraw or a preview of another state cannot overwrite the current description.
+    const describe = () => {
+      const chapter = this.shown.chapter ?? 'choice';
+      if (chapter === 'choice' || chapter === 'predict') return roundWords(round(this.state));
+      const hosts = chapter === 'rounds' || chapter === 'odds' ? [host] : HOSTS;
+      return [...hosts.map(h => describeStrip(h, strips(chapter, h), chapter === 'rounds' ? undefined : dim)), KEY].join('. ');
     };
-    const morph = async (next: Chapter, runTime = 1.1) => {
-      shown(next);
+    const morph = async (chapter: Chapter, runTime: number) => {
+      this.shown = { chapter };
       await main.sync({ match: byKey, staged: false, runTime });
-    };
-    const at = (id: Chapter, state: MontyFacts) => {
-      this.state = JSON.parse(JSON.stringify(state));
-      shown(id);
     };
 
     // One round a reader could play: each event is one move, refused when the rules forbid it, so
@@ -274,47 +267,40 @@ export default class MontyHall extends Scene {
       return new Succession([fold, gone, new Transform(open, c.to(key), { runTime: 0.4 })]);
     };
     const together = (anims: ScheduledAnimation[]) => new AnimationGroup(anims);
+    const sayResult = (c: Choreography) => together([...crossfade(c, LINES, 0.45), c.rest({ runTime: 0.45 })]);
+    // The host opens one door. The final reveal opens both remaining doors at once.
+    const reveal = (t: Transition<MontyState, RoundEvent>) => {
+      const c = t.choreograph(main), r = round(t.after);
+      const doors = t.event.startsWith('open') ? swing(c, r.opened!) : together(closedDoors(r).map(i => swing(c, i)));
+      return new Succession([doors, sayResult(c)]);
+    };
+    const reveals = ROUND_EVENTS.filter(event => event.startsWith('open') || event.startsWith('car'));
     const machine = new Machine(this, {
       events: ROUND_EVENTS,
       next: (st, event) => roundNext(round(st), event),
       views: [main],
-      runTime: ({ event }) => (event.startsWith('open') || event.startsWith('car') ? 1.22 : event === 'switch' ? 1.66 : 0.6),
-      transition: Object.fromEntries(
-        ROUND_EVENTS.flatMap((event): [RoundEvent, (t: Transition<MontyState, RoundEvent>) => ScheduledAnimation][] => {
-          // The host opens his door: it swings round to show a goat (or, for a random host, the car), then the lines say so.
-          if (event.startsWith('open'))
-            return [[event, (t) => {
-              const { after } = t, c = t.choreograph(main);
-              return new Succession([swing(c, round(after).opened!), together([...crossfade(c, LINES, 0.45), c.rest({ runTime: 0.45 })])]);
-            }]];
-          // The car is shown: both closed doors swing open together.
-          if (event.startsWith('car'))
-            return [[event, (t) => {
-              const { after } = t, c = t.choreograph(main);
-              return new Succession([together(closedDoors(round(after)).map((i) => swing(c, i))), together([...crossfade(c, LINES, 0.45), c.rest({ runTime: 0.45 })])]);
-            }]];
-          // Switching: your door's outline lifts off it, passes over the open door, and settles on the one he offered.
-          if (event === 'switch')
-            return [[event, (t) => {
-              const { before, after } = t, c = t.choreograph(main);
-              const from = roundDoor(round(before))!,
-                to = roundDoor(round(after))!;
-              // The outline alone, unfilled: a filled copy of the door's box would hide the doors' words it passes over.
-              const outline = c.from(`door-${from}`).find(`door-${from}:box`)!.copy().setStyle({ fill: 'none' });
-              const at = (i: number, lift: number) => outline.copy().moveTo([DOOR_X(i), DOOR_Y + lift]);
-              const yours = c.insert('monty-yours', outline);
-              return new Succession([
-                new Transform(yours, at(from, 0), { runTime: 0.01 }),
-                together([new Transform(yours, at(from, 0.45), { runTime: 0.25 }), c.morph(`door-${from}`, { runTime: 0.25 })]),
-                new Transform(yours, at(to, 0.45), { runTime: 0.6 }),
-                new Transform(yours, at(to, 0), { runTime: 0.25 }),
-                together([c.morph(`door-${to}`, { runTime: 0.1 }), c.leave('monty-yours', { runTime: 0.1 })]),
-                together([...crossfade(c, LINES, 0.45), c.rest({ runTime: 0.45 })]),
-              ]);
-            }]];
-          return [];
-        }),
-      ),
+      runTime: ({ event }) => reveals.includes(event) ? 1.22 : event === 'switch' ? 1.66 : 0.6,
+      transition: {
+        ...Object.fromEntries(reveals.map(event => [event, reveal])),
+        // The outline lifts off the first door, passes over the open one and settles on the offered door.
+        switch: t => {
+          const { before, after } = t, c = t.choreograph(main);
+          const from = roundDoor(round(before))!,
+            to = roundDoor(round(after))!;
+          // The outline alone, unfilled: a filled copy of the door's box would hide the doors' words it passes over.
+          const outline = c.from(`door-${from}`).find(`door-${from}:box`)!.copy().setStyle({ fill: 'none' });
+          const at = (i: number, lift: number) => outline.copy().moveTo([DOOR_X(i), DOOR_Y + lift]);
+          const yours = c.insert('monty-yours', outline);
+          return new Succession([
+            new Transform(yours, at(from, 0), { runTime: 0.01 }),
+            together([new Transform(yours, at(from, 0.45), { runTime: 0.25 }), c.morph(`door-${from}`, { runTime: 0.25 })]),
+            new Transform(yours, at(to, 0.45), { runTime: 0.6 }),
+            new Transform(yours, at(to, 0), { runTime: 0.25 }),
+            together([c.morph(`door-${to}`, { runTime: 0.1 }), c.leave('monty-yours', { runTime: 0.1 })]),
+            sayResult(c),
+          ]);
+        },
+      },
     });
 
     await this.step('choice', {
@@ -325,10 +311,8 @@ export default class MontyHall extends Scene {
           ? `A car is behind one of three doors, and goats are behind the other two. You pick ${X}. The host knows where the car is; he opens ${B}, shows a goat, and offers you ${C}. With two doors still closed, the odds look even.`
           : `A car is behind one of three doors, and goats are behind the other two. You pick ${X}. The host doesn’t know where the car is; he opened ${B} at random and happened to reveal a goat. Had he opened the car, the round would be over. He offers you ${C}. With two doors still closed, the odds look even.`,
     });
-    shown('choice');
-    main.rebuild();
-    s.keep(main, describe);
-    await this.play(new FadeIn(main, { runTime: 0.6 }));
+    this.shown = { chapter: 'choice' };
+    await s.enter(main, { describe, runTime: 0.6 });
     // The round is played: you pick, and the host opens a door.
     await machine.sendSequence([`pick ${X}`, `open ${B}: goat`] as RoundEvent[]);
 
@@ -353,13 +337,16 @@ export default class MontyHall extends Scene {
           ? `The strip lays out every round for a pick of ${X}, each as wide as its chance; the car is behind each door a third of the time. Behind ${X}, he tosses a coin between ${others.join(' and ')}: a sixth each. Behind ${C}, ${B} is the only goat you didn’t pick, so he opens it in that whole third; behind ${B}, he must open ${C}. You saw ${B} open to a goat: add up the matching cells’ widths.`
           : `The strip lays out every round for a pick of ${X}, each as wide as its chance. The car is behind each door a third of the time, and wherever it is he tosses a coin between ${others.join(' and ')}, so each round is a sixth. In two of those rounds the door he opens hides the car and the game is over. You saw ${B} open to a goat: add up the matching cells’ widths.`,
       // Switching's chance once the goat is seen, from the model's cells.
-      predict: { prompt: `Once ${B} shows a goat, how often does switching win?`, options: ['1 in 3', '1 in 2', '2 in 3'], answer: [1 / 3, 1 / 2, 2 / 3].findIndex((f) => Math.abs(f - seen[host].switchChance) < 1e-9) },
+      predict: { prompt: `Once ${B} shows a goat, how often does switching win?`, options: chances.map(([label]) => label), answer: wins(host) },
     });
-    await fresh('rounds');
-    at('rounds', { odds: m, cells: cells[host] });
+    await s.clear({ runTime: 0.3 });
+    this.state = { odds, cells: cells[host] };
+    this.shown = { chapter: 'rounds' };
+    main.rebuild();
+    await s.enter(main, { describe, runTime: 0.5 });
 
     await this.step('odds', {
-      title: host === 'informed' ? `When the host who knows opens ${B}, switching wins 2 in 3` : `When a random host opens ${B} to a goat, switching wins 1 in 2`,
+      title: host === 'informed' ? `When the host who knows opens ${B}, switching wins ${wins(host)}` : `When a random host opens ${B} to a goat, switching wins ${wins(host)}`,
       line:
         host === 'informed'
           ? `With the car behind ${C}, he must open ${B}; with it behind ${X}, he opens ${B} half the time.`
@@ -369,28 +356,18 @@ export default class MontyHall extends Scene {
           ? `Two cells open ${B} to a goat. Counting them equally gives the wrong answer. With the car at ${X}, a coin decided which goat to show. With the car at ${C}, the host had no choice. That cell is twice as wide. Switching wins ${seen.informed.swapSixths} of the ${seen.informed.sixths} surviving sixths (${percent(seen.informed.switchChance)}).`
           : `Two cells open ${B} to a goat. The cell where ${B} hid the car cannot count. This host tossed a coin wherever the car was. The two surviving cells are equally wide, one sixth each. Switching wins ${seen.random.swapSixths} of the ${seen.random.sixths} surviving sixths (${percent(seen.random.switchChance)}).`,
     });
+    this.state = { ...this.state, opened: B, seen: seen[host] };
     await morph('odds', 0.9);
-    at('odds', { odds: m, cells: cells[host], opened: B, seen: seen[host] });
 
     await this.step('worlds', {
-      title: `One goat behind ${B}, two hosts: switching wins 2 in 3 or 1 in 2`,
+      title: `One goat behind ${B}, two hosts: switching wins ${wins('informed')} or ${wins('random')}`,
       line: `With the car behind ${C}, the host who knows always opens ${B}; the random host opens it half the time.`,
-      caption: `Switching wins 2 in 3 if the host knows where the car is and picks at random between two goats, but 1 in 2 if he opened a random door and showed a goat. Behind ${C}, the host who knows opens ${B} in both sixths; the random host opens ${B} in only one of them and opens the car in the other, so the host who knows shows that goat twice as often.`,
+      caption: `Switching wins ${wins('informed')} if the host knows where the car is and picks at random between two goats, but ${wins('random')} if he opened a random door and showed a goat. Behind ${C}, the host who knows opens ${B} in both sixths; the random host opens ${B} in only one of them and opens the car in the other, so the host who knows shows that goat twice as often.`,
     });
+    this.state = {
+      choice, host, worlds, odds, informedWorlds, randomWorlds, cells, opened: B, seen, informed, random,
+    };
     await morph('copy', 0.8);
     await morph('worlds', 1.3);
-    at('worlds', {
-      choice,
-      host,
-      worlds,
-      odds: m,
-      informedWorlds,
-      randomWorlds,
-      cells,
-      opened: B,
-      seen: { informed: seen.informed, random: seen.random },
-      informed,
-      random,
-    });
   }
 }

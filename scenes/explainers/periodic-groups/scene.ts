@@ -1,6 +1,6 @@
-import { Scene, AnimationGroup, FadeIn, linear, keyed } from '../../../src/index.ts';
+import { Scene, keyed } from '../../../src/index.ts';
 import type { View, ExplainerMeta } from '../../../explain/index.ts';
-import { stage, setting, settingsOf, answerOf } from '../../../explain/index.ts';
+import { stage, settingsOf, answerOf } from '../../../explain/index.ts';
 import {
   POSITIONS,
   CAPACITY,
@@ -19,36 +19,27 @@ import {
   shorthand,
   beyondCore,
 } from './model.ts';
-import type { Block, Symbol } from './model.ts';
+import type { Symbol } from './model.ts';
 import { listed as list, ordinal, upperFirst } from '../lib/format.ts';
 import { PAPER, INK, SOFT, RUNS, ROW_CELLS, samePlace, nameOf, drawTable, drawNotes, sayPeriodic } from './picture.ts';
 import type { Followed, Member, PeriodicState } from './picture.ts';
 
-const ELEMENTS = {
-  na: 'Na',
-  cl: 'Cl',
-  fe: 'Fe',
-  cu: 'Cu',
-  he: 'He',
-} as const satisfies Record<string, Symbol>;
-type Choice = keyof typeof ELEMENTS;
-
-
+const ELEMENTS = ['Na', 'Cl', 'Fe', 'Cu', 'He'] as const satisfies readonly Symbol[];
 
 /** Of the 108 elements in the NIST reference, how many it lists as the filling rule predicts. */
 const RULE_MATCHES = NIST_UP_TO - Object.keys(NIST_EXCEPTIONS).length;
 
 /** A jump down a column as the row it adds: 8 = 2 + 6, from the subshell capacities. */
 function rowSum(jump: number): string {
-  const rows: Block[][] = [['s'], ['s', 'p'], ['s', 'd', 'p'], ['s', 'f', 'd', 'p']];
-  const row = rows.find((r) => r.reduce((sum, b) => sum + CAPACITY[b], 0) === jump);
+  const row = ROW_CELLS.indexOf(jump) + 1;
   if (!row) throw new Error(`A jump of ${jump} is not one row`);
-  return `${jump} = ${row.map((b) => CAPACITY[b]).join(' + ')}`;
+  const runs = RUNS.filter(run => run.row === row);
+  return `${jump} = ${runs.map(run => run.sub.electrons).join(' + ')}`;
 }
 
 export default class PeriodicGroupsExplainer extends Scene {
   private readonly choice = settingsOf(this, PeriodicGroupsExplainer).element;
-  private readonly symbol = ELEMENTS[this.choice];
+  private readonly symbol = ELEMENTS.find(symbol => symbol.toLowerCase() === this.choice)!;
   private readonly z = atomicNumber(this.symbol);
   override state: PeriodicState = { element: this.symbol, z: this.z, group: POSITIONS[this.z - 1]!.group!, note: 'column' };
 
@@ -70,22 +61,17 @@ export default class PeriodicGroupsExplainer extends Scene {
       { says: 'Each badge counts the electrons after the noble gas that closes the row above', shown: true as const },
     ],
   } satisfies ExplainerMeta;
-  static settings = [
-    setting('element', 'Follow an element', [
-      ['na', 'Sodium'],
-      ['cl', 'Chlorine'],
-      ['fe', 'Iron'],
-      ['cu', 'Copper'],
-      ['he', 'Helium'],
-    ]),
-  ];
+  static settings = [{
+    id: 'element', label: 'Follow an element', default: ELEMENTS[0].toLowerCase(),
+    options: ELEMENTS.map(symbol => ({ value: symbol.toLowerCase(), label: upperFirst(nameOf(symbol)) })),
+  }] as const;
   table: View | null = null;
   notes: View | null = null;
 
   override async construct() {
     const answer = answerOf(this);
-    const choice = this.choice;
-    const { element: symbol, z, group } = this.state;
+    const symbol = this.symbol;
+    const { z, group } = this.state;
     const name = nameOf(symbol),
       Name = upperFirst(name);
     const here = POSITIONS[z - 1]!;
@@ -115,7 +101,6 @@ export default class PeriodicGroupsExplainer extends Scene {
     // Atlas stays inside the picture; the step number uses the shared player's teal.
     const s = stage(this, { palette: { paper: PAPER, ink: INK, accent: '#176166', muted: SOFT }, headingSize: 0.6 });
 
-
     // How each state looks is picture.ts's; the steps below set the state.
     const followed: Followed = { z, group, name, Name, members, jumps, family };
     const base = { element: symbol, z, group };
@@ -129,21 +114,19 @@ export default class PeriodicGroupsExplainer extends Scene {
       predict: { options: ['Longer rows lower down', 'Missing elements', 'Heavier atoms'], answer: jumps.every((j) => ROW_CELLS.includes(j)) ? 'Longer rows lower down' : 'Missing elements' },
       caption: `${Name} is element ${z}, in group ${group}. Down its column the atomic number rises by ${list(jumps.map(String))}. Compare the jumps with the shape of the table.`,
     });
-    await s.clear();
     this.state = { ...base, note: 'column', band: true, members: members.map((m) => m.z), gaps: jumps };
     // Both pictures are drawn from this.state, so every resting picture is the state it shows.
-    const table = s.view((state) => drawTable(state, followed));
-    const notes = s.view((state) => drawNotes(state, followed));
-    // Named, so each redraw's evidence says which picture it paired.
-    keyed(table, 'periodic:table');
-    keyed(notes, 'periodic:notes');
+    const table = keyed(s.view(state => drawTable(state, followed)), 'periodic:table');
+    const notes = keyed(s.view(state => drawNotes(state, followed)), 'periodic:notes');
     this.table = table;
     this.notes = notes;
-    s.keep(table, notes, { describe: () => sayPeriodic(this.state, followed) });
-    const redraw = (runTime: number) => table.sync({ runTime, match: samePlace, staged: false });
-    const both = (runTime: number) =>
-      new AnimationGroup([redraw(runTime), notes.sync({ runTime, match: samePlace, staged: false })], { rateFunc: linear });
-    await this.play(new FadeIn(table), new FadeIn(notes), { runTime: 0.8 });
+    await s.enter(table, notes, { runTime: 0.8, describe: () => sayPeriodic(this.state, followed) });
+    // Commit one change to the table and its explanation together, keeping all cell keys.
+    const show = async (next: PeriodicState, runTime: number) => {
+      this.state = next;
+      const motion = { runTime, match: samePlace, staged: false };
+      await this.play(table.sync(motion), notes.sync(motion));
+    };
 
     // ---- 2. fill: every electron in order, the runs laid side by side in rows -------------
     const own = filling.map((sub) => sub.electrons);
@@ -153,18 +136,25 @@ export default class PeriodicGroupsExplainer extends Scene {
     const ownRuns = partial
       ? `${Name}’s ${z} are runs of ${list(full.map(String))}, then ${last.electrons} into a run of ${CAPACITY[last.l]}.`
       : `${Name}’s ${z} fill ${full.length === 1 ? `one run of ${full[0]}` : `runs of ${list(full.map(String))}`}.`;
+    // The landing column, from the run widths: 2 columns first, then 10, then 6.
+    const preceding = last.l === 's' ? [] : last.l === 'd' ? [CAPACITY.s] : [CAPACITY.s, CAPACITY.d];
+    const widths = [...preceding, last.electrons];
+    const landed = widths.reduce((total, n) => total + n);
+    const sum = preceding.length ? `${widths.join(' + ')} = ${landed}` : String(landed);
+    // The first two cells stay put. Everything after the detached run slides left by its width.
+    const position = last.l === 's' ? landed : landed + CAPACITY.f;
+    const place = ordinal(position);
     const longRows = members.slice(-2);
-    const place = ordinal(longRows[0]!.z - coreOf(longRows[0]!.z));
+    const middle = CAPACITY.s + CAPACITY.f;
+    const options = [landed, middle, last.l === 's' ? ROW_CELLS.at(-1)! : position].map(ordinal);
     await this.step('fill', {
       title: 'One electron per cell, in runs laid side by side',
-      line: choice === 'cu' ? 'Find Cu in row 4. Count from the left edge of each long row.' : 'Predict: slide the runs so that runs of one length share columns. What shape do you get?',
-      ...(choice === 'cu' && {
-        predict: {
-          prompt: 'Which cell in each 32-cell row will line up with Cu when the black runs of 14 move below?',
-          options: ['11th', '16th', '25th'],
-          answer: place,
-        },
-      }),
+      line: `Find ${symbol} in row ${here.period}. Count from the left edge of each long row.`,
+      predict: {
+        prompt: `Stack by run width. Which cell in each 32-cell row will line up with ${symbol} when the black runs of 14 move below?`,
+        options,
+        answer: place,
+      },
       caption: `Lower rows hold more elements. In a neutral atom, the atomic number counts electrons. Here every full run is 2, 6, 10 or 14 long. ${ownRuns} Runs of 2 start rows of ${list(ROW_CELLS.map(String))} cells, so every jump down step 1’s column is one of those row lengths.`,
     });
     {
@@ -177,34 +167,61 @@ export default class PeriodicGroupsExplainer extends Scene {
         runs: own.slice(0, runs),
         ...(done ? { rows: ROW_CELLS } : {}),
       });
-      // Each state in turn: assign it, then redraw both pictures from it.
-      const fillTo = async (next: PeriodicState, runTime: number) => {
-        this.state = next;
-        await this.play(both(runTime));
-      };
       for (const [i, run] of RUNS.entries()) {
         // The scenario's last run stops at its own electron first.
-        if (run.from <= z && z < run.to) await fillTo(fillState(z, own.length, false), 0.6);
-        await fillTo(fillState(run.to, Math.min(own.length, i + 1), false), run.to <= z ? Math.min(0.75, 0.25 + run.sub.electrons * 0.05) : 0.2);
+        if (run.from <= z && z < run.to) await show(fillState(z, own.length, false), 0.6);
+        await show(fillState(run.to, Math.min(own.length, i + 1), false), run.to <= z ? Math.min(0.75, 0.25 + run.sub.electrons * 0.05) : 0.2);
       }
-      await fillTo(fillState(POSITIONS.length, own.length, true), 0.6);
+      await show(fillState(POSITIONS.length, own.length, true), 0.6);
     }
 
     // ---- 3. stack: runs of one length share columns, and the table appears --------------
-    // The landing column, from the run widths: 2 columns first, then 10, then 6.
-    const landed =
-      last.l === 's'
-        ? last.electrons
-        : last.l === 'd'
-          ? CAPACITY.s + last.electrons
-          : CAPACITY.s + CAPACITY.d + last.electrons;
-    const sum =
-      last.l === 's'
-        ? `${landed}`
-        : last.l === 'd'
-          ? `${CAPACITY.s} + ${last.electrons} = ${landed}`
-          : `${CAPACITY.s} + ${CAPACITY.d} + ${last.electrons} = ${landed}`;
     const landingRun = `${Name}’s last electron: ${ordinal(last.electrons)} of a run of ${CAPACITY[last.l]}, column ${sum}`;
+    // Keep the labels and explanations for one chosen element together.
+    const example = {
+      Na: {
+        stack: `Sodium’s 11th electron starts a run of 2. The ${place} cell stays in column ${landed} in each row.`,
+        landing: [`${Name}: ${configText(filling)}`, `${subshellText(last)} starts a run of ${CAPACITY.s}: s column ${landed}, group ${group}.`],
+        blocks: 'Sodium’s 3s¹ follows 2p⁶ because n + l is 3 for both and 2p has the lower n.',
+        title: 'Every group 1 element ends in one s electron',
+        family: 'Lithium to francium each carry the previous noble gas plus one s electron, and hydrogen’s 1s¹ ends the same way. Each jump is the row the upper member starts: 2 from hydrogen to lithium, 8 from lithium to sodium.',
+      },
+      Cl: {
+        stack: `The ${place} cell slides left 14 places to meet chlorine’s 17th electron, 5th in a run of 6, in column ${sum}.`,
+        landing: [
+          `${Name}: ${configText(filling)}`,
+          `${ordinal(last.electrons)} p column, after ${CAPACITY.s} s and ${CAPACITY.d} d: ${sum}.`,
+          `Its ${here.count} after neon alone would say ${here.count}: ${group - here.count} short.`,
+        ],
+        blocks: 'Chlorine has 7 electrons after neon yet sits in group 17: 3d (n + l = 5) waits until after 4s, and shell 2 has no d, so rows 2 and 3 have no d run.',
+        title: 'Every halogen ends in two s and five p electrons',
+        family: 'Each halogen ends in s² p⁵. From bromine down, a full d¹⁰ sits beneath that ending and the count reaches 17; fluorine and chlorine count 7 and take the same column. Tennessine is outside our NIST reference. From chlorine to bromine the jump is row 4’s 18 cells.',
+      },
+      Fe: {
+        stack: `The ${place} cell slides left 14 places to meet iron’s 26th electron, 6th in a run of 10, in column ${sum}.`,
+        landing: [`${Name}: ${configText(filling)}`, `${ordinal(last.electrons)} d column, after ${CAPACITY.s} s: ${sum}.`],
+        blocks: 'Iron’s 4s² comes before its 3d⁶ because n + l is 4 for 4s and 5 for 3d.',
+        title: 'Iron, ruthenium and osmium each end with 8 s and d electrons',
+        family: 'NIST lists ruthenium as 4d⁷ 5s¹ where iron has 3d⁶ 4s², yet 7 + 1 is still 8. Osmium and hassium carry 4f¹⁴ and 5f¹⁴, which the count leaves out. Ruthenium is 18 after iron, the length of row 5, and osmium 32 after ruthenium, the length of row 6.',
+      },
+      Cu: {
+        stack: `${list(longRows.map(m => m.symbol))} each start in the ${place} cell. Move 14 below and they line up with Cu in column ${sum}.`,
+        landing: [
+          `Filling rule: ${shorthand(filling, z)}, so ${sum}.`,
+          `NIST lists ${shorthand(actual, z)}: still ${counted(actual, z)} after [${coreSymbol}].`,
+        ],
+        blocks: 'Copper is one of the 20 exceptions: the rule gives 4s² 3d⁹ and NIST lists 3d¹⁰ 4s¹. Both put 11 electrons after argon, so the group is 11 either way.',
+        title: 'Copper, silver and gold all end in d¹⁰ s¹',
+        family: 'NIST lists silver and gold with copper’s d¹⁰ s¹ ending. Gold also carries 4f¹⁴, which the count leaves out because f electrons have their own 14 unnumbered columns. Roentgenium is outside our NIST reference. Silver sits one row of 18 below copper, and gold a row of 32 below silver.',
+      },
+      He: {
+        stack: `Helium lines up with the ${place} cell by width. Should helium’s two electrons decide its column?`,
+        landing: [`${Name}: ${configText(filling)}, column ${landed} by its run (He?),`, 'but 1s² fills shell 1, as 2s² 2p⁶ fills neon’s shell 2.'],
+        blocks: 'Helium’s run puts it in column 2, the cell marked He?, but the table moves it over neon: 1s² completes shell 1, which has no p subshell, as 2s² 2p⁶ completes neon’s shell 2.',
+        title: 'Neon to radon end in s² p⁶; helium ends in 1s²',
+        family: 'From neon to radon, each noble gas ends in s² p⁶, a full s and p subshell; helium’s 1s² is shorter because shell 1 has no p subshell. Neon and argon count 8, ten short of their column, because rows 2 and 3 have no d run; from krypton on the count is 18.',
+      },
+    }[symbol];
     await this.step('stack', {
       title: 'Stack runs of one length in the same columns',
       line: 'Follow helium. Stacking by width puts its two electrons over beryllium.',
@@ -213,19 +230,9 @@ export default class PeriodicGroupsExplainer extends Scene {
         options: ['Beryllium', 'Neon'],
         answer: counted(listed(10), 10) === CAPACITY.s + CAPACITY.p ? 'Neon' : 'Beryllium',
       },
-      caption: `Slide every run of 6 to the right edge and every run of 10 into the middle. The detached 14 still count toward 32. Rows 2 and 3 lack the middle run. ${answer}. ${
-        (
-          {
-            na: 'Sodium’s 11th electron starts a run of 2, so it lands in column 1.',
-            cl: `Chlorine’s 17th electron is the 5th in a run of 6, which starts after 2 + 10 columns: column ${landed}.`,
-            fe: `Iron’s 26th electron is the 6th in a run of 10, which starts after 2 columns: column ${landed}.`,
-            cu: `${list(longRows.map(m => m.symbol))} each start in the ${place} cell. Move 14 below and they line up with Cu in column 2 + 9 = ${landed}.`,
-            he: 'Should helium’s two electrons decide its column?',
-          } satisfies Record<Choice, string>
-        )[choice]
-      }`,
+      caption: `Slide every run of 6 to the right edge and every run of 10 into the middle. The detached 14 still count toward 32. Rows 2 and 3 lack the middle run. ${answer}. ${example.stack}`,
     });
-    this.state = {
+    await show({
       ...base,
       note: 'stack',
       lit: POSITIONS.length,
@@ -235,8 +242,7 @@ export default class PeriodicGroupsExplainer extends Scene {
       strip: 'runs',
       landed,
       landingRun,
-    };
-    await this.play(both(2.4));
+    }, 2.4);
 
     // Name only what the picture now needs; configuration machinery stays in the details.
     await this.step('names', {
@@ -244,43 +250,16 @@ export default class PeriodicGroupsExplainer extends Scene {
       line: 's holds 2, p holds 6, d holds 10 and f holds 14 electrons.',
       caption: `Each run is a subshell, named by its shell number and a letter for its length: s holds 2, p 6, d 10 and f 14. By the filling rule, ${name}’s runs read ${configText(filling)}. Beryllium’s 2s² fills one run. Neon’s 2s² 2p⁶ completes shell 2, just as helium’s 1s² completes shell 1. That puts helium above neon instead of beryllium. The widths explain the gaps. Helium shows where we also need chemistry.`,
     });
-    this.state = { ...base, note: 'names', blocks: true, lit: POSITIONS.length, strip: 'named', helium: 'over-ne', capacity: CAPACITY };
-    await this.play(both(1.2));
+    await show({ ...base, note: 'names', blocks: true, lit: POSITIONS.length, strip: 'named', helium: 'over-ne', capacity: CAPACITY }, 1.2);
 
     // ---- 4. blocks: the runs named as subshells, and their order ----------------------------
-    const landing: string[] = (
-      {
-        na: [`${Name}: ${configText(filling)}`, `${subshellText(last)} starts a run of ${CAPACITY.s}: s column ${landed}, group ${group}.`],
-        cl: [
-          `${Name}: ${configText(filling)}`,
-          `${ordinal(last.electrons)} p column, after ${CAPACITY.s} s and ${CAPACITY.d} d: ${sum}.`,
-          `Its ${here.count} after neon alone would say ${here.count}: ${group - here.count} short.`,
-        ],
-        fe: [`${Name}: ${configText(filling)}`, `${ordinal(last.electrons)} d column, after ${CAPACITY.s} s: ${sum}.`],
-        cu: [
-          `Filling rule: ${shorthand(filling, z)}, so ${sum}.`,
-          `NIST lists ${shorthand(actual, z)}: still ${counted(actual, z)} after [${coreSymbol}].`,
-        ],
-        he: [`${Name}: ${configText(filling)}, column ${landed} by its run (He?),`, 'but 1s² fills shell 1, as 2s² 2p⁶ fills neon’s shell 2.'],
-      } satisfies Record<Choice, string[]>
-    )[choice];
     await this.step('blocks', {
       kind: 'detail',
       title: `Which run fills next: ${name}’s ${z} electrons in order`,
       line: `The solid cells are ${name}’s ${z} electrons, in the order they fill.`,
-      caption: `Subshells fill lowest n + l first, where n is the shell and l runs from 0 for s to 3 for f, and lower n first on a tie: Madelung’s empirical rule, which NIST’s reference configurations follow for ${RULE_MATCHES} of the first ${NIST_UP_TO} elements. ${
-        (
-          {
-            na: 'Sodium’s 3s¹ follows 2p⁶ because n + l is 3 for both and 2p has the lower n.',
-            cl: 'Chlorine has 7 electrons after neon yet sits in group 17: 3d (n + l = 5) waits until after 4s, and shell 2 has no d, so rows 2 and 3 have no d run.',
-            fe: 'Iron’s 4s² comes before its 3d⁶ because n + l is 4 for 4s and 5 for 3d.',
-            cu: 'Copper is one of the 20 exceptions: the rule gives 4s² 3d⁹ and NIST lists 3d¹⁰ 4s¹. Both put 11 electrons after argon, so the group is 11 either way.',
-            he: 'Helium’s run puts it in column 2, the cell marked He?, but the table moves it over neon: 1s² completes shell 1, which has no p subshell, as 2s² 2p⁶ completes neon’s shell 2.',
-          } satisfies Record<Choice, string>
-        )[choice]
-      }`,
+      caption: `Subshells fill lowest n + l first, where n is the shell and l runs from 0 for s to 3 for f, and lower n first on a tie: Madelung’s empirical rule, which NIST’s reference configurations follow for ${RULE_MATCHES} of the first ${NIST_UP_TO} elements. ${example.blocks}`,
     });
-    this.state = {
+    await show({
       ...base,
       note: 'blocks',
       band: true,
@@ -293,41 +272,22 @@ export default class PeriodicGroupsExplainer extends Scene {
       ruleMatches: RULE_MATCHES,
       block: here.block,
       landed,
-      landing,
+      landing: example.landing,
       count: here.count,
       adjustment: here.adjustment,
       listed: shorthand(actual, z),
       listedCount: counted(actual, z),
-      ghost: choice === 'he',
-    };
-    await this.play(both(1.2));
+      ghost: symbol === 'He',
+    }, 1.2);
 
     // ---- 5. the family: the jumps, explained --------------------------------------------
     await this.step('family', {
       kind: 'detail',
-      title: (
-        {
-          na: 'Every group 1 element ends in one s electron',
-          cl: 'Every halogen ends in two s and five p electrons',
-          fe: 'Iron, ruthenium and osmium each end with 8 s and d electrons',
-          cu: 'Copper, silver and gold all end in d¹⁰ s¹',
-          he: 'Neon to radon end in s² p⁶; helium ends in 1s²',
-        } satisfies Record<Choice, string>
-      )[choice],
+      title: example.title,
       line: `Each jump is a row: ${distinct.map(rowSum).join(', ')}.`,
-      caption: `Each badge counts the electrons after the noble gas that closes the row above (every electron, in row 1), leaving out f electrons. ${
-        (
-          {
-            na: 'Lithium to francium each carry the previous noble gas plus one s electron, and hydrogen’s 1s¹ ends the same way. Each jump is the row the upper member starts: 2 from hydrogen to lithium, 8 from lithium to sodium.',
-            cl: 'Each halogen ends in s² p⁵. From bromine down, a full d¹⁰ sits beneath that ending and the count reaches 17; fluorine and chlorine count 7 and take the same column. Tennessine is outside our NIST reference. From chlorine to bromine the jump is row 4’s 18 cells.',
-            fe: 'NIST lists ruthenium as 4d⁷ 5s¹ where iron has 3d⁶ 4s², yet 7 + 1 is still 8. Osmium and hassium carry 4f¹⁴ and 5f¹⁴, which the count leaves out. Ruthenium is 18 after iron, the length of row 5, and osmium 32 after ruthenium, the length of row 6.',
-            cu: 'NIST lists silver and gold with copper’s d¹⁰ s¹ ending. Gold also carries 4f¹⁴, which the count leaves out because f electrons have their own 14 unnumbered columns. Roentgenium is outside our NIST reference. Silver sits one row of 18 below copper, and gold a row of 32 below silver.',
-            he: 'From neon to radon, each noble gas ends in s² p⁶, a full s and p subshell; helium’s 1s² is shorter because shell 1 has no p subshell. Neon and argon count 8, ten short of their column, because rows 2 and 3 have no d run; from krypton on the count is 18.',
-          } satisfies Record<Choice, string>
-        )[choice]
-      }`,
+      caption: `Each badge counts the electrons after the noble gas that closes the row above (every electron, in row 1), leaving out f electrons. ${example.family}`,
     });
-    this.state = {
+    await show({
       ...base,
       note: 'family',
       band: true,
@@ -336,7 +296,6 @@ export default class PeriodicGroupsExplainer extends Scene {
       blocks: true,
       strip: 'named',
       family: family.map((m) => ({ symbol: m.symbol, config: m.config, count: m.count })),
-    };
-    await this.play(both(1));
+    }, 1);
   }
 }

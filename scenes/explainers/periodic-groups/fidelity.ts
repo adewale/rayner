@@ -15,6 +15,11 @@ export function check(trace: Trace, values: Record<string, string>): void {
   assertSteps(trace, ['column', 'fill', 'stack', 'names'], 'story');
   assert.equal(trace.steps.find(s => s.step === 'column')!.meta.predict?.answer, 'Longer rows lower down');
   assert.equal(trace.steps.find(s => s.step === 'stack')!.meta.predict?.answer, 'Neon');
+  // Width alone puts He over Be here. The chemical exception comes in the next step.
+  const place = { Na: '1st', Cl: '31st', Fe: '22nd', Cu: '25th', He: '2nd' } as const;
+  const answer = place[symbol as keyof typeof place];
+  assert.equal(trace.steps.find(s => s.step === 'fill')!.meta.predict?.answer, answer);
+  assert.ok(String(trace.steps.find(s => s.step === 'stack')!.meta.caption).includes(answer));
   if (symbol === 'Cu') {
     assert.equal(trace.steps.find(s => s.step === 'fill')!.meta.predict?.answer, '25th');
     assert.match(String(trace.steps.find(s => s.step === 'stack')!.meta.caption), /Au and Rg.*25th.*column 2 \+ 9 = 11/);

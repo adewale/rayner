@@ -15,6 +15,9 @@ export function check(trace:Trace,values:Record<string,string>) {
     assert.equal(step.shown?.chapter,step.step,`monty-hall/${step.step}: shown names the picture`);
   }
   const host=values.host as Host,choice=0,example=montyExample(choice,'switch');
+  const wins = host === 'informed' ? '2 in 3' : '1 in 2';
+  assert.equal(trace.steps.find(s => s.step === 'rounds')!.meta.predict?.answer, wins);
+  assert.ok(String(trace.steps.find(s => s.step === 'odds')!.meta.title).endsWith(wins));
   // The round (the old choice and host steps, merged) and the prediction show the same doors, car unrevealed:
   // the round machine's state after you pick A and the host opens B to a goat, replayed through the model.
   const round=[`pick A`,`open ${'ABC'[example.opened]}: goat`].reduce<Round>((r,e)=>roundNext(r,e as RoundEvent) as Round,roundStart(host));
