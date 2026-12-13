@@ -95,7 +95,7 @@ export default class GitBranches extends Scene {
         id: 'empty',
         title: 'Even an empty C makes Git create M here',
         line: 'Follow the arrows from B. Can you reach C?',
-        caption: 'An empty commit C has exactly the files of its parent A. Before merging, main still has blue and feature has green, just as in the fast-forward case. But B cannot reach C. Git creates M with parents C and B to keep both histories. Compare the files below with the fast-forward result. They match exactly.',
+        caption: 'An empty commit C has the same files as its parent A. Following B’s parent arrow takes you to A, so moving main to B would leave C out of its history. Git instead creates M with parents C and B. The checked-out files match the fast-forward result. Here colour.txt contains green and title.txt is absent.',
         state: { frame: empty, files: currentFiles(empty) },
         draw: (st: { frame: GitFrame }, s: DrawContext) => picture(s, st.frame, 'M and B have identical files.'),
       },

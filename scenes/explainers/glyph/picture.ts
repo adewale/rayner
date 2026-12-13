@@ -51,7 +51,7 @@ export function frames(font: FontName): [StagedStep<WidthState>, StagedStep<Shap
       id: 'reader-shape',
       title: 'To fill its wider cell, JetBrains Mono draws a different l',
       line: 'Will shape matching pair any Inter glyph with a JetBrains Mono one?',
-      caption: `Each dashed box runs from one pen stop to the next. The solid bar runs from the leftmost ink to the rightmost. Compare the gaps. The letters are enlarged, but the widths below use the original size ${size}. JetBrains Mono adds a flag and a foot. If we ignore position and size, will any outlines match?`,
+      caption: `The box shows the advance from one pen stop to the next. The bar spans the ink from left to right. Compare the gaps. The letters are enlarged, but the widths below use the original size ${size}. JetBrains Mono adds a flag and a foot. If we ignore position and size, will any outlines match?`,
       state: { font, other, l: { sans: sans.advance, mono: mono.advance }, ink: { sans: sans.ink, mono: mono.ink } },
       draw: (st, s) => {
         const big = 3.4,
