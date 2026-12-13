@@ -1,22 +1,18 @@
 import { Scene, Text, Arrow, Dot, AnimationGroup, Succession, FadeIn } from '../../../src/index.ts';
-import type { Choreography, Diagram, PictureNote, Stage, View, ExplainerMeta } from '../../../explain/index.ts';
+import type { Choreography, DiagramPicture, Stage, View, ExplainerMeta } from '../../../explain/index.ts';
 import type { ScheduledAnimation } from '../../../src/index.ts';
 import { stage, setting, settingsOf, regionBox, Machine, having } from '../../../explain/index.ts';
 import { card } from '../../../explain/drawing.ts';
 import { pkceChallenge, sha256 } from './model.ts';
-import { pkceFlow, theftFlow, lanes, readable, signInStart, signInNext, SIGN_IN_EVENTS, VERIFIER, GUESS, type Message, type SignIn, type SignInEvent } from './model.ts';
+import { pkceFlow, theftFlow, lanes, readable, signInStart, signInNext, SIGN_IN_EVENTS, VERIFIER, type Message, type SignIn, type SignInEvent } from './model.ts';
 import { listed } from '../lib/format.ts';
 import { CHALLENGE, CODE, NAMES, SENDS, channelMap, laneWords, signInPicture, signInWords, tokenColor, type MessageId } from './picture.ts';
 import { checkedBy } from '../lib/claims.ts';
-import { field } from '../lib/field.ts';
 const STYLE = 'github-light';
 const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 /** A value's first six characters, as the notes say it; the server compares all of them. */
 // Six characters keep the attack's note, both prefixes side by side, within one phone close-up.
 const prefix = (value: string) => `${value.slice(0, 6)}…`;
-/** What a diagram shows besides its source, kept in the state: its marks (with their words) and its notes. */
-type Shown = { marks: Record<string, { color: string; as: string }>; notes: PictureNote[] };
-const NOTHING_SHOWN: Shown = { marks: {}, notes: [] };
 /** What the PKCE steps establish: the verifier and its challenge, what the attack and the exchange get, and the lanes. */
 type PkceFacts = {
   verifier: string;
@@ -29,14 +25,12 @@ type PkceFacts = {
 };
 /** Whether the stolen code got a token; then the PKCE facts; then the sign-in the last step's machine plays. */
 type OAuthState = { stolenAccepted: boolean } | PkceFacts | SignIn;
-// The derivation's trail and mark, and the card's lit row, are how the secret step shows it: `shown`.
-type Derived = { walked: [string, string][]; marked: boolean; lit: string | null };
-/** Each sequence diagram's marks and notes, and the derivation's. */
-type OAuthShown = { theft?: Shown; seq?: Shown; derive?: Derived };
+// One diagram at a time. The challenge calculation also highlights a row on the values card.
+type OAuthShown = DiagramPicture & { lit?: string };
 /** These parts marked in one colour, said with one word. */
 const marked = (ids: readonly string[], color: string, as: string) => Object.fromEntries(ids.map((id) => [id, { color, as }]));
 /**
- * A sequence diagram drawn from the model's messages (lib/pkce.ts); the server's messages are dashed replies. The
+ * A sequence diagram drawn from the model's messages (model.ts); the server's messages are dashed replies. The
  * theft before PKCE calls the malicious app M, so its diagram is told apart from the PKCE flow's, where it is X.
  */
 function sequence(messages: Message[]): string {
@@ -79,9 +73,16 @@ export default class OAuthExplainer extends Scene {
   static settings = [setting('attacker', 'Replay the theft against PKCE', [['yes', 'Yes'], ['no', 'No']])];
   override async construct() {
     const attacker = settingsOf(this, OAuthExplainer).attacker === 'yes';
-    const digest = sha256(VERIFIER),
-      challenge = pkceChallenge(VERIFIER),
-      s = stage(this, { headingSize: 0.6, style: STYLE });
+    const s = stage(this, { headingSize: 0.6, style: STYLE });
+    const flow = numbered(pkceFlow(attacker));
+    const authorize = flow.find(m => 'code_challenge' in m.carries)!;
+    const challenge = authorize.carries.code_challenge!;
+    const redirect = flow.find(m => m.to === 'C' && 'code' in m.carries)!;
+    const present = (_state: OAuthState, shown: OAuthShown) => shown;
+    const update = async (view: View, picture: DiagramPicture) => {
+      this.shown = picture;
+      await view.sync({ runTime: 0.45 });
+    };
 
     // 1. The theft, before any fix: the code alone buys a token.
     await this.step('stolen', {
@@ -95,15 +96,8 @@ export default class OAuthExplainer extends Scene {
     const thief = stolen.filter(m => m.from === 'M' || m.to === 'M').map(m => m.id);
     await theft.reveal(stolen.map(m => m.id).filter(id => !thief.includes(id)));
     await theft.reveal(thief);
-    // How each diagram is shown, its marks and notes, is in `shown` under its own name; a view draws them.
-    const diagramOf = (d: Diagram, name: 'theft' | 'seq') => s.diagramView(d, (_st, sh) => field(sh, name));
-    const shows = async (v: View, name: 'theft' | 'seq', change: Partial<Shown>) => {
-      this.shown[name] = { ...field(this.shown, name), ...change };
-      await v.sync({ runTime: 0.45 });
-    };
-    this.shown.theft = NOTHING_SHOWN;
-    const theftView = diagramOf(theft, 'theft');
-    await shows(theftView, 'theft', {
+    const theftView = s.diagramView(theft, present);
+    await update(theftView, {
       marks: marked(thief, s.look.bad, 'theft'),
       notes: [{ id: thief.at(-1)!, text: 'a token for the wrong app', side: 'below', color: s.look.bad }],
     });
@@ -116,7 +110,7 @@ export default class OAuthExplainer extends Scene {
       title: 'Answer: bind the code to a secret the real client keeps',
       line: 'The challenge is the base64url SHA-256 of the verifier.',
       caption:
-        'A secret built into the app could be extracted from any copy, so each sign-in the client makes and keeps a fresh random code_verifier. Ahead of the redirect it sends the code_challenge instead: the verifier’s SHA-256 in base64url, called S256. Redeeming the code also needs the verifier, which never passes through the redirect. The server stores the challenge and later recognizes the verifier. This is PKCE, Proof Key for Code Exchange; the card uses RFC 7636’s example verifier.',
+        'Anyone could extract a fixed secret from a copy of the app. For each sign-in, the client generates a fresh random code_verifier. It sends the server a code_challenge computed by hashing the verifier with SHA-256 and encoding the result in base64url. The server stores that challenge. Redeeming the code requires the verifier, which never passes through the redirect. This is PKCE (Proof Key for Code Exchange). The card uses RFC 7636’s example verifier.',
     });
     await s.clear();
     const derive = await s.show(
@@ -125,76 +119,67 @@ export default class OAuthExplainer extends Scene {
       },
       { box: regionBox('full', { bottom: 0, top: 3.15 }) },
     );
-    this.shown = { derive: { walked: [], marked: false, lit: null } };
-    const derived = () => field(this.shown, 'derive');
-    const deriveView = s.diagramView(derive, (_st, sh) => {
-      const dv = field(sh, 'derive');
-      return { marks: { ...derive.trail(dv.walked), ...(dv.marked ? { C: CHALLENGE } : {}) } };
+    this.state = { verifier: VERIFIER, challenge };
+    this.shown = {};
+    const deriveView = s.diagramView(derive, present);
+    const values = s.view((state, { lit }, drawing) => {
+      const { verifier, challenge } = having(state, 'verifier', 'challenge');
+      return card(
+        drawing,
+        [
+          ['code_verifier', verifier],
+          ['SHA-256 (hex)', hex(sha256(verifier))],
+          ['code_challenge', challenge],
+        ],
+        { at: regionBox('full', { bottom: -3.9, top: -0.4 }), size: 0.27, lit: lit ? { row: lit } : null, key: 'values' },
+      );
     });
-    const values = s.view((_st, sh, drawing) => {
-        const { lit } = field(sh, 'derive');
-        return card(
-          drawing,
-          [
-            ['code_verifier', VERIFIER],
-            ['SHA-256 (hex)', hex(digest)],
-            ['code_challenge', challenge],
-          ],
-          { at: regionBox('full', { bottom: -3.9, top: -0.4 }), size: 0.27, lit: lit == null ? null : { row: lit }, key: 'values' },
-        );
-      });
     await s.enter(values, { runTime: 0.35, shift: [0, -0.08] });
     const hops: [string, string][] = [
       ['V', 'H'],
       ['H', 'C'],
     ];
     await derive.walk(hops);
-    this.shown.derive = { ...derived(), walked: hops };
-    await deriveView.sync({ runTime: 0.45 });
-    this.shown.derive = { ...derived(), marked: true };
-    await deriveView.sync({ runTime: 0.45 });
-    this.shown.derive = { ...derived(), lit: 'code_challenge' };
+    const trail = derive.trail(hops);
+    await update(deriveView, { marks: trail });
+    await update(deriveView, { marks: { ...trail, C: CHALLENGE } });
+    this.shown.lit = 'code_challenge';
     await values.sync({ runTime: 0.4 });
-    this.state = { verifier: VERIFIER, challenge };
 
-    const flow = numbered(pkceFlow(attacker));
-    const authorize = flow.find(m => 'code_challenge' in m.carries)!.id;
-    const redirect = flow.find(m => m.to === 'C' && 'code' in m.carries)!.id;
     // The same messages supply both the arrows and the answer to the prediction.
     const attack = flow.filter(m => m.from === 'X' || m.to === 'X');
     const exchange = flow.filter(m => m.channel === 'tls' && (m.from === 'C' || m.to === 'C'));
     const reply = (attacker ? attack : exchange).at(-1)!;
+    // Compare what each token request actually sent with what the authorization request bound.
+    const redemption = (messages: typeof flow) => {
+      const request = messages.find(m => 'code_verifier' in m.carries)!;
+      const digest = pkceChallenge(request.carries.code_verifier!);
+      const accepted = messages.at(-1)!.text === 'Access token';
+      return { digest, accepted, comparison: `${prefix(digest)} ${digest === challenge ? '=' : '≠'}` };
+    };
 
     await this.step('authorize', {
       title: 'The authorization request carries the challenge and S256',
       line: 'It goes through the browser, so treat the challenge as public.',
       caption:
-        'The client sends the challenge and the S256 method in the authorization request, through the user’s browser. The challenge is treated as public; the verifier stays with the client and is not sent. The user then signs in and consents at the auth server.',
+        'The client sends the challenge and the S256 method in the authorization request, through the user’s browser. The challenge is public. The client keeps the verifier. The user then signs in and consents at the auth server.',
     });
     await s.clear();
     const seq = await s.show({ source: sequence(flow) }, { box: 'full', build: 'frame' });
-    /** What a message carries, or what the server makes of it, said on the diagram under its arrow. */
-    const say = (id: string, text: string, color: string = s.look.ink): PictureNote => ({ id, text, side: 'below', color });
-    const seqShown = () => field(this.shown, 'seq');
-    let seqView: View | null = null;
-    /**
-     * Reveal these messages on the live diagram, then show it by its view again with the marks it
-     * had, these marked too, and one note under `noted`. The marks and notes go first: the live
-     * diagram has none.
-     */
-    const revealMarked = async (ids: string[], color: string, as: string, note: PictureNote) => {
-      const before = seqShown().marks;
-      if (seqView) {
-        await shows(seqView, 'seq', NOTHING_SHOWN);
-        s.liveDiagram(seq);
-      }
-      await seq.reveal(ids);
-      seqView = diagramOf(seq, 'seq');
-      await shows(seqView, 'seq', { marks: { ...before, ...marked(ids, color, as) }, notes: [note] });
+    this.shown = {};
+    const seqView = s.diagramView(seq, present);
+    // Reveal the messages in order. Keep earlier colours and label only the latest reply.
+    const reveal = async (messages: typeof flow, color: string, as: string, text: string) => {
+      const ids = messages.map(m => m.id);
+      const before = this.shown.marks;
+      if (before) await update(seqView, {});
+      await s.liveDiagram(seq, () => seq.reveal(ids));
+      await update(seqView, {
+        marks: { ...before, ...marked(ids, color, as) },
+        notes: [{ id: ids.at(-1)!, text, side: 'below', color }],
+      });
     };
-    this.shown = { seq: NOTHING_SHOWN };
-    // Short enough to read whole in one phone close-up.
-    await revealMarked([authorize], CHALLENGE, 'carries the challenge', say(authorize, 'challenge + S256; verifier not sent', CHALLENGE));
+    await reveal([authorize], CHALLENGE, 'carries the challenge', 'challenge + S256; verifier not sent');
 
     await this.step('code', {
       title: 'The redirect carries a short-lived code bound to the challenge',
@@ -204,20 +189,19 @@ export default class OAuthExplainer extends Scene {
       predict: { options: ['Access token', 'invalid_grant'], answer: reply.text },
       caption: 'The server binds a short-lived code to the challenge. An app reading the redirect can see the code. Even knowing the public challenge leaves it one secret short. The verifier stayed with the client.',
     });
-    await revealMarked([redirect], CODE, 'carries the code', say(redirect, 'code bound to the challenge', CODE));
+    await reveal([redirect], CODE, 'carries the code', 'code bound to the challenge');
 
     if (attacker) {
       await this.step('attack', {
         title: 'Answer: invalid_grant. The stolen code fails without the verifier',
         line: 'S256 of the guess differs from the challenge bound to the code.',
         caption:
-          'The malicious app catches the redirect and its code as before, but the token request now needs a verifier. Lacking it, the app sends a guess. The server computes S256 of the guess, compares it with the challenge stored with the code, finds they differ and answers invalid_grant. The note shows six characters of each; the server compares the whole value.',
+          'The malicious app catches the redirect and its code as before, but the token request now needs a verifier. Lacking it, the app sends a guess. The server computes S256 of the guess, compares it with the challenge stored with the code, finds they differ and answers invalid_grant. The note shows six characters of each value. The server compares every character.',
       });
-      const bad = pkceChallenge(GUESS);
-      this.state.attackerChallenge = bad;
-      this.state.attackerAccepted = reply.text === 'Access token';
-      // The server's check, said where it happens: the guess as sent, then the answer.
-      await revealMarked(attack.map(m => m.id), s.look.bad, 'attack', say(reply.id, `S256(guess) = ${prefix(bad)} ≠ ${prefix(challenge)}`, s.look.bad));
+      const guess = redemption(attack);
+      this.state.attackerChallenge = guess.digest;
+      this.state.attackerAccepted = guess.accepted;
+      await reveal(attack, s.look.bad, 'attack', `S256(guess) = ${guess.comparison} ${prefix(challenge)}`);
     }
 
     await this.step('exchange', {
@@ -228,18 +212,12 @@ export default class OAuthExplainer extends Scene {
       caption:
         'The real client sends the code with the verifier it kept. The server computes S256 of the verifier, finds that it equals the challenge stored with the code, and returns an access token, provided its usual checks on the code and the client also pass.',
     });
-    const recomputed = pkceChallenge(VERIFIER);
-    const token = exchange.at(-1)!;
-    const accepted = token.text === 'Access token';
-    await revealMarked(
-      exchange.map(m => m.id),
-      s.look.good,
-      'accepted',
-      say(token.id, `S256(verifier) = ${prefix(recomputed)} ${recomputed === challenge ? '=' : '≠'} bound challenge`, accepted ? s.look.good : s.look.bad),
-    );
-    this.state.accepted = accepted;
+    const client = redemption(exchange);
+    this.state.accepted = client.accepted;
+    await reveal(exchange, client.accepted ? s.look.good : s.look.bad, client.accepted ? 'accepted' : 'rejected',
+      `S256(verifier) = ${client.comparison} bound challenge`);
 
-    // 7. The same sign-in redrawn by channel instead of by time: one lane another app can read, one it cannot.
+    // The same sign-in redrawn by channel instead of by time: one lane another app can read, one it cannot.
     await this.step('channels', {
       title: 'The code crosses the browser; the verifier does not',
       line: 'Trace the verifier. Which lane does it use?',
@@ -258,7 +236,7 @@ export default class OAuthExplainer extends Scene {
   }
 
   /**
-   * The theft replayed as a machine (lib/pkce.ts: signInNext): the client's request, the redirect to each app and each
+   * The theft replayed as a machine (model.ts: signInNext): the client's request, the redirect to each app and each
    * app's token request, in any order the protocol allows. The run plays the malicious app's head start; rayner check
    * plays every order, and the invariant below holds in each.
    */
