@@ -3,12 +3,13 @@
 // plays without a motion failure and seeks exactly.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Scene, Rectangle, Group, VMobject, Text, keyed } from '../src/index.ts';
+import { Scene, Code, TransformDiff, Rectangle, Group, VMobject, Text, keyed } from '../src/index.ts';
 import { NullSink, renderFrame } from '../src/timeline.ts';
 import { StringSink, toSvgString } from '../src/svg.ts';
 import { MotionSink, analyzeMotion } from '../src/internal.ts';
 import type { Box, Mobject, Vec } from '../src/index.ts';
 import { stage } from '../explain/index.ts';
+import { loadFonts } from '../explain/testing.ts';
 import { dimension, pin, callout } from '../explain/drawing.ts';
 import { oneStrokeEach } from '../explain/annotate.ts';
 import { restingTextProblems } from '../tools/lib/explain-check.ts';
@@ -279,3 +280,53 @@ test('a kept opening holds its subjects through later steps; a step\'s own openi
   assert.deepEqual(seen, [['tower'], ['tower'], ['note'], ['tower'], [], []]);
 });
 
+test('a plain code block stays described through successive diff replacements and leaves on clear', async () => {
+  await loadFonts();
+  const scene = new Scene(new NullSink()), s = stage(scene, { heading: false });
+  const a = new Code(['x = 1']), b = new Code(['x = 2']), c = new Code(['x = 3', 'print(x)']);
+  const unrelated = new Code(['outside']);
+  const picture = () => scene.derivedJson().picture;
+  scene.add(unrelated);
+  await s.enter(a);
+  await scene.play(new TransformDiff(a, b));
+  assert.deepEqual(picture(), { entries: [{ what: '1 label', items: ['x = 2'] }] });
+  await scene.play(new TransformDiff(b, c));
+  assert.deepEqual(picture(), { entries: [{ what: '2 labels', items: ['x = 3', 'print(x)'] }] });
+  const roots = scene.mobjects.filter(m => m instanceof Code);
+  assert.equal(roots.length, 2);
+  assert.equal(roots[0], unrelated);
+  assert.equal(roots[1], c);
+  await s.clearOverlays();
+  assert.deepEqual(scene.mobjects.filter(m => m instanceof Code), [unrelated]);
+  scene.add(c);
+  assert.deepEqual(picture(), { entries: [] }, 'clear releases the automatic registration');
+});
+
+test('diff registration leaves custom descriptions, parent groups and untracked code alone', async () => {
+  await loadFonts();
+  for (const mode of ['explicit', 'source', 'parent', 'child', 'untracked', 'copy', 'in-place'] as const) {
+    const scene = new Scene(new NullSink()), s = stage(scene, { heading: false });
+    const a = new Code(['before']), b = new Code(['after']);
+    if (mode === 'untracked') scene.add(a);
+    else if (mode === 'child') scene.add(new Group(s.keep(a)));
+    else if (mode === 'parent') await s.enter(new Group(a));
+    else if (mode === 'source') await s.enter(a, { describe: 'Only the original' });
+    else await s.enter(a);
+    if (mode === 'explicit') s.keep(b, { describe: 'Author’s description' });
+    const options = { replace: mode !== 'in-place', fromCopy: mode === 'copy' };
+    await scene.play(new TransformDiff(a, b, options));
+    if (mode === 'copy') {
+      assert.ok(scene.mobjects.includes(a) && scene.mobjects.includes(b));
+      scene.remove(a);
+    }
+    if (mode === 'in-place') {
+      assert.ok(scene.mobjects.includes(a) && !scene.mobjects.includes(b));
+      scene.remove(a).add(b);
+    }
+    const entries = mode === 'explicit' ? [{ what: 'Author’s description', items: [] }]
+      : mode === 'parent' ? [{ what: '1 label', items: ['after'] }] : [];
+    assert.deepEqual(scene.derivedJson().picture, { entries }, mode);
+    await s.clearOverlays();
+    assert.equal(scene.familyMembers().includes(b), mode !== 'explicit' && mode !== 'parent', mode);
+  }
+});

@@ -188,6 +188,7 @@ const INTERNAL_USES: Record<string, { files: string[]; why: string }> = {
   buildText: { files: ['explain/diagram-text.ts'], why: 'a captured label lays out its replayed run as a Text does' },
   families: { files: ['explain/annotate.ts'], why: "a sketch plans its pen's strokes over the family rows its Create draws" },
   finishAtOnce: { files: ['explain/diagrams.ts'], why: 'a diagram moves a hidden part to where its shown parts go, at once' },
+  onCodeReplacement: { files: ['explain/stage.ts'], why: 'a stage follows a code diff to describe and clear the replacement block' },
   keepOnTop: { files: ['explain/stage.ts'], why: 'the stage keeps its heading drawn last' },
   knownTransform: { files: ['explain/view.ts'], why: 'a view morphs a picture of the same structure without aligning it' },
   playsOn: { files: ['explain/state.ts'], why: "a machine's state change belongs to the scene whose state it sets, and a play on another scene refuses it" },

@@ -2432,6 +2432,13 @@ import type { Code, CodeSpan } from './text.ts';
 import { diffLines, diffTokens, hunkHeader } from './diff.ts';
 import type { Hunk } from './diff.ts';
 
+type CodeReplacement = (before: Code, after: Code) => void;
+const codeReplacements = new WeakMap<Scene, CodeReplacement>();
+/** @internal Notify the scene's stage when a diff replaces a top-level code block. */
+export function onCodeReplacement(scene: Scene, follow: CodeReplacement): void {
+  codeReplacements.set(scene, follow);
+}
+
 export interface TransformDiffOptions extends AnimationOptions, Pick<TransformOptions, 'replace' | 'staged' | 'fadeMismatches'> {
   /**
    * The diff to animate, as unified-diff hunks (diffLines, or parseUnifiedDiff
@@ -2512,6 +2519,14 @@ export class TransformDiff extends Transform {
     // the line instead, at its nearest edge, so the line grows and shrinks smoothly.
     fadeInsideLines(this, false);
     this.doInterpolate(0);
+  }
+
+  /** @internal */
+  override [cleanUp](scene: Scene): void {
+    const replaced = this.replace && !isRemover(this) && this.mobject === this.before &&
+      this.target === this.after && scene.mobjects.includes(this.before);
+    super[cleanUp](scene);
+    if (replaced && scene.mobjects.includes(this.after)) codeReplacements.get(scene)?.(this.before, this.after);
   }
 
   /** What it did with each glyph, once begun: how many were matched, morphed, faded out and faded in. */

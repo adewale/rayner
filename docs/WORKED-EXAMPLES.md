@@ -116,13 +116,12 @@ export default class Limit extends Scene {
       title: 'Raise the limit by one',
       caption: 'Look at the comment. Only the integer at the old limit changes from false to true.',
     });
-    s.keep(after);
     await this.play(new TransformDiff(before, after));
   }
 }
 ```
 
-In a checked explanation, put the comparison in `model.ts` and test the values below, at and above the old limit. Use `s.keep(after)` to include the new code in the picture description.
+In a checked explanation, put the comparison in `model.ts` and test the values below, at and above the old limit. When the diff replaces a plain code block entered with `s.enter`, the stage reads the new lines automatically.
 
 At 5 the result flips from false to true. Set `n` to 4. The edit still happens, but both rules now accept the input. Try `limit = 7`. The new limit stays one higher. The comments come from evaluating the comparison. `TransformDiff` animates the two code blocks.
 

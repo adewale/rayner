@@ -15,7 +15,7 @@ import type { ToolKind } from './annotate.ts';
 import { Diagram } from './diagrams.ts';
 import { action } from './action.ts';
 import type { Action } from './action.ts';
-import type { BeatPlan } from '../src/animation.ts';
+import { onCodeReplacement, type BeatPlan } from '../src/animation.ts';
 import type { ShowOptions, PictureNote } from './diagrams.ts';
 import type { Card, CodeBlock, CardRow, CardOptions, CodeBlockOptions } from './panels.ts';
 import { card, code } from './drawing.ts';
@@ -316,6 +316,11 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
   };
   /** Kept objects, each with what describes it (several kept together share one). */
   const overlays = new Map<Mobject, (() => string) | undefined>();
+  // Plain code speaks through its visible lines. An author's description belongs to the
+  // object it was written for, and an explicit registration of the target wins.
+  onCodeReplacement(scene, (before, after) => {
+    if (overlays.has(before) && !overlays.get(before) && !overlays.has(after)) overlays.set(after, undefined);
+  });
   const diagrams = new Set<Diagram>();
 
   async function setHeading(text: string, line: string, number: number | null, step: string): Promise<void> {
