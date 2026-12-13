@@ -32,7 +32,7 @@ export function blankStarter(question?: string): Record<(typeof BLANK_FILES)[num
     'script.md': `# ${question?.trim() ?? 'TODO: the reader\'s question, as they would ask it; it is the page\'s title'}
 
 - **Reader:** TODO: who asks the question, and what they know or wrongly assume.
-- **Answer:** TODO: the one sentence that answers the question; some step must say it.
+- **Answer:** TODO: the sentence the reader should remember. Include it in the step that reveals the answer.
 - **Changed condition:** TODO: the one input a second scenario changes to test the reader's guess, or "none: one scenario" and why.
 - **Reader's own work:** TODO: what the reader predicts, presses or answers along the way.
 - **Checked against:** TODO: the real system the model is compared with, and where: \`model.test.ts\`.
@@ -48,9 +48,7 @@ export function blankStarter(question?: string): Record<(typeof BLANK_FILES)[num
 
 TODO: why steps explain this better than a still picture or a paragraph. Rayner does not read this section.
 `,
-    'model.ts': `export type State = { count: number };
-export const start = (): State => ({ count: 0 });
-export const next = (state: State) => ({ count: state.count + 1 });
+    'model.ts': `export const start = () => ({ count: 0 });
 `,
     'model.test.ts': `import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -69,7 +67,7 @@ export default class Explainer extends Scene {
     await stage(this).steps([{
       id: 'start', state: start(),
       title: 'TODO: what this picture shows',
-      caption: 'TODO: what the reader can conclude',
+      caption: 'TODO: include the Answer sentence from script.md in the step that reveals it',
     }]);
   }
 }

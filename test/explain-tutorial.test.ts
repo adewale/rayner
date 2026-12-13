@@ -135,6 +135,7 @@ test('`rayner init --blank` writes an explainer to write: an unfilled intent hea
     assert.match(read('scene.ts'), /^import \{ Scene \} from 'rayner';\nimport \{ stage \} from 'rayner\/explain';\nimport \{ start \} from '\.\/model\.ts';/);
     assert.match(read('scene.ts'), /id: 'start', state: start\(\)/);
     assert.doesNotMatch(read('scene.ts'), /\bline:/, 'the starter needs only a title and caption');
+    assert.match(read('scene.ts'), /caption: 'TODO: include the Answer sentence from script.md/);
     // --question seeds the title.
     const asked = join(folder, 'asked');
     execFileSync(process.execPath, ['tools/explain.ts', 'init', '--blank', '--question', 'Why does [10, 9, 1].sort() give [1, 10, 9]?', asked], { stdio: 'pipe' });
@@ -160,6 +161,7 @@ test('`rayner check` fails a fresh blank explainer with what is left to write, i
   try {
     const dir = join(folder, 'sort-as-text'), out = join(folder, 'checks');
     execFileSync(process.execPath, ['tools/explain.ts', 'init', '--blank', dir], { stdio: 'pipe' });
+    const blankScene = readFileSync(join(dir, 'scene.ts'), 'utf8');
     const blankScript = readFileSync(join(dir, 'script.md'), 'utf8'), blankTest = readFileSync(join(dir, 'model.test.ts'), 'utf8');
     // The fixture fills every placeholder: Array.prototype.sort with no compare function, its model
     // checked live against Node's own sort.
@@ -195,6 +197,24 @@ test('`rayner check` fails a fresh blank explainer with what is left to write, i
     const report = JSON.parse(run.stdout);
     assert.deepEqual([report.model.tests, report.model.passed], [1, 1]);
     assert.deepEqual(report.scenarios[0].script.answer, { step: 'start', at: 1 });
+    // Keep the generated drawing and replace only its two prompts. The new model
+    // returns the input and sorted rows instead of the starter's count.
+    const scene = blankScene.replace('TODO: what this picture shows', 'Ten sorts before nine')
+      .replace(/caption: 'TODO: [^']+'/, "caption: 'With no compare function, sort() compares the elements as strings.'");
+    await fill('scene.ts', scene);
+    const revised = checkFolder(dir, out);
+    assert.equal(revised.status, 0, revised.stderr);
+    const checked = JSON.parse(revised.stdout);
+    assert.equal(checked.model.passed, 1);
+    assert.deepEqual(checked.scenarios[0].script.answer, { step: 'start', at: 1 });
+    // The starter is also usable without project metadata.
+    await rm(join(dir, 'script.md'));
+    const { scenarios } = await collectProject(join(dir, 'scene.ts'), { capture: false });
+    assert.equal(scenarios.length, 1);
+    const { trace } = scenarios[0]!;
+    assertSteps(trace, ['start']);
+    assertStepState(trace, 'start', { input: '[10, 9, 1]', sorted: '[1, 10, 9]' });
+    assert.equal(trace.steps[0]!.meta.caption, 'With no compare function, sort() compares the elements as strings.');
   } finally {
     await rm(folder, { recursive: true, force: true });
   }

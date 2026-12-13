@@ -61,7 +61,7 @@ npx rayner init --blank sort-as-text --question "How does sort() order [10, 9, 1
 npx rayner check sort-as-text/scene.ts --json
 ```
 
-The first command makes a folder, `sort-as-text`, holding `script.md`, `model.ts`, `model.test.ts` and `scene.ts`. The question is the script's heading. Every other part is a placeholder that starts with `TODO:` and says what goes there.
+The first command makes a folder, `sort-as-text`, holding `script.md`, `model.ts`, `model.test.ts` and `scene.ts`. The question is the script's heading. Each `TODO:` says what to write. Start with a single function that returns the values to show. The starter draws one row for each field. In the step that reveals the answer, include the script’s Answer sentence. The script-backed example in section 7 uses `answerOf(this)` to read that sentence.
 
 The second command is the one you will run after every change. `check` runs the model's test, then plays every step of every scenario and tests the result. While placeholders remain it fails, and lists them in the order to write them:
 
