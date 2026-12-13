@@ -37,7 +37,9 @@ const STYLE = 'github-light';
 const CODE: Box = [-7.55, -4.1, -0.05, 3.1];
 const LIST: Box = [0.25, -4.1, 7.55, 3.1];
 const FULL: Box = [-7.8, -4.3, 7.8, 3.3];
-const CODE_SIZE = 0.28;
+// At 12 px the code and heading share one reading scale. The 4.6-unit panel
+// fits every stored line and still fits the 288 px stage on a 320 px phone.
+const CODE_PANEL = { at: CODE, align: 'top', width: 4.6, size: 0.2, fitHeight: true } as const;
 const LIST_SIZE = 0.3;
 const LIST_WIDTH = 7.3;
 
@@ -114,8 +116,7 @@ export default class IcalRecurrenceExplainer extends Scene {
     });
     await s.clear();
     this.state.series = calendarObject(SERIES);
-    const codeOpts = { at: CODE, align: 'top', size: CODE_SIZE, title: 'Alice’s stored object, some lines left out', fitHeight: true } as const;
-    // Size to the widest text seen so far. Only the latest edit contributes added lines.
+    // Only the latest edit contributes added lines.
     const codeView = await s.code(st => {
       const history = [field(st, 'series'), st.invite, st.change].filter(v => v !== undefined);
       const versions = history.map(v => lines(v.components));
@@ -123,9 +124,9 @@ export default class IcalRecurrenceExplainer extends Scene {
       const previous = versions.at(-2) ?? current;
       const added = diffLines(previous, current).flatMap(h => Array.from({ length: h.newLines }, (_, k) => h.newStart - 1 + k));
       return {
-        ...codeOpts,
+        ...CODE_PANEL,
+        title: 'Alice’s stored object, some lines left out',
         lines: current,
-        width: Math.max(...versions.map(text => code(s.drawing, text, codeOpts).panel.width())),
         added,
         lit: st.change?.change === 'none' ? { lines: [0, versions[0]!.length - 1], as: 'the master' } : null,
         key: 'stored',
@@ -277,9 +278,7 @@ export default class IcalRecurrenceExplainer extends Scene {
       const bobsCopy = (st: { copy: typeof copyState }, s: DrawContext) =>
         new Group(
           code(s, lines(st.copy.components), {
-            at: CODE,
-            align: 'top',
-            size: CODE_SIZE,
+            ...CODE_PANEL,
             title: 'Bob’s stored object, some lines left out',
           }),
           card(s, guestRows(st.copy.meetings), {
