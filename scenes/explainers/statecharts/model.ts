@@ -47,7 +47,7 @@ export const RUNS = {
   frother: ['POWER_ON', 'START', 'FROTH', 'POWER_OFF'],
 } as const;
 
-const region = (c: Control): StateNode => ({
+export const region = (c: Control): StateNode => ({
   id: c.region,
   type: 'compound',
   initial: c.states[0],
@@ -346,6 +346,19 @@ export function flatten(chart: StateNode): FlatMachine {
     }
   }
   return { states: [...seen.keys()], initial: flatName(start), transitions, configurations: Object.fromEntries(seen) };
+}
+
+/** Run both player representations once. Each row feeds the prediction and the comparison table. */
+export function playerRun() {
+  const chart = player(2), flat = flatten(chart);
+  let at = flat.initial;
+  const steps = [{ event: 'start', config: initial(chart) }, ...run(chart, RUNS.player)];
+  const rows = steps.map(({ event, config }, i) => {
+    if (i) at = flat.transitions.find(t => t.from === at && t.event === event)?.to ?? at;
+    const other = flat.configurations[at]!;
+    return { event, chart: config, flat: other, same: flatName(config) === flatName(other) };
+  });
+  return { chart, flat, rows };
 }
 
 /**

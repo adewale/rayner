@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Trace } from '../../../explain/testing.ts';
-import { assertStepState } from '../../../explain/testing.ts';
+import { assertStepState, pictureWordsAt } from '../../../explain/testing.ts';
 import assert from 'node:assert/strict';
 import { activeStates, RUNS } from './model.ts';
 import { CHARTS, FIXTURE } from './oracle/statecharts.ts';
@@ -20,6 +20,12 @@ export function check(trace: Trace): void {
   assert.deepEqual(replayed('parent'), RUNS.coffee.slice(0, 3));
   assertStepState(trace, 'parent', { config: x.coffee!.follow[2]!.config });
   assertStepState(trace, 'regions', { current: activeStates(CHARTS.player!.chart, x.player!.follow[2]!.config) });
+  // The prediction and each pictured row must agree with the independently captured player run.
+  assert.equal(trace.steps.find(s => s.step === 'regions')!.meta.predict?.answer, 'No');
+  const rows = [{ event: 'start', config: x.player!.initial }, ...x.player!.follow];
+  assert.equal(rows.length, 5);
+  assert.deepEqual(pictureWordsAt(trace, 'flatten').full.split('; ').slice(0, rows.length),
+    rows.map(({ event, config }) => `${event}: statechart ${config.join(' + ')}, flat ${config.join(' · ')}, same`));
   // The transfer answer: grinding with the frother frothing, inside on.
   assertStepState(trace, 'frother', { current: activeStates(CHARTS.coffeeWithFrother!.chart, x.coffeeWithFrother!.follow[2]!.config) });
   // It gets there by the events XState was sent, replayed through the model one at a time: the
