@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { Trace } from '../../../explain/testing.ts';
-import { assertStepState } from '../../../explain/testing.ts';
+import { assertStepState, pictureWordsAt } from '../../../explain/testing.ts';
 import {
   ADDR,
   REQUESTS,
@@ -79,6 +79,16 @@ export function check(trace: Trace, values: Record<string, string>): void {
 
   // The read step's heading and caption say the model's req.ip, and the requests caption all three answers.
   const step = (name: string) => trace.steps.find((s) => s.step === name)!;
+  const follow = step('follow').meta;
+  assert.equal(follow.predict?.answer, ip);
+  assert.deepEqual(follow.predict?.options, reading.map(r => r.addr));
+  assert.ok(!String(follow.title).includes(ip) && !String(follow.caption).includes(ip), 'the walk asks before revealing req.ip');
+  assert.equal(follow.predict?.reveal, 'read');
+  assert.equal(trace.steps[trace.steps.indexOf(step('follow')) + 1]!.step, 'stop');
+  assertStepState(trace, 'stop', { read: reading.map(r => [r.addr, r.verdict]) });
+  assert.ok(!Object.hasOwn(step('stop').after!, 'ip'));
+  const walk = pictureWordsAt(trace, 'stop').full;
+  assert.ok(walk.includes(ip) && walk.includes('stop') && !walk.includes('req.ip'), walk);
   const readTitle = String(step('read').meta.title),
     readCaption = String(step('read').meta.caption);
   assert.ok(readTitle.startsWith(`req.ip is ${ip},`), readTitle);

@@ -136,7 +136,7 @@ const WHO_ANSWER: Record<Position['who'], string> = {
 const VERDICT_WORD = { trusted: 'trusted', answer: 'req.ip', unread: 'not read' } as const;
 /** The addresses as Express reads them: "1. socket, load balancer" → "10.0.0.5  trusted". */
 const readingRows = (rs: readonly Reading[]) =>
-  rs.map((r) => [`${r.index + 1}. ${owner(r.addr, r.index)}`, `${r.addr}  ${VERDICT_WORD[r.verdict]}`] as const);
+  rs.map((r) => [`${r.index + 1}. ${owner(r.addr, r.index)}`, `${r.addr}  ${r.verdict === 'answer' ? 'stop' : VERDICT_WORD[r.verdict]}`] as const);
 const answerLabel = (rs: readonly Reading[]) => {
   const r = rs.find((x) => x.verdict === 'answer')!;
   return `${r.index + 1}. ${owner(r.addr, r.index)}`;
@@ -160,7 +160,6 @@ type TrustState = {
   sender?: { name: string; addr: string };
   outcome?: Outcome;
   /** Once set, the address req.ip takes and then the result's req.ip row are lit. */
-  marked?: 'order' | 'result';
   /** Per setting, per route, [who, verdict] counted from Express. */
   routes?: Record<string, Record<Route, [Position['who'], Verdict][]>>;
   trust?: string;
@@ -339,32 +338,11 @@ export default class TrustProxyExplainer extends Scene {
 
     // ------------------------------------------------------------------ follow
     const hops = arrivals(req);
-    const sent = req.sent ? `X-Forwarded-For: ${req.sent}` : 'no X-Forwarded-For';
-    const entries = numberWord(got.xff ? got.xff.split(',').length : 0);
-    const settingName = trustKey === 'list' ? 'the address list' : `trust proxy ${trustKey}`;
     await this.step('follow', {
-      title:
-        mine.outcome === 'sender'
-          ? `Answer: ${mine.ip}, the ${req.sender.name}’s real address`
-          : mine.outcome === 'proxy'
-            ? `Answer: ${mine.ip}, the CDN edge’s address`
-            : `Answer: ${mine.ip}, an address the attacker wrote`,
+      title: 'Where will Express stop?',
       line: `Beyond its own connection, Express sees only X-Forwarded-For: ${got.xff}.`,
-      // The proxies' behaviour is this explainer's assumption; Express's guide does not describe it.
-      caption:
-        `Each proxy here appends to X-Forwarded-For the address its connection came from. A sender can write its own entries first, so the header is a reported chain, not proof. ` +
-        (reqKey === 'client'
-          ? `The client sends ${sent}. The CDN edge appends the client’s address, ${ADDR.client}, and the load balancer appends the edge’s, ${ADDR.edge}. `
-          : reqKey === 'forged'
-            ? `The attacker sends ${sent}, an address it made up. The CDN edge appends the attacker’s real address, ${ADDR.attacker}, and the load balancer appends the edge’s. `
-            : `The attacker sends ${sent}, an address it made up, straight to the load balancer, which appends the attacker’s real address, ${ADDR.attacker}: ${entries} entries, one fewer than through the CDN. `) +
-        `From these, ${settingName} picks ${mine.ip}, ${
-          mine.outcome === 'sender'
-            ? `the ${req.sender.name}’s real address.`
-            : mine.outcome === 'proxy'
-              ? `the CDN edge’s, and the ${req.sender.name}’s address is lost.`
-              : 'the entry the attacker made up.'
-        }`,
+      caption: `The sender can supply the first entries. Each proxy here appends the address it saw. Start at the socket, then read the header from right to left. With trust proxy set to ${TRUST_CODE[trustKey]}, stop at the first untrusted address or the end of the list.`,
+      predict: { prompt: 'Which address will become req.ip?', options: reading.map(r => r.addr), answer: mine.ip, reveal: 'read' },
     });
     await s.clearOverlays();
     await d.walk(PATH[reqKey]);
@@ -406,6 +384,25 @@ export default class TrustProxyExplainer extends Scene {
         : mine.outcome === 'proxy'
           ? `That is the CDN edge, so the ${req.sender.name}’s address is lost.`
           : `The attacker wrote that address; Express trusted its real one, ${ADDR.attacker}, as a proxy.`;
+    await this.step('stop', {
+      title: 'Trace the walk from the socket',
+      line: last
+        ? `Express trusts ${count(trusted.length, 'address')} and reaches the end of the list.`
+        : `Express trusts ${count(trusted.length, 'address')}, then stops at the next.`,
+      caption: `${why} Which address is marked as the stop? Does it belong to the sender?`,
+    });
+    await hideNet();
+    await s.clearOverlays();
+    this.state.read = reading.map((r) => [r.addr, r.verdict]);
+    const readOf = (st: TrustState) => readingsOf(field(st, 'read'));
+    await s.enter(cardView((st) => readingRows(readOf(st)), (st) => ({
+      at: regionBox(FULL, { right: 1.2, top: 2.6 }),
+      align: 'top',
+      size: BIG,
+      title: 'Addresses in the order Express reads them',
+      lit: { row: answerLabel(readOf(st)), as: 'stop' },
+    })));
+
     await this.step('read', {
       title:
         trustKey === 'true'
@@ -413,28 +410,12 @@ export default class TrustProxyExplainer extends Scene {
           : trustKey === 'list'
             ? `req.ip is ${mine.ip}, the nearest address outside the trusted ranges`
             : `req.ip is ${mine.ip}, because ${trustKey} trusts the first ${trustKey === '1' ? 'address' : `${numberWord(Number(trustKey), { zero: 'none' })} addresses`} by position`,
-      line: last
-        ? `Express trusts ${count(trusted.length, 'address')} and reaches the end of the list.`
-        : `Express trusts ${count(trusted.length, 'address')}, then stops at the next.`,
-      caption: `Express reads outward from its own connection: the socket address, then X-Forwarded-For right to left. It skips each address it trusts, and ${scriptAnswer}. ${why} ${stop} ${verdict}${forgedUnread ? ` Express never reads ${ADDR.forged}.` : ''}`,
+      line: verdict,
+      caption: `${scriptAnswer}. ${stop}${forgedUnread ? ` Express never reads ${ADDR.forged}.` : ''}`,
     });
-    await hideNet();
-    await s.clearOverlays();
-    // `sender` and `outcome`: who sent the request and whose address req.ip turns out to be, which the result card says.
-    this.state.read = reading.map((r) => [r.addr, r.verdict]);
     this.state.ip = mine.ip;
     this.state.sender = { name: req.sender.name, addr: req.sender.addr };
     this.state.outcome = mine.outcome;
-    const readOf = (st: TrustState) => readingsOf(field(st, 'read'));
-    // `marked`: once true, the address req.ip takes and the result's req.ip row are lit.
-    const order = cardView((st) => readingRows(readOf(st)), (st) => ({
-      at: regionBox(FULL, { right: 1.2, top: 2.6 }),
-      align: 'top',
-      size: BIG,
-      title: 'Addresses in the order Express reads them',
-      ...(st.marked ? { lit: { row: answerLabel(readOf(st)), as: 'req.ip' } } : {}),
-    }));
-    /** The result card, and under it whether req.ip is right. */
     const result = s.view((st, _shown, drawing) => {
         const { sender, outcome } = having(st, 'sender', 'outcome');
         const drawn = card(
@@ -445,19 +426,13 @@ export default class TrustProxyExplainer extends Scene {
           ],
           {
             at: regionBox(FULL, { left: 1.6, top: 2.6 }), align: 'top', size: BIG, title: 'Result',
-            ...(st.marked === 'result' ? { lit: { row: 'req.ip', as: outcome === 'sender' ? 'right' : 'wrong' } } : {}),
+            lit: { row: 'req.ip', as: outcome === 'sender' ? 'right' : 'wrong' },
           },
         );
         const b = drawn.box()!;
         return new Group(drawn, ...wrap(outcomeWords(outcome, sender.name), [b[0] + 0.1, b[1] - 0.2], b[2] - b[0] - 0.2, BIG, outcome === 'sender' ? drawing.look.good : drawing.look.bad));
       });
-    s.keep(order);
-    s.keep(result, { describe: () => outcomeWords(field(this.state, 'outcome'), field(this.state, 'sender').name) });
-    await this.play(new FadeIn(order), new FadeIn(result));
-    this.state.marked = 'order';
-    await order.sync({ match: 'text', staged: false, runTime: 0.4 });
-    this.state.marked = 'result';
-    await result.sync({ match: 'text', staged: false, runTime: 0.4 });
+    await s.enter(result, { describe: () => outcomeWords(field(this.state, 'outcome'), field(this.state, 'sender').name) });
 
     // ------------------------------------------------------------------ routes
     // The same attacker on both routes, each address tied to its source by the route (positions() in the
