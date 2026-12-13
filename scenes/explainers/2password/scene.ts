@@ -170,7 +170,7 @@ export default class PasswordExplainer extends Scene {
     const invocation = ['2password run --env API_KEY=\\', `"${ref}" \\`, '  -- app'];
     const command = await s.code(state => ({
       lines: [...invocation, `→ ${having(state, 'argv').argv.join(' ')}`],
-      at: regionBox('top', { bottom: 1.2 }),
+      at: 'top',
       size: 0.3,
       lit: state.childEnv ? { lines: invocation.length } : null,
       key: 'command',
