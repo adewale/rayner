@@ -45,6 +45,46 @@ test('the model test beside the scene runs in a child process: its count, and ea
   }
 });
 
+test('model failures show both sides of a Node comparison, even after a shared prefix', async () => {
+  const dir = await folder({
+    'model.test.ts': [
+      "import test from 'node:test';",
+      "import assert from 'node:assert/strict';",
+      "test('letter', () => assert.deepEqual({bytes:1}, {bytes:2}, 'UTF-8'));",
+      "test('reorder', () => assert.deepEqual([1,9,10], [1,10,9]));",
+      "test('nested', () => assert.deepEqual({x:[false]}, {x:[true]}));",
+      "test('wrap', () => assert.deepEqual({x:'a\\nb'}, {x:'a\\nc'}));",
+      "test('prefix', () => assert.deepEqual({x:'x'.repeat(700)+'A'}, {x:'x'.repeat(700)+'B'}));",
+      "test('tail', () => assert.deepEqual(Array(40).fill(0), [...Array(39).fill(0), 42]));",
+      "test('emoji', () => assert.deepEqual('🌿'.repeat(99)+'X', '🌿'.repeat(99)+'Y'));",
+      "test('huge', () => assert.deepEqual('x'.repeat(20000)+'A', 'x'.repeat(20000)+'B'));",
+      "test('hidden', () => assert.deepEqual({s:'x'.repeat(20000)+'A'}, {s:'x'.repeat(20000)+'B'}));",
+      "test('ordinary', () => { throw new Error('reason\\n+ actual - expected\\n+ detail'); });",
+    ].join('\n'),
+  });
+  try {
+    const report = await runModelTest(join(dir, 'scene.ts'));
+    assert.equal(report!.failed.length, 10);
+    const [letter, reorder, nested, wrap, prefix, tail, emoji, huge, hidden, ordinary] = report!.failed;
+    assert.equal(letter, 'letter (UTF-8 · actual { bytes: 1 } · expected { bytes: 2 })');
+    assert.match(reorder!, /actual \[ 1, 9, 10 \] · expected \[ 1, 10, 9 \]/);
+    assert.match(nested!, /actual .*false.*expected .*true/);
+    assert.match(wrap!, /actual .*a\\nb.*expected .*a\\nc/);
+    assert.ok(prefix!.length < 400);
+    assert.match(prefix!, /actual …x+A.*expected …x+B.*node --test model\.test\.ts/);
+    assert.match(tail!, /actual .*0.*expected .*42.*node --test model\.test\.ts/);
+    assert.match(emoji!, /actual …🌿+X.*expected …🌿+Y.*node --test/u);
+    for (const message of [huge!, hidden!]) {
+      assert.ok(message.length < 400);
+      assert.match(message, /node --test model\.test\.ts/);
+      assert.doesNotMatch(message, /actual …x+.*expected …x+/);
+    }
+    assert.equal(ordinary, 'ordinary (reason + actual - expected + detail)');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('a model test that cannot load fails the run, saying so', async () => {
   const dir = await folder({ 'model.test.ts': "import { nothing } from './missing.ts';\nnothing();\n" });
   try {

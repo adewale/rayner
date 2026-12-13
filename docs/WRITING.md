@@ -327,11 +327,15 @@ Run `check`. The scene still has its placeholders, so the failing test joins the
 <!-- check: model -->
 ```text
 rayner: This explainer still has placeholders, each marked TODO:. To do, in order:
-1. model.test.ts fails: the model sorts as Node sorts, with no compare function and with (a, b) => a - b ([10,9,1] with none + actual - expected [); every array the live step reaches sorts as Node sorts it (Expected values to be strictly deep-equal: + actual - expected [)
+1. model.test.ts fails: the model sorts as Node sorts, with no compare function and with (a, b) => a - b ([10,9,1] with none · actual [ 1, 9, 10 ] · expected [ 1, 10, 9 ]); every array the live step reaches sorts as Node sorts it (Expected values to be strictly deep-equal · actual [ 1, 9, 10 ] · expected [ 1, 10, 9 ])
 2. scene.ts: step "start" still says TODO in its title and caption: draw the model's state and say what the picture shows
 ```
 
-Both of the tests that call the oracle fail, and the first names its case: `[10,9,1] with none`. The oracle has caught the misconception the explainer is about. Once no placeholder is left, a failing model test stops `check` before it looks at anything else, with the same reasons after "The model test fails". Put the real rule back and run `check` again. The test passes, and one item is left:
+Both tests that call the oracle fail. For `[10,9,1] with none`, the model put 9 before 10. Node put 10 before 9.
+
+For long comparisons, `check` shows the first difference visible in Node’s output and marks omissions with `…`. Run `node --test model.test.ts` in the scene folder for Node’s full report. If Node also shortens the values, compare the relevant field directly.
+
+Once the placeholders are gone, a failing model test stops `check` with the same reasons after “The model test fails”. Put the real rule back and run `check` again. The test passes and one item remains.
 
 <!-- check: tested -->
 ```text
