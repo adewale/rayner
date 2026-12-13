@@ -71,9 +71,12 @@ test('string-length: the cells, bytes and bars on stage are the model’s, and t
         });
       }
       if (step.name === 'table') {
+        const row = (id: string) => ['Example', 'Word', 'Bytes', 'Code points', 'Characters'].map((h) => said(`greetings:${id}:${h}`));
+        assert.deepEqual(row('composed'), ['é alone', 'café', '5', '4', '4']);
+        assert.deepEqual(row('decomposed'), ['e + accent', 'café', '6', '5', '4']);
         for (const w of WORDS) {
           const n = lengths(w.text);
-          assert.equal(said(`greetings:${w.id}:Word`), w.text);
+          assert.equal(said(`greetings:${w.id}:Word`), w.id === 'decomposed' ? 'café' : w.text);
           assert.deepEqual(['Bytes', 'Code points', 'Characters'].map((h) => said(`greetings:${w.id}:${h}`)), [n.bytes, n.points, n.characters].map(String));
         }
       }

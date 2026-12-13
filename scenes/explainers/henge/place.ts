@@ -46,7 +46,7 @@ export function lensOf(frame: Frame, bearing: number): { vp: Viewpoint; o: { at:
 }
 /**
  * One street view, unmasked: the sky (the horizon and each Sun's disc), the ground, the road, the walls,
- * each disc's outline where the walls hide it, the date under each disc and the far Sun at the edge.
+ * each disc's outline where the walls hide it, the day under each disc and the far Sun at the edge.
  */
 function streetParts(st: StreetState, frame: Frame, paper: string, s: DrawContext, key: string, names = true) {
   const { vp, o } = lensOf(frame, st.bearing);
@@ -72,7 +72,7 @@ function streetParts(st: StreetState, frame: Frame, paper: string, s: DrawContex
   });
   const g = new Group(sky, ground, roadShape, ...wallShapes, ...outlines);
   if (names) {
-    // Each disc's date under it, in the first row where it clears the dates already placed.
+    // Put each label in the first row where it clears the others.
     const ends: number[] = [];
     for (const d of [...st.suns].sort((a, b) => a.azimuth - b.azimuth)) {
       const x = pinhole(dir(d), vp, o)[0], words = label(s, d.name, { color: SUN, size: NAME }), w = words.width();
@@ -188,7 +188,7 @@ export function globe(st: GlobeState, s: DrawContext): Group {
   const at = (p: Vec3, dx: number, dy: number, anchor: -1 | 1 = -1): [Vec, Vec] => { const q = project(p, vp, 1, GLOBE).at; return [[q[0] + dx, q[1] + dy], [anchor, 0]]; };
   const g = new Group(picture);
   g.add(keyed(label(s, st.name, { color: INK, size: BIG }).moveTo(...at(here, -0.15, 0.3, 1)), 'henge-globe-here'));
-  // Each Sun's date beside it, on the side away from the place.
+  // Each Sun's label beside it, on the side away from the place.
   for (const d of st.suns) {
     const p = latLon(d.lat, d.lon), toward = project(p, vp, 1, GLOBE).at[0] < project(here, vp, 1, GLOBE).at[0] ? -1 : 1;
     g.add(keyed(label(s, d.name, { color: SUN, size: BIG }).moveTo(...at(p, toward * 0.2, -0.3, toward === -1 ? 1 : -1)), `henge-globe-sun:${d.key}`));

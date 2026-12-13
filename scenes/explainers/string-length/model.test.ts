@@ -61,6 +61,8 @@ test('the page’s words: the model’s bytes, code points and characters are th
     { bytes: 14, points: 7, characters: 4 },
     { bytes: 12, points: 6, characters: 4 },
     { bytes: 18, points: 6, characters: 3 },
+    { bytes: 5, points: 4, characters: 4 },
+    { bytes: 6, points: 5, characters: 4 },
   ]);
 });
 
@@ -126,7 +128,7 @@ test('bytes, code points and the characters a reader sees are three different co
     for (const c of clusters(s)) for (const cp of c.slice(1)) assert.ok(kindOf(cp) !== 'letter' || c.includes(0x094d));
   }), params(1000));
   const strict = WORDS.map((w) => lengths(w.text)).filter((n) => n.characters < n.points && n.points < n.bytes);
-  assert.equal(strict.length, 3, 'three of the page’s words have three different lengths');
+  assert.equal(strict.length, 4, 'four table rows have three different lengths');
 });
 
 test('cutting a text: whole characters survive a cut by characters, and a cut by code points can leave a joiner dangling', () => {
@@ -172,6 +174,8 @@ test('the page’s words taken apart: each code point’s bytes and kind, and th
 });
 
 test('hello hides a length bug that both spellings of café expose', () => {
+  assert.equal(word('composed').text, 'café');
+  assert.equal(word('decomposed').text, 'cafe\u0301');
   for (const [text, bytes, points] of [['hello', 5, 5], ['café', 5, 4], ['cafe\u0301', 6, 5]] as const) {
     const actual = ask(text);
     assert.deepEqual(lengths(text), { bytes, points, characters: actual.clusters.length });

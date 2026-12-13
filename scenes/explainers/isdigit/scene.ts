@@ -4,6 +4,7 @@ import type { ExplainerMeta } from '../../../explain/index.ts';
 import { callout, card, code } from '../../../explain/drawing.ts';
 import {
   CHARS,
+  TWO,
   LINEUP,
   PREDICATES,
   COUNTS,
@@ -47,6 +48,7 @@ const rowLines = (c: Char) => {
 type DigitState = {
   /** The character the guard checks. */
   char?: string;
+  control?: { char: string; passes: boolean };
   guard?: { predicate: Predicate; passes: boolean };
   int?: ReturnType<typeof intOf>;
   fields?: ReturnType<typeof fields>;
@@ -125,18 +127,27 @@ export default class IsDigitExplainer extends Scene {
       int = intOf(c),
       run = guarded(c, guard);
     const parsed = 'value' in int;
+    const pair = id === 'super' && guard === 'isdigit';
+    const { int: plain, passes } = guarded(TWO, guard);
+    const plainParses = 'value' in plain;
 
     // ------------------------------------------------------------------ the guard
     // The code panel is a view of the step's state, with its focus bar and the callout of what the check returns.
     await this.step('guard', {
-      title: `A guard: ${guard}() checks ${q(c)} before int()`,
-      line: `Predict: what happens if you call int(${q(c)}) directly?`,
-      predict: { options: ['A number', 'ValueError'], answer: parsed ? 'A number' : 'ValueError' },
-      caption: `The rule is to call int() only if the check passes. Would you trust ${guard}()? ${q(c)} has a Unicode numeric value of ${valueOf(c)}. The guard returns ${run.passes ? 'True, so this code calls int()' : 'False, so this code skips int()'}. Now predict the parser’s own decision.`,
+      title: pair ? 'Two ways to write 2' : `A guard: ${guard}() checks ${q(c)} before int()`,
+      line: pair ? 'Compare ASCII 2 with superscript ².' : `Predict: what happens if you call int(${q(c)}) directly?`,
+      predict: pair ? {
+        prompt: 'Which characters will int() parse?',
+        options: ['Both', 'ASCII 2 only', 'Superscript ² only', 'Neither'],
+        answer: plainParses ? (parsed ? 'Both' : 'ASCII 2 only') : (parsed ? 'Superscript ² only' : 'Neither'),
+      } : { options: ['A number', 'ValueError'], answer: parsed ? 'A number' : 'ValueError' },
+      caption: pair ? `The rule is to call int() only if the check passes. The characters ${q(TWO)} and ${q(c)} have the same numeric value. Check what isdigit() returns for each, then predict what int() will do.`
+        : `The rule is to call int() only if the check passes. Would you trust ${guard}()? ${q(c)} has a Unicode numeric value of ${valueOf(c)}. The guard returns ${run.passes ? 'True, so this code calls int()' : 'False, so this code skips int()'}. Now predict the parser’s own decision.`,
     });
     await s.clear();
     // `char`: the character the guard checks.
     this.state.char = c.char;
+    if (pair) this.state.control = { char: TWO.char, passes };
     this.state.guard = { predicate: guard, passes: run.passes };
     // Three lines are the whole picture: set large, with what the check returns beside them,
     // the panel and its callout centred together on the stage.
@@ -145,6 +156,10 @@ export default class IsDigitExplainer extends Scene {
       returnsOf = (st: DigitState) => `returns ${TF(field(st, 'guard').passes)}`;
     const program = s.view((st, _shown, drawing) => {
         const { predicate, passes } = field(st, 'guard');
+        if (st.control) return card(drawing, [
+          [`'${st.control.char}'.${predicate}()`, TF(st.control.passes)],
+          [`'${st.char}'.${predicate}()`, TF(passes)],
+        ], { size: GUARD_SIZE, width: 11 });
         // The lines that run when the check passes, or the check alone when it fails.
         const block = code(drawing, [`s = "${st.char}"`, `if s.${predicate}():`, '    n = int(s)'], {
           at: [-7.55, -4.0, 7.55, TOP],
@@ -167,9 +182,11 @@ export default class IsDigitExplainer extends Scene {
     await s.enter(program, { runTime: 0.4 });
 
     // ------------------------------------------------------------------ int()
+    const resultTitle = `int(${q(c)}) ${parsed ? `returns ${int.value}` : 'raises ValueError'}`;
     await this.step('int', {
-      title: parsed ? `int(${q(c)}) returns ${int.value}` : `int(${q(c)}) raises ValueError`,
-      line: `${q(c)} becomes '${asciiFor(c)}' before parsing${parsed ? '' : `, and no number contains '?'`}.`,
+      title: pair && plainParses ? `int(${q(TWO)}) returns ${plain.value}. ${resultTitle}` : resultTitle,
+      line: pair ? `ASCII ${q(TWO)} stays '${asciiFor(TWO)}'. Superscript ${q(c)} becomes '${asciiFor(c)}'.`
+        : `${q(c)} becomes '${asciiFor(c)}' before parsing${parsed ? '' : `, and no number contains '?'`}.`,
       // longobject.c:3193 calls _PyUnicode_TransformDecimalAndSpaceToASCII before parsing;
       // unicodeobject.c:9538-9552 rewrites each character; longobject.c:3209 is the error message.
       caption: `Before parsing, int() converts non-ASCII decimal digits to ASCII digits and whitespace to spaces; other non-ASCII characters become '?'. ${c.char} ${

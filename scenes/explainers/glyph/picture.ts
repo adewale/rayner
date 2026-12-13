@@ -6,20 +6,23 @@ const word = 'Hello, outlines',
   size = 0.9; // the size the fidelity test measures
 export { word as WORD, size as SIZE };
 const name = (f: FontName) => (f === 'sans' ? 'Inter' : 'JetBrains Mono');
-/** The glyph's advance in `f` at the size the rows use. */
-const advanceOf = (f: FontName, ch: string) => shaperFor(f)(ch, size).width;
+/** The Text box measures pen travel. Its only child's outline measures the ink of this l. */
+function measureL(font: FontName) {
+  const l = new Text('l', { font, fontSize: size });
+  return { advance: l.advance(), ink: l.children[0]!.width() };
+}
 
 /** The opening question's state: the words' width in each font. */
 type WidthState = { font: FontName; other: FontName; word: string; widths: number[] };
-/** The shape prediction's state: the l's advance in each font. */
-type ShapeState = { font: FontName; other: FontName; l: { sans: number; mono: number } };
+/** The same letter at the size of the original rows. */
+type ShapeState = { font: FontName; other: FontName; l: Record<FontName, number>; ink: Record<FontName, number> };
 
 /** The opening question, and the two l's that set up the shape-matching prediction. */
 export function frames(font: FontName): [StagedStep<WidthState>, StagedStep<ShapeState>] {
   const other: FontName = font === 'sans' ? 'mono' : 'sans';
   const widths = [font, other].map((f) => shaperFor(f)(word, size).width);
   const w = Object.fromEntries([font, other].map((f, i) => [f, widths[i]!])) as Record<FontName, number>;
-  const l = { sans: advanceOf('sans', 'l'), mono: advanceOf('mono', 'l') };
+  const sans = measureL('sans'), mono = measureL('mono');
   return [
     {
       id: 'reader-width',
@@ -48,8 +51,8 @@ export function frames(font: FontName): [StagedStep<WidthState>, StagedStep<Shap
       id: 'reader-shape',
       title: 'To fill its wider cell, JetBrains Mono draws a different l',
       line: 'Will shape matching pair any Inter glyph with a JetBrains Mono one?',
-      caption: `The box round each l marks its advance, the width written under it. JetBrains Mono gives it more room and draws a flag and a foot; Inter uses a simpler stem. The character is the same, but its outline, the closed path that makes its ink, has changed. A shape matcher ignores position and size, so the outlines themselves must supply the correspondence.`,
-      state: { font, other, l },
+      caption: `Each dashed box runs from one pen stop to the next. The solid bar runs from the leftmost ink to the rightmost. Compare the gaps. The letters are enlarged, but the widths below use the original size ${size}. JetBrains Mono adds a flag and a foot. If we ignore position and size, will any outlines match?`,
+      state: { font, other, l: { sans: sans.advance, mono: mono.advance }, ink: { sans: sans.ink, mono: mono.ink } },
       draw: (st, s) => {
         const big = 3.4,
           g = new Group();
@@ -58,6 +61,8 @@ export function frames(font: FontName): [StagedStep<WidthState>, StagedStep<Shap
           const t = new Text('l', { font: f, fontSize: big, color: s.look.ink }).moveTo([x, 0.75]);
           keyed(t, `l:${f}`);
           const [x0, y0, x1, y1] = t.box()!;
+          const [left, , right] = t.children[0]!.box()!;
+          const bar = new Rectangle({ width: right - left, height: 0.11, fill: s.look.ink, stroke: 'none' });
           const cell = new Rectangle({
             width: x1 - x0,
             height: y1 - y0 + 0.3,
@@ -69,8 +74,10 @@ export function frames(font: FontName): [StagedStep<WidthState>, StagedStep<Shap
           g.add(
             cell,
             t,
-            label(s, name(f), { at: [x, -2.3], size: 0.65 }),
-            label(s, `advance ${st.l[f].toFixed(3)}`, { at: [x, -3.1], color: s.look.emphasis, size: 0.6 }),
+            keyed(bar.moveTo([(left + right) / 2, -1]), `ink:${f}`),
+            label(s, name(f), { at: [x, -2.13], size: 0.62 }),
+            label(s, `ink ${st.ink[f].toFixed(3)}`, { at: [x, -2.9], size: 0.6 }),
+            label(s, `advance ${st.l[f].toFixed(3)}`, { at: [x, -3.66], color: s.look.emphasis, size: 0.6 }),
           );
         });
         return g;

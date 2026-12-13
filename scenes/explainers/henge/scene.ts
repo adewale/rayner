@@ -3,7 +3,7 @@ import { depthOrder, seenPictures } from '../../../explain/geo.ts';
 import type { Vec } from '../../../src/index.ts';
 import { setting, settingsOf, stage, answerOf, having } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
-import { henge, declination, sunset, clock, dayName, REFRACTION, PLACES, OTHER } from './model.ts';
+import { henge, declination, sunset, clock, dayName, REFRACTION, PLACES, OTHER, DATES } from './model.ts';
 import type { Seen } from './model.ts';
 import { dome, year, look, globes, crossedBy } from './sky.ts';
 import { annual, overhead, offWest, offEast } from './picture.ts';
@@ -64,7 +64,6 @@ export default class Henge extends Scene {
     const [december, , june] = m.seasons;
     const day = ({ latitude, declination, hourAngle }: { latitude: number; declination: number; hourAngle: number }) => ({ latitude, declination, hourAngle });
     const percent = (d: { hourAngle: number }) => `${Math.round((d.hourAngle / 180) * 100)}%`;
-    const when = (e: Seen & { date: string }) => `${clock(m.place, e.utc)} on ${dayName(e.date)}`;
     const month = (date: string) => dayName(date).split(' ')[1]!;
     const disc = (key: string, e: Seen & { date: string; kind?: string }, name = dayName(e.date)): Disc =>
       ({ key, name, azimuth: e.azimuth, altitude: e.altitude + REFRACTION, semidiameter: e.semidiameter });
@@ -73,17 +72,22 @@ export default class Henge extends Scene {
     const aside = (e: Seen) => `${Math.abs(off(e)).toFixed(1)}° ${off(e) < 0 ? 'left' : 'right'}`;
     const [firstHalf, secondHalf] = m.aligned.half, [firstFull, secondFull] = m.aligned.full;
     const slot = (2 * Math.atan(15.25 / where.metres) * 180) / Math.PI;
-    const view1: StreetState = { bearing: m.bearing, metres: where.metres, suns: [disc('aligned', firstHalf!)] };
+    const street = { bearing: m.bearing, metres: where.metres };
+    const relativeDay = (date: string) => {
+      const n = DATES.indexOf(date) - DATES.indexOf(firstHalf!.date);
+      return `Day ${n > 0 ? '+' : ''}${n}`;
+    };
+    const otherDay = relativeDay(ev.other.date);
     const counts = ['Once', 'Twice', 'Four times'];
     const before = [
       { id: 'street', title: 'Why does the Sun line up on so few evenings?', line: 'Predict: will the low Sun line up again tomorrow?',
-        caption: `Stand on ${where.name} and look west down ${where.street}. At ${when(firstHalf!)} 2026 the setting Sun sat half above the horizon in the slot between the buildings, drawn true size. ${manhattan ? 'The Hayden Planetarium calls this Manhattanhenge' : 'Chicago calls this Chicagohenge'}. The street points the same way all year, so what changes must be where the Sun sets.`,
-        state: { ...view1, legend: `Half Sun, ${dayName(firstHalf!.date)} 2026, ${clock(m.place, firstHalf!.utc)} ${where.zone}` }, draw: streetView,
+        caption: `Stand on ${where.name} and look west down ${where.street}. Call this evening Day 0. Half the setting Sun sits above the horizon between the buildings. ${manhattan ? 'The Hayden Planetarium calls this Manhattanhenge' : 'Chicago calls this Chicagohenge'}. Keep the street fixed and watch the sunset move.`,
+        state: { ...street, suns: [disc('aligned', firstHalf!, 'Day 0')], legend: 'Half Sun, true size' }, draw: streetView,
         opening: ['henge-view-window:0', 'henge-view-name:aligned', 'henge-view-legend'], describe: (st: StreetState) => seenDown(st) },
       { id: 'evenings', title: 'A week either side, the Sun sets behind the buildings', line: 'Half Sun on four evenings of 2026, true size, seen from one spot.',
-        caption: `The next evening, ${dayName(ev.next.date)}, half Sun stood ${Math.abs(off(ev.next) - off(ev.aligned)).toFixed(2)}° farther ${off(ev.next) > off(ev.aligned) ? 'right' : 'left'}, partly out of a slot ${slot.toFixed(2)}° wide. A week before, it set ${aside(ev.before)}; a week after, ${aside(ev.after)}: behind the buildings, dashed. On ${dayName(ev.other.date)}, when ${other.street} in ${other.city} lines up, it set ${aside(ev.other)}.`,
-        state: { bearing: m.bearing, metres: where.metres, suns: (['before', 'aligned', 'next', 'after'] as const).map((r) => disc(r, ev[r])),
-          aside: { name: dayName(ev.other.date), azimuth: ev.other.azimuth }, legend: 'Half Sun, true size. Dashed: behind the buildings' }, draw: streetView,
+        caption: `The next evening the Sun stood ${Math.abs(off(ev.next) - off(ev.aligned)).toFixed(2)}° farther ${off(ev.next) > off(ev.aligned) ? 'right' : 'left'}, partly out of a slot ${slot.toFixed(2)}° wide. A week before, it set ${aside(ev.before)}; a week after, ${aside(ev.after)}: behind the buildings, dashed. On ${otherDay}, when ${other.street} in ${other.city} lines up, the Sun here sets ${aside(ev.other)}.`,
+        state: { ...street, suns: (['before', 'aligned', 'next', 'after'] as const).map((r) => disc(r, ev[r], relativeDay(ev[r].date))),
+          aside: { name: otherDay, azimuth: ev.other.azimuth }, legend: 'Half Sun, true size. Dashed: behind the buildings' }, draw: streetView,
         opening: ['henge-view-window:0', 'henge-view-name:before', 'henge-view-name:aligned', 'henge-view-name:next', 'henge-view-name:after', 'henge-view-aside', 'henge-view-legend'], describe: (st: StreetState) => seenDown(st) },
       { id: 'overhead',
         title: `From above: sunset lines up with ${where.street}${manhattan ? ', sunrise does not' : ', and so does sunrise'}`,
@@ -93,12 +97,12 @@ export default class Henge extends Scene {
           : `From above, ${where.street} points ${offWest(m.bearing)}, measured between two OpenStreetMap points ${(where.metres / 1000).toFixed(1)} km apart: Chicago’s grid runs east–west. Its other end points ${offEast(m.alignment.back)}. On an alignment evening, near an equinox, the setting Sun lies on that line, and that morning it rose up the street’s other end, within ${Math.abs(m.alignment.back - m.alignment.sunrise).toFixed(1)}°. Both ends line up on nearly the same days.`,
         state: { alignment: m.alignment, backCrossings: m.backCrossings, bearing: m.bearing }, draw: overhead },
       { id: 'globe', title: 'The Sun sets toward the place where it stands overhead', line: 'Earth from space: the place, its street carried on, and where the Sun is overhead.',
-        caption: `At any moment the Sun stands overhead at one point on Earth, and from ${where.city} it sets toward that point once the point is a quarter of the way round the globe away. At ${when(firstHalf!)} it was overhead at ${Math.abs(firstHalf!.overhead.lat).toFixed(1)}° ${firstHalf!.overhead.lat >= 0 ? 'N' : 'S'}, over the Pacific, where ${where.street}, carried on along the ground, meets that ring. Through the year the point slides between the tropics.`,
+        caption: `At any moment the Sun stands overhead at one point on Earth, and from ${where.city} it sets toward that point once the point is a quarter of the way round the globe away. On Day 0 it was overhead at ${Math.abs(firstHalf!.overhead.lat).toFixed(1)}° ${firstHalf!.overhead.lat >= 0 ? 'N' : 'S'}, over the Pacific, where ${where.street}, carried on along the ground, meets that ring. Compare that point with its position here on ${other.city}’s alignment day.`,
         state: { name: where.city, latitude: m.latitude, longitude: where.longitude, bearing: m.bearing, meets: m.meets,
-          suns: [{ key: 'aligned', name: dayName(firstHalf!.date), ...firstHalf!.overhead }, { key: 'other', name: dayName(ev.other.date), ...ev.other.overhead }] }, draw: globe,
+          suns: [{ key: 'aligned', name: 'Day 0', ...firstHalf!.overhead }, { key: 'other', name: otherDay, ...ev.other.overhead }] }, draw: globe,
         opening: ['henge-globe:seen', 'henge-globe-here', 'henge-globe-sun:aligned', 'henge-globe-sun:other', 'henge-globe-key'],
         describe: (st: { name: string; meets: { lat: number }; suns: readonly { name: string; lat: number; lon: number }[] }) =>
-          `Earth from space, with ${st.name} on it. A red line carries the street on along the ground to a gold ring a quarter of the way round the globe, meeting it at ${Math.abs(st.meets.lat).toFixed(1)}° ${st.meets.lat >= 0 ? 'north' : 'south'}. The Sun stands overhead on that ring at half Sun: ${st.suns.map((d) => `on ${d.name} at ${Math.abs(d.lat).toFixed(1)}° ${d.lat >= 0 ? 'north' : 'south'}`).join(', ')}.` },
+          `Earth from space, with ${st.name} on it. A red line carries the street on along the ground to a gold ring a quarter of the way round the globe, meeting it at ${Math.abs(st.meets.lat).toFixed(1)}° ${st.meets.lat >= 0 ? 'north' : 'south'}. The Sun stands overhead on that ring at half Sun on Day 0 and on the other city’s alignment day: ${st.suns.map((d) => `${d.name} at ${Math.abs(d.lat).toFixed(1)}° ${d.lat >= 0 ? 'north' : 'south'}`).join(', ')}.` },
       { id: 'sky', title: `June’s Sun sets ${offWest(june!.azimuth)}, December’s ${offWest(december!.azimuth).replace(' of west', '')}`,
         line: `Red: the street’s arc, rising from the horizon where the street points, ${offWest(m.bearing)}.`,
         predict: {
@@ -110,7 +114,7 @@ export default class Henge extends Scene {
     ] as const;
     const crossingsStep = [
       { id: 'crossings', title: `Across the street in ${month(firstHalf!.date)}, back across it in ${month(secondHalf!.date)}`, line: 'Try a parallel street nearby. Would the dates move? Now change cities.',
-        caption: `Every evening of 2026 as a chart. The sunset curve crosses ${where.street} on ${dayName(firstHalf!.date)} and ${dayName(secondHalf!.date)}. A parallel street at the same location with the same horizon would give the same dates. ${manhattan ? 'Chicago’s Randolph Street points due west, so the sunset crosses it in March and September.' : 'Manhattan’s 42nd Street points 29° north of west, so the sunset crosses it in May and July.'}`,
+        caption: `Every evening of 2026 as a chart. Day 0 was ${dayName(firstHalf!.date)}. The sunset curve crosses ${where.street} again on ${dayName(secondHalf!.date)}. A parallel street at the same location with the same horizon would give the same dates. ${manhattan ? 'Chicago’s Randolph Street points due west, so the sunset crosses it in March and September.' : 'Manhattan’s 42nd Street points 29° north of west, so the sunset crosses it in May and July.'}`,
         state: { bearing: m.bearing, street: where.street, year: m.year, crossings: [firstHalf!, secondHalf!].map((e) => ({ date: e.date, name: dayName(e.date) })) }, draw: annual },
     ] as const;
     const details = [
@@ -191,7 +195,7 @@ export default class Henge extends Scene {
 /** A street view in words: where each Sun sets against the street's line. */
 function seenDown(st: StreetState): string {
   const side = (az: number, digits = 2) => { const off = az - st.bearing; return `${Math.abs(off).toFixed(digits)}° ${off < 0 ? 'left' : 'right'} of the street’s line`; };
-  return `Looking down the street, five degrees either side, between two walls of buildings: ${st.suns.map((d) => `the half Sun on ${d.name}, ${side(d.azimuth)}`).join('; ')}.${st.aside ? ` Off to the side: ${st.aside.name}, ${side(st.aside.azimuth, 1)}.` : ''}`;
+  return `Looking down the street, five degrees either side, between two walls of buildings: ${st.suns.map((d) => `the half Sun on ${d.name}, ${side(d.azimuth)}`).join('; ')}.${st.aside ? ` On ${st.aside.name}, ${side(st.aside.azimuth, 1)}.` : ''}`;
 }
 /** The year's turn in words, from the state the step holds. */
 function yearWords(st: YearState, dayAt: DayAt): string {

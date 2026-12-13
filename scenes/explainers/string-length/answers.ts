@@ -14,6 +14,7 @@ export const FIT = (() => {
 })();
 /** hello's three lengths. */
 export const HELLO = lengths(word('hello').text);
+const composed = lengths(word('composed').text), decomposed = lengths(word('decomposed').text);
 
 const number = (n: number) => ['no', 'one', 'two', 'three', 'four', 'five', 'six'][n] ?? String(n);
 
@@ -23,5 +24,5 @@ export const questions = {
   2: () =>
     `${number(FIT.fit).replace(/^./, (c) => c.toUpperCase())}: ${listed(FIT.read)}, ${FIT.used} bytes. The third character, ${FIT.next}, is ${number(FIT.nextPoints)} code points and needs ${FIT.nextBytes} bytes, more than the ${FIT.limit - FIT.used} left. Cutting at byte ${FIT.limit} would also split a code point, since each takes three bytes.`,
   3: () =>
-    `Its ${number(HELLO.points)} letters are ${number(HELLO.points)} code points below U+0080, which UTF-8 writes as one byte each, and none of them is a mark or a joiner. All three counts are ${HELLO.bytes === HELLO.points && HELLO.points === HELLO.characters ? HELLO.bytes : 'different'}. This example cannot distinguish the three rules. Try café. A single é takes two UTF-8 bytes.`,
+    `Its ${number(HELLO.points)} letters are ${number(HELLO.points)} code points below U+0080, which UTF-8 writes as one byte each, and none of them is a mark or a joiner. All three counts are ${HELLO.bytes === HELLO.points && HELLO.points === HELLO.characters ? HELLO.bytes : 'different'}. With a single é, café fits in ${composed.bytes} bytes. With e and a separate accent it takes ${decomposed.bytes} bytes. Both have ${composed.characters} characters.`,
 };

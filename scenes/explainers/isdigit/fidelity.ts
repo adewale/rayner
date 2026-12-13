@@ -30,6 +30,11 @@ export function check(trace: Trace, values: Record<string, string>): void {
   // The sets step merged into outcome, which now draws the nested sets with their counts.
   assertStepState(trace, 'outcome', { counts: COUNTS });
   assertStepState(trace, 'guard', { guard: { predicate: guard, passes: predicates(c)[guard] } });
+  if (values.char === 'super' && guard === 'isdigit') {
+    assertStepState(trace, 'guard', { control: { char: '2', passes: true } });
+    assert.equal(trace.steps.find((s) => s.step === 'guard')!.meta.predict?.answer, 'ASCII 2 only');
+    assert.match(String(trace.steps.find((s) => s.step === 'int')!.meta.title), /int\('2'\) returns 2\. int\('²'\) raises ValueError/);
+  }
   assertStepState(trace, 'int', { int: intOf(c) });
   assertStepState(trace, 'outcome', { outcome: guarded(c, guard).outcome });
   assertStepState(trace, 'match', { accepts: Object.fromEntries(PREDICATES.map((k) => [k, accepts(k)])) });

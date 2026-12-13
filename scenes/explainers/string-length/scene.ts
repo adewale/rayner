@@ -149,20 +149,21 @@ export default class StringLength extends Scene {
     s.keep(heRow, { describe: `${Count(he.points)} cells, one for each code point of ${he.text}, from the right` });
     await s.enter(heNamed, { describe: `Under each cell its code point and what it is: ${he.parts.map((p) => `${p.hex} ${p.kind}`).join(', ')}` });
 
-    // 7 and 8. Five greetings side by side, then the cut: where a limit lands inside a character.
+    // 7 and 8. Five greetings and two spellings of café, then the cut: where a limit lands inside a character.
     const rows = WORDS.map((w) => ({ id: w.id, text: w.text, ...lengths(w.text) }));
     const cuts = ([['bytes', 10], ['points', 4], ['characters', 2]] as const).map(([unit, n]) => cutStory(hi.text, n, unit));
     await s.steps([
       {
         id: 'table',
-        title: 'Five greetings, three counts each',
+        title: 'Why does café take more bytes in the last row?',
         line: 'Only hello has one length.',
-        caption: `A test with hello can hide a bug. All three measurements give ${rows[0]!.bytes}. The Chinese greeting separates bytes from code points. Hebrew and Arabic vowel marks also separate code points from characters. Choose a test word that can tell the counts apart.`,
+        caption: `A test with hello can hide a bug. All three measurements give ${rows[0]!.bytes}. Compare the last two rows. Both read café. The first uses a single é (U+00E9). The second uses e (U+0065) followed by an acute accent (U+0301). That adds one code point and one UTF-8 byte. Both still have four characters.`,
         state: { ...base(hi), view: 'whole', table: rows } satisfies LengthState,
         draw: (st, s) =>
-          new Group(table(s, ['In', 'Word', 'Bytes', 'Code points', 'Characters'],
-            st.table.map((r) => ({ key: r.id, cells: [WORDS.find((w) => w.id === r.id)!.script, r.text, r.bytes, r.points, r.characters] })),
-            { key: 'greetings', columns: { left: -7, right: 7 }, at: [0, 2.5], gap: 1.05, size: 0.62 })),
+          new Group(table(s, ['Example', 'Word', 'Bytes', 'Code points', 'Characters'],
+            // The embedded face has é. Compose only for display, after counting the original input.
+            st.table.map((r) => ({ key: r.id, cells: [WORDS.find((w) => w.id === r.id)!.label, r.text.normalize('NFC'), r.bytes, r.points, r.characters] })),
+            { key: 'greetings', columns: { left: -7.4, right: 7.4 }, at: [0, 2.5], gap: 0.88, size: 0.62 })),
       },
       {
         id: 'cut',

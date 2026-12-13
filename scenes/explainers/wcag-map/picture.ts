@@ -94,7 +94,8 @@ export function frames(stage: Stage, level: Level, guideline: string, answer: st
     total = tally('2.2', level),
     a = tally('2.2', 'A').total,
     selected = criteria('2.2', level, guideline),
-    focus = criteria('2.2', level).some((c) => c.num === '2.4.7');
+    focus = criteria('2.2', level).some((c) => c.num === '2.4.7'),
+    title = criteria('2.2', 'A').find((c) => c.num === '2.4.2')!;
   const c21 = change('2.0', '2.1', level),
     c22 = change('2.1', '2.2', level);
   const buttons = ['Cancel', 'Pay'],
@@ -128,17 +129,17 @@ export function frames(stage: Stage, level: Level, guideline: string, answer: st
       id: 'reader-levels',
       title: `Level ${level} asks for ${total.total} criteria in WCAG 2.2`,
       line: `Focus Visible is AA. Level ${level} ${focus ? 'includes it' : 'does not include it'}.`,
-      caption: `Follow the rows up. AA includes all ${a} level A criteria as well as the ${tally('2.2', 'AA').total - a} labelled AA. Missing even one required A criterion rules out AA unless a conforming alternate version is available. Level ${level} includes ${total.total} criteria, ${selected.length} under guideline ${guideline}. Counting them cannot establish conformance.`,
+      caption: `Keep the focus outline. Remove the checkout page’s title. With no conforming alternate version, failing ${title.num} ${title.name} rules out all three levels. AA requires all ${a} A criteria alongside the ${tally('2.2', 'AA').total - a} labelled AA. Level ${level} includes ${total.total} criteria, ${selected.length} under guideline ${guideline}. Counting them cannot establish conformance.`,
       // `levels`: the table the picture shows, each level with the levels it includes and its WCAG 2.2 count.
       state: {
         level,
         total: total.total,
         guideline,
         count: selected.length,
-        levels: LEVELS.map((l, i) => ({ level: l, includes: LEVELS.slice(0, i + 1).join(' + '), total: tally('2.2', l).total })),
+        levels: LEVELS.map((l, i) => ({ level: l, includes: LEVELS.slice(0, i + 1).join(' + '), total: tally('2.2', l).total, requiresTitle: atLevel(title, l) })),
       },
       draw: (st, s) =>
-        table(s, ['Level', 'Includes', 'WCAG 2.2'], st.levels.map((r) => [r.level, r.includes, r.total]), { key: 'comparison', columns: [-5, -0.8, 5.4], gap: 1.5, at: [0, 2.6] }),
+        table(s, ['Level', 'Includes', 'WCAG 2.2', 'No title'], st.levels.map((r) => [r.level, r.includes, r.total, r.requiresTitle ? 'Fails' : '—']), { key: 'comparison', columns: { left: -7, right: 7 }, gap: 1.5, at: [0, 2.6] }),
     },
     {
       id: 'reader-versions',

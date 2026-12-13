@@ -8,17 +8,18 @@ export function check(trace: Trace, values: Record<string, string>): void {
   const model = henge(values.place as Place);
   const [december, , june] = model.seasons;
   const day = (d: { latitude: number; declination: number; hourAngle: number }) => ({ latitude: d.latitude, declination: d.declination, hourAngle: d.hourAngle });
-  const disc = (key: string, e: Seen & { date: string }) => ({ key, name: dayName(e.date), azimuth: e.azimuth, altitude: e.altitude + REFRACTION, semidiameter: e.semidiameter });
+  const disc = (key: string, e: Seen & { date: string }, name = dayName(e.date)) => ({ key, name, azimuth: e.azimuth, altitude: e.altitude + REFRACTION, semidiameter: e.semidiameter });
   const [firstHalf, secondHalf] = model.aligned.half, [firstFull] = model.aligned.full;
+  const other = model.place === 'manhattan' ? 'Day -68' : 'Day +68';
   const ev = Object.fromEntries(model.evenings.map((e) => [e.role, e]));
   assertSteps(trace, ['street', 'evenings', 'overhead', 'globe', 'sky', 'sweep', 'crossings', 'tilt', 'look', 'disc']);
   // The street views draw the Sun where the ephemeris puts it at half Sun, lifted by the standard refraction.
-  assertStepState(trace, 'street', { bearing: model.bearing, metres: model.where.metres, suns: [disc('aligned', firstHalf!)] });
-  assertStepState(trace, 'evenings', { suns: (['before', 'aligned', 'next', 'after'] as const).map((r) => disc(r, ev[r]!)), aside: { name: dayName(ev.other!.date), azimuth: ev.other!.azimuth } });
+  assertStepState(trace, 'street', { bearing: model.bearing, metres: model.where.metres, suns: [disc('aligned', firstHalf!, 'Day 0')] });
+  assertStepState(trace, 'evenings', { suns: (['before', 'aligned', 'next', 'after'] as const).map((r, i) => disc(r, ev[r]!, ['Day -7', 'Day 0', 'Day +1', 'Day +7'][i])), aside: { name: other, azimuth: ev.other!.azimuth } });
   assertStepState(trace, 'overhead', { alignment: model.alignment, backCrossings: model.backCrossings });
   // The globe meets the ring where the model's street, carried on, does, with the Sun overhead where the ephemeris puts it.
   assertStepState(trace, 'globe', { latitude: model.latitude, longitude: model.where.longitude, bearing: model.bearing, meets: model.meets,
-    suns: [{ key: 'aligned', name: dayName(firstHalf!.date), ...firstHalf!.overhead }, { key: 'other', name: dayName(ev.other!.date), ...ev.other!.overhead }] });
+    suns: [{ key: 'aligned', name: 'Day 0', ...firstHalf!.overhead }, { key: 'other', name: other, ...ev.other!.overhead }] });
   // The globes cut the place's daily circle at the model's own sunset hour angles for the solstices.
   assertStepState(trace, 'tilt', { latitude: model.latitude, tilt: model.tilt, june: day(june!), december: day(december!) });
   assertStepState(trace, 'sky', {
@@ -35,5 +36,10 @@ export function check(trace: Trace, values: Record<string, string>): void {
   assertStepState(trace, 'disc', { half: { ...disc('half', firstHalf!), date: dayName(firstHalf!.date), clock: clock(model.place, firstHalf!.utc) },
     full: { ...disc('full', firstFull!), date: dayName(firstFull!.date), clock: clock(model.place, firstFull!.utc) } });
   const caption = trace.steps.find(step => step.step === 'crossings')!.meta.caption as string;
+  for (const step of trace.steps.slice(0, 6)) {
+    const { title, line, caption } = step.meta;
+    assert.doesNotMatch([title, line, caption].join(' '), /\d+ (March|May|July|September)\b/, step.step);
+  }
+  for (const e of model.aligned.half) assert.ok(caption.includes(dayName(e.date)));
   assert.match(caption, model.place === 'chicago' ? /March.*September/ : /May.*July/);
 }

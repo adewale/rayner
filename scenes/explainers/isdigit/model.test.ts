@@ -1,12 +1,28 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CHARS, LINEUP, intOf, predicates, PREDICATES, COUNTS, fields, flags, numericType, asciiFor, guarded, accepts, UNSHOWN, UNSHOWN_DECIMAL, SPACE, rewrite } from './model.ts';
+import { CHARS, TWO, LINEUP, intOf, predicates, PREDICATES, COUNTS, fields, flags, numericType, asciiFor, guarded, accepts, UNSHOWN, UNSHOWN_DECIMAL, SPACE, rewrite } from './model.ts';
 import { grouped } from '../lib/format.ts';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fc, params } from '../lib/pbt.ts';
 import type { Char, CharId } from './model.ts';
 import { skipOptionalOracle, skipOracle } from '../lib/oracle.ts';
+
+test('ASCII 2 and superscript ² pass isdigit together but only 2 parses', (t) => {
+  const pair = [TWO, CHARS.super].map((c) => {
+    const { passes, int } = guarded(c, 'isdigit');
+    return [c.char, passes, 'value' in int ? int.value : 'ValueError'];
+  });
+  assert.deepEqual(pair, [['2', true, 2], ['²', true, 'ValueError']]);
+  if (skipOracle(t, !ANY_PY && 'no python3 on PATH or in $PYTHON')) return;
+  const r = spawnSync(ANY_PY!, ['-I', '-c', `import json
+for c in "2²":
+    try: n = int(c)
+    except ValueError: n = "ValueError"
+    print(json.dumps([c, c.isdigit(), n]))`], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(r.stdout.trim().split('\n').map((line) => JSON.parse(line)), pair);
+});
 
 test('the answer’s claim: of the lineup, isdigit() passes and int() rejects ² alone', () => {
   assert.deepEqual(
@@ -137,7 +153,7 @@ test('the model’s rows are UnicodeData.txt’s and Unihan’s lines, verbatim'
   assert.equal(UNIHAN_LINE[1].split('\t')[0], CHARS.han.code);
 });
 
-test('the model gives CPython 3.15.1’s answer for every character it shows', () => {
+test('the model gives CPython 3.15.1’s answer for every character in the lineup', () => {
   for (const id of LINEUP) {
     const c = CHARS[id];
     const [isdecimal, isdigit, isnumeric, int] = CPYTHON[id];

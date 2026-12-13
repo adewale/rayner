@@ -1,5 +1,5 @@
 import type { Trace } from '../../../explain/testing.ts';
-import { assertStepState } from '../../../explain/testing.ts';
+import { assertStepState, pictureWordsAt } from '../../../explain/testing.ts';
 import assert from 'node:assert/strict';
 import { CRITERIA, LEVELS, VERSIONS, change, criteria, opened, tally } from './model.ts';
 import type { Level, Version } from './model.ts';
@@ -10,6 +10,12 @@ export function check(trace: Trace, values: Record<string, string>): void {
     open = values.guideline!;
   assert.equal(trace.steps.find(s => s.step === 'reader-focus')!.meta.predict?.answer, level === 'A' ? 'No' : 'Yes');
   if (!LEVELS.includes(level)) throw new Error(`Unknown level ${level}`);
+  const example = trace.steps.find(s => s.step === 'reader-levels')!;
+  assert.match(String(example.meta.caption), /no conforming alternate version.*2\.4\.2 Page Titled/);
+  assert.equal(pictureWordsAt(trace, 'reader-levels').full.match(/\bFails\b/g)?.length, 3, 'every row must show the missing title failure');
+  assertStepState(trace, 'reader-levels', {
+    levels: LEVELS.map((l, i) => ({ level: l, includes: LEVELS.slice(0, i + 1).join(' + '), total: criteria('2.2', l).length, requiresTitle: true })),
+  });
   // The reading path's version picture: the same level's totals in each version, and what 2.1 and 2.2 changed.
   const versions = trace.steps.find((s) => s.step === 'reader-versions')?.state as
     | ({ columns: string[]; rows: Record<Version, string[]> } & Record<string, unknown>)

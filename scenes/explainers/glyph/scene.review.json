@@ -2,6 +2,6 @@
   "version": 2,
   "subjects": [
     { "step": "reader-width", "opening": true, "targets": [{ "key": "reader-picture" }, { "text": "Inter" }, { "text": "JetBrains Mono" }] },
-    { "step": "reader-shape", "opening": true, "targets": [{ "key": "reader-picture" }, { "text": "l" }, { "text": "advance 0.218" }, { "text": "advance 0.540" }] }
+    { "step": "reader-shape", "opening": true, "targets": [{ "key": "reader-picture" }, { "text": "l" }, { "text": "advance 0.218" }, { "text": "advance 0.540" }, { "key": "ink:sans" }, { "key": "ink:mono" }, { "text": "ink 0.079" }, { "text": "ink 0.468" }] }
   ]
 }
