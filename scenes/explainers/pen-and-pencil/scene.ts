@@ -7,7 +7,7 @@ import type { Strokes } from './picture.ts';
 import { Scene, Create, FadeOut, LaggedStart, keyed } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
 import { stage, setting, settingsOf, Diagram } from '../../../explain/index.ts';
-import type { ExplainerMeta } from '../../../explain/index.ts';
+import type { DiagramPicture, ExplainerMeta } from '../../../explain/index.ts';
 import { code, dimension, callout } from '../../../explain/drawing.ts';
 import {
   WORLD,
@@ -22,9 +22,8 @@ import {
   boundsOf,
   scenery,
 } from './model.ts';
-import type { Pt, Box, Layer } from './model.ts';
+import type { Pt, Box } from './model.ts';
 import { checkedBy } from '../lib/claims.ts';
-import { field } from '../lib/field.ts';
 
 const STYLE = 'pen-and-ink';
 const FOCUS = 1; // Midnight
@@ -45,7 +44,7 @@ type PenState = {
 
 export default class PenAndPencil extends Scene {
   override state: PenState = {};
-  override shown: { layout?: { marked: string[] } } = {};
+  override shown: DiagramPicture = {};
 
   static meta = {
     sources: [
@@ -86,7 +85,7 @@ export default class PenAndPencil extends Scene {
   ];
   override async construct() {
     const which = settingsOf(this, PenAndPencil).hand,
-      seed = SEEDS[which as keyof typeof SEEDS],
+      seed = SEEDS[which],
       s = stage(this, { style: STYLE, headingSize: 0.6 });
     const facts = timelineFacts(WORLD);
     const drop = (...mobs: Mobject[]) => this.play(...mobs.map((m) => new FadeOut(m, { runTime: 0.3 })));
@@ -106,21 +105,23 @@ export default class PenAndPencil extends Scene {
       wordCount = parts.reduce((n, p) => n + p.words, 0);
     const construction = constructionMarks(parts, rail);
 
-    // The hand's draws stay here, as the model's: penRand inks the ring, the chart, the pressures and the scenery in that order.
-    const penRand = rng(seed),
-      pencilRand = rng(seed + 1),
-      sceneRand = rng(seed + 2);
-    // The ring the camera closes on: the hand's ink against the ring as laid out.
-    const ringInk = hand(focus.ring, HAND, penRand);
-    const ringStray = deviation(ringInk, focus.ring);
-
     // The paper the chart and the title own; the scenery is cut away there.
     const titleBox: Box = [-2.9, 2.6, 1.7, 3.05];
     const owned = [grow(chart, MARGIN), grow(titleBox, MARGIN)];
 
-    // Chart objects, ink and pencil, with every word's box kept clear (the hatching draws from pencilRand).
-    const { chartPen, chartPencil, twistsFrom } = chartObjects(parts, focus, rail, pencilRand);
-    const chartInk = chartPen.map((l) => hand(l, HAND, penRand));
+    // Each hand follows the same layout. Its pen draws the ring, chart, pressures, then scenery in order.
+    const drawPlate = (seed: number) => {
+      const pen = rng(seed);
+      const ringInk = hand(focus.ring, HAND, pen);
+      const { chartPen, chartPencil, twistsFrom } = chartObjects(parts, focus, rail, rng(seed + 1));
+      const chartInk = chartPen.map((line) => hand(line, HAND, pen));
+      const layers = scenery([-7.55, chart[3] - 0.3, 7.55, 3.15], owned, rng(seed + 2));
+      const pressure = pressures(layers.reduce((n, layer) => n + layer.pen.length, chartInk.length), pen);
+      const ink = layers.map((layer) => layer.pen.map((line) => hand(line, HAND, pen)));
+      return { ringInk, chartPen, chartPencil, twistsFrom, chartInk, layers, pressure, ink };
+    };
+    const { ringInk, chartPen, chartPencil, twistsFrom, chartInk, layers, pressure, ink: sceneInk } = drawPlate(seed);
+    const ringStray = deviation(ringInk, focus.ring);
     const chartStray = Math.max(ringStray, ...chartInk.map((ink, i) => deviation(ink, chartPen[i]!)));
     const dots = parts.map((p) => p.dot);
 
@@ -128,27 +129,8 @@ export default class PenAndPencil extends Scene {
     const letters = plateLetters(parts, titleBox);
     const letterCount = letters.reduce((n, l) => n + l.length, 0);
 
-    const pressure = pressures(
-      scenery([-7.55, chart[3] - 0.3, 7.55, 3.15], owned, rng(seed + 2)).reduce((n, l) => n + l.pen.length, 0) +
-        chartInk.length,
-      penRand,
-    );
-    const layers: Layer[] = scenery([-7.55, chart[3] - 0.3, 7.55, 3.15], owned, sceneRand);
     // The scenery takes the first pencils and pressures, the chart the rest.
     const strokes: Strokes = { pencil: 0, pressure: 0 };
-    const sceneInk = layers.map((l) => l.pen.map((line) => hand(line, HAND, penRand)));
-    /** The scenery as the drawing with seed `sd` lays it down: its layers, and their ink from a pen that drew the ring and the chart first. */
-    const sceneryOf = (sd: number) => {
-      const pen = rng(sd),
-        bounds: Box = [-7.55, chart[3] - 0.3, 7.55, 3.15];
-      hand(focus.ring, HAND, pen);
-      const chartCount = chartPen.map((l) => hand(l, HAND, pen)).length;
-      pressures(scenery(bounds, owned, rng(sd + 2)).reduce((n, l) => n + l.pen.length, 0) + chartCount, pen);
-      const ls = scenery(bounds, owned, rng(sd + 2));
-      return { layers: ls, ink: ls.map((l) => l.pen.map((line) => hand(line, HAND, pen))) };
-    };
-    if (JSON.stringify(sceneryOf(seed).ink) !== JSON.stringify(sceneInk))
-      throw new Error('sceneryOf must replay this drawing’s own scenery exactly');
     const sceneGroups = drawScenery(layers, sceneInk, pressure, strokes);
     const scenePoints = [...sceneInk.flat(2), ...layers.flatMap((l) => l.pencil.flat())];
     const trespass = scenePoints.filter((p) => owned.some((b) => inside(p, grow(b, -MARGIN)))).length;
@@ -161,8 +143,7 @@ export default class PenAndPencil extends Scene {
     const objects = parts.length * 3 + 1;
     // The second drawing is laid over the first's: the first's scenery in grey, and the boxes both were drawn in.
     // Only the sea's pencil strokes and the gulls are placed by chance; the hills, rock and lighthouse are fixed.
-    const first = which === 'first' ? null : sceneryOf(SEEDS.first);
-    const firstScenery = first ? drawFirstScenery(first) : null;
+    const firstScenery = which === 'first' ? null : drawFirstScenery(drawPlate(SEEDS.first));
     const sharedBoxes = drawSharedBoxes(parts);
     // ---- The free hand, which the opening shows and the ending sets above the traced chart (picture.ts).
     const { meant, holders, drifted, freeInk } = freehandChart(parts, rail, seed);
@@ -217,13 +198,8 @@ export default class PenAndPencil extends Scene {
     const corner = code(s.drawing, WORLD.split('\n'), { at: [-7.55, 1.5, -2.95, 2.75], size: 0.3 });
     await s.enter(corner);
     const d = await s.show({ source: WORLD }, { box: CHART_BOX });
-    // How the layout is shown, apart from its source: the period it marks as measured. That is
-    // `shown`, not the model; its view draws it.
-    this.shown.layout = { marked: [] };
-    const layoutView = s.diagramView(d, (_st, sh) => ({
-      marks: Object.fromEntries(field(sh, 'layout').marked.map((id) => [id, { color: d.emphasis, as: 'measured' }])),
-    }));
-    this.shown.layout = { marked: [`period:period-${FOCUS}`] };
+    const layoutView = s.diagramView(d, (_, shown) => shown);
+    this.shown.marks = { [`period:period-${FOCUS}`]: { color: d.emphasis, as: 'measured' } };
     await layoutView.sync({ runTime: 0.45 });
     const [ex0, ey0, ex1] = focus.event.box;
     const width = s.keep(dimension(s.drawing, [ex0, ey0], [ex1, ey0], `${fmt(ex1 - ex0, 2)} units`, { offset: -0.3 }));
@@ -236,10 +212,9 @@ export default class PenAndPencil extends Scene {
     });
     await drop(width);
     // The mark goes first, then the diagram fades; hide fades the view that shows it.
-    this.shown.layout = { marked: [] };
+    delete this.shown.marks;
     await layoutView.sync({ runTime: 0.3 });
     await d.hide();
-    delete this.shown.layout;
     const traced = await s.sketch(construction, {
       tool: 'pencil',
       color: CONSTRUCTION,
