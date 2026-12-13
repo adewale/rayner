@@ -8,7 +8,7 @@
 // projection rather than morphing: a morph's middle frames come from no viewpoint, so parts on their way
 // behind the globe would cross its face, which the depth check rejects. The globe's graticule starts at
 // the equator (see grid). Coastlines are Natural Earth 1:110m, coarse at this scale.
-import { Group, Rectangle, Circle, keyed } from '../../../src/index.ts';
+import { Group, Rectangle, Circle, Line, keyed } from '../../../src/index.ts';
 import type { Model3D, Part, Viewpoint, Vec3, SeenOptions } from '../../../explain/geo.ts';
 import { seenFrom, project, latLon, circleOn } from '../../../explain/geo.ts';
 import type { Vec, Text } from '../../../src/index.ts';
@@ -46,8 +46,9 @@ const arc = (r: Ends): Part => ({ kind: 'path', key: `route:${r.from.code}-${r.t
 const ruler = (r: Ends): Part => ({ kind: 'path', key: `ruler:${r.from.code}-${r.to.code}`, lines: [rhumbLine(r.from, r.to, 160).map((p) => at3(p))], color: RULER, width: 0.05, dashArray: '0.16 0.1' });
 /** The whole great circle the route lies on, and the sheet through it and the Earth's centre. */
 const circleOf = (r: Ends): Part => ({ kind: 'path', key: `circle:${r.from.code}-${r.to.code}`, lines: [circleOn(pole(r.from, r.to), 90)], closed: true, color: ROUTE, width: 0.025, hidden: 'dashed' });
+const SHEET_RADIUS = 1.22;
 const sheetOf = (r: Ends): Part => ({
-  kind: 'face', key: `sheet:${r.from.code}-${r.to.code}`, rings: [circleOn(pole(r.from, r.to), 90, 1.22), circleOn(pole(r.from, r.to), 90, 1)],
+  kind: 'face', key: `sheet:${r.from.code}-${r.to.code}`, rings: [circleOn(pole(r.from, r.to), 90, SHEET_RADIUS), circleOn(pole(r.from, r.to), 90, 1)],
   fill: SHEET, fillOpacity: 0.13, stroke: SHEET, width: 0.018, hidden: 'behind',
 });
 const body = { radius: 1, fill: OCEAN, fillOpacity: 0.82, stroke: SOFT, strokeWidth: 0.03, key: 'globe:body' };
@@ -66,8 +67,8 @@ function mapPlacement(vp: Viewpoint, lon: [number, number], lat: [number, number
 }
 const NORTH_MAP = mapPlacement(MERCATOR, [-132, 12], [22, 72], -3.85, 4.7);
 const EQUATOR_MAP = mapPlacement(TROPICS, [-110, 30], [-35, 35], -3.85, 4.7);
-const GLOBE: SeenOptions = { at: [-0.6, -0.45], scale: 3.35 };
-const WEST_GLOBE: SeenOptions = { at: [-1.7, -0.45], scale: 3.35 };
+const GLOBE = { at: [0.55, -0.45], scale: 3.35 } satisfies SeenOptions;
+const WEST_GLOBE: SeenOptions = { at: [-0.9, -0.45], scale: 3.25 };
 const GNOMON: SeenOptions = { at: [-3.8, -0.5], scale: 2.75 };
 
 // ---------------------------------------------------------------- pictures, each from its step's state
@@ -98,7 +99,7 @@ export function mercator(st: MapState, s: DrawContext, numbers: boolean, extra: 
   if (numbers) {
     const top = project(at3(r.top), st.viewpoint, 1, NORTH_MAP).at;
     g.add(keyed(new Group(label(s, `String: ${tens(r.km)} km`, { at: [top[0], top[1] + 0.55], color: ROUTE, size: NUMBER })), 'label:route'),
-      keyed(new Group(label(s, `Ruler: ${tens(r.rhumbKm)} km`, { at: [1.2, -2.15], color: RULER, size: NUMBER })), 'label:ruler'));
+      keyed(new Group(label(s, `Ruler: ${tens(r.rhumbKm)} km`, { at: [1.2, -2.45], color: RULER, size: NUMBER })), 'label:ruler'));
   }
   return keyed(g, 'mercator');
 }
@@ -130,7 +131,12 @@ export function globe(st: GlobeState, s: DrawContext, { sheet = true, top = fals
   // the globe shows it, named by its label, and like a name it is transparent while out of sight.
   const pinned = (p: Place & { city: string }, side: 'left' | 'right', key: string) => {
     const { at, seen } = project(at3(p), vp, 1, GLOBE);
-    const g = pin(s, at, { label: p.city, color: INK, size: NAME, side, key });
+    const g = pin(s, at, { label: p.city, color: INK, size: 0.6, side, key });
+    // The sheet can turn edge-on through a name. Keep both names outside its projected radius.
+    const out = side === 'left' ? -1 : 1, head = g.find(`${key}:head`)!.center();
+    const edge = GLOBE.at[0] + out * GLOBE.scale * SHEET_RADIUS;
+    g.find(`${key}:label`)!.moveTo([edge + out * 0.18, head[1]], [-out, 0]);
+    g.add(keyed(new Line(head, [edge, head[1]], { stroke: SOFT, strokeWidth: 0.025 }), `${key}:leader`));
     if (!seen) g.setOpacity(0);
     return g;
   };
@@ -139,7 +145,7 @@ export function globe(st: GlobeState, s: DrawContext, { sheet = true, top = fals
   const g = new Group(seenFrom(model(parts), vp, { ...GLOBE, key: 'globe:seen' }),
     pinned(r.from, 'right', 'name:from'),
     pinned(r.to, 'left', 'name:to'));
-  if (top) g.add(nameAt(s, `${Math.round(r.top.lat)}° N`, r.top, vp, GLOBE, [0, 0.42], 0, ROUTE, 'name:top', NUMBER));
+  if (top) g.add(nameAt(s, `${Math.round(r.top.lat)}° N`, r.top, vp, GLOBE, [0, -0.58], 0, ROUTE, 'name:top', NUMBER));
   return keyed(g, 'globe');
 }
 interface MadridState { viewpoint: Viewpoint; route: Route; westKm: number }
@@ -150,8 +156,8 @@ export function westward(st: MadridState, s: DrawContext): Group {
   const west: Part = { kind: 'path', key: `ruler:${r.from.code}-${r.to.code}`, lines: [rhumbLine(r.from, r.to, 120).map((p) => at3(p))], color: RULER, width: 0.06, dashArray: '0.16 0.1' };
   const at = WEST_GLOBE;
   const g = new Group(seenFrom(model([...grid(30, 0), land, equator, parallel, west, circleOf(r), arc(r), city(r.from), city(r.to)]), vp, { ...at, key: 'globe:seen' }),
-    nameAt(s, r.from.city, r.from, vp, at, [0.2, -0.42], 0, INK, 'name:from'),
-    nameAt(s, r.to.city, r.to, vp, at, [-0.2, -0.42], 0, INK, 'name:to'),
+    nameAt(s, r.from.city, r.from, vp, at, [2.08, 0], -1, INK, 'name:from'),
+    nameAt(s, r.to.city, r.to, vp, at, [-2.08, 0], 1, INK, 'name:to'),
     nameAt(s, `${Math.round(r.top.lat)}° N`, r.top, vp, at, [0, 0.45], 0, ROUTE, 'name:top', NUMBER),
     keyed(new Group(
       label(s, `Red: ${tens(r.km)} km`, { color: ROUTE, size: NUMBER }).moveTo([2.4, -1.6], [-1, 0]),
@@ -169,7 +175,7 @@ export function gnomonic(st: GnomonicState, s: DrawContext): Group {
   const radius = GNOMON.scale! * Math.tan((vp.limit ?? 60) * D);
   const g = new Group(new Circle({ radius, fill: OCEAN, stroke: SOFT, strokeWidth: 0.025 }).moveTo(GNOMON.at!),
     seenFrom(model(parts), vp, { ...GNOMON, key: 'gnomonic:seen' }));
-  const offsets: Record<string, [Vec, -1 | 0 | 1]> = { LHR: [[0.18, 0.28], -1], LAX: [[0.1, 0.4], -1], MAD: [[0.18, -0.3], -1], JFK: [[0.1, -0.4], -1] };
+  const offsets: Record<string, [Vec, -1 | 0 | 1]> = { LHR: [[0.18, 0.28], -1], LAX: [[0.1, 1.05], -1], MAD: [[0.18, -0.3], -1], JFK: [[0.1, -0.4], -1] };
   for (const r of st.routes) for (const c of [r.from, r.to]) g.add(nameAt(s, c.city, c, vp, GNOMON, offsets[c.code]![0], offsets[c.code]![1], INK, `name:${c.code}`));
   g.add(keyed(new Group(...([['Red: great circles', ROUTE], ['Blue: ruler lines', RULER]] as const)
     .map(([text, color], i) => label(s, text, { color, size: NAME }).moveTo([0.6, -2.4 - i * 0.9], [-1, 0]))), 'legend'));
