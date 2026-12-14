@@ -1,24 +1,20 @@
-# How few moves can carry a tower to another peg?
+# How do you solve the Tower of Hanoi?
 
-- **Reader:** knows how to move a disk and wants to find the shortest route.
+- **Reader:** has never played the puzzle.
 - **Answer:** the smaller tower moves twice and the largest disk once.
-- **Changed condition:** add one disk. The smaller tower must reach B first, so the opening move switches pegs. The minimum doubles and increases by one.
-- **Reader's own work:** predict the minimum, then predict the first move for a tower one disk taller. Try a different route from A and see if it beats the guided one.
+- **Changed condition:** add a disk. The whole old puzzle now has to be solved twice, once on each side of the new largest disk’s move.
+- **Reader's own work:** choose where the smaller disks must wait, then solve the puzzle from A.
 - **Checked against:** nothing external. In `model.test.ts`, a search of every arrangement from two through six disks checks the shortest solution for each size.
 - **Grounding:** none
-- **Leaves out:** extra pegs and other puzzle rules. The drawing is for two through five disks. The question about one more disk can reach six.
+- **Leaves out:** extra pegs and other rules.
 
 ## Check yourself
 
-1. Suppose the tower must end on B instead. Where must disks 1 and 2 be when disk 3 moves?
-   On C: disk 3 needs B empty to land there, so the smaller tower waits on the other peg.
-2. How few moves carry five disks, and where does disk 1 go first?
-   31: the four-disk tower moves twice, 15 moves each time, and disk 5 once. Disk 1 goes first to C, as it does for three disks.
+1. Suppose the tower must end on B instead. Where must disks 1 and 2 be when disk 3 moves directly from A to B?
+   On C. Disk 3 needs B empty to land there.
+2. If three disks take seven moves, how many do four need?
+   Fifteen. Move the top three to B in seven moves, move disk 4 to C, then bring the three across in seven more.
 
 ## Why this explainer
 
-The largest disk cannot move until the smaller tower is out of the way. To go directly from A to C it needs C empty too. The smaller tower must therefore reach B. After the largest disk lands, moving that same tower from B to C costs just as much. Going by way of B would require yet another transfer.
-
-Adding a disk turns the whole solution into the first part of the next one. Its destination changes from C to B. Ask where disk 1 goes before explaining why switching the two pegs switches the first move.
-
-The guided solution ends on C. The reader can start over from A, try a different first move and see why an illegal move is refused.
+Start with the bottom disk. The smaller disks have to form a tower on the spare peg before the bottom disk can move. After it lands, the smaller tower still has to travel to the goal. Taking the bottom disk on a detour adds a move and forces another transfer of the smaller tower.

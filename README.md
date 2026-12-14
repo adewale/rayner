@@ -22,7 +22,7 @@ npm run rayner -- init sort
 npm run rayner -- preview sort --watch
 ```
 
-Open the preview URL, predict the answer and step forward. Change **Compare function** from **None** to `(a, b) => a - b`. The quotes disappear from **Keys** and 10 moves from the middle to the end.
+Open the preview URL, predict the answer and step forward. Change **Compare function** from **None** to `(a, b) => a - b`. The quotes disappear from **Keys** and 10 moves from the middle to the end. Why? As text, “10” starts with “1”, which comes before “9”. As numbers, 10 is greater than 9.
 
 In `sort/model.ts`, change the input to `[25, 4, 7]` and save. The question and answer now follow 25. Where does it land with **None**? Try `[9, 10, 1, 10]` and predict the position of the first 10. Stop the preview with Ctrl+C, then check and save the page with [Chromium](docs/REFERENCE.md#finding-chromium).
 
@@ -78,9 +78,9 @@ Rayner draws and describes the rows and updates the card between steps. The full
 
 In [Latest Search](https://oshineye.dev/projects/rayner/latest-search), can a page show a stale answer and still finish on the right one? Predict the result, inspect the tickets and change the order of replies. [Construct a counterexample](docs/DOMAIN-MODEL.md#a-difference-you-can-investigate) and send someone the moment the two rules first disagree.
 
-The progress bar follows one route. A model can loop, revisit states or have several things in flight. In [Hanoi](scenes/tutorial/hanoi/scene.ts), watch where disk 1 goes first. With one more disk, would it go to B or C? After the reveal, switch **Disks** from 3 to 4 and check your prediction. At the end, try your own route. The same rule governs the demonstration and your moves.
+**How do you move a tower when you can only move one disk at a time?** In [Hanoi](docs/WORKED-EXAMPLES.md#explore-a-puzzle), start with the biggest disk. It needs an empty landing spot on C. To uncover it on A, where must the other disks go? Follow the smaller tower on its two trips, then try your own route.
 
-The [drawing](scenes/tutorial/hanoi/picture.ts) fixes each peg in place. [`s.view(drawTower)`](docs/VIEWS.md) keeps those coordinates as the disks move. Rayner uses the initial tower to [explore possible moves](docs/MACHINES.md#making-one). [From a card to an animated model](docs/DOMAIN-MODEL.md)
+The [scene](scenes/tutorial/hanoi/scene.ts) gives `steps` one [drawing](scenes/tutorial/hanoi/picture.ts) and the moves to play. The same [rules](scenes/tutorial/hanoi/model.ts) decide what happens when you take over. The progress bar follows one route through the model. A link can bring someone back to the exact move where your routes diverged. [From a card to an animated model](docs/DOMAIN-MODEL.md)
 
 ## How are you working?
 

@@ -13,6 +13,8 @@ Open the result step with **Compare function** set to **None**. In `sort/model.t
 1. Save. The preview reloads. **Input** changes but **Result** stays `1, 10, 9`.
 2. Select `(a, b) => a - b`. The quotes disappear from **Keys**. Now **Result** reads `1, 9, 10`.
 
+Why did 10 move? With **None**, read `"1"`, `"10"` and `"9"` from the left. The first two begin with the same character, so the shorter one comes first. Both begin with a character that comes before `"9"`. With the numeric rule, `10 - 9` is positive, so 10 goes after 9.
+
 Now try `[25, 4, 7]`. The question follows 25 automatically. With **None**, "25" comes before "4". With a numeric comparator, 25 goes last. Try `[4, 7, 9]` to find a case where the two rules agree.
 
 Now add a second 10 to `[9, 10, 1]` to get `[9, 10, 1, 10]`. Count from the left, starting at 1. Predict the **first** 10. With **None**, the two copies land in positions 2 and 3. With the numeric comparator, they land in positions 3 and 4.
@@ -79,7 +81,7 @@ export default class Sort extends Scene {
     await stage(this).steps([
       {
         id: 'predict', title: `Where will ${largest} first appear after sorting?`,
-        caption: 'Look at the selected comparison rule. Count from the left, starting at 1. For a tie, choose the first copy.',
+        caption: 'You gave sort() numbers. Must the largest go last? Check the selected rule. Count from the left, starting at 1. For a tie, choose the first copy.',
         predict: { options: places, answer: place },
         state: { Input },
       },
@@ -87,7 +89,7 @@ export default class Sort extends Scene {
         id: 'result', title: `Where did ${largest} first appear? ${place}.`, line: 'What did sort() compare? Look for quotes around the keys.',
         caption: `By default, sort() compares strings. ${copies}${numeric
           ? 'Your comparator uses numbers instead. When a - b is negative, a comes first. Equal numbers tie. Switch to None.'
-          : 'Read the quoted keys from the left. The first different character decides. If one key starts with the other, the shorter key comes first. Switch to numeric comparison.'
+          : 'Read two quoted keys from the left. At the first difference, the earlier character goes first, even if it begins a much larger number. If one key starts with the other, the shorter key comes first. Switch to numeric comparison.'
         } Does the first ${largest} stay in the same place?`,
         state: { Input, Keys, Result: result.join(', ') },
       },

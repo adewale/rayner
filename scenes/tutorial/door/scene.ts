@@ -28,7 +28,7 @@ export default class DoorMachine extends Scene {
     await this.step('door', {
       title: 'Open, closed or locked?',
       line: 'After you unlock the door, is it open?',
-      caption: 'The door starts open. Watch it close and lock in the next step. Predict what the unlock button will do on its own.',
+      caption: 'Watch two parts of the door. The panel can swing and the bolt can slide. Once the door is locked, which parts will move when you press unlock?',
       predict: { options: Object.values(outcomes), answer },
     });
     await s.enter(door, { describe: () => `A door, ${this.state.door}` });
@@ -36,7 +36,7 @@ export default class DoorMachine extends Scene {
     await this.step('locked', {
       title: `Unlocking ${answer.toLowerCase()}`,
       line: 'Which button moves the panel?',
-      caption: 'A locked door must unlock before it opens. Press open while the bolt is out and read the refusal. Press unlock and watch the bolt. Try open again and see whether the panel moves or you get another refusal.',
+      caption: 'A locked door must unlock before it opens. Try open now. The bolt holds the panel shut. Press unlock. The bolt disappears, but the panel stays shut. Try open again. What changed between the two attempts?',
     });
     await machine.sendSequence(toLock);
   }

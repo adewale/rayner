@@ -19,7 +19,7 @@ function shortest(n: number) {
   return paths.get('C'.repeat(n))!;
 }
 
-test('each offered size plays the shortest route and predicts the first move one size up', async () => {
+test('each offered size plays the shortest route and asks where the smaller tower waits before the largest move', async () => {
   const { scenarios } = await loadProject(Hanoi, import.meta.dirname);
   const [setting] = Hanoi.settings;
   const sizes: string[] = setting!.options.map(o => o.value);
@@ -39,18 +39,16 @@ test('each offered size plays the shortest route and predicts the first move one
     assert.deepEqual(steps.map(s => s.after.pegs), [
       [[n, ...smaller], [], []], [[n], smaller, []], [[], smaller, [n]], [[], [], [n, ...smaller]],
     ]);
-    const count = steps[0]!.meta.predict!, first = steps[1]!.meta.predict!;
-    assert.equal(count.answer, String(route.length));
-    assert.equal(count.reveal, 'solved');
-    assert.equal(new Set(count.options).size, 3);
-    assert.ok(count.options.includes(String(route.length)));
-    assert.deepEqual(first.options, ['B', 'C']);
-    assert.equal(first.answer, taller[0]!.at(-1));
-    assert.notEqual(first.answer, route[0]!.at(-1));
-    assert.ok(first.prompt!.includes(`${n + 1} disks`));
-    assert.ok(String(steps[2]!.meta.caption).includes(`disk 1 goes first to ${first.answer}`));
+    const question = steps[0]!.meta.predict!;
+    assert.deepEqual(question.options, ['A', 'B', 'C']);
+    assert.match(question.prompt!, new RegExp(`disk ${n} can go straight to C`));
+    assert.equal(question.answer, 'ABC'[steps[1]!.after.pegs.findIndex(peg => peg.includes(1))]);
+    assert.deepEqual(steps.slice(1).map(step => step.meta.predict), [undefined, undefined, undefined]);
+    assert.match(steps[0]!.meta.caption!, /one top disk.*empty peg or onto a larger disk/);
+    assert.match(steps[1]!.meta.caption!, /C must be empty.*leaves B/);
     assert.equal(steps[3]!.meta.title, `${half} + 1 + ${half} = ${route.length} moves`);
-    assert.ok(String(steps[3]!.meta.caption).includes(`${route.length} + 1 + ${route.length} = ${taller.length} moves`));
+    assert.equal(taller.length, 2 * route.length + 1);
+    assert.notEqual(taller[0]!.at(-1), route[0]!.at(-1));
     for (const { meta } of steps) assert.doesNotMatch(`${meta.caption} ${meta.line}`, /\b1 moves\b/);
   }
 });

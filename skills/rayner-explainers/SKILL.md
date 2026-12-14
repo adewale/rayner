@@ -9,7 +9,9 @@ Rayner connects explanations to executable, testable accounts of reality. [Try t
 
 ## Start with one question
 
-**State → operation → new state → observable difference.** Choose a function, trace, Mermaid change or code diff. In `script.md`, name the reader’s prediction, evidence and limits. For an existing explanation, reproduce the reported moment first.
+Start with a decision the reader can make from the first picture. Teach the rule they need, then let them use it. In Hanoi, asking for a move count rewards prior knowledge. Ask where the smaller disks can wait. To free A and leave C empty, they have to go to B. Now move the goal to B and see if the reader can work out what changes.
+
+**State → operation → new state → observable difference.** Use the function, trace, diagram or diff to explain *why* that difference occurred. In `script.md`, name the reader’s prediction, evidence and limits. For an existing explanation, open the reported step first and check what someone arriving there can infer.
 
 - **Helping a human author** — preserve their example and voice. Return one visible edit and its step link.
 - **Working together** — agree on a prediction. Find the smallest counterexample and replay it together.
@@ -32,7 +34,7 @@ For a new question, `rayner init --blank <folder>` connects the first picture an
 
 For values from a function or recording, use `stage(this).steps([...])` with `{ id, title, caption, state }` per step. Pick a short, stable `id` for links. Give `state` the named values a reader should see. The stage draws, describes and updates the rows. Add `line` only for a separate reading cue. Ask for a prediction before the title, caption or picture reveals the answer. Keep it optional.
 
-When position carries meaning, supply `draw` on that step. When a diagram or code block stays on screen, use `this.step` to name each stop. Use a [view](../../docs/VIEWS.md) for a drawing that changes with model state. For reader-controlled events, start from [Door](../../scenes/tutorial/door) and the [machine guide](../../docs/MACHINES.md). Check the evidence on a phone and with reduced motion. [Writing guide](../../docs/WRITING.md) · [Review rubric](../../docs/EXPLAINER-RUBRIC.md)
+Give one unusual step its own `draw`. For one changing picture, pass `{ draw }` once to `steps` and put changed states in the list. For live moves, pass `{ draw, events, next }` and give steps the moves to `send` as in [Hanoi](../../scenes/tutorial/hanoi/scene.ts). Reach for [views](../../docs/VIEWS.md) or a [machine](../../docs/MACHINES.md) when you need to coordinate several drawings or specify exactly when to offer controls. Check the evidence on a phone and with reduced motion. [Writing guide](../../docs/WRITING.md) · [Review rubric](../../docs/EXPLAINER-RUBRIC.md)
 
 ## Iterate at the scale of the edit
 

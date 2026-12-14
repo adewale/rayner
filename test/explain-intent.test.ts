@@ -200,13 +200,13 @@ test('loadProject names an unknown metadata key and the scene file even when its
 test('Hanoi\'s scene declares no title, answer or questions, and its page shows the script\'s', async () => {
   const project = await collectProject('scenes/tutorial/hanoi', { write: false });
   const meta = project.Scene.meta as Record<string, unknown>;
-  assert.equal(meta.title, 'How few moves can carry a tower to another peg?');
+  assert.equal(meta.title, 'How do you solve the Tower of Hanoi?');
   assert.equal(meta.answer, 'the smaller tower moves twice and the largest disk once');
   assert.equal((meta.questions as unknown[]).length, 2);
   const folder = await mkdtemp(join(tmpdir(), 'rayner-intent-'));
   try {
     const { html } = await buildExplainer(project, join(folder, 'hanoi.html'));
-    assert.match(html, /<title>How few moves can carry a tower to another peg\?<\/title>/);
+    assert.match(html, /<title>How do you solve the Tower of Hanoi\?<\/title>/);
     assert.deepEqual(meta.grounding, { grade: 'none' });
     assert.match(html, /<p class="grounding" data-grade="none">Internal checks only for this model\.</);
     assert.match(html, /<details class="grounding-details">.*?a search of every arrangement from two through six disks/);

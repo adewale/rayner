@@ -1,12 +1,12 @@
 import { Group, MoveAlongPath, Rectangle, Text, keyed } from '../../../src/index.ts';
 import { route } from '../../../explain/drawing.ts';
 import type { Choreography, DrawContext } from '../../../explain/index.ts';
-import type { Tower } from './model.ts';
+import { endpoints, type Move, type Tower } from './model.ts';
 
 const colors = ['#92E1D4', '#99C6FF', '#FFD08C', '#F9A7B6', '#C8B6FF'];
 
 /** The number travels with its disk. Peg heights depend only on the total disk count. */
-export function drawTower({ pegs }: Tower, _shown: object, { look: { ink, soft } }: DrawContext) {
+export function drawTower({ pegs }: Tower, { look: { ink, soft } }: DrawContext) {
   const count = pegs.flat().length, height = count * 0.62 + 0.32;
   const baseWidth = 3.16, increment = Math.min(0.58, (baseWidth - 0.65) / count);
   const board = keyed(new Group(), 'board'), disks: Group[] = [];
@@ -25,7 +25,8 @@ export function drawTower({ pegs }: Tower, _shown: object, { look: { ink, soft }
   return new Group(board, ...disks);
 }
 
-export function lift(c: Choreography, id: number) {
+export function lift(c: Choreography, { before, event }: { before: Tower; event: Move }) {
+  const id = endpoints(before, event).from.at(-1)!;
   const key = 'disk' + id, disk = c.own(key), a = disk.center(), b = c.to(key).center();
   const y = c.from('board').top()[1] + disk.height() / 2 + 0.2;
   return new MoveAlongPath(disk, route(a, [a[0], y], [b[0], y], b));

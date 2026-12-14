@@ -2,6 +2,8 @@
 
 [The tutorial](TUTORIAL.md) gives you a finished explainer to read and break. This guide starts from nothing. It takes one question, "How does `sort()` order `[10, 9, 1]`?", from `rayner init --blank` to a page that passes `rayner review`. At each stage it says what to write and why, and shows what `rayner check` prints once you have written it.
 
+Before writing code, try the explanation in two sentences. “As text, 10 starts with 1, so it comes before 9. Compare the numbers instead and 9 comes first.” This tells you what to draw. Keep the input fixed and show what the comparison sees. Then try 25 and 4. Can the reader use the same rule again?
+
 You can follow it without having read the tutorial. Do each step in a terminal as you read: the guide is ordered so that every command's output matches what is printed here.
 
 What the guide prints is checked. The finished explainer is in [`scenes/tutorial/sort-as-text/`](../scenes/tutorial/sort-as-text/), and every file this guide prints is that folder's file, with package imports. Every output is what the command printed. [`test/explain-writing.test.ts`](https://github.com/adewale/rayner/blob/main/test/explain-writing.test.ts), part of `npm test`, builds each stage in a fresh folder, runs the guide's `init` and `check` commands there and fails when what they print differs from this page. [`test/browser/explain-writing-review.test.ts`](https://github.com/adewale/rayner/blob/main/test/browser/explain-writing-review.test.ts) does the same for `review` in Chromium (with `EXPLAIN_BROWSER=1`).
@@ -458,8 +460,8 @@ export default class SortAsText extends Scene {
       title: 'How 10 and 9 compare',
       line: 'Find 10 in each row and see which neighbours changed.',
       caption: asText
-        ? `With no compare function, ${answerOf(this)}. "10" begins with "1", which comes before "9", so 10 goes between 1 and 9, whatever the numbers are worth.`
-        : `With no compare function, ${answerOf(this)}, and 10 would go before 9. (a, b) => a - b compares them as numbers: a negative result puts a first, so 10, the largest, goes last.`,
+        ? `With no compare function, ${answerOf(this)}. Compare "1" with "10". They start alike, so the shorter string comes first. Now compare "10" with "9". The first character decides it. "1" comes before "9".`
+        : `With no compare function, ${answerOf(this)}, and 10 would go before 9. (a, b) => a - b compares them as numbers: 9 minus 10 is negative, so 9 comes before 10. A positive result would put 9 after 10.`,
     });
     this.state = { ...this.state, sorted: true };
     await picture.sync();
@@ -493,6 +495,8 @@ export default class SortAsText extends Scene {
 Read it from the top.
 
 **Sources and the setting.** `static meta` names the sources, which the page lists. `static settings` declares the changed condition as a setting with two options. `setting` keeps their literal names, and `settingsOf(this, SortAsText).compare` is typed as `'none' | 'numbers'`, with no cast or repeated union. The `state` field calls `start` with that setting, so each scenario begins with its selected comparison even at frame zero. The reader can switch between them, and `check` and `review` visit both. Inside `construct`, `asText` selects the captions for that comparison.
+
+Why control the drawing directly here? Readers can add numbers only after the two rows appear, and each addition travels between the rows. For one drawing that follows the same rules throughout, use [the shorter Hanoi approach](WORKED-EXAMPLES.md#explore-a-puzzle).
 
 **The stage and the view.** `stage(this)` draws the paper and a heading that follows each step's title and line. `s.view` captures the stage’s colours and lettering. Here `'center'` keeps the centre fixed when the picture changes size. Pass `drawSort` directly. It receives the current state, any presentation choices in `shown` and the stage’s drawing context. When a step changes the model, `picture.sync()` moves the picture to match. `check` redraws every view from every step's state and fails one that differs, so the picture cannot drift from the state.
 
@@ -578,7 +582,7 @@ The first answer caption tried to say everything:
 <!-- draft: caption sort-as-text/scene.ts -->
 ```diff
 -        ? `With no compare function, ${answerOf(this)}: it turns each element into a string, then orders the strings by their UTF-16 code units, comparing them one character at a time from the left. "10" begins with "1", which comes before "9", so 10 goes between 1 and 9, whatever the numbers are worth. That is why [10, 9, 1].sort() gives [1, 10, 9], and why sorting numbers by size needs a compare function such as (a, b) => a - b.`
-+        ? `With no compare function, ${answerOf(this)}. "10" begins with "1", which comes before "9", so 10 goes between 1 and 9, whatever the numbers are worth.`
++        ? `With no compare function, ${answerOf(this)}. Compare "1" with "10". They start alike, so the shorter string comes first. Now compare "10" with "9". The first character decides it. "1" comes before "9".`
 ```
 
 <!-- check: caption -->
@@ -592,7 +596,7 @@ rayner: Script in Compare function: none: Step "answer" has a caption of 82 word
 - []
 ```
 
-A caption has to fit beside the picture on a phone, so `check` fails one over 80 words. The message says what to do: keep the point in the first sentence and cut the rest, or give it a step of its own. Here the cut was easy, because the rest had a home already. The code units belong in the script's reasons, and the compare function has its own scenario.
+The old caption repeated the result the reader could see. It also skipped a question. Why does "1" come before "10" when both begin with the same character? The shorter caption walks through both comparisons. The numeric rule has its own scenario.
 
 ### Motion a reader cannot follow
 

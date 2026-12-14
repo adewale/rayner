@@ -23,7 +23,7 @@ export default class Sort extends Scene {
     await stage(this).steps([
       {
         id: 'predict', title: `Where will ${largest} first appear after sorting?`,
-        caption: 'Look at the selected comparison rule. Count from the left, starting at 1. For a tie, choose the first copy.',
+        caption: 'You gave sort() numbers. Must the largest go last? Check the selected rule. Count from the left, starting at 1. For a tie, choose the first copy.',
         predict: { options: places, answer: place },
         state: { Input },
       },
@@ -31,7 +31,7 @@ export default class Sort extends Scene {
         id: 'result', title: `Where did ${largest} first appear? ${place}.`, line: 'What did sort() compare? Look for quotes around the keys.',
         caption: `By default, sort() compares strings. ${copies}${numeric
           ? 'Your comparator uses numbers instead. When a - b is negative, a comes first. Equal numbers tie. Switch to None.'
-          : 'Read the quoted keys from the left. The first different character decides. If one key starts with the other, the shorter key comes first. Switch to numeric comparison.'
+          : 'Read two quoted keys from the left. At the first difference, the earlier character goes first, even if it begins a much larger number. If one key starts with the other, the shorter key comes first. Switch to numeric comparison.'
         } Does the first ${largest} stay in the same place?`,
         state: { Input, Keys, Result: result.join(', ') },
       },

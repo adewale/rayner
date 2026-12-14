@@ -9,9 +9,9 @@ A picture projects the state. Animation lets you follow the change. Evidence tel
 | What matters | What to write | Working example |
 | --- | --- | --- |
 | A few values | Give `stage(this).steps(...)` a `state` such as `{ Requests: 4, Hits: 1 }`. Rayner draws and describes the rows. | [Sorting](../scenes/tutorial/sort) |
-| Shape or position | Supply `draw` on just that step. | [Comparing policies](WORKED-EXAMPLES.md#compare-two-policies) |
-| Following the same objects | Give parts stable keys. Create `const v = s.view(draw)` and show it once with `await s.enter(v)`. After each model change, `await v.sync()`. | [The sorting animation](../scenes/tutorial/sort-as-text/scene.ts) |
-| Readers choose the next event | Initialize the scene, then give a `Machine` the rules and views. Readers can try moves where the machine last plays. | [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle) |
+| One special picture | Give that step its own `draw(state, context)`. | [An empty bucket](#a-local-example-does-not-replace-the-model) |
+| One picture across several states | Give `steps` one `draw`. Each step supplies just the state or emphasis that changes. | [Comparing policies](WORKED-EXAMPLES.md#compare-two-policies) |
+| Readers choose the next move | Give the drawing the same `events` and `next` used by the model. Put the moves to play in a step’s `send` list. | [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle) |
 
 Keep an unchanged object still unless moving it helps explain the change. Follow a disk as it moves or hold a landmark steady as the camera turns. Show events together when their timing matters. For readers using reduced motion, preserve identities, order and outcomes in the resting picture and words.
 
@@ -58,38 +58,34 @@ The unguarded handler publishes A. The guarded page stays blank. Append `,B+land
 
 ## State, presentation and a picture
 
-Keep what the system remembers in `scene.state` and what the reader is looking at in `scene.shown`. The view receives both and the stage’s drawing context. Create it once, show it and call `sync()` after a change.
-
-By default `s.view(draw)` uses the drawing’s coordinates. The example keeps the centre fixed as the label grows with `s.view(draw, 'center')`. A standalone `view(this, draw)` already centres by default.
+A bucket starts with three tokens. One request spends one. What should a reader see when the next request arrives? The count belongs to the model. Which request you are discussing belongs to the presentation.
 
 ```ts
 import { Scene, Text } from 'rayner';
 import { stage } from 'rayner/explain';
 
 type Model = { tokens: number };
-type Shown = { chapter: 'supply' | 'request' };
 
 export default class Bucket extends Scene {
   override state: Model = { tokens: 3 };
-  override shown: Shown = { chapter: 'supply' };
+  override shown = { label: 'Available' };
 
   override async construct() {
     const s = stage(this);
-    const readout = s.view((state, shown) =>
-      new Text(`${shown.chapter}: ${state.tokens} tokens`, { font: 'mono' }), 'center');
-
-    await this.step('supply', { title: 'Three tokens are available' });
-    await s.enter(readout, { describe: () => `${this.state.tokens} tokens available` });
-
-    await this.step('request', { title: 'One request spends one token' });
-    this.state = { tokens: this.state.tokens - 1 };
-    this.shown = { chapter: 'request' };
-    await readout.sync({ match: 'text' });
+    await s.steps([
+      { id: 'supply', title: 'Three tokens', caption: 'Each request costs one token.' },
+      { id: 'request', title: 'Spend one', caption: 'How many more requests can pass?',
+        state: { tokens: this.state.tokens - 1 } },
+      { id: 'left', title: 'Two more', caption: 'A third request would have to wait for a refill.',
+        shown: { label: 'Requests left' } },
+    ], {
+      draw: (state, context, shown) => new Text(`${shown.label}: ${state.tokens}`, { color: context.look.ink }),
+    });
   }
 }
 ```
 
-The token count belongs to the model. The chapter is presentation. The description follows the picture. [Views](VIEWS.md) covers identity, placement and motion.
+The last step changes the label and keeps the two tokens. Omit `shown` when the state alone tells you what to draw. Rayner keeps the picture in place and updates it as the steps run. Give moving parts stable keys to keep their identity. [Views](VIEWS.md) covers coordinating several pictures or changing their placement.
 
 ## A local example does not replace the model
 
@@ -146,7 +142,9 @@ scope and limits.
 
 ## Events and motion have different jobs
 
-A `Machine` connects the model's `next(state, event)` to its views. `send` submits
+In [Hanoi](../scenes/tutorial/hanoi/scene.ts) the step that moves the biggest disk says `send: [largest]`. The model decides which disk moves and where it lands. The [drawing](../scenes/tutorial/hanoi/picture.ts) gives it a path over the pegs. Removing the custom path would change how the disk travels and leave the solution intact.
+
+For direct control over several views or the moment readers get controls, a `Machine` connects the model's `next(state, event)` to its views. `send` submits
 one event; `sendSequence` submits an ordered list, whether freshly authored for a
 guided explanation or taken from a reader's recorded events. For the
 [tutorial's door](../scenes/tutorial/door/scene.ts), starting open:

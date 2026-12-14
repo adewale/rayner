@@ -1,5 +1,7 @@
 # Machines: a model driven by events
 
+What happens if a reader tries to put a big disk on a smaller one? In [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle), the same rule that guides the solution refuses the move and says why. For a single picture, give `steps` the drawing, legal event names and `next`, the rule that returns the new state or a refusal. Use the controls below for multiple drawings, bounded exploration or a custom point where the reader takes over.
+
 A `Machine` is a scene's model driven by events. The scene replays events through it as one
 schedule, `rayner check` draws and checks states up to the machine's exploration limit (256 per origin by default), and the
 player gives the reader a button per event at each step where the author offers the machine. The default is its last played step

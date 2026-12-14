@@ -1,8 +1,10 @@
 # Judging an explainer
 
-Use this to judge whether a reader-paced explainer teaches, not how polished its animation is. It asks for a judgement with evidence rather than a score. Scores from earlier editions, such as the /24 totals in the assessments kept in [Git history at ce11e0a](https://github.com/adewale/rayner/tree/ce11e0ac611cc7b4babc24a573039ef96f179c3f/docs/evidence), measured adherence to a list and are not comparable with anything here.
+After the last step, change one assumption. Could someone use what they just saw to predict the result **and say why**? Try it before reading the author's notes.
 
-The criteria are 3Blue1Brown's Summer of Math Exposition's, with Grant Sanderson's advice on the craft behind them; the skill's [Script first](../skills/rayner-explainers/SKILL.md#script-first) cites them and says how to write for them.
+In Hanoi a reader might remember that disk 3 goes to C on move four. Change the destination to B. A reader who can explain why the smaller disks must now wait on C has learned something that survives the change.
+
+Use [the authoring Skill](../skills/rayner-explainers/SKILL.md#start-with-one-question) to turn the first missing inference into a concrete edit. Describe what the page gives the reader and what they still have to guess. A passing render check cannot establish understanding.
 
 ## How to read
 

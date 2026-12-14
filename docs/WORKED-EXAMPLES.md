@@ -146,7 +146,7 @@ The comments come from evaluating each comparison. `TransformDiff` animates the 
 npm run rayner -- preview scenes/tutorial/lru-mru --watch
 ```
 
-Which cache entry should you drop? Change only the last four requests to reverse the winner. Then predict what a second request for B would change just before D arrives. Here the same two columns persist while a different row lights up. A [view](VIEWS.md) keeps those columns tied to the model.
+Which cache entry should you drop? Change only the last four requests to reverse the winner. Then predict what a second request for B would change just before D arrives. Here the same two columns persist while a different row lights up. A single drawing follows the model. On the verdict step, change only the highlighted row with `shown`. Both caches still contain the same items they held one step earlier.
 
 ### `script.md`
 
@@ -286,58 +286,52 @@ export default class LruMru extends Scene {
     const after = (n: number) => comparison(lru.slice(0, n), mru.slice(0, n));
     const full = lru[FILL.length - 1]!.cache;
     const lruOut = lru[FILL.length]!.evicted!, mruOut = mru[FILL.length]!.evicted!;
-    await this.step('full', {
-      title: 'Same items, same order', line: `${INCOMING} needs a slot. Which item will LRU drop?`,
-      caption: `Both caches hold ${full.join(', ')} from newest to oldest. ${INCOMING} is missing. LRU keeps recent items, while MRU makes room by dropping the most recent one.`,
-      predict: { options: full, answer: lruOut },
-    });
-    this.state = after(FILL.length);
-    const cache = s.view(({ Requests, ...rows }, sh, drawing) =>
-      card(drawing, [
-        ['Requests', Requests],
-        ['Slots', FILL.length],
-        ...Object.entries(rows).map(([label, values]) => [label, ...values] as const),
-      ], { columns: ['LRU', 'MRU'], width: 6.8, size: 0.3, lit: sh.lit === null ? null : { row: sh.lit }, key: 'cache' }));
-    await s.enter(cache, { runTime: 0.35 });
-
-    await this.step('evict', {
-      title: `${INCOMING} evicts opposite ends`,
-      line: `LRU drops ${lruOut}, the oldest; MRU drops ${mruOut}, the newest.`,
-      caption: `LRU evicts the item used longest ago, ${lruOut}. MRU evicts the most recent one, ${mruOut}. Now request ${NEXT[next][0]}. Which cache still holds it?`,
-    });
-    this.state = after(FIRST.length);
-    this.shown.lit = 'Evicted';
-    await cache.sync();
-
     const lruHits = hits(lru).length, mruHits = hits(mru).length;
     // Insert one hit before the same eviction. The question and its reveal share this run.
     const again = 'B', alternate = [...FILL, again, INCOMING];
     const replay = run('mru', FILL.length, alternate);
     const changed = replay.at(-2)!, victim = replay.at(-1)!.evicted!;
     if (!changed.hit || victim === mruOut) throw new Error('Choose a hit that changes the MRU victim');
-    await this.step('rest', {
-      predict: {
-        prompt: `Try ${alternate.join(' ')} instead. The second ${again} is a hit. Which item does MRU drop for ${INCOMING}?`,
-        options: replay[FILL.length - 1]!.cache,
-        answer: victim,
+    await s.steps([
+      {
+        id: 'full', state: after(FILL.length),
+        title: 'Same items, same order', line: `${INCOMING} needs a slot. Which item will LRU drop?`,
+        caption: `Both caches are full. Read ${full.join(', ')} from newest to oldest. A request for an item already here is a hit. ${INCOMING} is a miss, so one item must go. LRU drops the least recently used item. MRU drops the most recently used.`,
+        predict: { options: full, answer: lruOut },
       },
-      title: `LRU ${lruHits} hits, MRU ${mruHits}`,
-      caption: next === 'loop'
-        ? 'The loop asks for A, B, C and D again. LRU dropped A for D. Getting A back costs B, the next request. The pattern repeats and all eight requests miss. MRU dropped C, so A, B and D hit and only C misses on the second pass.'
-        : 'C and D now alternate. LRU still holds both after evicting A, so all four repeats hit. MRU dropped C for D. Putting C back costs D, then putting D back costs C, so all four repeats miss.',
+      {
+        id: 'evict', state: after(FIRST.length), shown: { lit: 'Evicted' },
+        title: `${INCOMING} evicts opposite ends`,
+        line: `LRU drops ${lruOut}, the oldest; MRU drops ${mruOut}, the newest.`,
+        caption: `LRU evicts the item used longest ago, ${lruOut}. MRU evicts the most recent one, ${mruOut}. Now request ${NEXT[next][0]}. Which cache still holds it?`,
+      },
+      {
+        id: 'rest', state: after(requests.length),
+        predict: {
+          prompt: `Try ${alternate.join(' ')} instead. The second ${again} is a hit. Which item does MRU drop for ${INCOMING}?`,
+          options: replay[FILL.length - 1]!.cache,
+          answer: victim,
+        },
+        title: `LRU ${lruHits} hits, MRU ${mruHits}`,
+        caption: next === 'loop'
+          ? 'The loop asks for A, B, C and D again. LRU dropped A for D. Getting A back costs B, the next request. The pattern repeats and all eight requests miss. MRU dropped C, so A, B and D hit and only C misses on the second pass.'
+          : 'C and D now alternate. LRU still holds both after evicting A, so all four repeats hit. MRU dropped C for D. Putting C back costs D, then putting D back costs C, so all four repeats miss.',
+      },
+      {
+        id: 'verdict', shown: { lit: 'Hits' },
+        line: `In ${alternate.join(' ')}, the hit changes the order to ${changed.cache.join(' ')}. MRU now drops ${victim}.`,
+        title: next === 'loop' ? 'A loop favours MRU' : 'Reuse favours LRU',
+        caption: next === 'loop'
+          ? `On the card’s original loop MRU hits ${mruHits} times and LRU ${lruHits}. Four items do not fit in three slots, which is when Chou and DeWitt recommend MRU for a repeated scan; a file that fits should stay in memory. The counts leave out what tracking recency costs.`
+          : `On the card’s original pattern LRU hits ${lruHits} times and MRU ${mruHits}, because the items just used are the next ones requested. The counts cover eight requests through three slots and leave out what tracking recency costs.`,
+      },
+    ], {
+      draw: ({ Requests, ...rows }, drawing, sh) => card(drawing, [
+        ['Requests', Requests],
+        ['Slots', FILL.length],
+        ...Object.entries(rows).map(([label, values]) => [label, ...values] as const),
+      ], { columns: ['LRU', 'MRU'], width: 6.8, size: 0.3, lit: sh.lit === null ? null : { row: sh.lit }, key: 'cache' }),
     });
-    this.state = after(requests.length);
-    await cache.sync();
-
-    await this.step('verdict', {
-      line: `In ${alternate.join(' ')}, the hit changes the order to ${changed.cache.join(' ')}. MRU now drops ${victim}.`,
-      title: next === 'loop' ? 'A loop favours MRU' : 'Reuse favours LRU',
-      caption: next === 'loop'
-        ? `On the card’s original loop MRU hits ${mruHits} times and LRU ${lruHits}. Four items do not fit in three slots, which is when Chou and DeWitt recommend MRU for a repeated scan; a file that fits should stay in memory. The counts leave out what tracking recency costs.`
-        : `On the card’s original pattern LRU hits ${lruHits} times and MRU ${mruHits}, because the items just used are the next ones requested. The counts cover eight requests through three slots and leave out what tracking recency costs.`,
-    });
-    this.shown.lit = 'Hits';
-    await cache.sync();
   }
 }
 ```
@@ -367,42 +361,98 @@ export function drawSlots(s: DrawContext, policy: string, cache: readonly string
 - `tile` with `raised: true` draws a slot as a structure's body, in use when `active`. Given a `key`, it keys its two parts, the box and its label, and `addAll` adds them under their own keys. A slot is keyed by its item, so when C moves from newest to second, `view.sync()` slides it there instead of fading one C out and another in.
 - `connector` draws a line through points, with rounded corners when there are any. It is a `Line`, so `rayner check` fails one that crosses a label.
 
-In the scene, `s.view((st, _shown, drawing) => new Group(drawSlots(drawing, 'LRU', st.lru, 1), drawSlots(drawing, 'MRU', st.mru, -1)), 'center')` makes it a view of the state, and `check` redraws it from every step's state as it does the card. For motion that explains, such as a request travelling to the cache, `beats` and `flight` author a machine's transition in which changed words are replaced and a token flies its route ([transitions in beats](REFERENCE.md#transitions-in-beats)).
+To draw these rows, give `steps` one drawing that calls `drawSlots` for each policy. Use the item as its key within a row. On a cache hit you can then follow the same item to the front. For a request travelling between the rows, see [transitions in beats](REFERENCE.md#transitions-in-beats).
 
 ## Explore a puzzle
 
-Try moving the disks yourself after the guided solution. This is [`scenes/tutorial/hanoi`](../scenes/tutorial/hanoi), a Tower of Hanoi that starts with three disks. Use **Disks** to try a taller tower. `rayner check` explores each arrangement at each offered size, including all 27 arrangements of three disks and all 81 of four. The test in [`test/explain-tutorial.test.ts`](https://github.com/adewale/rayner/blob/main/test/explain-tutorial.test.ts) fails if the files below differ from those in the repository.
+Run `npm run rayner -- preview scenes/tutorial/hanoi --watch`. Move all three disks from A to C. You can take only the top disk from a peg. It can land on an empty peg or a larger disk.
 
-![The explainer's four steps for three disks: the tower on peg A; disks 1 and 2 moved to B; disk 3 moved to C; the tower rebuilt on C after 7 moves.](https://raw.githubusercontent.com/adewale/rayner/main/docs/images/hanoi-steps.png)
+**Focus on disk 3.** Its two smaller neighbours block it. Where can they wait if disk 3 goes directly to C?
 
-The script's header is what the explainer must achieve. Rayner reads it: the question is the page's title, some step must state the answer, the player asks the reader questions (the script's `## Check yourself` list), and the page says what the model is checked against. Below the header is the author's own reasoning:
+1. A must be clear above disk 3 and C must be empty. That leaves B. Getting the small tower there takes three moves. Move 1 to C, 2 to B, then 1 to B.
+2. Move disk 3 to C. Every remaining disk fits on top of it.
+3. The puzzle on B is familiar. Move the small tower once more, using A as the spare. Three moves, one move, three moves.
+
+Try it yourself from A. Then select **4**. The seven moves you just learned can now move the top three disks out of the way. How many more moves do you need?
+
+### The story in code
+
+Read the `send` lines first. The story asks for three things, to clear the biggest disk, move it and rebuild. The [model](../scenes/tutorial/hanoi/model.ts) supplies the moves. One [drawing](../scenes/tutorial/hanoi/picture.ts) shows each result, whether you or the story chose the move.
+
+<!-- hanoi/scene.ts -->
+```ts
+import { Scene } from 'rayner';
+import { setting, settingsOf, stage } from 'rayner/explain';
+import { MOVES, finished, next, plan, start } from './model.ts';
+import { drawTower, lift, sayTower } from './picture.ts';
+
+export default class Hanoi extends Scene {
+  static meta = { sources: ['https://en.wikipedia.org/wiki/Tower_of_Hanoi'] };
+  static settings = [setting('disks', 'Disks', ['3', '4'], '3')];
+  override state = start(Number(settingsOf(this, Hanoi).disks));
+
+  override async construct() {
+    const n = this.state.pegs[0]!.length;
+    const [clear, largest, rebuild] = plan(n);
+    const pegs = ['A', 'B', 'C'];
+    const spare = pegs.find(peg => !largest.includes(peg))!;
+    const half = clear.length, total = half + 1 + rebuild.length;
+
+    await stage(this, { headingSize: 0.54 }).steps([
+      {
+        id: 'start', title: 'Move the tower from A to C',
+        caption: `Move one top disk at a time to an empty peg or onto a larger disk. Disk ${n} is the biggest. How can you uncover it?`,
+        predict: { prompt: `Where must the smaller disks wait so disk ${n} can go straight to C?`, options: pegs, answer: spare },
+      },
+      {
+        id: 'clear', title: 'Park the smaller tower on B', send: clear,
+        caption: `A must be clear above disk ${n}. C must be empty to receive it. That leaves B. ${n === 3
+          ? 'Replay the three moves. Disk 1 borrows C, disk 2 goes to B, then disk 1 joins it on B.'
+          : 'Moving the smaller tower is the same puzzle with B as the goal. You can borrow C along the way.'}`,
+      },
+      {
+        id: 'largest', title: `Disk ${n} goes to C`, send: [largest],
+        caption: `Disk ${n} is home. Every smaller disk can sit on it, so treat C like an empty peg. How would you move the tower on B to C using A as the spare?`,
+      },
+      {
+        id: 'solved', title: `${half} + 1 + ${half} = ${total} moves`, send: rebuild,
+        caption: `The smaller tower moves twice and the largest disk once. A to B and B to C are the same puzzle with different peg names. Each takes ${half} ${half === 1 ? "move" : "moves"}. Try it from A. Can you finish in ${total} moves?`,
+      },
+    ], {
+      events: MOVES, next, end: t => finished(t, n) ? 'the tower is on C' : undefined,
+      draw: drawTower, describe: sayTower, transition: lift, runTime: 1,
+    });
+  }
+}
+```
+
+<details>
+<summary>How the puzzle works and how to check the solution</summary>
+
+The question and two practice problems come from the script. The final question tests the same idea on a larger tower.
 
 <!-- hanoi/script.md -->
 ```md
-# How few moves can carry a tower to another peg?
+# How do you solve the Tower of Hanoi?
 
-- **Reader:** knows how to move a disk and wants to find the shortest route.
+- **Reader:** has never played the puzzle.
 - **Answer:** the smaller tower moves twice and the largest disk once.
-- **Changed condition:** add one disk. The smaller tower must reach B first, so the opening move switches pegs. The minimum doubles and increases by one.
-- **Reader's own work:** predict the minimum, then predict the first move for a tower one disk taller. Try a different route from A and see if it beats the guided one.
+- **Changed condition:** add a disk. The whole old puzzle now has to be solved twice, once on each side of the new largest disk’s move.
+- **Reader's own work:** choose where the smaller disks must wait, then solve the puzzle from A.
 - **Checked against:** nothing external. In `model.test.ts`, a search of every arrangement from two through six disks checks the shortest solution for each size.
 - **Grounding:** none
-- **Leaves out:** extra pegs and other puzzle rules. The drawing is for two through five disks. The question about one more disk can reach six.
+- **Leaves out:** extra pegs and other rules.
 
 ## Check yourself
 
-1. Suppose the tower must end on B instead. Where must disks 1 and 2 be when disk 3 moves?
-   On C: disk 3 needs B empty to land there, so the smaller tower waits on the other peg.
-2. How few moves carry five disks, and where does disk 1 go first?
-   31: the four-disk tower moves twice, 15 moves each time, and disk 5 once. Disk 1 goes first to C, as it does for three disks.
+1. Suppose the tower must end on B instead. Where must disks 1 and 2 be when disk 3 moves directly from A to B?
+   On C. Disk 3 needs B empty to land there.
+2. If three disks take seven moves, how many do four need?
+   Fifteen. Move the top three to B in seven moves, move disk 4 to C, then bring the three across in seven more.
 
 ## Why this explainer
 
-The largest disk cannot move until the smaller tower is out of the way. To go directly from A to C it needs C empty too. The smaller tower must therefore reach B. After the largest disk lands, moving that same tower from B to C costs just as much. Going by way of B would require yet another transfer.
-
-Adding a disk turns the whole solution into the first part of the next one. Its destination changes from C to B. Ask where disk 1 goes before explaining why switching the two pegs switches the first move.
-
-The guided solution ends on C. The reader can start over from A, try a different first move and see why an illegal move is refused.
+Start with the bottom disk. The smaller disks have to form a tower on the spare peg before the bottom disk can move. After it lands, the smaller tower still has to travel to the goal. Taking the bottom disk on a detour adds a move and forces another transfer of the smaller tower.
 ```
 
 The model gives each move its effect or a reason for refusing it. Its [test](../scenes/tutorial/hanoi/model.test.ts) searches every arrangement for two through six disks and compares the shortest routes with `solve()`. The [scene test](../scenes/tutorial/hanoi/scene.test.ts) searches again using a separate representation of the puzzle, then checks every move and both predictions.
@@ -455,59 +505,6 @@ export function solve(n: number, from = 'A', to = 'C', spare = 'B'): Move[] {
 export const finished = (t: Tower, n: number) => t.pegs[2]!.length === n;
 ```
 
-The scene is the explanation: each step's words, and which moves it plays. How one arrangement looks is in [`picture.ts`](../scenes/tutorial/hanoi/picture.ts). The last step is live: once the tower is on C, the reader's own moves start again from A:
-
-<!-- hanoi/scene.ts -->
-```ts
-import { Scene } from 'rayner';
-import { stage, setting, settingsOf, Machine } from 'rayner/explain';
-import { MOVES, endpoints, finished, next, plan, solve, start } from './model.ts';
-import { drawTower, lift, sayTower } from './picture.ts';
-
-export default class Hanoi extends Scene {
-  static meta = { sources: ['https://en.wikipedia.org/wiki/Tower_of_Hanoi'] };
-  static settings = [setting('disks', 'Disks', ['3', '4'], '3')];
-  override state = start(Number(settingsOf(this, Hanoi).disks));
-
-  override async construct() {
-    const n = this.state.pegs[0]!.length, [clear, largest, rebuild] = plan(n);
-    const half = clear.length, total = half + 1 + rebuild.length;
-    const trip = `${half} ${half === 1 ? 'move' : 'moves'}`;
-    const taller = solve(n + 1), firstPeg = taller[0]!.at(-1)!;
-    // Compare the full route with stopping at the largest move or counting one visit per disk per peg.
-    const guesses = [half + 1, n * this.state.pegs.length, total].sort((a, b) => a - b).map(String);
-    const s = stage(this, { headingSize: 0.54 });
-    const tower = s.view(drawTower);
-    const machine = new Machine(this, {
-      events: MOVES, next, views: [tower], runTime: 1,
-      end: t => finished(t, n) ? 'the tower is on C' : undefined,
-      transition: t => lift(t.choreograph(tower), endpoints(t.before, t.event).from.at(-1)!),
-    });
-
-    await this.step('start', { title: 'From A to C', line: 'How few moves will it take?',
-      caption: `Move one top disk at a time. Place it on an empty peg or a larger disk. What must happen before disk ${n} can move?`,
-      predict: { options: guesses, answer: String(total), reveal: 'solved' } });
-    await s.enter(tower, { describe: () => sayTower(this.state) });
-    s.opening(tower, { keep: true });
-
-    await this.step('clear', { title: 'Make room', line: `${trip} to park the smaller tower on B`,
-      caption: `To move disk ${n} from A to C, uncover it and leave C empty. That puts the smaller tower on B. Watch disk 1. It goes first to ${clear[0]!.at(-1)}. What if one more disk sat beneath the whole tower?`,
-      predict: { prompt: `With ${n + 1} disks, where should disk 1 go first?`, options: ['B', 'C'], answer: firstPeg } });
-    await machine.sendSequence(clear);
-
-    await this.step('largest', { title: 'Move the largest disk', line: `Disk ${n} is home after ${half + 1} moves`,
-      caption: `With ${n + 1} disks, disk 1 goes first to ${firstPeg}. The tower you see here would have to reach B first. Swapping B and C swaps its first move too. Back to ${n} disks. How many moves remain?` });
-    await machine.send(largest);
-
-    await this.step('solved', { title: `${half} + 1 + ${half} = ${total} moves`, line: 'Can you do it in fewer?',
-      caption: `The smaller tower moves twice and the largest disk once. Each trip with the smaller tower takes at least ${trip}. Add one disk and this whole route becomes one trip. That gives ${total} + 1 + ${total} = ${taller.length} moves. Try your own route from A. A refused move tells you why.` });
-    await machine.sendSequence(rebuild);
-  }
-}
-```
-
-Preview the puzzle with `npm run rayner -- preview scenes/tutorial/hanoi --watch`.
-
-To offer a shorter tower, include `'2'` at the start of the **Disks** choices. Keep the final argument `'3'` so a link without a size still opens on three disks. Select **2**. After one move, disk 1 is on B. Predict its first destination if you added a disk underneath, then switch to **3** and check the first move. The same plan gives the choices, the animation and the count. The drawing supports two through five disks.
+</details>
 
 When editing this repository, run `node tools/repo/docs-code.ts --write` to refresh the printed source blocks.
