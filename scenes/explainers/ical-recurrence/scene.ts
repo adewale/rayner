@@ -114,6 +114,7 @@ export default class IcalRecurrenceExplainer extends Scene {
     });
     await s.clear();
     this.state.series = calendarObject(SERIES);
+    const masterLength = lines(SERIES).length;
     // Only the latest edit contributes added lines.
     const codeView = await s.code(st => {
       const history = [field(st, 'series'), st.invite, st.change].filter(v => v !== undefined);
@@ -126,7 +127,7 @@ export default class IcalRecurrenceExplainer extends Scene {
         title: 'Alice’s stored object, some lines left out',
         lines: current,
         added,
-        lit: st.change?.change === 'none' ? { lines: [0, versions[0]!.length - 1], as: 'the master' } : null,
+        lit: st.change?.change === 'none' ? { lines: [masterLength, current.length - 1], as: 'the override' } : null,
         key: 'stored',
       };
     });
@@ -189,6 +190,7 @@ export default class IcalRecurrenceExplainer extends Scene {
     });
     this.state.change = { ...alice, change };
     await updateCalendar(change === 'none' ? 0.3 : 0.45);
+    if (change === 'none') s.opening(...codeView.current.code.lines.slice(0, masterLength));
 
     // ------------------------------------------------------------------ copies
     // Keep both timelines aligned to the organiser’s six slots, even when a copy has no rule.
