@@ -88,10 +88,10 @@ export default class BirthdayParadox extends Scene {
         id: 'pairs',
         title: `Every pair drawn: ${people} people make ${pairs} pairs`,
         line: `Your column has ${others} squares. Matching you with an even chance would take ${evenOthers}.`,
-        caption: `${answerOf(this)}. ${people} people × ${others} partners counts each pair twice. Divide by two to get ${pairs}. Doubling from ${five.people} to ${ten.people} people takes you from ${five.pairs} pairs to ${ten.pairs}. ${
+        caption: `${answerOf(this)}. Each new card adds one square for every card before it. ${people} × ${others} counts each pair twice, so halve it. Doubling from ${five.people} to ${ten.people} people turns ${five.pairs} pairs into ${ten.pairs}. ${
           matchedPairs.length
-            ? `The red squares are this room’s matches, on ${listed(shared)}.`
-            : `No square here pairs two cards with the same date.`
+            ? `Red squares mark matches on ${listed(shared)}.`
+            : `No dates match here.`
         } Try ${alternatives[0]!.label} people. Compare your column with the triangle.`,
         state: { people, pairs, others, chance, one, even, evenPairs, evenOthers, matchedPairs, sharedDates: shared, doubling },
         draw: (st, s) =>
