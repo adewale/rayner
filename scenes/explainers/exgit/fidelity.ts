@@ -19,6 +19,14 @@ export async function check(trace: Trace, values: Record<string, string>): Promi
         : [['100644', 'hello.txt', nextBlob]],
     ),
     c2 = repo.commit({ tree: t2, parents: [c1], author: AUTHOR, message: 'second\n' });
+  // The browser checks that the entire panel is visible. Read back the highlighted
+  // entry and both hex ids independently, including all digits after each short name.
+  const tree = pictureWordsAt(trace, 'tree').full;
+  assert.ok(tree.includes('100644 hello.txt\\0 (focused)'));
+  const blobId = /blob ([a-f0-9]{7}) \(focused\); 4:\s*([a-f0-9]{33}) \(focused\)/.exec(tree);
+  const treeId = /sha1 ([a-f0-9]{7}); 6:\s*([a-f0-9]{33})\./.exec(tree);
+  assert.equal(blobId?.slice(1).join(''), hello);
+  assert.equal(treeId?.slice(1).join(''), t1);
   assertStepState(trace, 'hashes', {
     hello,
     t1,
