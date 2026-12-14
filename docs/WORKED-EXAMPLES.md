@@ -92,6 +92,8 @@ In `const hop`, change only `Reply` to `D1`. Keep the list around the pair.
 const hop = [['KV', 'D1']] as const;
 ```
 
+Preview captures the diagram. If you’re working entirely in the terminal, run `npm run rayner -- snapshots try` once before `see`. Changing the hop reuses the same diagram.
+
 Replay the same step with `npm run --silent rayner -- see try --link '?step=next'`. Look for `Travelled: KV cache → D1: miss`. The trail keeps that link marked after the token disappears. The diagram alone cannot establish which path a real request took. [Diagram capture](REFERENCE.md#diagrams)
 
 </details>
@@ -132,7 +134,7 @@ In a checked explanation, put the comparison in `model.ts` and test the values b
 
 At 5 the result flips from false to true. Set `n` to 4. Both rules accept it. At 6 both reject it. Does that mean only 5 changes? Try 5.5. Every number from 5 up to, but excluding, 6 now passes. Change `limit` to 7 and predict where that interval moves.
 
-To compare the two results in a terminal, run `npm run --silent rayner -- see try --link '?step=before'` and repeat with `?step=after`. Append `--json` to inspect the code in `step.drawing`.
+To compare the two results in a terminal, run `npm run --silent rayner -- see try --link '?step=before'` and repeat with `?step=after`. Append `--json` to compare the lines in `step.derived.picture.entries[0].items`.
 
 The comments come from evaluating each comparison. `TransformDiff` animates the edit. Aligning the left edges keeps the unchanged first line still as `false` becomes `true`.
 

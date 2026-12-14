@@ -38,7 +38,8 @@ When position carries meaning, supply `draw` on that step. When a diagram or cod
 
 Prefix commands with `npx rayner` in an installed project or `npm run --silent rayner --` in a checkout. This keeps npm’s banner out of the JSON.
 
-- Moment — `see <folder> --link '<copied link>' --json` runs local code. Match the revision. Inspect `step` for the authored moment and `live` for replayed events. For a code diff, compare `step.drawing` at both links. The code can change while `step.state` stays empty. Omit private data from links and logs.
+- Moment — `see <folder> --link '<copied link>' --json` runs local code. Match the revision. Inspect `step` for the authored moment and `live` for replayed events. Omit private data from links and logs.
+- Diagram or diff — the picture can change while `step.state` stays empty. In the worked examples, read `step.derived.picture.entries[0]`. Compare `marked.travelled` for the route or `items` for the code lines. Without a first preview, capture the Mermaid diagram with `snapshots <folder>` before replay.
 - Rule — run the model test. For finite models, `exploreModel` from `rayner/testing` finds shortest paths to explored states. Replay failures against the real system.
 - Picture — `preview <folder> --watch` reloads the same step on save. Replay the transition. Use `film` for hard-to-see frames.
 - Shared change — inspect `describe` and run `check <folder> --json` across affected examples. Follow [test ownership](../../docs/TESTING.md).
