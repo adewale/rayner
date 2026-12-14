@@ -161,7 +161,7 @@ export default class CacheMRExplainer extends Scene {
       title: 'Replayed on the diagram, the diff adds KV and a hit path',
       line: 'A hit goes from KV to Reply; a miss falls through to D1.',
       caption:
-        'KV stores a copy under a key such as user:7. The shortcut from KV to Reply is the early return in the code. What if D1 finds no user? KV saves a JSON null. On the next lookup, null fails the if (hit) test, so the request takes the longer path to D1 again.',
+        'The edit removes the handler’s edge to D1. The handler now asks KV for user:7 first. A hit takes the shortcut to Reply because if (hit) returns immediately. What if D1 finds no user? KV stores a JSON null. On the next lookup, null fails that test, so the handler asks D1 again.',
     });
     // The diff's bars and what they said go; the diagram takes the same edit.
     await this.play(...[bars, lookup.outline, ...said].map((m) => new FadeOut(m, { runTime: 0.4 })));
