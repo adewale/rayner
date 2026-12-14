@@ -155,7 +155,7 @@ export default class Conversations extends Scene {
     await this.step('open', {
       title: 'Two agents are talking about your jacket',
       line: 'Who actually wrote the reply?',
-      caption: 'Your agent asks the shop to exchange the jacket on order 1042. The shop returns 201 and Conversation ID cnv_8f3Kd2. It has accepted the message. The reply will arrive separately. Look for two clues in the next event. Which side sent it? Was the writer human?',
+      caption: 'Your AI agent asks the shop’s AI to exchange the jacket on order 1042. They use Poppy, the Personal Agent Protocol. The shop replies 201 with Conversation ID cnv_8f3Kd2. That confirms the conversation has started. Has anyone agreed to the exchange yet?',
     });
     await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
     await play();
@@ -163,7 +163,7 @@ export default class Conversations extends Scene {
     await this.step('read', {
       title: 'Replies are read, not returned',
       line: 'The first reply comes from the shop’s AI.',
-      caption: `Your agent reads events from its last cursor until working is false. Check the role and author.type on each turn. ${answerOf(this)}. Ask for a person here, or follow the handoff.`,
+      caption: `The answer arrives as an event. Your agent uses the last event ID as a bookmark called a cursor. It reads events after that point until working is false. The role field identifies the side, user or company. The author.type field identifies the writer, human or agent. ${answerOf(this)}. Ask for a person here, or follow the handoff.`,
     });
     await play();
     machine.offer();
@@ -171,7 +171,7 @@ export default class Conversations extends Scene {
     await this.step('person', {
       title: 'Alex takes over at the shop',
       line: 'The shop stays on the same side. The writer changes.',
-      caption: 'While handoff is pending the shop’s AI can still reply. Had nobody been free, it would explain why. When Alex joins, responder changes to human. Now Alex wants to speak directly to you.',
+      caption: 'While the shop looks for a person, its AI can still reply. Had nobody been free, the AI would explain why. When Alex joins, responder changes to human. Compare Alex’s message with the AI’s. Both have role company. Now Alex wants to speak directly to you.',
       predict: {
         prompt: 'Will that invitation alone open a Direct Conversation?',
         options: ['Yes', 'No'], answer: openDirectOf(after.find(w => w.invited)!) ? 'Yes' : 'No',

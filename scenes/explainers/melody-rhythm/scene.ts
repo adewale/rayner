@@ -73,7 +73,7 @@ export default class MelodyRhythm extends Scene {
         id: 'listen',
         title: 'Same eight notes. Do they land on the same beats?',
         line: 'Tap eight steady beats with A. Keep tapping through B. Does a tap fall inside a note?',
-        caption: `Each rectangle is a note: left to right is time, height is pitch and width is how long it sounds. Both versions play C D E G E D C C on the same instrument at ${bpm} BPM. ${holds ? 'Play A, then B. Does one of them seem to pull against the beat somewhere? Where?' : 'Listen for the fifth tap. Now try the other timing for B. What changes under your finger?'}`,
+        caption: `Each rectangle is a note. Its left edge marks when the note starts, its width tells you how long to hold it, and higher notes sit higher on the page. Both versions play C D E G E D C C on the same instrument at ${bpm} BPM. ${holds ? 'Play A, then B. Does one of them seem to pull against the beat somewhere? Where?' : 'Listen for the fifth tap. Now try the other timing for B. What changes under your finger?'}`,
         ...melody,
         draw: (st, s) => scorePicture(s, st.clips, { bare: true, footer: 'Left to right: time. Higher: a higher pitch.' }),
       },
@@ -100,7 +100,7 @@ export default class MelodyRhythm extends Scene {
           answer: flat[1]!.notes.some(onTheOne) ? 'Yes' : 'No',
         },
         caption: holds
-          ? `B lengthens the first E, delaying G; shortening the E after G puts D back on beat 2. ${answer} This shift from strong beats to weaker parts is syncopation.`
+          ? `Count “4 and 1”. The first E lasts an extra half beat, so G starts on “and”. ${answer} This is syncopation. The next E gives back that half beat, bringing D back onto beat 2.`
           : `Here B has A’s starts and lengths. G ends at the bar line and E starts on the 1, so this control has no shifted starts. ${answer} Only that version starts G late enough to hold it across the bar line.`,
         ...melody,
         describe,

@@ -74,7 +74,7 @@ export default class UnifiedDiff extends Scene {
     await this.step('header', {
       title: `-${hunk.oldStart},${hunk.oldLines} says: ${hunk.oldLines} lines, starting at line ${hunk.oldStart}`,
       line: 'The old side of a hunk is its context lines and its minus lines.',
-      caption: `The header counts the hunk’s two sides. The old side is what the hunk expects to find: its context and minus lines, ${hunk.oldLines} lines starting at line ${hunk.oldStart} of the file. The brace marks them. The new side, +${hunk.newStart},${hunk.newLines}, is what the hunk leaves: context and plus lines, ${hunk.newLines} lines starting at line ${hunk.newStart}. These are line numbers in the author’s file, on the day the patch was made.`,
+      caption: `Read each pair in the @@ header as start, count. To reconstruct the old side, cover the plus lines. The unchanged context and the minus line give the ${hunk.oldLines} lines inside the brace, starting at line ${hunk.oldStart}. Now cover the minus line instead. Context and plus lines give ${hunk.newLines} lines starting at line ${hunk.newStart}, the +${hunk.newStart},${hunk.newLines} in the header. Which lines appear on both sides?`,
     });
     const outline = emphasised(keyed(new SurroundingRectangle(linesBox(PATCH_AT, 3, 3, widest(patchLines)), { buff: 0.04, cornerRadius: 0.08, stroke: accent, strokeWidth: 0.05 }), 'header:outline'), 'outlined: the hunk’s header');
     const braceOn = (from: number, to: number) => new Brace(linesBox(FILE_AT, from, to, WIDE_FILE, { gutter: true }), [-1, 0], { stroke: ink, strokeWidth: 0.04 });

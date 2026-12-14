@@ -106,7 +106,7 @@ export default class ForkExplainer extends Scene {
       predict: { options: ['Yes', 'No'], answer: r10(slow) === 200 ? 'Yes' : 'No' },
       title: '“R10 is accepted at every rate”',
       line: `At ${perSecond(UNBUILT)}, a rate the page doesn’t offer, is it still true?`,
-      caption: `The token-bucket page offers ${RATES.join(', ')} tokens a second, the only rates its reader can choose. The caption says “R10 is accepted at every rate shown”. Drop that final word and you have a stronger claim. Would it survive a test at ${UNBUILT}?`,
+      caption: `A request costs one token. The token-bucket page offers refills at ${RATES.join(', ')} tokens a second, the only rates its reader can choose. “R10 is accepted at every rate shown”. Drop “shown”. Would the tenth request still pass at ${UNBUILT} tokens a second?`,
     });
     await s.clear();
     this.state.offered = offered.map(r => ({ rate: r.rate, r10: r10(r) }));
@@ -135,7 +135,7 @@ export default class ForkExplainer extends Scene {
     await this.step('untested', {
       title: `At ${perSecond(UNBUILT)}, R10 finds ${slow.found.toFixed(1)} tokens and is refused`,
       line: 'The sentence holds at every rate the page built and fails at one it never built.',
-      caption: `At ${perSecond(UNBUILT)}, R10 still needs a whole token. After ${counted(TIMES.at(-1)!, 'second', { words: true })} only ${slow.found.toFixed(1)} tokens have come back, so R10 gets 429. The caption described the offered inputs, not arbitrary rates. ${answer}.`,
+      caption: `The first five requests empty the bucket. At ${perSecond(UNBUILT)}, after ${counted(TIMES.at(-1)!, 'second', { words: true })} only ${slow.found.toFixed(1)} tokens have come back, so R10 gets 429. It still needs one whole token. “Shown” matters. ${answer}.`,
     });
     this.state.unbuilt = { rate: slow.rate, r10: r10(slow), found: slow.found };
     this.state.runs = [...offered, slow];

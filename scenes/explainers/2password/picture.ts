@@ -31,7 +31,7 @@ export function frames(stage: Stage, answer: string, launched: ReturnType<typeof
       id: 'reader-boundary',
       title: 'Answer: only the app gets a different value',
       line: `Switch the fictional key. The reference stays the same.`,
-      caption: `${answer}. Switch the fictional key and compare the app’s value after a fresh launch. You can inspect both sides here. The agent’s request contains the name.`,
+      caption: `${answer}. Switch the fictional key and launch again. Follow the same reference from the agent to op. Each time, op looks up the current value in the vault. The app receives that value, so you still need to trust the app.`,
       state: { ref, value, agentHasValue: false, childHasValue: !!value },
       draw: (st, s) =>
         new Group(

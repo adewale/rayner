@@ -88,7 +88,7 @@ export default class BirthdayParadox extends Scene {
         id: 'pairs',
         title: `Every pair drawn: ${people} people make ${pairs} pairs`,
         line: `Your column has ${others} squares. Matching you with an even chance would take ${evenOthers}.`,
-        caption: `${answerOf(this)}. Each newcomer adds one square for every card before it. Doubling a room from ${five.people} to ${ten.people} more than doubles the pairs, from ${five.pairs} to ${ten.pairs}. ${
+        caption: `${answerOf(this)}. ${people} people × ${others} partners counts each pair twice. Divide by two to get ${pairs}. Doubling from ${five.people} to ${ten.people} people takes you from ${five.pairs} pairs to ${ten.pairs}. ${
           matchedPairs.length
             ? `The red squares are this room’s matches, on ${listed(shared)}.`
             : `No square here pairs two cards with the same date.`

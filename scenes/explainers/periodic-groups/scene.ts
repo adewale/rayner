@@ -249,7 +249,7 @@ export default class PeriodicGroupsExplainer extends Scene {
     await this.step('names', {
       title: 'The runs have names; helium needs one move',
       line: 's holds 2, p holds 6, d holds 10 and f holds 14 electrons.',
-      caption: `Each run is a subshell, named by its shell number and a letter for its length: s holds 2, p 6, d 10 and f 14. By the filling rule, ${name}’s runs read ${configText(filling)}. Beryllium’s 2s² fills one run. Neon’s 2s² 2p⁶ completes shell 2, just as helium’s 1s² completes shell 1. That puts helium above neon instead of beryllium. The widths explain the gaps. Helium shows where we also need chemistry.`,
+      caption: `A shell contains smaller groups called subshells, one per run. Read 2p⁶ as shell 2, subshell p, six electrons. The filling rule gives ${name} this electron arrangement, ${configText(filling)}. Beryllium’s 2s² fills one subshell but leaves 2p empty. Neon’s 2s² 2p⁶ fills the whole shell, just as helium’s 1s² fills shell 1. Grouping atoms by their full outer shells puts helium above neon. Stacking by run width alone puts helium above beryllium instead.`,
     });
     await show({ ...base, note: 'names', blocks: true, lit: POSITIONS.length, strip: 'named', helium: 'over-ne', capacity: CAPACITY }, 1.2);
 

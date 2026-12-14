@@ -241,7 +241,7 @@ export default class QuotientFamilialExplainer extends Scene {
             .map((_, i) => (i < 2 ? '0,5' : '1'))
             .join(' + ')}.`,
       caption:
-        `Les parts comptent les personnes qui vivent de ce revenu. Le couple compte pour deux parts. Les deux premiers enfants à charge ajoutent une demi-part chacun, et chaque enfant à partir du troisième une part entière. ` +
+        `Les parts fiscales reflètent la composition du foyer. Le couple marié ou pacsé représente deux parts. Les deux premiers enfants à charge ajoutent une demi-part chacun, et chaque enfant à partir du troisième une part entière. ` +
         (enfants
           ? `Avec ${ENFANTS[enfants]}, ce foyer a ${partsTexte(r.parts)} parts.`
           : 'Sans enfant, ce foyer en reste à deux parts.') +
@@ -549,7 +549,7 @@ export default class QuotientFamilialExplainer extends Scene {
         r25.impot === r.impot
           ? `Taux inchangés${pv} ce foyer paierait le même impôt, ${euros(r.impot)}.`
           : `Taux inchangés${pv} ce foyer paierait ${euros(r25.impot)} au lieu de ${euros(r.impot)}.`,
-      caption: `Pour les revenus 2025, les seuils du barème montent mais les taux ne changent pas. Le fichier du barème ajoute à chaque seuil une valeur pour 2025. Avec aussi le plafond (${euros(PARAMS[2025].plafond)}) et la décote (${euros(PARAMS[2025].decoteSeuil)}) de 2025, le même revenu paierait ${r25.impot === r.impot ? `le même impôt, ${euros(r.impot)}` : `${euros(r25.impot)} au lieu de ${euros(r.impot)}`}.`,
+      caption: `Pour les revenus 2025, les seuils du barème montent mais les taux ne changent pas. La tranche à taux zéro peut donc contenir davantage d’euros par part. Avec aussi le plafond (${euros(PARAMS[2025].plafond)}) et la décote (${euros(PARAMS[2025].decoteSeuil)}) de 2025, le même revenu paierait ${r25.impot === r.impot ? `le même impôt, ${euros(r.impot)}` : `${euros(r25.impot)} au lieu de ${euros(r.impot)}`}.`,
     });
     await s.clear();
     // The thresholds file is a view: which year's file it shows is in `shown.bareme`, and the lines the

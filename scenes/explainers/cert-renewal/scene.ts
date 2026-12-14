@@ -309,7 +309,7 @@ export default class CertRenewalExplainer extends Scene {
         options: ['Under half way through', 'Half to three quarters through', 'Over three quarters through', 'At once, from issue'],
         answer: f30.due === 0 ? 3 : [0.5, 0.75, Infinity].findIndex((top) => f30.due / life.hours < top),
       },
-      caption: `Certbot 3.3 renews when the certificate expires within renew_before_expiry, 30 days unless the renewal file sets it. Let’s Encrypt dates a certificate ${+(BACKDATE * 60).toFixed(1)} minutes before it issues it, so a 90-day one falls due just before the twice-daily run at day ${days(ninety.renewsAt)}, which replaces it.`,
+      caption: `The certificate can be due while the job sleeps. Certbot 3.3 checks whether fewer than 30 days remain, unless you set a different renew_before_expiry. Our job runs every 12 hours. Let’s Encrypt backdates the start by ${+(BACKDATE * 60).toFixed(1)} minutes, so the 90-day certificate crosses the threshold just before the run on day ${days(ninety.renewsAt)}. That run replaces it.`,
     });
     await s.clear();
     const chart = await s.show({ source: oneRenewal }, { box: regionBox('top', { bottom: -0.25 }) });

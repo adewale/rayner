@@ -175,7 +175,7 @@ export default class PgPageExplainer extends Scene {
       line: `Predict: ${w.label} ${w.tuple.data > t.data ? 'adds' : 'saves'} ${Math.abs(w.tuple.data - t.data)} bytes of data. How big is its tuple?`,
       predict: { options: [t.stored - 8, t.stored, t.stored + 8].map((n) => `${n} bytes`), answer: `${w.tuple.stored} bytes` },
       // heap_form_tuple (heaptuple.c:1151-1160); PageAddItemExtended (bufpage.c:310-316).
-      caption: `A row has two allocations: a ${LINE_POINTER}-byte line pointer, which locates it on the page, and the row itself, called a tuple, at the other end: a ${TUPLE_HEADER}-byte header padded to ${t.hoff}, then ${valueWords}, ${t.lpLen} bytes. On a 64-bit build the page gives each tuple a multiple of 8 bytes, ${
+      caption: `Count from both ends of the page. A ${LINE_POINTER}-byte line pointer at one end tells Postgres where to find the row’s tuple at the other. Start with a ${TUPLE_HEADER}-byte header padded to ${t.hoff}, then ${valueWords}. That makes ${t.lpLen} bytes. On this 64-bit build, round up to a multiple of 8, ${
         t.lpLen === t.stored ? `which ${t.lpLen} already is` : `here ${t.stored}`
       }, so the row costs ${t.perRow} bytes, of which ${t.data} are the value${isText ? 's' : ''}.`,
     });

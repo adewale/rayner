@@ -83,7 +83,7 @@ export default class BashExplainer extends Scene {
       title: 'A command line and the empty shell it runs on',
       line: 'Two commands, a pipe and a redirect; the shell starts with no files.',
       caption:
-        'This teaching shell passes strings through a pipeline and writes to an in-memory filesystem. It starts empty. The rules here belong to this model. Test your shell library separately before relying on the same behaviour.',
+        'Read | as “pass this text to the next command” and > as “save the result in a file”. Where can that file live? This teaching shell keeps files in memory, inside a shell value. Other shell libraries can handle writes differently.',
     });
     await s.clear();
     const echo = PIPELINE[0].join(' '), tr = PIPELINE[1].join(' ');
@@ -142,7 +142,7 @@ export default class BashExplainer extends Scene {
       title: 'A pipeline is a reduce over strings',
       line: `Echo sets stdout to ${q(afterEcho)}; tr turns it into ${q(afterTr)}.`,
       caption:
-        'Start with empty text. Echo replaces it with hello and a newline, and tr uppercases it. The note under each builtin is stdout after it runs: one string handed to the next, with no kernel pipe between them.',
+        'Read stdout as the text a command produces. Start with an empty string. Echo replaces it with hello and a newline. The loop hands that string to tr, which uppercases it. That is what “reduce” means here. Each command takes the previous result and supplies the next one.',
     });
     await s.clear();
     this.shown = {};
@@ -263,7 +263,7 @@ export default class BashExplainer extends Scene {
       title: 'cat reads the returned shell',
       line: `The returned shell has ${FILE}, so cat ${prints(result.stdout)}.`,
       caption:
-        'Cat receives the returned shell, finds shout.txt and prints HELLO. The write is visible because the caller passed exec’s returned shell to this call; the original would print nothing.',
+        'cat looks up shout.txt in the shell you pass it. In the returned shell it finds HELLO. In the original the file is missing, and this model prints nothing. An empty file would look the same, so check the file list too.',
     });
     await s.clear();
     this.shown = {};

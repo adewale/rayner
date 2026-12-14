@@ -195,7 +195,7 @@ export default class Ext4SpaceExplainer extends Scene {
     const ratio = times(sp.root, l.metadata);
     await this.step('reserve', {
       title: `Answer: ${sp.percent}% is held back for root, ${ratio} all the metadata`,
-      line: `Which takes more of the ${grouped(l.metadata)} metadata blocks?`,
+      line: `Which needs more space, file records (inode tables) or the recovery log (journal)?`,
       predict: { options: ['Inode tables', 'Journal'], answer: l.inodeTables > l.journal ? 0 : 1, reveal: 'journal' },
       // mke2fs.c:2375-2378, 2832-2833; mke2fs.8.in:637-644; Linux super.c:4255-4283, balloc.c:620-665.
       caption: `${answer}. Metadata uses ${grouped(l.metadata)} blocks (${of(l.metadata)}). Without -m, mke2fs reserves ${grouped(sp.root)} blocks for root. At mount the kernel holds back ${grouped(sp.kernel)} more${
@@ -287,7 +287,7 @@ export default class Ext4SpaceExplainer extends Scene {
           : `The journal is ${bytesOf(l.journal)}, ${ofMeta(l.journal)} of the metadata`,
       line: `It doubles with disk size from 16 MiB to 1 GiB; here ${of(l.journal)} of the disk.`,
       // mkjournal.c:359-378.
-      caption: `mke2fs sizes the journal in steps of disk size, doubling from 16 MiB at 128 MiB to 1 GiB at 128 GiB, and no larger after that. ${name} gets ${grouped(
+      caption: `The journal records updates so ext4 can recover after a crash. It needs room even before you write a file. As disk size rises, mke2fs doubles the journal in steps from 16 MiB at 128 MiB to 1 GiB at 128 GiB, then stops. ${name} gets ${grouped(
         l.journal,
       )} blocks, ${bytesOf(l.journal)}: ${ofMeta(l.journal)} of the metadata and ${of(l.journal)} of the disk.`,
     });

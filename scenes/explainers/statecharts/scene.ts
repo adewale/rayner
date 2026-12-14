@@ -161,7 +161,7 @@ export default class Statecharts extends Scene {
     await this.step('copies', {
       title: 'A POWER_OFF copied onto every state, and one copy missed',
       line: 'Predict: the marked arrows all do the same thing. How could one arrow do the job?',
-      caption: `Try switching off while brewing. That arrow is missing, so the button does nothing. The full design needs four POWER_OFF arrows and one POWER_ON, adding ${coffeeFlat.transitions - coffeePlain} to the original ${coffeePlain}. How would you keep the next state from inheriting the same bug?`,
+      caption: `Try switching off while brewing. That arrow is missing, so the button does nothing. The full design needs four POWER_OFF arrows and one POWER_ON, adding ${coffeeFlat.transitions - coffeePlain} to the original ${coffeePlain}. Repeated arrows are the first sign to look for. Could they share a starting point?`,
     });
     await morph('copies');
 
@@ -169,7 +169,7 @@ export default class Statecharts extends Scene {
     await this.step('parent', {
       title: 'A box around the four states takes the one POWER_OFF',
       line: 'Press POWER_OFF while brewing. Which box handles the event?',
-      caption: `Brewing has no POWER_OFF arrow. In XState and SCXML, the event goes to the parent box, on. That one arrow works for all four brewing states, reducing the transition count from ${coffeeFlat.transitions} to ${coffeeChart.transitions}. A statechart is a state machine whose states can contain other states, active one at a time or several at once. Here just one state inside on is active at a time.`,
+      caption: `While brewing, the machine is also inside the box called on. In XState and SCXML, look for POWER_OFF on brewing first. There is no matching arrow, so check the parent box next. Press POWER_OFF to try it. One shared arrow now covers all four stages, cutting the transition count from ${coffeeFlat.transitions} to ${coffeeChart.transitions}. A statechart is a state machine whose states can contain other states, active one at a time or several at once.`,
     });
     // The machine starts off; switching it on and starting a brew takes it to brewing, where POWER_OFF arrives.
     await replay(brew, 'parent', RUNS.coffee.slice(0, 3));
@@ -179,7 +179,7 @@ export default class Statecharts extends Scene {
       title: 'A media player: two on/off features make four flat states',
       line: `Predict: add a third on/off feature, ${SUBTITLES.region}. How many combinations must the flat states name?`,
       predict: { options: ['6', '8', '9', '12'], answer: String(threeFlat) },
-      caption: `A media player is playing or paused, and muted or unmuted, and playback and volume never affect each other. A plain state machine is in one state at a time, so each state must name both: four combinations, which with off make ${playerFlat.states} states and ${playerFlat.transitions} transitions. Every name is two words, one per feature, and every arrow between them changes one word and keeps the other. States named by two independent words are the second sign.`,
+      caption: `Pause a muted player. It should stay muted. In this model playback and volume never affect each other. A flat machine needs a box for each combination while on. Every name is two words, one per feature. An arrow like PAUSE changes one word and keeps the other. Independent pairs are the second sign. Two choices times two give four combinations. Count off separately for ${playerFlat.states} states and ${playerFlat.transitions} transitions.`,
     });
     await fresh('multiply');
 
@@ -192,7 +192,7 @@ export default class Statecharts extends Scene {
         options: ['Yes', 'No'],
         answer: comparison.rows.every(row => row.same) ? 'No' : 'Yes',
       },
-      caption: `Draw a line through on and give each side one feature: playing · muted becomes playing on one side, muted on the other. Each side is a region, a small machine in one state at a time, and both run at once. A region’s state names only its own feature, so a further feature adds a region of two states where the flat machine doubles: ${SUBTITLES.region} would make ${threeFlat} combinations, against ${threeChart} states in three regions.`,
+      caption: `Draw a line through on. Each side is a region with one active state. Both regions run at once. To read playing · muted, look for playing in playback and muted in volume. Now add ${SUBTITLES.region}. A switch can be on or off for each existing combination. So a further feature adds a region of two states where the flat machine doubles. That gives ${threeFlat} combinations but just ${threeChart} states across three regions.`,
     });
     await fresh('grid');
     this.state = { current: active };
@@ -221,7 +221,7 @@ export default class Statecharts extends Scene {
     await this.step('frother', {
       title: 'The frother is a second region, beside the brewing cycle',
       line: `A flat machine would need ${frotherFlat.states} states and ${frotherFlat.transitions} transitions; the statechart draws ${frotherChart.transitions} arrows.`,
-      caption: `In a flat machine every state while on would pair one of the four brewing states with still or frothing, like grinding · frothing, all ${frotherFlat.states - 1} pairs reachable, and every arrow between them would change one word and keep the other: the second sign. So the frother goes in a second region inside on, and on’s one POWER_OFF covers both regions. After POWER_ON, START and FROTH, it is grinding and frothing. Try STOP. Which state changes?`,
+      caption: `In a flat machine every state while on would pair one of the four brewing states with still or frothing. That gives ${frotherFlat.states - 1} pairs. Add one for off, when the frother cannot run, for ${frotherFlat.states} states in all. In the chart the frother gets its own region inside on, so POWER_OFF stops both regions. Here the machine is grinding and frothing. Try STOP. Which part keeps running?`,
     });
     // The machine starts off; the transfer answer's events take it to grinding and frothing.
     await replay(frother, 'frother', RUNS.frother.slice(0, 3));

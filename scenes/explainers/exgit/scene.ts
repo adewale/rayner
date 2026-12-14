@@ -117,7 +117,7 @@ export default class GitExplainer extends Scene {
     await this.step('blob', {
       title: `Git hashes ${all.length} bytes to name this blob`,
       line: 'Does a complete snapshot require another copy of the files?',
-      caption: `Look for “hello.txt” in the bytes Git hashes. You can find hello and a newline, plus a header giving their type and length. Where does Git put the filename? Could another file with these bytes use the same blob, ${short(hello)}?`,
+      caption: `A blob holds a file’s contents. Count the five letters of hello and the newline. That explains the length in the header “blob ${object.bytes.length}”. A zero byte separates it from the contents. Git feeds all ${all.length} bytes to SHA-1 to get the id starting ${short(hello)}. Can you find “hello.txt” anywhere in those bytes? Would renaming the file change this id?`,
     });
     this.state.hello = hello;
     // The bytes Git hashes: the header's and the content's, and the id they hash to.

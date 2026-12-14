@@ -442,7 +442,7 @@ export default class SeasonsExplainer extends Scene {
       farther = Math.round((farthest / nearest - 1) * 1000) / 10,
       stronger = Math.round(((farthest / nearest) ** 2 - 1) * 100);
     const shares = [juneShare, decShare].sort((a, b) => a - b);
-    const distanceSaid = `Without tilt, ${place.name} gets ${hours(noTilt)} of daylight year-round. Distance still gives an equally oriented surface about ${stronger}% more light in January than in July.`;
+    const distanceSaid = `Without tilt, half of ${place.name}’s circle stays lit, giving it ${hours(noTilt)} year-round. At equal angles January sunlight is about ${stronger}% stronger than July sunlight.`;
     await this.step('distance', {
       title:
         place.lat !== 0

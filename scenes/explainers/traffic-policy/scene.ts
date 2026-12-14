@@ -198,7 +198,7 @@ export default class TrafficPolicyExplainer extends Scene {
       },
       title: `${n} pods on three nodes behind one load balancer`,
       line: `With externalTrafficPolicy ${POLICY[policy]}, will the pods get equal shares?`,
-      caption: `Imagine balancing requests equally across healthy nodes. Does that also balance the pods? In this model kube-proxy’s rules on each node hand every request to a pod. ${placementWords(counts)}. The Service’s externalTrafficPolicy sets which pods a node may pick: under Cluster, the default, any pod in the cluster; under Local, only the pods on that node. This one is set to ${POLICY[policy]}.`,
+      caption: `Follow two choices. The load balancer picks a healthy node, a machine in the cluster. Its kube-proxy rules hand every request to a pod. ${placementWords(counts)}. Under Cluster, the default, a node can choose any pod of the Service. Local allows only the pods on that node. With externalTrafficPolicy set to ${POLICY[policy]}, will equal shares for healthy nodes give the pods equal shares?`,
     });
     await s.clear();
     const d = await s.show({ source: cluster(counts, policy) }, { box: DIAGRAM });

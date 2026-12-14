@@ -154,7 +154,7 @@ export default class Refusals extends Scene {
     await this.step('turned-back', {
       title: 'The shop refuses your jacket exchange',
       line: 'Which part of the request needs replacing?',
-      caption: `The slip says ${expired.reply.status} ${expired.reply.error}. Your access token expired overnight. The agent still has a valid refresh token. What should it try first?`,
+      caption: `Your AI agent asks the shop to exchange a jacket. Poppy, the Personal Agent Protocol, separates two proofs. A signed seal identifies the agent and the Session that holds your cart. An access token is the key to your account. The shop replies ${expired.reply.status} ${expired.reply.error}. The key expired overnight. The agent still holds a valid refresh token. What should it try first?`,
       predict: {
         options: [FIX_NAME.refresh, FIX_NAME['sign-in'], FIX_NAME['new-session']],
         answer: FIX_NAME[expired.fix],
@@ -172,7 +172,7 @@ export default class Refusals extends Scene {
         prompt: 'Try the same exchange without an access token. Which permission will the shop request?',
         options: ['orders:read', 'orders:write'], answer: noToken.needs!,
       },
-      caption: `The agent gets a fresh access token and retries. The shop answers ${expired.again.status}. ${answerOf(this)}. If you had disconnected the agent, the refresh would fail and the agent would continue signed out.`,
+      caption: `A refresh token lets the agent get a new key for permissions you already approved. The agent retries in the same Session. The cart stays put and the shop answers ${expired.again.status}. ${answerOf(this)}. If you had disconnected the agent, the refresh would fail and the agent would continue signed out.`,
     });
     await play();
 
@@ -187,7 +187,7 @@ export default class Refusals extends Scene {
     await this.step('seal', {
       title: 'First 400. An expired delegation',
       line: `${answered('delegation').reply.error} means repair the seal.`,
-      caption: 'The agent’s signing key has lost its backing. Starting a new Session would repeat the fault. The agent gets a new delegation and signs again in the same Session, so the cart stays.',
+      caption: 'A delegation is the agent’s signed promise that a temporary key can sign requests for it. That promise expired. Changing the Session ID would leave the signature problem untouched. The agent renews the delegation and signs again in the same Session, keeping the cart.',
     });
     await play();
 
@@ -218,7 +218,7 @@ export default class Refusals extends Scene {
     await this.step('one-door', {
       title: 'The right key for one service',
       line: 'An invalid token can still work elsewhere.',
-      caption: `This MCP server returns ${door.status} ${door.error} with a link to its metadata. Our grant covers this service, so the agent requests a token for its URL. The old token still works at the other API.`,
+      caption: `The shop’s sizing tool runs on a separate service, an MCP server. The token for the orders API has the right permission but the wrong destination. The server replies ${door.status} ${door.error} with a link to its metadata. Your approval covers both services, so the agent requests a token for this URL and keeps the old one for the orders API.`,
     });
     await play();
 

@@ -172,7 +172,7 @@ export default class MermaidExplainer extends Scene {
         options: ['Accept', 'Accept with warnings', 'Reject'],
         answer: missing ? 'Accept with warnings' : 'Accept',
       },
-      caption: `${swapped ? 'A cache hit follows yes to Database, while no leads straight to Reply. This reverses the intended cache behavior.' : missing ? 'Cached has a path to Reply and another to Database, but their labels do not say which path is a hit.' : 'A cache hit follows yes to Reply, while no leads to Database.'} Agentic Mermaid’s verify(flow) returns a report about the source. Will it accept this diagram?`,
+      caption: `${swapped ? 'The cache already has the answer. A hit should go straight to Reply, yet the yes arrow sends it to Database. Both arrows have labels.' : missing ? 'A cache hit means we already have the answer and can go straight to Reply. Which arrow means yes? Neither one says.' : 'A cache hit means we already have the answer. Follow yes straight to Reply. A miss follows no to Database.'} Agentic Mermaid’s verify(flow) returns a report about the source. Will it accept this diagram?`,
     });
     const d = await s.show({ source: first }, { box: 'main' });
     const main = annotate(d);

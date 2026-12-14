@@ -43,7 +43,7 @@ export default class CachePolicies extends Scene {
     await this.step('full', {
       title: 'Same requests, two independent caches',
       line: `${incoming} arrives next. Which item will each cache drop?`,
-      caption: `${listed(full.history)} filled both caches. Read them newest first. LRU drops the least recently used item, MRU the most recent. Find each victim before ${incoming} arrives.`,
+      caption: `${listed(full.history)} filled both caches. The newest item sits on the left. A request for an item already here is a hit. Move it to the front. A miss needs a slot. When full, LRU drops the least recently used item and MRU drops the most recent. Which end will each clear for ${incoming}?`,
       predict: {
         options: [`LRU drops ${order.at(-1)}; MRU drops ${order[0]}`, `Both drop ${order.at(-1)}`, `Both drop ${order[0]}`],
         answer,
@@ -56,7 +56,7 @@ export default class CachePolicies extends Scene {
     await play(fill);
     await this.step('evict', {
       title: `${incoming} evicts opposite ends`, line: `${answer}.`,
-      caption: `${answerOf(this)}. Trace the next request, ${repeat[0]}, in both caches. Which still holds it? Now look one request further.`,
+      caption: `${answerOf(this)}. Find ${repeat[0]} in the two rows. On a hit, move it to the front. On a miss, cross out the victim and put ${repeat[0]} first. Now look for ${repeat[1]}. Did the previous request just evict it?`,
       predict: {
         prompt: `Who gets more hits over ${repeat.join(' ')}?`,
         options: ['LRU', 'MRU', 'Tie'],

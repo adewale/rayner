@@ -308,8 +308,8 @@ export default class MontyHall extends Scene {
       line: 'Two closed doors. Should you switch? Try the same reveal under both host rules.',
       caption:
         host === 'informed'
-          ? `A car is behind one of three doors, and goats are behind the other two. You pick ${X}. The host knows where the car is; he opens ${B}, shows a goat, and offers you ${C}. With two doors still closed, the odds look even.`
-          : `A car is behind one of three doors, and goats are behind the other two. You pick ${X}. The host doesn’t know where the car is; he opened ${B} at random and happened to reveal a goat. Had he opened the car, the round would be over. He offers you ${C}. With two doors still closed, the odds look even.`,
+          ? `Each door is equally likely to hide the car. The other two hide goats. You pick ${X}. The host knows where the car is and must show a goat behind a door you didn’t pick. If both qualify, he flips a fair coin. He opens ${B} and offers you ${C}.`
+          : `Each door is equally likely to hide the car. The other two hide goats. You pick ${X}. The host doesn’t know where the car is. He flipped a fair coin between the two doors you didn’t pick. He opened ${B} and happened to reveal a goat. Showing the car would have ended the round. He offers you ${C}.`,
     });
     this.shown = { chapter: 'choice' };
     await s.enter(main, { describe, runTime: 0.6 });

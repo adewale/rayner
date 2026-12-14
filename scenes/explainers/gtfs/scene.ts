@@ -253,7 +253,7 @@ export default class GtfsExplainer extends Scene {
       line: `Follow AB1: route ${route(ab1Row.route_id!).route_short_name}’s trip ${ab1Row.trip_headsign}, service_id ${ab1Row.service_id}.`,
       // reference.md:120 and :260.
       caption:
-        'routes.txt gives a route its names, vehicle type, colours and web page, but no times. Each row of trips.txt names its route in route_id, so a route has zero or more trips, and in service_id the timetable it follows. A route groups journeys riders see as one service; it promises no dated departure. The diagram shows the feed’s tables and the ID columns that join them; a line’s end marks say how many rows can match.',
+        'Imagine the airport bus printed on a map. Its route can stay there even on a day when no bus runs. Find the route_id in routes.txt and look for that same value in trips.txt. Each row you find gives you one scheduled trip. Read across that row to service_id, the key to the calendar that tells you which days it runs. Follow the diagram’s lines between tables. The end marks say how many rows can match.',
     });
     await s.clear();
     const er = await s.show({ source: ER }, { box: LEFT });

@@ -187,9 +187,9 @@ export default class IsDigitExplainer extends Scene {
         : `${q(c)} becomes '${asciiFor(c)}' before parsing${parsed ? '' : `, and no number contains '?'`}.`,
       // longobject.c:3193 calls _PyUnicode_TransformDecimalAndSpaceToASCII before parsing;
       // unicodeobject.c:9538-9552 rewrites each character; longobject.c:3209 is the error message.
-      caption: `Before parsing, int() converts non-ASCII decimal digits to ASCII digits and whitespace to spaces; other non-ASCII characters become '?'. ${c.char} ${
+      caption: `A character can have a numeric value without being a digit you can use in the tens or units place. For a single numeral, CPython’s int() converts a decimal digit to its ASCII equivalent. Other non-ASCII numerals become '?'. ${c.char} ${
         f.decimal ? `has the decimal digit value ${f.decimal}` : 'has no decimal digit value'
-      }, so it becomes '${asciiFor(c)}' and int(${q(c)}) ${parsed ? `returns ${int.value}` : 'raises ValueError'}${run.passes ? '' : ', had the check let it through'}.${run.outcome === 'raised' ? ' Passing the check did not guarantee a successful parse.' : ''}`,
+      }, so it becomes '${asciiFor(c)}' and a direct call to int(${q(c)}) ${parsed ? `returns ${int.value}` : 'raises ValueError'}.${run.passes ? '' : ' The guard prevented that call.'}${run.outcome === 'raised' ? ' Passing the check did not guarantee a successful parse.' : ''}`,
     });
     await s.clear();
     this.state.int = int;

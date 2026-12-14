@@ -82,7 +82,7 @@ export default class GaltonBoard extends Scene {
     await this.step('predict', {
       title: 'One ball down every route: which bin fills highest?',
       line: 'Predict: an edge bin, the middle bin, or all the same?',
-      caption: `The two paths meet again after two turns. Both turn right ${rights} times. Six left-or-right choices give ${total} routes, each as likely as any other. The arcs show every hop a ball could make. Drop exactly one ball down each of the ${total} routes. Which bin fills highest?`,
+      caption: `One left and one right cancel in either order. Each turn doubles the possible routes. Six turns give ${total}, each as likely as any other. The arcs show every hop a ball could make. Drop exactly one ball down each of the ${total} routes. Which bin fills highest?`,
       // The reader commits before the balls drop; the answer is the model's fullest bin.
       predict: {
         options: ['An edge bin', 'The middle bin', 'All bins the same'],
@@ -142,7 +142,7 @@ export default class GaltonBoard extends Scene {
     await this.step('paths', {
       title: `One way to reach the edge, ${peak} ways to reach the middle`,
       line: 'Make another route to the middle. Can you do the same at the edge?',
-      caption: `Try a route missing from the list. Any order of three rights and three lefts ends in the middle, so all ${peak} such routes feed one bin. Now try to reach the far left a second way. A single right would take you out of that bin.`,
+      caption: `Pick a middle route and swap a left and a right. With three rights it remains one of ${peak} routes to the middle bin. Now start with six lefts. Change one turn to a right. How many routes reach the next bin? Six, one for each choice.`,
     });
     this.state = { ...full, routes: [edge, ...examples] };
     await this.play(...fadeOut(count, ...counted, ...probability, lattice));

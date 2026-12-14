@@ -185,7 +185,7 @@ export default class FloatSum extends Scene {
         id: 'others',
         title: 'Whether a sum looks right depends on where it falls',
         line: 'Four sums, what each prints as, and whether that is the decimal expected.',
-        caption: `Sums of decimals go through the same two roundings; what differs is where the exact sum falls between two doubles. ${list[1]!.sum} rounds onto the double for ${list[1]!.expected}, ${list[2]!.sum} rounds to the double below the one for ${list[2]!.expected}, and only ${list[3]!.sum} is exact, because halves and quarters are whole numbers over a power of two. So do not test sums of decimals with ==: compare within a tolerance, or count in whole units such as cents.`,
+        caption: `Two rows pass the equality test for different reasons. ${list[1]!.sum} rounds onto the double for ${list[1]!.expected}. In ${list[3]!.sum}, halves and quarters are exact in binary, so nothing needs rounding. ${list[2]!.sum} lands one tick below ${list[2]!.expected}’s double. For prices in whole cents, try adding 10 and 20 and comparing with 30. For measurements, choose a tolerance that fits the precision you need.`,
         state: { ...comparison, others: list },
         draw: (st, s) =>
           new Group(table(s, ['Sum', 'Prints as', 'Against'], st.others.map((o) => ({ key: o.sum.replace(/[^0-9]+/g, '-'), cells: [o.sum, o.prints, `${o.equal ? 'equals' : 'not'} ${o.expected}`] })),

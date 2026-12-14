@@ -319,7 +319,7 @@ export default class SendSyncExplainer extends Scene {
       // sync.rs:135-147: Arc gives shared ownership of the data but adds no thread safety to it.
       // mutex.rs:240-256: Mutex gives one thread at a time access to T, so T need not be Sync.
       caption:
-        'A Mutex lets one thread at a time use the value inside, behind its lock, so Mutex<T> needs only T: Send, and is then Sync as well: the lock supplies the synchronisation Cell lacks. Arc<T>, as before, needs T to be both. The lines omit ?Sized and the allocator. The setting picks the type built next, from the inside out.',
+        'Why does a lock require Send? One thread can put a T into a Mutex and another can take it out. That transfers ownership. Only one thread at a time can access the contents, so Mutex<T> needs only T: Send to be both Send and Sync. The lines omit ?Sized and the allocator. Build your type from the inside out.',
     });
     await s.clear();
     this.shown = {};

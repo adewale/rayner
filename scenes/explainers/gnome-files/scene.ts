@@ -136,7 +136,7 @@ export default class GnomeFilesExplainer extends Scene {
       title: answer,
       line: `Black cells are give-ups: ${all.length}, in ${lost.length} tasks and ${people === 6 ? 'all six' : people} columns.`,
       // The reasons are the WHY findings above.
-      caption: `No single participant explains the pattern. In these sessions every one of the six gave up at least once, ${listed(once)} once each. All ${all.length} give-ups involved menus, but nine of the eleven tasks used menus. Those who gave up on Undo never opened the Main Menu. Would a visible button help? That needs another test.`,
+      caption: `No single participant explains the pattern. In these sessions every one of the six gave up at least once, ${listed(once)} once each. All ${all.length} give-ups involved menus, but nine of the eleven tasks used menus. Those who abandoned Undo never opened the Main Menu. Try the task with Undo visible. Would fewer people give up?`,
     });
     await s.clear();
     {

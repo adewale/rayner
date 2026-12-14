@@ -139,31 +139,31 @@ export default class Sessions extends Scene {
       title: 'A seal from a stranger',
       line: 'Predict: why should the shop believe this seal?',
       caption:
-        'Your agent sends example.com the jacket exchange, sealed as in chapter 1. The shop has never met this agent and shares no secret with it. Still it must learn which agent sent this and which User it is for, without learning who that User is. Each line on the ticket is a claim the seal makes. What would make a copy of this seal useless to anyone else?',
+        'Your AI agent asks example.com to exchange a jacket. In Poppy, the Personal Agent Protocol, the seal is a signed part of that request called the Session header. It names the agent and gives you a nickname specific to this shop. The shop has never met the agent. Anyone could type those names. How can the shop check the signature?',
     });
     await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
 
     await this.step('address', {
       title: 'The sender’s name is an address',
-      line: 'iss is a URL that returns the agent’s keys.',
+      line: 'The iss URL leads to the agent’s public keys.',
       caption:
-        'Inside the seal, a claim called iss names the agent as a URL, https://agent.example/agent.json, and the shop fetches it. The document there must give that same URL as its client_id, and it lists the agent’s published keys on the same domain. Anyone can claim to be agent.example. Only agent.example decides which keys hang at that address.',
+        'The iss field gives the agent’s address, https://agent.example/agent.json. The shop fetches that document, checks that its client_id matches the address and finds the agent’s public keys on the same domain. Anyone can use a public key to check a signature. Creating the signature requires the matching private key.',
     });
     await showTicket({ links: 1 });
 
     await this.step('delegation', {
       title: 'The published key never touches a request',
-      line: 'It signs a short pass; the pass’s key seals.',
-      caption: `${answerOf(this)}. The published key signs a delegation: a pass lasting at most 24 hours, this one until 06:00, naming a delegated key and nothing about you or the shop. That key presses a fresh seal for each request. So the key all shops trust records nowhere which shops you use. Two signatures and an address: three links.`,
+      line: 'A temporary key signs each request.',
+      caption: `${answerOf(this)}. The agent uses its long-term private key to sign a pass called a delegation. It names a temporary key and expires within 24 hours, here at 06:00. The agent signs each request with that temporary key. The shop checks the pass first and the request second. The pass itself names neither you nor the shop.`,
     });
     await showTicket(ALL_SHOWN);
 
     await this.step('send', {
       title: 'Punched in order',
       line: remembers ? `All ${sent.passed.length} checks hold, two of them optional.` : `All ${sent.passed.length} required checks hold.`,
-      caption: `The shop walks the chain from iss down to the seal, then the claims: typed as a Session JWT, addressed to this shop, for this method and URL, signed a second ago, covering the token it carries. ${
+      caption: `The shop checks the signed document’s type (Session JWT), recipient (aud), method, URL and signing time (iat). The seal includes a fingerprint of the access token that authorizes the exchange. ${
         remembers ? 'Then two optional checks: a jti it has not seen, and a key that has signed for no other User.' : 'This shop skips the two optional checks, so the once and who rows stay unpunched.'
-      } ${sent.answer.status}. Some agents also sign for the network edge with Web Bot Auth; that replaces none of this.`,
+      } ${sent.answer.status}. Web Bot Auth can identify the agent to a network filter. The shop still checks the seal.`,
     });
     await play();
 

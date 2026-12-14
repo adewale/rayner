@@ -196,7 +196,7 @@ export default class PoppyBrowser extends Scene {
     await this.step('fetch', {
       title: 'Can the browser see your orders?',
       line: 'The agent’s own page fetch carries its seal, never its key.',
-      caption: 'The agent can fetch the size guide signed out. How can its browser join the same Session while the agent keeps its key?',
+      caption: 'Your AI agent can fetch a public size guide. Now its browser needs your cart. In Poppy, the Personal Agent Protocol, a signed request carries a seal identifying the agent and the Session that tracks this cart. A separate key, the access token, grants account permissions. How can the browser join while the agent keeps the key?',
     });
     await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
     await play();
@@ -204,7 +204,7 @@ export default class PoppyBrowser extends Scene {
     await this.step('load', {
       title: 'A ticket torn in two',
       line: 'The page shows the code. The browser keeps the cookie.',
-      caption: 'The join page at example.com shows a one-time code. The response also sets a cookie that page scripts cannot read.',
+      caption: 'When the browser opens the join page at example.com, the shop sends two things. The agent can read the one-time code on the page. The browser stores a short-lived cookie, a value it can send back to the shop even though page scripts cannot read it.',
     });
     await play();
 
@@ -223,7 +223,7 @@ export default class PoppyBrowser extends Scene {
         prompt: `Two independent trials start with unused stamped code ${code}. Which browser joins?`,
         options: ['Original only', 'Fresh browser only', 'Both'], answer: other.status === 303 ? 'Both' : 'Original only',
       },
-      caption: 'The agent reads the code from its own browser and sends it with its seal. The key never touches the browser’s road. ' + (lacking
+      caption: 'The agent reads the code from its own browser. It asks the shop to authorize that code in a separate signed request. The key can travel on that request. It never touches the browser’s road. ' + (lacking
         ? 'The shop refuses the key because the browser scope is missing. The agent tries again without the key. The shop stamps the code for the Session alone.'
         : signedIn ? 'The key includes poppy:browser-sign-in. The shop stamps the code for this Session and your account.'
           : 'The shop stamps the code for the Session alone.'),

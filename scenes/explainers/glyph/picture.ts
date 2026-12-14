@@ -62,7 +62,7 @@ export function frames(font: FontName, runs = { sans: measure('sans'), mono: mea
       id: 'reader-shape',
       title: 'To fill its wider cell, JetBrains Mono draws a different l',
       line: 'Will shape matching pair any Inter glyph with a JetBrains Mono one?',
-      caption: `The box shows the advance from one pen stop to the next. The bar spans the ink from left to right. Compare the gaps. The letters are enlarged, but the widths below use the original size ${size}. JetBrains Mono adds a flag and a foot. If we ignore position and size, will any outlines match?`,
+      caption: `The font’s drawing of a letter is its glyph. The bar measures the ink. The box measures how far the pen moves, including blank space. The widths below refer to the original size ${size}. Look for the flag and foot on JetBrains Mono’s lowercase “l”. If we ignore position and size, will any outlines match?`,
       state: { font, other, l: { sans: sans.advance, mono: mono.advance }, ink: { sans: sans.ink, mono: mono.ink } },
       draw: (st, s) => {
         const big = 3.4,

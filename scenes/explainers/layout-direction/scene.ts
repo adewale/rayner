@@ -52,7 +52,7 @@ export default class LayoutDirectionExplainer extends Scene {
         id: 'code',
         title: `One layout on a ${reading} stage: which side is Start?`,
         line: `Which side of ${INITIAL} will the Start card put Field on?`,
-        caption: `This layout never says left or right. Start inherits the stage direction. End sets its own columns to ltr. Will the field names appear on the same side of their values?`,
+        caption: `This layout never says left or right. Read it in two passes. First, look at the “at” option to place each card on the stage. Start is where reading begins. Then read “direction” to order the columns inside each card. Start inherits the stage direction. End sets its own columns to ltr (left to right).`,
         predict: { prompt: 'Will both field names appear on the same side?', options: ['Same side', 'Opposite sides'], answer: direction === layout.end.direction ? 0 : 1 },
         state: layout,
         draw: (st, s) =>

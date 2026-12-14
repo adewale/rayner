@@ -77,7 +77,7 @@ export default class CacheMRExplainer extends Scene {
       title: 'Before: every request reads D1',
       line: `getUser is one D1 query, the outlined line ${edit.oldStart}.`,
       caption:
-        'getUser is a single D1 query, the outlined line, so the walked request goes from the handler straight to D1, and every lookup is a database read.',
+        'Trace getUser(7, env) twice. The outlined line asks D1, the database, for user 7. The handler keeps no copy of the row, so every lookup is a database read.',
     });
     await s.clear();
     const flow = await s.show({ source: BEFORE }, { box: 'top' });
@@ -161,7 +161,7 @@ export default class CacheMRExplainer extends Scene {
       title: 'Replayed on the diagram, the diff adds KV and a hit path',
       line: 'A hit goes from KV to Reply; a miss falls through to D1.',
       caption:
-        'The same edit, replayed as diagram operations, removes the handler’s edge to D1 and puts a KV cache between them. A hit goes from KV straight to Reply, while a miss falls through to D1 before replying.',
+        'KV stores a copy under a key such as user:7. The shortcut from KV to Reply is the early return in the code. What if D1 finds no user? KV saves a JSON null. On the next lookup, null fails the if (hit) test, so the request takes the longer path to D1 again.',
     });
     // The diff's bars and what they said go; the diagram takes the same edit.
     await this.play(...[bars, lookup.outline, ...said].map((m) => new FadeOut(m, { runTime: 0.4 })));

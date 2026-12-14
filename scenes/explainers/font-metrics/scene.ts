@@ -116,7 +116,7 @@ export default class FontMetrics extends Scene {
     await this.step('cuts', {
       title: 'Bold and italic are faces of their own, with their own advances',
       line: `Same text, size ${SIZE}: three cuts, three widths.`,
-      caption: 'Regular, Bold and Italic supply different glyphs and metrics. Bold here advances farther than Regular, so a marker placed using Regular’s measurement would leave less room after the bold words. The cut must agree between measurement and drawing, just as the font family must.',
+      caption: 'Imagine leaving the marker half a unit beyond the end of Regular and changing just the words to Bold. What gap remains? Bold advances 0.44 units farther here, leaving a gap of about 0.06. Even within one font family, measure the cut you draw.',
     });
     await s.clear();
     this.state = { ...rulers, advances: Object.fromEntries(CUTS.map((cut) => [cut, phrase(drawing, cut).advance()])) };

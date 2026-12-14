@@ -237,7 +237,7 @@ export default class TokenBucketExplainer extends Scene {
       // The model's answers to the burst: how many of R1–R6 it serves.
       predict: { options: ['4', '5', '6'], answer: String(plan.slice(0, 6).filter((c) => c.ok).length) },
       caption:
-        'A server limits each client: a request it serves gets 200, OK; one it refuses gets 429, Too Many Requests, telling the client to slow down. A short burst should still get through, so the server keeps the client a balance of at most five tokens: the bucket. Each accepted request spends one token; one that finds less than one, under the 1 token line, gets 429. Ten requests arrive at the times above their boxes.',
+        'One client sends six requests at once. Should the server accept them all? Think of the bucket as a balance for that client. It starts full at five tokens. A request with at least one token available spends one and gets 200 (OK). Below the 1 token line the server refuses it immediately with 429 (Too Many Requests). A refusal spends nothing. Count the requests at time zero.',
     });
     await s.clear();
     s.keep(readout);
@@ -279,7 +279,7 @@ export default class TokenBucketExplainer extends Scene {
     await this.step('burst', {
       title: 'Answer: five 200s, then a 429',
       line: 'Predict: R7 arrives half a second later, at 0.5 s. 200 or 429?',
-      caption: `No time passed between R1 and R6, so the line drops one token per request and R6 finds ${f(5)}, under the 1 token line: 429. A burst can spend only the tokens saved up, and only elapsed time adds more. On each arrival the server adds elapsed time multiplied by the refill rate, here ${perSecond(rate)}, before deciding whether to spend a token. The line between arrivals shows available credit; no background timer needs to update the balance.`,
+      caption: `R1 through R5 spend one token each. R6 arrives at the same instant and finds ${f(5)}, so it gets 429. A burst can spend only the tokens saved up, and only elapsed time adds more. No timer needs to tick. On arrival, multiply the seconds since the last spend by the refill rate, here ${perSecond(rate)}. Add that credit to the balance left then, up to five. Can half a second earn a whole token?`,
       predict: { options: ['200', '429'], answer: String(code7) },
     });
     await sendThrough(6);

@@ -162,7 +162,7 @@ export default class OAuthExplainer extends Scene {
       title: 'The authorization request carries the challenge and S256',
       line: 'It goes through the browser, so treat the challenge as public.',
       caption:
-        'The client sends the challenge and the S256 method in the authorization request, through the user’s browser. The challenge is public. The client keeps the verifier. The user then signs in and consents at the auth server.',
+        'The browser takes the public challenge and method (S256) to the server for sign-in and consent. Why send a hash? The server can check a verifier later by hashing it, without exposing the verifier in the browser.',
     });
     await s.clear();
     const seq = await s.show({ source: sequence(flow) }, { box: 'full', build: 'frame' });

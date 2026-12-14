@@ -126,7 +126,7 @@ export default class PoppyDiscovery extends Scene {
     await this.step('stranger', {
       title: 'Anyone can copy the shop’s file',
       line: 'What makes a poppy.json worth trusting?',
-      caption: 'Your agent needs the shop’s address before it can send requests or tokens. Anyone can copy example.com’s name, logo and poppy.json. What could the agent check that a forger cannot simply copy?',
+      caption: 'Your AI agent needs to know where to send a request about your order. In Poppy, the Personal Agent Protocol, a shop publishes those addresses in poppy.json. Anyone can copy example.com’s name, logo and file. What can the agent check before sending a token that grants access to your account?',
     });
     await s.enter(world, { describe: () => sayWorld(this.state) });
 
@@ -140,7 +140,7 @@ export default class PoppyDiscovery extends Scene {
     await this.step('handshake', {
       title: 'Ask the issuer too',
       line: 'The second arrow matters.',
-      caption: `The shop’s metadata names auth.example.com. The agent checks that issuer’s own register. It lists example.com. ${answerOf(this)}. Now try three forged files.`,
+      caption: `The shop publishes a second document naming auth.example.com as its issuer, the service that issues access tokens. Any site could name that issuer. So the agent asks the issuer which sites it serves. Its list includes example.com. ${answerOf(this)}. Now try three forged files.`,
     });
     await play();
 
@@ -156,14 +156,14 @@ export default class PoppyDiscovery extends Scene {
     await this.step('claim', {
       title: 'A claim with no return arrow',
       line: 'Does the issuer list evil.example?',
-      caption: 'evil.example names itself and points at the real shop’s issuer. Trust that one arrow and the agent could send the shop’s User ID and tokens to the wrong place. The register omits evil.example, so the agent stops.',
+      caption: 'evil.example names itself and points at the real shop’s issuer. Poppy gives you a separate nickname, called a User ID, at each Company. If the agent trusted that first arrow alone, it could send your shop nickname and tokens to the wrong site. The register omits evil.example, so the agent stops.',
     });
     await play();
 
     await this.step('upload', {
       title: 'Right host, wrong path',
       line: 'Could an uploaded file speak for the whole shop?',
-      caption: 'deals.example redirects the agent to example.com/uploads/poppy.json. The host, letterhead and register all agree. Here every other check would pass. The exact path rule catches it. The final URL must end at the root path /.well-known/poppy.json.',
+      caption: 'deals.example redirects the agent to example.com/uploads/poppy.json. The host, letterhead and register all agree. Here every other check would pass. The exact path rule catches it. The final path must be exactly /.well-known/poppy.json with no query. Control of an uploads folder does not imply control of the shop’s configuration.',
     });
     await play();
 

@@ -267,7 +267,7 @@ export default class TrustProxyExplainer extends Scene {
     await this.step('follow', {
       title: 'Where will Express stop?',
       line: `Beyond its own connection, Express sees only X-Forwarded-For: ${got.xff}.`,
-      caption: `The sender can supply the first entries. Each proxy here appends the address it saw. Start at the socket, then read the header from right to left. With trust proxy set to ${TRUST_CODE[trustKey]}, stop at the first untrusted address or the end of the list.`,
+      caption: `The socket tells Express who connected to it directly. To look one step further back, read the rightmost entry of X-Forwarded-For. Each proxy here appends the address it saw, so moving left takes you further from Express. The sender can supply the first entries. With trust proxy set to ${TRUST_CODE[trustKey]}, stop at the first untrusted address or the end of the list.`,
       predict: { prompt: 'Which address will become req.ip?', options: reading.map(r => r.addr), answer: mine.ip, reveal: 'read' },
     });
     await s.clearOverlays();

@@ -61,8 +61,8 @@ export default class StateMachineExplainer extends Scene {
       line: 'Match the ring on the diagram to the boxed branch in the code.',
       caption:
         which === 'connecting'
-          ? `${said}. Here the server has not accepted the handshake, so readyState is still CONNECTING, and send()'s first check throws at the boxed line. The ring marks the state: send() moves it along no arrow.`
-          : `${said}. close() moves readyState from OPEN to CLOSING at once, before the server answers, so send()'s second check returns at the boxed line: no error, and the server has only "hi".`,
+          ? `${said}. The ring marks CONNECTING. The client is still asking the server to open the connection. The first check throws at the boxed line before “bye” reaches the queue. Catching the error lets your code continue. What will the server receive if you do not call send() again?`
+          : `${said}. Calling close() moves the ring to CLOSING before the server replies. Read the checks in order. The first check asks whether the socket is still CONNECTING, so it skips the throw here. The second detects CLOSING and returns before “bye” reaches the queue. The server still has just “hi”.`,
     });
     await s.clear();
     const d = await s.show({ source: SOURCE }, { box: DIAGRAM });
@@ -177,7 +177,7 @@ export default class StateMachineExplainer extends Scene {
       await this.step('send', {
         title: 'Try send() again in OPEN',
         line: 'Press close(), then send(): what happens now?',
-        caption: 'The earlier call threw. This call queues the message in OPEN. Now try close() followed by send(). Compare the message count with the return value. Could you tell from the lack of an error whether the server got another message?',
+        caption: 'The earlier call threw. This call queues the message because the socket is OPEN. Notice that send() itself leaves the ring in place. Try close() followed by send(). The OPEN and CLOSING calls both return without an error. What happens to the server’s message count?',
       });
       await machine.send('send()');
     } else {

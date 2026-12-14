@@ -296,7 +296,7 @@ export default class SignIn extends Scene {
       title: 'The shortcut: hand over your password',
       line: 'Predict: what can the Company do if it misbehaves?',
       caption:
-        'You want your agent to exchange a jacket at example.com, and that needs your account. The quick way is to give the agent your password and let it sign in on the website as you. Then the Company sees you, not an agent. It cannot limit what the agent does, and if the agent misbehaves, it can only block it entirely. Poppy’s sign-in is there so the agent does not need your password.',
+        'You ask your AI agent to exchange a jacket at example.com. If it signs in with your password, the shop sees both of you as the same customer. If the shop wants to stop that agent, it can only block it entirely. It has no separate permissions to withdraw. How could you take away the agent’s access and keep your own? Poppy, the Personal Agent Protocol, gives you that choice.',
     });
     await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
 
@@ -305,13 +305,13 @@ export default class SignIn extends Scene {
           title: 'The agent shows you a code',
           line: 'It checks the link is the Company’s first.',
           caption:
-            'Poppy’s way is OAuth. The agent asks example.com for a sign-in code for the two scopes the exchange needs, orders:read and orders:write, and not addresses. It shows you the code, with a link it has checked is on the Company’s own host, and the Company’s name and domain beside it. Then it polls the Company, five seconds apart, as the Company asked. Until you answer, each poll gets authorization_pending.',
+            'Poppy’s way is OAuth. The agent asks for two permissions called scopes, orders:read and orders:write. The shop returns two codes. You see the user code beside a checked link and the shop’s name and domain. The agent keeps the device code and uses it to check for your answer at five-second intervals. Until you answer, each poll gets authorization_pending.',
         }
       : {
           title: 'The agent opens the Company’s own page',
           line: 'It asks for two scopes, and nothing more.',
           caption:
-            'Poppy’s way is OAuth. The agent opens example.com’s sign-in page in your browser and asks for the two scopes the exchange needs, orders:read and orders:write, and not addresses. The Company describes each scope and warns that orders:write can’t be undone. The request carries a fingerprint of the agent’s secret PKCE verifier, so only the agent can finish this sign-in, and prompt=consent, so the page appears even for scopes you approved before: a forwarded link cannot get tokens without it.',
+            'Poppy uses OAuth. On example.com’s page you see two requested permissions, called scopes. The agent needs orders:read to see the order and orders:write to change it. The shop warns that changes can be irreversible. The request includes a fingerprint of a secret PKCE verifier so only the agent can finish this sign-in. With prompt=consent, even a forwarded link requires fresh approval.',
         });
     this.shown = { password: false };
     await play();
@@ -329,7 +329,7 @@ export default class SignIn extends Scene {
             title: 'A link to another Company stays hidden',
             line: 'Its host is not the Company’s, so you don’t see it.',
             caption:
-              'Device Sign-In is the easier one to phish: whoever holds the device code gets the tokens, and you approve on a page the agent cannot see. Suppose the agent were handed a link to auth.shoes.example. You would approve a sign-in at shoes.example for the Company that asked. So before it shows a link, the agent checks the host. This one is neither auth.example.com nor example.com, nor below either.',
+              'You approve on another device, where the agent cannot see which shop you are signing in to. A link to auth.shoes.example could trick you into approving access at the wrong shop. Before showing a link, the agent checks that its host is auth.example.com, example.com or a subdomain of either.',
           }
         : {
             title: 'A code from another Company is refused',
@@ -345,12 +345,12 @@ export default class SignIn extends Scene {
         ? {
             title: 'The next poll brings a key with one tooth',
             line: `scope: ${granted}, less than it asked for.`,
-            caption: `The agent’s next poll, signed with its client assertion, returns a key cut with one tooth, for ${granted}, and a refresh token, the tag that brings new keys later without asking you. No code passed through your phone to the agent. The response’s scope says ${granted}, so the agent knows it got less than it asked for.`,
+            caption: `The agent presents its device code and a client assertion, signed proof of which agent is polling. The code alone would fail. The shop returns an access token, drawn as a key, and a refresh token, the tag that renews it. The key has one tooth because the response lists ${granted} alone.`,
           }
         : {
             title: 'A one-time code only the agent can redeem',
             line: `The key comes back with one tooth: ${granted}.`,
-            caption: `Your browser returns to the agent’s own address with a one-time code. The Company sends codes to an address the agent registered, matched exactly, and to nowhere else. The agent takes the code to the Company with its signed client assertion and its PKCE verifier, which must match the fingerprint. Back comes a key cut with one tooth, for ${granted}, and a tag that brings new keys.`,
+            caption: `Your browser returns to the agent’s own address with a one-time code. The Company sends codes to an address the agent registered, matched exactly, and to nowhere else. The agent signs a client assertion to prove its identity and presents the code with its PKCE verifier. The shop checks that the verifier matches the earlier fingerprint. The shop returns an access token, drawn as a key with one tooth for ${granted}, and a refresh token, the tag that renews it.`,
           });
       await play();
     };

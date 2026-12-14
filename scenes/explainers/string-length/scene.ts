@@ -103,7 +103,7 @@ export default class StringLength extends Scene {
     await this.step('characters', {
       title: `${Count(hi.characters)} characters: a mark or a joined letter belongs to the letter before`,
       line: 'What a reader sees, and a cursor steps over, as one: a grapheme cluster.',
-      caption: `A reader sees ${count(hi.characters)} things in this word. The joiner fuses two letters into one shape and the vowel mark rides on it, so the last four code points are drawn as one shape and selected as a single character, ${hi.read.at(-1)}. Unicode calls such a unit a grapheme cluster and gives rules for finding one. Counted this way the word is ${hi.characters} long, and it fits the form with room to spare.`,
+      caption: `Look at the last character, ${hi.read.at(-1)}. Two consonants, the virama between them and a vowel mark take four cells. A text editor can select them together as one unit. Unicode calls the group a grapheme cluster. We count one such cluster as one character here, however many code points it contains. That gives ${count(hi.characters)} characters, well within the form’s limit.`,
     });
     this.state.view = 'characters';
     await this.play(...fade(named, stored));
@@ -168,7 +168,7 @@ export default class StringLength extends Scene {
         id: 'cut',
         title: 'Cut by bytes or code points and a character can be cut in half',
         line: 'A ten-byte field must store whole characters. Which cut preserves them?',
-        caption: `The form’s limit has to cut somewhere. Keep ${cuts[0]!.n} bytes and the fourth code point is split, so it goes: three bare letters are left, and the last character has lost its joined letter and its vowel. Keep ${cuts[1]!.n} code points and the word ends on a joiner with nothing to join, a stray stroke under the last letter. Keep ${cuts[2]!.n} characters and both are whole. Store and send bytes; count and cut what people read in characters.`,
+        caption: `Keep ${cuts[0]!.n} bytes and the first nine give three complete code points. The tenth starts the virama, so this cut drops it and leaves three bare letters. Keep ${cuts[1]!.n} code points and the virama has no following consonant to join. Keep ${cuts[2]!.n} characters and both are whole. They take six bytes. The next character needs twelve, so a ten-byte field has to leave four bytes unused to preserve whole characters.`,
         state: { ...whole, cuts },
         draw: (st, s) =>
           new Group(...st.cuts.flatMap((c, i) => {

@@ -132,7 +132,7 @@ export default class LatestSearchExplainer extends Scene {
       id: 'repeat',
       title: `Two checks for the same query, “${current.query}”`,
       line: `Tickets arrive in order ${arrivals.map(r => r.ticket).join(', ')}. Which count should stay?`,
-      caption: `All searches have started. The latest is ticket ${current.ticket}. Read the rows in reply order. ${arrivals.some(r => r.byTicket === null) ? 'A dash means nothing has been published. ' : ''}Ticket ${stale.ticket} also searched for “${current.query}”, so the text check shows its older count of ${stale.hits}. The ticket check ${stale.byTicket === null ? 'waits for the current reply' : `keeps the newer count of ${stale.byTicket}`}. Compare the last row with the first disagreement.`,
+      caption: `Read the queries in ticket order to see what you typed, then read down the table to see what came back. Ticket ${current.ticket} started last. ${arrivals.some(r => r.byTicket === null) ? 'A dash means nothing has been published. ' : ''}Ticket ${stale.ticket} also searched for “${current.query}”, so the text check shows its older count of ${stale.hits}. The ticket check ${stale.byTicket === null ? 'waits for the current reply' : `keeps the newer count of ${stale.byTicket}`}. The same words can name two different requests.`,
       state: { arrivals },
       draw: (st, s) => {
         const last = st.arrivals.at(-1)!;

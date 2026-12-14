@@ -118,14 +118,14 @@ export default class Poppy extends Scene {
       title: 'First, the shop says how to reach it',
       line: 'One file lists the ways in.',
       caption:
-        'The agent fetches example.com/.well-known/poppy.json. The file lists the ways in: the shop’s APIs, its website, its own agent to chat with, and the page where sign-in happens. The agent checks that the file speaks for the domain that served it, so a copy on another site cannot send it elsewhere. Four lanes now run between the agent and the Company, as Poppy calls the shop.',
+        'The agent fetches example.com/.well-known/poppy.json. The file names three ways to work with the shop, called the Company in Poppy. The agent can call its APIs, use its website or chat with its AI. A separate lookup finds the sign-in service, the fourth lane. The agent checks that the file names the domain that served it and that the sign-in service lists that domain too.',
     });
     await play();
 
     await this.step('seal', {
       title: 'The agent seals what it sends',
       line: 'The seal says which agent is asking, and for which User.',
-      caption: `The agent adds a medium to the cart. The request carries a Session header, drawn as the wax seal, signed with the agent’s published keys. The Company now knows the agent, a User ID and a Session for the cart. The User ID is a pseudonym made for this Company, so the shop still does not know you. ${answerOf(this)}.`,
+      caption: `The wax seal represents the signed Session header. The shop checks it with the agent’s public keys. The Session ID identifies this cart. The User ID gives you a shop-specific nickname. Neither identifies your account. ${answerOf(this)}.`,
     });
     await play();
 
@@ -140,7 +140,7 @@ export default class Poppy extends Scene {
     await this.step('challenge', {
       title: 'A seal is not a key',
       line: `Exchange refused: ${challenge.status}, it needs ${challenge.needs}.`,
-      caption: `Now the errand itself. The exchange would change order 1042, so the request stops short of the Company: ${challenge.status}, naming the permission it needs, ${challenge.needs}. A Session header never grants account access, whatever it says. That takes a second proof, and the agent cannot make that one for itself.`,
+      caption: `Adding to a cart needed no account. Exchanging the jacket changes an existing order. The shop accepts the seal but replies ${challenge.status}, asking for ${challenge.needs}. That permission is called a scope. A Session header never grants account access. Who can grant it?`,
     });
     await play();
 
@@ -148,7 +148,7 @@ export default class Poppy extends Scene {
       title: 'You hand over a key, not your password',
       line: `You approve ${scopes}. Will the shop accept the exchange now?`,
       predict: { options: ['Accept', 'Refuse'], answer: both.status === 200 ? 'Accept' : 'Refuse' },
-      caption: `On the shop’s own page you approve ${scopes}. Each tooth on the key stands for one granted scope. The agent gets this key without learning your password. The Session stays separate until a request carries the key.`,
+      caption: `On the shop’s own page you approve ${scopes}. The shop issues an access token, drawn as a key with one tooth per granted scope. The agent gets this key without learning your password. The Session stays separate until a request carries the key.`,
     });
     await play();
 

@@ -98,7 +98,7 @@ export default class PythonDict extends Scene {
     await this.step('broken', {
       title: `Empty slot 0, and d[${key}] can no longer find ${value}`,
       line: `The search for ${key} starts at slot 0, reads never used, and stops.`,
-      caption: `Suppose deletion cleared slot 0. Look at entry ${entry}. It still holds ${value}, yet d[${key}] would raise KeyError. All three searches start at slot 0. A dash says to stop there. An emptied slot would end the search early, so deletion leaves a marker that says keep looking.`,
+      caption: `Suppose deletion cleared slot 0. A dash means insertion would have stopped here. Why search farther? Yet inserting ${key} had to pass this occupied slot to store ${value} in entry ${entry}. An emptied slot would end the search early, so deletion leaves a marker that says keep looking.`,
     });
     await play('incorrect-clear');
 

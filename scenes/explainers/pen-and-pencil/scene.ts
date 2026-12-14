@@ -233,7 +233,7 @@ export default class PenAndPencil extends Scene {
     await this.step('hand', {
       title: 'Close on Midnight’s marker, the ink lies on the blue ring',
       line: 'Pale blue band: the ring as laid out. Dark line: the spring hand’s ink.',
-      caption: `The pale band is the fixed ring; the dark line is the spring hand’s ink. This ring strays at most ${fmt(ringStray)} units from its route, while the largest deviation across the chart is ${fmt(chartStray)}. A wobbly stroke can remain close to its route without making the next object inherit its error.`,
+      caption: `Imagine a trembling point travelling round the pale ring. A spring pulls the pen towards it. The pen lags behind and wobbles as the point changes direction, but the next stroke starts at its own fixed mark. The dark ink strays at most ${fmt(ringStray)} units here and ${fmt(chartStray)} across the chart.`,
     });
     await drop(corner, tally);
     // Midnight's marker stays in blue; the rest of the construction is set aside so no line crosses the heading.

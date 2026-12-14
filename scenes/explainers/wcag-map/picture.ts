@@ -130,7 +130,7 @@ export function frames(stage: Stage, versions: ReturnType<typeof compareVersions
       id: 'reader-levels',
       title: `Level ${level} asks for ${total.total} criteria in WCAG 2.2`,
       line: `Focus Visible is AA. Level ${level} ${focus ? 'includes it' : 'does not include it'}.`,
-      caption: `Keep the focus outline. Remove the checkout page’s title. With no conforming alternate version, failing ${title.num} ${title.name} rules out all three levels. AA requires all ${a} A criteria alongside the ${aa - a} labelled AA. Level ${level} includes ${total.total} criteria, ${selected} under guideline ${guideline}. Counting them cannot establish conformance.`,
+      caption: `Focus Visible is a level AA requirement. Now keep the outline and remove the checkout page’s title. With no conforming alternate version, failing ${title.num} ${title.name} rules out all three levels. Why? It belongs to A. AA includes all ${a} A criteria plus the ${aa - a} labelled AA. AAA includes both sets. Of the ${total.total} criteria at level ${level}, ${selected} fall under guideline ${guideline}. A count cannot establish conformance.`,
       // `levels`: the table the picture shows, each level with the levels it includes and its WCAG 2.2 count.
       state: {
         level,

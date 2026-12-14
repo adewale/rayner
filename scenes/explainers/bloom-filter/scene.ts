@@ -75,7 +75,7 @@ export default class BloomFilter extends Scene {
         id: 'insert',
         title: `Taking cat sets bits ${listed(cat)}`,
         line: 'Three hash functions each turn the name into a position.',
-        caption: `The three hash functions turn cat into positions in this row, and those bits become 1. The purple fill, keyed above the row, marks cat’s bits for us, but the row itself stores only the 1s and keeps no trace of the name.`,
+        caption: `Each hash gives a number. Divide it by ${size} and use the remainder as a position, counting from zero. Set those bits to 1. The same name always picks the same positions at this size. Switch row sizes and check which positions change. Purple helps us follow cat. The filter stores only bits.`,
         state: inserted, draw: drawInsertion,
       },
       {

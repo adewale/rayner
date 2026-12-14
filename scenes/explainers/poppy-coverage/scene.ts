@@ -148,7 +148,7 @@ export default class Coverage extends Scene {
     await this.step('search', {
       title: 'Your agent tried three routes and failed',
       line: 'Could it have skipped the search?',
-      caption: 'You asked to close your account. The API, website and chat offered no way to do it. The shop sees only a visitor who left. Try “Read the shop’s list” or follow the story to see what your agent missed.',
+      caption: 'You ask your AI agent to close your account. It tries the shop’s software interface (API), website and chat. All three attempts fail. Did the shop leave this out deliberately, or did the agent miss a step? In Poppy, the Personal Agent Protocol, the shop can publish a list of tasks. Try “Read the shop’s list”.',
     });
     await s.enter(world, { describe: () => sayWorld(this.state) });
     await play();
@@ -157,7 +157,7 @@ export default class Coverage extends Scene {
     await this.step('board', {
       title: 'The shop already knew about this gap',
       line: 'An excluded task needs no report.',
-      caption: `The shop lists “Close an account” as unavailable across all channels. Your agent reads the list with its seal alone. An account-specific restriction would come back as an error. ${answerOf(this)}.`,
+      caption: `The shop lists “Close an account” as unavailable everywhere. This exclusion applies to everyone. Your agent signs the request to identify itself, shown by the seal. It needs no access to your account to read the list. A restriction on your account alone would come back as an error. ${answerOf(this)}.`,
     });
     await play();
 
@@ -171,7 +171,7 @@ export default class Coverage extends Scene {
     await this.step('report', {
       title: 'One report, no names',
       line: 'Read the reply. What would you let the agent do?',
-      caption: 'The agent sends the task and what it tried, leaving out names, IDs and order numbers. The shop suggests how to pay. Compare each suggestion with your original request.',
+      caption: 'Three failed attempts at the same task tell the shop about one gap. The agent sends one report describing the task and what it tried, leaving out names, IDs and order numbers. The shop suggests how to pay. Compare each suggestion with your original request.',
       predict: {
         prompt: 'Can the agent follow every suggestion in this reply?',
         options: ['Yes', 'No'], answer: alternative.verdicts.every(v => v.use.use) ? 'Yes' : 'No',
@@ -191,7 +191,7 @@ export default class Coverage extends Scene {
     await this.step('skill', {
       title: 'What does a matching digest prove?',
       line: 'Compare the honest and hostile skill cards.',
-      caption: `The digest ${skill.verified ? 'matches' : 'fails'}. A match verifies the published bytes. Even a hostile shop can publish a matching card. The agent follows the exchange steps with its existing permissions and gets ${skill.answer.status}. The card grants no scope. The token stays outside the model. Try “Close my account” again now that the list is known.`,
+      caption: `A skill gives instructions for a task. Its fingerprint ${skill.verified ? 'matches' : 'differs from'} the shop’s published digest. A hostile shop can publish harmful instructions and their correct digest. The card grants no scope. The exchange gets ${skill.answer.status} using your existing permissions. The software sending requests keeps the access token out of the AI’s input, so the AI cannot quote it. Try “Close my account” again.`,
     });
     await play();
     machine.offer();

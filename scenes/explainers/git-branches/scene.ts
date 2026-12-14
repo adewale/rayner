@@ -73,7 +73,7 @@ export default class GitBranches extends Scene {
         line: `Predict: ${advanced ? 'without C' : 'with C on main'}, would Git move main to B or create M?`,
         caption: advanced
           ? 'git merge feature creates M with parents C and B and moves main to it. M’s files have both edits, green and Home, because the two edits touch different files. Feature stays at B, and C stays in main’s history.'
-          : 'Main’s commit, A, is B’s parent, so B already holds everything main had. git merge feature moves main from A to B without a new commit, which Git calls a fast-forward and does by default, and colour.txt turns green. A merge needs a new commit when each branch has a commit the other lacks; here A is already reachable from B.',
+          : 'B’s files differ from A’s, but B’s parent arrow leads back to A. git merge feature moves main from A to B without a new commit, which Git calls a fast-forward and does by default, and colour.txt turns green. A merge needs a new commit when each branch has a commit the other lacks; here A is already reachable from B.',
         state: shown(merged),
         // Whether the other history's merge writes a commit, from the model.
         predict: predictMerge(other),
