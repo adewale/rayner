@@ -22,8 +22,12 @@ const treeOf = (repo: Repo, id: string): TreeState => ({
   header: objectHeader(repo, id),
   entries: parseTree(repo.objects[id]!.bytes).map(([mode, name, child]) => ({ mode, name, id: child })),
 });
-/** A tree's bytes as listed on stage: its header, its entries (mode, name, a zero byte, the id in hex), then its own id. */
-const treeLines = (tree: TreeState, id: string) => [`header  ${tree.header}`, ...tree.entries.map((e) => `${e.mode} ${e.name}\\0 ${e.id}`), `sha1    ${id}`];
+// Wrap each entry at its zero byte so its name and complete blob id fit a phone close-up.
+const treeLines = (tree: TreeState, id: string) => [
+  `header  ${tree.header}`,
+  ...tree.entries.flatMap(e => [`${e.mode} ${e.name}\\0`, e.id]),
+  `sha1    ${id}`,
+];
 /** How the model is shown, apart from it: each code panel's focus, the diagram's marks and its notes. */
 interface GitShown {
   focus?: Record<string, [number, number]>;
@@ -187,7 +191,7 @@ export default class GitExplainer extends Scene {
     await this.step('tree', {
       title: 'A tree gives those bytes a name',
       line: 'The name hello.txt is in the tree entry, not in the blob.',
-      caption: 'A tree associates the name hello.txt and its mode with the blob’s id. The same content object can therefore be named by different trees without copying it. Hashing the tree’s own bytes gives that collection of names and references an id too.',
+      caption: 'The highlighted entry begins with mode 100644 and the name hello.txt. A zero byte separates the name from the blob’s 20-byte id, shown in hex on the next line. The same content object can therefore be named by different trees without copying it. Hashing the tree’s own bytes gives that collection of names and references an id too.',
     });
     // The bytes go; their id is carried into the tree entry that names it, where the tree's bytes take it up.
     await this.play(...[head, body, arrow, how, abbrev].map((m) => new FadeOut(m, { runTime: 0.4 })));
@@ -198,7 +202,7 @@ export default class GitExplainer extends Scene {
       return treeLines(trees[t1]!, t1);
     });
     const tree = treeCode.enter.value;
-    await s.carry(idView, tree.current.code.token(1, hello).box()!);
+    await s.carry(idView, tree.current.code.token(2, hello).box()!);
     await this.play(treeCode.enter, new FadeOut(idView, { runTime: 0.4 }));
     const B1 = `Hello["blob<br/>${short(hello)}"]`;
     const T1 = `T1["tree ${short(t1)}<br/>${first.entries[0]!.name}"]`;
@@ -207,7 +211,7 @@ export default class GitExplainer extends Scene {
     this.shown.diagram = { source: TREE, marks: {} };
     const diagramView = s.diagramView(d, picture);
     s.keep(diagramView);
-    await treeCode.focus(1);
+    await treeCode.focus(1, 2);
 
     // ── commit: a commit names a tree; a branch names a commit ─────────
     await this.step('commit', {
