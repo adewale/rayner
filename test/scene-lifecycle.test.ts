@@ -240,6 +240,7 @@ test('the names a subclass is checked with reach the engine\'s symbol-keyed stat
   const textNames = engineNames((await play('mobject', 'Text', Text)).instance, surface('Text'));
   assert.ok(['sceneColors', 'run', 'frameBox', 'mergeLeaves'].every((n) => textNames.includes(n)), textNames.join(', '));
   assert.ok(surface('Scene').has('play') && surface('Text').has('setText') && surface('Animation').has('doBegin'), 'public and protected members are the author\'s');
+  assert.ok(surface('TransformDiff').has('doInterpolate'), 'an override keeps the protected hook inherited from Transform');
   assert.ok(!surface('Scene').has('sink') && !surface('Text').has('run'), 'engine state is not');
 });
 

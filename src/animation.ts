@@ -2532,8 +2532,8 @@ export class TransformDiff extends Transform {
     this.doInterpolate(0);
   }
 
-  /** @internal At the target the old root still contains both sets of labels.
-   * Read the new lines without moving cleanup ahead of the frame sink. */
+  // At the target the old root still contains both sets of labels.
+  // Read the new lines without moving cleanup ahead of the frame sink.
   protected override doInterpolate(alpha: number): void {
     super.doInterpolate(alpha);
     const frames = diffFrames.get(this);
