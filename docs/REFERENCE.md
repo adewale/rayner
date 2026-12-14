@@ -985,7 +985,8 @@ The authoring workflow is **init → edit → snapshots when preparation is need
 | `--scenario id=value` | `contact-sheet`, `see` | One scenario; repeat for several settings |
 | `--port <n>` | `preview` | Integer from 0 to 65535; default 5174, or 0 to choose a free port |
 | `--watch` | `preview` | Rebuild on changes to `.ts`, `.mts`, `.js`, `.mjs`, `.json` data or `script.md` under the scene folder. The watcher ignores snapshots, generated sidecars and the output page. Each rebuild reads the script afresh. Saves during a build trigger one more build. On success the local preview reloads the current step, settings and replayable events. The saved HTML stays offline |
-| `--json` | `check`, `review` | Print the complete report as JSON on standard output |
+| `--link <url>` | `see` | Replay a step, settings and events from a link against local source. Use it in place of a step name and `--scenario`. |
+| `--json` | `see`, `check`, `review` | Print the selected step or complete report as JSON on standard output. In a checkout, use `npm run --silent rayner --` to omit npm’s banner. |
 | `--embed-sizes` | `build` | Also measure framed heights at 390, 640 and 900 px, with Chromium ([publishing](PUBLISHING.md)) |
 | `--subjects <file>` | `review` | Read the [review subjects](#reader-review) from this file instead of `scene.review.json` |
 | `--machine` | `init` | Write the machine starter instead of the tutorial's explainer |

@@ -45,7 +45,7 @@ npm pkg set type=module
 npm install --save-dev ../rayner/rayner-0.2.0.tgz
 ```
 
-In that project use `npx rayner` wherever the checkout uses `npm run rayner --`.
+In that project, start with `npx rayner init sort`. Use `npx rayner` wherever this guide uses `npm run rayner --` or `npm run --silent rayner --`.
 
 </details>
 
@@ -90,10 +90,10 @@ The [drawing](scenes/tutorial/hanoi/picture.ts) fixes each peg in place. [`s.vie
 | With an AI assistant | Send the step link and your prediction. Ask for the smallest input that disproves it. | Replay that case together. Change one input and predict again. |
 | An agent working independently | Follow the [authoring Skill](skills/rayner-explainers/SKILL.md). Test the rule against independent evidence. | Check every scenario, review the served page and report any gaps. |
 
-[Choose a check to match your edit](docs/DOMAIN-MODEL.md#iterate-on-one-question). To replay a link, run `see` on the same local revision. Append `--json` for an agent.
+[Choose a check to match your edit](docs/DOMAIN-MODEL.md#iterate-on-one-question). To replay a link, run `see` on the same local revision. Append `--json` for an agent. The `--silent` flag keeps npm’s banner out of the JSON.
 
 ```sh
-npm run rayner -- see sort --link '?order=numeric&step=result'
+npm run --silent rayner -- see sort --link '?order=numeric&step=result'
 ```
 
 ## What can I trust?

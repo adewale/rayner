@@ -19,15 +19,15 @@ A player follows one route. The model carries other possibilities. In [Latest Se
 
 ## Iterate on one question
 
-Choose the smallest check that can catch your mistake. In an installed project replace `npm run rayner --` with `npx rayner`.
+Choose the smallest check that can catch your mistake. In an installed project, use `npx rayner` in place of the checkout’s npm script prefix. In a checkout, `--silent` keeps npm’s banner out of the JSON.
 
 | What changed? | Feedback to use |
 | --- | --- |
 | A rule or test input | `node --test sort/model.test.ts`. Try a plausible wrong rule and see the independent test fail. |
 | One line, label or layout | Keep `npm run rayner -- preview sort --watch` running. Save and inspect the same step after the automatic reload. |
-| A reader’s experiment | `npm run rayner -- see sort --link '?order=numeric&step=result'`. Use `--json` for a program or `--out result.svg` for a picture. |
+| A reader’s experiment | `npm run --silent rayner -- see sort --link '?order=numeric&step=result'`. Use `--json` for a program or `--out result.svg` for a picture. |
 | Choreography | Play it in the preview. `npm run rayner -- film sort` gives frame strips to inspect identity and timing. |
-| A shared rule or caption | `npm run rayner -- check sort --json` covers the scene’s scenarios. Use `describe sort` for their states and words. |
+| A shared rule or caption | `npm run --silent rayner -- check sort --json` covers the scene’s scenarios. Use `describe sort` for their states and words. |
 | The page you will share | `npm run rayner -- review sort --out public/sort.html` checks the built page in Chromium. |
 
 Reproduce the failure, change one thing and replay it. With an assistant, ask for a second case where the same fix might fail. An independent agent should return the revision, input, expected result and its source, actual result and shortest replay. Widen the checks before sharing.
@@ -47,11 +47,11 @@ Try [Latest Search](https://oshineye.dev/projects/rayner/latest-search).
 | Falsify | Can you disprove “If the final result is right, the page never showed a stale answer”? |
 | Explain | Send someone the link just before the last reply. Explain why the earlier search can finish even when its answer is ignored. |
 
-Replay the same three events under both rules. Both requests start and the older reply arrives.
+From the Rayner checkout, replay the same three events under both rules. Both requests start and the older reply arrives.
 
 ```sh
-npm run rayner -- see scenes/explainers/latest-search --link '?step=overwrite&sent=start+A,start+B,A+lands'
-npm run rayner -- see scenes/explainers/latest-search --link '?step=reader-guard&sent=start+A,start+B,A+lands'
+npm run --silent rayner -- see scenes/explainers/latest-search --link '?step=overwrite&sent=start+A,start+B,A+lands'
+npm run --silent rayner -- see scenes/explainers/latest-search --link '?step=reader-guard&sent=start+A,start+B,A+lands'
 ```
 
 The unguarded handler publishes A. The guarded page stays blank. Append `,B+lands` to both queries. Both finish on B, hiding the earlier disagreement. With `--json`, inspect `live.state.writes` for each history. The [test](https://github.com/adewale/rayner/blob/main/scenes/explainers/latest-search/model.test.ts) checks controlled JavaScript promises. It makes no claim about network timing.

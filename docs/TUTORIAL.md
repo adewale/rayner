@@ -4,7 +4,7 @@ Why does JavaScript put 10 before 9? Change one thing at a time to find out.
 
 ## Before you start
 
-Use the [quick start](../README.md#quick-start) to generate `sort` with Node 24 or later. If you stopped the preview, restart it with `npm run rayner -- preview sort --watch`. In an installed project use `npx rayner` for `npm run rayner --`.
+Use the [quick start](../README.md#quick-start) to generate `sort` with Node 24 or later. If you stopped the preview, restart it with `npm run rayner -- preview sort --watch`. In an installed project, use `npx rayner` in place of the checkout’s npm script prefix.
 
 ## Try a different input
 
@@ -160,7 +160,7 @@ Stop the preview. With [Chromium](REFERENCE.md#finding-chromium) available, save
 npm run rayner -- review sort --out public/sort.html
 ```
 
-Open the saved file offline. To share the numeric result, copy its link on a [hosted page](PUBLISHING.md). Replay it locally with `npm run rayner -- see sort --link '?order=numeric&step=result'`. Append `--json` for an agent. [Choose your next check](DOMAIN-MODEL.md#iterate-on-one-question).
+Open the saved file offline. To share the numeric result, copy its link on a [hosted page](PUBLISHING.md). Replay it locally with `npm run --silent rayner -- see sort --link '?order=numeric&step=result'`. Append `--json` for an agent. [Choose your next check](DOMAIN-MODEL.md#iterate-on-one-question).
 
 ## Start your own
 
