@@ -45,6 +45,28 @@ test('the model test beside the scene runs in a child process: its count, and ea
   }
 });
 
+test('a present model test must report a test result or an explicit skip or todo', async () => {
+  const dir = await folder({ 'model.test.ts': "import { describe } from 'node:test'; describe('no cases', () => {});" });
+  try {
+    const run = () => runModelTest(join(dir, 'scene.ts'));
+    const empty = await run();
+    assert.equal(empty!.tests, 0);
+    assert.equal(empty!.skipped, 0);
+    assert.equal(empty!.failed.length, 1);
+    assert.match(empty!.failed[0]!, /no test results.*node --test model\.test\.ts/);
+
+    await writeFile(join(dir, 'model.test.ts'), "import test from 'node:test'; test.skip('optional'); test.todo('later');");
+    const skipped = await run();
+    assert.deepEqual([skipped!.tests, skipped!.passed, skipped!.skipped, skipped!.failed], [0, 0, 2, []]);
+
+    await writeFile(join(dir, 'model.test.ts'), "import test from 'node:test'; import assert from 'node:assert/strict'; test('sum', () => assert.equal(1 + 1, 2));");
+    const passed = await run();
+    assert.deepEqual([passed!.tests, passed!.passed, passed!.skipped, passed!.failed], [1, 1, 0, []]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('model failures show both sides of a Node comparison, even after a shared prefix', async () => {
   const dir = await folder({
     'model.test.ts': [
