@@ -6,10 +6,11 @@ After [your first explainer](TUTORIAL.md), try a recording, diagram or diff. For
 
 In a checkout after `npm ci`, save **one** example as `try/scene.ts` in a new folder. Run `npm run rayner -- preview try --watch`. Save an edit to `scene.ts` to revisit the same step. To inspect one stop in the terminal, use its link, for example `npm run rayner -- see try --link '?step=r7'` for the recorded trace. These small experiments omit the [script and independent tests](TUTORIAL.md) of a finished explanation.
 
-If you started with `init --blank`, keep its script and model test. A function or
-recording can supply the fields of `state` directly. For a diagram or diff, replace
-the generated `steps` call with the two calls to `this.step` in the example so the
-picture can stay on stage. Use the script’s Answer in the step that reveals it.
+Already ran `init --blank`? Keep `model.ts`, `model.test.ts` and `script.md`.
+For a function or recording, give `state` named text, number or boolean fields
+from the model. For a diagram or diff, use the complete `scene.ts` example,
+including its imports and stage setup, then connect it to your model.
+Test the model independently and include the script’s Answer in the step that reveals it.
 
 ### Recorded trace
 
