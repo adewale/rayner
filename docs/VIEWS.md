@@ -1,6 +1,10 @@
 # Views: the picture as a function of state
 
-Draw a readout from the same state the model changes. `const v = s.view(draw)`
+For a picture that follows the same model throughout a story, give `stage(this).steps(list, { draw })` one drawing. [The bucket](DOMAIN-MODEL.md#state-presentation-and-a-picture) shows how an author can change the count or the label independently. [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle) sends moves and lets the model compute the new state.
+
+## Direct control of a view
+
+When two readouts must change together or a diagram needs its own timing, you can control a view directly. `const v = s.view(draw)`
 builds the first picture. Show it once with `await s.enter(v)`. Change the
 state, then `await v.sync()` to let the reader see what changed.
 
@@ -57,7 +61,8 @@ Decide where the next state comes from.
 | The change | What to write | What the reader sees |
 | --- | --- | --- |
 | A sequence of examples | `await s.steps([...])` | Each step has its own state, leaving `this.state` alone. In one list, consecutive default cards of the same kind update in place. A custom `draw(state, context)` starts on a clear stage. |
-| One model changes between steps | Assign `this.state` or one field, then `await v.sync()` | The same readout follows successive values, as in the [choreography recipe](../recipes/choreography.ts). |
+| One drawing follows the model | `await s.steps(list, { draw })` | Changing `state` or `shown` updates the picture. A caption alone leaves it still. |
+| A manually placed view changes | Assign `this.state` or one field, then `await v.sync()` | The same readout follows successive values, as in the [choreography recipe](../recipes/choreography.ts). |
 | A reader chooses an event | Use a [`Machine`](MACHINES.md). In the scene, use `await machine.send(event)` or `await machine.sendSequence(events)`. | Each event takes its turn and shows the state that `next` computes. `rayner check` explores events within the declared limit. |
 | A value changes continuously | `await v.tween(stateAt)`, or `await tweenState(scene, stateAt, { views })` for several views | A fresh drawing at each sample keeps a dot [on its circle](CHOREOGRAPHY.md#following-one-number). |
 | An event needs a particular order of motion | In the [transition](MACHINES.md#refused-events-bounds-and-authored-transitions), use `const c = t.choreograph(v)`. | Use `c.follow` to move keyed parts with a sampled value. `c.rest()` brings the remaining parts to their final positions. |

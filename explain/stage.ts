@@ -1,8 +1,10 @@
 import type { SceneInputs } from '../src/scene.ts';
 import { Mobject, Group, Rectangle, Circle, Text, FadeIn, FadeOut, Transform, keyed } from '../src/index.ts';
 import { view, View, type ViewPlace } from './view.ts';
+import { Machine, type MachineSpec, type Transition } from './machine.ts';
+import type { Choreography } from './choreograph.ts';
 import { cloneJson } from '../src/json.ts';
-import type { Scene, Vec, Box, FadeOptions, Animation, SceneColors } from '../src/index.ts';
+import type { Scene, Vec, Box, FadeOptions, Animation, AnimationGroup, SceneColors } from '../src/index.ts';
 import { setDrawn, keepOnTop, setStepState } from '../src/scene.ts';
 import { center, unionBoxes } from '../src/box.ts';
 import { atHome } from '../src/svg.ts';
@@ -126,6 +128,20 @@ function stateCard(state: object, context: DrawContext, layout?: { width: number
 
 /** Options for `stage.steps`: `kind` puts every step on that path (default 'main'). */
 export interface StagedStepsOptions { kind?: StepKind }
+// A single drawing belongs to the whole sequence. Its input comes either from
+// recorded states or from running the model. An event cannot also supply its result.
+type Story = Pick<StepInput<object>, 'id' | 'title' | 'line' | 'caption' | 'audio' | 'kind' | 'predict'>;
+type Picture<S extends object, Sh extends object> = StagedStepsOptions & {
+  draw: (state: S, context: DrawContext, shown: Sh) => Mobject;
+  describe?: (state: S) => string;
+};
+type Shared = Story & { draw?: never; opening?: never; describe?: never };
+type Recorded<S, Sh> = Shared & { state?: S; shown?: Sh; send?: never };
+type Guided<E> = Shared & { send?: readonly E[]; state?: never; shown?: never };
+type Rules<S extends object, E extends string> = Pick<MachineSpec<S, E>, 'events' | 'next' | 'end' | 'runTime'> & {
+  transition?: (picture: Choreography, change: Pick<Transition<S, E>, 'event' | 'before' | 'after'>) => Animation | AnimationGroup;
+};
+
 /** A picture's text and each part's box, rounded: what a redraw must reproduce. */
 export function pictureFingerprint(m: Mobject): string {
   const round = (v: number) => Math.round(v * 1000) / 1000;
@@ -581,6 +597,109 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     return panelEntry('s.code()', 'lines', code, input, opts, { runTime: 0.4 });
   }
 
+  // Close the previous step before touching its state, including on the first
+  // step after a custom scene. A caption alone should never cause a redraw.
+  const begin = (step: Story, kind: StepKind) => scene.step(step.id, {
+    title: step.title, line: step.line, caption: step.caption,
+    ...(step.audio ? { audio: step.audio } : {}), ...(kind !== 'main' ? { kind } : {}), ...(step.predict ? { predict: step.predict } : {}),
+  });
+
+  /** One drawing for a sequence of model states, or events to play on a live model. */
+  function steps<const E extends string>(list: readonly Guided<NoInfer<E>>[], options: Picture<S, Sh> & Rules<S, E>): Promise<void>;
+  function steps(list: readonly Recorded<S, Sh>[], options: Picture<S, Sh> & { events?: never; next?: never }): Promise<void>;
+  /** A separate specimen per step. The scene's model is unchanged. */
+  function steps<T extends readonly object[] | []>(list: { readonly [K in keyof T]: StepOf<T[K]> }, options?: StagedStepsOptions & { draw?: never; events?: never; next?: never }): Promise<void>;
+  async function steps(list: readonly Story[], options: StagedStepsOptions = {}): Promise<void> {
+    const { kind: listKind = 'main' } = options;
+    if ('draw' in options || 'events' in options || 'next' in options) {
+      const spec = options as Picture<S, Sh> | (Picture<S, Sh> & Rules<S, string>);
+      const live = 'events' in spec;
+      if (typeof spec.draw !== 'function' || live !== ('next' in spec) || (live && typeof spec.next !== 'function'))
+        throw new TypeError('s.steps(): supply a drawing and either recorded states or both events and next');
+      const sequence = list as readonly (Recorded<S, Sh> | Guided<string>)[];
+      for (const step of sequence) {
+        if ('draw' in step || 'opening' in step || 'describe' in step ||
+            (live ? 'state' in step || 'shown' in step || (step.send !== undefined && !Array.isArray(step.send)) : 'send' in step))
+          throw new TypeError(`s.steps(): ${step.id} needs ${live ? 'moves from the model, without a state' : 'a recorded state'} and uses the shared drawing`);
+      }
+      let picture: View<Mobject, S, Sh> | undefined;
+      let machine: Machine<S, string> | undefined;
+      for (const step of sequence) {
+        await begin(step, step.kind ?? listKind);
+        if (!picture) await api.clear({ runTime: 0.18 });
+        if (!live) {
+          const state = step.state === undefined ? scene.state : cloneJson(step.state, 's.steps()', 'state') as S;
+          const shown = step.shown === undefined ? scene.shown : cloneJson(step.shown, 's.steps()', 'shown') as Sh;
+          const changed = JSON.stringify(state) !== JSON.stringify(scene.state) || JSON.stringify(shown) !== JSON.stringify(scene.shown);
+          scene.state = state;
+          scene.shown = shown;
+          // As in Machine, preserve keyed identities and fade unkeyed parts.
+          if (picture && changed) await picture.sync({ match: { by: 'key', text: 'whole' } });
+        }
+        if (!picture) {
+          const panel = api.view((state, shown, context) => spec.draw(state, context, shown));
+          picture = panel;
+          const { describe } = spec;
+          await api.enter(panel, { describe: describe && (() => describe(scene.state)), runTime: 0.35 });
+          if (live) {
+            const { events, next, end, runTime, transition } = spec;
+            machine = new Machine(scene, { events, next, end, runTime, views: [panel],
+              transition: transition && (t => transition(t.choreograph(panel), t)) });
+          }
+        }
+        if (machine && step.send !== undefined) await machine.sendSequence(step.send);
+        api.opening(picture);
+      }
+      // A reader can still try the model if the story leaves every move to them.
+      if (machine && machine.lastPlayedIn === null) machine.offer();
+      return;
+    }
+    const steps = list as readonly StepOf<object>[];
+    let previous: Mobject | undefined;
+    let end = 0, layout: { width: number; top: number } | undefined;
+    for (const [i, step] of steps.entries()) {
+      const kind = step.kind ?? listKind;
+      const begun = await begin(step, kind);
+      const specimen = (part: StepOf<object>) => cloneJson(part.state, 's.steps()', 'state', ` (step ${JSON.stringify(part.id)})`);
+      const state = specimen(step);
+      // Reserve the dimensions of a run of cards, never the future labels or values.
+      // Appending the answer below the input should leave both edges of the input still.
+      if (i >= end) {
+        previous = layout = undefined;
+        end = i;
+        while (end < steps.length && steps[end]!.draw === undefined && (steps[end]!.kind ?? listKind) === kind) end++;
+        if (end > i + 1) {
+          const panels = steps.slice(i, end).map(part => stateCard(specimen(part), api.drawing).panel);
+          layout = { width: Math.max(...panels.map(p => p.width())), top: Math.max(...panels.map(p => p.box()![3])) };
+        }
+      }
+      if (!previous) await api.clear({ runTime: 0.18 });
+      setStepState(begun, state);
+      const context = api.drawing, size = layout;
+      const picture = new View(scene, (st: object) => {
+        const drawn = step.draw === undefined ? stateCard(st, context, size).picture : step.draw(st, context);
+        if (kind === 'short') keyed(drawn, 'reader-picture');
+        return drawn;
+      }, { place: false, drawing: context }, state);
+      const drawing = picture.current;
+      // What the step is about, when that is less than the whole drawing: a phone opens on it.
+      const about = step.opening ? drawing.family().filter((m) => step.opening!.includes(m.key ?? '')) : [drawing];
+      api.opening(...about);
+      // Describe the drawn labels (or the step's own words for its picture), not the state object or the
+      // authored caption; a part that describes itself is described by itself, so its text is not repeated.
+      const words = partsSeen(drawing).words.filter(Boolean).join('. ');
+      const describe = step.describe ? step.describe(state) : words;
+      if (previous) {
+        await scene.play(new Transform(previous, picture, { match: { by: 'key', text: 'whole' }, runTime: 0.42 }));
+        overlays.delete(previous);
+        scene.remove(previous);
+        api.keep(picture, { describe });
+        scene.add(picture);
+      } else await api.enter(picture, { runTime: kind === 'short' ? 0.25 : 0.24, describe });
+      previous = picture;
+    }
+  }
+
   const api = {
     scene,
     /** The stage's current detached drawing context. An adopted palette creates a new snapshot. */
@@ -860,64 +979,8 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         };
       });
     },
-    /**
-     * Present steps in turn. Omit draw for a card of named strings, numbers or booleans.
-     * Consecutive default cards update in place. Custom drawings start on a clear stage;
-     * `rayner check` holds it to its draw as it holds every view. The scene's model is unchanged.
-     * `kind: 'short'` marks the steps as the reader's short path before the main one; each step's
-     * own `kind` overrides the list's. Each step is typed by its own state, so one list can hold
-     * steps whose states differ: its draw and describe read that step's state. The steps' states
-     * are theirs, not the scene's model type; the trace records each as `StepRecord.state`.
-     */
-    async steps<T extends readonly object[] | []>(list: { readonly [K in keyof T]: StepOf<T[K]> }, { kind: listKind = 'main' }: StagedStepsOptions = {}): Promise<void> {
-      const steps = list as readonly StepOf<object>[];
-      let previous: Mobject | undefined;
-      let end = 0, layout: { width: number; top: number } | undefined;
-      for (const [i, step] of steps.entries()) {
-        const kind = step.kind ?? listKind;
-        const begun = await scene.step(step.id, {
-          title: step.title, line: step.line, caption: step.caption,
-          ...(step.audio ? { audio: step.audio } : {}), ...(kind !== 'main' ? { kind } : {}), ...(step.predict ? { predict: step.predict } : {}),
-        });
-        const specimen = (part: StepOf<object>) => cloneJson(part.state, 's.steps()', 'state', ` (step ${JSON.stringify(part.id)})`);
-        const state = specimen(step);
-        // Reserve the dimensions of a run of cards, never the future labels or values.
-        // Appending the answer below the input should leave both edges of the input still.
-        if (i >= end) {
-          previous = layout = undefined;
-          end = i;
-          while (end < steps.length && steps[end]!.draw === undefined && (steps[end]!.kind ?? listKind) === kind) end++;
-          if (end > i + 1) {
-            const panels = steps.slice(i, end).map(part => stateCard(specimen(part), this.drawing).panel);
-            layout = { width: Math.max(...panels.map(p => p.width())), top: Math.max(...panels.map(p => p.box()![3])) };
-          }
-        }
-        if (!previous) await this.clear({ runTime: 0.18 });
-        setStepState(begun, state);
-        const context = this.drawing, size = layout;
-        const picture = new View(scene, (st: object) => {
-          const drawn = step.draw === undefined ? stateCard(st, context, size).picture : step.draw(st, context);
-          if (kind === 'short') keyed(drawn, 'reader-picture');
-          return drawn;
-        }, { place: false, drawing: context }, state);
-        const drawing = picture.current;
-        // What the step is about, when that is less than the whole drawing: a phone opens on it.
-        const about = step.opening ? drawing.family().filter((m) => step.opening!.includes(m.key ?? '')) : [drawing];
-        this.opening(...about);
-        // Describe the drawn labels (or the step's own words for its picture), not the state object or the
-        // authored caption; a part that describes itself is described by itself, so its text is not repeated.
-        const words = partsSeen(drawing).words.filter(Boolean).join('. ');
-        const describe = step.describe ? step.describe(state) : words;
-        if (previous) {
-          await scene.play(new Transform(previous, picture, { match: { by: 'key', text: 'whole' }, runTime: 0.42 }));
-          overlays.delete(previous);
-          scene.remove(previous);
-          this.keep(picture, { describe });
-          scene.add(picture);
-        } else await this.enter(picture, { runTime: kind === 'short' ? 0.25 : 0.24, describe });
-        previous = picture;
-      }
-    },
+    steps,
+
   };
   return api;
 }

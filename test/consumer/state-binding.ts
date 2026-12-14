@@ -27,6 +27,16 @@ class TypedState extends Scene {
       { id: 'name', title: 'Name', line: 'Name.', caption: 'Name.', state: { label: 'three' }, draw: (st) => new Rectangle({ width: st.label.length }) },
     ]);
     const simple = { id: 'summary', title: 'Summary', line: 'Compare.', caption: 'A small card.' };
+    const picture = { kind: 'main' as const, draw: (st: { count: number }) => new Rectangle({ width: st.count }) };
+    await s.steps([{ ...simple, state: { count: 2 } }], picture);
+    const rules = { ...picture, events: ['add'] as const, next: (st: { count: number }) => ({ count: st.count + 1 }) };
+    await s.steps([{ ...simple, send: ['add'] }], rules);
+    // @ts-expect-error only a declared event can change the model
+    await s.steps([{ ...simple, send: ['subtract'] }], rules);
+    // @ts-expect-error a move and its result cannot both be authored
+    await s.steps([{ ...simple, send: ['add'], state: { count: 2 } }], rules);
+    // @ts-expect-error one shared drawing follows the scene's declared state
+    await s.steps([{ ...simple, state: { count: 'two' } }], picture);
     await s.steps([{ ...simple, state: { Name: 'One', Count: 1, Ready: false } }]);
     // @ts-expect-error nested objects need an explicit drawing
     await s.steps([{ ...simple, state: { list: [1, 2] } }]);

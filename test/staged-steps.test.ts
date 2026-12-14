@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { Scene, Group, Text, renderFrame, toSvgString } from '../src/index.ts';
 import { TraceSink, assertStepState } from '../explain/testing.ts';
 import { stage } from '../explain/index.ts';
+import { liveSteps, runLive } from '../explain/live.ts';
 import type { StagedStep, DrawContext } from '../explain/index.ts';
 import { FanSink, ViewSink, KeySink, restingTextProblems } from '../tools/lib/explain-check.ts';
 
@@ -358,4 +359,74 @@ test('long scalar values keep whole words, with an explicit drawing available wh
     }
   }
   await new Custom(new TraceSink()).run();
+});
+
+test('a shared drawing follows the model and emphasis, and stays in place through a caption alone', async () => {
+  class Count extends Scene {
+    override state = { n: 2 };
+    override shown = { unit: 'coins' };
+    override async construct() {
+      await stage(this).steps([
+        { id: 'start', title: 'Two coins', caption: 'Count the coins.' },
+        { id: 'add', title: 'Add one', caption: 'Now count again.', state: { n: 3 } },
+        { id: 'label', title: 'Name the currency', caption: 'Each coin is a penny.', shown: { unit: 'pennies' } },
+        { id: 'same', title: 'Check', caption: 'Has the amount changed?' },
+      ], { draw: (st, ctx, sh) => new Text(`${st.n} ${sh.unit}`, { color: ctx.look.ink }) });
+    }
+  }
+  const trace = new TraceSink(), views = new ViewSink(), labels: Text[] = [];
+  const scene = new Count(new FanSink([trace, views, {
+    async frame() {},
+    async stepEnd(s) {
+      const matches = s.mobjects.flatMap(m => m.family()).filter((m): m is Text => m instanceof Text && /^\d+ /.test(m.text));
+      assert.equal(matches.length, 1);
+      labels.push(matches[0]!);
+    },
+  }]));
+  await scene.run();
+  assert.deepEqual(labels.map(l => l.text), ['2 coins', '3 coins', '3 pennies', '3 pennies']);
+  assert.equal(labels[2], labels[3]);
+  assert.deepEqual(trace.steps().map(t => [t.before.n, t.after.n, t.state]), [
+    [2, 2, undefined], [2, 3, undefined], [3, 3, undefined], [3, 3, undefined],
+  ]);
+  assert.deepEqual(views.problems, []);
+});
+
+test('a guided step cannot supply its own result and a recorded step cannot send an event', async () => {
+  const step = { id: 'one', title: 'One', caption: 'Add a coin.', send: ['add'], state: { n: 1 } };
+  for (const rules of [{}, { events: ['add'], next: () => ({ n: 2 }) }]) {
+    let draws = 0;
+    class Invalid extends Scene {
+      override async construct() {
+        await stage(this).steps([step] as any, { ...rules, draw: () => { draws++; return new Text('one'); } } as any);
+      }
+    }
+    await assert.rejects(new Invalid({ async frame() {} }).run(), /s\.steps\(\): one needs/);
+    assert.equal(draws, 0);
+  }
+});
+
+test('a shared drawing can leave the first move to the reader and replay it from the original state', async () => {
+  class Switch extends Scene {
+    override state = { on: false };
+    override async construct() {
+      await stage(this).steps([
+        { id: 'start', title: 'A switch', caption: 'The lamp is off.' },
+        { id: 'press', title: 'Try it', caption: 'Press twice. What changes?' },
+      ], {
+        events: ['toggle'],
+        next: state => ({ on: !state.on }),
+        draw: state => new Text(state.on ? 'Lit' : 'Dark'),
+      });
+    }
+  }
+  const controls = liveSteps(await new Switch({ async frame() {} }).run());
+  assert.deepEqual([...controls.keys()], ['press']);
+  for (const count of [1, 2]) {
+    const { scene, rest } = await runLive(Switch, 'press', controls.get('press')!, Array(count).fill('toggle'));
+    assert.deepEqual(rest, { on: false });
+    assert.deepEqual(scene.state, { on: count === 1 });
+    const words = scene.mobjects.flatMap(m => m.family()).filter((m): m is Text => m instanceof Text);
+    assert.deepEqual(words.map(w => w.text).filter(w => w === 'Lit' || w === 'Dark'), [count === 1 ? 'Lit' : 'Dark']);
+  }
 });

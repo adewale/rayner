@@ -294,7 +294,7 @@
     },
     {
       "feature": "Pictures rebuilt from state",
-      "uses": "`s.view(draw)` on a stage or `view(scene, draw)` on its own, then `.sync()`. Check with `assertViewFollowsState` in `rayner/testing`.",
+      "uses": "Use `s.steps(list, { draw })` for one picture. For direct control, use `s.view(draw)` on a stage or `view(scene, draw)` on its own, then `.sync()`. Check with `assertViewFollowsState` in `rayner/testing`.",
       "guide": "[Views](VIEWS.md)",
       "items": [
         {
@@ -916,7 +916,7 @@
     },
     {
       "feature": "A picture that follows the model's state",
-      "uses": "`this.state`, `s.view(draw)`, then `.sync()` after the state changes",
+      "uses": "For one picture use `s.steps(list, { draw })`. The ring coordinates multiple views with `s.view(draw)`.",
       "guide": "[Views](VIEWS.md)",
       "scenes": [
         "ring-buffer"
