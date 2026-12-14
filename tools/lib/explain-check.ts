@@ -1082,13 +1082,20 @@ export async function checkProject(project: Project, out: string): Promise<Recor
     }
     const played = (await traceRun(v.Scene, { skipUntil: 0 })).trace;
     assert.deepEqual(played, v.trace, `Skipped and played traces differ ${where}`);
-    const still = v.trace.steps.filter(
-      (step, i) => i > 0 && resting.get(step.step) === resting.get(v.trace.steps[i - 1]!.step),
-    );
+    const still = v.trace.steps.filter((step, i) => {
+      const previous = v.trace.steps[i - 1];
+      if (!previous || resting.get(step.step) !== resting.get(previous.step)) return false;
+      // Taking control of the same state is a change the reader can observe. Keep
+      // the picture still. A mere caption, repeated controls or a reset don't qualify.
+      const live = v.live?.get(step.step);
+      return !(live?.offered && !v.live?.has(previous.step)
+        && canonicalJson(step.after) === canonicalJson(previous.after)
+        && logStart(live.machine, step.after)?.from === 'rest');
+    });
     assert.deepEqual(
       still.map((s) => s.step),
       [],
-      `Each step must change the picture; these end exactly as the step before ${where}`,
+      `Each step must change the picture or give the reader control of the same state. These end exactly as the step before ${where}`,
     );
     assert.deepEqual([...new Set(collisions)], [], `Resting frames have colliding or cut-off text ${where}`);
     // A colour or line style the words name must be named on the stage too, so the picture teaches with its caption hidden.

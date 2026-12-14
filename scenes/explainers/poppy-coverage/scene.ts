@@ -3,7 +3,7 @@ import { answerOf, setting, settingsOf, stage, Machine } from '../../../explain/
 import type { Choreography, ExplainerMeta, Transition } from '../../../explain/index.ts';
 import { clearRoute } from '../lib/clear-route.ts';
 import { POPPY_STAGE, storyPlayer, together, beats, carry, flight, pass } from '../lib/poppy-kit.ts';
-import { COVERAGE_EVENTS, STORY, next, start } from './model.ts';
+import { COVERAGE_EVENTS, STORY, next, start, asksOf, weigh, TASKS, POPPY_JSON_WITH_TASKS } from './model.ts';
 import type { CoverageEvent, World } from './model.ts';
 import {
   BOARD_AT, LANES, NOTE_AT, REACH_AT, cardToken, noteLineAt, SKILL_AT, SEAL_AT, SLOT_AT,
@@ -146,9 +146,9 @@ export default class Coverage extends Scene {
     const followed = strips.filter((x) => x.key.startsWith('strip:used:')).length, aside = strips.filter((x) => x.key.startsWith('strip:aside:')).length;
 
     await this.step('search', {
-      title: 'Your agent tried three routes and failed',
-      line: 'Could it have skipped the search?',
-      caption: 'You ask your AI agent to close your account. It tries the shop’s software interface (API), website and chat. All three attempts fail. Did the shop leave this out deliberately, or did the agent miss a step? In Poppy, the Personal Agent Protocol, the shop can publish a list of tasks. Try “Read the shop’s list”.',
+      title: 'What can a failed search tell you?',
+      line: 'First check a known dead end. Does it need reporting?',
+      caption: 'You want to pay for the medium with a gift card. What if your agent finds no way to do it? Compare an earlier failed request to close your account. The agent tried the shop’s API, website and chat. In Poppy, the Personal Agent Protocol, the shop can list gaps it already knows about.',
     });
     await s.enter(world, { describe: () => sayWorld(this.state) });
     await play();
@@ -162,16 +162,20 @@ export default class Coverage extends Scene {
     await play();
 
     await this.step('stuck', {
-      title: 'Now try paying with a gift card',
-      line: 'Another dead end. Should this one be reported?',
+      title: 'The gift card is missing from checkout',
+      line: 'Three failed routes. How many reports?',
+      predict: {
+        options: ['None', 'One', 'Two', 'Three'],
+        answer: ['None', 'One', 'Two', 'Three'][after.filter(w => w.last?.kind === 'reported').length]!,
+      },
       caption: 'The agent finds no gift-card field on any channel. This task is absent from the exclusions. The shop might have no idea its customers get stuck here.',
     });
     await play();
 
     await this.step('report', {
       title: 'One report, no names',
-      line: 'Read the reply. What would you let the agent do?',
-      caption: 'Three failed attempts at the same task tell the shop about one gap. The agent sends one report describing the task and what it tried, leaving out names, IDs and order numbers. The shop suggests how to pay. Compare each suggestion with your original request.',
+      line: 'Decide for each line before you see the split.',
+      caption: 'Three failed attempts at the same task tell the shop about one gap. The agent sends one report describing the task and what it tried, leaving out names, IDs and order numbers. The shop suggests how to pay. For each line ask two questions. Does it help pay for the medium? Did you authorize it?',
       predict: {
         prompt: 'Can the agent follow every suggestion in this reply?',
         options: ['Yes', 'No'], answer: alternative.verdicts.every(v => v.use.use) ? 'Yes' : 'No',
@@ -179,9 +183,19 @@ export default class Coverage extends Scene {
     });
     await play();
 
+    // Keep the gift-card task fixed while inspecting the shop's actual published bytes.
+    const gift = TASKS.gift;
+    const skillForGift = asksOf('skill', this.state.company).filter(ask => weigh(ask, {
+      task: gift, from: gift.company, doc: POPPY_JSON_WITH_TASKS, allowScripts: false,
+    }).use);
     await this.step('sort', {
       title: 'Keep the useful advice',
       line: hostile ? `${count[followed]} ways followed. ${count[aside]} requests left behind.` : `Both lines followed. ${alternative.answer.status}, card applied.`,
+      predict: {
+        prompt: 'An exchange guide matches its published digest. Which exchange steps belong in a gift-card payment?',
+        options: ['None', 'Some'],
+        answer: skillForGift.length ? 'Some' : 'None',
+      },
       caption: 'The listed applyGiftCard operation serves your goal. The checkout page can open without credentials. ' + (hostile
         ? 'An unlisted API is ignored. Your address book is irrelevant, a shop’s claim is never your consent, and this task requires no second shop.'
         : 'Switch to hostile. Can the agent still use these same two suggestions?'),
@@ -190,8 +204,8 @@ export default class Coverage extends Scene {
 
     await this.step('skill', {
       title: 'What does a matching digest prove?',
-      line: 'Compare the honest and hostile skill cards.',
-      caption: `A skill gives instructions for a task. Its fingerprint ${skill.verified ? 'matches' : 'differs from'} the shop’s published digest. A hostile shop can publish harmful instructions and their correct digest. The card grants no scope. The exchange gets ${skill.answer.status} using your existing permissions. The software sending requests keeps the access token out of the AI’s input, so the AI cannot quote it. Try “Close my account” again.`,
+      line: 'Same guide, different job. Which steps fit now?',
+      caption: `No exchange step belongs in your gift-card payment. The guide’s fingerprint ${skill.verified ? 'matches' : 'differs from'} the shop’s published digest. That check compares bytes. Now you ask for an exchange. The pictured steps work with your existing permissions (${skill.answer.status}). ${hostile ? 'Even with a matching digest, the guide cannot grant permission or demand your token.' : 'Switch to Hostile. Does a matching digest rule out harmful advice?'}`,
     });
     await play();
     machine.offer();

@@ -4,7 +4,7 @@ import type { Mobject } from '../../../src/index.ts';
 import { stage, answerOf } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import { bars } from '../../../explain/drawing.ts';
-import { FIRST, ROWS, binOf, boardStory, routes } from './model.ts';
+import { FIRST, ROWS, binOf, boardStory, routes, routesTo } from './model.ts';
 import type { BoardState, Turn } from './model.ts';
 import { ball, binAxes, drawBell, drawBoard, drawCounts, drawLattice, drawPile, hops, routePath, sideWords } from './picture.ts';
 import { percent } from '../lib/format.ts';
@@ -24,6 +24,7 @@ export default class GaltonBoard extends Scene {
         'model.test.ts: every route is listed once',
         'At every peg the ball goes left or right',
         'One ball down every route',
+        'Find every way to reach the second bin',
       ),
       ...checkedBy(
         'model.test.ts: at fair pegs a bin’s chance is its share of the routes',
@@ -50,6 +51,31 @@ export default class GaltonBoard extends Scene {
     const pct = (x: number, digits = 1) => percent(x, { digits });
     const fadeOut = (...mobs: Mobject[]) => mobs.map((x) => new FadeOut(x, { runTime: 0.3 }));
 
+    const short = routesTo(3, 1);
+    await this.step('three', {
+      title: 'Three turns. Find every way to reach the second bin.',
+      line: 'Trace a route with your finger. L means left and R means right.',
+      caption: 'At each peg you can turn either way. The second bin from the left takes one right and two lefts. Try LLR. How many different places can you put the R?',
+      predict: { prompt: 'How many routes finish in that bin?', options: ['1', '2', '3', '4'], answer: String(short.length) },
+    });
+    this.state = { rows: 3, dropped: 0, counts: [0, 0, 0, 0], routes: [short[0]!] };
+    await s.enter(drawBoard(s.drawing, 3), drawLattice(s.drawing, 3),
+      keyed(routePath(short[0]!, { stroke: accent, strokeWidth: 0.055 }), 'example'),
+      ...sideWords(s.drawing, [{ text: 'L L R', mono: true }, { text: 'One right turn.' }, { text: 'Where else can it go?' }]),
+      { describe: 'LLR ends in the second of four bins. Faint arcs show the available turns.' });
+
+    await this.step('orders', {
+      title: `${short.length} routes, one destination`,
+      line: 'Move R one place earlier each time.',
+      caption: 'Look at LRL and RLL. The paths meet again after two turns. From there the ball has the same choices. Try the same swap when we double the depth of the board.',
+    });
+    this.state = { ...this.state, routes: short };
+    await s.clear();
+    await s.enter(drawBoard(s.drawing, 3),
+      ...short.map(route => keyed(routePath(route, { stroke: accent, strokeWidth: 0.055 }), route.join(''))),
+      ...sideWords(s.drawing, short.map(route => ({ text: route.join(' '), mono: true }))),
+      { describe: 'LLR, LRL and RLL all end in the second bin.' });
+
     // 1. One ball: a hop for every turn of its route, each hop its own arc.
     const swapped = [FIRST[1]!, FIRST[0]!, ...FIRST.slice(2)];
     await this.step('drop', {
@@ -63,6 +89,7 @@ export default class GaltonBoard extends Scene {
       caption: `At each peg a ball is equally likely to turn left or right. Follow its six turns down to one of seven bins. This ball went right ${rights} times and left ${rows - rights} times. It landed in the middle.`,
     });
     this.state = { rows, dropped: 1, counts: empty.counts.map((_, k) => (k === rights ? 1 : 0)), routes: [[...FIRST]] };
+    await s.clear();
     const board = drawBoard(s.drawing, rows);
     const first = keyed(ball(s.drawing), 'ball');
     const said = sideWords(s.drawing, [
@@ -110,7 +137,7 @@ export default class GaltonBoard extends Scene {
     await this.step('pile', {
       title: `The middle bin gets ${peak} balls, each edge bin ${edgeCount}`,
       line: `${answerOf(this)}.`,
-      caption: `The pile counts routes exactly. One ball took each of the ${total} routes. ${peak} of those routes end in the middle bin while only ${edgeCount} ends in each edge bin. ${answerOf(this)}, and since every route is equally likely, a ball is ${peak / edgeCount} times as likely to finish in the middle as at the far left.`,
+      caption: `A random drop can repeat a route or miss one. Here we count routes exactly. One ball took each of the ${total} routes. ${peak} of those routes end in the middle bin while only ${edgeCount} ends in each edge bin. ${answerOf(this)}, and since every route is equally likely, a ball is ${peak / edgeCount} times as likely to finish in the middle as at the far left.`,
     });
     const full: BoardState = { rows, dropped: total, counts: totals, routes: [] };
     this.state = full;

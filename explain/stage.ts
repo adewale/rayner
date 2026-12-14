@@ -95,7 +95,7 @@ export interface StagedStep<S extends object = Record<string, unknown>> {
 }
 // Accept the same optional heading line as scene.step without widening existing
 // StagedStep records, whose consumers can rely on reading a string.
-type StepInput<S extends object> = Omit<StagedStep<S>, 'line'> & { line?: string };
+type StepInput<S extends object> = Omit<StagedStep<S>, 'line'> & { line?: string; live?: never };
 /** A step can omit its drawing when all the state fields fit a labelled card. */
 type CardStep<S extends object> = Omit<StepInput<S>, 'draw'> & { draw?: never };
 type StepOf<S> = S extends object
@@ -136,8 +136,12 @@ type Picture<S extends object, Sh extends object> = StagedStepsOptions & {
   describe?: (state: S) => string;
 };
 type Shared = Story & { draw?: never; opening?: never; describe?: never };
-type Recorded<S, Sh> = Shared & { state?: S; shown?: Sh; send?: never };
-type Guided<E> = Shared & { send?: readonly E[]; state?: never; shown?: never };
+type Recorded<S, Sh> = Shared & { state?: S; shown?: Sh; send?: never; live?: never };
+type Guided<E> = Shared & {
+  send?: readonly E[]; state?: never; shown?: never;
+  /** Let readers try the rules here. Mark every such step, or omit for the last move. */
+  live?: true;
+};
 type Rules<S extends object, E extends string> = Pick<MachineSpec<S, E>, 'events' | 'next' | 'end' | 'runTime'> & {
   transition?: (picture: Choreography, change: Pick<Transition<S, E>, 'event' | 'before' | 'after'>) => Animation | AnimationGroup;
 };
@@ -611,6 +615,10 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
   function steps<T extends readonly object[] | []>(list: { readonly [K in keyof T]: StepOf<T[K]> }, options?: StagedStepsOptions & { draw?: never; events?: never; next?: never }): Promise<void>;
   async function steps(list: readonly Story[], options: StagedStepsOptions = {}): Promise<void> {
     const { kind: listKind = 'main' } = options;
+    for (const step of list) {
+      if ('live' in step && step.live !== undefined && (step.live !== true || !('events' in options)))
+        throw new TypeError(`s.steps(): ${step.id} needs live: true and a model with events and next to offer reader controls`);
+    }
     if ('draw' in options || 'events' in options || 'next' in options) {
       const spec = options as Picture<S, Sh> | (Picture<S, Sh> & Rules<S, string>);
       const live = 'events' in spec;
@@ -648,10 +656,11 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
           }
         }
         if (machine && step.send !== undefined) await machine.sendSequence(step.send);
+        if (step.live) machine!.offer();
         api.opening(picture);
       }
       // A reader can still try the model if the story leaves every move to them.
-      if (machine && machine.lastPlayedIn === null) machine.offer();
+      if (machine && machine.lastPlayedIn === null && !sequence.some(step => step.live)) machine.offer();
       return;
     }
     const steps = list as readonly StepOf<object>[];

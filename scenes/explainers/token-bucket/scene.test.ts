@@ -44,6 +44,8 @@ test('R10 asks about the capped balance before spending, then reveals it at ever
     assert.match(later.line, gross > 5 ? /runs flat/ : gross === 5 ? /just as R10 arrives/ : /under the cap/);
     assert.equal(refill.predict!.reveal, later.step);
     assert.equal(refill.predict!.options[refill.predict!.answer], String(found));
+    assert.equal(later.predict!.options[later.predict!.answer], 'R8');
+    assert.equal(later.predict!.reveal, 'trace');
     assert.equal(later.state.tokens, found - 1);
     assert.match(later.title, new RegExp(`${found} tokens`));
   }

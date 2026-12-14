@@ -19,6 +19,12 @@ export async function check(trace: Trace, values: Record<string, string>): Promi
         : [['100644', 'hello.txt', nextBlob]],
     ),
     c2 = repo.commit({ tree: t2, parents: [c1], author: AUTHOR, message: 'second\n' });
+  const renamed = repo.tree([['100644', 'greeting.txt', hello]]);
+  const commit = repo.commit({ tree: renamed, parents: [c1], author: AUTHOR, message: 'second\n' });
+  assertStepState(trace, 'rename', { rows: [
+    { file: 'hello.txt', blob: hello, tree: t1, commit: c1 },
+    { file: 'greeting.txt', blob: hello, tree: renamed, commit },
+  ] });
   // The browser checks that the entire panel is visible. Read back the highlighted
   // entry and both hex ids independently, including all digits after each short name.
   const tree = pictureWordsAt(trace, 'tree').full;

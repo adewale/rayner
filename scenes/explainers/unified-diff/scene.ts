@@ -3,7 +3,7 @@ import type { Vec } from '../../../src/index.ts';
 import { stage, setting, settingsOf, answerOf } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import { emphasised } from '../../../explain/drawing.ts';
-import { BEFORE, COPIES, HUNK as hunk, LOOKALIKE, NAME, PATCH, attempt, header, oldSide, sectionAt } from './model.ts';
+import { BEFORE, COPIES, HUNK as hunk, LOOKALIKE, NAME, PATCH, WIDE, apply, attempt, header, oldSide, sectionAt } from './model.ts';
 import type { PatchState } from './model.ts';
 import { CHAR, PITCH, SIZE, codeAt, fileAt, linesBox, rowY, stack, wordsAt } from './picture.ts';
 import { listed } from '../lib/format.ts';
@@ -183,13 +183,19 @@ export default class UnifiedDiff extends Scene {
       await s.enter(says);
     }
 
+    const wide = apply(LOOKALIKE, [WIDE]);
     // 7. The practical boundary: a copy where the hunk's lines occur in another section, nearer its line.
     await s.steps([
       {
         id: 'wrong',
+        predict: {
+          prompt: 'Undo the edit. With three lines of context, the patch now starts with [web] at line 1. Which section will change?',
+          options: ['[admin]', '[web]', 'Neither'],
+          answer: wide.ok ? sectionAt(LOOKALIKE, wide.placements[0]!.at) : 'Neither',
+        },
         title: 'A patch can apply cleanly in the wrong place',
         line: 'Git matched the lines. It cannot know which section was meant.',
-        caption: `Read the section above the outline. ${section} already matches at line ${landed.at}, so Git stops looking. ${target} still has two workers. With three lines of context this hunk would include ${target} itself and Git would refuse it here. Check where an edit landed even when Git reports success.`,
+        caption: `Read the section above the outline. ${section} already matches at line ${landed.at}, so Git stops looking. ${target} still has two workers. Which line just outside the outline could distinguish these sections? Look one line above the port.`,
         state: { ...landed, landed: section, meant: target } satisfies PatchState,
         draw: (st, s) => {
           const { at } = st;
@@ -203,5 +209,26 @@ export default class UnifiedDiff extends Scene {
         },
       },
     ]);
+
+    // 8. Replay the wider patch on the original lookalike. It now claims the top of the file.
+    if (wide.ok) throw new Error('The wider hunk must refuse this copy');
+    await s.steps([{
+      id: 'guard',
+      title: 'Including the section heading stops the wrong edit',
+      line: 'Compare the first lines. Git tries the wider hunk only at the top.',
+      caption: `With three lines of context this hunk would include ${target} itself and Git would refuse it here. The old side begins at line 1, so Git requires the top of the file to match. It finds ${section} there. Even the later ${target} cannot rescue the patch. When reviewing a clean edit, check the nearest section heading outside the changed lines.`,
+      state: { file: LOOKALIKE, header: header(WIDE), expected: oldSide(WIDE), tried: wide.tried, applied: wide.ok },
+      draw: (st, drawing) => {
+        const original = fileAt(drawing, st.file, COPY_AT, 'copy');
+        const expected = keyed(codeAt(drawing, st.expected, [CARD_X, TOP], drawing.look.emphasis), 'card');
+        const mark = emphasised(keyed(new SurroundingRectangle(
+          [COPY_AT[0] - 0.1, TOP - PITCH / 2, CARD_X + st.expected[0]!.length * CHAR + 0.1, TOP + PITCH / 2],
+          { buff: 0, cornerRadius: 0.06, stroke: drawing.look.bad, strokeWidth: 0.05 },
+        ), 'mismatch'), 'outlined: the two section headings on line 1');
+        return new Group(original.code, ...original.numbers, expected, mark,
+          wordsAt(drawing, 'Your copy', [COPY_AT[0], LABEL_Y], { soft: true }),
+          wordsAt(drawing, 'Hunk expects', [CARD_X, LABEL_Y], { soft: true }));
+      },
+    }]);
   }
 }

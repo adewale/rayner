@@ -10,7 +10,8 @@ import { listed, percent } from '../lib/format.ts';
 import { checkedBy } from '../lib/claims.ts';
 
 const HOSTS: readonly Host[] = ['informed', 'random'];
-const HOST: Record<Host, string> = { informed: 'Host who knows', random: 'Random host' };
+type Rule = Host | 'leftmost';
+const HOST: Record<Rule, string> = { informed: 'Fair tie-break', random: 'Random host', leftmost: 'B wins ties' };
 
 /**
  * Morphs pair parts by key: shapes by their place in the keyed part, a keyed word only with the
@@ -18,9 +19,10 @@ const HOST: Record<Host, string> = { informed: 'Host who knows', random: 'Random
  */
 const byKey: Match = { by: 'key', text: 'whole', unkeyed: 'by-place' };
 /** Which picture is shown: the round, the strips, the odds, the copy or the worlds. */
-type Chapter = 'choice' | 'predict' | 'rounds' | 'odds' | 'copy' | 'worlds';
+type Chapter = 'choice' | 'predict' | 'rounds' | 'odds' | 'copy' | 'worlds' | 'ties';
 /** What the later steps record: the odds and the strips' cells, then the door opened and what it leaves, then every world. */
 type MontyFacts = {
+  tie?: { cells: Cell[]; seen: ReturnType<typeof oddsAfter> };
   odds: ReturnType<typeof monty>;
   cells: Cell[] | Record<Host, Cell[]>;
   opened?: string;
@@ -45,6 +47,8 @@ export default class MontyHall extends Scene {
     sources: ['https://mathigon.org/course/probability/monty-hall', 'https://doi.org/10.1080/00031305.1975.10479121'],
     // Sentences that reach past the strip on screen, and the test that holds each over every first pick.
     claims: [
+      { says: 'Only one flips a coin', test: 'model.test.ts: each round’s chance and the odds after a seen door match a host simulated door by door' },
+      { says: 'Both hosts always show a goat', test: 'model.test.ts: each round’s chance and the odds after a seen door match a host simulated door by door' },
       { says: 'The strip lays out every round for a pick of', shown: true as const },
       ...checkedBy(
         'model.test.ts: the host who knows always opens the only goat left',
@@ -77,6 +81,7 @@ export default class MontyHall extends Scene {
       C = door(example.offered),
       others = [0, 1, 2].filter((i) => i !== choice).map(door);
     const seen = { informed: oddsAfter(choice, 'informed', B), random: oddsAfter(choice, 'random', B) };
+    const tie = { cells: threeDoorCells(choice, 'leftmost'), seen: oddsAfter(choice, 'leftmost', B) };
     const s = stage(this, { style: 'github-light', headingSize: 0.6 });
     // The first strip shows every round; from the next on, only the rounds where he opened B to a goat count and the rest are greyed.
     const dim = (c: Cell) => c.opened !== B || c.shows === 'car';
@@ -168,8 +173,8 @@ export default class MontyHall extends Scene {
     /** Switching's chance for a host, right of his name: over every round, or (as) over the rounds left after the seen goat. */
     const readout = (y: number, chance: number, key: string) =>
       keyed(new Text(`switch wins ${percent(chance)}`, { fontSize: F, color: s.look.ink }).moveTo([X1, y], [1, 0]), key);
-    const titleOf = (h: Host, y: number) => left(HOST[h], X0, y, h === host ? s.look.emphasis : s.look.ink, F, `monty-name-${h}`);
-    const describeStrip = (h: Host, list: readonly Cell[], dim: (c: Cell) => boolean = () => false) =>
+    const titleOf = (h: Rule, y: number) => left(HOST[h], X0, y, h === host ? s.look.emphasis : s.look.ink, F, `monty-name-${h}`);
+    const describeStrip = (h: Rule, list: readonly Cell[], dim: (c: Cell) => boolean = () => false) =>
       `${HOST[h]}: ` +
       list.map((c) => `car behind ${c.prize}, he opens ${c.opened}: ${c.shows}, ${c.stay === 'ends' ? 'game over' : c.stay === 'win' ? 'staying wins' : 'switching wins'}, ${c.sixths} sixth${c.sixths > 1 ? 's' : ''}${dim(c) ? ' (greyed)' : ''}`).join('; ');
     const cellKey = (y: number) => keyed(label(s.drawing, KEY, { at: [0, y], color: s.look.soft, size: F }), 'monty-key');
@@ -203,6 +208,17 @@ export default class MontyHall extends Scene {
               : []),
           );
         }
+        case 'ties':
+          return new Group(
+            heads(s.drawing, HEADS),
+            titleOf('informed', SLOT.informed + NAME),
+            readout(SLOT.informed + NAME, seen.informed.switchChance, 'monty-readout-informed'),
+            strip(s.drawing, cells.informed, SLOT.informed, 'informed', dim),
+            titleOf('leftmost', SLOT.random + NAME),
+            readout(SLOT.random + NAME, tie.seen.switchChance, 'monty-readout-leftmost'),
+            strip(s.drawing, tie.cells, SLOT.random, 'leftmost', dim),
+            cellKey(SLOT.random - NAME),
+          );
         case 'copy':
         case 'worlds': {
           // Copy: the other host's strip starts as a copy of this host's, then takes its own rounds.
@@ -241,6 +257,7 @@ export default class MontyHall extends Scene {
     const describe = () => {
       const chapter = this.shown.chapter ?? 'choice';
       if (chapter === 'choice' || chapter === 'predict') return roundWords(round(this.state));
+      if (chapter === 'ties') return [describeStrip('informed', cells.informed, dim), describeStrip('leftmost', tie.cells, dim), KEY].join('. ');
       const hosts = chapter === 'rounds' || chapter === 'odds' ? [host] : HOSTS;
       return [...hosts.map(h => describeStrip(h, strips(chapter, h), chapter === 'rounds' ? undefined : dim)), KEY].join('. ');
     };
@@ -318,7 +335,7 @@ export default class MontyHall extends Scene {
 
     await this.step('predict', {
       title: `Stay with ${X}, or switch to ${C}?`,
-      line: 'Predict: does it matter what the host knew and how he picked a door?',
+      line: 'Would changing the host’s rule change your odds?',
       // It matters when the two hosts' switching chances differ, as the last step shows.
       predict: { options: ['Yes', 'No'], answer: seen.informed.switchChance !== seen.random.switchChance ? 'Yes' : 'No', reveal: 'worlds' },
       caption:
@@ -360,6 +377,11 @@ export default class MontyHall extends Scene {
     await morph('odds', 0.9);
 
     await this.step('worlds', {
+      predict: {
+        prompt: 'Keep the top host’s rule, but have him choose B whenever both goats are available. After seeing B, how often does switching win?',
+        options: chances.map(([label]) => label),
+        answer: chances.find(([, value]) => value === tie.seen.switchChance)![0],
+      },
       title: `One goat behind ${B}, two hosts: switching wins ${wins('informed')} or ${wins('random')}`,
       line: `With the car behind ${C}, the host who knows always opens ${B}; the random host opens it half the time.`,
       caption: `Switching wins ${wins('informed')} if the host knows where the car is and picks at random between two goats, but ${wins('random')} if he opened a random door and showed a goat. Behind ${C}, the host who knows opens ${B} in both sixths; the random host opens ${B} in only one of them and opens the car in the other, so the host who knows shows that goat twice as often.`,
@@ -369,5 +391,13 @@ export default class MontyHall extends Scene {
     };
     await morph('copy', 0.8);
     await morph('worlds', 1.3);
+
+    await this.step('ties', {
+      title: 'Both hosts know. Only one flips a coin.',
+      line: 'Cover the other columns. Which half of the first column changes?',
+      caption: `Both hosts always show a goat. With the car behind ${C}, both must open ${B}. With the car behind ${X}, the bottom host opens ${B} even when the coin would have sent him to ${C}. That adds one sixth to staying. Switching wins two of the ${tie.seen.sixths} surviving sixths. What would opening ${C} tell you about your first pick under the bottom rule?`,
+    });
+    this.state = { ...this.state, tie };
+    await morph('ties', 1.1);
   }
 }

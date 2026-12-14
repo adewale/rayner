@@ -60,8 +60,8 @@ test('changing only the starter input updates both predictions and results', asy
       for (const { values, trace } of scenarios) {
         const sorted = values.order === 'numeric' ? input.toSorted((a, b) => a - b) : input.toSorted();
         const largest = Math.max(...input);
-        assertSteps(trace, ['predict', 'result']);
-        const { title, predict } = trace.steps[0]!.meta;
+        assertSteps(trace, ['sample', 'predict', 'result']);
+        const { title, predict } = trace.steps[1]!.meta;
         assert.ok(title?.includes(String(largest)));
         const options = input.length === 3 ? ['First', 'Middle', 'Last']
           : ['Position 1', 'Position 2', 'Position 3', 'Position 4', 'Position 5', 'Position 6'].slice(0, input.length);
@@ -71,7 +71,7 @@ test('changing only the starter input updates both predictions and results', asy
         assertStepState(trace, 'predict', { Input: input.join(', ') });
         const keys = input.map(n => values.order === 'numeric' ? String(n) : `"${n}"`).join(', ');
         assertStepState(trace, 'result', { Keys: keys, Result: sorted.join(', ') });
-        const { meta } = trace.steps[1]!;
+        const { meta } = trace.steps[2]!;
         assert.doesNotMatch(meta.caption!, /first different digit/);
         if (first !== last) assert.ok(meta.caption?.includes(`copies of ${largest} fill positions ${first + 1} to ${last + 1}`));
         else assert.doesNotMatch(meta.caption!, /copies/);
@@ -97,14 +97,14 @@ test('`rayner init --machine` writes the machine starter, and `rayner check` pas
       assert.equal(written, packageImports(readFileSync('scenes/tutorial/door/' + file, 'utf8')), `${file} is the checked-in file with package imports`);
       assert.doesNotMatch(written, /\.\.\/\.\.\/\.\.\//, `${file} has no repository imports`);
     }
-    // What it starts from: a model that refuses with reasons, a view of the state, and a live last step.
+    // What it starts from: a model that refuses with reasons, a view of the state, and a live experiment.
     assert.match(readFileSync(join(dir, 'model.ts'), 'utf8'), /refuse\('the door is locked, so unlock it first'\)/);
     const report = JSON.parse(execFileSync(process.execPath, ['tools/explain.ts', 'check', join(dir, 'scene.ts'), '--json', '--out', join(folder, 'checks')], { encoding: 'utf8' }));
     // check runs the model test beside the scene, which imports rayner: from a folder that installs
     // no Rayner, the Rayner running the check.
     assert.deepEqual(report.model, { file: join(dir, 'model.test.ts'), tests: 2, passed: 2 });
     const scenario = report.scenarios[0];
-    assert.deepEqual(scenario.machines, [{ events: ['open', 'close', 'lock', 'unlock'], states: 3, observations: 3, presentations: 3, transitions: 4,
+    assert.deepEqual(scenario.machines, [{ step: 'locked', events: ['open', 'close', 'lock', 'unlock'], states: 3, observations: 3, presentations: 3, transitions: 4,
       invariants: { scope: 'sampled-transitions', transitions: 4, checked: {}, held: {} } }]);
     assert.deepEqual(scenario.claims.scope, [], 'no sweeping sentence goes unbacked');
     // Change only what unlock does. The prediction and reveal follow it, while the
@@ -112,7 +112,7 @@ test('`rayner init --machine` writes the machine starter, and `rayner check` pas
     const model = join(dir, 'model.ts');
     await writeFile(model, readFileSync(model, 'utf8').replace("door === 'locked' ? { door: 'closed' }", "door === 'locked' ? { door: 'open' }"));
     const { scenarios } = await collectProject(join(dir, 'scene.ts'), { capture: false });
-    const [question, reveal] = scenarios[0]!.trace.steps;
+    const [question, , reveal] = scenarios[0]!.trace.steps;
     assert.equal(question!.meta.predict?.answer, 'Opens the door');
     assert.equal(reveal!.meta.title, 'Unlocking opens the door');
     const changed = checkFolder(dir, join(folder, 'changed'));
@@ -291,7 +291,7 @@ test('the tutorial\'s "Start your own" prints the command whose to-do list docs/
   }
 });
 
-test('the machine starter is live at its last step, from a state that refuses open with its reason and takes unlock', async () => {
+test('the machine starter is live before the answer, from a state that refuses open with its reason and takes unlock', async () => {
   const project = await collectProject('scenes/tutorial/door/', { write: false });
   const [scenario] = project.scenarios;
   const live = scenario!.live!.get('locked')!;
@@ -301,7 +301,7 @@ test('the machine starter is live at its last step, from a state that refuses op
   assertStepState(scenario!.trace, 'locked', { door: 'locked' });
   // The answer promised at the opening must agree with the independently checked unlock above.
   assert.equal(scenario!.trace.steps.find(step => step.step === 'door')!.meta.predict?.answer, 'Leaves the door closed');
-  assert.equal(scenario!.trace.steps.find(step => step.step === 'locked')!.meta.title, 'Unlocking leaves the door closed');
+  assert.equal(scenario!.trace.steps.find(step => step.step === 'rule')!.meta.title, 'Unlocking leaves the door closed');
 });
 
 const SEQ = { loop: [...'ABCDABCD'], reuse: [...'ABCDCDCD'] };
@@ -313,9 +313,9 @@ test('each scenario shows the counts, evictions and cache contents the model giv
     const initial = { Requests: '', 'Newest first': ['', ''], Evicted: ['none', 'none'], Hits: ['0', '0'] };
     assert.deepEqual((await renderFrame(Scene, 0)).state, initial, 'required model fields exist before construct');
     assert.deepEqual(trace.steps[0]!.before, initial, 'the first typed before snapshot is complete');
-    assertSteps(trace, ['full', 'evict', 'rest', 'verdict']);
-    const requests = SEQ[values.next as keyof typeof SEQ];
-    for (const [step, n] of [['full', 3], ['evict', 4], ['rest', 8], ['verdict', 8]] as const) {
+    assertSteps(trace, ['full', 'evict', 'rest', 'verdict', 'next']);
+    const requests = [...SEQ[values.next as keyof typeof SEQ], values.next === 'loop' ? 'B' : 'A'];
+    for (const [step, n] of [['full', 3], ['evict', 4], ['rest', 8], ['verdict', 8], ['next', 9]] as const) {
       // One card, one column per policy: [LRU, MRU] in each row.
       const both = (cell: (r: ReturnType<typeof run>) => string) => (['lru', 'mru'] as const).map((p) => cell(run(p, 3, requests).slice(0, n)));
       const hits = (done: ReturnType<typeof run>) => done.filter((r) => r.hit).map((r) => r.key);

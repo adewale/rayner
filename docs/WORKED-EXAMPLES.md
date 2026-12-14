@@ -157,10 +157,10 @@ Which cache entry should you drop? Change only the last four requests to reverse
 - **Reader:** a developer choosing a replacement policy who assumes recently used data is always worth keeping.
 - **Answer:** LRU evicts the item used longest ago
 - **Changed condition:** the last four of eight requests through three slots. After A B C D, repeating A B C D gives LRU 0 hits and MRU 3; changing them to C D C D gives LRU 4 and MRU 0. The first four requests, and so the first eviction, are the same in both.
-- **Reader's own work:** Predict which item each policy evicts for D. Switch the last four requests. Then predict what MRU would drop if B were requested again just before D.
+- **Reader's own work:** Predict which item each policy evicts for D. Switch the last four requests. Then predict what MRU would drop if B were requested again just before D. Choose a ninth request that narrows the gap.
 - **Checked against:** the four-slot eviction sequences in Wikipedia’s worked examples, tested in `model.test.ts`. The three-slot hit counts come from this model.
 - **Grounding:** read: Wikipedia’s “Cache replacement policies” (revision 1376205644) and Chou and DeWitt on repeated scans (VLDB 1985)
-- **Leaves out:** the cost of tracking recency, latency, and random access, where Chou and DeWitt report that the choice is immaterial; the hit counts are for eight requests through three slots.
+- **Leaves out:** the cost of tracking recency, latency, and random access, where Chou and DeWitt report that the choice is immaterial; the comparison covers eight requests through three slots and one follow-up request.
 
 ## Check yourself
 
@@ -170,12 +170,12 @@ Which cache entry should you drop? Change only the last four requests to reverse
    Each miss evicts the oldest item, which is exactly the item the loop asks for next.
 3. Which policy should manage a buffer for a file scanned over and over that does not fit in memory?
    MRU keeps some items across passes, while LRU evicts each item before it is needed again. Try this with three slots and four items.
+4. Immediately repeat the ninth request. Does the gap shrink again?
+   No. Both caches now hold that item. Each gets one hit, so the difference stays the same.
 
 ## Why this explainer
 
-The tempting shortcut is that keeping recent items is always right. A loop over more items than the cache holds is the request pattern that proves it wrong, and Chou and DeWitt make the same point for a file scanned repeatedly that does not fit in memory. So the explainer isolates the one decision where the policies differ, which item D evicts, before it shows what that decision costs over the whole sequence, and then changes only the last four requests so the same rule wins the other way. A trace table of eight requests would answer the question for a reader who already reads trace tables; the steps exist to separate the decision from its cost.
-
-The ending is the limit: these are hit counts for one short sequence, not a claim about latency, bookkeeping or random access.
+The first miss costs a different item under each policy. The next requests determine which loss hurts. A ninth request lets you use the contents of the two caches to change the score.
 ```
 
 ### `model.ts`
@@ -292,6 +292,11 @@ export default class LruMru extends Scene {
     const replay = run('mru', FILL.length, alternate);
     const changed = replay.at(-2)!, victim = replay.at(-1)!.evicted!;
     if (!changed.hit || victim === mruOut) throw new Error('Choose a hit that changes the MRU victim');
+    // Only an item held by the trailing cache alone can narrow the gap in one request.
+    const [behind, ahead] = lruHits < mruHits ? [lru, mru] : [mru, lru];
+    const catchUp = behind.at(-1)!.cache.find(key => !ahead.at(-1)!.cache.includes(key))!;
+    const extended = [...requests, catchUp];
+    const final = comparison(run('lru', FILL.length, extended), run('mru', FILL.length, extended));
     await s.steps([
       {
         id: 'full', state: after(FILL.length),
@@ -318,12 +323,22 @@ export default class LruMru extends Scene {
           : 'C and D now alternate. LRU still holds both after evicting A, so all four repeats hit. MRU dropped C for D. Putting C back costs D, then putting D back costs C, so all four repeats miss.',
       },
       {
-        id: 'verdict', shown: { lit: 'Hits' },
-        line: `In ${alternate.join(' ')}, the hit changes the order to ${changed.cache.join(' ')}. MRU now drops ${victim}.`,
+        id: 'verdict', shown: { lit: 'Newest first' },
+        predict: {
+          prompt: 'Return to the eight requests on the card. Which single request would narrow the hit gap?',
+          options: FIRST, answer: catchUp,
+        },
+        line: `Imagine ${alternate.join(' ')} instead. The hit gives ${changed.cache.join(' ')}. MRU now drops ${victim}.`,
         title: next === 'loop' ? 'A loop favours MRU' : 'Reuse favours LRU',
         caption: next === 'loop'
           ? `On the card’s original loop MRU hits ${mruHits} times and LRU ${lruHits}. Four items do not fit in three slots, which is when Chou and DeWitt recommend MRU for a repeated scan; a file that fits should stay in memory. The counts leave out what tracking recency costs.`
           : `On the card’s original pattern LRU hits ${lruHits} times and MRU ${mruHits}, because the items just used are the next ones requested. The counts cover eight requests through three slots and leave out what tracking recency costs.`,
+      },
+      {
+        id: 'next', state: final, shown: { lit: 'Hits' },
+        title: `Request ${catchUp} narrows the gap`,
+        line: `Only ${lruHits < mruHits ? 'LRU' : 'MRU'} still held ${catchUp} after eight requests.`,
+        caption: `The trailing cache gets a hit and the leader misses. The lead falls from ${Math.abs(lruHits - mruHits)} to ${Math.abs(lruHits - mruHits) - 1}. Imagine requesting ${catchUp} again. Would that close the gap any further? Check both columns before counting another hit.`,
       },
     ], {
       draw: ({ Requests, ...rows }, drawing, sh) => card(drawing, [
@@ -373,6 +388,8 @@ Run `npm run rayner -- preview scenes/tutorial/hanoi --watch`. Move all three di
 2. Move disk 3 to C. Every remaining disk fits on top of it.
 3. The puzzle on B is familiar. Move the small tower once more, using A as the spare. Three moves, one move, three moves.
 
+At `?disks=3&step=largest`, disk 3 has just landed. Try finishing from there. Where can the smallest disk go to clear a path for disk 2? Move it from B to A and copy the link. Open the link again to see the same unfinished puzzle.
+
 Try it yourself from A. Then select **4**. The seven moves you just learned can now move the top three disks out of the way. How many more moves do you need?
 
 ### The story in code
@@ -401,7 +418,7 @@ export default class Hanoi extends Scene {
     await stage(this, { headingSize: 0.54 }).steps([
       {
         id: 'start', title: 'Move the tower from A to C',
-        caption: `Move one top disk at a time to an empty peg or onto a larger disk. Disk ${n} is the biggest. How can you uncover it?`,
+        caption: `Move one top disk at a time to an empty peg or onto a larger disk. For example, ${clear[0]} moves disk 1 off A. Could you put disk 2 on top of it?`,
         predict: { prompt: `Where must the smaller disks wait so disk ${n} can go straight to C?`, options: pegs, answer: spare },
       },
       {
@@ -411,12 +428,12 @@ export default class Hanoi extends Scene {
           : 'Moving the smaller tower is the same puzzle with B as the goal. You can borrow C along the way.'}`,
       },
       {
-        id: 'largest', title: `Disk ${n} goes to C`, send: [largest],
-        caption: `Disk ${n} is home. Every smaller disk can sit on it, so treat C like an empty peg. How would you move the tower on B to C using A as the spare?`,
+        id: 'largest', title: `Disk ${n} goes to C`, send: [largest], live: true,
+        caption: `Take over here or advance to watch. Can you finish in ${half} moves? Disk ${n} can support every smaller disk, so C works like an empty peg. Which disk must you uncover on B before moving it to C?`,
       },
       {
-        id: 'solved', title: `${half} + 1 + ${half} = ${total} moves`, send: rebuild,
-        caption: `The smaller tower moves twice and the largest disk once. A to B and B to C are the same puzzle with different peg names. Each takes ${half} ${half === 1 ? "move" : "moves"}. Try it from A. Can you finish in ${total} moves?`,
+        id: 'solved', title: `${half} + 1 + ${half} = ${total} moves`, send: rebuild, live: true,
+        caption: `The smaller tower moves twice and the largest disk once. A to B and B to C are the same puzzle with different peg names. Each takes ${half} ${half === 1 ? "move" : "moves"}. Start again from A. Can you finish in ${total} moves?`,
       },
     ], {
       events: MOVES, next, end: t => finished(t, n) ? 'the tower is on C' : undefined,
@@ -438,15 +455,15 @@ The question and two practice problems come from the script. The final question 
 - **Reader:** has never played the puzzle.
 - **Answer:** the smaller tower moves twice and the largest disk once.
 - **Changed condition:** add a disk. The whole old puzzle now has to be solved twice, once on each side of the new largest disk’s move.
-- **Reader's own work:** choose where the smaller disks must wait, then solve the puzzle from A.
+- **Reader's own work:** choose where the smaller disks must wait, finish from the largest disk’s landing, then solve from A.
 - **Checked against:** nothing external. In `model.test.ts`, a search of every arrangement from two through six disks checks the shortest solution for each size.
 - **Grounding:** none
 - **Leaves out:** extra pegs and other rules.
 
 ## Check yourself
 
-1. Suppose the tower must end on B instead. Where must disks 1 and 2 be when disk 3 moves directly from A to B?
-   On C. Disk 3 needs B empty to land there.
+1. Disks 1 and 2 are on C. Disk 3 is on B. Where must both small disks go before disk 3 can move directly to C?
+   On A. Disk 3 must be uncovered on B and C must be empty to receive it. Only A can hold the smaller disks.
 2. If three disks take seven moves, how many do four need?
    Fifteen. Move the top three to B in seven moves, move disk 4 to C, then bring the three across in seven more.
 

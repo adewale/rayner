@@ -1,18 +1,20 @@
-# When can a locked door open?
+# What happens when you unlock a door?
 
-- **Reader:** someone starting a machine explainer, who wants to see a model that refuses events with reasons and a last step the reader drives.
+- **Reader:** Someone learning how a machine can accept or refuse an action.
 - **Answer:** A locked door must unlock before it opens
-- **Changed condition:** none: one scenario. The comparison is between the events the door takes and the ones it refuses, which the reader tries at the live step.
-- **Reader's own work:** predict whether unlocking opens the door; at the last step, press the events and read each refusal's reason.
-- **Checked against:** nothing external. `model.test.ts` checks all 12 state and event pairs, every refusal reason and reachability from the open door.
+- **Changed condition:** Try open with the bolt in place and again after unlock.
+- **Reader's own work:** Predict what the key moves. Try open, unlock and open. Compare the two attempts.
+- **Checked against:** Nothing external. `model.test.ts` checks all 12 state and event pairs, every refusal reason and reachability from the locked door.
 - **Grounding:** none
-- **Leaves out:** keys, handles and anything else about real doors; three states and four events.
+- **Leaves out:** Real keys and handles. This door has three states and four events.
 
 ## Check yourself
 
 1. The door is open. Which events, in order, leave it locked?
-   close, then lock: an open door cannot lock.
+   Close, then lock. An open door cannot lock.
+2. You switch a document from viewing to editing. What should stay the same? How could you test what changed?
+   The text stays the same. Try typing one letter before and after enabling editing. The first attempt leaves the text alone. The second inserts a letter.
 
 ## Why this explainer
 
-It is the smallest machine that has a refusal worth explaining: the model, not the scene, decides that open is refused while the door is locked, and says why. The picture is a view of the state, so every state the events reach is drawn and checked, and the last step is live, so the reader can try the refusal themselves. It is a starting point to replace, not a lesson.
+A shut panel looks the same before and after unlock. Trying the same action twice exposes what changed.

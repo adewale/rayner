@@ -6,7 +6,7 @@
 // identity alone; the opening's comparison of one column is drawn large, with the full table shrunk to
 // context beside it; and an element's cell and symbol keep their keys wherever they go, so the runs slide
 // from their rows into the table.
-import { Group, Text, Rectangle, Line, Arrow, lerpColor, keyed } from '../../../src/index.ts';
+import { Group, Text, Dot, Rectangle, Line, Arrow, lerpColor, keyed } from '../../../src/index.ts';
 import type { Mobject, Vec, Match } from '../../../src/index.ts';
 import { POSITIONS, NAMES, CAPACITY, predicted } from './model.ts';
 import type { Block, Symbol, Subshell, Position } from './model.ts';
@@ -240,6 +240,9 @@ export function drawTable(state: PeriodicState, { z, group, members }: Followed)
     }).moveTo([x, y]);
     if (!compact) keyed(cell, `periodic-cell:${p.z}`);
     picture.add(cell);
+    if (schematic && [2, 4, 10].includes(p.z)) {
+      lettering.add(keyed(new Dot({ radius: 0.12, color: PAPER }).moveTo([x, y]), `periodic-candidate:${p.z}`));
+    }
     if (compact || schematic) continue;
     const letters = new Text(p.symbol, {
       fontSize: packed ? 0.23 : 0.3,
@@ -500,7 +503,7 @@ export function sayPeriodic(st: PeriodicState, { z, group, name, Name, members, 
         : note === 'fill'
           ? `No table yet: one cell per element, ${name} (${z}) in bold.`
           : note === 'stack'
-            ? `An unlabelled 118-cell block schematic with widths 2, 10 and 6 across, and two runs of 14 below. The next step restores individual element labels.`
+            ? `An unlabelled 118-cell block schematic with widths 2, 10 and 6 across, and two runs of 14 below. Dots mark helium over beryllium on the left and neon at the far right.`
             : `Periodic table of 118 elements with group ${group} outlined and ${name} (${z}) in bold.`,
   );
   if (note === 'column')

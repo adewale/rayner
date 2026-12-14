@@ -55,17 +55,21 @@ test('the active operation and ring labels fit the whole 390px phone picture in 
   }
 });
 
-test('the reading path asks about five pushes and invites the reader to act at the live result', async () => {
+test('the reading path asks whether matching markers determine pop success and invites the reader to act at the live result', async () => {
   await loadViewFonts();
   const { scenarios } = await describeExplainer(RingBufferExplainer, { drawings: false });
   assert.deepEqual(scenarios.map(s => s.values.operations), ['wrap', 'full']);
   for (const scenario of scenarios) {
     const slots = scenario.steps.find(s => s.step === 'slots')!;
-    assert.match(slots.predict?.prompt ?? '', /after five pushes.*head.*tail/i);
+    assert.match(slots.predict?.prompt ?? '', /head and tail alone.*can pop/i);
     assert.equal(slots.predict!.reveal, 'fill');
     const fill = scenario.steps.find(s => s.step === 'fill')!;
     assert.deepEqual([fill.state.head, fill.state.tail], [0, 0]);
-    assert.equal(slots.predict!.options[slots.predict!.answer], 'Both at slot 0');
+    assert.match(slots.caption, /five pushes/);
+    assert.match(fill.title, /Both at slot 0/);
+    assert.deepEqual([slots.state.head, slots.state.tail, slots.state.length], [0, 0, 0]);
+    assert.equal(fill.state.length, 5);
+    assert.equal(slots.predict!.options[slots.predict!.answer], 'Cannot tell from the markers');
     const empty = scenario.steps.find(s => s.step === 'implementation-slots')!;
     const full = scenario.steps.find(s => s.step === 'implementation-fill')!;
     assert.match(empty.line, /full ring.*empty/i);

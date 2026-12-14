@@ -127,13 +127,19 @@ export default class BloomFilter extends Scene {
       },
       {
         id: 'pipeline',
+        predict: {
+          prompt: `Wolf needs bits ${listed(probe.locations)}. ${zeros.length ? 'Still missing ' + listed(zeros) + '.' : 'All are set.'} Add eel at ${listed(locations('eel', size))}. What will wolf get?`,
+          options: ['Maybe', 'Definitely not'],
+          answer: probe.locations.every(i => m.bits[i] || locations('eel', size).includes(i)) ? 0 : 1,
+          reveal: 'try',
+        },
         title: `The filter skips ${counted(skipped, 'read', { words: true, zero: 'none' })} and wastes ${count(wasted)}`,
         line: `Over ${grouped(m.sampleSize)} untaken names, ${pct(s16.sampleFalsePositives / s16.sampleSize)} pass at 16 bits and ${pct(s32.sampleFalsePositives / s32.sampleSize)} at 32.`,
         caption: `The upper table follows each lookup: a 0 skips the database; maybe sends the question on. An untaken name gets through only when all three of its bits are already set. A longer row leaves more empty positions, making that harder. The lower table tries both rows on the same ${grouped(m.sampleSize)} untaken names: fewer pass the larger row, so fewer reads are wasted. These are measured results for this sample and these hashes.`,
         state: { ...both, queries, exactLookups, setBits, passChance, sampleSize, sampleFalsePositives, sizes }, draw: (st, s) => drawPipeline(s, st),
       },
       {
-        id: 'full',
+        id: 'full', kind: 'detail',
         title: `After ${full.words.length} names, all ${size} bits are 1: always maybe`,
         line: `Keep taking names and the row only fills: ${absent.word}, ruled out earlier, now gets maybe too.`,
         caption: `Each name taken can fill more of the remaining zeros, and the ${ordinal(full.words.length)} name fills the last. From then on every name finds three 1s: the filter says maybe and sends every check to the database, saving no reads. The zeros were its only evidence. With these names the ${size}-bit row fills after ${full.words.length} and the ${other.size}-bit row after ${otherFull.words.length}; how long more memory helps depends on where the names’ bits land.`,
@@ -146,14 +152,14 @@ export default class BloomFilter extends Scene {
     // every row the buttons reach. The step takes eel, so the reader starts from a row with three names.
     await this.step('try', {
       title: 'Can you fool the filter twice?',
-      line: 'Check wolf. Then clear dog’s bits and check cat. Did the filter miss a taken name?',
-      caption: `Taking eel sets bits ${listed(locations('eel', size))}. ${probe.maybe ? 'The filter already let wolf through. Does eel share any of its bits?' : `Did eel fill the gap at bit ${listed(zeros)}?`} Check wolf. Before clearing dog’s bits, look for a bit dog shares with cat. Predict whether cat will still get through. Try both row sizes.`,
+      line: 'Check cat and eel. Clear dog’s bits, then check both again. Which name disappears?',
+      caption: `Taking eel sets bits ${listed(locations('eel', size))}. ${probe.maybe ? 'The filter already let wolf through. Does eel share any of its bits?' : `Did eel fill the gap at bit ${listed(zeros)}?`} Check wolf. Check cat and eel before and after clearing dog’s bits. Look at bit 1. Repeat at ${other.size} bits. Which mistake would cost a database read, and which might promise a name to two people?`,
     });
     await s.clear({ runTime: 0.18 });
     const row = s.view((st, _shown, drawing) => drawRow(drawing, st));
     const machine = new Machine(this, {
       events: ROW_EVENTS,
-      labels: { 'take eel': 'Take eel', 'take owl': 'Take owl', 'check wolf': 'Check wolf', 'check owl': 'Check owl', 'check cat': 'Check cat', 'clear dog': 'Clear dog’s bits' },
+      labels: { 'take eel': 'Take eel', 'take owl': 'Take owl', 'check wolf': 'Check wolf', 'check owl': 'Check owl', 'check cat': 'Check cat', 'check eel': 'Check eel', 'clear dog': 'Clear dog’s bits' },
       next: rowNext,
       views: [row],
     });

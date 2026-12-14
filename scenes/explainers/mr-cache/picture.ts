@@ -1,12 +1,17 @@
 import { Group, Text, Rectangle, Arrow, keyed } from '../../../src/index.ts';
 import type { Box, Code } from '../../../src/index.ts';
 import type { Stage, DrawContext } from '../../../explain/index.ts';
-import { flow, label } from '../../../explain/drawing.ts';
-import { readCount, type Request } from './code.ts';
+import { flow, label, table } from '../../../explain/drawing.ts';
+import { AFTER_CODE, readCount, type Request } from './code.ts';
 import { counted } from '../lib/format.ts';
 
 export function frames(stage: Stage, which: Request, answer: string) {
   const reads = readCount(which);
+  const lookups = [{ user: 'Ada', row: { name: 'Ada' } }, { user: 'Absent', row: null }].map(({ user, row }) => {
+    const hit = JSON.parse(JSON.stringify(row));
+    const first = readCount('miss'), second = readCount(hit ? 'hit' : 'miss');
+    return { user, first, saved: hit ? 'object' : 'null', second, total: first + second };
+  });
   return stage.steps([
     {
       id: 'reader-request',
@@ -26,6 +31,10 @@ export function frames(stage: Stage, which: Request, answer: string) {
       title: which === 'hit' ? 'Answer: the hit skips the database' : 'Answer: the miss still reads the database',
       line: which === 'hit' ? 'The key already has a stored value.' : 'The key has no stored value yet.',
       caption: `${answer}. The first lookup reads Ada’s row from D1 and saves it in KV under user:7 for 300 seconds. The second returns that saved row. Together they cost ${counted(readCount('miss') + readCount('hit'), 'database read', { words: true })} instead of two.`,
+      predict: {
+        prompt: 'D1 finds no user. KV saves null. How many D1 reads on the next lookup?',
+        options: ['0', '1'], answer: String(lookups[1]!.second),
+      },
       state: { request: which, reads },
       draw: (st, s) =>
         new Group(
@@ -33,6 +42,20 @@ export function frames(stage: Stage, which: Request, answer: string) {
           label(s, `Database reads: ${st.reads}`, { at: [0, -1.4], size: 0.85 }),
           label(s, st.request === 'hit' ? 'Saved value returned' : 'Fetched value saved and returned', { at: [0, -3], color: s.look.soft, size: 0.7 }),
         ),
+    },
+    {
+      id: 'cached-null',
+      title: 'A saved null sends the second lookup back to D1',
+      line: 'Both entries are fresh. Which one passes the test?',
+      caption: 'Read across each row. Both first lookups read D1. On the next lookup Ada’s object passes if (hit), but JSON null is falsy. The absent user costs another D1 read and another KV write. To cache absence, the handler could store an object with a found flag and check that flag inside the hit branch.',
+      state: { lookups, guard: AFTER_CODE[3]!.trim() },
+      draw: (st, s) => new Group(
+        label(s, st.guard, { at: [0, 2.35], size: 0.78 }),
+        table(s, ['User', 'First', 'KV', 'Second', 'Total'], st.lookups.map(r => ({
+          key: r.user, cells: [r.user, r.first, r.saved, r.second, r.total],
+        })), { key: 'lookups', columns: { left: -7, right: 7 }, at: [0, 0.85], gap: 1.1, size: 0.62 }),
+        label(s, 'D1 reads per lookup and in total', { at: [0, -3], size: 0.62 }),
+      ),
     },
   ], { kind: 'short' });
 }

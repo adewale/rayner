@@ -105,8 +105,8 @@ export default class ForkExplainer extends Scene {
     await this.step('sentence', {
       predict: { options: ['Yes', 'No'], answer: r10(slow) === 200 ? 'Yes' : 'No' },
       title: '“R10 is accepted at every rate”',
-      line: `At ${perSecond(UNBUILT)}, a rate the page doesn’t offer, is it still true?`,
-      caption: `A request costs one token. The token-bucket page offers refills at ${RATES.join(', ')} tokens a second, the only rates its reader can choose. “R10 is accepted at every rate shown”. Drop “shown”. Would the tenth request still pass at ${UNBUILT} tokens a second?`,
+      line: `Would R10 pass at ${perSecond(UNBUILT)}?`,
+      caption: `You saved the token-bucket page offline. ${RATES.join(', ')} tokens a second are the only rates its reader can choose. R10 passes in all three rows. Try a slower refill on paper. Five requests empty the bucket at once. Each later request needs one whole token. R10 arrives five seconds after the burst.`,
     });
     await s.clear();
     this.state.offered = offered.map(r => ({ rate: r.rate, r10: r10(r) }));
@@ -133,9 +133,14 @@ export default class ForkExplainer extends Scene {
 
     // 2. The answer, from the same model at a rate the page never built.
     await this.step('untested', {
+      predict: {
+        prompt: `Open the saved page with ?rate=${UNBUILT}. Which rate runs?`,
+        options: [perSecond(UNBUILT), `The default, ${perSecond(Number(RATE_SETTING.default))}`],
+        answer: slow.offered ? 0 : 1,
+      },
       title: `At ${perSecond(UNBUILT)}, R10 finds ${slow.found.toFixed(1)} tokens and is refused`,
       line: 'The sentence holds at every rate the page built and fails at one it never built.',
-      caption: `The first five requests empty the bucket. At ${perSecond(UNBUILT)}, after ${counted(TIMES.at(-1)!, 'second', { words: true })} only ${slow.found.toFixed(1)} tokens have come back, so R10 gets 429. It still needs one whole token. “Shown” matters. ${answer}.`,
+      caption: `Five seconds at ${perSecond(UNBUILT)} means only ${slow.found.toFixed(1)} tokens have come back, so R10 gets 429. We can calculate that missing row here. Can a link make the saved page show it?`,
     });
     this.state.unbuilt = { rate: slow.rate, r10: r10(slow), found: slow.found };
     this.state.runs = [...offered, slow];
@@ -165,8 +170,8 @@ export default class ForkExplainer extends Scene {
       {
         id: 'choice',
         title: `The build made ${RATES.length} scenarios, and a link opens one of them`,
-        line: `A link naming ${UNBUILT} matches no scenario, so the page opens the default, ${byDefault}.`,
-        caption: `The rate setting lists ${RATES.length} options, so the build made ${RATES.length} scenarios and rayner check tested each; R10 is accepted in all ${numberWord(offered.length)}. A link names an option: ?${RATE_SETTING.id}=${listed} opens the ${listed}-token scenario. ?${RATE_SETTING.id}=${UNBUILT} matches no option, so Rayner refuses it with “${fallback.refused}” and opens the default, ${byDefault}. The last step’s ${UNBUILT} row exists in this explainer, not on the token-bucket page.`,
+        line: `?rate=${listed} opens ${perSecond(Number(listed))}. ?rate=${UNBUILT} opens ${byDefault}.`,
+        caption: `${answer}. The link selects a row. To offer ${UNBUILT}, add that option, rebuild and check the new row. Which caption needs changing? Even “R10 is accepted at every rate shown” would now be false.`,
         state: { choice },
         draw: ({ choice }) => drawChoice(choice, colours),
         opening: ['fork-choice-scenarios', 'fork-choice-fallback'],
@@ -177,6 +182,7 @@ export default class ForkExplainer extends Scene {
     // The diagram, its mark and the settings listing are the same in every scenario: Lantern's
     // architecture at the fork base and the token bucket's source, not values a model computes.
     await this.step('live', {
+      kind: 'detail',
       title: 'Lantern, the engine Rayner was forked from, rendered frames on request',
       line: 'A reader can choose only a rate the scene lists, and each listed rate is a scenario the build runs.',
       caption: `Lantern’s Worker rendered requested scene times on demand. Rayner prepares the page and diagrams ahead of reading instead. A reader can choose only a rate the scene lists. That gives an author a finite set of outcomes to inspect, but publishing a prepared page still does not make an unchecked caption true for arbitrary inputs.`,
@@ -198,10 +204,11 @@ export default class ForkExplainer extends Scene {
     );
     await s.code(SETTINGS, { at: BELOW, size: 0.24 });
 
-    // 5. The price, the ending: every combination of settings is a scenario to build and check.
+    // 5. An example of the cost: every combination of settings is a scenario to build and check.
     await s.steps([
       {
         id: 'scenarios',
+        kind: 'detail',
         title: `${PODS.length} pod placements × ${POLICIES.length} traffic policies make ${SCENARIOS} scenarios to build`,
         line: 'Every combination of options is a scenario the build makes and rayner check tests.',
         caption: `Prepared inputs have a cost: settings multiply. ${POLICIES.length} policies combined with ${PODS.length} pod placements produce ${SCENARIOS} scenarios, and another setting multiplies that collection again. Finite review becomes more work as the number of combinations grows.`,
@@ -276,7 +283,7 @@ export default class ForkExplainer extends Scene {
         kind: 'detail',
         title: 'The page holds each resting picture for its caption',
         line: `Moving ${motion.toFixed(1)} s, then still for ${held.toFixed(1)} s.`,
-        caption: `The scene clock reserves reading time after motion. This caption needs ${(motion + held).toFixed(1)} seconds at ${Scene.captionWpm} words a minute; the ${motion.toFixed(1)}-second animation leaves ${held.toFixed(1)} seconds at rest. The caption therefore does not have to compete with a still-changing picture.`,
+        caption: `The scene clock reserves reading time after motion. The preceding caption gets ${(motion + held).toFixed(1)} seconds at ${Scene.captionWpm} words a minute. The ${motion.toFixed(1)}-second animation leaves ${held.toFixed(1)} seconds at rest. The reader can inspect the final diagram while the clock runs.`,
       };
     });
     const { motion, held, words } = timing;

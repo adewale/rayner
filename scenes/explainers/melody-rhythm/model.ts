@@ -27,6 +27,22 @@ export function musicClips(timing: Timing, bpm: number, flat = false): PlottedCl
     {id:'b',label:timing==='syncopated' ? 'Play B: shifted timing' : 'Play B: even beats',bpm,beats:8,notes:phrase(timing,flat),plot:[-6,-2.85,7.2,-0.35]},
   ];
 }
+// Compare the shifted phrase with a single edit. G still starts late.
+// Moving the boundary between G and E leaves every other onset in place.
+export function boundaryClips(bpm: number): PlottedClip[] {
+  const [a, b] = musicClips('syncopated', bpm);
+  const notes = b!.notes.map(note => ({ ...note }));
+  const g = notes.find(crossesBar)!;
+  const e = notes[notes.indexOf(g) + 1]!;
+  e.duration += e.at - BAR;
+  e.at = BAR;
+  g.duration = BAR - g.at;
+  return [
+    { ...a!, label: 'Play A: held G', notes: b!.notes },
+    { ...b!, label: 'Play B: shorter G', notes },
+  ];
+}
+
 export function musicStory(timing: Timing, bpm: number) {
   const clips=musicClips(timing,bpm), a=clips[0]!.notes,b=clips[1]!.notes;
   return {timing,bpm,clips,flat:musicClips(timing,bpm,true),

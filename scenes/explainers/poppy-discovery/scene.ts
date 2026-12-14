@@ -125,8 +125,8 @@ export default class PoppyDiscovery extends Scene {
 
     await this.step('stranger', {
       title: 'Anyone can copy the shop’s file',
-      line: 'What makes a poppy.json worth trusting?',
-      caption: 'Your AI agent needs to know where to send a request about your order. In Poppy, the Personal Agent Protocol, a shop publishes those addresses in poppy.json. Anyone can copy example.com’s name, logo and file. What can the agent check before sending a token that grants access to your account?',
+      line: 'Which claim checks out, which fails and which is still open?',
+      caption: 'Compare three visits. The sign-in service lists example.com and leaves evil.example off its list. On a later visit to example.com, the shop’s own metadata request times out before the agent can check the service. Which visits give the agent enough evidence to proceed? Poppy, the Personal Agent Protocol, starts with the shop’s own file.',
     });
     await s.enter(world, { describe: () => sayWorld(this.state) });
 
@@ -139,7 +139,11 @@ export default class PoppyDiscovery extends Scene {
 
     await this.step('handshake', {
       title: 'Ask the issuer too',
-      line: 'The second arrow matters.',
+      line: 'The return arrow confirms example.com.',
+      predict: {
+        prompt: 'The same service leaves evil.example off its list. Accept its claim?',
+        options: ['Yes', 'No'], answer: verdict('claim').accepted ? 'Yes' : 'No', reveal: 'claim',
+      },
       caption: `The shop publishes a second document naming auth.example.com as its issuer, the service that issues access tokens. Any site could name that issuer. So the agent asks the issuer which sites it serves. Its list includes example.com. ${answerOf(this)}. Now try three forged files.`,
     });
     await play();
@@ -156,7 +160,7 @@ export default class PoppyDiscovery extends Scene {
     await this.step('claim', {
       title: 'A claim with no return arrow',
       line: 'Does the issuer list evil.example?',
-      caption: 'evil.example names itself and points at the real shop’s issuer. Poppy gives you a separate nickname, called a User ID, at each Company. If the agent trusted that first arrow alone, it could send your shop nickname and tokens to the wrong site. The register omits evil.example, so the agent stops.',
+      caption: 'evil.example names itself and points at the real shop’s issuer. Poppy gives you a separate nickname, called a User ID, at each Company. If the agent trusted that first arrow alone, it could send your shop nickname and tokens to the wrong site. The returned list omits evil.example. The agent stops. A new entry from the issuer could change that verdict. Editing the shop’s own file cannot supply it.',
     });
     await play();
 
@@ -181,7 +185,7 @@ export default class PoppyDiscovery extends Scene {
     await this.step('outage', {
       title: 'Silence leaves the issuer unknown',
       line: 'Changing the Company identifier would change the User ID.',
-      caption: 'A timeout says nothing about whether an issuer exists. Falling back to example.com would silently change the Company from https://auth.example.com to https://example.com. After a timeout, an error status other than 404 or invalid metadata, the agent never falls back to the domain.',
+      caption: 'Here the agent stops too. A timeout leaves the question open. A later valid reply could still confirm the shop. Falling back to example.com would silently change the Company from https://auth.example.com to https://example.com. After a timeout, an error status other than 404 or invalid metadata, the agent never falls back to the domain.',
     });
     await play();
 

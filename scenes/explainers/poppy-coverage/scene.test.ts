@@ -58,3 +58,16 @@ test('prediction: the same payment suggestion can arrive with or without unrelat
   for (const { trace, values } of project.scenarios)
     assert.equal(trace.steps.find(s => s.step === 'report')!.meta.predict?.answer, values.company === 'honest' ? 'Yes' : 'No');
 });
+
+test('both shops deliver verified exchange advice that lies outside a gift-card payment', async () => {
+  const { scenarios } = await loadProject(Coverage, import.meta.dirname);
+  assert.equal(scenarios.length, 2);
+  for (const { trace } of scenarios) {
+    const sorted = trace.steps.find(s => s.step === 'sort')!, skill = trace.steps.find(s => s.step === 'skill')!;
+    assert.equal(sorted.after.gift, 'paid');
+    assert.equal(sorted.meta.predict?.answer, 'None');
+    const result = skill.after.last;
+    assert.ok(result?.kind === 'used' && result.source === 'skill' && result.verified);
+    assert.deepEqual(result.verdicts.filter(v => v.use.use).map(v => v.says), ['GET /orders/{id}', 'POST /orders/{id}/exchanges']);
+  }
+});

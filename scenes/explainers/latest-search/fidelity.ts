@@ -16,9 +16,10 @@ export async function check(trace: TraceOf<typeof LatestSearchExplainer>, values
   const a = `“${TYPED.A}”`, b = `“${TYPED.B}”`;
   const start = trace.steps[0]!.meta;
   assert.deepEqual(start.predict?.options, [a, b]);
-  assert.equal(start.predict?.answer, newFirst ? a : b);
+  assert.equal(start.predict?.answer, a);
   assert.ok(start.line?.includes(`${newFirst ? b : a} answers first and ${newFirst ? a : b} last`));
   assert.ok(start.caption?.includes(`to ${b} while ${a} is still running`));
+  if (newFirst) assert.equal(trace.steps.find(s => s.step === 'overwrite')!.meta.predict?.answer, a);
   const page = trace.steps.find(s => s.step === 'page-only')!.meta;
   assert.ok(page.line?.includes(a) && page.caption?.includes(`A (${a})`) && page.caption.includes(`B (${b})`));
   const after = (step: string) => trace.steps.find(s => s.step === step)!.after;
@@ -66,7 +67,8 @@ export async function check(trace: TraceOf<typeof LatestSearchExplainer>, values
   assert.equal(off.guarded, false);assert.equal(on.guarded, true);
   assert.deepEqual(off.log, ['start A', 'start B', `${first} lands`, `${newFirst ? 'A' : 'B'} lands`]);
   assert.deepEqual(on.log, off.log);
-  assert.equal(off.page, newFirst ? 'A' : 'B');assert.equal(on.page, 'B');
+  assert.equal(off.page, newFirst ? 'A' : 'B');
+  assert.equal(start.predict?.answer, newFirst ? a : (before.off.shown !== before.on.shown ? a : b));assert.equal(on.page, 'B');
   assert.deepEqual(off.writes, newFirst ? ['B','A'] : ['A','B']);
   assert.deepEqual(on.writes, ['B']);
   // The timeline: A starts at tick 0 and B at 1; both run until the landings at 2 and 3. The page tracks change

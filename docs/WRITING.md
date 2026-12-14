@@ -130,19 +130,19 @@ The finished script, with the two lines that section 4 adds:
 - **Reader:** a JavaScript developer who expects sort() with no arguments to order numbers by size.
 - **Answer:** sort() compares the elements as strings
 - **Changed condition:** the compare function: none, or (a, b) => a - b. With none, [10, 9, 1] sorts to [1, 10, 9]; with a - b, to [1, 9, 10]. The array and the numbers the reader can add are the same in both.
-- **Reader's own work:** predict where 10 goes before the answer; switch the compare function; at the last step, add 2, 25 or 100 and predict where each lands; answer the reader question.
+- **Reader's own work:** Predict where 10 and then 100 land. Choose a gap for 25, add 25 and 2, and repeat with the other compare function.
 - **Checked against:** Node's own Array.prototype.sort, with no compare function and with (a, b) => a - b, run in `model.test.ts` on six arrays and on every array the live step reaches, each time it runs.
 - **Grounding:** live: Array.prototype.sort in the Node that runs the model's tests (Node 24 when written)
 - **Leaves out:** other compare functions, strings, undefined and holes in arrays, how fast the sort runs and whether it is stable; the live step adds 2, 25 and 100, each once.
 
 ## Check yourself
 
-1. What does [2, 10, 1].sort() give?
-   [1, 10, 2]: as strings, "10" comes before "2".
+1. Why do 2 and 25 stay in the same order when you switch rules, but 25 and 9 trade places?
+   "2" is a prefix of "25" and 2 is smaller than 25. For "25" and "9", the first characters decide the text order. The digit 2 precedes 9 even though 25 is larger than 9.
 
 ## Why this explainer
 
-The answer is one comparison, so a still of [1, 10, 9] with "1" < "9" under it would nearly do. What a still cannot do is let the reader commit: the first step asks where 10 goes before showing it, the setting puts the numeric compare function beside the default so the reader sees the same array come out two ways, and the last step lets them add numbers and test the rule on cases they choose. docs/WRITING.md builds it from `rayner init --blank`, and the test that keeps that guide true checks it at every stage.
+The first sort puts 10 between 1 and 9 by default. Inserting 100 tests whether the same prefix rule works with a longer key. Adding 25 and 2 gives the reader two comparisons to check under both rules.
 ```
 
 [The reference](REFERENCE.md#scene) gives the header's rules. Run `check` again. With every line but Checked against and Grounding written, item 1 has gone:
@@ -458,6 +458,11 @@ export default class SortAsText extends Scene {
 
     await this.step('answer', {
       title: 'How 10 and 9 compare',
+      predict: {
+        prompt: 'Now add 100. Where will it land?',
+        options: ['Before 1', 'Second', 'Third', 'Last'],
+        answer: sorted([...values, 100], compare).indexOf(100),
+      },
       line: 'Find 10 in each row and see which neighbours changed.',
       caption: asText
         ? `With no compare function, ${answerOf(this)}. Compare "1" with "10". They start alike, so the shorter string comes first. Now compare "10" with "9". The first character decides it. "1" comes before "9".`
@@ -485,7 +490,7 @@ export default class SortAsText extends Scene {
       title: 'Add 100 and sort again',
       line: 'Press add: where will each number land?',
       caption: (asText ? 'As text, "100" begins with "10", so it falls between "10" and "9".' : 'As a number, 100 is the largest value.')
-        + ' Will 25 land before or after 9? Try add 25. Switch the comparison rule, then try the same move. Which digit explains the difference?',
+        + ' Point to the gap for 25. Press add 25, then add 2. Switch the compare function and repeat both presses. Which of 2 and 25 crosses 9? Why does 2 stay before both?',
     });
     await machine.send('add 100');
   }
@@ -651,6 +656,17 @@ With every fix in, `check` passes. It prints its report as JSON and saves it in 
       ],
       "answer": "Between 1 and 9",
       "reveal": "answer"
+    },
+    {
+      "step": "answer",
+      "options": [
+        "Before 1",
+        "Second",
+        "Third",
+        "Last"
+      ],
+      "answer": "Third",
+      "reveal": "add"
     }
   ],
   "machines": [
@@ -735,7 +751,7 @@ These are this repository's own numbers, from its Git history and pull requests.
 
 | Explainer | Grounding | script.md | model.ts | model.test.ts | scene.ts | picture.ts | Whole folder |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| sort-as-text (this guide) | live | 18 | 40 | 24 | 62 | 31 | 175 |
+| sort-as-text (this guide) | live | 18 | 40 | 24 | 67 | 31 | 180 |
 | galton-board | live | 30 | 115 | 140 | 175 | 140 | 765 |
 | float-sum | live | 30 | 177 | 175 | 181 | 58 | 794 |
 | unified-diff | live | 28 | 152 | 196 | 191 | 46 | 745 |

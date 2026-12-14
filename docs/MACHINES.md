@@ -1,6 +1,6 @@
 # Machines: a model driven by events
 
-What happens if a reader tries to put a big disk on a smaller one? In [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle), the same rule that guides the solution refuses the move and says why. For a single picture, give `steps` the drawing, legal event names and `next`, the rule that returns the new state or a refusal. Use the controls below for multiple drawings, bounded exploration or a custom point where the reader takes over.
+What happens if a reader tries to put a big disk on a smaller one? In [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle), the same rule that guides the solution refuses the move and says why. For a single picture, give `steps` the drawing, legal event names and `next`, the rule that returns the new state or a refusal. Add `live: true` to any steps where readers should take over. Use a separate `Machine` for multiple drawings or bounded exploration.
 
 A `Machine` is a scene's model driven by events. The scene replays events through it as one
 schedule, `rayner check` draws and checks states up to the machine's exploration limit (256 per origin by default), and the
@@ -29,40 +29,32 @@ Equal full states share one entry even if their paths differ. An `observe` proje
 
 ## Making one
 
-`rayner init --machine <directory>` writes one to start from: a door that opens, closes, locks
-and unlocks. It has an intent script, a model that refuses with reasons and the model's test, a
-picture module that draws the state, a scene whose last step is live, and the review's subjects
-(`scenes/tutorial/door`). It passes `rayner check` and
-`rayner review` as written.
+Run `rayner init --machine <directory>`. The [starter](../scenes/tutorial/door) shows a locked door. Will turning the key let you walk through? Press **open**, **unlock**, **open**. Only the last press moves the panel. Go forward to see what the key did by itself.
 
-In `model.ts`, `DOOR_EVENTS` sets the button order and defines the `DoorEvent` type. Removing
-a button also makes stale references to that event a type error. `doorNext` returns the next
-state or a refusal. The door starts open. The constructor takes a snapshot of `this.state`, so
-the same value initializes the picture and the model. The frame, panel, word and bolt each have a key. In `scene.ts`, the `close` transition obtains `t.choreograph(door)`, morphs
-`door:panel` for 0.3 seconds, then calls `c.rest({runTime:0.25})`. The new word appears after
-the panel closes. The other events use the default keyed sync. When replacing the starter,
-change the model and its independent test, draw its states, then author motion between those
-drawings. Run `rayner film` to inspect the journey and `rayner review` for the served page.
+The scene starts at `doorStart()`. It gives `stage(this).steps` the events, the rule `doorNext` and a drawing. The two steps below have different jobs.
+
+- `{ id: 'locked', live: true, … }` leaves the picture still and lets the reader experiment. A refusal explains why the door stayed put.
+- `{ id: 'rule', send: ['unlock'], … }` plays the author's move from the original locked state. The answer is the same even for someone who opened the door during the experiment.
+
+The stage keeps the drawing in sync. The starter adds a custom transition only to show the closing panel before its label changes. Remove the transition for default motion. The title and prediction both use the result of `doorNext(this.state, 'unlock')`.
+Try changing only the result of unlocking a locked door in
+`model.ts` from `closed` to `open`. The two steps agree about the automatic opener.
+The independent table in `model.test.ts` still catches the change. Restore the original rule
+before continuing.
+
+### When the model needs its own machine
+
+For example, with a view called `door` and an **open** starting state, this sequence reaches the same locked door as the starter.
 
 ```ts
 import { Machine } from 'rayner/explain';
-
-// In the model module: a new state, or refuse(reason) where the state refuses the event.
-//   if (!handled) return refuse(`no ${event} arrow leaves ${config.join(' or ')}, so the machine ignores ${event}`);
 
 const machine = new Machine(this, { events: DOOR_EVENTS, next: doorNext, views: [door] });
 const toLock = ['close', 'lock'] as const;
 await machine.sendSequence(toLock);
 ```
 
-The starter uses `machine.preview([...toLock, 'unlock'])` to pick both the correct prediction
-and the next step’s title. Each option completes the sentence “Unlocking …”.
-Try changing only the result of unlocking a locked door in
-`model.ts` from `closed` to `open`. The two steps agree about the automatic opener.
-The independent table in `model.test.ts` still catches the change. Restore the original rule
-before continuing.
-
-A reader who tries the door here starts with it locked. Exploration still starts with it open.
+Here a reader who takes over after the sequence starts with the door locked. Exploration starts with it open.
 Build the machine when the scene reaches the state where exploration should begin.
 [Sort as Text](../scenes/tutorial/sort-as-text/scene.ts) creates it after sorting, when readers
 can add numbers to the sorted row. Supply `start` only for a different exploration origin.
@@ -503,8 +495,8 @@ reader can send there: "Try it yourself: press push, pop.", or "Try it yourself:
 where the step leaves its machine finished.
 
 **How it is checked.** `test/browser/explain-live.test.ts` builds eleven pages and checks an
-independent list of sixteen live steps in their default scenarios. Ring buffer, statecharts,
-latest-search and python-dict each supply two steps. The test presses available events in real
+independent list of eighteen live steps in their default scenarios. Ring buffer, statecharts and
+cache-policies each supply two steps. Latest-search and python-dict each supply three. The test presses available events in real
 time, two events deep and up to six states per step. At every state it checks that each button's kind, `aria-disabled`,
 reason and name agree with `outcome`, that the URL holds the events, that a press changed the
 picture when it changed the state, and that a fresh load of the URL draws the same SVG and the
@@ -590,15 +582,15 @@ Eleven explainers outside the Poppy series use machines.
 | --- | --- | --- | --- | --- | --- |
 | `statecharts` | `parent`, `frother` | A chart's configuration and the boxes it is in | The chart's events, through the model's `send` (`drivenNext`); an event the configuration does not handle is refused, as SCXML discards it, naming the boxes without its arrow | The chart, its active boxes and the arrows they light | 5 and 9 configurations; every event authored: a token runs along the arrow of the state that handled it |
 | `ring-buffer` | `result`, `implementation-result` | `RingState` holds the slots, markers, last operation and next value | `push` and `pop`. An empty ring refuses a pop, a full one reports Full on a push, and the story stops pushing after 9 | Fixed slots, markers and queue order on the reading path. Details adds the code, pointer motion and operation readouts | Each machine samples 256 states from an empty ring and reaches all 98 states from its live result in either scenario |
-| `cache-policies` | `try` | Two independent three-slot caches and their shared request history | Each of A, B, C and D goes to both caches. The reader chooses requests nine through eleven | Both newest-first orders, hit and miss counts, last results, evictions and request history | All 85 states reachable from the eight guided requests in each scenario |
+| `cache-policies` | `evict`, `try` | Two independent three-slot caches and their shared request history | Each of A, B, C and D goes to both caches. Try requests five through eight after the first eviction or nine through eleven after the worked example | Both newest-first orders, hit and miss counts, last results, evictions and request history | 341 prefixes after four requests and 85 after eight in each scenario |
 | `state-machine` | `send`, `closed` | `SocketState`: a WebSocket's readyState, the last event and what it did, the branch of `send()` it ran, the messages the server got, the links travelled | `send()`, `close()`, `server accepts`, `server answers close()`; the server's two answers are refused outside CONNECTING and CLOSING, `close()` before open and a third message are past the story's bound, and a `send()` that throws or sends nothing is an answer the picture shows | The diagram with its trail (`Diagram.picture`), the ring, `send()`'s branch boxed in Node's own code; the card | 23 states from a new socket, 14 from an open one; every transition played |
 | `token-bucket` | `later` | `BucketState`: tokens, last refill and every call so far (arrival, 200 or 429, balance found and left) | `request`: the next of the client's ten scheduled requests arrives; the bucket refills on arrival, so there is no tick, and an eleventh request is past the story's bound | The bucket's level, the balance chart, the request boxes and the readout | 11 states per rate; a request's refill climb is one `g.follow`, then a token leaves for its box or a 429 ring appears |
 | `monty-hall` | `choice` | `Round`: what the reader knows (the pick, the door opened and what it showed, stay or switch, where the car was shown) | `pick X`, `open X: goat` or `car`, `stay`, `switch`, `car behind X`; the rules refuse a second pick, the host opening your door or opening twice, the informed host opening the car, and a decision after the car is shown | The three doors | 46 rounds with the informed host, 52 with the random one; every round is a cell of the strip, with its winner |
 | `latest-search` | `overwrite`, `reader-guard`, `page-only` | `RaceState`: tickets, the event log, what the page shows and every write | `start A`, `start B`, `A lands`, `B lands` (B starts after A; a response lands once, after its search started) | The timeline: search bars, landings and the page's spans, a stale span outlined | 10 states per machine, unguarded and guarded: every interleaving; the guarded page never shows a stale result (an invariant), the unguarded one does after two orders |
 | `oauth-pkce` | `any-order` | `SignIn`: the request and its challenge, who holds the code, each app's answer, whether the code is spent | `AUTHORIZE`, `AUTHORIZE_S256`, `REDIRECT`, `INTERCEPT`, `CLIENT_REDEEMS`, `APP_REDEEMS`; a code is used once (RFC 6749 §4.1.2) | Three lifelines across the browser and TLS lanes, each message in its slot with a refusal's reason | 20 states; with a challenge the malicious app gets no token in any order (an invariant, and a deliberate defect that sends the real verifier fails it) |
 | `just-bash` | `lesson` | `ShellSession`: the shells the caller holds and what `cat` printed on each | The script's lines: the pipeline on the newest shell, `cat` on the newest or on s0, `ls` (refused, as `exec` refuses it); a second write is past the script's bound | s0 and s1, the write's arrow, each cat's output, the kept shell outlined | 6 states; s0 stays the empty shell through every transition |
-| `bloom-filter` | `try` | `Row`: the bits, the names that set each one (the fills), the names taken and cleared, and the last check with the filter's answer | `take eel`, `take owl`, `check wolf`, `check owl`, `check cat`, `clear dog` (through the model's `take`, `check` and `clearBits`); taking a name twice and clearing dog twice are refused | The row with each name's fill, the legend of names taken, the check's bits outlined (a 0 in red) and its answer beside the truth: a false positive, or after clearing dog at 16 bits a false negative | 52 rows per scenario, from cat and dog taken |
-| `python-dict` | `broken`, `missing` | `DictState`: the eight-slot index and the entries, how a deletion leaves its slot (CPython's D, or the counterfactual that empties it), and the last event's search | `del d[0]`, `del d[8]`, `del d[16]` (refused when the key's search cannot find it, as Python raises KeyError), `d[0]`, `d[8]`, `d[16]`, `d[24]` (a missing key is an answer, not a refusal) | The slot row, the search's arrows, the entry table with [keyed cells](REFERENCE.md#drawing-kit), the panel and the note | 40 states with emptying (`broken`), 45 with CPython's marker (`missing`); the staged keyed morph writes D (or a dash) into the slot and dashes into the entry row in place |
+| `bloom-filter` | `try` | `Row`: the bits, the names that set each one (the fills), the names taken and cleared, and the last check with the filter's answer | `take eel`, `take owl`, `check wolf`, `check owl`, `check cat`, `check eel`, `clear dog` (through the model's `take`, `check` and `clearBits`); taking a name twice and clearing dog twice are refused | The row with each name's fill, the legend of names taken, the check's bits outlined (a 0 in red) and its answer beside the truth: a false positive, or after clearing dog a false negative for cat at 16 bits or eel at 32 | 65 rows per scenario, from cat and dog taken |
+| `python-dict` | `broken`, `marker`, `missing` | `DictState`: the eight-slot index and the entries, how a deletion leaves its slot (CPython's D, or the counterfactual that empties it), and the last event's search | `del d[0]`, `del d[8]`, `del d[16]` (refused when the key's search cannot find it, as Python raises KeyError), `d[0]`, `d[8]`, `d[16]`, `d[24]` (a missing key is an answer, not a refusal) | The slot row, the search's arrows, the entry table with [keyed cells](REFERENCE.md#drawing-kit), the panel and the note | 40 states with emptying (`broken`), 45 with CPython's marker (`marker` and `missing`); the staged keyed morph writes D (or a dash) into the slot and dashes into the entry row in place |
 
 What each refuses, in its model's words (the tests pin each reason):
 

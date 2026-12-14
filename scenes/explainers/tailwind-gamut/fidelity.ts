@@ -14,6 +14,9 @@ export function check(trace: Trace, values: Record<string, string>): void {
   const all = rows(shade),
     sum = summarize(shade);
 
+  assert.equal(trace.steps.find(s => s.step === 'two-colours')!.meta.predict?.answer, 'cyan');
+  assertStepState(trace, 'two-colours', { pair: all.filter(r => r.family === 'lime' || r.family === 'cyan')
+    .map(r => [r.family, r.C.toFixed(3), r.srgb.toFixed(3)]) });
   assertStepState(trace, 'srgb-edge', { palette: all.map((r) => [r.family, r.L, r.C, r.h]), srgbEdge: all.map((r) => r.srgb) });
   assert.equal(trace.steps.find(s => s.step === 'palette')!.meta.predict?.answer, shade === '300' ? 'Yes' : 'No');
   assertStepState(trace, 'palette', { outsideSrgb: sum.outsideSrgb, furthest: sum.furthest });

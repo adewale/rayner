@@ -87,6 +87,7 @@ const latitudeSpan = (span: readonly [Vec, Vec], absent: boolean, style: Style):
 
 /** The model's state from the June step on: the fields each view reads. */
 export type SeasonState = {
+  opposites?: { latitude: number; north: number; south: number };
   place: string;
   latitude: number;
   june: Result;

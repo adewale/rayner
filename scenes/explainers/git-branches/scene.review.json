@@ -1,6 +1,7 @@
 {
   "version": 2,
   "subjects": [
+    { "step": "files", "opening": true, "targets": [{ "key": "checkout-files" }] },
     { "step": "question", "opening": true, "targets": [{ "key": "git-history" }, { "key": "git-head" }, { "key": "git-files" }] },
     { "step": "lost", "settings": { "history": "diverged" }, "opening": true, "targets": [{ "key": "git-history" }, { "key": "git-head" }, { "key": "git-files" }, { "text": "no branch" }] },
     { "step": "merge", "opening": true, "targets": [{ "key": "git-history" }, { "key": "git-head" }, { "key": "git-files" }] },

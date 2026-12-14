@@ -135,6 +135,7 @@ export interface Chrome {
   /** After the reader chooses: their choice, and whether Next (or a later step) shows the answer. */
   predictChosen: (choice: string, next: boolean) => string;
   /** On the revealing step: what the reader predicted, if anything, and the answer. */
+  compareResult: (setting: string, value: string, prompt: string, answer: string) => string;
   predictRevealed: (choice: string | undefined, answer: string) => string;
 }
 
@@ -213,6 +214,7 @@ const EN: Chrome = {
   predictHeading: 'Your prediction',
   predictHint: 'Choose one before you go on, or go on without choosing.',
   predictChosen: (choice, next) => `You chose “${choice}”. ${next ? 'Next shows' : 'A later step shows'} the answer.`,
+  compareResult: (setting, value, prompt, answer) => `Earlier with ${setting} “${value}” · ${prompt ? prompt + ' ' : ''}“${answer}”`,
   predictRevealed: (choice, answer) =>
     choice === undefined ? `The answer is “${answer}”.` : choice === answer ? `You predicted “${choice}”, and the answer is “${answer}”.` : `You predicted “${choice}”; the answer is “${answer}”.`,
 };
@@ -298,6 +300,7 @@ const FR: Chrome = {
   predictHeading: 'Votre prédiction',
   predictHint: 'Choisissez avant de continuer, ou continuez sans choisir.',
   predictChosen: (choice, next) => `Vous avez choisi «\u202f${choice}\u202f». ${next ? 'L’étape suivante donne' : 'Une étape plus loin donne'} la réponse.`,
+  compareResult: (setting, value, prompt, answer) => `Précédemment avec ${setting} « ${value} » · ${prompt ? prompt + ' ' : ''}« ${answer} »`,
   predictRevealed: (choice, answer) =>
     choice === undefined ? `La réponse est «\u202f${answer}\u202f».` : choice === answer ? `Vous aviez prédit «\u202f${choice}\u202f», et c’est la réponse.` : `Vous aviez prédit «\u202f${choice}\u202f»\u202f; la réponse est «\u202f${answer}\u202f».`,
 };

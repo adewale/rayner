@@ -1,7 +1,7 @@
 import { Scene } from '../../../src/index.ts';
 import { setting, settingsOf, stage, answerOf } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
-import { birthdayStory } from './model.ts';
+import { birthdayStory, birthdayChance, pairCount } from './model.ts';
 import { drawDays, drawEstimate, pairGrid, room } from './picture.ts';
 import { grouped, listed, numberWord, percent } from '../lib/format.ts';
 import { checkedBy } from '../lib/claims.ts';
@@ -81,22 +81,27 @@ export default class BirthdayParadox extends Scene {
         state: { people, others, one, evenOthers },
         predict: { options: [others, people, pairs, people * people].map(String), answer: String(pairs) },
         draw: (st, s) =>
-          pairGrid(s, { you: true, people: st.people, count: st.others, chance: st.one, matched: [], footer: `Your ${st.others} comparisons, one square each` }),
+          pairGrid(s, { you: true, reserve: true, people: st.people, count: st.others, chance: st.one, matched: [], footer: `Your ${st.others} comparisons, one square each` }),
         opening: ['birthday-you-lines', 'birthday-comparisons', 'birthday-chance'],
       },
       {
         id: 'pairs',
         title: `Every pair drawn: ${people} people make ${pairs} pairs`,
         line: `Your column has ${others} squares. Matching you with an even chance would take ${evenOthers}.`,
-        caption: `${answerOf(this)}. Each new card adds one square for every card before it. ${people} × ${others} counts each pair twice, so halve it. Doubling from ${five.people} to ${ten.people} people turns ${five.pairs} pairs into ${ten.pairs}. ${
+        caption: `${answerOf(this)}. Each square links two cards. ${people} × ${others} counts each pair twice, so halve it. Doubling from ${five.people} to ${ten.people} people turns ${five.pairs} pairs into ${ten.pairs}. ${
           matchedPairs.length
             ? `Red squares mark matches on ${listed(shared)}.`
             : `No dates match here.`
-        } Try ${alternatives[0]!.label} people. Compare your column with the triangle.`,
+        } Sketch the next row. How many squares touch your column?`,
+        predict: {
+          prompt: `How many pairs does person ${people + 1} add to the whole triangle?`,
+          options: [1, others, people, people + 1].map(String),
+          answer: String(pairCount(people + 1) - pairs),
+        },
         state: { people, pairs, others, chance, one, even, evenPairs, evenOthers, matchedPairs, sharedDates: shared, doubling },
         draw: (st, s) =>
           pairGrid(s, {
-            you: false,
+            you: false, reserve: true,
             people: st.people,
             count: st.pairs,
             chance: st.chance,
@@ -108,11 +113,23 @@ export default class BirthdayParadox extends Scene {
         opening: ['birthday-pair-lines', 'birthday-pairs', 'birthday-chance'],
       },
       {
+        id: 'arrival',
+        title: `One extra card adds ${people} pairs`,
+        line: 'Trace the dark row. Just its first square compares the newcomer with you.',
+        caption: `The newcomer gets one square for every card before it. All share one new birthday. If the old dates were all different, the newcomer could miss them in ${365 - people} ways out of 365. If two old dates were the same, there would be more free days, but the room would already have a match. Which rooms do we need to count to find the chance of no match?`,
+        state: { people: people + 1, pairs: pairCount(people + 1), chance: birthdayChance(people + 1, 'any'), matchedPairs },
+        draw: (st, s) => pairGrid(s, {
+          you: false, newcomer: true, people: st.people, count: st.pairs, chance: st.chance,
+          matched: st.matchedPairs, footer: `${pairs} old pairs + ${people} new pairs = ${st.pairs}`,
+        }),
+        opening: ['birthday-pair-lines', 'birthday-pairs', 'birthday-chance'],
+      },
+      {
         id: 'exact',
         kind: 'detail',
         title: `Counting exactly: person ${people} must miss ${others} dates already taken`,
         line: `If we treat all ${pairs} pairs as independent, will we get the exact answer?`,
-        caption: `Turn the question around: what would it take for nobody to match? Add people one at a time and ask each to miss every date taken so far. Provided earlier people have all missed, each new arrival has one fewer free date. Multiply those chances to get ${pct2(noMatch)} for no match, then subtract from 1: ${pct2(chance)} for a match. The picture shows the free dates facing person ${people}.`,
+        caption: `Back in the room of ${people}, what would it take for nobody to match? Add people one at a time and ask each to miss every date taken so far. Provided earlier people have all missed, each new arrival has one fewer free date. Multiply those chances to get ${pct2(noMatch)} for no match, then subtract from 1: ${pct2(chance)} for a match. The picture shows the free dates facing person ${people}.`,
         state: { people, factors, noMatch, chance, occupied: others, allowed: 365 - others },
         predict: { options: ['Yes, the same', 'Close, but not the same'], answer: Math.abs(shortcut - chance) < 1e-12 ? 0 : 1 },
         draw: (st, s) => drawDays(s, st.people, st.occupied, st.allowed),

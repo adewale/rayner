@@ -39,7 +39,7 @@ Try [Latest Search](https://oshineye.dev/projects/rayner/latest-search).
 | Reader | Invitation |
 | --- | --- |
 | Watch | Follow the two bars from keystroke to reply. |
-| Predict | Which search will be on screen when both finish? Commit before stepping forward. |
+| Predict | Both pages finish on “cat”. Which reply could make their histories differ? |
 | Inspect | Read each ticket. Which one does the handler consider current? |
 | Change | Switch the reply order. Leave the typing order alone. |
 | Compare | Follow the tracks with and without the guard. When do they first disagree? |

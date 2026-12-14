@@ -55,7 +55,7 @@ test('galton-board: the bars are as tall as the model’s counts, the labels say
     },
   });
   assert.equal(project.scenarios.length, 1);
-  assert.deepEqual(seen, ['drop', 'predict', 'pile', 'paths', 'bell', 'edges']);
+  assert.deepEqual(seen, ['three', 'orders', 'drop', 'predict', 'pile', 'paths', 'bell', 'edges']);
 });
 
 test('galton-board: every route’s path starts above the top peg, ends in the bin its rights name, and is its hops joined', () => {

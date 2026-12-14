@@ -28,6 +28,11 @@ export default class SortAsText extends Scene {
 
     await this.step('answer', {
       title: 'How 10 and 9 compare',
+      predict: {
+        prompt: 'Now add 100. Where will it land?',
+        options: ['Before 1', 'Second', 'Third', 'Last'],
+        answer: sorted([...values, 100], compare).indexOf(100),
+      },
       line: 'Find 10 in each row and see which neighbours changed.',
       caption: asText
         ? `With no compare function, ${answerOf(this)}. Compare "1" with "10". They start alike, so the shorter string comes first. Now compare "10" with "9". The first character decides it. "1" comes before "9".`
@@ -55,7 +60,7 @@ export default class SortAsText extends Scene {
       title: 'Add 100 and sort again',
       line: 'Press add: where will each number land?',
       caption: (asText ? 'As text, "100" begins with "10", so it falls between "10" and "9".' : 'As a number, 100 is the largest value.')
-        + ' Will 25 land before or after 9? Try add 25. Switch the comparison rule, then try the same move. Which digit explains the difference?',
+        + ' Point to the gap for 25. Press add 25, then add 2. Switch the compare function and repeat both presses. Which of 2 and 25 crosses 9? Why does 2 stay before both?',
     });
     await machine.send('add 100');
   }

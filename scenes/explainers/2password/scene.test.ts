@@ -36,3 +36,18 @@ test('both settings highlight only fetched titles and show the resolved key in t
   assert.deepEqual(checked.sort(), scenarios.flatMap(({ values }) =>
     [values.credential + ':match', values.credential + ':run']).sort());
 });
+
+test('rotation changes the app environment while the search reply and command remain identical', async () => {
+  const { scenarios } = await loadProject(PasswordExplainer, import.meta.dirname);
+  assert.equal(scenarios.length, 2);
+  const runs = scenarios.map(({ trace }) => {
+    const at = (step: string) => trace.steps.find(s => s.step === step)!;
+    assert.equal(at('references').meta.predict?.answer, 'App only');
+    assert.equal(at('match').meta.kind, 'detail');
+    return at('run').after;
+  });
+  assert.ok(runs[0]!.found && runs[0]!.argv);
+  assert.deepEqual(runs[0]!.found, runs[1]!.found);
+  assert.deepEqual(runs[0]!.argv, runs[1]!.argv);
+  assert.notEqual(runs[0]!.childEnv?.API_KEY, runs[1]!.childEnv?.API_KEY);
+});

@@ -138,6 +138,11 @@ export default class StringLength extends Scene {
     // 6. The answer: every code point in its own cell, the vowel points among them.
     const marks = he.parts.filter((p) => p.kind !== 'letter').length, plain = lengths(he.parts.filter((p) => p.kind === 'letter').map((p) => p.char).join(''));
     await this.step('hebrew', {
+      predict: {
+        prompt: 'Replace é in café with e followed by an accent. Which count stays the same?',
+        options: ['Bytes', 'Code points', 'Characters'],
+        answer: 'Characters',
+      },
       title: `${Count(he.points)}: ${count(marks)} of them are points on a letter`,
       line: `${he.characters} characters, ${he.points} code points, ${he.bytes} bytes.`,
       caption: `Each point is a code point of its own. The first letter carries two, its vowel and the dot that makes it sh, and the third carries one, so ${count(he.characters)} characters are ${he.points} code points, and at two bytes each in UTF-8, ${he.bytes} bytes. Written without its points, as everyday Hebrew usually is, the same word is ${plain.points} code points and ${plain.bytes} bytes. Its length to a reader has not changed: still ${plain.characters} characters.`,
@@ -154,6 +159,11 @@ export default class StringLength extends Scene {
     await s.steps([
       {
         id: 'table',
+        predict: {
+          prompt: 'Back to namaste. Each code point takes three bytes. How many bytes can you keep in ten without splitting a character?',
+          options: ['6', '9', '10'],
+          answer: '6',
+        },
         title: 'Why does café take more bytes in the last row?',
         line: 'Only hello has one length.',
         caption: `A test with hello can hide a bug. All three measurements give ${rows[0]!.bytes}. Compare the last two rows. Both read café. The first uses a single é (U+00E9). The second uses e (U+0065) followed by an acute accent (U+0301). That adds one code point and one UTF-8 byte. Both still have four characters.`,

@@ -194,9 +194,9 @@ export default class PoppyBrowser extends Scene {
     const signedIn = browsed.visit.via === 'session';
 
     await this.step('fetch', {
-      title: 'Can the browser see your orders?',
+      title: 'Two browsers know the code. Which joins?',
       line: 'The agent’s own page fetch carries its seal, never its key.',
-      caption: 'Your AI agent can fetch a public size guide. Now its browser needs your cart. In Poppy, the Personal Agent Protocol, a signed request carries a seal identifying the agent and the Session that tracks this cart. A separate key, the access token, grants account permissions. How can the browser join while the agent keeps the key?',
+      caption: 'Your agent can fetch a size guide, but its browser needs the cart. Imagine copying the join code into a fresh browser. Could that browser pick up the cart too? In Poppy, the Personal Agent Protocol, the seal identifies the agent and Session. A separate key grants account permissions.',
     });
     await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
     await play();
@@ -204,7 +204,7 @@ export default class PoppyBrowser extends Scene {
     await this.step('load', {
       title: 'A ticket torn in two',
       line: 'The page shows the code. The browser keeps the cookie.',
-      caption: 'When the browser opens the join page at example.com, the shop sends two things. The agent can read the one-time code on the page. The browser stores a short-lived cookie, a value it can send back to the shop even though page scripts cannot read it.',
+      caption: 'The original browser opens the join page at example.com. The agent can read a one-time code on the page. A second piece, a short-lived cookie, goes into browser storage where page scripts cannot read it. Copy the visible code into a fresh browser. Which piece stayed behind?',
     });
     await play();
 
@@ -232,7 +232,7 @@ export default class PoppyBrowser extends Scene {
 
     await this.step('submit', {
       title: 'The halves meet in one browser',
-      line: 'The browser gets a Session cookie.',
+      line: `Same unused code. Original ${joined.answer.status}, fresh ${other.status}.`,
       caption: `${answerOf(this)}. The original browser joins with ${code} (${joined.answer.status}). Only this browser held that half, and only the agent could stamp the code. Start again with ${code} unused. A fresh browser gets ${other.status} because ${other.status === 400 ? other.failed.join(' and ') : 'it joined'}. Each submission spends the code. The original browser had no earlier login.`,
       predict: {
         prompt: 'Can the original browser now see the account’s orders?',
@@ -243,7 +243,7 @@ export default class PoppyBrowser extends Scene {
 
     await this.step('browse', {
       title: signedIn ? 'The browser joins your account' : 'The browser joins signed out',
-      line: 'Try the same join with a different sign-in setting.',
+      line: 'Change the sign-in setting. Does the join result change too?',
       caption: (signedIn
         ? 'Here the cookie links the browser to account A within its approved scopes.'
         : 'The shop recognises the Session but sees no account. Signing in the browser requires poppy:browser-sign-in.') +
@@ -253,6 +253,7 @@ export default class PoppyBrowser extends Scene {
 
     await this.step('logins', {
       title: 'What if the browser was already signed in?',
+      kind: 'detail',
       line: 'Watch what happens to the older login.',
       caption: 'Joining without a key leaves an independent login alone. Joining with a key replaces it. When that Session’s account access ends, the browser signs out. The earlier login stays gone.',
     });

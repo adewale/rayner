@@ -107,9 +107,10 @@ export default class PythonDict extends Scene {
       line: 'Predict: key 24 was never stored and starts at slot 0. Where does its search stop, and why?',
       // The route's later slots and the never-used slot it flies over; the answer is where the model's search stops.
       predict: { options: [...new Set([...m.missing.slots.slice(1), ...(offRoute === undefined ? [] : [offRoute])])].sort((a, b) => a - b).map((i) => `slot ${i}`), answer: `slot ${missingStop}` },
-      caption: `Repeat the same deletion and lookup with CPython’s rule. Entry 0 is still empty. Slot 0 now holds D, a marker whose key never matches. Follow the arrows to slot ${onward.join(', then ')}. The search reaches ${m.repaired.value} again.`,
+      caption: `Repeat the same deletion and lookup with CPython’s rule. Entry 0 is still empty. Slot 0 now holds D, a marker whose key never matches. Follow the arrows to ${onward.join(', then ')} to find ${m.repaired.value}. For 24 start at 0. After each probe multiply the slot by 5, add 1 and take the remainder after division by 8. Which slot ends the search? Try d[24] or advance to watch.`,
     });
     const cpython = await play('CPython marker');
+    cpython.offer();
 
     // The same dict answers the prediction: d[24] is one more event, so the route and the panel morph from d[key]'s.
     await this.step('missing', {
@@ -118,10 +119,11 @@ export default class PythonDict extends Scene {
       caption: `Key 24’s search passes ${listed(missingPasses)}, and stops at slot ${missingStop}, which has never been used: 24 is not in the dict. ${
         offRoute === undefined
           ? ''
-          : `Slot ${offRoute} has never been used either, but the arrow from slot ${m.missing.slots[overHop - 1]} to slot ${m.missing.slots[overHop]} flies over it, so the search skips it. `
-      }A deleted marker keeps the route open; a never-used slot on the route is the evidence that the key is absent.`,
+          : `Slot ${offRoute} has never been used either, but the arrow from ${m.missing.slots[overHop - 1]} to ${m.missing.slots[overHop]} skips it. `
+      }Try del d[8], then d[16]. Can the search reach plum through two deletion markers? Where would a dash have stopped it?`,
     });
     await cpython.send('d[24]');
+    cpython.offer();
 
     await s.steps([
       {

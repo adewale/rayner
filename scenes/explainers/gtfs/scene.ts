@@ -197,7 +197,7 @@ export default class GtfsExplainer extends Scene {
           : `none of the ${FEED.trips.length} trips`;
     await this.step('day-before', {
       title: `On ${longDate(before)}, the sample feed runs ${of(was.length)}`,
-      line: 'Read the weekday column, then check for a dated exception.',
+      line: 'Will AB1 leave Beatty Airport at 8 tomorrow? Its trip uses FULLW.',
       predict: {
         prompt: `Which services run tomorrow, ${longDate(date)}?`,
         options: ['FULLW', 'WE', 'Both', 'Neither'],
@@ -230,7 +230,7 @@ export default class GtfsExplainer extends Scene {
         stopped.length
           ? `${started.length ? ' ' + numberWord(stopped.length, { capital: true }) : numberWord(stopped.length)} trips under ${listed(services2(stopped))} stop.${tripsToday.length ? '' : ` A rider asking for today’s departures gets nothing.`}`
           : ''
-      } To see why, follow one trip, AB1, from its route to its dates.`,
+      } The 8:00 departure still appears in stop_times.txt. Its trip AB1 ${running.includes('FULLW') ? 'runs' : 'cannot run'} because FULLW is ${running.includes('FULLW') ? 'active' : 'inactive'}.`,
     });
     this.state.day = { date, running: tripsToday.map(t => t.trip_id!), edits: edits.length };
     // Keep the same route card while only the date and active-trip count change.
@@ -315,6 +315,11 @@ export default class GtfsExplainer extends Scene {
     // ------------------------------------------------------------------ evaluate
     const day = weekday(date);
     await this.step('evaluate', {
+      predict: {
+        prompt: 'Delete only the FULLW removal on Monday 4 June. How many trips return that day?',
+        options: ['Only AB1', 'Seven', 'All eleven'],
+        answer: 'Seven',
+      },
       title: running.length
         ? `On ${longDate(date)}, ${listed(running)} ${running.length > 1 ? 'run' : 'runs'}`
         : `On ${longDate(date)}, no service runs`,
@@ -383,7 +388,7 @@ export default class GtfsExplainer extends Scene {
           : `${upperFirst(weekday(date))} ${shortDate(date)} has ${runningHere.length === grid.services.length ? 'every service' : listed(runningHere)}; ${emptyWords.replace(/ is the week’s one empty column$/, ' is the empty one')}`,
       line: 'Filled: the service runs. Dashed: calendar_dates.txt removes it. Blank: not that weekday.',
       caption:
-        `Each row is a service and each column a date, ${longDate(grid.dates[0]!)} to ${longDate(grid.dates[6]!)}; the number under a column counts the trips that run that day. ` +
+        `Read down each date to count trips. ` +
         `${listed(grid.services.map((x) => `${x.serviceId}’s weekly pattern covers ${pattern(x.cells)}`))}. ` +
         (removedCells.length
           ? `${numberWord(removedCells.length, { capital: true })} calendar_dates.txt row${removedCells.length > 1 ? 's' : ''}, ${listed(removedCells.map((r) => `${r.serviceId},${r.date},2`))}, ${removedCells.length > 1 ? 'empty' : 'empties'} ${listed(removedCells.map((r) => `${r.serviceId}’s ${upperFirst(weekday(r.date))} cell`))}. `
@@ -391,7 +396,7 @@ export default class GtfsExplainer extends Scene {
         (empties.length === 1
           ? `With no other service on that weekday, ${shortDate(empties[0]!)}’s column is empty: 0 trips. `
           : '') +
-        'routes.txt and trips.txt stay the same; the service cells change.',
+        'Remove the exception and seven FULLW trips return, including AB1. WE still skips Monday.',
         state: { week: grid, date },
         draw: drawWeek,
         opening: ['gtfs-week:day'],

@@ -109,7 +109,7 @@ export default class BashExplainer extends Scene {
     // ── parse: the command is a tree ────────────────────────────────────
     await this.step('parse', {
       kind: 'detail',
-      title: 'The command line parses into a tree',
+      title: 'Which command gets the redirect?',
       line: 'Echo and tr sit under the pipeline; the redirect is not a command.',
       caption:
         'A script holds a pipeline of two commands, echo and tr; the redirect records where the final output goes. The tree becomes the arguments the executor receives.',
@@ -139,7 +139,7 @@ export default class BashExplainer extends Scene {
       afterTr = exec(old, PIPELINE).stdout;
     await this.step('reduce', {
       kind: 'detail',
-      title: 'A pipeline is a reduce over strings',
+      title: 'Where does HELLO come from?',
       line: `Echo sets stdout to ${q(afterEcho)}; tr turns it into ${q(afterTr)}.`,
       caption:
         'Read stdout as the text a command produces. Start with an empty string. Echo replaces it with hello and a newline. The loop hands that string to tr, which uppercases it. That is what “reduce” means here. Each command takes the previous result and supplies the next one.',
@@ -173,7 +173,7 @@ export default class BashExplainer extends Scene {
       title: 'The redirect writes into a copy, and exec returns the copy',
       line: `The returned shell holds ${FILE}; the original still has no files.`,
       caption:
-        'The redirect stores HELLO in shout.txt and empties stdout, but the file does not go into the shell the caller passed in. exec copies that shell’s files into a new shell value, adds shout.txt there and returns it, so the original shell on the left still has no files and its step count is still 0.',
+        'Use the returned shell. Each redirect copies the file list it receives. Start again from the original and the second copy will lack shout.txt. Follow HELLO from tr into the returned shell. Check the left card for a second clue. Even the step count on the original stays at 0.',
     });
     // The code panel goes, and the diagram's notes and trail with it; the live diagram takes the edit.
     this.shown = {};

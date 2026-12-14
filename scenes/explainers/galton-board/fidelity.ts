@@ -6,7 +6,9 @@ import { FIRST, ROWS, binOf, boardStory, pile, routes } from './model.ts';
 /** Every count, share and route a step shows is the model's; the model has its own Python oracle in model.test.ts. */
 export function check(trace: Trace): void {
   const m = boardStory(), none = Array<number>(ROWS + 1).fill(0);
-  assertSteps(trace, ['drop', 'predict', 'pile', 'paths', 'bell', 'edges']);
+  assertSteps(trace, ['three', 'orders', 'drop', 'predict', 'pile', 'paths', 'bell', 'edges']);
+  assertStepState(trace, 'three', { rows: 3, routes: [['L', 'L', 'R']] });
+  assertStepState(trace, 'orders', { rows: 3, routes: [['L','L','R'], ['L','R','L'], ['R','L','L']] });
   // One ball, down the first route: it lies in the bin its rights name.
   assertStepState(trace, 'drop', { rows: ROWS, dropped: 1, counts: none.map((_, k) => (k === binOf(FIRST) ? 1 : 0)), routes: [[...FIRST]] });
   const swapped = [FIRST[1]!, FIRST[0]!, ...FIRST.slice(2)];

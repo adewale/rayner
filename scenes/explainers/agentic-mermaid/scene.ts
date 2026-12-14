@@ -183,7 +183,20 @@ export default class MermaidExplainer extends Scene {
     };
     await s.enter(s.view((st) => keyed(sourceAt(st), 'mermaid-source')), { runTime: 0.35 });
 
+    // Choose the assertion that distinguishes these two sources. The comparison below
+    // independently follows each rendered arrow to check its destination.
+    const assertions = [
+      ['A yes branch exists', '|yes|'],
+      ['Yes goes straight to Reply', '|yes| B[Reply]'],
+      ['Database is reachable', 'C[Database]'],
+    ] as const;
     await this.step('verify', {
+      predict: {
+        prompt: 'Two diagrams differ only in which arrow says yes. Which test catches a hit going to Database?',
+        options: assertions.map(([label]) => label),
+        answer: assertions.findIndex(([, fragment]) => GOOD.includes(fragment) && !SWAPPED.includes(fragment)),
+        reveal: 'meaning',
+      },
       title: missing ? 'verify(flow) returns ok: true, with two warnings' : 'verify(flow) returns ok: true, with no warnings',
       line: missing
         ? 'One DECISION_BRANCH_UNLABELED warning per unlabelled edge, named by its id.'
@@ -220,6 +233,7 @@ export default class MermaidExplainer extends Scene {
     await s.steps([
       {
         id: 'broken',
+        kind: 'detail',
         title: 'Cut the end off an edge, and verify returns ok: false',
         line: 'With no node at the end of its last arrow, can this source be drawn at all?',
         caption: `The last arrow has no destination. This pinned renderer cannot draw it, so RENDER_FAILED makes ok false. UNSUPPORTED_SYNTAX identifies the dangling edge. The failure establishes a rendering problem without needing to know what a cache should do.`,
@@ -230,6 +244,7 @@ export default class MermaidExplainer extends Scene {
 
     if (swapped) {
       await this.step('flagged', {
+        kind: 'detail',
         title: 'Delete both labels, and the verifier warns twice',
         line: 'Does a missing label turn ok false too?',
         caption: `${UNLABELED}. ${NAMING} The warnings identify the unlabelled paths to Reply and Database. The diagram still renders, so ok stays true. A missing label is structural information the verifier can detect. Choosing the correct label needs task knowledge.`,
@@ -247,6 +262,7 @@ export default class MermaidExplainer extends Scene {
 
     if (missing) {
       await this.step('repair', {
+        kind: 'detail',
         title: 'Two set_label operations clear both warnings',
         line: 'Each operation names the edge it changes by its id.',
         caption: 'set_label changes the label of a named edge. Here yes goes on A->B#0 and no on A->C#0, removing the missing-label warnings. That repairs the structural omission. It does not make the warning rule a test of cache behavior.',
@@ -273,7 +289,7 @@ export default class MermaidExplainer extends Scene {
     await this.step('meaning', {
       title: 'Two clean reports. Which diagram handles a hit?',
       line: 'Follow yes. Only one path takes a hit straight to Reply.',
-      caption: `${edit === 'complete' ? NAMING + ' ' : ''}The diagrams put yes on different branches. Both get ok: true with no warnings. The left diagram sends a hit to Database. The right one sends it straight to Reply. A test that follows yes catches the difference the verifier missed.`,
+      caption: `${edit === 'complete' ? NAMING + ' ' : ''}Both diagrams have a yes branch and a path to Database. Both get ok: true with no warnings. Follow yes one arrow. It ends at Database on the left and Reply on the right. Only the right passes the hit test. Would that test catch a miss that also went straight to Reply?`,
     });
     await s.clear();
     this.state = { sources: {} };

@@ -32,6 +32,8 @@ test('clock contrasts the pictured expired key with a fresh header for the same 
   const { session } = renewedExchange().request;
   assert.equal(scenarios.length, 2);
   for (const { trace } of scenarios) {
+    assert.equal(trace.steps.find(s => s.step === 'delegation')!.meta.predict?.answer, 'Request age');
+    assert.match(trace.steps.find(s => s.step === 'send')!.meta.caption!, /00:15:20.*120 seconds.*400.*06:00/);
     const clock = trace.steps.find(step => step.step === 'clock')!;
     assert.equal(clock.after.last?.verdict.failed, 'delegation');
     assert.match(clock.meta.caption!, /pictured request gets 400.*different request signed/);
@@ -126,6 +128,7 @@ test('the saved Session keeps each pair together and the first-use detail starts
     // Both chains stay complete. The late copy has the same ticket identity even
     // when the shop skips the first-use detail.
     assert.deepEqual(trace.steps.filter(s => s.meta.kind === 'detail').map(s => [s.step, s.shown?.links, s.shown?.take]), [
+      ['address', 1, undefined], ['moved', 3, undefined],
       ...(remembers ? [['first-use', 3, 2]] : []), ['late-copy', 3, 3],
     ]);
     const first = trace.steps.find(s => s.step === 'first-use');

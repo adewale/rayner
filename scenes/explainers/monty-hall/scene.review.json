@@ -6,6 +6,7 @@
     { "step": "rounds", "settings": { "host": "random" }, "opening": true, "targets": [{ "key": "strip:random" }, { "key": "monty-heads" }, { "key": "monty-key" }] },
     { "step": "odds", "settings": { "host": "informed" }, "opening": true, "targets": [{ "key": "strip:informed" }, { "key": "monty-stay" }, { "key": "monty-switch" }, { "key": "monty-key" }] },
     { "step": "odds", "settings": { "host": "random" }, "opening": true, "targets": [{ "key": "strip:random" }, { "key": "monty-stay" }, { "key": "monty-switch" }, { "key": "monty-key" }] },
+    { "step": "ties", "opening": true, "targets": [{ "key": "strip:informed" }, { "key": "strip:leftmost" }, { "key": "monty-readout-informed" }, { "key": "monty-readout-leftmost" }, { "key": "monty-key" }] },
     { "step": "worlds", "opening": true, "targets": [{ "key": "strip:informed" }, { "key": "strip:random" }, { "key": "monty-readout-informed" }, { "key": "monty-readout-random" }, { "key": "monty-key" }] },
     { "step": "predict", "opening": true, "targets": [{ "key": "door-0" }, { "key": "door-1" }, { "key": "door-2" }, { "key": "monty-result" }] }
   ]

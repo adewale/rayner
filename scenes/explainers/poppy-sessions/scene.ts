@@ -134,17 +134,19 @@ export default class Sessions extends Scene {
     const sent = attempt('send').last!.verdict, url = attempt('url').last!.verdict;
     const replay = attempt('replay').last!.verdict, leaked = attempt('other-user').last!.verdict;
     const expired = attempt('expired');
+    const lateVerdict = storyStates(after[0], ['send', 'late'] as const, next).at(-1)!.last!.verdict;
 
     await this.step('stranger', {
-      title: 'A seal from a stranger',
-      line: 'Predict: why should the shop believe this seal?',
+      title: 'One signed request, two clocks',
+      line: 'Signed at 00:13:20. The signing key lasts until 06:00.',
       caption:
-        'Your AI agent asks example.com to exchange a jacket. In Poppy, the Personal Agent Protocol, the seal is a signed part of that request called the Session header. It names the agent and gives you a nickname specific to this shop. The shop has never met the agent. Anyone could type those names. How can the shop check the signature?',
+        'Your agent signs a jacket exchange. The seal is the signed Session header in Poppy, the Personal Agent Protocol. Imagine two deliveries of those same bytes, one now and one at 00:15:20. The key is still good. Does that make both deliveries fresh?',
     });
     await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
 
     await this.step('address', {
       title: 'The sender’s name is an address',
+      kind: 'detail',
       line: 'The iss URL leads to the agent’s public keys.',
       caption:
         'The iss field gives the agent’s address, https://agent.example/agent.json. The shop fetches that document, checks that its client_id matches the address and finds the agent’s public keys on the same domain. Anyone can use a public key to check a signature. Creating the signature requires the matching private key.',
@@ -153,48 +155,54 @@ export default class Sessions extends Scene {
 
     await this.step('delegation', {
       title: 'The published key never touches a request',
-      line: 'A temporary key signs each request.',
+      line: 'The shop allows 60 seconds for a signed request.',
+      predict: {
+        prompt: 'At 00:15:20, which check stops the copy first?',
+        options: ['Key expiry', 'Request age', 'Neither'],
+        answer: lateVerdict.failed === 'time' ? 'Request age' : lateVerdict.failed === 'delegation' ? 'Key expiry' : 'Neither',
+      },
       caption: `${answerOf(this)}. The agent uses its long-term private key to sign a pass called a delegation. It names a temporary key and expires within 24 hours, here at 06:00. The agent signs each request with that temporary key. The shop checks the pass first and the request second. The pass itself names neither you nor the shop.`,
     });
     await showTicket(ALL_SHOWN);
 
     await this.step('send', {
-      title: 'Punched in order',
+      title: 'The original arrives in time',
       line: remembers ? `All ${sent.passed.length} checks hold, two of them optional.` : `All ${sent.passed.length} required checks hold.`,
-      caption: `The shop checks the signed document’s type (Session JWT), recipient (aud), method, URL and signing time (iat). The seal includes a fingerprint of the access token that authorizes the exchange. ${
-        remembers ? 'Then two optional checks: a jti it has not seen, and a key that has signed for no other User.' : 'This shop skips the two optional checks, so the once and who rows stay unpunched.'
-      } ${sent.answer.status}. Web Bot Auth can identify the agent to a network filter. The shop still checks the seal.`,
+      caption: `The original gets ${sent.answer.status}. Advance arrival alone to 00:15:20. The request is 120 seconds old, twice the limit. The shop rejects its signing time (iat) with ${lateVerdict.answer.status} even though the delegation lasts until 06:00. Inspect “An exact copy, two minutes later” to see where the ticket tears. ${
+        remembers ? 'For a fresh request this shop also remembers its ID (jti) and which User the key signed for.' : 'This shop skips the two optional checks, so the once and who rows stay unpunched.'
+      }`,
     });
     await play();
 
     await this.step('moved', {
       title: 'Copied to another address',
+      kind: 'detail',
       line: 'Another URL, or another shop: refused.',
       caption: `A thief copies the whole request, seal and token, to read the order instead: the seal says POST /exchanges, so ${url.answer.status} ${url.answer.error}. Next, shoes.example. Its own poppy.json named example.com’s cart URL, which nobody checks, so the agent signed for that URL with aud shoes.example. Replayed here, every signature is genuine, and aud refuses it. Look at who: you are usr_m4Tz9P there, under another key.`,
     });
     await play();
 
     await this.step('signer', {
-      title: 'The wrong hand on the seal',
-      line: 'What if the original request arrives again ten seconds later?',
+      title: 'Can a fresh copy still fail?',
+      line: 'What if the original request arrives again ten seconds after signing?',
       predict: { options: ['Accepted', 'Refused'], answer: replay.answer.status === 200 ? 'Accepted' : 'Refused' },
       caption:
-        'A thief copies your access token and seals it with its own valid chain. The chain holds, as thief.example’s, but the token was issued to agent.example, so the token check refuses it. Then an agent seals with its published key directly. There is no delegation, so it is refused: a shop that took it would let the published key sign things that name you and a shop.',
+        'Here the signer changed. A thief’s key fails the token check. The agent’s published key used directly lacks a delegation. Restore the entire original request. Advance the arrival time. Ten seconds is inside the window. What else could give a copy away?',
     });
     await play();
 
     const fresh = renewedExchange();
     const checked = receive(fresh.request, fresh.now, policy, expired.memory);
     await this.step('clock', {
-      title: 'Copies go stale',
+      title: 'Age and reuse are separate checks',
       line: remembers ? 'The quick copy is refused by jti, an optional check.' : `Without the optional jti check, the quick copy gets ${replay.answer.status}.`,
-      caption: `After ten seconds ${remembers ? 'the shop recognises the request ID (jti) and refuses the copy.' : 'the shop skips the jti check and answers ' + replay.answer.status + '.'} After two minutes both policies reject the signing time (iat). At 07:00 the pictured request gets ${expired.last!.verdict.answer.status}. Its delegation expired at 06:00. Must the Session ID change? Assume the Session is still open. Imagine a different request signed with newly delegated key ${fresh.request.session.signedBy}, keeping ID ${fresh.request.session.sid}. The header ${checked.failed ? 'fails' : 'passes'}. Without a token the exchange gets ${checked.answer.status}.`,
+      caption: `After ten seconds ${remembers ? 'the shop recognises the request ID (jti) and refuses the copy.' : 'the shop skips the jti check and answers ' + replay.answer.status + '.'} At 07:00 a thief signs a new request with the leaked key. The timestamp is fresh. The pictured request gets ${expired.last!.verdict.answer.status} because the delegation expired at 06:00. Must the Session ID change? Assume the Session is still open. Imagine a different request signed with newly delegated key ${fresh.request.session.signedBy}, keeping ID ${fresh.request.session.sid}. The header ${checked.failed ? 'fails' : 'passes'}. Without a token the exchange gets ${checked.answer.status}.`,
     });
     await play();
 
     await this.step('one-user', {
       title: 'One key, one User',
-      line: 'Now tamper yourself: each refusal names its check.',
+      line: 'Change the memory setting. Which copy changes verdict?',
       caption: remembers
         ? 'The agent gives every User ID its own delegated key, so a leaked key exposes one User at one shop. A thief signs with your key for another User; this shop remembers, an optional check, that the key signed for usr_Q7c1vK, and refuses. Press the tampers and predict each check. The details show the leaked key used first, and an exact copy arriving too late.'
         : `The agent gives every User ID its own delegated key, so a leaked key exposes one User at one shop. A thief signs with your key for another User. This shop skips the optional check, so it accepts the header as that User, signed out: ${leaked.answer.status}, naming ${leaked.answer.needs}. No account opens. Press the tampers and predict each check. The detail compares an exact copy's signing and arrival times.`,

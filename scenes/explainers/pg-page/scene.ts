@@ -137,9 +137,9 @@ export default class PgPageExplainer extends Scene {
     const valueBytes = (x: Scenario) => COLUMNS[x.column].attrs.map(a => a.len).join(' + ');
     await this.step('page', {
       title: `Will more rows fit if we switch to ${narrow.label}?`,
-      line: `Each integer shrinks by 4 bytes. How many extra rows fit?`,
+      line: `Each integer shrinks by 4 bytes. Does that buy space for more rows?`,
       // The model's full pages: how many more narrow rows than wide ones, answered where the tuples are swapped.
-      predict: { options: ['None', '1 to 10', '11 to 30', 'More than 30'], answer: [0, 10, 30, Infinity].findIndex((top) => more <= top), reveal: 'swap' },
+      predict: { options: ['Same number', 'More rows'], answer: more > 0 ? 1 : 0, reveal: 'swap' },
       // bufpage.h:121-122 "pd_lower - offset to start of free space", "pd_upper - offset to end of free space";
       // bufpage.c:55-57 PageInit sets pd_lower = SizeOfPageHeaderData and pd_upper = pageSize - specialSize (0 for a table).
       caption: `An int8 value takes 8 bytes. The same number fits in 4 as an int4${isText ? `. Both rows also contain an ${TEXT_CHARS}-character text field` : ''}. Does the whole row shrink by 4 bytes too? Our Postgres pages are ${BLCKSZ} bytes and every page starts with a ${PAGE_HEADER}-byte header, leaving ${BLCKSZ - PAGE_HEADER} bytes for rows.`,
@@ -237,7 +237,7 @@ export default class PgPageExplainer extends Scene {
         ? `The int4 tuple is ${t.lpLen} bytes rounded up to ${t.stored}, so its last ${t.stored - t.lpLen} bytes are padding, and int8’s 4 extra bytes take exactly their place.`
         : column === 'int8'
           ? `Without int8’s last 4 bytes the tuple is ${w.tuple.lpLen} bytes, and the page still rounds it up to ${w.tuple.stored}: the 4 bytes saved become padding.`
-          : `Text needs no alignment, so after an int4 it starts at byte ${narrow.tuple.hoff + 4}, in what would be padding, and the tuple ${narrow.tuple.lpLen === narrow.tuple.stored ? `ends at ${narrow.tuple.stored}, a multiple of 8 already` : `rounds up from ${narrow.tuple.lpLen} to ${narrow.tuple.stored}`}; after an int8 it starts at ${wide.tuple.hoff + 8}, and the tuple ${wide.tuple.lpLen === wide.tuple.stored ? `ends at ${wide.tuple.stored}` : `rounds up from ${wide.tuple.lpLen} to ${wide.tuple.stored}`}.`;
+          : `This short text needs no alignment, so after an int4 it starts at byte ${narrow.tuple.hoff + 4}, in what would be padding, and the tuple ${narrow.tuple.lpLen === narrow.tuple.stored ? `ends at ${narrow.tuple.stored}, a multiple of 8 already` : `rounds up from ${narrow.tuple.lpLen} to ${narrow.tuple.stored}`}; after an int8 it starts at ${wide.tuple.hoff + 8}, and the tuple ${wide.tuple.lpLen === wide.tuple.stored ? `ends at ${wide.tuple.stored}` : `rounds up from ${wide.tuple.lpLen} to ${wide.tuple.stored}`}.`;
     await this.step('swap', {
       title: same
         ? `Answer: none. Both tuples are ${t.stored} bytes`
@@ -292,6 +292,11 @@ export default class PgPageExplainer extends Scene {
     await this.step('full', {
       title: `A full page holds ${p.rows} ${c.label} rows; ${percent(sh.data)} of it is data`,
       line: `Tuple headers take ${percent(sh.headers)} of the page${sh.headers > sh.data ? ', more than the data' : ''}.`,
+      predict: {
+        prompt: `There are ${p.free} bytes left. How many can the next tuple use once it has a pointer?`,
+        options: [p.free, p.heapFree, p.free + LINE_POINTER].map(n => `${n} bytes`),
+        answer: `${p.heapFree} bytes`,
+      },
       caption: `Inserts fill the page until the next row no longer fits: ${p.rows} rows. The pie splits the ${BLCKSZ} bytes, with each part’s bytes in brackets. The ${p.rows} tuple headers take ${percent(sh.headers)}, ${
         sh.headers > sh.data ? 'more than' : 'next to'
       } the ${percent(sh.data)} that is the values${isText ? ', counting the text’s length byte' : ''}: of each row’s ${t.perRow} bytes, ${t.data} are data. ${same ? `Each of these rows pays ${TUPLE_HEADER} header bytes for ${t.data} bytes of value, so the integer’s width is a small part of the page whichever type is chosen.` : `Here the 4 bytes did matter: they pushed the ${wide.label} tuple past a multiple of 8.`}`,

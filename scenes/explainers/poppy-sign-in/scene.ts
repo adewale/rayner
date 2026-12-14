@@ -294,7 +294,7 @@ export default class SignIn extends Scene {
 
     await this.step('password', {
       title: 'The shortcut: hand over your password',
-      line: 'Predict: what can the Company do if it misbehaves?',
+      line: 'Can you let the agent look at your order before letting it change it?',
       caption:
         'You ask your AI agent to exchange a jacket at example.com. If it signs in with your password, the shop sees both of you as the same customer. If the shop wants to stop that agent, it can only block it entirely. It has no separate permissions to withdraw. How could you take away the agent’s access and keep your own? Poppy, the Personal Agent Protocol, gives you that choice.',
     });
@@ -327,12 +327,14 @@ export default class SignIn extends Scene {
       await this.step('check', device
         ? {
             title: 'A link to another Company stays hidden',
+            kind: 'detail',
             line: 'Its host is not the Company’s, so you don’t see it.',
             caption:
               'You approve on another device, where the agent cannot see which shop you are signing in to. A link to auth.shoes.example could trick you into approving access at the wrong shop. Before showing a link, the agent checks that its host is auth.example.com, example.com or a subdomain of either.',
           }
         : {
             title: 'A code from another Company is refused',
+            kind: 'detail',
             line: 'Its iss names shoes.example, so the agent drops it.',
             caption:
               'Before your answer comes back, a response arrives at the agent’s address from another Company’s sign-in, with a code in it. Each response names the Company that sent it, in a field called iss, and the agent compares it with the Company it started with: auth.shoes.example is not auth.example.com. The agent rejects it, and what it holds does not change. That keeps another sign-in from being swapped in.',
@@ -362,24 +364,28 @@ export default class SignIn extends Scene {
 
     const prior = after.find(state => state.last?.kind === 'approve' && state.holds)?.holds;
     if (!prior) throw new Error('the second approval should retain the first grant');
+    const replacement = after.find(w => w.last?.kind === 'tokens' && w.last.replaced)?.holds;
+    if (!replacement) throw new Error('the second response should replace the grant');
+    const allowed = (grant: typeof prior) => grant.scopes.includes('orders:write') ? 'read and exchange' : 'read only';
     await this.step('reask', {
-      title: 'To do more, ask for everything again',
+      title: 'Two boxes ticked, one tooth on the key',
       line: 'You tick both boxes. Which tag works before the new tokens arrive?',
       predict: { options: ['Old tag', 'New tag'], answer: prior.card === 0 ? 'Old tag' : 'New tag' },
       caption:
-        'Permission to read cannot cover an exchange. This time the agent asks for both permissions together, and you approve both. Pause here and compare the ticked boxes with the key the agent holds.',
+        'Freeze here. You approved reading and writing. The shop has yet to deliver the replacement. If the agent asks to see the order now and then tries the exchange, which request can its current key cover?',
     });
     await play();
 
     await this.step('replace', {
       title: 'The new tag replaces the old',
-      line: `${CARDS[1]} replaces ${CARDS[0]}, which is not sign-out.`,
-      caption: `The old tag worked until this response arrived. Now the key has two teeth and the agent holds a new refresh token, ${CARDS[1]}. Revoking the replaced tag leaves the account signed in through the new one.`,
+      line: `Before delivery, ${allowed(prior)}. After delivery, ${allowed(replacement)}.`,
+      caption: `The old tag ${CARDS[0]} worked until ${device ? 'the poll returned the tokens' : 'the agent redeemed the code'}. Now the key has two teeth and the agent holds tag ${CARDS[1]}. Revoking the old tag leaves the account signed in. Switch sign-in routes. What delivers the new key?`,
     });
     await play();
 
     await this.step('thief', {
       title: 'A copied tag opens nothing',
+      kind: 'detail',
       line: `${thief.error}: the tag was issued to agent.example.`,
       caption: `A refresh token isn’t tied to a Session: any of your Sessions can use the keys it brings. That makes a copy worth stealing, so the Company accepts a refresh token with a client assertion from the agent it was issued to, and refuses it otherwise. A thief can sign only as itself, and gets ${thief.error}.`,
     });

@@ -19,7 +19,7 @@ test('an open door closes, a closed door locks or opens, and a locked door only 
   ]);
 });
 
-test('from the open door, every state is reached, and every state has an event to press', () => {
+test('from the locked door, every state is reached, and every state has an event to press', () => {
   const seen = exploreModel({ start: doorStart(), events: DOOR_EVENTS, next: doorNext }).map(r => r.state.door);
   assert.deepEqual(seen.sort(), ['closed', 'locked', 'open']);
   for (const door of seen) assert.ok(DOOR_EVENTS.some((e) => !isRefusal(doorNext({ door }, e))), door);

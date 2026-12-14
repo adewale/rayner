@@ -3,7 +3,7 @@ import type { Vec } from '../../../src/index.ts';
 import { keyedParts } from '../../../explain/drawing.ts';
 import { TYPE, label, tile, emphasised } from '../../../explain/drawing.ts';
 import type { Stage, DrawContext, StagedStepsOptions, Look } from '../../../explain/index.ts';
-import { queueOrder, type RingState } from './model.ts';
+import { ringStory, queueOrder, type RingState } from './model.ts';
 
 /**
  * The queue a ring buffer replaces: values kept in array order, popped with
@@ -220,6 +220,24 @@ export function sayRing(st: RingState): string {
 
 /** The whole argument at phone size: fixed slots, markers, queue order and the last outcome. */
 export function drawOverview(st: RingState, s: DrawContext): Group {
+  if (st.operation === null) {
+    // Show only the observable markers. Slot contents would give the game away.
+    const pair = [st, ringStory('full')[SLOTS - 1]!.result];
+    return new Group(...pair.flatMap(({ head, tail }, i) => {
+      const x = i ? 3.6 : -3.6;
+      return [
+        label(s, `Ring ${i + 1}`, { at: [x, 2.47], size: 0.68 }),
+        ...Array.from({ length: SLOTS }, (_, n) => {
+          const at: Vec = [x + 1.95 * Math.cos(angle(n)), -0.68 + 1.95 * Math.sin(angle(n))];
+          return keyed(new Group(
+            new Circle({ radius: 0.78, stroke: s.look.soft, strokeWidth: 0.04 }).moveTo(at),
+            label(s, n === head && n === tail ? 'H T' : '?', { at, size: 0.64, color: n === head ? s.look.emphasis : s.look.ink }),
+          ), `hidden:${i}:${n}`);
+        }),
+        label(s, `Head ${head}   Tail ${tail}`, { at: [x, -3.45], size: 0.62 }),
+      ];
+    }));
+  }
   const g = new Group(), centre: Vec = [-3.6, -0.4], radius = 2.0;
   const at = (i: number, r: number = radius, offset = 0): Vec => [centre[0] + Math.cos(angle(i) + offset) * r, centre[1] + Math.sin(angle(i) + offset) * r];
   for (let i = 0; i < SLOTS; i++) {
@@ -248,6 +266,7 @@ export function drawOverview(st: RingState, s: DrawContext): Group {
 
 /** Words for the compact picture, without referring to the implementation's arrows or tray. */
 export function sayOverview(st: RingState): string {
+  if (st.operation === null) return 'Two five-slot rings. Both markers point at slot zero in both rings. Contents and counts are hidden.';
   const order = queueOrder(st);
   return [
     `Five fixed slots: ${st.data.map((value, i) => `${i} holds ${value ?? 'nothing'}`).join(', ')}`,

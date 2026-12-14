@@ -3,7 +3,7 @@ import type { DrawContext } from '../../../explain/index.ts';
 import type { DoorState } from './model.ts';
 
 /** The door as the state says: its frame, its panel (shut, or swung open at the hinge), the bolt when locked, and the word. */
-export function drawDoor(st: DoorState, _shown: object, { look: { ink, paper, soft, emphasis } }: DrawContext): Group {
+export function drawDoor(st: DoorState, { look: { ink, paper, soft, emphasis } }: DrawContext): Group {
   const shut = st.door !== 'open';
   const frame = new Rectangle({ width: 2.6, height: 4, stroke: ink, strokeWidth: 0.06, fill: paper }).moveTo([0, 0.1]);
   const panel = new Rectangle({ width: shut ? 2.3 : 0.5, height: shut ? 3.7 : 3.9, stroke: ink, strokeWidth: 0.04, fill: soft, fillOpacity: 0.35 })

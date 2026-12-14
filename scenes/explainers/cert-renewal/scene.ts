@@ -271,27 +271,7 @@ export default class CertRenewalExplainer extends Scene {
       span = short ? 'two weeks' : 'a year',
       run = mine.run, alternative = theirs.run;
 
-    // ------------------------------------------------------------------ limit
     const adjective = life.label.replace(/ (day|hour)s$/, '-$1');
-    await this.step('limit', {
-      title: 'Public certificates shrink from 398 days to 47',
-      line: `${BR_PHASES[0].days} days, then ${BR_PHASES[1].days} from ${BR_PHASES[1].from.slice(0, 4)}, ${BR_PHASES[2].days} from ${BR_PHASES[2].from.slice(0, 4)} and ${BR_PHASES[3].days} from ${BR_PHASES[3].from.slice(0, 4)}.`,
-      caption: `Your renewal job starts thirty days before expiry. What happens when the certificate lasts less than thirty days? Follow the CA/Browser Forum’s limits for public TLS certificates. ${BR_PHASES[0].days} days until 15 March 2026, ${BR_PHASES[1].days} from then, ${BR_PHASES[2].days} from March 2027 and ${BR_PHASES[3].days} from March 2029. These are upper limits. An issuer can offer a shorter lifetime.`,
-    });
-    const line = await s.show({ source: BR_SOURCE }, { box: regionBox('full', { top: 3.1 }) });
-    this.state.limits = BR_PHASES.map((p) => p.days);
-
-    // ------------------------------------------------------------ letsencrypt
-    await this.step('letsencrypt', {
-      title: 'Let’s Encrypt’s default reaches 45 days in 2028',
-      line: `The classic profile: 90 days, then ${LE_DATES[1].days} from ${LE_DATES[1].date.slice(0, 4)} and ${LE_DATES[2].days} from ${LE_DATES[2].date.slice(0, 4)}.`,
-      caption:
-        'The same timeline, edited to Let’s Encrypt’s schedule. The opt-in tlsserver profile has issued 45-day certificates since May 2026; the default classic profile moves from 90 days to 64 in February 2027 and to 45 in February 2028. Its opt-in shortlived profile issues 160-hour certificates.',
-    });
-    await line.morph({ source: LE_SOURCE }, { ops: LE_OPS });
-    await annotate(line, { dim: [`period:period-${LE_DATES.length - 1}`] });
-    this.state.letsEncrypt = LE_DATES.map((d) => [d.date, d.profile, d.days]);
-
     // --------------------------------------------------------------- old-rule
     const ninety = key === '90d' ? f30 : summarize('fixed30', '90d');
     const oneRenewal = gantt('90-day', [
@@ -299,19 +279,15 @@ export default class CertRenewalExplainer extends Scene {
       { label: 'Replacement', id: 'c2', start: ninety.renewsAt, hours: ninety.lifetime },
     ]);
     await this.step('old-rule', {
-      title: 'Certbot 3.3 renews 30 days before expiry',
-      line:
-        key === '90d'
-          ? `Predict: what share of a 90-day life has passed at day ${days(ninety.renewsAt)}?`
-          : `Predict: when does a 30-day margin renew a ${adjective} certificate?`,
-      // How far through its life the 30-day rule renews this certificate, from the model's due point.
+      title: `When does a ${adjective} certificate first qualify for renewal?`,
+      line: 'Under Certbot 3.3’s 30-day rule, how far into its life is it first due?',
+      // Measure eligibility independently of the next scheduled job.
       predict: {
-        options: ['Under half way through', 'Half to three quarters through', 'Over three quarters through', 'At once, from issue'],
+        options: ['After issue but before halfway', '50% to under 75%', '75% or later', 'At issue'],
         answer: f30.due === 0 ? 3 : [0.5, 0.75, Infinity].findIndex((top) => f30.due / life.hours < top),
       },
-      caption: `The certificate can be due while the job sleeps. Certbot 3.3 checks whether fewer than 30 days remain, unless you set a different renew_before_expiry. Our job runs every 12 hours. Let’s Encrypt backdates the start by ${+(BACKDATE * 60).toFixed(1)} minutes, so the 90-day certificate crosses the threshold just before the run on day ${days(ninety.renewsAt)}. That run replaces it.`,
+      caption: `Start with the 90-day example. Count back 30 days from expiry. Certbot 3.3 checks for fewer than 30 days left. Backdating by ${+(BACKDATE * 60).toFixed(1)} minutes puts the run on day ${days(ninety.renewsAt)} just inside that margin. The first check is at hour 12, then every 12 hours. ${short ? 'Now try 160 hours. The margin alone is 720 hours.' : 'Keep that schedule and apply the test to your certificate.'}`,
     });
-    await s.clear();
     const chart = await s.show({ source: oneRenewal }, { box: regionBox('top', { bottom: -0.25 }) });
     this.shown.code = { version: 'old', focus: [2, 3] };
     const panels = [];
@@ -341,6 +317,11 @@ export default class CertRenewalExplainer extends Scene {
     const lifeLeft = (share: number) =>
       Math.abs(share - 1 / 3) < 1e-9 ? 'a third' : Math.abs(share - 2 / 3) < 1e-9 ? 'two thirds' : pct(share);
     await this.step('margin', {
+      ...(short ? { predict: {
+        prompt: 'If renewal becomes due at hour 80 and checks run every 12 hours, which run tries first?',
+        options: ['Hour 72', 'Hour 80', 'Hour 84'],
+        answer: `Hour ${frac.renewsAt}`,
+      } } : {}),
       title:
         fixedHere.due < 0
           ? `Answer: 30 days before expiry is ${days(-fixedHere.due)} days before issue`
@@ -379,7 +360,7 @@ export default class CertRenewalExplainer extends Scene {
     // --------------------------------------------------------------- new-rule
     const payoff =
       f30.due === 0
-        ? `With a 30-day margin every run tries to renew. The default waits until ${at(frac.due, short)}.`
+        ? `With a fixed margin every run tries to renew. At half life, hour 80, the next check is at 84.`
         : f30.due === frac.due
           ? `On a ${adjective} certificate both fall due at ${at(frac.due, short)}.`
           : `The threshold moves from ${at(f30.due, short)} to ${at(frac.due, short)}.`;
@@ -406,7 +387,7 @@ export default class CertRenewalExplainer extends Scene {
       line: both
         ? `${upperFirst(share)} of ${life.label} is ${at(frac.due, short)}, where the 30-day rule renews too.`
         : `${upperFirst(share)} of ${life.label} is ${at(frac.due, short)}${byRun}; the 30-day rule renews at ${at(f30.renewsAt, short)}.`,
-      caption: `Certbot 4.1 changed the rule to ${answer}. ${payoff} Without renew_before_expiry or an ARI window, Certbot 5.8.0 uses half below ten days and two thirds otherwise. Compare exact lifetimes and thresholds. ${listed(thresholds)}. The guide we checked included ten days, implying 120h at 240h.`,
+      caption: `Certbot 4.1 changed the rule to ${answer}. ${payoff} Without renew_before_expiry or ARI, Certbot 5.8.0 uses half below ten days and two thirds otherwise. ${listed(thresholds)}. The guide we checked included ten days, implying 120h at 240h.`,
     });
     // The margin picture gives way to the replacements each rule makes, in the chart's place above the code.
     await this.play(new FadeOut(marginView, { runTime: 0.3 }));
@@ -601,6 +582,7 @@ export default class CertRenewalExplainer extends Scene {
 
     // --------------------------------------------------------------- replaces
     await this.step('replaces', {
+      kind: 'detail',
       title: 'Certbot’s renewals still count against the limit',
       line: 'Certbot’s order names no predecessor, so the limit check runs.',
       caption: `Boulder skips the ${LIMIT.burst}-in-7-days check only for an order that names the certificate it replaces and arrives inside that certificate’s ARI window. Certbot 5.8’s order carries identifiers and a profile and names no predecessor, so its renewals are checked. The renewal window and this exemption are different: following the window does not itself name the replaced certificate. A refused order costs nothing; an issued certificate takes a token.`,
@@ -634,6 +616,7 @@ export default class CertRenewalExplainer extends Scene {
     const firstRun = at(ari.runs[0]!.at, short);
     const yearly = ([low, high]: [number, number]) => low === high ? `${low}` : `${low} ${high - low === 1 ? 'or' : 'to'} ${high}`;
     await this.step('ari', {
+      kind: 'detail',
       title: `Let’s Encrypt’s ARI window: ${when(ari.start)} to ${when(ari.end)}`,
       line: settingFirst
         ? `The 30-day setting renews at ${firstRun}, before the window opens.`
@@ -668,5 +651,28 @@ export default class CertRenewalExplainer extends Scene {
         ['Renewals in 365 days', `${yearly(a.perYear)} (${a.withoutAnswer} with no answer)`],
       ] };
     });
+
+    // ------------------------------------------------------------------ limit
+    await this.step('limit', {
+      kind: 'detail',
+      title: 'Public certificates shrink from 398 days to 47',
+      line: `${BR_PHASES[0].days} days, then ${BR_PHASES[1].days} from ${BR_PHASES[1].from.slice(0, 4)}, ${BR_PHASES[2].days} from ${BR_PHASES[2].from.slice(0, 4)} and ${BR_PHASES[3].days} from ${BR_PHASES[3].from.slice(0, 4)}.`,
+      caption: `Why revisit a working renewal rule? The CA/Browser Forum is lowering the maximum lifetime for public TLS certificates. ${BR_PHASES[0].days} days until 15 March 2026, ${BR_PHASES[1].days} from then, ${BR_PHASES[2].days} from March 2027 and ${BR_PHASES[3].days} from March 2029. These are upper limits. An issuer can offer a shorter lifetime.`,
+    });
+    await s.clear();
+    const line = await s.show({ source: BR_SOURCE }, { box: regionBox('full', { top: 3.1 }) });
+    this.state.limits = BR_PHASES.map((p) => p.days);
+
+    // ------------------------------------------------------------ letsencrypt
+    await this.step('letsencrypt', {
+      kind: 'detail',
+      title: 'Let’s Encrypt’s default reaches 45 days in 2028',
+      line: `The classic profile: 90 days, then ${LE_DATES[1].days} from ${LE_DATES[1].date.slice(0, 4)} and ${LE_DATES[2].days} from ${LE_DATES[2].date.slice(0, 4)}.`,
+      caption:
+        'The same timeline, edited to Let’s Encrypt’s schedule. The opt-in tlsserver profile has issued 45-day certificates since May 2026; the default classic profile moves from 90 days to 64 in February 2027 and to 45 in February 2028. Its opt-in shortlived profile issues 160-hour certificates.',
+    });
+    await line.morph({ source: LE_SOURCE }, { ops: LE_OPS });
+    await annotate(line, { dim: [`period:period-${LE_DATES.length - 1}`] });
+    this.state.letsEncrypt = LE_DATES.map((d) => [d.date, d.profile, d.days]);
   }
 }

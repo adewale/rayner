@@ -43,7 +43,7 @@ const sink: Sink = { async frame() {} };
 
 const bare = () => new (class extends Scene { override async construct() {} })(sink);
 
-test('Henge both place scenarios expose their geometry at all ten resting steps', async () => {
+test('Henge both place scenarios expose their geometry at all eleven resting steps', async () => {
   const oracle = JSON.parse(readFileSync(new URL('./fixtures/henge-sun.json', import.meta.url), 'utf8'));
   const checked: string[] = [];
   const project = await loadProject(Henge, import.meta.dirname, { atRest(scene, step, values) {

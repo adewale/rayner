@@ -16,12 +16,12 @@ test('ASCII 2 and superscript ² pass isdigit together but only 2 parses', (t) =
   assert.deepEqual(pair, [['2', true, 2], ['²', true, 'ValueError']]);
   if (skipOracle(t, !ANY_PY && 'no python3 on PATH or in $PYTHON')) return;
   const r = spawnSync(ANY_PY!, ['-I', '-c', `import json
-for c in "2²":
+for c in ("2", "²", "-7"):
     try: n = int(c)
     except ValueError: n = "ValueError"
     print(json.dumps([c, c.isdigit(), n]))`], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(r.stdout.trim().split('\n').map((line) => JSON.parse(line)), pair);
+  assert.deepEqual(r.stdout.trim().split('\n').map((line) => JSON.parse(line)), [...pair, ['-7', false, -7]]);
 });
 
 test('the answer’s claim: of the lineup, isdigit() passes and int() rejects ² alone', () => {

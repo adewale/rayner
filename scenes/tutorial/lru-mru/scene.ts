@@ -52,6 +52,11 @@ export default class LruMru extends Scene {
     const replay = run('mru', FILL.length, alternate);
     const changed = replay.at(-2)!, victim = replay.at(-1)!.evicted!;
     if (!changed.hit || victim === mruOut) throw new Error('Choose a hit that changes the MRU victim');
+    // Only an item held by the trailing cache alone can narrow the gap in one request.
+    const [behind, ahead] = lruHits < mruHits ? [lru, mru] : [mru, lru];
+    const catchUp = behind.at(-1)!.cache.find(key => !ahead.at(-1)!.cache.includes(key))!;
+    const extended = [...requests, catchUp];
+    const final = comparison(run('lru', FILL.length, extended), run('mru', FILL.length, extended));
     await s.steps([
       {
         id: 'full', state: after(FILL.length),
@@ -78,12 +83,22 @@ export default class LruMru extends Scene {
           : 'C and D now alternate. LRU still holds both after evicting A, so all four repeats hit. MRU dropped C for D. Putting C back costs D, then putting D back costs C, so all four repeats miss.',
       },
       {
-        id: 'verdict', shown: { lit: 'Hits' },
-        line: `In ${alternate.join(' ')}, the hit changes the order to ${changed.cache.join(' ')}. MRU now drops ${victim}.`,
+        id: 'verdict', shown: { lit: 'Newest first' },
+        predict: {
+          prompt: 'Return to the eight requests on the card. Which single request would narrow the hit gap?',
+          options: FIRST, answer: catchUp,
+        },
+        line: `Imagine ${alternate.join(' ')} instead. The hit gives ${changed.cache.join(' ')}. MRU now drops ${victim}.`,
         title: next === 'loop' ? 'A loop favours MRU' : 'Reuse favours LRU',
         caption: next === 'loop'
           ? `On the card’s original loop MRU hits ${mruHits} times and LRU ${lruHits}. Four items do not fit in three slots, which is when Chou and DeWitt recommend MRU for a repeated scan; a file that fits should stay in memory. The counts leave out what tracking recency costs.`
           : `On the card’s original pattern LRU hits ${lruHits} times and MRU ${mruHits}, because the items just used are the next ones requested. The counts cover eight requests through three slots and leave out what tracking recency costs.`,
+      },
+      {
+        id: 'next', state: final, shown: { lit: 'Hits' },
+        title: `Request ${catchUp} narrows the gap`,
+        line: `Only ${lruHits < mruHits ? 'LRU' : 'MRU'} still held ${catchUp} after eight requests.`,
+        caption: `The trailing cache gets a hit and the leader misses. The lead falls from ${Math.abs(lruHits - mruHits)} to ${Math.abs(lruHits - mruHits) - 1}. Imagine requesting ${catchUp} again. Would that close the gap any further? Check both columns before counting another hit.`,
       },
     ], {
       draw: ({ Requests, ...rows }, drawing, sh) => card(drawing, [

@@ -170,14 +170,20 @@ export default class StateMachineExplainer extends Scene {
     if (which === 'connecting') {
       await this.step('open', {
         title: 'The server accepts: OPEN',
+        predict: {
+          prompt: 'One send() now and one just after close() both return normally. How many more messages reach this server?',
+          options: ['0', '1', '2'],
+          answer: String(socketReplay(['server accepts', 'send()', 'close()', 'send()'], asked).delivered - asked.delivered),
+          reveal: 'send',
+        },
         line: 'Check the message count when the open event fires.',
         caption: 'The handshake succeeds. The ring moves to OPEN and the open event fires. Before sending again, check the message count. Did the server get the earlier attempt?',
       });
       await machine.send('server accepts');
       await this.step('send', {
-        title: 'Try send() again in OPEN',
+        title: 'Only the OPEN call adds a message',
         line: 'Press close(), then send(): what happens now?',
-        caption: 'The earlier call threw. This call queues the message because the socket is OPEN. Notice that send() itself leaves the ring in place. Try close() followed by send(). The OPEN and CLOSING calls both return without an error. What happens to the server’s message count?',
+        caption: 'Read Server got after this send(). Press close(), then send() again. The count stays at one even though neither call threw. Undo twice and send while still OPEN. Which line runs this time? A normal return alone cannot confirm delivery.',
       });
       await machine.send('send()');
     } else {

@@ -182,10 +182,25 @@ export default class FloatSum extends Scene {
     const list = others();
     await s.steps([
       {
+        id: 'passing',
+        title: 'Both comparisons return true. Are both sums exact?',
+        line: 'Remove the rounding after addition. Keep the stored inputs.',
+        caption: 'Imagine adding the stored fractions on paper. Compare that answer with the stored value on the right. If they differ even slightly, the final rounding is what made the test pass. Try writing each input in quarters.',
+        predict: {
+          prompt: 'Which comparison still passes on paper?',
+          options: [...list.filter(row => row.equal).map(row => row.sum), 'Both'],
+          answer: list.find(row => row.equal && row.where === 'exact')!.sum,
+        },
+        state: { ...comparison, others: list.filter(row => row.equal) },
+        draw: (st, s) => new Group(table(s, ['Sum', 'Compare with', 'Result'],
+          st.others.map((row, i) => ({ key: String(i), cells: [row.sum, row.expected, String(row.equal)] })),
+          { key: 'passing', columns: { left: -6.3, gap: 0.7 }, at: [0, 1.5], gap: 1.2, size: 0.62 })),
+      },
+      {
         id: 'others',
         title: 'Whether a sum looks right depends on where it falls',
         line: 'Four sums, what each prints as, and whether that is the decimal expected.',
-        caption: `Two rows pass the equality test for different reasons. ${list[1]!.sum} rounds onto the double for ${list[1]!.expected}. Of these sums, only ${list[3]!.sum} is exact. Halves and quarters fit in binary without rounding. ${list[2]!.sum} lands one tick below ${list[2]!.expected}’s double. For prices in whole cents, try adding 10 and 20 and comparing with 30. For measurements, choose a tolerance that fits the precision you need.`,
+        caption: `Two rows pass the equality test for different reasons. ${list[1]!.sum} rounds onto the double for ${list[1]!.expected}. Of these sums, only ${list[3]!.sum} is exact. Two quarters plus one quarter give exactly three quarters. The stored tenths need one more rounding after addition. ${list[2]!.sum} lands one tick below ${list[2]!.expected}’s double. For prices in whole cents, try adding 10 and 20 and comparing with 30. For measurements, choose a tolerance that fits the precision you need.`,
         state: { ...comparison, others: list },
         draw: (st, s) =>
           new Group(table(s, ['Sum', 'Prints as', 'Against'], st.others.map((o) => ({ key: o.sum.replace(/[^0-9]+/g, '-'), cells: [o.sum, o.prints, `${o.equal ? 'equals' : 'not'} ${o.expected}`] })),

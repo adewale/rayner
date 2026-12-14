@@ -435,12 +435,13 @@
     {
       "explaining": "A model the reader could drive with events",
       "start": "`scenes/tutorial/door` (what `rayner init --machine` writes), `statecharts` (the frother)",
-      "shows": "A `Machine` over the model's step, refusals with reasons, a live last step; `rayner check` draws states up to the exploration limit",
+      "shows": "`live: true` in `stage.steps` hands over the door before the explanation. A `Machine` can coordinate multiple pictures. Both check the same rules and refusals.",
       "scenes": [
         "tutorial/door",
         "statecharts"
       ],
       "names": [
+        "stage",
         "Machine"
       ]
     },
@@ -461,7 +462,7 @@
     {
       "explaining": "A race or ordering bug",
       "start": "`latest-search`",
-      "shows": "A real controlled-promise run that opens on the unguarded race (the page ends on the older query) before naming the ticket that fixes it; guard and completion order change the displayed result",
+      "shows": "Two pages finish on the same result. Replay the first reply to catch the stale result on one page. Reverse the reply order to make the error persist. Both runs use real promises.",
       "scenes": [
         "latest-search"
       ],

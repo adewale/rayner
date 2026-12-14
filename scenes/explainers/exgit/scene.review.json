@@ -1,6 +1,7 @@
 {
   "version": 2,
   "subjects": [
+    { "step": "rename", "opening": true, "targets": [{ "key": "rename-ids" }, { "text": "greeting.txt" }] },
     { "step": "blob", "targets": [{ "text": "header" }, { "text": "content" }] },
     { "step": "tree", "opening": true, "targets": [{ "key": "exgit-tree:code" }] },
     { "step": "change", "targets": [{ "text": "commit one" }, { "text": "commit two" }, { "text": "parent" }] }

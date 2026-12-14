@@ -39,7 +39,7 @@ type PenState = {
   hand?: { stray: number };
   scene?: { layers: string[]; trespass: number };
   plate?: { objects: number; stray: number; letters: number; sharpenings: number };
-  freehand?: { misses: number; words: number; maxOff: number };
+  freehand?: { singleMisses: number; singleOffsets: number[]; misses: number; words: number; maxOff: number };
 };
 
 export default class PenAndPencil extends Scene {
@@ -157,6 +157,12 @@ export default class PenAndPencil extends Scene {
       const b = boundsOf([poly]);
       return !(inside([label[0], label[1]], b) && inside([label[2], label[3]], b));
     };
+    const railOnly = freehandChart(parts, rail, seed, true).drifted;
+    const offsets = holders.map(({ line }) => {
+      const [x, y] = meant[line]![0]!, [u, v] = railOnly[line]![0]!;
+      return Number(fmt(Math.hypot(u - x, v - y)));
+    });
+    const escaped = holders.filter(({ line, label }) => outside(railOnly[line]!, label)).length;
     const misses = holders.filter(({ line, label }) => outside(drifted[line]!, label));
     if (holders.some(({ line, label }) => outside(meant[line]!, label)))
       throw new Error('Every laid-out word must sit inside its laid-out box; the first and last steps say so');
@@ -231,6 +237,11 @@ export default class PenAndPencil extends Scene {
     this.state.marks = { outlines: outlineCount, filled: filledCount, words: wordCount };
 
     await this.step('hand', {
+      predict: {
+        prompt: 'Only the rail ends off target. Chain exact moves from there. How far does Dawn shift compared with Dusk?',
+        options: ['Less', 'The same distance', 'More'],
+        answer: 1 + Math.sign(offsets.at(-1)! - offsets[0]!),
+      },
       title: 'Close on Midnight’s marker, the ink lies on the blue ring',
       line: 'Pale blue band: the ring as laid out. Dark line: the spring hand’s ink.',
       caption: `Imagine a trembling point travelling round the pale ring. A spring pulls the pen towards it. The pen lags behind and wobbles as the point changes direction, but the next stroke starts at its own fixed mark. The dark ink strays at most ${fmt(ringStray)} units here and ${fmt(chartStray)} across the chart.`,
@@ -310,7 +321,7 @@ export default class PenAndPencil extends Scene {
     await this.step('freehand', {
       title: `Traced on fixed marks, all ${wordCountFree} words stay in their boxes`,
       line: 'Top: the opening’s drawing. Bottom: the same chart traced on its marks.',
-      caption: `Both drawings have imperfect strokes. In the upper one, every error rode along into the lines after it, displacing boxes from the words. Below, each stroke starts from its own fixed mark, so the ${wordCountFree} words fit their boxes. The difference comes from how this model constructs the route, not from making its pen perfectly steady.`,
+      caption: `Above, every error rode along into the lines after it. Keep just the rail error and each later box shifts ${fmt(offsets[0]!)} units. Exact moves preserve the offset without multiplying it. That leaves ${escaped} of ${wordCountFree} labels outside. Below, each stroke starts at a fixed mark. The ink still wobbles, but the rail can no longer drag Dawn along with it.`,
     });
     await s.clear();
     const freePanel = freeAt(1.15);
@@ -320,6 +331,6 @@ export default class PenAndPencil extends Scene {
       describe: `Two drawings of the timeline. Above, drawn by a hand that sets off each line from where the last stopped: the boxes, rings and strings wander from left to right, and ${misses.length} of the ${wordCountFree} words, outlined in red, stick out of their boxes. Below, the same chart traced on the layout’s marks, every word inside its box.`,
     });
     s.opening(freePanel, tracedPanel);
-    this.state.freehand = { misses: misses.length, words: wordCountFree, maxOff: Number(fmt(maxOff)) };
+    this.state.freehand = { singleMisses: escaped, singleOffsets: offsets, misses: misses.length, words: wordCountFree, maxOff: Number(fmt(maxOff)) };
   }
 }

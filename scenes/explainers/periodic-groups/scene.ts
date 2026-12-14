@@ -149,13 +149,13 @@ export default class PeriodicGroupsExplainer extends Scene {
     const options = [landed, middle, last.l === 's' ? ROW_CELLS.at(-1)! : position].map(ordinal);
     await this.step('fill', {
       title: 'One electron per cell, in runs laid side by side',
-      line: `Find ${symbol} in row ${here.period}. Count from the left edge of each long row.`,
+      line: `Find ${symbol} in row ${here.period}. Then trace the second cell in each of the first two rows.`,
       predict: {
         prompt: `Stack by run width. Which cell in each 32-cell row will line up with ${symbol} when the black runs of 14 move below?`,
         options,
         answer: place,
       },
-      caption: `Lower rows hold more elements. In a neutral atom, the atomic number counts electrons. Here every full run is 2, 6, 10 or 14 long. ${ownRuns} Runs of 2 start rows of ${list(ROW_CELLS.map(String))} cells, so every jump down step 1’s column is one of those row lengths.`,
+      caption: `Atomic number counts electrons in a neutral atom. Here every full run is 2, 6, 10 or 14 long. ${ownRuns} Runs of 2 start rows of ${list(ROW_CELLS.map(String))} cells, so every jump down step 1’s column is one of those row lengths. Where does grouping pairs put helium?`,
     });
     {
       const fillState = (lit: number, runs: number, done: boolean): PeriodicState => ({
@@ -199,7 +199,11 @@ export default class PeriodicGroupsExplainer extends Scene {
       },
       Fe: {
         stack: `The ${place} cell slides left 14 places to meet iron’s 26th electron, 6th in a run of 10, in column ${sum}.`,
-        landing: [`${Name}: ${configText(filling)}`, `${ordinal(last.electrons)} d column, after ${CAPACITY.s} s: ${sum}.`],
+        landing: [
+          `[Ar] = ${configText(predicted(atomicNumber('Ar')))}`,
+          `${Name}: ${shorthand(filling, z)}`,
+          `${ordinal(last.electrons)} d column, after ${CAPACITY.s} s: ${sum}.`,
+        ],
         blocks: 'Iron’s 4s² comes before its 3d⁶ because n + l is 4 for 4s and 5 for 3d.',
         title: 'Iron, ruthenium and osmium each end with 8 s and d electrons',
         family: 'NIST lists ruthenium as 4d⁷ 5s¹ where iron has 3d⁶ 4s², yet 7 + 1 is still 8. Osmium and hassium carry 4f¹⁴ and 5f¹⁴, which the count leaves out. Ruthenium is 18 after iron, the length of row 5, and osmium 32 after ruthenium, the length of row 6.',
@@ -225,13 +229,13 @@ export default class PeriodicGroupsExplainer extends Scene {
     }[symbol];
     await this.step('stack', {
       title: 'Stack runs of one length in the same columns',
-      line: 'Follow helium. Stacking by width puts its two electrons over beryllium.',
+      line: 'Three dots mark helium above beryllium on the left and neon on the right.',
       predict: {
-        prompt: 'Shell 1 holds 2 electrons and shell 2 holds 2 + 6. Which atom fills both shells exactly, beryllium with 4 electrons or neon with 10?',
+        prompt: 'Helium fills shell 1 with two electrons. Shell 2 holds another 2 + 6. Which neighbour also fills its outer shell, Be with 4 electrons in total or Ne with 10?',
         options: ['Beryllium', 'Neon'],
         answer: counted(listed(10), 10) === CAPACITY.s + CAPACITY.p ? 'Neon' : 'Beryllium',
       },
-      caption: `Slide every run of 6 to the right edge and every run of 10 into the middle. The detached 14 still count toward 32. Rows 2 and 3 lack the middle run. ${answer}. ${example.stack}`,
+      caption: `Slide every run of 6 to the right edge and every run of 10 into the middle. Width puts helium over beryllium. Which dot belongs under helium if both atoms must have full outer shells? ${answer}. ${example.stack}`,
     });
     await show({
       ...base,
@@ -247,11 +251,11 @@ export default class PeriodicGroupsExplainer extends Scene {
 
     // Name only what the picture now needs; configuration machinery stays in the details.
     await this.step('names', {
-      title: 'The runs have names; helium needs one move',
-      line: 's holds 2, p holds 6, d holds 10 and f holds 14 electrons.',
-      caption: `A shell contains smaller groups called subshells, one per run. Read 2p⁶ as shell 2, subshell p, six electrons. The filling rule gives ${name} this electron arrangement, ${configText(filling)}. Beryllium’s 2s² fills one subshell but leaves 2p empty. Neon’s 2s² 2p⁶ fills the whole shell, just as helium’s 1s² fills shell 1. Grouping atoms by their full outer shells puts helium above neon. Stacking by run width alone puts helium above beryllium instead.`,
+      title: 'Helium finishes a shell, just like neon',
+      line: 'Follow He from its old spot, marked He?, to the far right.',
+      caption: `Beryllium fills the first run of two in shell 2. It still has six empty places. Neon fills those too. Two electrons fill helium’s entire first shell. Each run is a subshell. In neon’s 2s² 2p⁶, the leading 2 names the shell and the raised numbers count the electrons. Which neighbour of helium would you choose to illustrate a filled s subshell with room left in the shell?`,
     });
-    await show({ ...base, note: 'names', blocks: true, lit: POSITIONS.length, strip: 'named', helium: 'over-ne', capacity: CAPACITY }, 1.2);
+    await show({ ...base, note: 'names', blocks: true, lit: POSITIONS.length, strip: 'named', helium: 'over-ne', ghost: true, capacity: CAPACITY }, 1.2);
 
     // ---- 4. blocks: the runs named as subshells, and their order ----------------------------
     await this.step('blocks', {

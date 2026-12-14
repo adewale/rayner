@@ -3,7 +3,7 @@ import type { Choreography, DiagramPicture, Stage, View, ExplainerMeta } from '.
 import type { ScheduledAnimation } from '../../../src/index.ts';
 import { stage, setting, settingsOf, regionBox, Machine, having } from '../../../explain/index.ts';
 import { card } from '../../../explain/drawing.ts';
-import { pkceChallenge, sha256 } from './model.ts';
+import { GUESS, pkceChallenge, redeem, sha256 } from './model.ts';
 import { pkceFlow, theftFlow, lanes, readable, signInStart, signInNext, SIGN_IN_EVENTS, VERIFIER, type Message, type SignIn, type SignInEvent } from './model.ts';
 import { listed } from '../lib/format.ts';
 import { CHALLENGE, CODE, NAMES, SENDS, channelMap, laneWords, signInPicture, signInWords, tokenColor, type MessageId } from './picture.ts';
@@ -87,9 +87,9 @@ export default class OAuthExplainer extends Scene {
     // 1. The theft, before any fix: the code alone buys a token.
     await this.step('stolen', {
       title: 'Without PKCE, a stolen code can buy a token',
-      line: 'Predict: the thief has the code and public request fields. What could stop it?',
+      line: 'The thief arrives first. What could the server check besides the code?',
       caption:
-        'A mobile or desktop app often gets its authorization code back as a redirect to a custom URI scheme. Another app on the device can register the same scheme, and the operating system may hand it the redirect and its code (RFC 7636 §1). This public client has no client secret. The thief knows the ordinary token-request fields, such as the client ID and redirect URI, so presenting the stolen code gets it an access token in this unprotected exchange.',
+        'Two apps register the same redirect scheme. The device hands the code to the wrong app (RFC 7636 §1). This public client has no client secret. The thief knows the client ID and redirect URI, so a valid unused code gets it a token. Keep the thief first and change what the server remembers.',
     });
     const stolen = numbered(theftFlow());
     const theft = await s.show({ source: sequence(stolen) }, { box: 'full', build: 'frame' });
@@ -187,7 +187,7 @@ export default class OAuthExplainer extends Scene {
         ? 'Predict: the malicious app catches this code again. What happens when it redeems it?'
         : 'Predict: the client redeems this code with its original verifier. What will the server return?',
       predict: { options: ['Access token', 'invalid_grant'], answer: reply.text },
-      caption: 'The server binds a short-lived code to the challenge. An app reading the redirect can see the code. Even knowing the public challenge leaves it one secret short. The verifier stayed with the client.',
+      caption: 'The server stores the challenge with the code. Compare two possible first requests for that unused code. One supplies a guess, the other the original verifier. The verifier stayed with the client. Which comparison can the server make now?',
     });
     await reveal([redirect], CODE, 'carries the code', 'code bound to the challenge');
 
@@ -210,7 +210,7 @@ export default class OAuthExplainer extends Scene {
         ? 'The calculation that rejected the guess now finds equal values.'
         : 'The server hashes the verifier and compares it with the stored challenge.',
       caption:
-        'The real client sends the code with the verifier it kept. The server computes S256 of the verifier, finds that it equals the challenge stored with the code, and returns an access token, provided its usual checks on the code and the client also pass.',
+        `Same unused code and stored challenge, two possible first attempts. A guess gives ${redeem(challenge, GUESS)}. The original verifier gives ${redeem(challenge, VERIFIER)} because its S256 matches. The usual code and client checks are assumed to pass. In this model a rejected guess leaves the code unused.`,
     });
     const client = redemption(exchange);
     this.state.accepted = client.accepted;
@@ -243,9 +243,9 @@ export default class OAuthExplainer extends Scene {
   async anyOrder(s: Stage) {
     await this.step('any-order', {
       title: 'Even redeemed first, the stolen code gets invalid_grant',
-      line: 'The malicious app catches the redirect first and redeems before the client has the code.',
+      line: 'Keep the malicious app first. Change just the authorization request.',
       caption:
-        'Here the malicious app catches the redirect first and redeems at once. The server compares S256 of its guess with the stored challenge and answers invalid_grant; in this model the code stays unused, so the client’s request with the verifier still gets the token. With the challenge in the authorization request, in every order of these messages the malicious app never gets a token. Without it, whichever app redeems first gets the token: a code is used once.',
+        'Try “Authorize with S256”, “App intercepts the redirect”, then “App redeems the code”. Reset and repeat with “Authorize, no challenge”. Without a binding the first redemption spends the code. With S256, in every order of these messages the malicious app never gets a token. What if it could also read the verifier from memory?',
     });
     await s.clear();
     this.state = signInStart();

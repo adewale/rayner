@@ -37,7 +37,7 @@ export function check(trace: Trace, values: Record<string, string>): void {
   // The stack step stacks runs of one length into the table, every cell in its block colour, the
   // run widths measured but unnamed, with helium still over beryllium where its run puts it.
   assertStepState(trace, 'stack', { lit: 118, blocks: true, strip: 'runs', helium: 'over-be', slid: true });
-  assertStepState(trace, 'names', { blocks: true, strip: 'named', helium: 'over-ne', capacity: { s: 2, p: 6, d: 10, f: 14 } });
+  assertStepState(trace, 'names', { blocks: true, strip: 'named', helium: 'over-ne', ghost: true, capacity: { s: 2, p: 6, d: 10, f: 14 } });
   // The blocks step names the runs and shows the element's own cells; it carries the old count step's
   // answers. NIST lists 88 of its 108 elements as the filling rule predicts: the other 20 are the
   // exceptions the NIST-ground test finds.

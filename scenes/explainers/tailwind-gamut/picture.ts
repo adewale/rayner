@@ -2,7 +2,7 @@ import { Group, Line, Rectangle, Text } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
 import { cssMap, linearRgb, THEME_LINES } from './model.ts';
 import type { Row, Summary, Space } from './model.ts';
-import { label } from '../../../explain/drawing.ts';
+import { label, table } from '../../../explain/drawing.ts';
 import type { Diagram, Stage, StagedStepsOptions } from '../../../explain/index.ts';
 import { mermaid, regionBox } from '../../../explain/index.ts';
 
@@ -25,14 +25,32 @@ export function frames(stage: Stage, sum: Summary, screen: Space, opts?: StagedS
   const preview = painted(most.L, most.C, most.h);
   const written = /oklch\([^)]*\)/.exec(THEME_LINES[most.line]!)![0];
   const name = `${most.family}-${shade}`;
+  const pair = rows.filter(r => r.family === 'lime' || r.family === 'cyan');
+  const leader = pair.reduce((a, b) => a.ofSrgb > b.ofSrgb ? a : b);
   return stage.steps([
+    {
+      id: 'two-colours',
+      title: `Lime or cyan at shade ${shade}?`,
+      line: 'Chroma measures distance from grey. Each colour has its own display limit.',
+      caption: 'The middle column gives the chroma Tailwind asks for. Divide it by the limit on the right to see how much of the available range each colour uses. A result above one means the screen cannot show that colour as written. Does the larger chroma also use the larger share?',
+      predict: {
+        prompt: 'Which uses the larger share of its sRGB limit?',
+        options: pair.map(r => r.family),
+        answer: leader.family,
+      },
+      state: { pair: pair.map(r => [r.family, r.C.toFixed(3), r.srgb.toFixed(3)]) },
+      draw: (st, s) => table(s, ['Colour', 'Written', 'sRGB limit'], st.pair, {
+        key: 'pair', columns: [-5, 0, 5], at: [0, 2], gap: 1.6,
+      }),
+    },
     {
       id: 'reader-display',
       title: `You wrote ${name}; an sRGB screen paints ${preview}`,
       line: 'Left: the colour as written, which sRGB cannot show. Right: what an sRGB screen paints instead.',
-      caption: `Tailwind CSS 4 writes ${name} as ${written}: lightness, chroma and hue, where chroma is how far the colour stands from grey. An sRGB screen cannot show chroma ${most.C.toFixed(3)} at that lightness and hue, so this page, drawn in sRGB, has no paint for the colour as written. CSS Color 4’s gamut mapping brings it inside the screen’s range as ${preview}, chroma ${most.shown.toFixed(3)}, with lightness and hue nudged slightly: less vivid than written. Do the other ${shade} shades fit?`,
+      caption: `${leader.family} wins the pair. Using unrounded limits, ${pair.map(r => r.family + ' uses ' + r.ofSrgb.toFixed(1) + '%').join(' and ')}. Now look at the largest share across all 17 colours, ${name}. The hatching stands for a colour sRGB cannot show. CSS Color 4 gamut mapping gives ${preview}, with chroma reduced from ${most.C.toFixed(3)} to ${most.shown.toFixed(3)}.`,
       // `written` is the chroma as written; `writtenAs`, the theme's oklch() value the picture shows.
-      state: { shade, screen, colour: name, written: most.C, writtenAs: written, edge: most.srgb, shown: most.shown, preview },
+      state: { shares: pair.map(r => r.family + ' ' + r.ofSrgb.toFixed(1) + '%').join('   ·   '),
+        shade, screen, colour: name, written: most.C, writtenAs: written, edge: most.srgb, shown: most.shown, preview },
       draw: (st, s) => {
         const split = st.writtenAs.indexOf(' ');
         const w = 5.2,
@@ -64,6 +82,7 @@ export function frames(stage: Stage, sum: Summary, screen: Space, opts?: StagedS
           label(s, 'On an sRGB screen', { at: [right, y + h / 2 + 0.5], size: 0.66 }),
           label(s, st.writtenAs.slice(0, split), { at: [left, y - h / 2 - 0.5], size: 0.66 }),
           label(s, st.writtenAs.slice(split + 1), { at: [left, y - h / 2 - 1.3], size: 0.66 }),
+          label(s, `sRGB shares    ${st.shares}`, { at: [0, -3.65], size: 0.62 }),
           label(s, st.preview, { at: [right, y - h / 2 - 0.5], size: 0.66 }),
           label(s, `Chroma ${st.written.toFixed(3)}`, { at: [left, y - h / 2 - 2.35], color: s.look.emphasis, size: 0.66 }),
           label(s, `Chroma ${st.shown.toFixed(3)}`, { at: [right, y - h / 2 - 2.35], color: s.look.emphasis, size: 0.66 }),

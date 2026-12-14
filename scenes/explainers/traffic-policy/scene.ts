@@ -383,6 +383,12 @@ export default class TrafficPolicyExplainer extends Scene {
     );
     const cutWords = listed(localCuts);
     await this.step('flow', {
+      predict: {
+        prompt: 'With two pods on each of two healthy nodes and none on the third, which policy gives each pod a quarter?',
+        options: ['Cluster alone', 'Local alone', 'Both'],
+        answer: 'Both',
+        reveal: 'compare',
+      },
       title: lUneven
         ? `Under Local, ${NODES[fedBy(lHigh[1][0]!)]}’s whole ${frac(localNode[fedBy(lHigh[1][0]!)]!)} flows into pod ${lHigh[1][0]}`
         : `Both policies give each pod ${frac(lHigh[0])}; only Cluster’s bands cross nodes`,
@@ -452,9 +458,9 @@ export default class TrafficPolicyExplainer extends Scene {
         : `With ${counts.join(', ')} pods, Local keeps both even load and the client’s address`,
       line: `Cluster sends ${inN(hop)} requests to another node; Local sends none.`,
       caption:
-        `Cluster spreads requests evenly over the pods, but ${inN(hop)} cross to another node and every pod sees a node’s address. Local keeps each request on its node with the client’s address. ` +
+        `With 2, 2, 0 both policies give quarters. Under Local each busy node splits half in two. Trace the source address. Under Cluster every pod sees a node’s address. Under Local it sees the client’s. ` +
         (lUneven
-          ? `The load balancer weighs nodes, not pods, so pod ${lHigh[1][0]} takes ${value(lHigh[0]) / value(lLowest[0])} times the load of pod ${lLowest[1][0]}.`
+          ? `With ${counts.join(', ')}, pod ${lHigh[1][0]} takes ${value(lHigh[0]) / value(lLowest[0])} times the load of pod ${lLowest[1][0]}.`
           : `Here each node with pods runs the same number, so splitting by node splits evenly by pod.`),
     });
     await clearNotes();

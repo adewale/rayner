@@ -66,6 +66,7 @@ export default class PasswordExplainer extends Scene {
     await readerFrames(s, answerOf(this), launched);
     await this.step('boundary', {
       title: 'To pick a key, the agent searches titles, never values',
+      kind: 'detail',
       line: `Predict: it asks for “${hitQuery}” and the typo “${missQuery}”. What comes back?`,
       // What the model's find returns for the two queries.
       predict: {
@@ -111,6 +112,7 @@ export default class PasswordExplainer extends Scene {
     const near = suggested[0]!, word = near.toLowerCase();
     const editWords = counted(distance(missQuery, word), 'edit');
     await this.step('match', {
+      kind: 'detail',
       title: `Answer: a match for “${hitQuery}”, a suggestion for “${missQuery}”`,
       line: `${match.title} contains every word of “${hitQuery}”; ${near} is ${editWords} from “${missQuery}”.`,
       caption: `${match.title} contains every word of “${hitQuery}”, so it matches. No title contains “${missQuery}”, so find compares spellings instead: “${missQuery}” is ${editWords} from “${word}”, close enough that ${near} comes back as a suggestion. Both answers compare the query with titles; neither looks at a secret.`,
@@ -125,10 +127,17 @@ export default class PasswordExplainer extends Scene {
     const printed = JSON.stringify(found),
       leaked = values.filter((v) => printed.includes(v)).length;
     const approvals = PROMPTS_PER_COMMAND.desktop;
+    const rotated = run('desktop', { API_KEY: ref }, ['app'], items === ITEMS ? ROTATED : ITEMS);
     await this.step('references', {
-      title: 'The wrapper keeps values out of the reply',
+      title: 'Which reply contains the key?',
       line: `${found.opCalls.length} op calls; every sample value is searched for in the output.`,
-      caption: `find lists titles, then fetches ${found.fetched.join(' and ')} in one item get, whose reply holds the field values. The wrapper drops those values while decoding the reply and prints references and matching metadata. Upstream documents one desktop approval for the command.`,
+      predict: {
+        prompt: 'Rotate the key and relaunch. Which API_KEY entry changes?',
+        options: ['Both', 'App only', 'Neither'],
+        answer: launched.opEnv.API_KEY !== rotated.opEnv.API_KEY ? 'Both'
+          : launched.childEnv.API_KEY !== rotated.childEnv.API_KEY ? 'App only' : 'Neither',
+      },
+      caption: `Follow the two return arrows. The op CLI sends item details for ${found.fetched.join(' and ')} to 2password. That reply contains the values. The wrapper strips them out. The agent gets references and matching metadata. Could it detect a rotation from that reply alone?`,
     });
     await s.clear();
     this.shown = {};
@@ -163,7 +172,7 @@ export default class PasswordExplainer extends Scene {
     await this.step('run', {
       title: 'op swaps the reference for the key as it starts the app',
       line: 'Switch the fictional key. Which environment changes?',
-      caption: 'The same command starts a new app. Compare API_KEY on both sides. The new value appears in the app’s environment. These panels show the model’s environments. Terminal output is separate. The op run documentation says it masks secrets in stdout and stderr by default.',
+      caption: 'Match the command to API_KEY on the left. Both use the same reference the agent received. On the right, the new app gets the value. Rotate again. Could a copied command tell you which value ran yesterday? Terminal output is separate. By default op run masks secrets there. The app itself can still read them.',
     });
     await s.clear();
     this.state.argv = launched.argv;

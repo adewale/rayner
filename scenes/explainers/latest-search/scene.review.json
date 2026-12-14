@@ -1,6 +1,7 @@
 {
   "version": 2,
   "subjects": [
+    { "step": "race", "settings": { "order": "old-first" }, "opening": true, "targets": [{ "key": "final-0:label" }, { "key": "final-1:label" }] },
     { "step": "race", "opening": true, "targets": [{ "key": "reader-picture" }, { "key": "timeline-search:A:bar" }, { "key": "timeline-search:B:bar" }, { "key": "timeline-search:A:label" }, { "key": "timeline-search:B:label" }, { "key": "timeline-wants" }] },
     { "step": "overwrite", "opening": true, "targets": [{ "key": "reader-picture" }, { "key": "timeline-search:A:bar" }, { "key": "timeline-search:B:bar" }, { "key": "timeline-search:A:label" }, { "key": "timeline-search:B:label" }, { "key": "timeline-page-off:span:0" }, { "key": "timeline-page-off:span:1" }, { "key": "timeline-page-off:span:2" }, { "text": "Page shows" }, { "text": "No guard" }] },
     { "step": "tickets", "opening": true, "targets": [{ "key": "reader-picture" }, { "text": "latest = 2" }, { "text": "const ticket = ++latest" }] },

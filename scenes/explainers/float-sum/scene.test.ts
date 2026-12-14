@@ -12,7 +12,7 @@ const close = (a: number, b: number) => Math.abs(a - b) < 1e-3;
 
 test('float-sum: the marks stand where the line puts the model’s places, and the printed decimals are the model’s', async () => {
   const sums = { 'two-tenths': sumStory(SUMS['0.1+0.2']), 'three-tenths': sumStory(SUMS['0.1+0.3']) };
-  const steps = ['surprise', 'stored', 'line', 'predict', 'round', 'print', 'others'];
+  const steps = ['surprise', 'stored', 'line', 'predict', 'round', 'print', 'passing', 'others'];
   const seen: Record<string, string[]> = {};
   const project = await loadProject(FloatSum, import.meta.dirname, {
     atRest(scene, { name: step }, { sum }) {

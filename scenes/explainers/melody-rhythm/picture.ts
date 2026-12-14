@@ -45,7 +45,7 @@ export function scorePicture(s: DrawContext, clips: PlottedClip[], look: Look = 
       for (let beat = 0; beat < clip.beats; beat++) {
         const strong = look.accent && beat % BAR === 0;
         row.add(
-          keyed(label(s, String((beat % BAR) + 1), { at: [X0 + beat * DX, top + 0.8], color: strong ? s.look.emphasis : s.look.soft, size: strong ? 0.95 : 0.7 }), `beat-${beat}`),
+          keyed(label(s, String((beat % BAR) + 1), { at: [X0 + beat * DX, top + 0.8], color: strong ? s.look.emphasis : s.look.soft, size: strong ? 0.78 : 0.7 }), `beat-${beat}`),
         );
       }
     clip.notes.forEach((note, i) => {

@@ -18,13 +18,13 @@ export function frames(s: Stage, answer: string, opts?: StagedStepsOptions): Pro
   return s.steps([
     {
       id: 'reader-pipeline',
-      title: 'The command ran, yet cat finds nothing in shout.txt',
+      title: 'You kept both shells. Where did HELLO go?',
       line: 'Predict: which shell can read HELLO back?',
       predict: {
         options: ['Original', 'Returned', 'Both', 'Neither'],
         answer: old ? next ? 'Both' : 'Original' : next ? 'Returned' : 'Neither',
       },
-      caption: `In this teaching model, echo feeds hello to tr. The redirect sends HELLO to ${FILE}. exec returns a shell and reports no error. Then cat on the original shell ${prints(old)}. Did the write disappear?`,
+      caption: `Start with an empty shell, s0. Keep the shell returned by exec as s1. The redirect sends HELLO to ${FILE}, but cat on s0 ${prints(old)}. This model prints nothing for a missing file or an empty one. What would you check on each shell to tell those cases apart?`,
       state: { file: run.shell.fs[FILE]!, stdout: run.stdout, startingCat: old },
       draw: (st, s) =>
         new Group(
@@ -37,9 +37,14 @@ export function frames(s: Stage, answer: string, opts?: StagedStepsOptions): Pro
     },
     {
       id: 'reader-values',
+      predict: {
+        prompt: 'Which shell should start a second write to keep both files together?',
+        options: ['Original', 'Returned', 'Either'],
+        answer: 'Returned',
+      },
       title: 'Answer: the file is in the shell exec returned',
       line: 'Same command, two shell values: only the returned one holds shout.txt.',
-      caption: `In this model, ${answer}. cat ${prints(next)} with the returned shell and ${prints(old)} with the original, which still has no files. A caller that drops the return value has thrown away the shell that holds the write, although the command ran.`,
+      caption: `Check each file list. The original has no entry for ${FILE}. The returned shell has an entry and cat reads HELLO from it. The shells diverge at the write because ${answer}. Now save a second file under a different name.`,
       state: { old, next, file: run.shell.fs[FILE]! },
       draw: (st, s) =>
         table(

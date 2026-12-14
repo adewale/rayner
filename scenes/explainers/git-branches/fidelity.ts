@@ -30,6 +30,7 @@ export function check(trace:Trace,values:Record<string,string>) {
   const other=gitStory(!advanced).at(-1)!;
   assertStepState(trace,'countercase',{advanced:!advanced,frame:other,files:currentFiles(other)});
   const empty=gitStory(true,null).at(-1)!;
+  assertStepState(trace,'files',{files:[{colour:'green',title:null},{colour:'green',title:null}]});
   assertStepState(trace,'empty',{frame:empty,files:currentFiles(gitStory(false).at(-1)!)});
   assert.deepEqual(empty.commits.at(-1)!.parents,['C','B']);
   assert.equal(trace.steps.find(s=>s.step==='countercase')!.meta.predict?.answer,'Create M');

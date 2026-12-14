@@ -124,7 +124,7 @@ export function raceWords(st: RaceState): string {
 }
 
 /** A step a machine plays: its words; its state and picture are the race's. */
-export interface RaceStep { id: string; title: string; line: string; caption: string }
+export interface RaceStep { id: string; title: string; line: string; caption: string; predict?: { options: string[]; answer: string } }
 /** The opening race's state: the completion order and each search's lifetime. */
 export type RaceIntro = { order: CompletionOrder; completion: Query[]; lifetimes: Lifetime[] };
 /** The tickets step's state: each search's ticket, and the latest. */
@@ -196,33 +196,36 @@ export async function story(order: CompletionOrder, answer: string): Promise<{ r
     events,
     race: {
       id: 'race',
-      title: `Type ${q('A')}, then ${q('B')}: two searches race`,
-      line: `Predict: ${q(first)} answers first and ${q(last)} last. Which results does the page end on?`,
-      caption: `You change the search to ${q('B')} while ${q('A')} is still running. Read the left ends of the bars to see which search started last, then the dots to see which finished last. Both succeed. The empty page displays each reply as it arrives. Spacing counts events, not seconds.`,
+      title: !staleWins ? 'Two final screens match. Did both pages stay current?' : `Type ${q('A')}, then ${q('B')}: two searches race`,
+      line: `${q(first)} answers first and ${q(last)} last. ${staleWins ? 'Which result stays on screen?' : 'Which reply first separates the pages?'}`,
+      caption: `You change the search to ${q('B')} while ${q('A')} is still running. Each bar starts when you type and ends at the reply dot. Spacing counts events. ${staleWins ? 'The page displays each reply as it arrives.' : 'Two pages finish as shown. One displays every reply. The other waits for the newest search. Which dot would you inspect for a difference?'}`,
       state: { order, completion: done, lifetimes: off.lifetimes },
-      // What the unguarded page ends on, from the model's run of the real promises.
-      predict: { options: [q('A'), q('B')], answer: q(final.shown) },
+      // When both final pages match, ask for the first difference instead.
+      predict: { options: [q('A'), q('B')], answer: q(staleWins ? final.shown : difference.query) },
       draw: (st, s) =>
         new Group(
           ...timeline(s, st.lifetimes, [], 3).children,
-          keyed(label(s, `The user wants ${q('B')}`, { at: [0, -2.0], color: s.look.emphasis, size: 0.75 }), 'timeline-wants'),
+          keyed(label(s, `The user wants ${q('B')}`, { at: [0, -1.65], color: s.look.emphasis, size: 0.75 }), 'timeline-wants'),
+          ...(!staleWins ? [final, guarded].map((end, i) =>
+            tile(s, `Page ${i + 1} · ${q(end.shown)}`, { key: `final-${i}`, at: [i ? 3.7 : -3.7, -3.15], width: 6.6, height: 1.1, size: 0.68 })) : []),
         ),
     },
     overwrite: {
       id: 'overwrite',
       title: staleWins
         ? `Answer: ${q('A')}. The older search lands last and replaces ${q('B')}`
-        : `Answer: ${q('B')}, because this time the latest search landed last`,
+        : `The ${q('A')} reply briefly separates the pages`,
+      ...(staleWins ? { predict: { options: [q(first), q(last)], answer: q(difference.query) } } : {}),
       line: staleWins
-        ? `Predict: what could tell the handler that ${q('A')} is out of date?`
-        : `Predict: had ${q('B')} answered first, what would stop ${q('A')} replacing it?`,
+        ? 'Which reply first makes this page differ from one that waits for the latest search?'
+        : 'The outline marks a stale result. Would a final screenshot catch it?',
       caption: `${answer}. Follow the “No guard” row. It shows ${q(first)}, then ${q(last)}. When ${q('A')} appeared, you’d already typed ${q('B')}. ${staleWins ? 'The wrong result stays on screen.' : 'Even a correct final result can hide a flash of stale data.'}`,
     },
     middle: [{
       id: 'tickets',
       title: 'Answer: number each search, and publish only the latest',
       line: `Predict: ${q(first)} lands first with ticket ${tickets[first]}. Published or dropped?`,
-      caption: `Issue tickets when searches start. ${q('A')} takes ${A}, then ${q('B')} takes ${B}. Finishing a search leaves the counter at ${latest}. When a result lands, publish it only if its ticket is still the latest. Starting a newer request makes every older ticket stale.`,
+      caption: `${q(difference.query)} separates the pages. Issue tickets when searches start. ${q('A')} takes ${A}, then ${q('B')} takes ${B}. Finishing a search leaves the counter at ${latest}. When a result lands, publish it only if its ticket is still the latest. Starting a newer request makes every older ticket stale.`,
       state: { tickets, latest },
       predict: prediction(replies[0]!),
       draw: (st, s) =>

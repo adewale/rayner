@@ -16,8 +16,11 @@ test('live sends update both policies; the player\'s Undo and Reset restore both
     const scenario = project.scenarios.find((s) => s.values.pattern === pattern)!;
     const Source = scenario.Scene, live = scenario.live!.get('try')!;
     const shipped = shippedScenario(project, scenario).live;
-    assert.deepEqual(shipped, [['try', { index: live.index, identity: live.identity, offered: true }]]);
-    const place = shipped[0]![1];
+    assert.deepEqual(shipped, ['evict', 'try'].map(step => {
+      const { index, identity } = scenario.live!.get(step)!;
+      return [step, { index, identity, offered: true }];
+    }));
+    const place = shipped[1]![1];
     assert.deepEqual(live.machine.spec.views.map(v => v.key), ['cache:lru', 'cache:mru', 'cache:stream']);
     assert.deepEqual(live.machine.spec.events, ['A', 'B', 'C', 'D']);
     let exploration: Exploration<{ step: string }> = explore({ kind: 'none' }, { kind: 'link', now: { step: 'try' }, log: [] });

@@ -228,7 +228,7 @@ test('the opening comparison and the answer note show the independently expected
   const landings: Record<string, readonly string[]> = {
     na: ['Sodium: 1s² 2s² 2p⁶ 3s¹', '3s¹ starts a run of 2: s column 1, group 1.'],
     cl: ['Chlorine: 1s² 2s² 2p⁶ 3s² 3p⁵', '5th p column, after 2 s and 10 d: 2 + 10 + 5 = 17.', 'Its 7 after neon alone would say 7: 10 short.'],
-    fe: ['Iron: 1s² 2s² 2p⁶ 3s² 3p⁶ 4s² 3d⁶', '6th d column, after 2 s: 2 + 6 = 8.'],
+    fe: ['[Ar] = 1s² 2s² 2p⁶ 3s² 3p⁶', 'Iron: [Ar] 4s² 3d⁶', '6th d column, after 2 s: 2 + 6 = 8.'],
     cu: ['Filling rule: [Ar] 4s² 3d⁹, so 2 + 9 = 11.', 'NIST lists [Ar] 3d¹⁰ 4s¹, so 10 + 1 = 11.', 'One fewer in 4s, one more in 3d. Still group 11.'],
     he: ['Helium: 1s², column 2 by its run (He?),', 'but 1s² fills shell 1, as 2s² 2p⁶ fills neon’s shell 2.'],
   };
@@ -280,6 +280,12 @@ test('the opening comparison and the answer note show the independently expected
             assert.ok(found instanceof Rectangle, `schematic retains cell ${z}`);
             return found;
           };
+          for (const z of [2, 4, 10]) {
+            const dots = table.filter(m => m.key === `periodic-candidate:${z}`);
+            assert.equal(dots.length, 1);
+            const [x, y] = dots[0]!.center(), [cx, cy] = cell(z).center();
+            assert.ok(Math.hypot(x - cx, y - cy) < 1e-5);
+          }
           const he = cell(2), be = cell(4), ne = cell(10);
           assert.ok(Math.abs(he.center()[0] - be.center()[0]) < 0.05 && he.center()[1] > be.center()[1], `${element}: helium over beryllium`);
           assert.ok(Math.abs(he.center()[0] - ne.center()[0]) > 1, `${element}: helium not yet over neon`);

@@ -20,3 +20,17 @@ test('the saved errand keeps both lanes together and compares the same exchange 
     assert.deepEqual([cart, grant, linked], [true, false, 'signed out']);
   }
 });
+
+test('sign-out preserves the cart and removes order access under either approval', async () => {
+  const { scenarios } = await loadProject(Poppy, import.meta.dirname);
+  assert.equal(scenarios.length, 2);
+  for (const { trace, values } of scenarios) {
+    const core = trace.steps.filter(s => s.meta.kind !== 'detail');
+    assert.deepEqual(core.map(s => s.step), ['errand', 'seal', 'challenge', 'approve', 'both', 'sign-out']);
+    const before = core.at(-2)!, after = core.at(-1)!;
+    assert.equal(before.meta.predict?.answer, 'Cart');
+    assert.deepEqual([before.after.cart, after.after.cart], [true, true]);
+    assert.match(after.meta.line!, /Read 200 → 401/);
+    assert.match(after.meta.line!, values.approve === 'read-write' ? /Exchange 200 → 401/ : /Exchange 403 → 401/);
+  }
+});

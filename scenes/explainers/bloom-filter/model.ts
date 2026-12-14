@@ -87,8 +87,8 @@ export interface Row {
   cleared: string[];
   check: { word: string; locations: number[]; maybe: boolean; taken: boolean } | null;
 }
-/** What the reader can do to the row: take eel or owl, check wolf, owl or cat, and clear dog's bits as dog leaves. */
-export const ROW_EVENTS = ['take eel', 'take owl', 'check wolf', 'check owl', 'check cat', 'clear dog'] as const;
+/** What the reader can do to the row: take eel or owl, check wolf, owl, cat or eel, and clear dog's bits as dog leaves. */
+export const ROW_EVENTS = ['take eel', 'take owl', 'check wolf', 'check owl', 'check cat', 'clear dog', 'check eel'] as const;
 export type RowEvent = (typeof ROW_EVENTS)[number];
 /** The row with cat and dog taken, as the story leaves it before the row fills. */
 export function rowStart(size: 16 | 32): Row {

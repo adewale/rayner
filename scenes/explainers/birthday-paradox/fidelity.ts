@@ -20,6 +20,8 @@ export function check(trace:Trace,values:Record<string,string>) {
   // One marked person's comparisons (the old marked-person question) and every pair in the room.
   assertStepState(trace,'you',{others:m.people-1,one:birthdayChance(m.people,'one'),evenOthers:253});
   assertStepState(trace,'pairs',{pairs:m.people*(m.people-1)/2,others:m.people-1,chance:birthdayChance(m.people,'any'),even:23,evenPairs:253});
+  assertStepState(trace, 'arrival', { people: people + 1, pairs: m.pairs + people, chance: birthdayChance(people + 1, 'any'), matchedPairs: m.matchedPairs });
+  assert.equal(trace.steps.find(s => s.step === 'pairs')!.meta.predict?.answer, String(people));
   // The default room has 253 pairs. Naming that threshold early spoils the prediction.
   const ask = trace.steps.findIndex(s => s.step === 'you');
   const pairs = String(m.people * (m.people - 1) / 2);

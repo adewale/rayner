@@ -188,7 +188,7 @@ export default class SendSyncExplainer extends Scene {
     const quadrant = (point: Layer) => QUADRANTS.indexOf(QUADRANT[point.quadrant]);
     await this.step('questions', {
       title: 'Send and Sync: the two questions in that error',
-      line: 'Predict: Cell::set writes through a shared &self. Which quadrant holds Cell<i32>?',
+      line: 'A closure takes Cell<i32> by value or by shared reference. Which works?',
       predict: { options: QUADRANTS, answer: quadrant(cellLayer) },
       caption:
         'thread::spawn needs everything its closure owns to be Send: safe to move to another thread. Sync is the other question: can several threads hold a shared reference &T to it at once? The standard library defines T as Sync exactly when &T is Send. rustc answers both questions for a type, so the type lands in one of four quadrants.',
@@ -258,7 +258,7 @@ export default class SendSyncExplainer extends Scene {
     const place = async (name: string, resume = false) => {
       const p = single(name),
         meta = SINGLE_STEPS[name]!;
-      await this.step(meta.id, { title: meta.title, line: meta.line, caption: meta.caption, ...(meta.id === 'cell' ? { predict: { options: QUADRANTS, answer: quadrant(arcCell) } } : {}) });
+      await this.step(meta.id, { kind: meta.id === 'cell' ? 'main' : 'detail', title: meta.title, line: meta.line, caption: meta.caption, ...(meta.id === 'cell' ? { predict: { options: QUADRANTS, answer: quadrant(arcCell) } } : {}) });
       if (resume) {
         await s.clear();
         map = await start(singles, [...labels, ...parts(cellLayer)]);
@@ -275,6 +275,11 @@ export default class SendSyncExplainer extends Scene {
         await d.enlarge(zoom(p.quadrant), { zoom: ZOOM });
       });
       await tell(view, p, [
+        ...(meta.id === 'cell' ? [
+          `Move x: ${yesNo(p.send)}`,
+          `Share &x: ${yesNo(p.sync)}`,
+          'Cell::set writes through &self.',
+        ] : []),
         meta.source,
         ...(p.name === 'i32' ? ['Only the quadrant counts: a point’s place inside it means nothing.'] : []),
       ]);
@@ -285,10 +290,10 @@ export default class SendSyncExplainer extends Scene {
     // Arc<Cell<i32>>: the point leaves "Send only" for "Neither".
     await this.step('arc-cell', {
       title: `Answer: ${arcCell.name} is ${traits(arcCell)}`,
-      line: 'Arc protects the owner count. Who protects the shared value?',
+      line: 'Arc protects the owner count. Can a mutex protect the Cell?',
       // sync.rs:135-147: Arc gives shared ownership of the data but adds no thread safety to it.
       // sync.rs:284, 286: Send and Sync for Arc<T> both need T: Send + Sync.
-      caption: `${answer}, and the same holds for Sync. Cloning an Arc gives another owner of the same T, so a clone moved to another thread shares T between threads, and Arc adds no locking around it. ${cellLayer.name} is ${traits(cellLayer)}, so ${arcCell.name} is ${traits(arcCell)}: the point moves from “${QUADRANT[cellLayer.quadrant]}” to “${QUADRANT[arcCell.quadrant]}”, and thread::spawn refuses x.`,
+      caption: `${answer}, and the same holds for Sync. Imagine keeping a clone before moving x. Both threads can now reach the same Cell and call set. Arc locks neither write. Follow the point from “${QUADRANT[cellLayer.quadrant]}” to “${QUADRANT[arcCell.quadrant]}”.`,
     });
     await s.clear();
     const refused = await wrap(cellLayer, arcCell);

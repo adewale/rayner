@@ -241,6 +241,7 @@ export default class LanternExplainer extends Scene {
     const at: Seek = { frame: run.seekAt, t: SEEK_T };
 
     // The dot's position at every frame, played and seeked, for both kinds of motion side by side.
+    const firstMiss = runs.nudge.matches.indexOf(false) + 1;
     const total = run.matches.length,
       moveStarts = runs.nudge.playedX.findIndex((x) => x !== START[0]) + 1;
 
@@ -260,6 +261,11 @@ export default class LanternExplainer extends Scene {
       },
       {
         id: 'seek',
+        predict: {
+          prompt: `The fade ends at frame ${moveStarts - 1}. Which frame first exposes the nudge bug?`,
+          options: [moveStarts - 1, moveStarts, moveStarts + 1, run.seekAt].map(String),
+          answer: String(firstMiss),
+        },
         title: match
           ? `The still matches: the same SVG, fingerprint ${print}`
           : `The still differs: SVG ${seekPrint}, the dot ${run.seekedMoves} nudge along`,
@@ -283,7 +289,7 @@ export default class LanternExplainer extends Scene {
         id: 'timeline',
         title: 'Seeked frame by frame, the nudged dot never passes its first step',
         line: 'Line: where playback has the dot. Dots: a still taken at each frame.',
-        caption: `Each panel plots the dot’s place over all ${total} frames; this scenario’s, on the ${motion === 'blend' ? 'left' : 'right'}, has the bold title. The line is playback; each dot is a still seeked to that frame. They agree through the fade, frames 1–${moveStarts - 1}. From frame ${moveStarts} the dot moves, halfway by frame ${run.seekAt}. A blended still is placed by the frame’s time, so it lands on the line; a nudged still makes one nudge, so its dots stay at the first step.`,
+        caption: `Look at the right panel. At frame ${moveStarts}, playback and the still each make one nudge. At ${firstMiss}, playback makes its second. The still starts fresh and makes just one, even if you asked for frame ${run.seekAt} a moment ago. On the left, blending uses elapsed time, so each dot sits on the playback line.`,
         state: {
           timeline: {
             frames: total,
@@ -388,13 +394,12 @@ export default class LanternExplainer extends Scene {
 
     // Every frame of the tiny scene, seeked and compared with playback, for both kinds of motion.
     const count = (m: Motion) => runs[m].matches.filter(Boolean).length;
-    const firstMiss = runs.nudge.matches.indexOf(false) + 1;
     await s.steps([
       {
         id: 'check',
         title: `Seeked frame by frame: ${count('blend')} of ${total} match with blending, ${count('nudge')} with the nudge`,
-        line: 'rayner check fails a page on the first seeked frame that differs from playback.',
-        caption: `The strips compare each of those ${total} stills with its played frame, the whole SVG. Blending agrees throughout; the nudge first differs at frame ${firstMiss}. rayner check samples less: in every step of every scenario it seeks three frames: one midway, then its second-last and its last. A mismatch fails the check, but agreement at those three times proves nothing about the times between them. Updaters differ: in a scene with updaters, a still computes every frame before t.`,
+        line: 'Would a three-frame sample catch a glitch that lasts one frame?',
+        caption: `The strips compare each of those ${total} stills with its played frame, the whole SVG. Blending agrees throughout; the nudge first differs at frame ${firstMiss}. rayner check samples less: in every step of every scenario it seeks three frames: one midway, then its second-last and its last. Could a one-frame glitch between samples escape? Yes. Also, in a scene with updaters, a still computes every frame before t.`,
         state: {
           check: { frames: total, matched: { blend: count('blend'), nudge: count('nudge') } },
           // Whether each frame's still is the played frame, for both kinds of motion: the cells.

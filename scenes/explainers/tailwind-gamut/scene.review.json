@@ -1,6 +1,7 @@
 {
   "version": 2,
   "subjects": [
+    { "step": "two-colours", "opening": true, "targets": [{ "key": "reader-picture" }, { "text": "lime" }, { "text": "cyan" }] },
     { "step": "reader-display", "opening": true, "targets": [{ "key": "reader-picture" }, { "text": "As written" }, { "text": "On an sRGB screen" }] }
   ]
 }

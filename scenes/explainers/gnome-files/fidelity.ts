@@ -24,6 +24,8 @@ export function check(trace: Trace, values: Record<string, string>): void {
       total: giveUps().length,
     },
   });
+  assertStepState(trace, 'trial', { groups: [['A', 'Menu only', 'Unknown'], ['B', 'Menu + button', 'Unknown']] });
+  assert.equal(trace.steps.find(s => s.step === 'give-ups')!.meta.predict?.answer, 'Still unknown');
   // The journey's heading says a give-up, which its group always holds.
   assert.match(String(trace.steps.find((s) => s.step === 'journey')!.meta.title), /gave up on/);
   assert.ok(group.some((n) => mine.includes(n)));

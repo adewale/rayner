@@ -3,7 +3,7 @@
 - **Reader:** a developer who lets a coding agent run commands and wants it to start an app that needs an API key, without pasting the key into the conversation; knows what an environment variable is, not how 1Password's `op` CLI resolves references.
 - **Answer:** The agent handles only an op:// reference, and op puts the value into the app’s environment
 - **Changed condition:** rotate the fictional Cloud API key, then launch the app again. Only the app’s API_KEY changes. The reference, search answers and launch command stay fixed.
-- **Reader's own work:** predict what changes after rotation and compare both environments. Then test how a title typo affects the reference search.
+- **Reader's own work:** Predict where rotation shows up. Compare the reply to the agent, the command and both environments, then decide whether a copied command identifies yesterday’s key. Try the spelling detour separately.
 - **Checked against:** kitlangton/2password at e011177. `model.test.ts` compares the in-memory port in `model.ts` with the expected results of upstream’s find tests. It also checks that rotating the key changes only the value the app receives and that the service token stays out of the app’s environment. `answers.ts` computes the answers to questions 1 and 3 from the model. Question 2 draws on 1Password’s op run documentation, linked in `scene.ts`. Neither desktop approvals nor terminal masking were observed live.
 - **Grounding:** read: kitlangton/2password’s code at commit e011177, ported, and the answers its tests assert
 - **Leaves out:** real credentials, service-account mode on screen, terminal output and the app’s subsequent behaviour. The wrapper handles item details even though the agent receives references.

@@ -110,9 +110,9 @@ export default class CacheMRExplainer extends Scene {
     await this.step('diff', {
       kind: 'detail',
       title: `${numberWord(edit.newLines - edit.oldLines, { capital: true })} added lines and one rewritten`,
-      line: 'Find the old D1 query. Which return can skip it?',
+      line: 'Will a fresh KV entry always skip D1? Inspect line 4.',
       caption:
-        'Follow env.DB.prepare as the closing brace moves down. The old query now saves its result in row. Above it, the outlined lines return a hit immediately, so only a miss reaches D1. Below it, the miss saves the row in KV for 300 seconds.',
+        'Follow env.DB.prepare as the closing brace moves down. The old query now saves its result in row. The outlined condition asks whether hit is truthy. A row object passes, so only a miss reaches D1. A saved null counts as a miss here. Both paths return the same kind of result to the caller.',
     });
     await showFlow({ walked: [], notes: [] });
     await this.play(new FadeOut(query, { runTime: 0.3 }));
@@ -159,9 +159,9 @@ export default class CacheMRExplainer extends Scene {
     await this.step('after', {
       kind: 'detail',
       title: 'Replayed on the diagram, the diff adds KV and a hit path',
-      line: 'A hit goes from KV to Reply; a miss falls through to D1.',
+      line: 'Follow null. Does the handler take the hit or miss path?',
       caption:
-        'The edit removes the handler’s edge to D1. The handler now asks KV for user:7 first. A hit takes the shortcut to Reply because if (hit) returns immediately. What if D1 finds no user? KV stores a JSON null. On the next lookup, null fails that test, so the handler asks D1 again.',
+        'The handler asks KV first. A row takes the shortcut to Reply. A saved null takes the same path as an empty cache. Select Cache miss to follow that path through D1, then compare the shortcut under Cache hit.',
     });
     // The diff's bars and what they said go; the diagram takes the same edit.
     await this.play(...[bars, lookup.outline, ...said].map((m) => new FadeOut(m, { runTime: 0.4 })));

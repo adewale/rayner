@@ -303,7 +303,13 @@ export default class TokenBucketExplainer extends Scene {
     // From the same empty bucket after R6, vary only the wait before another six arrive together.
     const burstAfter = (seconds: number) => Array.from({ length: 6 }, () => empty.lastRefill + seconds).reduce(bucketRequest, empty).allowed - empty.allowed;
     const retry = `Suppose six more requests arrive together after the first burst leaves the bucket empty. At ${perSecond(rate)}, the bucket admits ${burstAfter(1)} of six after 1 s and ${burstAfter(4)} of six after 4 s.`;
+    const slow = machine.preview(requests, bucketStart(0.1)).at(-1)!;
     await this.step('later', {
+      predict: {
+        prompt: 'Keep the same arrivals. At 0.1 token per second, which request first changes from 200 to 429 compared with 1 per second?',
+        options: ['R6', 'R7', 'R8', 'R10'],
+        answer: name(slow.calls.findIndex((call, i) => !call.ok && run(1).calls[i]!.ok)),
+      },
       title: fullAt !== null
         ? `R10 waits ${wait} s, but the bucket stops at ${r10.found} tokens`
         : `R10 waits ${wait} s and finds ${r10.found} tokens`,
@@ -322,7 +328,7 @@ export default class TokenBucketExplainer extends Scene {
     await this.step('trace', {
       title: 'The same ten requests at 1, 2 and 4 tokens a second',
       line: `429s at 4 / s: ${listed(run(4).rejected)}; at 1 / s: ${listed(run(1).rejected)}.`,
-      caption: `Read down two columns. Circles mean 200, crosses 429. R6 is refused at every rate because the burst leaves no time to refill. R10 is accepted at every rate shown. After waiting ${wait} seconds, it finds at least ${Math.min(...found)} tokens. Try to break the pattern. If earning one token took more than ${r10.at} seconds, even R10 would fail. Capacity sets the burst. Rate determines recovery.`,
+      caption: `Circles mean 200, crosses 429. R6 is refused at every rate because the burst leaves no time to refill. R10 is accepted at every rate shown. After waiting ${wait} seconds, it finds at least ${Math.min(...found)} tokens. Now calculate 0.1 by hand. R7 already failed at 1 per second. R8 changes first, with just ${slow.calls[7]!.found} token at 1 s. Even R10 finds only ${slow.calls[9]!.found} at ${r10.at} s. A request needs a whole token.`,
     });
     // The curves explain refill in earlier steps. End on a large comparison of
     // their outcomes, so a phone reader sees all three rates together.

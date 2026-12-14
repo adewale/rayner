@@ -6,6 +6,10 @@ Why does JavaScript put 10 before 9? Change one thing at a time to find out.
 
 Use the [quick start](../README.md#quick-start) to generate `sort` with Node 24 or later. If you stopped the preview, restart it with `npm run rayner -- preview sort --watch`. In an installed project, use `npx rayner` in place of the checkout’s npm script prefix.
 
+## Find a test that distinguishes two rules
+
+Both rules put `[4, 7, 9]` in the same order. Add 8 in your head. Could you tell which rule ran? Try 10. Now use the first differing digit to predict what happens to 10 in `[10, 9, 1]`. Step forward, switch the comparator and use the previous result link to go back to the same question.
+
 ## Try a different input
 
 Open the result step with **Compare function** set to **None**. In `sort/model.ts`, start with `[10, 9, 1]`. Swap the first two numbers to get `[9, 10, 1]`. Where will 10 finish?
@@ -78,10 +82,22 @@ export default class Sort extends Scene {
     const Input = input.join(', ');
     const Keys = keys.map(k => JSON.stringify(k)).join(', ');
 
+    const sample = [4, 7, 9];
+    const show = (extra: number[], byNumber: boolean) => ordered([...sample, ...extra], byNumber).result.join(', ');
+    const choices = [8, 10];
+    const test = choices.find(n => show([n], false) !== show([n], true))!;
+
     await stage(this).steps([
       {
-        id: 'predict', title: `Where will ${largest} first appear after sorting?`,
-        caption: 'You gave sort() numbers. Must the largest go last? Check the selected rule. Count from the left, starting at 1. For a tie, choose the first copy.',
+        id: 'sample', title: 'Can you tell which rule ran?',
+        caption: 'Text compares digits from the left. Numbers compare by size. Think of a number that would separate the two rules.',
+        predict: { prompt: 'Which number makes the orders differ?', options: choices.map(String), answer: String(test) },
+        state: { Input: sample.join(', '), Text: show([], false), Numbers: show([], true) },
+      },
+      {
+        id: 'predict', title: `Where will ${largest} first appear?`,
+        line: `With ${test}, text gives [${show([test], false)}] and numbers give [${show([test], true)}].`,
+        caption: 'Text puts "10" before "4" because 1 precedes 4. Both rules agree on 8. Now sort the new input using the selected setting.',
         predict: { options: places, answer: place },
         state: { Input },
       },
@@ -114,7 +130,7 @@ import assert from 'node:assert/strict';
 import { input, ordered } from './model.ts';
 
 test('the comparison rule predicts both Node results', () => {
-  for (const a of [input, [2, 9], [2, 10], [9, 90, 100, 9]]) {
+  for (const a of [input, [4, 7, 9], [4, 7, 9, 8], [4, 7, 9, 10], [1, 10], [11, 3], [2, 9], [2, 10], [9, 90, 100, 9]]) {
     assert.deepEqual(ordered(a, false), { keys: a.map(String), result: [...a].sort() });
     assert.deepEqual(ordered(a, true), { keys: a, result: [...a].sort((x, y) => x - y) });
   }
@@ -139,8 +155,8 @@ The script supplies the title, the evidence under **Sources** and a question for
 - **Reader:** A developer sorting a short list of numbers.
 - **Answer:** By default, sort() compares strings
 - **Changed condition:** Supply a numeric comparator for the same array.
-- **Reader's own work:** Predict where the largest number first appears, then switch the comparison rule.
-- **Checked against:** Node's Array.prototype.sort on four arrays in `model.test.ts`.
+- **Reader's own work:** Choose an addition that separates two rules on [4, 7, 9]. Predict where the largest number first appears, then switch the comparison rule.
+- **Checked against:** Node's Array.prototype.sort on nine arrays in `model.test.ts`.
 - **Grounding:** live: Array.prototype.sort in the Node version running the test
 - **Leaves out:** Other data types, missing entries and sorting algorithms.
 
@@ -148,6 +164,8 @@ The script supplies the title, the evidence under **Sources** and a question for
 
 1. You can try one input to discover which comparison rule a program uses. Would you choose [2, 9] or [2, 10]?
    Choose [2, 10]. String comparison gives [10, 2] and numeric comparison gives [2, 10]. Both rules leave [2, 9] unchanged.
+2. A colleague thinks shorter numbers come first, then numbers of equal length go in numeric order. Which pair distinguishes that rule from text order, [1, 10] or [11, 3]?
+   Use [11, 3]. The shorter number is 3, but "11" starts with 1 so it comes first as text. Both rules put 1 before 10.
 ```
 
 </details>

@@ -4,7 +4,7 @@ import type { MatchSummary, FontName } from '../../../src/index.ts';
 import { stage, setting, settingsOf } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import { card, callout } from '../../../explain/drawing.ts';
-import { listed, numberWord } from '../lib/format.ts';
+import { listed } from '../lib/format.ts';
 import { field } from '../lib/field.ts';
 
 const SMALL = 0.6; // the smaller copy in the letterforms step
@@ -72,12 +72,14 @@ export default class GlyphExplainer extends Scene {
     const signed = (x: number) => `${x < 0 ? '−' : '+'}${Math.abs(x).toFixed(3)}`;
 
     // 1. The puzzle: the same words at the same size, two widths.
+    const candidates = ['l', ' ', 'H'];
+    const savings = candidates.map(c => gains[sans.chars.indexOf(c)]!);
     await s.steps([{
       ...widthFrame,
       predict: {
-        prompt: 'Which changes the line width more when we switch fonts?',
-        options: [`The ${numberWord(stems.length)} ${stemNames} letters together`, `The capital ${sans.chars[wideAt]}`],
-        answer: Math.abs(sum(stems)) > Math.abs(gains[wideAt]!) ? 0 : 1,
+        prompt: 'Replace one Mono advance with its Inter value. Which saves the most space?',
+        options: ['One lowercase l', 'The space', 'The capital H'],
+        answer: savings.indexOf(Math.max(...savings)),
       },
     }], { kind: 'short' });
 
@@ -86,9 +88,10 @@ export default class GlyphExplainer extends Scene {
     const { measured, compare, advance } = measuredRows(font, other, wide, ink, soft);
     const total = advance.mono - advance.sans;
     await this.step('measure', {
+      kind: 'short',
       title: 'Each glyph moves the pen on by its own advance',
       line: `Boxed in both rows: Inter’s narrowest letters, ${named(stems)}, and its widest, ${sans.chars[wideAt]}.`,
-      caption: `Width is the sum of the glyphs’ advances, and each font sets its own; the gap between two ticks is one advance. JetBrains Mono gives all ${mono.advances.length} characters ${mono.advances[0]!.toFixed(3)}, so its line is ${mono.advances.length} × ${mono.advances[0]!.toFixed(3)} = ${advance.mono.toFixed(2)}. Inter gives each ${stemNames} only ${narrowest.toFixed(3)}: those ${stems.length} letters supply ${sum(stems).toFixed(2)} of the ${total.toFixed(2)}-unit difference, and the ${listed(letters(narrow))} ${sum(narrow).toFixed(2)}${narrow.some((i) => sans.chars[i] === ' ') ? ', the space without drawing any ink' : ''}. Only the ${listed(letters(wider))} is wider in Inter, giving back ${Math.abs(sum(wider)).toFixed(2)}.`,
+      caption: `Width is the sum of the glyphs’ advances, and each font sets its own. JetBrains Mono gives all ${mono.advances.length} characters ${mono.advances[0]!.toFixed(3)}, so its line is ${mono.advances.length} × ${mono.advances[0]!.toFixed(3)} = ${advance.mono.toFixed(2)}. Inter gives each ${stemNames} only ${narrowest.toFixed(3)}. Switching one l saves ${savings[0]!.toFixed(3)}, beating even the blank space (${savings[1]!.toFixed(3)}). Together the boxed stems save ${sum(stems).toFixed(2)}. Only the ${listed(letters(wider))} is wider in Inter. Add the signed rows below to recover the ${total.toFixed(2)} difference.`,
     });
     await s.clear();
     const units = (f: FontName) => `${advance[f].toFixed(4)} units · ${NAME[f]}`;
@@ -139,10 +142,11 @@ export default class GlyphExplainer extends Scene {
       })), { runTime: 0.35 });
 
     // 3. The same letter, two outlines: the prediction.
-    await s.steps([shapeFrame], { kind: 'short' });
+    await s.steps([shapeFrame], { kind: 'detail' });
 
     // 4. The answer to it: no glyph pairs across the fonts.
     await this.step('letterforms', {
+      kind: 'detail',
       title: `Answer: across the two fonts, none of the ${measured.children.length} glyphs pair`,
       line: `Every glyph pairs with its ${SMALL * 100}% copy; with the other font, none do.`,
       caption: `Rayner’s own shape matcher compares outlines after removing position and size. The ${SMALL * 100}% copy keeps those paths, so all ${measured.children.length} of its glyphs pair with the originals; the space has no outline to pair. In this phrase the other font changes the paths: none pairs across the fonts. A character name identifies a letter, not a particular outline.`,

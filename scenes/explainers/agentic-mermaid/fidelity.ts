@@ -11,6 +11,9 @@ export async function check(trace: TraceOf<typeof MermaidExplainer>, values: Rec
   assert.partialDeepStrictEqual(trace.steps.find(s => s.step === 'source')!.meta.predict, {
     answer: !report.ok ? 'Reject' : report.warnings.length ? 'Accept with warnings' : 'Accept',
   });
+  const test = trace.steps.find(s => s.step === 'verify')!.meta.predict!;
+  assert.equal(test.reveal, 'meaning');
+  assert.equal(test.options[Number(test.answer)], 'Yes goes straight to Reply');
   const warnings = ['A->B#0', 'A->C#0'].map(edge => ({ code: 'DECISION_BRANCH_UNLABELED', edge, part: 'edge:' + edge }));
   const clean = { ok: true, warnings: [], taskCorrectness: 'not-checked' };
   assert.deepEqual(report, values.edit === 'missing' ? { ...clean, warnings } : clean);

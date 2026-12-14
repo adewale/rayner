@@ -13,6 +13,8 @@ export async function check(trace: TraceOf<typeof SeasonsExplainer>, values: Rec
   const lat = ({ tromso: 69.65, london: 51.5, quito: 0, sydney: -33.87 } as Record<string, number>)[
     values.place!
   ]!;
+  const latitude = Math.abs(lat) || 51.5;
+  assertStepState(trace, 'opposites', { opposites: { latitude, north: daylightYear(latitude)[0], south: daylightYear(-latitude)[0] } });
   assertStepState(trace, 'june', { latitude: lat, june: sunlight(lat, 23.44) });
   assertStepState(trace, 'december', { december: sunlight(lat, -23.44) });
   // The noon sunlight per square metre said under each globe, and the orbit's extremes the distance step argues from.

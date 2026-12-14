@@ -21,6 +21,11 @@ export function check(trace: Trace, values: Record<string, string>): void {
     fixed = summarize('fixed30', key),
     share = summarize('fraction', key);
   assertStepState(trace, 'old-rule', { oldRule: { due: old.due, renewsAt: old.renewsAt } });
+  if (key === '160h') {
+    const prediction = trace.steps.find(s => s.step === 'old-rule')!.meta.predict!;
+    assert.equal(prediction.options[Number(prediction.answer)], 'At issue');
+    assert.equal(fixed.renewsAt, 12);
+  }
   // The margin step draws a 90-day certificate and this scenario's, lined up at expiry, each with the 30-day rule's due
   // point measured back from its expiry: negative is before notBefore, so the certificate is due from issue.
   const rows = [...new Set<LifetimeKey>(['90d', key])].map((k) => ({

@@ -291,3 +291,14 @@ test('approval preserves the keyring silhouette on every emitted frame', async (
     }
   } finally { SignIn.captionWpm=previous; }
 });
+
+test('both routes keep read access pending delivery and add write access on replacement', async () => {
+  const { scenarios } = await loadProject(SignIn, import.meta.dirname);
+  assert.equal(scenarios.length, 2);
+  for (const { trace } of scenarios) {
+    const pending = trace.steps.find(s => s.step === 'reask')!, issued = trace.steps.find(s => s.step === 'replace')!;
+    assert.equal(pending.meta.predict?.answer, 'Old tag');
+    assert.deepEqual(pending.after.holds, { scopes: ['orders:read'], card: 0 });
+    assert.deepEqual(issued.after.holds, { scopes: ['orders:read', 'orders:write'], card: 1 });
+  }
+});

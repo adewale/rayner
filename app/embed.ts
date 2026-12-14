@@ -829,6 +829,25 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     if (!found) predictionsFor.set(trace, (found = predictionsOf(trace.steps).predictions));
     return found;
   };
+  // Hold the two latest distinct visits to each reveal. The same named step may
+  // ask several questions. Compare like with like, and only one changed setting.
+  type Seen = { settings: Settings; answer: string; prompt: string; href: string };
+  const seen = new Map<string, Seen[]>();
+  function comparison(p: Prediction) {
+    if (!choices.size) return;
+    const key = JSON.stringify([p.step, p.reveal]);
+    const now = { settings: values, answer: p.options[p.answer]!,
+      prompt: p.prompt ?? stepWords(trace.steps[p.at]!).title, href: urlFor(false, []).href };
+    const prior = seen.get(key)?.find(x => x.settings !== values && canonicalJson(x.settings) !== canonicalJson(values));
+    seen.set(key, prior ? [now, prior] : [now]);
+    if (!prior) return;
+    const changed = Source.settings!.filter(s => prior.settings[s.id] !== values[s.id]);
+    if (changed.length !== 1) return;
+    const setting = changed[0]!;
+    const option = setting.options.find(o => o.value === prior.settings[setting.id])!;
+    return { href: prior.href, label: t.compareResult(setting.label, option.label,
+      prior.prompt === now.prompt ? '' : prior.prompt, prior.answer) };
+  }
   /** Text set only when it changes, so a status line is not announced again for the same words. */
   const say = (node: HTMLElement, text: string) => { if (node.textContent !== text) node.textContent = text; };
   /** The prediction row for the step on show: the answers it reveals, then the prediction it asks. */
@@ -840,15 +859,21 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     predictRow.hidden = !asks && !reveals.length;
     const revealed = reveals.map((p) => {
       const chosen = predicted.get(predictKey(p)), choice = chosen === undefined ? undefined : p.options[chosen];
-      return { p, text: t.predictRevealed(choice, p.options[p.answer]!), outcome: chosen === undefined ? 'none' : chosen === p.answer ? 'right' : 'wrong' };
+      return { p, previous: comparison(p), text: t.predictRevealed(choice, p.options[p.answer]!), outcome: chosen === undefined ? 'none' : chosen === p.answer ? 'right' : 'wrong' };
     });
-    if (revealed.map((r) => r.text).join('\n') !== predictReveal.dataset.said) {
-      predictReveal.dataset.said = revealed.map((r) => r.text).join('\n');
-      predictReveal.replaceChildren(...revealed.map(({ p, text, outcome }) => {
+    const said = JSON.stringify(revealed.map(({ p, text, previous }) => [p.prompt, text, previous]));
+    if (said !== predictReveal.dataset.said) {
+      predictReveal.dataset.said = said;
+      predictReveal.replaceChildren(...revealed.map(({ p, text, outcome, previous }) => {
         const line = el('p');
         line.dataset.outcome = outcome;
         if (p.prompt) line.append(el('strong', p.prompt), ' ');
         line.append(el('span', text));
+        if (previous) {
+          const link = el('a', previous.label, 'compare-result');
+          link.href = previous.href;
+          line.append(link);
+        }
         return line;
       }));
     }

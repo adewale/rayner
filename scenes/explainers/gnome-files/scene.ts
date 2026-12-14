@@ -1,4 +1,4 @@
-import { frames as readerFrames, colourKey, giveUpTable, heatMap, KEY_TOP, KEY_PITCH } from './picture.ts';
+import { frames as readerFrames, trial, colourKey, giveUpTable, heatMap, KEY_TOP, KEY_PITCH } from './picture.ts';
 import { Scene, Create, keyed } from '../../../src/index.ts';
 import { callout } from '../../../explain/drawing.ts';
 import { stage, setting, settingsOf, answerOf } from '../../../explain/index.ts';
@@ -32,7 +32,7 @@ const STYLE = 'github-light';
 const SIZE = 0.56;
 
 /**
- * Why a give-up happened, from the report's findings for that task (printed page numbers; the PDF's
+ * Observations about abandoned tasks, from the report's findings for that task (printed page numbers; the PDF's
  * page is one more).
  * 1: page 11, Finding #2, "The icon size editors were very hard to notice in the “View Options” menu."
  * 3: page 21, those who gave up "typically used a keyboard shortcut (Ctrl + A) or “Click and Drag”";
@@ -135,8 +135,13 @@ export default class GnomeFilesExplainer extends Scene {
     await this.step('give-ups', {
       title: answer,
       line: `Black cells are give-ups: ${all.length}, in ${lost.length} tasks and ${people === 6 ? 'all six' : people} columns.`,
-      // The reasons are the WHY findings above.
-      caption: `No single participant explains the pattern. In these sessions every one of the six gave up at least once, ${listed(once)} once each. All ${all.length} give-ups involved menus, but nine of the eleven tasks used menus. Those who abandoned Undo never opened the Main Menu. Try the task with Undo visible. Would fewer people give up?`,
+      predict: {
+        prompt: 'Would putting Undo in plain sight reduce give-ups?',
+        options: ['Yes', 'No', 'Still unknown'],
+        answer: 'Still unknown',
+        reveal: 'trial',
+      },
+      caption: `In these sessions every one of the six gave up at least once, ${listed(once)} once each. All ${all.length} give-ups involved menus, but nine of eleven tasks used menus. Look at row 4. Three people completed Undo. The three who quit never opened its menu. That tells us where their search stopped. Can it tell us how the same task would go with a button?`,
     });
     await s.clear();
     {
@@ -149,6 +154,8 @@ export default class GnomeFilesExplainer extends Scene {
       });
     }
     this.state.giveUps = { mine, others: Object.fromEntries(mine.map((n) => [n, others(n)])), total: all.length };
+
+    await s.steps([trial()], { kind: 'short' });
 
     // ------------------------------------------------------------------ the whole heat map
     await this.step('heat-map', {

@@ -100,6 +100,12 @@ export default class LayoutDirectionExplainer extends Scene {
 
     // 3. An update keeps each card's columns.
     await this.step('updates', {
+      predict: {
+        prompt: 'A map compass must stay on the left. Which placement survives both reading directions?',
+        options: ['start', 'left', 'end'],
+        answer: (['start', 'left', 'end'] as const).find(at =>
+          (['rtl', 'ltr'] as const).every(dir => card({ ...s.drawing, direction: dir }, [['Field', INITIAL]], { at, ...CARD }).center()[0] < 0))!,
+      },
       title: 'Change the number. Does Field move?',
       line: `Follow Field as both cards change from ${INITIAL} to ${UPDATED}.`,
       caption: `Change the digits. Field stays on the ${rtl ? 'right' : 'left'} in Start and on the left in End. Switch the stage direction and watch which label follows it.`,
@@ -114,8 +120,8 @@ export default class LayoutDirectionExplainer extends Scene {
       title: rtl ? 'A card placed at left stays on the left' : 'At left and at start name the same half here',
       line: `Back to ${INITIAL}. Switch directions and follow the card named Left.`,
       caption: rtl
-        ? 'Placed at left and at right, the cards keep those halves on this rtl stage, where start was the right. Use start and end for panels that should follow the reading direction, and left or right for something that must keep its side, such as a flowchart whose arrows run left to right. These cards hold Latin labels and digits; the page does not show how Arabic or Hebrew text is shaped.'
-        : 'On this ltr stage the card at left sits where the Start card did, so the two names cannot be told apart. On an rtl stage start moves to the right half and left stays put. These cards hold Latin labels and digits; the page does not show how Arabic or Hebrew text is shaped.',
+        ? 'Use left for the compass. Compare Left here with Start on the right in the first pair. Their Field names still sit to the right of the digits. Where would you put a chapter heading that should follow reading order? These Latin labels and digits show placement only. Arabic or Hebrew shaping is a separate question.'
+        : 'Here Left and Start look alike. Try rtl to test your compass. Left stays put while Start crosses the stage. A chapter heading that follows reading order needs start. These Latin labels and digits show placement only. Arabic or Hebrew shaping is a separate question.',
     });
     stopMeasuringStart();
     await s.clear();

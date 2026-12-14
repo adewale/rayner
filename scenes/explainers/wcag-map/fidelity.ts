@@ -8,8 +8,11 @@ import type { Level, Version } from './model.ts';
 export function check(trace: Trace, values: Record<string, string>): void {
   const level = values.level as Level,
     open = values.guideline!;
-  assert.equal(trace.steps.find(s => s.step === 'reader-focus')!.meta.predict?.answer, level === 'A' ? 'No' : 'Yes');
+  assertStepState(trace, 'reader-focus', { level, focusRequired: level !== 'A', focused: 'Pay' });
+  assert.equal(trace.steps.find(s => s.step === 'reader-focus')!.meta.predict?.answer, 'No');
   if (!LEVELS.includes(level)) throw new Error(`Unknown level ${level}`);
+  assert.equal(trace.steps.find(s => s.step === 'checkout')!.meta.predict?.answer, 'Cannot tell');
+  assertStepState(trace, 'checkout', { buttons: ['Cancel', 'Pay'] });
   const example = trace.steps.find(s => s.step === 'reader-levels')!;
   assert.match(String(example.meta.caption), /no conforming alternate version.*2\.4\.2 Page Titled/);
   assert.equal(pictureWordsAt(trace, 'reader-levels').full.match(/\bFails\b/g)?.length, 3, 'every row must show the missing title failure');
@@ -60,5 +63,5 @@ export function check(trace: Trace, values: Record<string, string>): void {
   assert.ok(!detail.includes('4.1.1 Parsing removed'), detail);
   if (open === '4.1') assert.ok(detail.includes('4.1.1 Parsing · A, 2.0 to 2.1 (removed in 2.2)'), detail);
   // The opener states the totals; no detail step repeats them, and 2.4.7's draft history is in script.md.
-  assert.deepEqual(trace.steps.map((s) => s.step), ['reader-focus', 'reader-levels', 'reader-versions', 'v20', 'v21', 'v22', 'parsing', 'open']);
+  assert.deepEqual(trace.steps.map((s) => s.step), ['checkout', 'reader-focus', 'reader-levels', 'reader-versions', 'v20', 'v21', 'v22', 'parsing', 'open']);
 }

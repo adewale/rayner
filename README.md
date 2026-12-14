@@ -22,7 +22,7 @@ npm run rayner -- init sort
 npm run rayner -- preview sort --watch
 ```
 
-Open the preview URL, predict the answer and step forward. Change **Compare function** from **None** to `(a, b) => a - b`. The quotes disappear from **Keys** and 10 moves from the middle to the end. Why? As text, “10” starts with “1”, which comes before “9”. As numbers, 10 is greater than 9.
+Open the preview. Text and numeric sorting both give `[4, 7, 9]`. Would adding 8 or 10 tell you which rule ran? Pick one, then try the rule on `[10, 9, 1]`. Step forward to see the result. Change **Compare function** from **None** to `(a, b) => a - b`. The quotes disappear from **Keys** and 10 moves from the middle to the end. Why? As text, “10” starts with “1”, which comes before “9”. As numbers, 10 is greater than 9.
 
 In `sort/model.ts`, change the input to `[25, 4, 7]` and save. The question and answer now follow 25. Where does it land with **None**? Try `[9, 10, 1, 10]` and predict the position of the first 10. Stop the preview with Ctrl+C, then check and save the page with [Chromium](docs/REFERENCE.md#finding-chromium).
 

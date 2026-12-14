@@ -39,7 +39,7 @@ export function frames(font: FontName, runs = { sans: measure('sans'), mono: mea
       id: 'reader-width',
       title: `Same words, same size: ${w.sans.toFixed(2)} or ${w.mono.toFixed(2)} units wide`,
       line: `Which letters make up the ${Math.abs(w.mono - w.sans).toFixed(2)}-unit difference?`,
-      caption: `At size ${size}, “${word}” is ${widths[0]!.toFixed(2)} units wide in ${NAME[font]} and ${widths[1]!.toFixed(2)} in ${NAME[other]}. Both rows begin at the same place. The ruler measures how far the pen travels, including the blank space between words. Compare the narrow strokes with the capital H.`,
+      caption: `At size ${size}, “${word}” is ${widths[0]!.toFixed(2)} units wide in ${NAME[font]} and ${widths[1]!.toFixed(2)} in ${NAME[other]}. Both rows begin at the same place. Each character gets a stretch of the ruler called its advance. Try changing just one. Does a blank space take less room than a thin stroke?`,
       state: { font, other, word, widths },
       draw: (st, s) => {
         const g = new Group();
@@ -91,7 +91,7 @@ export function frames(font: FontName, runs = { sans: measure('sans'), mono: mea
             label(s, `advance ${st.l[f].toFixed(3)}`, { at: [x, -3.66], color: s.look.emphasis, size: 0.6 }),
           );
         });
-        return g;
+        return keyed(g, 'reader-picture');
       },
     },
   ];

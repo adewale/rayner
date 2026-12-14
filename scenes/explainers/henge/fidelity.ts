@@ -12,7 +12,7 @@ export function check(trace: Trace, values: Record<string, string>): void {
   const [firstHalf, secondHalf] = model.aligned.half, [firstFull] = model.aligned.full;
   const other = model.place === 'manhattan' ? 'Day -68' : 'Day +68';
   const ev = Object.fromEntries(model.evenings.map((e) => [e.role, e]));
-  assertSteps(trace, ['street', 'evenings', 'overhead', 'globe', 'sky', 'sweep', 'crossings', 'tilt', 'look', 'disc']);
+  assertSteps(trace, ['street', 'evenings', 'overhead', 'globe', 'sky', 'sweep', 'crossings', 'beyond', 'tilt', 'look', 'disc']);
   // The two cities give different answers when the displacement is measured in apparent Sun widths.
   const widths = Math.abs(ev.next!.azimuth - ev.aligned!.azimuth) / (2 * ev.aligned!.semidiameter);
   assert.equal(widths > 0.5, model.place === 'chicago');
@@ -36,6 +36,9 @@ export function check(trace: Trace, values: Record<string, string>): void {
   // The year's turn ends a full orbit after the December solstice, having passed both crossings.
   assertStepState(trace, 'sweep', { bearing: model.bearing, latitude: model.latitude, start: -90, longitude: 270, crossings: model.ideal });
   assertStepState(trace, 'crossings', { bearing: model.bearing, year: model.year, crossings: [firstHalf!, secondHalf!].map((e) => ({ date: e.date, name: dayName(e.date) })) });
+  const beyond = Math.max(...model.year.map(day => day.azimuth)) + 4;
+  assertStepState(trace, 'beyond', { bearing: beyond, year: model.year, crossings: [] });
+  assert.equal(trace.steps.find(s => s.step === 'crossings')!.meta.predict?.answer, 'None');
   // The camera ends at street level, on the idealised evening the street is first crossed.
   assertStepState(trace, 'look', { bearing: model.bearing, pitch: 3, day: day(sunset(model.latitude, declination(model.ideal[0]!))) });
   assertStepState(trace, 'disc', { half: { ...disc('half', firstHalf!), date: dayName(firstHalf!.date), clock: clock(model.place, firstHalf!.utc) },

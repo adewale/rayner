@@ -2,7 +2,7 @@ import { Scene, FadeIn, FadeOut, Create, keyed } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
 import { stage, settingsOf } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
-import { emphasised, dimension, callout } from '../../../explain/drawing.ts';
+import { stat, emphasised, dimension, callout } from '../../../explain/drawing.ts';
 import { sunlight, daylightYear, noonShare, noonPatch, sunDistance, declinationOn, MID_MONTH } from './model.ts';
 import {
   SUN, TILT, R, CY, JUNE_C, DEC_C,
@@ -74,6 +74,22 @@ export default class SeasonsExplainer extends Scene {
     const soft = s.look.soft;
     const colours = s.look;
 
+    // Compare mirror latitudes before separating the effects of day length and noon angle.
+    const latitude = Math.abs(place.lat) || london.lat;
+    const north = daylightYear(latitude)[0]!, south = daylightYear(-latitude)[0]!;
+    await this.step('opposites', {
+      title: 'One Earth on 15 January. Two very different days.',
+      line: 'The two places are equally far from the equator, on opposite sides.',
+      caption: 'Both places travel around the Sun together. Read their hours of daylight. If distance alone drove the seasons, would it favour one hemisphere while the other had winter? Keep these two numbers in mind as we follow Earth round its orbit.',
+      predict: { prompt: 'Could changing Earth’s distance alone reverse the two day lengths?', options: ['Yes', 'No'], answer: 'No' },
+    });
+    this.state.opposites = { latitude, north, south };
+    await s.enter(
+      stat(s.drawing, latitudeName(latitude), hours(north), { at: [-3.2, 0], key: 'north-hours' }),
+      stat(s.drawing, latitudeName(-latitude), hours(south), { at: [3.2, 0], key: 'south-hours' }),
+      { describe: `Daylight on 15 January at ${latitudeName(latitude)} is ${hours(north)} and at ${latitudeName(-latitude)} is ${hours(south)}.` },
+    );
+
     // ------------------------------------------------------------- nearest
     // The common guess, as a prediction: if nearness made summer, the north would be nearest in July.
     const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -87,8 +103,9 @@ export default class SeasonsExplainer extends Scene {
         answer: monthNames[distances.indexOf(Math.min(...distances))]!,
       },
       caption:
-        'London and Sydney travel together around the Sun. If distance alone made summer, could one city be in winter while the other basks in summer? The drawing exaggerates the oval orbit.',
+        'No. A change in orbital distance affects both hemispheres together. Yet Earth really does come closer to the Sun at one end of its orbit. This drawing exaggerates the oval. Which month belongs at that end?',
     });
+    await s.clear();
     const guess = drawGuess(colours);
     await s.enter(guess, {
       describe: 'An exaggerated oval orbit with the Sun off centre: Earth nearest the Sun at one end and farthest at the other, each asking which month',
@@ -454,7 +471,7 @@ export default class SeasonsExplainer extends Scene {
           : `Earth is ${farther}% farther from the Sun in July; ${place.name} still gets ${hours(year[6]!)}.`,
       caption:
         place.lat !== 0
-          ? `${distanceSaid} With tilt restored, compare the curves on 15 January. ${place.name} gets ${hours(year[0]!)} and ${latitudeName(-place.lat)} gets ${hours(mirror[0]!)}. Both share the same distance from the Sun. The daylight gap comes from tilt.`
+          ? `${distanceSaid} Find the opening pair of day lengths on the curves at 15 January. ${place.name} gets ${hours(year[0]!)} and ${latitudeName(-place.lat)} gets ${hours(mirror[0]!)}. Both share the same distance from the Sun. The daylight gap comes from tilt.`
           : `${distanceSaid} Even with tilt, the equator has ${hours(year[0]!)} of daylight and the same noon Sun height at both solstices. Compare 15 January in London (${hours(daylightYear(london.lat)[0]!)}) and Sydney (${hours(daylightYear(sydney.lat)[0]!)}).`,
     });
     // `mirror`: the same model at the mirrored latitude, month by month.

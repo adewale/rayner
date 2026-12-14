@@ -478,7 +478,7 @@ export function drawSharedBoxes(parts: readonly Part[]) {
  * out, `holders` the lines that hold a word, `drifted` where the hand's corners landed (from rng(seed + 5)), and
  * `freeInk` its ink along them (from rng(seed + 6)).
  */
-export function freehandChart(parts: readonly Part[], rail: Box, seed: number) {
+export function freehandChart(parts: readonly Part[], rail: Box, seed: number, firstOnly = false) {
   const ry = (rail[1] + rail[3]) / 2;
   // The rail first, as a hand drawing a timeline would, then each period's box, string, ring and tag.
   const meant: Pt[][] = [
@@ -499,7 +499,12 @@ export function freehandChart(parts: readonly Part[], rail: Box, seed: number) {
     if (j) moves.push([l[0]![0] - meant[j - 1]!.at(-1)![0], l[0]![1] - meant[j - 1]!.at(-1)![1]]);
     for (let i = 1; i < l.length; i++) moves.push([l[i]![0] - l[i - 1]![0], l[i]![1] - l[i - 1]![1]]);
   });
-  const corners = freehand(meant[0]![0]!, moves, FREEHAND, rng(seed + 5));
+  // The first pair of draws controls the rail's angle and length. A draw of
+  // 0.5 gives zero error, so later strokes can isolate the effect of that rail.
+  const random = rng(seed + 5);
+  let draws = 0;
+  const corners = freehand(meant[0]![0]!, moves, FREEHAND,
+    firstOnly ? () => draws++ < 2 ? random() : 0.5 : random);
   let at = 0;
   const drifted = meant.map((l, j) => {
     if (j) at++; // the pen-up move lands on this line's first corner

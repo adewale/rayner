@@ -389,6 +389,11 @@ export default class QuotientFamilialExplainer extends Scene {
 
     // --------------------------------------------------------- reference
     await this.step('reference', {
+      predict: {
+        prompt: `Le plafond de ${euros(r.plafond)} réduit-il le gain des enfants pour ce revenu${nb}?`,
+        options: ['Oui', 'Non'],
+        answer: r.plafonne ? 'Oui' : 'Non',
+      },
       title: enfants
         ? `Sans enfants, ce revenu paierait ${euros(r.sansEnfants)}`
         : 'Sans enfant, la référence est ce calcul',
@@ -396,7 +401,7 @@ export default class QuotientFamilialExplainer extends Scene {
         ? `2 × barème(${eur2(rni / 2)})${pv} l’écart de ${eur2(r.avantage)} vient des enfants.`
         : `Les deux calculs donnent ${eur2(r.sansEnfants)}${pv} l’écart est nul.`,
       caption: enfants
-        ? `Pour mesurer l’avantage des enfants, on compare au même revenu pour un couple sans enfant, sur deux parts. L’écart entre les deux impôts est le gain apporté par les parts supplémentaires. Le plafond va-t-il réduire ce gain${nb}? Comparez le même foyer avec un autre revenu.`
+        ? `Gardez le revenu et le barème. Remplacez les ${partsTexte(r.parts)} parts par les deux parts du couple sans enfant. Seul l’écart de ${eur2(r.avantage)} vient des enfants. Quelle part de ce gain le foyer garde-t-il${nb}?`
         : `La référence est le même revenu pour un couple sur deux parts. Sans enfant, ce foyer a déjà deux parts${deux} les deux calculs sont identiques et l’avantage des enfants est nul.`,
     });
     await s.clearOverlays();
@@ -435,7 +440,7 @@ export default class QuotientFamilialExplainer extends Scene {
           ? `${eur2(r.sansEnfants)} − ${euros(r.plafond)} = ${eur2(r.plafQf)} d’impôt retenu.`
           : `Plafond${deux} ${r.demiParts} demi-part${r.demiParts > 1 ? 's' : ''} × ${plafondTexte}${pv} l’impôt reste ${eur2(r.brut)}.`,
       caption:
-        `Les enfants ne peuvent réduire l’impôt de plus de ${plafondTexte} pour chaque demi-part ajoutée aux deux parts du couple. Les barres sont l’avantage des enfants, la ligne est ce plafond. ${liesTexte}` +
+        `Les enfants ne peuvent réduire l’impôt de plus de ${plafondTexte} pour chaque demi-part ajoutée aux deux parts du couple. Lisez la plus petite des deux hauteurs, barre ou ligne. Le gain conservé ici est de ${eur2(Math.min(r.avantage, r.plafond))}. ${liesTexte}` +
         (!enfants
           ? ''
           : ' ' +

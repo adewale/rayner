@@ -115,7 +115,7 @@ const WHO_ANSWER: Record<Position['who'], string> = {
   attacker: 'the attacker’s real address',
   forged: `${ADDR.forged}, the entry the attacker made up`,
 };
-const VERDICT_WORD = { trusted: 'trusted', answer: 'req.ip', unread: 'not read' } as const;
+const VERDICT_WORD = { trusted: 'trusted', answer: 'req.ip', unread: 'skipped' } as const;
 /** The addresses as Express reads them: "1. socket, load balancer" → "10.0.0.5  trusted". */
 const readingRows = (rs: readonly Reading[]) =>
   rs.map((r) => [`${r.index + 1}. ${owner(r.addr, r.index)}`, `${r.addr}  ${r.verdict === 'answer' ? 'stop' : VERDICT_WORD[r.verdict]}`] as const);
@@ -182,8 +182,8 @@ export default class TrustProxyExplainer extends Scene {
         'never looks at the address a',
         'Only position counts',
       ),
-      { says: 'Express never reads', test: 'model.test.ts: req.ip and req.ips equal real Express 5.3.0 for every setting and request' },
-      { says: 'is never read', test: 'model.test.ts: an address list answers the nearest untrusted address' },
+      { says: 'The trust check stops before', test: 'model.test.ts: req.ip and req.ips equal real Express 5.3.0 for every setting and request' },
+      { says: 'cannot affect req.ip', test: 'model.test.ts: an address list answers the nearest untrusted address' },
       ...checkedBy(
         'model.test.ts: the scene’s table is the twelve Express answers',
         'of three requests',
@@ -329,7 +329,7 @@ export default class TrustProxyExplainer extends Scene {
         at: regionBox(FULL, { right: 1.2, top: 2.6 }),
         align: 'top',
         size: BIG,
-        title: 'Addresses in the order Express reads them',
+        title: 'Addresses in order from the socket',
         lit: { row: answerLabel(read), as: 'stop' },
       };
     });
@@ -342,7 +342,12 @@ export default class TrustProxyExplainer extends Scene {
             ? `req.ip is ${mine.ip}, the nearest address outside the trusted ranges`
             : `req.ip is ${mine.ip}, because ${trustKey} trusts the first ${trustKey === '1' ? 'address' : `${numberWord(Number(trustKey), { zero: 'none' })} addresses`} by position`,
       line: verdict,
-      caption: `${scriptAnswer}. ${stop}${forgedUnread ? ` Express never reads ${ADDR.forged}.` : ''}`,
+      predict: {
+        prompt: 'Keep this setting. The same sender supplies a made-up address on both routes. Does skipping the CDN change req.ip?',
+        options: ['Same address', 'Different address'],
+        answer: TABLE[trustKey].forged.ip === TABLE[trustKey].direct.ip ? 0 : 1,
+      },
+      caption: `${scriptAnswer}. ${stop}${forgedUnread ? ` The trust check stops before ${ADDR.forged}.` : ''}`,
     });
     this.state.ip = mine.ip;
     this.state.sender = { name: req.sender.name, addr: req.sender.addr };
@@ -390,7 +395,7 @@ export default class TrustProxyExplainer extends Scene {
             ? 'Position 1 is the load balancer on both routes; what comes next differs'
             : 'Position 2 is the CDN edge on one route and the attacker on the other',
       line: `Left: trust proxy ${counted} ${counted === 'true' ? 'trusts every position' : 'counts positions from Express'}. Right: the address list checks each address.`,
-      caption: `Hold the sender and header (${ADDR.forged}) fixed. Remove one hop, the CDN. Count from Express in each column and see who now occupies the same position. ${countSays} ${listSays}`,
+      caption: `With ${setting(trustKey)}, removing the CDN ${TABLE[trustKey].forged.ip === TABLE[trustKey].direct.ip ? "keeps req.ip at " + TABLE[trustKey].direct.ip : "changes req.ip from " + TABLE[trustKey].forged.ip + " to " + TABLE[trustKey].direct.ip}. Count from Express to find who moved into the vacated position. ${countSays} ${listSays}`,
     });
     await s.clearOverlays();
     /** The colours the routes panels and the table are drawn in. */
@@ -412,13 +417,13 @@ export default class TrustProxyExplainer extends Scene {
         return `Two panels of the addresses Express reads, counted from Express, for the attacker through the CDN and skipping it. Left, trust proxy ${r.count}: ${tell(r.count, r.byCount)}. Right, the address list: ${tell('list', r.byList)}.`;
       },
     });
-    // The key to the boxes, which the caption reads: trusted, req.ip, not read, and the band a count trusts.
+    // The key to the boxes, which the caption reads: trusted, req.ip, skipped, and the band a count trusts.
     const key = legend(
       s.drawing,
       [
         { label: 'trusted', fill: s.look.good },
         { label: 'req.ip: thick outline', fill: 'none', stroke: s.look.ink },
-        { label: 'not read', fill: 'none', stroke: s.look.soft, dashed: true },
+        { label: 'skipped', fill: 'none', stroke: s.look.soft, dashed: true },
         { label: 'trusted by position', fill: 'none', stroke: s.look.emphasis, dashed: true },
       ],
       { at: [-7.4, -3.72], size: 0.26, stack: 'row', gap: 0.5, key: 'routes-legend' },
@@ -584,7 +589,7 @@ export default class TrustProxyExplainer extends Scene {
         trustKey === 'true'
           ? 'Both proxies here append and neither removes the header, so the left-most entry is whatever the first sender wrote. Express’s guide warns that with true the last trusted proxy must remove or overwrite X-Forwarded-For.'
           : trustKey === 'list'
-            ? `The attacker’s address, ${ADDR.attacker}, is in neither range, so Express stops there on both paths, and whatever the attacker wrote further left is never read. Express’s guide gives the rule, quoted below.`
+            ? `The attacker’s address, ${ADDR.attacker}, is in neither range, so Express stops there on both paths, and whatever the attacker wrote further left cannot affect req.ip. Express’s guide gives the rule, quoted below.`
             : trustKey === '1'
               ? `The path through the CDN has two proxies and the setting trusts one, so the answer is the CDN edge. The path that skips the CDN has one, so it gives the attacker’s real address. Express’s guide warns about paths of different lengths.`
               : `The path through the CDN has two proxies; the path that skips it has one. Counting two trusted addresses on the short path trusts the attacker’s own address, and the next address is the one the attacker wrote. Express’s guide warns about this, quoted below.`,

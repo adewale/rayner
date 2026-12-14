@@ -430,3 +430,40 @@ test('a shared drawing can leave the first move to the reader and replay it from
     assert.deepEqual(words.map(w => w.text).filter(w => w === 'Lit' || w === 'Dark'), [count === 1 ? 'Lit' : 'Dark']);
   }
 });
+
+test('marked steps let a reader diverge from the resting state without changing the worked path', async () => {
+  class Counter extends Scene {
+    override state = { count: 0 };
+    override async construct() {
+      await stage(this).steps([
+        { id: 'one', title: 'One', caption: 'Try another.', send: ['add'], live: true },
+        { id: 'two', title: 'Two', caption: 'Try two more.', send: ['add'], live: true },
+        { id: 'three', title: 'Three', caption: 'Compare.', send: ['add'] },
+      ], {
+        events: ['add'], next: ({ count }) => ({ count: count + 1 }),
+        draw: ({ count }) => new Text(String(count)),
+      });
+    }
+  }
+  const guided = await new Counter({ async frame() {} }).run();
+  const controls = liveSteps(guided);
+  assert.deepEqual([...controls.keys()], ['one', 'two']);
+  for (const [step, n] of [['two', 2], ['one', 1], ['two', 2]] as const) {
+    const { scene, rest } = await runLive(Counter, step, controls.get(step)!, ['add', 'add']);
+    assert.deepEqual(rest, { count: n });
+    assert.deepEqual(scene.state, { count: n + 2 });
+    assert.ok(scene.mobjects.some(m => m.family().some(x => x instanceof Text && x.text === String(n + 2))));
+  }
+  assert.deepEqual(guided.state, { count: 3 });
+});
+
+test('recorded pictures and cards cannot offer a model they do not have', async () => {
+  for (const options of [{}, { draw: () => new Text('1') }]) {
+    class Invalid extends Scene {
+      override async construct() {
+        await stage(this).steps([{ id: 'one', title: 'One', caption: 'Try.', state: { n: 1 }, live: true }] as any, options as any);
+      }
+    }
+    await assert.rejects(new Invalid({ async frame() {} }).run(), /one needs live: true and a model/);
+  }
+});

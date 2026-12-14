@@ -74,6 +74,9 @@ export default class FontMetrics extends Scene {
     const { wrong, actual } = layout.layout;
     const measuredEnd = rulers.rulers.measured.at(-1)!,
       drawnEnd = rulers.rulers.drawn.at(-1)!;
+    const endOfInk = SAMPLE.indexOf(' ');
+    const inkError = measuredStops[endOfInk]! - drawnStops[endOfInk]!;
+    const correction = measuredEnd - drawnEnd;
     await s.steps([
       {
         id: 'layout',
@@ -90,6 +93,11 @@ export default class FontMetrics extends Scene {
       },
       {
         id: 'advance',
+        predict: {
+          prompt: `Move the upper marker left by ${correction.toFixed(2)} units. If we shorten the label to “Ink”, will that same correction work?`,
+          options: ['Yes', 'Too far left', 'Too far right'],
+          answer: inkError < correction ? 1 : inkError > correction ? 2 : 0,
+        },
         title: 'A phrase’s width is the sum of its glyphs’ advances',
         line: `Ticks: where each glyph hands the pen to the next. Dashed: the ${advance.pen.spaces.length} spaces.`,
         caption: `Each glyph moves the pen on by its advance, and the next glyph starts where the pen stopped. The dashed cells are spaces. They move the pen and the marker without adding ink. The ruler adds up all ${advance.pen.starts.length} advances, which is how the lower row placed its marker. Measure the face you draw: each face and cut gives the same text its own advances.`,
@@ -101,7 +109,7 @@ export default class FontMetrics extends Scene {
         id: 'rulers',
         title: `The upper marker went ${GAP} past a JetBrains Mono ruler`,
         line: 'Upper ticks: Garamond’s advances, as drawn. Lower: JetBrains Mono’s, as measured.',
-        caption: `This is the opening’s upper row, both measurements laid under the words from one start. Slanted lines join each Garamond pen stop to the same stop in JetBrains Mono. Every Garamond glyph here advances less than Mono’s ${monoRun.glyphs[0]!.ax.toFixed(2)}, so the lines fan out glyph by glyph and the rulers end ${(measuredEnd - drawnEnd).toFixed(2)} units apart. The filled marker sits ${GAP} past the Mono ruler’s end, where the layout put it; the ring, ${GAP} past Garamond’s, where the lower row put its marker.`,
+        caption: `Follow the slanted line just after “Ink”. The rulers differ by ${inkError.toFixed(2)} there. Shifting by ${correction.toFixed(2)} would overshoot by ${(correction - inkError).toFixed(2)}. Every Garamond glyph here advances less than Mono’s ${monoRun.glyphs[0]!.ax.toFixed(2)}, so the error grows as you add letters. At the full length that same shift takes the solid dot exactly to the ring.`,
         state: rulers,
         describe: (st) => {
           const { drawn, measured, markers } = st.rulers;
@@ -139,7 +147,7 @@ export default class FontMetrics extends Scene {
         widths === 'natural'
           ? 'Under each box: how far its word was stretched to fit. Here, not at all.'
           : 'Under each box: how far its word was stretched to fit the width Inter would need.',
-      caption: widths === 'natural' ? 'Rayner measures Ink and Paper in EB Garamond before the layout sizes their boxes. Both words keep their natural proportions, so both stretch factors are ×1.000. If the layout had used Inter’s estimates instead, would both words stretch by the same factor?' : 'The layout used Inter estimates, then the renderer fitted the Garamond words to those recorded widths. Each factor is a word’s recorded width over its own Garamond advance, and Paper’s is larger than Ink’s, so no single scale turns Inter widths into Garamond ones. This is the misplaced marker’s problem again: one face was measured and another drawn.',
+      caption: widths === 'natural' ? 'Rayner measures Ink and Paper in EB Garamond before the layout sizes their boxes. Both words keep their natural proportions, so both stretch factors are ×1.000. Try Inter estimates. Compare the factors below Ink and Paper. Would dividing both by the factor for Ink restore Paper too?' : 'The layout used Inter estimates, then the renderer fitted the Garamond words to those recorded widths. Each factor is a word’s recorded width over its own Garamond advance, and Paper’s is larger than Ink’s, so no single scale turns Inter widths into Garamond ones. Divide both by the factor for Ink. Paper stays stretched. Switch to measured widths to see both return to ×1.000.',
     });
     await s.clear();
     const d = await s.show(widths === 'natural' ? { source: DIAGRAM, lettering: 'natural' } : { source: DIAGRAM });

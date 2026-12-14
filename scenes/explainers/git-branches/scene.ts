@@ -1,3 +1,4 @@
+import { table } from '../../../explain/drawing.ts';
 import { Scene } from '../../../src/index.ts';
 import { setting, settingsOf, stage } from '../../../explain/index.ts';
 import type { DrawContext, ExplainerMeta } from '../../../explain/index.ts';
@@ -86,15 +87,27 @@ export default class GitBranches extends Scene {
         caption: advanced
           ? 'Here main still points at A, B’s parent. git merge feature moves main to B without a new commit, which Git calls a fast-forward, and colour.txt turns green. Git fast-forwards by default; the option --no-ff would make a merge commit here anyway, by choice, though no edit would be lost without one.'
           : 'Here main made C, adding Home. B does not contain C, so moving main to B would drop that edit from main’s history. git merge feature creates M with parents C and B, keeping green and Home. --no-ff can request a commit even when a fast-forward could keep both histories.',
-        predict: { ...predictMerge(empty), prompt: 'Suppose main makes an empty commit C after A. What does git merge feature do by default?' },
+        predict: { ...predictMerge(empty), reveal: 'empty', prompt: 'Suppose main makes an empty commit C after A. What does git merge feature do by default?' },
         state: shown(other),
         draw: drawMerge,
+      },
+      {
+        id: 'files',
+        title: 'Two checkouts after merging',
+        line: 'Can the files tell you which merge needed a commit?',
+        caption: 'One checkout came from a fast-forward. The other began with an empty commit on main. Look for evidence of that commit in the files. What would you need to know about B’s parents to decide?',
+        state: { files: [currentFiles(gitStory(false).at(-1)!), currentFiles(empty)] },
+        draw: (st: { files: ReturnType<typeof currentFiles>[] }, s: DrawContext) =>
+          table(s, ['Checkout', 'colour.txt', 'title.txt'], st.files.map((files, i) => ({
+            key: String(i), cells: [i + 1, files.colour, files.title ?? 'absent'],
+          })), { key: 'checkout-files', columns: { left: -7, right: 7 }, at: [0, 1.5], gap: 1.5, size: 0.7 }),
+        predict: { options: ['The first', 'The second', 'Cannot tell from files'], answer: 'Cannot tell from files' },
       },
       {
         id: 'empty',
         title: 'Even an empty C makes Git create M here',
         line: 'Follow the arrows from B. Can you reach C?',
-        caption: 'Look at the files below M. You get green and no title.txt, just as when main moved straight to B. What changed? C has A’s files but its own identity. Follow B’s arrow back to A and you miss C. M keeps C and B as parents, preserving both histories even when the checked-out files are identical.',
+        caption: 'Files alone cannot decide it. Look at the files below M. You get green and no title.txt, just as when main moved straight to B. What changed? C has A’s files but its own identity. Follow B’s arrow back to A and you miss C. M keeps C and B as parents, preserving both histories even when the checked-out files are identical.',
         state: { frame: empty, files: currentFiles(empty) },
         draw: (st: Shown, s: DrawContext) => picture(s, st.frame, 'M and B have identical files.'),
       },

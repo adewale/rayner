@@ -153,8 +153,8 @@ export default class Refusals extends Scene {
 
     await this.step('turned-back', {
       title: 'The shop refuses your jacket exchange',
-      line: 'Which part of the request needs replacing?',
-      caption: `Your AI agent asks the shop to exchange a jacket. Poppy, the Personal Agent Protocol, separates two proofs. A signed seal identifies the agent and the Session that holds your cart. An access token is the key to your account. The shop replies ${expired.reply.status} ${expired.reply.error}. The key expired overnight. The agent still holds a valid refresh token. What should it try first?`,
+      line: 'Keep what still works. Which repair would you try first?',
+      caption: `Your AI agent asks the shop to exchange a jacket. Poppy, the Personal Agent Protocol, separates two proofs. A signed seal identifies the agent and the Session that holds your cart. An access token is the key to your account. The key expired overnight. The seal is good and the agent still holds a valid refresh token. Before looking at the error number, decide what you can save.`,
       predict: {
         options: [FIX_NAME.refresh, FIX_NAME['sign-in'], FIX_NAME['new-session']],
         answer: FIX_NAME[expired.fix],
@@ -167,7 +167,7 @@ export default class Refusals extends Scene {
     const noToken = respond(bare.request, bare.company);
     await this.step('slip', {
       title: 'Replace the key, keep the Session',
-      line: 'invalid_token lets this agent refresh.',
+      line: `${expired.reply.status} ${expired.reply.error} lets this agent refresh.`,
       predict: {
         prompt: 'Try the same exchange without an access token. Which permission will the shop request?',
         options: ['orders:read', 'orders:write'], answer: noToken.needs!,
@@ -194,7 +194,12 @@ export default class Refusals extends Scene {
     await this.step('why-400', {
       title: 'What would a 401 cost?',
       line: 'This OAuth library would discard a good token.',
-      caption: 'In our example the library treats 401 as a bad access token. A 400 lets the agent keep its token and repair the seal. Now look for another 400. Does it call for the same fix?',
+      predict: {
+        prompt: `Another 400, now ${answered('end').reply.error}. The seal is valid. Which repair works?`,
+        options: [FIX_NAME.fix, FIX_NAME.refresh, FIX_NAME['new-session']],
+        answer: FIX_NAME[answered('end').fix],
+      },
+      caption: 'In our example the library treats 401 as a bad access token. Here the agent can keep the token and repair the signature. If the Session itself has ended, would signing again recover its cart?',
     });
     this.shown = { whatIf: true };
     await world.sync({ runTime: 0.8 });

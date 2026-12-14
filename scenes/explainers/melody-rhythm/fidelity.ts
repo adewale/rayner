@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import type { Trace } from '../../../explain/testing.ts';
 import { assertStepState, pictureWordsAt } from '../../../explain/testing.ts';
-import {musicStory} from './model.ts';
+import {boundaryClips, musicStory} from './model.ts';
 import type {Timing} from './model.ts';
 
 /** The model has native/exhaustive oracles in model.test.ts. This boundary
@@ -23,6 +23,14 @@ export function check(trace:Trace,values:Record<string,string>) {
   assert.ok(pictureWordsAt(trace, 'bar').full.includes(`B, counting eight beats: C on 1, D on 2, E on 3, G on ${G}, E on ${E}`));
   assert.ok(pictureWordsAt(trace, 'rhythm').full.includes(`B, counting eight beats: C on 1, C on 2, C on 3, C on ${G}, C on ${E}`));
   for(const step of trace.steps) {
+    if (step.step === 'edit') {
+      const clips = boundaryClips(96);
+      assertStepState(trace, 'edit', { clips, bpm: 96 });
+      assert.deepEqual(step.meta.audio, { clips });
+      assert.deepEqual(clips[0]!.notes, musicStory('syncopated',96).clips[1]!.notes);
+      assert.deepEqual(clips[1]!.notes.map(n => n.at), [0,1,2,3.5,4,5,6,7]);
+      continue;
+    }
     const clips=step.step==='rhythm'?m.flat:m.clips;
     assertStepState(trace,step.step,{clips,bpm:m.bpm,beatMs:m.beatMs,timing:m.timing,movedStarts:m.movedStarts,movedDurations:m.movedDurations,
       crossing:clips[1]!.notes.filter(n=>n.at<4&&n.at+n.duration>4)});

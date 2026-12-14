@@ -36,11 +36,12 @@ export function room(s: DrawContext, days: readonly number[], dates: readonly st
  */
 export function pairGrid(
   s: DrawContext,
-  { you, people: n, count, chance, matched: matchedPairs, footer }:
-    { you: boolean; people: number; count: number; chance: number; matched: readonly (readonly number[])[]; footer: string },
+  { you, people: n, count, chance, matched: matchedPairs, footer, reserve = false, newcomer = false }:
+    { you: boolean; people: number; count: number; chance: number; matched: readonly (readonly number[])[]; footer: string; reserve?: boolean; newcomer?: boolean },
 ): Group {
-  const cell = Math.min(0.32, 5.3 / (n - 1)),
-    x0 = -((n - 1) * cell) / 2,
+  const columns = reserve ? n : n - 1,
+    cell = Math.min(0.32, 5.3 / columns),
+    x0 = -(columns * cell) / 2,
     y0 = 2.25;
   const at = (row: number, col: number): [number, number] => [x0 + (col + 0.5) * cell, y0 - (row - 0.5) * cell];
   const square = (row: number, col: number, fill: string, opacity: number, size = 0.82) =>
@@ -51,7 +52,7 @@ export function pairGrid(
   // squares last, and inside the complete pair subject, rather than hiding its ink.
   for (let row = 1; row < n; row++) for (let col = 0; col < (you ? 1 : row); col++) {
     if (matches.has(`${row}/${col}`)) matched.add(square(row, col, s.look.bad, 1, 1.3));
-    else squares.add(square(row, col, s.look.emphasis, 0.55));
+    else squares.add(square(row, col, s.look.emphasis, newcomer && row === n - 1 ? 1 : 0.55));
   }
   squares.add(matched);
   keyed(squares, you ? 'birthday-you-lines' : 'birthday-pair-lines');

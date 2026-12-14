@@ -99,10 +99,11 @@ export default class GreatCircle extends Scene {
 
     // The aha: the same globe, turned. The viewpoint is state; the view tweened over its pitch draws
     // the globe afresh at every angle, so a seek lands on the frame a full play shows.
-    await this.step('turn', {
-      title: 'Turn the globe: seen edge-on, the route is a straight line',
-      line: 'The route never changes; only where you look from does.',
-      caption: 'Keep your eye on the route as the globe turns. The arc flattens and bends the other way. Stop when your eye lies in the sheet and the route appears straight. The route did not change as the globe turned; only where you stood did. Can a flat map do the same?',
+    await this.step('pause', {
+      title: 'The arc looks flatter. Is the trip shorter?',
+      line: 'Follow the two pins and the sheet as the globe tips.',
+      caption: 'Imagine marking the string where it meets each pin. Has either pin moved along the string? Predict the distance when you look straight along the sheet.',
+      predict: { prompt: 'What will the string measure edge-on?', options: ['Less', `${tens(L.km)} km`, 'More'], answer: `${tens(L.km)} km` },
     });
     await s.clear({ runTime: 0.18 });
     const picture = s.view((st, _shown, drawing) => globe(st, drawing));
@@ -112,7 +113,14 @@ export default class GreatCircle extends Scene {
     // The eye moves from one viewpoint to the next: between() gives the viewpoint a fraction of the way.
     const turnTo = (from: Viewpoint, to: Viewpoint, runTime: number) =>
       picture.tween((t) => ({ ...base, viewpoint: between(from, to, t) }), { runTime });
-    await this.play(new Succession([turnTo(HELD, PAST, 2.6), turnTo(PAST, EDGE_ON, 1.4)]));
+    const halfway = between(HELD, PAST, 0.5);
+    await this.play(turnTo(HELD, halfway, 1.3));
+    await this.step('turn', {
+      title: `Seen edge-on, the same ${tens(L.km)} km look straight`,
+      line: 'The route never changes; only where you look from does.',
+      caption: 'Watch the arc bend the other way and then flatten again. The route did not change as the globe turned; only where you stood did. Imagine stretching the string between two points on the same latitude. Which latitude has its plane through Earth’s centre?',
+    });
+    await this.play(new Succession([turnTo(halfway, PAST, 1.3), turnTo(PAST, EDGE_ON, 1.4)]));
 
     await s.steps([
       { id: 'north', title: `The sheet tips north, so the route peaks at ${Math.round(L.top.lat)}° N`, line: 'Grey: the equator, the one line of latitude that is a great circle.',

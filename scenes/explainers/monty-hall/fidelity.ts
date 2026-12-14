@@ -8,7 +8,7 @@ import type {Host,Round,RoundEvent} from './model.ts';
  * proves each authored setting puts those answers in its completed steps. */
 export function check(trace:Trace,values:Record<string,string>) {
   // The steps each check below reads, predictions included, in story order; other steps may come and go.
-  assertSteps(trace,['choice','predict','rounds','odds','worlds']);
+  assertSteps(trace,['choice','predict','rounds','odds','worlds','ties']);
   for(const step of trace.steps) {
     // Which picture is showing is not part of the model; monty-hall names it in shown.
     assert.equal((step.state ?? step.after).chapter,undefined,`monty-hall/${step.step}: no chapter in the model`);
@@ -33,7 +33,7 @@ export function check(trace:Trace,values:Record<string,string>) {
   assertStepState(trace,'worlds',{informedWorlds:threeDoorWorlds(choice,'informed'),randomWorlds:threeDoorWorlds(choice,'random'),cells});
   assertStepState(trace,'worlds',{opened,informed:monty(3,'informed'),random:monty(3,'random'),cells,
     seen:{informed:oddsAfter(choice,'informed',opened),random:oddsAfter(choice,'random',opened)}});
-  // The 100-door step is gone: its numbers are now only in a check question, from monty(100, 'random').
+  assertStepState(trace,'ties',{tie:{cells:threeDoorCells(choice,'leftmost'),seen:oddsAfter(choice,'leftmost',opened)}});
   if(host==='random') assert.match(String(trace.steps[0]!.meta.caption),/happened to reveal a goat/);
   // The reveal step, and with it the strategy setting and one round's win or loss, is gone.
   assert.ok(!trace.steps.some(s=>s.step==='reveal'||s.step==='many'||s.step==='rules'));

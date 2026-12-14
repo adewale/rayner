@@ -170,7 +170,7 @@ export default class Ext4SpaceExplainer extends Scene {
       line: `Predict: you haven’t added files yet. Where did ${size === '1g' ? bytesOf(gone) : gib(gone)} go?`,
       predict: { options: ['Mostly free but reserved', 'Mostly in use'], answer: held > l.metadata ? 'Mostly free but reserved' : 'Mostly in use' },
       // Linux super.c:6807-6831 ext4_statfs; measured with statfs on the mounted filesystem.
-      caption: `Does unavailable mean occupied? We formatted ${grouped(l.blocks)} blocks of ${BLOCK} bytes with mkfs.ext4 1.47.3, using its defaults. After mounting, df showed ${grouped(sp.users)} blocks available to ordinary users. Of the ${grouped(gone)} missing blocks, are more already in use or still free but reserved?`,
+      caption: `Your account runs out of space, yet an administrator can still write to the same disk. How? Start just after formatting with mkfs.ext4 1.47.3 defaults. Each block holds ${BLOCK} bytes. Of the ${grouped(gone)} blocks missing from your allowance, are more in use or free but reserved?`,
     });
     this.state.df = { blocks: l.blocks, users: sp.users, gone, pie: openPie };
     const disk = await s.show(answerSource(this.state), { box: PIE });
@@ -200,7 +200,7 @@ export default class Ext4SpaceExplainer extends Scene {
       // mke2fs.c:2375-2378, 2832-2833; mke2fs.8.in:637-644; Linux super.c:4255-4283, balloc.c:620-665.
       caption: `${answer}. Metadata uses ${grouped(l.metadata)} blocks (${of(l.metadata)}). Without -m, mke2fs reserves ${grouped(sp.root)} blocks for root. At mount the kernel holds back ${grouped(sp.kernel)} more${
         kernelDrawn ? '' : `, ${of(sp.kernel)}, too thin to draw`
-      }. Of the ${grouped(gone)} unavailable blocks, ${grouped(held)} are still free.`,
+      }. Of the ${grouped(gone)} unavailable blocks, ${grouped(held)} are still free. Does lowering the reserve shrink metadata?`,
     });
     await s.clearOverlays();
     this.state.reserve = {
@@ -307,6 +307,7 @@ export default class Ext4SpaceExplainer extends Scene {
 
     // ------------------------------------------------------------------ the rest
     await this.step('other', {
+      kind: 'detail',
       title: `The other ${grouped(l.other)} blocks: copies, bitmaps and the first files`,
       line: `Superblock copies in ${l.superGroups} of ${grouped(l.groups)} groups; two bitmaps in every group.`,
       // closefs.c:23-55 (sparse_super); initialize.c:58-86 (reserved GDT); mke2fs.c:475-555, 3656-3667.
@@ -395,8 +396,8 @@ export default class Ext4SpaceExplainer extends Scene {
       line: `Metadata falls from ${all.map((a) => share(a.x, a.x.layout.metadata)).join(' to ')} of the disk as disks grow.`,
       caption: `Metadata shrinks as a share of the disk, from ${all.map((a) => share(a.x, a.x.layout.metadata)).join(' to ')}, because the journal stops at 1 GiB and larger disks get fewer inodes per byte. ${
         m === 0
-          ? 'With no root reserve, almost everything else is for users.'
-          : `A ${m}% reserve grows with the disk: at 20 TiB it is ${bytesOf(all[2]!.x.root)}, ${times(all[2]!.x.root, all[2]!.x.layout.metadata)} the metadata.`
+          ? 'Now switch back to -m 5. Watch the user share fall while the metadata share stays put. The same free blocks have changed hands.'
+          : `A ${m}% reserve grows with the disk: at 20 TiB it is ${bytesOf(all[2]!.x.root)}, ${times(all[2]!.x.root, all[2]!.x.layout.metadata)} the metadata. Choose -m 0 here. Which share rises by exactly what root gives up?`
       }`,
     });
     await s.clear();

@@ -3,15 +3,15 @@
 - **Reader:** has never played the puzzle.
 - **Answer:** the smaller tower moves twice and the largest disk once.
 - **Changed condition:** add a disk. The whole old puzzle now has to be solved twice, once on each side of the new largest disk’s move.
-- **Reader's own work:** choose where the smaller disks must wait, then solve the puzzle from A.
+- **Reader's own work:** choose where the smaller disks must wait, finish from the largest disk’s landing, then solve from A.
 - **Checked against:** nothing external. In `model.test.ts`, a search of every arrangement from two through six disks checks the shortest solution for each size.
 - **Grounding:** none
 - **Leaves out:** extra pegs and other rules.
 
 ## Check yourself
 
-1. Suppose the tower must end on B instead. Where must disks 1 and 2 be when disk 3 moves directly from A to B?
-   On C. Disk 3 needs B empty to land there.
+1. Disks 1 and 2 are on C. Disk 3 is on B. Where must both small disks go before disk 3 can move directly to C?
+   On A. Disk 3 must be uncovered on B and C must be empty to receive it. Only A can hold the smaller disks.
 2. If three disks take seven moves, how many do four need?
    Fifteen. Move the top three to B in seven moves, move disk 4 to C, then bring the three across in seven more.
 

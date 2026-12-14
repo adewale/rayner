@@ -153,7 +153,7 @@ export default class IcalRecurrenceExplainer extends Scene {
       title: 'Inviting Bob to one meeting stores a second VEVENT',
       line: `Same UID, and RECURRENCE-ID ${GUEST_MEETING} names the third meeting.`,
       // RFC 5545 §3.8.4.4, lines 6294–6306: UID names the set, RECURRENCE-ID one instance, by its original start.
-      caption: `Alice invites Bob to the third meeting only. Her app keeps the repeating record (the master) and adds an exception (an override). Two fields tell the app what to replace. The UID identifies the series. RECURRENCE-ID identifies one meeting by its original start, ${GUEST_MEETING}. Bob gets that override without the master, so his calendar has no rule to generate the other dates.`,
+      caption: `Start with Bob’s empty calendar. Alice invites Bob to the third meeting only. Her app keeps the repeating record (the master) and adds an exception (an override). Two fields tell the app what to replace. The UID identifies the series. RECURRENCE-ID identifies one meeting by its original start, ${GUEST_MEETING}. Bob gets that override without the master, so his calendar has no rule to generate the other dates.`,
     });
     this.state.invite = calendarObject(INVITED);
     await updateCalendar(0.45);
@@ -162,7 +162,7 @@ export default class IcalRecurrenceExplainer extends Scene {
     const guestMeeting = bob.meetings.find(m => m.slot === GUEST_MEETING);
     await this.step('change', {
       predict: {
-        prompt: 'What will Bob find for week three on this server?',
+        prompt: 'Rebuild week three using only what Bob received. What remains on this server?',
         options: ['Meeting', 'Cancelled meeting', 'No entry'],
         answer: !guestMeeting ? 'No entry' : guestMeeting.cancelled ? 'Cancelled meeting' : 'Meeting',
       },
@@ -220,9 +220,9 @@ export default class IcalRecurrenceExplainer extends Scene {
         line: 'Each row is one calendar, over the six weeks of Alice’s rule.',
         caption:
           change === 'skip'
-            ? `The same cancellation reaches two different objects. Alice’s holds the master, whose RRULE gives six weeks, so her app takes the third out with EXDATE:${GUEST_MEETING}, leaving ${numberWord(alice.meetings.length)} meetings. Bob’s holds the override for ${day(GUEST_MEETING)} and no master. His other five weeks are empty because nothing in his copy generates them, and the iTIP ${sent.at(-1)} marks the one VEVENT he has STATUS:CANCELLED.`
+            ? `Keep week three’s original start as the lookup key. Alice’s holds the master, whose RRULE gives six weeks, so her app takes the third out with EXDATE:${GUEST_MEETING}, leaving ${numberWord(alice.meetings.length)} meetings. Bob’s holds the override for ${day(GUEST_MEETING)} and no master. His other five weeks are empty because nothing in his copy generates them, and the iTIP ${sent.at(-1)} marks the one VEVENT he has STATUS:CANCELLED.`
             : change === 'move'
-              ? `Alice’s object now holds the master and ${counted(na.overrides, 'override', { words: true })}: the one that invited Bob, and a new one that moves the second meeting to ${short(MOVED_TO)}. Bob’s holds the one override he attends and no master. The iTIP ${sent.at(-1)} the server sends him carries that override again, so his calendar shows the third week and nothing of the move.`
+              ? `Week three keeps its original start. Alice’s object now holds the master and ${counted(na.overrides, 'override', { words: true })}: the one that invited Bob, and a new one that moves the second meeting to ${short(MOVED_TO)}. Bob’s holds the one override he attends and no master. The iTIP ${sent.at(-1)} the server sends him carries that override again, so his calendar shows the third week and nothing of the move.`
               : `Alice’s object holds the master, whose RRULE gives all six weeks, and the override that puts Bob in the third. Bob’s holds that override and no master, so his calendar shows the third week and no other.`,
         state,
         draw: copiesPicture,

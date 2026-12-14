@@ -13,7 +13,7 @@ const close = (a: number, b: number) => Math.abs(a - b) < 0.02;
 test('unified-diff: the file on stage is the model’s at every step, and the frame and the brace sit on the lines the model names', async () => {
   const wrong = apply(LOOKALIKE, [HUNK]);
   assert.ok(wrong.ok);
-  const steps = ['patch', 'header', 'apply', 'yours', 'search', 'result', 'wrong'];
+  const steps = ['patch', 'header', 'apply', 'yours', 'search', 'result', 'wrong', 'guard'];
   const seen: Record<string, string[]> = {};
   const project = await loadProject(UnifiedDiff, import.meta.dirname, {
     atRest(scene, { name: step }, values) {
@@ -67,6 +67,12 @@ test('unified-diff: the file on stage is the model’s at every step, and the fr
         const at = yours.ok ? yours.placements[0]!.at : HUNK.oldStart;
         assert.ok(close(rowOf('card', 1), rowOf('copy', at)), `the hunk’s lines are level with line ${at}`);
         spans('frame', 'copy', at, at + oldSide(HUNK).length - 1);
+      }
+      if (step === 'guard') {
+        assert.deepEqual(lines('copy'), LOOKALIKE);
+        assert.deepEqual(lines('card'), BEFORE);
+        spans('mismatch', 'copy', 1, 1);
+        spans('mismatch', 'card', 1, 1);
       }
       if (step === 'wrong') {
         assert.deepEqual(lines('copy'), wrong.file);

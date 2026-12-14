@@ -18,6 +18,12 @@ export function check(trace: Trace): void {
   });
   // The failure and the fix, from the same hand: boxes a free hand places drift apart between two
   // seeds by far more than two drawings that trace one fixed route ever differ.
+  const single = after('freehand').freehand as { singleOffsets: number[]; singleMisses: number };
+  assert.equal(single.singleOffsets.length, marks.words);
+  assert.ok(single.singleOffsets[0]! > 0);
+  assert.equal(new Set(single.singleOffsets).size, 1);
+  assert.equal(single.singleMisses, 0);
+  assert.equal(trace.steps.find(s => s.step === 'hand')!.meta.predict?.answer, 1);
   const drift = after('reader-drift') as { apart: number[] };
   const fixed = after('reader-separate') as { stray: number; between: number };
   assert.ok(fixed.stray <= strayBound && fixed.between <= 2 * strayBound);

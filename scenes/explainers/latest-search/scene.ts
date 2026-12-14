@@ -38,7 +38,7 @@ export default class LatestSearchExplainer extends Scene {
     setting('order', 'First reply in the two-search race', [
       ['new-first', `“${TYPED.B}” answers first`],
       ['old-first', `“${TYPED.A}” answers first`],
-    ]),
+    ], 'old-first'),
   ];
   override async construct() {
     const order = settingsOf(this, LatestSearchExplainer).order;
@@ -131,7 +131,7 @@ export default class LatestSearchExplainer extends Scene {
     await s.steps([{
       id: 'repeat',
       title: `Two checks for the same query, “${current.query}”`,
-      line: `Tickets arrive in order ${arrivals.map(r => r.ticket).join(', ')}. Which count should stay?`,
+      line: `Tickets arrive in order ${arrivals.map(r => r.ticket).join(', ')}. Can checking the query alone keep the freshest count?`,
       caption: `Read the queries in ticket order to see what you typed, then read down the table to see what came back. Ticket ${current.ticket} started last. ${arrivals.some(r => r.byTicket === null) ? 'A dash means nothing has been published. ' : ''}Ticket ${stale.ticket} also searched for “${current.query}”, so the text check shows its older count of ${stale.hits}. The ticket check ${stale.byTicket === null ? 'waits for the current reply' : `keeps the newer count of ${stale.byTicket}`}. The same words can name two different requests.`,
       state: { arrivals },
       draw: (st, s) => {

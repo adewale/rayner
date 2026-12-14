@@ -1,4 +1,5 @@
 import type { Evidence, Box } from '../../../src/index.ts';
+import { table } from '../../../explain/drawing.ts';
 import { Scene, FadeOut } from '../../../src/index.ts';
 import { stage, setting, settingsOf, regionBox, answerOf, having } from '../../../explain/index.ts';
 import type { DiagramPicture, Side, View, ExplainerMeta } from '../../../explain/index.ts';
@@ -321,7 +322,12 @@ export default class GitExplainer extends Scene {
     }
 
     // ── head: the branch moves; HEAD follows it ─────────────────────────
+    const renamed = secondCommit('rename');
     await this.step('head', {
+      predict: {
+        prompt: 'Start from commit one. Rename hello.txt to greeting.txt. How many new objects does that commit need?',
+        options: ['1', '2', '3'], answer: String(renamed.written.length), reveal: 'rename',
+      },
       title: 'Moving main to commit two changes one reference',
       line: 'refs/heads/main now holds commit two’s id; no object is copied.',
       caption: 'main now names commit two. Moving this reference does not copy the objects it reaches, and the parent link keeps commit one reachable. The content objects remain immutable while the branch name moves. This is the logical object model; compression of those objects on disk is a separate question.',
@@ -402,5 +408,22 @@ export default class GitExplainer extends Scene {
     await note('parent', 'edge:C2->C1#0', 'parent', 'below');
     await bodyCode.focus(0, 1);
     Object.assign(this.state, { shared: reused });
+
+    const entry = treeOf(renamed.repo, renamed.t2).entries[0]!;
+    await s.steps([{
+      id: 'rename',
+      title: 'A rename writes a tree and a commit',
+      line: 'Which column keeps the same id?',
+      caption: `The name changed in the tree entry. Compare the blob ids top to bottom. The same six bytes still give ${short(hello)}. The new tree names that blob, and the new commit records the new tree. An edit to the contents would also require a new blob here.`,
+      state: {
+        rows: [
+          { file: 'hello.txt', blob: hello, tree: t1, commit: c1 },
+          { file: entry.name, blob: entry.id, tree: renamed.t2, commit: renamed.c2 },
+        ],
+      },
+      draw: (st, drawing) => table(drawing, ['File', 'Blob', 'Tree', 'Commit'],
+        st.rows.map(r => ({ key: r.file, cells: [r.file, short(r.blob), short(r.tree), short(r.commit)] })),
+        { key: 'rename-ids', columns: { left: -7.5, right: 7.5 }, at: [0, 1.5], gap: 1.5, size: 0.58 }),
+    }]);
   }
 }

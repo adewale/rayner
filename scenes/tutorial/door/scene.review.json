@@ -1,7 +1,8 @@
 {
   "version": 2,
   "subjects": [
-    { "step": "door", "targets": [{ "key": "door:panel" }, { "text": "open" }] },
-    { "step": "locked", "targets": [{ "key": "door:bolt" }, { "text": "locked" }] }
+    { "step": "door", "targets": [{ "key": "door:panel" }, { "key": "door:bolt" }, { "text": "locked" }] },
+    { "step": "locked", "targets": [{ "key": "door:bolt" }, { "text": "locked" }] },
+    { "step": "rule", "targets": [{ "key": "door:panel" }, { "text": "closed" }] }
   ]
 }

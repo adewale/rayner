@@ -12,6 +12,13 @@ import * as mrCache from './code.ts';
 
 /** Each authored scenario's steps against the program the explainer explains. */
 export async function check(trace: Trace, values: Record<string, string>, { scenario, walks }: FidelityRun): Promise<void> {
+  assertStepState(trace, 'cached-null', {
+    guard: 'if (hit) return hit;',
+    lookups: [
+      { user: 'Ada', first: 1, saved: 'object', second: 0, total: 1 },
+      { user: 'Absent', first: 1, saved: 'null', second: 1, total: 2 },
+    ],
+  });
   assertStepState(trace, 'request', {
     request: values.request,
     reads: values.request === 'hit' ? 0 : 1,

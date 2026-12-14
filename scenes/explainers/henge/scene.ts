@@ -41,6 +41,8 @@ export default class Henge extends Scene {
       'https://www.nesdis.noaa.gov/about/k-12-education/understanding-our-planet/why-does-earth-have-seasons',
     ],
     claims: [
+      { says: 'A street the sunset never reaches', shown: true as const },
+      { says: 'Only the street turned', shown: true as const },
       { says: 'faces the sunrise only on winter mornings', test: 'model.test.ts: Henge overhead view' },
       { says: 'of the circle is in sunlight', test: 'scene.test.ts: Henge globes' },
       { says: 'goes round a circle about the celestial pole', test: 'model.test.ts: Henge dome: each day’s path' },
@@ -138,9 +140,18 @@ export default class Henge extends Scene {
     await sweep.tween((t) => ({ ...start, longitude: start.longitude + (270 - start.longitude) * t }), { runTime: 4.5, rateFunc: linear });
 
     await s.steps([
-      { id: 'crossings', title: `Across the street in ${month(firstHalf!.date)}, back across it in ${month(secondHalf!.date)}`, line: 'Find the two places where the gold curve cuts the street line.',
-        caption: `Every evening of 2026 as a chart. The half Sun lined up with ${where.street} on ${dayName(firstHalf!.date)} (Day 0) and again on ${dayName(secondHalf!.date)}. A parallel street at the same location with the same horizon would give the same dates. In ${other.city}, ${other.street} points ${offWest(other.bearing)}. Switch cities. Do the crossings move closer together or farther apart?`,
+      { id: 'crossings',
+        predict: {
+          prompt: 'Rotate the street to point 4° farther north than the northernmost sunset. How many crossings remain?',
+          options: ['None', 'One', 'Two'], answer: 'None',
+        }, title: `Across the street in ${month(firstHalf!.date)}, back across it in ${month(secondHalf!.date)}`, line: 'Find the two places where the gold curve cuts the street line.',
+        caption: `Every evening of 2026 as a chart. The half Sun lined up with ${where.street} on ${dayName(firstHalf!.date)} (Day 0) and again on ${dayName(secondHalf!.date)}. A parallel street with the same horizon here would give the same dates. Imagine turning it farther north. The street line rises.`,
         state: { bearing: m.bearing, street: where.street, year: m.year, crossings: [firstHalf!, secondHalf!].map((e) => ({ date: e.date, name: dayName(e.date) })) }, draw: annual },
+      { id: 'beyond', title: 'A street the sunset never reaches',
+        line: 'Follow the street line back toward the peak. Where would the two dates meet?',
+        caption: `The gold curve still records exactly the same evenings in ${where.city}. Only the street turned. Even at its northern limit the Sun falls short. Imagine sliding the line back through the peak and the crossings separate again, one on either side of June’s turning point. Try ${other.city} and compare how far apart the real dates are there.`,
+        state: { bearing: Math.max(...m.year.map(day => day.azimuth)) + 4, street: 'New street', year: m.year, crossings: [] },
+        draw: annual },
       { id: 'tilt', kind: 'detail', title: 'One axis direction, opposite sides of the Sun', line: 'Why the Sun’s daily circle shifts: Earth’s tilt, seen from beside its orbit.',
         caption: `Earth’s axis keeps nearly the same direction through the year. In June the north leans sunward; in December it leans away. The red dot is ${where.city} at noon, on the circle Earth’s daily turn carries it round: gold where that circle is in sunlight, dark where it is in night. In June ${percent(june!)} of the circle is in sunlight, in December ${percent(december!)}. Sizes and distances here are schematic.`,
         state: { latitude: m.latitude, tilt: m.tilt, city: where.city, june: day(june!), december: day(december!) }, draw: globes },

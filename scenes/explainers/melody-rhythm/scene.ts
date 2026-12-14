@@ -1,7 +1,7 @@
 import { Scene } from '../../../src/index.ts';
 import { setting, settingsOf, stage } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
-import { BAR, crossesBar, musicStory, NOTE_NAMES, onTheOne } from './model.ts';
+import { BAR, boundaryClips, crossesBar, musicStory, NOTE_NAMES, onTheOne } from './model.ts';
 import { scorePicture } from './picture.ts';
 import { checkedBy } from '../lib/claims.ts';
 
@@ -21,6 +21,8 @@ export default class MelodyRhythm extends Scene {
     ],
     // Sentences about every note or every beat, held in both versions of B (and by the tests at two tempos).
     claims: [
+      { says: 'Only the lower E starts', shown: true as const },
+      { says: 'Only A holds across the 1', shown: true as const },
       {
         says: 'a new note starts on every click',
         test: 'model.test.ts: A starts a note on every beat',
@@ -68,6 +70,7 @@ export default class MelodyRhythm extends Scene {
     }).join(' ');
     const answer = 'The shifted B sounds off the beat because its G starts halfway through beat 4 and holds across the bar line, so the 1 of bar 2 brings no new note.';
     const s = stage(this, { style: 'nord', headingSize: 0.6 });
+    const edit = boundaryClips(bpm);
     await s.steps([
       {
         id: 'listen',
@@ -113,6 +116,11 @@ export default class MelodyRhythm extends Scene {
       },
       {
         id: 'rhythm',
+        predict: {
+          prompt: 'Take the shifted tune. Keep G late but shorten it to half a beat and start E immediately. Where does E start?',
+          options: ['Before the bar line', 'On the bar line', 'After the bar line'],
+          answer: edit[1]!.notes[4]!.at === BAR ? 'On the bar line' : edit[1]!.notes[4]!.at < BAR ? 'Before the bar line' : 'After the bar line',
+        },
         title: holds ? 'With every pitch C, B still skips the 1' : 'With every pitch C, A and B play one rhythm',
         line: 'Tap again, or trace the dots. Each version keeps its own starts and lengths.',
         caption: holds
@@ -125,6 +133,18 @@ export default class MelodyRhythm extends Scene {
           accent: true,
           onsets: true,
           footer: st.crossing.length ? 'Every pitch C. Red dot: a start between beats' : 'Every pitch C. Blue dot: a start on a beat',
+        }),
+      },
+      {
+        id: 'edit',
+        title: 'One edit brings E back onto the beat',
+        line: 'New comparison. A holds G across the line. B cuts it short.',
+        caption: 'Tap “4 and 1” against the vertical beat lines. Both Gs start on “and”. Only the lower E starts on “1”. Play each version and follow D next. The lower E borrows half a beat from G, so both Ds still arrive together. A late start and a hold across a strong beat can happen separately.',
+        state: { clips: edit, bpm },
+        audio: { clips: edit },
+        draw: (st, s) => scorePicture(s, st.clips, {
+          accent: true, marked: note => note.midi === 67, lit: onTheOne,
+          footer: 'Both Gs start late. Only A holds across the 1.',
         }),
       },
     ]);

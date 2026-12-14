@@ -124,6 +124,7 @@ h2{font-size:1rem;line-height:1.4;margin:24px 0 8px;text-wrap:balance}
 .predict-said,.predict-reveal span{font-size:.9375rem}
 .predict-said{color:var(--muted)}
 .predict-reveal{display:grid;gap:6px}
+.compare-result{display:flex;align-items:center;min-height:44px;font-size:.9375rem;overflow-wrap:anywhere;text-underline-offset:.18em}
 .predict-reveal:empty{display:none}
 .predict-reveal p[data-outcome=right]::before{content:"\2713\00a0"}
 .predict-reveal p[data-outcome=wrong]::before{content:"\2717\00a0"}

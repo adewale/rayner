@@ -40,6 +40,21 @@ test('a clean scene passes every gate', async () => {
   assert.equal((report.scenarios as unknown[]).length, 1);
 });
 
+test('a held picture can hand control to the reader once, but repeating the same controls adds nothing', async () => {
+  const held = (repeat: boolean) => scene(`
+    await s.steps([
+      { id:'one', title:'A switch', caption:'Look at the lamp.' },
+      { id:'two', title:'Try it', caption:'Press toggle.', live:true },
+      ${repeat ? "{ id:'three', title:'Again', caption:'Same controls.', live:true }" : ''}
+    ], {
+      events:['toggle'], next: state => ({on: !state.on}),
+      draw: state => new Text(state.on ? 'Lit' : 'Dark', {fontSize:0.65})
+    });
+  `, '', 'state={on:false};');
+  await checked(await write(held(false)));
+  await assert.rejects(checked(await write(held(true))), /Each step must change the picture[^]*three/);
+});
+
 test('view fidelity compares rendered paint, paths and clips, with clean and position controls', async (t) => {
   const alterations = {
     clean: '',

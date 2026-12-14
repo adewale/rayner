@@ -61,9 +61,15 @@ test('both piano rolls put every played pitch, onset and duration at its stated 
     atRest(scene, step, values) {
       const flat = step.name === 'rhythm';
       for (const [lane, id] of ['a', 'b'].entries()) {
-        const shifted = id === 'b' && values.timing === 'syncopated';
+        const edited = step.name === 'edit';
+        const shifted = edited || (id === 'b' && values.timing === 'syncopated');
         const starts = shifted ? [0, 1, 2, 3.5, 4.5, 5, 6, 7] : [0, 1, 2, 3, 4, 5, 6, 7];
         const duration = shifted ? [1, 1, 1.5, 1, 0.5, 1, 1, 1] : Array(8).fill(1);
+        if (edited && lane === 1) {
+          starts[4] = 4;
+          duration[3] = 0.5;
+          duration[4] = 1;
+        }
         const names = flat ? Array(8).fill('C') : ['C', 'D', 'E', 'G', 'E', 'D', 'C', 'C'];
         const heights = flat ? Array(8).fill(0) : [0, 0.5, 1, 1.5, 1, 0.5, 0, 0];
         for (let i = 0; i < 8; i++) {
@@ -79,7 +85,8 @@ test('both piano rolls put every played pitch, onset and duration at its stated 
           assert.equal(text.text, names[i]);
           // The pulse outlines A's two bar starts. The answer outlines starts on beat five
           // and marks B's G, whether it ends on that beat or holds across it.
-          const outlined = (step.name === 'pulse' && lane === 0 && (i === 0 || i === 4)) ||
+          const outlined = (edited && (i === 3 || (lane === 1 && i === 4))) ||
+            (step.name === 'pulse' && lane === 0 && (i === 0 || i === 4)) ||
             (step.name === 'bar' && ((lane === 1 && i === 3) || (i === 4 && !shifted)));
           assert.equal(rect.style.strokeWidth, outlined ? 0.065 : 0.03, `${step.name} ${id}/${i} outline`);
           notes++;
@@ -90,7 +97,7 @@ test('both piano rolls put every played pitch, onset and duration at its stated 
   });
   // Two versions of B. Tempo changed no picture's notes.
   assert.equal(project.scenarios.length, 2);
-  // Four steps in each of two scenarios, sixteen notes a picture (timing merged into bar, phrase cut).
-  assert.equal(pictures, 8);
-  assert.equal(notes, 128);
+  // Five steps in each of two scenarios, sixteen notes a picture (timing merged into bar, phrase cut).
+  assert.equal(pictures, 10);
+  assert.equal(notes, 160);
 });

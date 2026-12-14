@@ -6,7 +6,7 @@ import { Group, Rectangle, Text, Line, keyed } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
 import { gaveUp, task, PARTICIPANTS, colourOf, RGB, MEANING, COLOURS, SCORE, SESSION, quitters } from './model.ts';
 import type { Participant, Colour } from './model.ts';
-import { flow, label } from '../../../explain/drawing.ts';
+import { flow, label, table } from '../../../explain/drawing.ts';
 import type { StagedStep } from '../../../explain/index.ts';
 import { numberWord } from '../lib/format.ts';
 // Locations and observations: the report's task findings, pages 11, 21–22, 25–26, 34 and 40.
@@ -96,7 +96,7 @@ export function frames(p: Participant): [StagedStep<TaskFrame>, StagedStep<Sampl
       id: 'reader-sample',
       title: `${people(stuck, true)} of the six gave up on ${named[n]}`,
       line: `The others: ${rest.join(', ')}.`,
-      caption: `Count the labels that say “Could not complete”. ${row.includes('gray') ? '“Outside study scope” means the researchers excluded that approach. ' : ''}Across all eleven tasks, do the give-ups cluster around just a few people?`,
+      caption: `Find someone who finished the task and someone who gave up. Both faced the same command in the same place. ${row.includes('gray') ? 'Set aside attempts the study excluded. ' : ''}Everyone also completed another menu task, changing the sort order. Across tasks, did the same few people keep giving up?`,
       state: { task: n, outcomes },
       draw: (st, s) =>
         new Group(
@@ -120,6 +120,20 @@ export function frames(p: Participant): [StagedStep<TaskFrame>, StagedStep<Sampl
         ),
     },
   ];
+}
+
+/** A proposed comparison. Neither group has run, so neither has an observed rate. */
+export function trial(): StagedStep<{ groups: string[][] }> {
+  return {
+    id: 'trial',
+    title: 'Would a visible Undo button help?',
+    line: 'Run the same task with two new groups. Neither outcome is known.',
+    caption: 'Randomly assign new users to the two versions. Give identical instructions, then compare the fraction who abandon Undo. If only the button group gets training, a better result could come from training. The six original sessions give us a reason to test this change, but no result for either new group.',
+    state: { groups: [['A', 'Menu only', 'Unknown'], ['B', 'Menu + button', 'Unknown']] },
+    draw: (st, s) => table(s, ['Group', 'Undo', 'Gave up'], st.groups, {
+      key: 'trial', columns: [-5.3, 0, 5.3], at: [0, 2], gap: 1.6,
+    }),
+  };
 }
 
 /** The stage's colours the scene's pictures use. */

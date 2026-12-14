@@ -56,7 +56,7 @@ export default class CachePolicies extends Scene {
     await play(fill);
     await this.step('evict', {
       title: `${incoming} evicts opposite ends`, line: `${answer}.`,
-      caption: `${answerOf(this)}. Find ${repeat[0]} in the two rows. On a hit, move it to the front. On a miss, cross out the victim and put ${repeat[0]} first. Now look for ${repeat[1]}. Did the previous request just evict it?`,
+      caption: `${answerOf(this)}. Find a single request that puts LRU ahead. Undo it and find one that puts MRU ahead. Look for a key present in only one row. Reset before trying the sequence below.`,
       predict: {
         prompt: `Who gets more hits over ${repeat.join(' ')}?`,
         options: ['LRU', 'MRU', 'Tie'],
@@ -64,6 +64,13 @@ export default class CachePolicies extends Scene {
       },
     });
     await play([eviction]);
+
+    new Machine(this, {
+      events: KEYS, next: request, views, runTime,
+      // Check every prefix of the reader's four requests, including the empty one.
+      limit: 1 + 4 + 16 + 64 + 256,
+      bound: st => st.history.length >= requests.length ? 'Reset to compare another four requests' : undefined,
+    }).offer();
 
     const hits = (p: Policy) => repeat.filter((_, i) => rest[i]![p].hit);
     const evictsNext = (p: Policy) => repeat.every((key, i) => states[SLOTS + i]![p].evicted === key);
@@ -82,7 +89,7 @@ export default class CachePolicies extends Scene {
       caption: `${explanation} Choose ${listed(KEYS, { or: true })} for the ${requests.length === 8 ? 'ninth' : 'next'} request, then choose two more. Use Undo or Reset to compare another sequence.`,
     });
     await play(rest);
-    // Offer only after the guided run. Undo and Reset return to this comparison.
+    // Offer again after the guided run. Undo and Reset return to this comparison.
     new Machine(this, {
       events: KEYS, next: request, views, runTime,
       bound: st => st.history.length >= limit ? `This comparison stops after ${numberWord(limit)} requests; Undo or Reset to try another continuation` : undefined,

@@ -328,6 +328,11 @@ export default class IsDigitExplainer extends Scene {
     await s.steps([
       {
         id: 'outcome',
+        predict: {
+          prompt: 'Test isdigit() twice. Which input does it reject even though int() succeeds?',
+          options: ['²', '-7', 'Neither'],
+          answer: '-7',
+        },
         title:
           run.outcome === 'parsed'
             ? `${guard}() and int() agree on ${c.char}`
@@ -365,7 +370,7 @@ export default class IsDigitExplainer extends Scene {
       title: 'For one character, only isdecimal() matches int()',
       line: 'To test a whole string, call int() and catch ValueError.',
       // functions.rst:1078-1082: int() takes a sign, surrounding whitespace and single underscores.
-      caption: `Each row counts characters a guard lets through even though int() rejects them. Select ² and switch between isdigit() and isdecimal(). Which guard blocks the error? Now try the opposite mistake. Would you reject “-7” because the minus sign fails isdecimal()? int("-7") returns -7. For a whole string, let the parser decide and catch ValueError.`,
+      caption: `Run both tests. "²".isdigit() passes but int("²") raises ValueError. "-7".isdigit() fails because of the sign, yet int("-7") returns -7. Switching to isdecimal() fixes the first error. The table counts single characters, so it cannot expose the second. For whole strings try int() and handle ValueError.`,
     });
     await s.clear();
     this.state.accepts = Object.fromEntries(PREDICATES.map((k) => [k, accepts(k)]));

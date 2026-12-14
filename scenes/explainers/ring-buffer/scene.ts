@@ -7,7 +7,6 @@ import { queueOrder, ringStart, ringNext } from './model.ts';
 import type { RingState, RingEvent } from './model.ts';
 import { frames as readerFrames, arrayQueue, outcome, SLOTS, C, R, SLOT, angle, polar, pushArg, pointer, pointerAt, drawRing, drawOverview, sayOverview, sayRing } from './picture.ts';
 import type { Ink } from './picture.ts';
-import { counted } from '../lib/format.ts';
 
 // Show the body of the operation in progress, with this ring's capacity in place of this.capacity.
 const PUSH = [
@@ -83,23 +82,24 @@ export default class RingBufferExplainer extends Scene {
       throw new Error('The wrap and refusal examples need five pushes into an empty five-slot ring before push 6');
     }
     const written = full.marks[0]!.slot;
-    const positions = ['Both at slot 0', `Head at slot 0, tail at slot ${written}`];
-    const answer = full.head === full.tail ? 0 : 1;
+    const start = overviewMachine.spec.start;
+    const sameMarkers = start.head === full.head && start.tail === full.tail;
     await this.step('slots', {
-      title: 'Must every value move when the first leaves?',
-      line: 'Read at H. Write at T. Watch slot 2.',
-      caption: `${answerOf(this)}. Read at head (H) and write at tail (T). Watch 3 when it arrives in slot 2. Can it become first in line without moving?`,
+      title: 'One ring is full. The other is empty.',
+      line: 'H marks the next read. T marks the next write.',
+      caption: `${answerOf(this)}. One ring has never been used. The other took five pushes. The slots are covered. Imagine swapping the rings. What would change in the picture?`,
       predict: {
-        prompt: `After ${counted(fill.length, 'push', { words: true, plural: 'pushes' })}, where will head and tail point?`,
-        options: positions, answer,
+        prompt: 'Using head and tail alone, which ring can pop?',
+        options: ['Ring 1', 'Ring 2', 'Cannot tell from the markers'],
+        answer: sameMarkers ? 'Cannot tell from the markers' : 'Ring 2',
       },
     });
     await s.clear();
     await s.enter(overview, { describe: () => sayOverview(this.state) });
     await this.step('fill', {
-      title: `${positions[answer]}. Length is ${full.length}.`,
+      title: `Both at slot ${full.head}. Only ring 2 can pop.`,
       line: 'Length distinguishes a full ring from an empty one.',
-      caption: `The last push wrote slot ${written}. Tail advances to ${full.tail}. Head stays at 0. When the final slot fills, tail wraps to 0 and meets head again. The same marker positions can mean empty or full: the count tells them apart.`,
+      caption: `You couldn’t tell from the markers. Ring 1 stayed at length ${start.length}. Watch ring 2 fill. After writing slot ${written}, tail wraps to ${full.tail}. The markers look just as they did at the start, but length is now ${full.length}.`,
     });
     await overviewMachine.sendSequence(fill);
 
@@ -117,13 +117,12 @@ export default class RingBufferExplainer extends Scene {
       title: wrap ? 'Answer: reuse slots 0 and 1, with no stored value moved' : 'Push 7 is refused too; the queue is unchanged',
       line: wrap ? 'Follow 3 from head. Which value comes after 5?' : 'Follow 1 from head. Did either push replace it?',
       caption: wrap
-        ? 'Push 6 writes slot 0 and push 7 writes slot 1. Head and tail meet at slot 2, and reading from head gives 3, 4, 5, 6, 7. Each stored value stays in its slot. Use the pop button to test which value leaves first, then push to reuse its slot. Open Details to inspect the code.'
+        ? 'Push 6 writes slot 0 and push 7 writes slot 1. Head and tail meet at slot 2, and reading from head gives 3, 4, 5, 6, 7. Each stored value stays in its slot. Use the pop button five times. Which markers return to their starting positions? Check length before pushing again. Open Details to inspect the code.'
         : 'Push 7 also finds the buffer full. The ring still holds 1 through 5, and the refused values are 6 and 7. Use the pop button to make room, then try push. Open Details to inspect the code.',
     });
     await overviewMachine.sendSequence(finish);
     const result = this.state;
 
-    const start = overviewMachine.spec.start;
     const counters = ['head', 'tail', 'length'] as const;
     await this.step('implementation-slots', {
       kind: 'detail',

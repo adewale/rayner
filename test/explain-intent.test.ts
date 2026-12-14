@@ -210,7 +210,7 @@ test('Hanoi\'s scene declares no title, answer or questions, and its page shows 
     assert.deepEqual(meta.grounding, { grade: 'none' });
     assert.match(html, /<p class="grounding" data-grade="none">Internal checks only for this model\.</);
     assert.match(html, /<details class="grounding-details">.*?a search of every arrangement from two through six disks/);
-    assert.match(html, /Suppose the tower must end on B instead\./);
+    assert.match(html, /Where must both small disks go before disk 3 can move directly to C/);
   } finally {
     await rm(folder, { recursive: true, force: true });
   }

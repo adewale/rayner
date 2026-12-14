@@ -61,6 +61,10 @@ test('the public story compares both rules and shows each ticket decision in bot
     if (['race', 'overwrite', 'reader-guard'].includes(step.name)) {
       expectText('timeline-search:A:label', a);
       expectText('timeline-search:B:label', b);
+      if (step.name === 'race' && !newFirst) {
+        expectText('final-0:label', `Page 1 · ${b}`);
+        expectText('final-1:label', `Page 2 · ${b}`);
+      }
       if (step.name === 'race') expectText('timeline-wants', `The user wants ${b}`);
       else {
         ['nothing', first, last].forEach((text, i) => expectText('timeline-page-off:span:' + i, text));

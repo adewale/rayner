@@ -174,8 +174,28 @@ export default class Statecharts extends Scene {
     // The machine starts off; switching it on and starting a brew takes it to brewing, where POWER_OFF arrives.
     await replay(brew, 'parent', RUNS.coffee.slice(0, 3));
 
-    // 4. Independent features multiply.
+    // 4. the reader places a new feature.
+    await this.step('question', {
+      title: 'Your turn: add a milk frother',
+      line: 'Predict: where does the frother go, and how big is the flat machine?',
+      predict: { prompt: 'How many states would a flat machine need, off included?', options: ['6', '8', '9', '16'], answer: String(frotherFlat.states) },
+      caption:
+        'Imagine adding frothing as a fifth stage after brewing. Could you froth milk while grinding? We need both at once. Pair each stage with still or frothing. How many pairs are possible while on?',
+    });
+    await fresh('question');
+
+    // 5. a second region.
+    await this.step('frother', {
+      title: 'The frother is a second region, beside the brewing cycle',
+      line: `A flat machine would need ${frotherFlat.states} states and ${frotherFlat.transitions} transitions; the statechart draws ${frotherChart.transitions} arrows.`,
+      caption: `Grinding and frothing are both active. Press STOP. Grinding continues because STOP belongs to the frother alone. Undo and try POWER_OFF. Leaving on stops both regions. Every state while on would pair one of the four brewing states with still or frothing, giving ${frotherFlat.states - 1} pairs plus one shared off state. Open Details to test the same idea on a player.`,
+    });
+    // The machine starts off; the transfer answer's events take it to grinding and frothing.
+    await replay(frother, 'frother', RUNS.frother.slice(0, 3));
+
+    // 6. Independent features multiply.
     await this.step('multiply', {
+      kind: 'detail',
       title: 'A media player: two on/off features make four flat states',
       line: `Predict: add a third on/off feature, ${SUBTITLES.region}. How many combinations must the flat states name?`,
       predict: { options: ['6', '8', '9', '12'], answer: String(threeFlat) },
@@ -183,8 +203,9 @@ export default class Statecharts extends Scene {
     });
     await fresh('multiply');
 
-    // 5. Regions: the grid's own words move into two small machines.
+    // 7. Regions: the grid's own words move into two small machines.
     await this.step('regions', {
+      kind: 'detail',
       title: 'Split the box on into two small machines, called regions',
       line: `Send ${RUNS.player.join(', ')}. Will the flat player and the chart ever disagree?`,
       // No, when the flattened player ends every event of the run in the chart's own configuration, as the next step's rows show.
@@ -198,32 +219,14 @@ export default class Statecharts extends Scene {
     this.state = { current: active };
     await morph('regions');
 
-    // 6. Same behaviour, smaller drawing.
+    // 8. Same behaviour, smaller drawing.
     await this.step('flatten', {
+      kind: 'detail',
       title: 'No. Both players reach the same states after each event',
       line: 'Flatten the player and send the same events through both machines.',
       caption:
         'Read across each row after the same event. Both players agree on playback and volume. Only the drawing changes. The chart saves space by describing each feature once, even though all the combinations remain possible.',
     });
     await fresh('flatten');
-
-    // 7. Transfer: the reader places a new feature.
-    await this.step('question', {
-      title: 'Your turn: add a milk frother',
-      line: 'Predict: where does the frother go, and how big is the flat machine?',
-      predict: { prompt: 'How many states would a flat machine need, off included?', options: ['6', '8', '9', '16'], answer: String(frotherFlat.states) },
-      caption:
-        'The frother can be still or frothing at any time while the machine is on, whatever the brewing cycle is doing. Is it a new parent, a new region, or more states in the cycle? And how many states would a flat machine need?',
-    });
-    await fresh('question');
-
-    // 8. The transfer answer: a second region.
-    await this.step('frother', {
-      title: 'The frother is a second region, beside the brewing cycle',
-      line: `A flat machine would need ${frotherFlat.states} states and ${frotherFlat.transitions} transitions; the statechart draws ${frotherChart.transitions} arrows.`,
-      caption: `In a flat machine every state while on would pair one of the four brewing states with still or frothing. That gives ${frotherFlat.states - 1} pairs. Add one for off, when the frother cannot run, for ${frotherFlat.states} states in all. In the chart the frother gets its own region inside on, so POWER_OFF stops both regions. Here the machine is grinding and frothing. Try STOP. Which part keeps running?`,
-    });
-    // The machine starts off; the transfer answer's events take it to grinding and frothing.
-    await replay(frother, 'frother', RUNS.frother.slice(0, 3));
   }
 }

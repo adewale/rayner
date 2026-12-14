@@ -31,6 +31,7 @@ export async function check(trace: Trace, values: Record<string, string>, { walk
   // -6 through the fade; then played, blending eases from -6 to 6 by smooth((f - 15) / 30) and
   // the nudge adds 0.4 per frame; seeked, blending lands where playback is and the nudge has
   // made its one step, to -5.6, at every frame of the move.
+  assert.equal(trace.steps.find(s => s.step === 'seek')!.meta.predict?.answer, '17');
   const x = (v: number) => +v.toFixed(3) + 0;
   const frames = Array.from({ length: 45 }, (_, i) => i + 1);
   assertStepState(trace, 'check', {

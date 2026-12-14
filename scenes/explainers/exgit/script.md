@@ -3,7 +3,7 @@
 - **Reader:** uses Git day to day (commits, branches) and has heard that a commit is a snapshot, without knowing what Git actually writes or why a snapshot is cheap.
 - **Answer:** Git writes only the objects whose bytes are new, and names unchanged content again by its id
 - **Changed condition:** what the second commit does. Adding world.txt writes three objects and the new tree names hello's stored blob again; editing hello.txt also writes three, but now the blob is new too and the change climbs through the tree's id to the commit's.
-- **Reader's own work:** predict whether tree two still names the original hello blob before the change step; try the other second commit; answer the check questions on a rename, a copy and two machines.
+- **Reader's own work:** predict whether tree two still names the original hello blob before the change step; compare the ids before and after a rename; answer the check questions on a rename, a copy and two machines.
 - **Checked against:** real Git. `model.test.ts` checks every object id the model computes against `git hash-object`, and makes each of the four second commits (add, edit, and the rename and copy the check questions ask about) with the Git CLI, under the model's author and dates, and checks that the commit id and the set of objects Git writes are the model's; `answers.ts` computes the check answers from the model.
 - **Grounding:** live: Git, run by the model’s tests
 - **Leaves out:** how objects sit on disk (compression, packfiles and delta compression), garbage collection, SHA-256 repositories and merges. The hash comparison shows only that ids change with any byte; matching hex digits say nothing about how similar two file versions are.

@@ -10,8 +10,8 @@ export const DOOR_EVENTS = ['open', 'close', 'lock', 'unlock'] as const;
 export type DoorEvent = typeof DOOR_EVENTS[number];
 export type DoorState = { door: Door };
 
-/** Where the door starts: open. */
-export const doorStart = (): DoorState => ({ door: 'open' });
+/** Where the door starts: locked. */
+export const doorStart = (): DoorState => ({ door: 'locked' });
 
 /**
  * The door after `event`, or the model's refusal with its reason, written to follow the event's
