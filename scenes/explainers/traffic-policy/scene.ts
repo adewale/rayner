@@ -245,7 +245,9 @@ export default class TrafficPolicyExplainer extends Scene {
           : `Probabilities 1/(n−i) give each pod ${frac(each[0]!)} of the node’s requests.`,
       // proxier.go:1464-1471: rule i of n has --probability 1/(n-i); the last has none and always matches.
       caption:
-        `In iptables mode kube-proxy tries one rule per pod in order. For three pods, the first takes 1/3; the second takes half of the remaining 2/3, another 1/3; the last gets the final 1/3. In general, rule i of n matches 1/(n−i) of the requests that reach it, counting i from zero, so each pod gets 1/n. ` +
+        `In iptables mode kube-proxy tries one rule per pod in order. ` +
+        (chain.length > 1 ? 'Read the prefix before each --probability. ' : '') +
+        `Rule i (from zero) takes 1/(n−i) of what reaches it. With three pods, the first takes 1/3, the second takes half the remaining 2/3, and the last takes the final 1/3. ` +
         (policy === 'cluster'
           ? `Under Cluster every node lists all ${n} pods: ${spelled}, so each gets 1/${n} of what the node receives.`
           : chainPods.length === 1
@@ -264,12 +266,13 @@ export default class TrafficPolicyExplainer extends Scene {
       const st = having(state, 'chain');
       return {
         lines: [
-          `# ${st.policy === 'cluster' ? 'KUBE-SVC' : 'KUBE-SVL'} chain on ${st.policy === 'cluster' ? 'every node' : 'Node 1'}, one rule per pod`,
+          `# ${st.policy === 'cluster' ? 'KUBE-SVC' : 'KUBE-SVL'} chain on ${st.policy === 'cluster' ? 'every node' : 'Node 1'}`,
+          ...(st.chain.length > 1 ? ['# Prefix: -m statistic --mode random'] : []),
           ...st.chain.map(({ pod, probability }) =>
-            probability ? `-m statistic --mode random --probability ${probability} -j pod ${pod}` : `-j pod ${pod}`,
+            probability ? `--probability ${probability} -j pod ${pod}` : `-j pod ${pod}  # always`,
           ),
         ],
-        at: BELOW, size: 0.22,
+        at: BELOW, size: 0.22, key: 'traffic-rules',
       };
     });
     // Each pod in the chain says its share of the node's requests.
