@@ -1,6 +1,6 @@
 import { Scene, Text, FadeOut, Create } from '../../../src/index.ts';
 import { stage, settingsOf, regionBox, answerOf } from '../../../explain/index.ts';
-import { code, callout } from '../../../explain/drawing.ts';
+import { callout } from '../../../explain/drawing.ts';
 import type { Diagram, DiagramPicture, ExplainerMeta } from '../../../explain/index.ts';
 import {
   BACKDATE,
@@ -120,6 +120,31 @@ const ORDER_LIMIT_CODE = [
   '            ctx, acct.ID, idents, isRenewal)',
 ];
 
+// Keep the excerpts and highlights in source lines. A hooked arrow continues
+// the previous line in a phone-width column, including comments.
+const columns = ['left', 'right'] as const;
+function listing(source: string[], split: number, side: typeof columns[number], focus: [number, number], as?: string) {
+  const lines: string[] = [];
+  let first = -1, last = -1;
+  for (const [i, line] of source.entries()) {
+    if ((i < split) !== (side === 'left')) continue;
+    const start = lines.length;
+    let rest = line;
+    while (rest.length > 39) {
+      const cut = rest.match(/^.{2,38}[ (\[](?=.{7})/)?.[0] ?? rest.slice(0, 39);
+      lines.push(cut);
+      rest = '↪ ' + rest.slice(cut.length);
+    }
+    lines.push(rest);
+    if (focus[0] <= i && i <= focus[1]) {
+      if (first < 0) first = start;
+      last = lines.length - 1;
+    }
+  }
+  const lit = first < 0 ? null : { lines: [first, last] as const, as };
+  return { lines, lit, fitHeight: true, align: 'top' as const, size: 0.22 };
+}
+
 interface Bar {
   label: string;
   id: string;
@@ -154,8 +179,8 @@ type CertState = {
 };
 type CertShown = {
   diagram?: DiagramPicture;
-  code?: { version: 'old' | 'new'; focus: [number, number] };
-  ariFocus?: { lines: [number, number]; as: string };
+  code?: { version: 'old' | 'new'; focus: [number, number]; titles?: Record<'left' | 'right', string> };
+  settingFirst?: boolean;
 };
 
 export default class CertRenewalExplainer extends Scene {
@@ -288,14 +313,16 @@ export default class CertRenewalExplainer extends Scene {
     });
     await s.clear();
     const chart = await s.show({ source: oneRenewal }, { box: regionBox('top', { bottom: -0.25 }) });
-    const codeOpts = { at: regionBox('full', { top: -0.35 }), size: 0.2, fitHeight: true } as const;
-    // A shared panel width keeps equal lines aligned across the version change.
-    const width = code(s.drawing, OLD_CODE, codeOpts).panel.width();
     this.shown.code = { version: 'old', focus: [2, 3] };
-    const codeView = await s.code((_, shown) => {
-      const { version, focus } = field(shown, 'code');
-      return { ...codeOpts, width, lines: version === 'old' ? OLD_CODE : NEW_CODE, lit: { lines: focus }, key: 'code' };
-    });
+    const panels = [];
+    for (const side of columns) {
+      panels.push(await s.code((_, shown) => {
+        const { version, focus, titles } = field(shown, 'code');
+        const panel = version === 'old' ? listing(OLD_CODE, 4, side, focus) : listing(NEW_CODE, 5, side, focus);
+        const title = titles?.[side];
+        return { ...panel, title, at: regionBox(side, { top: -0.35 }), width: 6, key: 'code:' + side };
+      }));
+    }
     await annotate(chart, { notes: [{ id: 'task:c2', text: `replaced at day ${days(ninety.renewsAt)}`, side: 'right' }] });
     this.state.oldRule = { due: ninety.due, renewsAt: ninety.renewsAt };
 
@@ -333,8 +360,8 @@ export default class CertRenewalExplainer extends Scene {
     // The chart's view fades out, its note with it.
     await chart.hide();
     delete this.shown.diagram;
-    this.shown.code = { version: 'old', focus: [7, 8] };
-    await codeView.sync();
+    this.shown.code = { version: 'old', focus: [7, 8], titles: { left: 'The 30-day default', right: 'The expiry test' } };
+    await this.play(...panels.map(p => p.sync()));
     // The rows' state first: the picture is a view of it.
     this.state.margin = { rows, renewsAt: renewsHere };
     const marginState = (st: CertState) => field(st, 'margin');
@@ -385,7 +412,7 @@ export default class CertRenewalExplainer extends Scene {
     await this.play(new FadeOut(marginView, { runTime: 0.3 }));
     const replaced = await s.show({ source: replacements }, { box: regionBox('top', { bottom: -0.25 }) });
     this.shown.code = { version: 'new', focus: [6, 9] };
-    await codeView.sync();
+    await this.play(...panels.map(p => p.sync()));
     // Each replacement's row names its rule and when it starts; the chosen rule's row is marked.
     await annotate(replaced, chosenRule);
     this.state.newRule = {
@@ -622,10 +649,15 @@ export default class CertRenewalExplainer extends Scene {
       }`,
     });
     await s.clear();
-    this.shown.ariFocus = settingFirst ? { lines: [10, 12], as: 'the setting first' } : { lines: [4, 9], as: 'a fresh draw' };
-    await s.code((_, shown) => ({
-      lines: ARI_CODE, at: regionBox('full', { bottom: -1.0 }), size: 0.22, lit: field(shown, 'ariFocus'), key: 'ari',
-    }));
+    this.shown.settingFirst = settingFirst;
+    for (const side of columns) {
+      await s.code((_, shown) => {
+        const panel = field(shown, 'settingFirst')
+          ? listing(ARI_CODE, 6, side, [10, 12], 'the setting first')
+          : listing(ARI_CODE, 6, side, [4, 9], 'a fresh draw');
+        return { ...panel, at: regionBox(side, { bottom: -1 }), key: 'ari:' + side };
+      });
+    }
     this.state.ari = { ...ari, lifetime: key, withoutAnswer: mine.renewalsPerYear };
     await s.card(state => {
       const a = field(state, 'ari'), isShort = a.lifetime === '160h';

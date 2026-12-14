@@ -1,6 +1,10 @@
 {
   "version": 2,
   "subjects": [
+    { "step": "old-rule", "targets": [{ "key": "code:left:code" }, { "key": "code:right:code" }] },
+    { "step": "margin", "targets": [{ "key": "code:left:code" }, { "key": "code:right:code" }] },
+    { "step": "new-rule", "targets": [{ "key": "code:left:code" }, { "key": "code:right:code" }] },
+    { "step": "ari", "targets": [{ "key": "ari:left:code" }, { "key": "ari:right:code" }] },
     { "step": "margin", "opening": true, "targets": [{ "key": "margin:90d" }, { "text": "due at day 60" }] },
     { "step": "margin", "settings": { "lifetime": "160h" }, "opening": true, "targets": [{ "key": "margin:160h" }, { "text": "due 23.3 days before issue" }] },
     { "step": "other-rule", "targets": [{ "text": "30 days before expiry" }, { "text": "Certbot 4.1+ default" }] },
