@@ -38,7 +38,9 @@ For values from a function or recording, use `stage(this).steps([...])` with `{ 
 
 Give one unusual step its own `draw`. For one changing picture, pass `{ draw }` once to `steps` and put changed states in the list. For live moves, pass `{ draw, events, next }` and give steps the moves to `send` as in [Hanoi](../../scenes/tutorial/hanoi/scene.ts).
 
-When several pictures depend on the same facts, enter their drawing functions together with `await s.enter(seats, sign)`. Use `await s.change({ state })` for a recorded change or create a [machine](../../docs/MACHINES.md) after entry for reader moves. Change `shown` alone for emphasis. Each supplied input replaces that whole input. Reserve explicit [view handles](../../docs/VIEWS.md) for work such as a carefully timed reveal.
+When several pictures depend on the same facts, give `steps` their drawings together, as in the [cinema](../../recipes/how-rayner-works/scene.ts) with `draw: [seats, sign]`. Try one event that changes both and one that leaves a picture still. Use `describe` if reading the labels misses the relationship. Verify the spoken result after a reader action. Reserve explicit [view handles](../../docs/VIEWS.md) for work such as a carefully timed reveal.
+
+Use the [two judgments](../../docs/EXPLAINER-RUBRIC.md#two-judgments-before-editing) to pick the next edit. Where the cause is unclear, repair the example. Where the reader cannot test it, repair the interaction. Open the changed case from a fresh link and try to prove the wrong rule true.
 
 Try to make two different states look identical in one picture. In the [cinema](../../recipes/how-rayner-works/scene.ts) the same vacancy count hides which seat is empty. Show what distinguishes the two cases, then change one fact that should affect both pictures. Check the evidence on a phone and with reduced motion. [Writing guide](../../docs/WRITING.md) · [Review rubric](../../docs/EXPLAINER-RUBRIC.md)
 

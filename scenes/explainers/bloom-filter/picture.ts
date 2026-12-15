@@ -181,9 +181,8 @@ export function drawFull({ size, bits, owners, stored, trail, ruledOut }: Full, 
  * outlined, a 0 among them in red, and the filter's answer beside the truth: a maybe for an untaken name is a
  * false positive, and a "definitely not" for a taken one, which only clearing bits can cause, a false negative.
  */
-export function drawRow(s: DrawContext, row: Row): Group {
+function rowWords(row: Row) {
   const c = row.check;
-  const grid = drawBits(s, row.bits, row.owners, c?.locations ?? [], (j) => !!c && c.locations.includes(j) && !row.bits[j]);
   const query = c
     ? `${c.word}: ${c.locations.map(j => `${j}=${row.owners[j]!.join('+') || '0'}`).join(', ')}`
     : row.cleared.length
@@ -196,5 +195,18 @@ export function drawRow(s: DrawContext, row: Row): Group {
       : c.taken
         ? `a 0 bit: definitely not, yet ${c.word} is taken`
         : skip;
+  return { query, answer };
+}
+
+export function describeRow(row: Row) {
+  const { query, answer } = rowWords(row);
+  const set = row.owners.flatMap((names, bit) => names.length ? [`${bit} by ${listed(names)}`] : []);
+  return `${query}. ${answer}. Set bits in this ${row.size}-bit row are ${set.join(', ')}. The rest are zero.`;
+}
+
+export function drawRow(s: DrawContext, row: Row): Group {
+  const { query, answer } = rowWords(row);
+  const c = row.check;
+  const grid = drawBits(s, row.bits, row.owners, c?.locations ?? [], (j) => !!c && c.locations.includes(j) && !row.bits[j]);
   return filterPicture(s, grid, takenLabel(s, row.size, false, row.taken, { positions: false, cleared: row.cleared }), query, answer);
 }

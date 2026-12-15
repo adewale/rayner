@@ -1,9 +1,9 @@
 import { Scene } from '../../../src/index.ts';
-import { setting, settingsOf, stage, Machine } from '../../../explain/index.ts';
+import { setting, settingsOf, stage } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import { bloomStory, locations, owners, saturation, ROW_EVENTS, rowStart, rowNext } from './model.ts';
 import type { Row } from './model.ts';
-import { drawInsertion, drawLookup, drawFull, drawPipeline, drawRow, sources } from './picture.ts';
+import { drawInsertion, drawLookup, drawFull, drawPipeline, drawRow, describeRow, sources } from './picture.ts';
 import { counted, grouped, listed, numberWord, ordinal, percent } from '../lib/format.ts';
 import { checkedBy } from '../lib/claims.ts';
 
@@ -147,24 +147,13 @@ export default class BloomFilter extends Scene {
       },
     ]);
 
-    // The reader's own row: cat and dog taken again, and buttons that take eel or owl, check wolf, owl
-    // or cat, and clear dog's bits as dog leaves. Every event is the model's (rowNext), and check draws
-    // every row the buttons reach. The step takes eel, so the reader starts from a row with three names.
-    await this.step('try', {
-      title: 'Can you fool the filter twice?',
-      line: 'Check cat and eel. Clear dog’s bits, then check both again. Which name disappears?',
-      caption: `Taking eel sets bits ${listed(locations('eel', size))}. ${probe.maybe ? 'The filter already let wolf through. Does eel share any of its bits?' : `Did eel fill the gap at bit ${listed(zeros)}?`} Check wolf. Check cat and eel before and after clearing dog’s bits. Look at bit 1. Repeat at ${other.size} bits. Which mistake would cost a database read, and which might promise a name to two people?`,
-    });
-    await s.clear({ runTime: 0.18 });
-    const row = s.view((st, _shown, drawing) => drawRow(drawing, st));
-    const machine = new Machine(this, {
-      events: ROW_EVENTS,
+    await s.steps([{
+      id: 'try', title: 'Can you fool the filter twice?', send: ['take eel'],
+      line: 'Does clearing dog’s bits also erase evidence for cat or eel?',
+      caption: `Taking eel sets bits ${listed(locations('eel', size))}. ${probe.maybe ? 'Check wolf. It still gets through.' : `Check wolf. Did eel fill the gap at bit ${listed(zeros)}?`} Now check cat and eel. Both are taken. Predict which will still pass after you clear dog’s bits. Try it and check both again. Who else needed bit 1? Repeat at ${other.size} bits. Why is a missing bit more dangerous than a false alarm?`,
+    }], {
+      events: ROW_EVENTS, next: rowNext, draw: (state, context) => drawRow(context, state), describe: describeRow,
       labels: { 'take eel': 'Take eel', 'take owl': 'Take owl', 'check wolf': 'Check wolf', 'check owl': 'Check owl', 'check cat': 'Check cat', 'check eel': 'Check eel', 'clear dog': 'Clear dog’s bits' },
-      next: rowNext,
-      views: [row],
     });
-    s.opening(row);
-    await s.enter(row, { runTime: 0.24, describe: () => row.texts.filter(Boolean).join('. ') });
-    await machine.send('take eel');
   }
 }

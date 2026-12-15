@@ -130,11 +130,12 @@ function stateCard(state: object, context: DrawContext, layout?: { width: number
 
 /** Options for `stage.steps`: `kind` puts every step on that path (default 'main'). */
 export interface StagedStepsOptions { kind?: StepKind }
-// A single drawing belongs to the whole sequence. Its input comes either from
+// Drawings belong to the whole sequence. Their inputs come either from
 // recorded states or from running the model. An event cannot also supply its result.
 type Story = Pick<StepInput<object>, 'id' | 'title' | 'line' | 'caption' | 'audio' | 'kind' | 'predict'>;
+type Draw<S, Sh> = (state: S, context: DrawContext, shown: Sh) => Mobject;
 type Picture<S extends object, Sh extends object> = StagedStepsOptions & {
-  draw: (state: S, context: DrawContext, shown: Sh) => Mobject;
+  draw: Draw<S, Sh> | readonly [Draw<S, Sh>, ...Draw<S, Sh>[]];
   describe?: (state: S) => string;
 };
 type Shared = Story & { draw?: never; opening?: never; describe?: never };
@@ -144,7 +145,9 @@ type Guided<E> = Shared & {
   /** Let readers try the rules here. Mark every such step, or omit for the last move. */
   live?: true;
 };
-type Rules<S extends object, E extends string> = Pick<MachineSpec<S, E>, 'events' | 'next' | 'end' | 'runTime'> & {
+type Rules<S extends object, E extends string> = Pick<MachineSpec<S, E>, 'events' | 'next' | 'end' | 'runTime' | 'labels'>;
+type Motion<S, Sh, E> = {
+  draw: Draw<S, Sh>;
   transition?: (picture: Choreography, change: Pick<Transition<S, E>, 'event' | 'before' | 'after'>) => Animation | AnimationGroup;
 };
 
@@ -610,8 +613,8 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     ...(step.audio ? { audio: step.audio } : {}), ...(kind !== 'main' ? { kind } : {}), ...(step.predict ? { predict: step.predict } : {}),
   });
 
-  /** One drawing for a sequence of model states, or events to play on a live model. */
-  function steps<const E extends string>(list: readonly Guided<NoInfer<E>>[], options: Picture<S, Sh> & Rules<S, E>): Promise<void>;
+  /** Drawings for a sequence of model states, or events to play on a live model. */
+  function steps<const E extends string>(list: readonly Guided<NoInfer<E>>[], options: Picture<S, Sh> & Rules<S, E> & (Motion<S, Sh, E> | { transition?: never })): Promise<void>;
   function steps(list: readonly Recorded<S, Sh>[], options: Picture<S, Sh> & { events?: never; next?: never }): Promise<void>;
   /** A separate specimen per step. The scene's model is unchanged. */
   function steps<T extends readonly object[] | []>(list: { readonly [K in keyof T]: StepOf<T[K]> }, options?: StagedStepsOptions & { draw?: never; events?: never; next?: never }): Promise<void>;
@@ -622,44 +625,49 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         throw new TypeError(`s.steps(): ${step.id} needs live: true and a model with events and next to offer reader controls`);
     }
     if ('draw' in options || 'events' in options || 'next' in options) {
-      const spec = options as Picture<S, Sh> | (Picture<S, Sh> & Rules<S, string>);
+      const spec = options as Picture<S, Sh> | (Picture<S, Sh> & Rules<S, string> & Pick<Motion<S, Sh, string>, 'transition'>);
       const live = 'events' in spec;
-      if (typeof spec.draw !== 'function' || live !== ('next' in spec) || (live && typeof spec.next !== 'function'))
+      const draws = typeof spec.draw === 'function' ? [spec.draw] : Array.isArray(spec.draw) ? [...spec.draw] : [];
+      if (!draws.length || draws.some(draw => typeof draw !== 'function') || live !== ('next' in spec) || (live && typeof spec.next !== 'function'))
         throw new TypeError('s.steps(): supply a drawing and either recorded states or both events and next');
+      if ('transition' in spec && spec.transition !== undefined && typeof spec.draw !== 'function')
+        throw new TypeError('s.steps(): a custom transition needs a single drawing');
       const sequence = list as readonly (Recorded<S, Sh> | Guided<string>)[];
       for (const step of sequence) {
         if ('draw' in step || 'opening' in step || 'describe' in step ||
             (live ? 'state' in step || 'shown' in step || (step.send !== undefined && !Array.isArray(step.send)) : 'send' in step))
           throw new TypeError(`s.steps(): ${step.id} needs ${live ? 'moves from the model, without a state' : 'a recorded state'} and uses the shared drawing`);
       }
-      let picture: View<Mobject, S, Sh> | undefined;
+      let pictures: View<Mobject, S, Sh>[] | undefined;
       let machine: Machine<S, string> | undefined;
       for (const step of sequence) {
         await begin(step, step.kind ?? listKind);
-        if (!picture) await api.clear({ runTime: 0.18 });
+        if (!pictures) await api.clear({ runTime: 0.18 });
         if (!live) {
           const state = step.state === undefined ? scene.state : cloneJson(step.state, 's.steps()', 'state') as S;
           const shown = step.shown === undefined ? scene.shown : cloneJson(step.shown, 's.steps()', 'shown') as Sh;
           const changed = JSON.stringify(state) !== JSON.stringify(scene.state) || JSON.stringify(shown) !== JSON.stringify(scene.shown);
-          scene.state = state;
-          scene.shown = shown;
-          // As in Machine, preserve keyed identities and fade unkeyed parts.
-          if (picture && changed) await picture.sync({ match: { by: 'key', text: 'whole' } });
+          if (!pictures) {
+            scene.state = state;
+            scene.shown = shown;
+          } else if (changed) {
+            await api.change({ state, shown });
+          }
         }
-        if (!picture) {
-          const panel = api.view((state, shown, context) => spec.draw(state, context, shown));
-          picture = panel;
+        if (!pictures) {
+          pictures = draws.map(draw => api.view((state, shown, context) => draw(state, context, shown)));
           const { describe } = spec;
-          await api.enter(panel, { describe: describe && (() => describe(scene.state)), runTime: 0.35 });
+          await api.enter(...pictures, { describe: describe && (() => describe(scene.state)), runTime: 0.35 });
           if (live) {
-            const { events, next, end, runTime, transition } = spec;
-            machine = new Machine(scene, { events, next, end, runTime, views: [panel],
-              transition: transition && (t => transition(t.choreograph(panel), t)) });
+            const { events, next, labels, end, runTime, transition } = spec;
+            const primary = pictures[0]!;
+            machine = new Machine(scene, { events, next, labels, end, runTime, views: pictures,
+              transition: transition && (t => transition(t.choreograph(primary), t)) });
           }
         }
         if (machine && step.send !== undefined) await machine.sendSequence(step.send);
         if (step.live) machine!.offer();
-        api.opening(picture);
+        api.opening(...pictures);
       }
       // A reader can still try the model if the story leaves every move to them.
       if (machine && machine.lastPlayedIn === null && !sequence.some(step => step.live)) machine.offer();
@@ -711,7 +719,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     }
   }
 
-  type Entry = Mobject | Picture<S, Sh>['draw'];
+  type Entry = Mobject | Draw<S, Sh>;
   const api = {
     scene,
     /** Replace state, presentation, or both. All model pictures on stage follow

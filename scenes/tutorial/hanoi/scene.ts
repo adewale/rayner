@@ -22,18 +22,16 @@ export default class Hanoi extends Scene {
         predict: { prompt: `Where must the smaller disks wait so disk ${n} can go straight to C?`, options: pegs, answer: spare },
       },
       {
-        id: 'clear', title: 'Park the smaller tower on B', send: clear,
-        caption: `A must be clear above disk ${n}. C must be empty to receive it. That leaves B. ${n === 3
-          ? 'Replay the three moves. Disk 1 borrows C, disk 2 goes to B, then disk 1 joins it on B.'
-          : 'Moving the smaller tower is the same puzzle with B as the goal. You can borrow C along the way.'}`,
+        id: 'clear', title: 'Park the smaller tower on B', send: clear, live: true,
+        caption: `A must be clear above disk ${n}. C must be empty to receive it. That leaves B. You can borrow C on the way. Can you leave disk 1 there? Try B→C, then A→C. Undo the first move and try A→C again. What made the difference?`,
       },
       {
         id: 'largest', title: `Disk ${n} goes to C`, send: [largest], live: true,
-        caption: `Take over here or advance to watch. Can you finish in ${half} moves? Disk ${n} can support every smaller disk, so C works like an empty peg. Which disk must you uncover on B before moving it to C?`,
+        caption: `Now B is the start and A is the spare. Can you finish in ${half} moves? Disk ${n} can support every smaller disk, so C works like an empty peg. Which disk must you uncover on B before moving it to C?`,
       },
       {
         id: 'solved', title: `${half} + 1 + ${half} = ${total} moves`, send: rebuild, live: true,
-        caption: `The smaller tower moves twice and the largest disk once. A to B and B to C are the same puzzle with different peg names. Each takes ${half} ${half === 1 ? "move" : "moves"}. Start again from A. Can you finish in ${total} moves?`,
+        caption: `The smaller tower moves twice and the largest disk once. A to B and B to C are the same puzzle with different peg names. Each takes ${half} ${half === 1 ? "move" : "moves"}. Start again from A. Suppose B were the goal. Where would the smaller disks have to wait? Try getting them there.`,
       },
     ], {
       events: MOVES, next, end: t => finished(t, n) ? 'the tower is on C' : undefined,

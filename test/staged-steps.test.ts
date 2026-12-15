@@ -467,3 +467,55 @@ test('recorded pictures and cards cannot offer a model they do not have', async 
     await assert.rejects(new Invalid({ async frame() {} }).run(), /one needs live: true and a model/);
   }
 });
+
+test('recorded and reader moves update both drawings from the same facts', async () => {
+  const draw = [
+    ({ n }: { n: number }) => new Text('count ' + n).moveTo([0, 1]),
+    ({ n }: { n: number }) => new Text(n % 2 ? 'odd' : 'even').moveTo([0, -1]),
+  ] as const;
+  const words = (scene: Scene) => scene.mobjects.flatMap(m => m.family())
+    .filter((m): m is Text => m instanceof Text && /^(count \d+|odd|even)$/.test(m.text))
+    .map(m => m.text);
+  const start = { id: 'one', title: 'One', caption: 'Check both readings.' };
+  const finish = { id: 'two', title: 'Two', caption: 'Does parity change?' };
+  class Recorded extends Scene {
+    override state = { n: 1 };
+    override async construct() {
+      await stage(this).steps([start, { ...finish, state: { n: 2 } }], { draw });
+    }
+  }
+  class Live extends Scene {
+    override state = { n: 1 };
+    override async construct() {
+      await stage(this).steps([{ ...start, live: true }, { ...finish, send: ['inc'] }], {
+        draw, events: ['inc'], labels: { inc: 'Add one' }, next: ({ n }) => ({ n: n + 1 }),
+      });
+    }
+  }
+  for (const Example of [Recorded, Live]) {
+    const readings: string[][] = [];
+    await new Example({ async frame() {}, async stepEnd(s) { readings.push(words(s)); } }).run();
+    assert.deepEqual(readings, [['count 1', 'odd'], ['count 2', 'even']]);
+  }
+  const place = liveSteps(await new Live({ async frame() {} }).run()).get('one')!;
+  const { scene, rest } = await runLive(Live, 'one', place, ['inc', 'inc']);
+  assert.deepEqual(rest, { n: 1 });
+  assert.deepEqual(words(scene), ['count 3', 'odd']);
+});
+
+test('steps refuses missing or ambiguous drawings before entering any of them', async () => {
+  let draws = 0;
+  const valid = () => { draws++; return new Text('one'); };
+  for (const draw of [[], [valid, null], [valid, , valid], [valid, valid]]) {
+    class Invalid extends Scene {
+      override async construct() {
+        await stage(this).steps([{ id: 'one', title: 'One', caption: 'Check.' }], {
+          draw, events: ['next'], next: () => ({}), transition: () => {},
+        } as any);
+      }
+    }
+    await assert.rejects(new Invalid({ async frame() {} }).run(),
+      draw.length === 2 && draw[1] === valid ? /a custom transition needs a single drawing/ : /supply a drawing/);
+    assert.equal(draws, 0);
+  }
+});

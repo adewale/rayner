@@ -24,7 +24,11 @@ export default class SortAsText extends Scene {
       caption: `You call [${values.join(', ')}].sort(${asText ? '' : '(a, b) => a - b'}). Where does 10 land?`,
       predict: { options: ['First', 'Between 1 and 9', 'Last'], answer: sorted(values, compare).indexOf(10) },
     });
-    await s.enter(picture);
+    await s.enter(picture, { describe: () => {
+      const { values, sorted: visible } = this.state;
+      const input = `Input ${values.join(', ')}.`;
+      return visible ? `${input} As ${asText ? 'text' : 'numbers'}: ${sorted(values, compare).join(', ')}.` : input;
+    } });
 
     await this.step('answer', {
       title: 'How 10 and 9 compare',
@@ -35,7 +39,7 @@ export default class SortAsText extends Scene {
       },
       line: 'Find 10 in each row and see which neighbours changed.',
       caption: asText
-        ? `With no compare function, ${answerOf(this)}. Compare "1" with "10". They start alike, so the shorter string comes first. Now compare "10" with "9". The first character decides it. "1" comes before "9".`
+        ? `With no compare function, ${answerOf(this)}. Compare "1" with "10". They start alike, so the shorter string comes first. Now compare "10" with "9". The first different character decides it. "1" comes before "9". Length only decides when one string starts with the entire other string.`
         : `With no compare function, ${answerOf(this)}, and 10 would go before 9. (a, b) => a - b compares them as numbers: 9 minus 10 is negative, so 9 comes before 10. A positive result would put 9 after 10.`,
     });
     await s.change({ state: { ...this.state, sorted: true } });
@@ -58,7 +62,7 @@ export default class SortAsText extends Scene {
       title: 'Add 100 and sort again',
       line: 'Press add: where will each number land?',
       caption: (asText ? 'As text, "100" begins with "10", so it falls between "10" and "9".' : 'As a number, 100 is the largest value.')
-        + ' Point to the gap for 25. Press add 25, then add 2. Switch the compare function and repeat both presses. Which of 2 and 25 crosses 9? Why does 2 stay before both?',
+        + ' Suppose shorter numbers came first. Would 25 go before 9? Try add 25, then add 2. Switch the compare function and repeat. Which pair changes order, 2 and 25 or 9 and 25?',
     });
     await machine.send('add 100');
   }

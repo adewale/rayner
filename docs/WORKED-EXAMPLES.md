@@ -388,6 +388,8 @@ Run `npm run rayner -- preview scenes/tutorial/hanoi --watch`. Move all three di
 2. Move disk 3 to C. Every remaining disk fits on top of it.
 3. The puzzle on B is familiar. Move the small tower once more, using A as the spare. Three moves, one move, three moves.
 
+At `?disks=3&step=clear`, try B→C. Disk 1 now blocks disk 3. Try A→C, undo B→C and try A→C again. The same move works once the landing is empty.
+
 At `?disks=3&step=largest`, disk 3 has just landed. Try finishing from there. Where can the smallest disk go to clear a path for disk 2? Move it from B to A and copy the link. Open the link again to see the same unfinished puzzle.
 
 Try it yourself from A. Then select **4**. The seven moves you just learned can now move the top three disks out of the way. How many more moves do you need?
@@ -422,18 +424,16 @@ export default class Hanoi extends Scene {
         predict: { prompt: `Where must the smaller disks wait so disk ${n} can go straight to C?`, options: pegs, answer: spare },
       },
       {
-        id: 'clear', title: 'Park the smaller tower on B', send: clear,
-        caption: `A must be clear above disk ${n}. C must be empty to receive it. That leaves B. ${n === 3
-          ? 'Replay the three moves. Disk 1 borrows C, disk 2 goes to B, then disk 1 joins it on B.'
-          : 'Moving the smaller tower is the same puzzle with B as the goal. You can borrow C along the way.'}`,
+        id: 'clear', title: 'Park the smaller tower on B', send: clear, live: true,
+        caption: `A must be clear above disk ${n}. C must be empty to receive it. That leaves B. You can borrow C on the way. Can you leave disk 1 there? Try B→C, then A→C. Undo the first move and try A→C again. What made the difference?`,
       },
       {
         id: 'largest', title: `Disk ${n} goes to C`, send: [largest], live: true,
-        caption: `Take over here or advance to watch. Can you finish in ${half} moves? Disk ${n} can support every smaller disk, so C works like an empty peg. Which disk must you uncover on B before moving it to C?`,
+        caption: `Now B is the start and A is the spare. Can you finish in ${half} moves? Disk ${n} can support every smaller disk, so C works like an empty peg. Which disk must you uncover on B before moving it to C?`,
       },
       {
         id: 'solved', title: `${half} + 1 + ${half} = ${total} moves`, send: rebuild, live: true,
-        caption: `The smaller tower moves twice and the largest disk once. A to B and B to C are the same puzzle with different peg names. Each takes ${half} ${half === 1 ? "move" : "moves"}. Start again from A. Can you finish in ${total} moves?`,
+        caption: `The smaller tower moves twice and the largest disk once. A to B and B to C are the same puzzle with different peg names. Each takes ${half} ${half === 1 ? "move" : "moves"}. Start again from A. Suppose B were the goal. Where would the smaller disks have to wait? Try getting them there.`,
       },
     ], {
       events: MOVES, next, end: t => finished(t, n) ? 'the tower is on C' : undefined,
@@ -446,7 +446,7 @@ export default class Hanoi extends Scene {
 <details>
 <summary>How the puzzle works and how to check the solution</summary>
 
-The question and two practice problems come from the script. The final question tests the same idea on a larger tower.
+The question and three practice problems come from the script. The final question tests the same idea on a larger tower.
 
 <!-- hanoi/script.md -->
 ```md
@@ -455,16 +455,19 @@ The question and two practice problems come from the script. The final question 
 - **Reader:** has never played the puzzle.
 - **Answer:** the smaller tower moves twice and the largest disk once.
 - **Changed condition:** add a disk. The whole old puzzle now has to be solved twice, once on each side of the new largest disk’s move.
-- **Reader's own work:** choose where the smaller disks must wait, finish from the largest disk’s landing, then solve from A.
+- **Reader's own work:** choose where the smaller disks must wait, block and unblock the largest move, finish from its landing, then solve from A.
 - **Checked against:** nothing external. In `model.test.ts`, a search of every arrangement from two through six disks checks the shortest solution for each size.
 - **Grounding:** none
 - **Leaves out:** extra pegs and other rules.
 
 ## Check yourself
 
-1. Disks 1 and 2 are on C. Disk 3 is on B. Where must both small disks go before disk 3 can move directly to C?
+1. Change the goal from C to B. Why would parking the smaller disks on B now be a mistake?
+   They would block the largest disk. A must be clear above it and B must be empty, so the smaller tower must wait on C.
+
+2. Disks 1 and 2 are on C. Disk 3 is on B. Where must both small disks go before disk 3 can move directly to C?
    On A. Disk 3 must be uncovered on B and C must be empty to receive it. Only A can hold the smaller disks.
-2. If three disks take seven moves, how many do four need?
+3. If three disks take seven moves, how many do four need?
    Fifteen. Move the top three to B in seven moves, move disk 4 to C, then bring the three across in seven more.
 
 ## Why this explainer
@@ -472,7 +475,7 @@ The question and two practice problems come from the script. The final question 
 Start with the bottom disk. The smaller disks have to form a tower on the spare peg before the bottom disk can move. After it lands, the smaller tower still has to travel to the goal. Taking the bottom disk on a detour adds a move and forces another transfer of the smaller tower.
 ```
 
-The model gives each move its effect or a reason for refusing it. Its [test](../scenes/tutorial/hanoi/model.test.ts) searches every arrangement for two through six disks and compares the shortest routes with `solve()`. The [scene test](../scenes/tutorial/hanoi/scene.test.ts) searches again using a separate representation of the puzzle, then checks every move and both predictions.
+The model gives each move its effect or a reason for refusing it. Its [test](../scenes/tutorial/hanoi/model.test.ts) searches every arrangement for two through six disks and compares the shortest routes with `solve()`. The [scene test](../scenes/tutorial/hanoi/scene.test.ts) searches again using a separate representation of the puzzle, then checks every move and the prediction at each size.
 
 <!-- hanoi/model.ts -->
 ```ts

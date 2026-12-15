@@ -14,7 +14,7 @@ If you only need to show named values, start with the [two-step example](../READ
 
 ## What you will build
 
-A Rayner explainer is a web page that answers one question in steps. The reader presses Next, the picture changes, and it then holds still while they read the caption. The page this guide builds has three steps:
+We want someone who expects a numeric sort to be able to predict a surprising result and explain it. The reader presses Next, the picture changes, and it then holds still while they read the caption. The page this guide builds has three steps:
 
 1. **ask.** The picture shows the array `[10, 9, 1]`. The page asks where 10 ends up after `sort()` and offers three buttons: First, Between 1 and 9, Last. The reader picks one.
 2. **answer.** A second row appears under the array, holding what `sort()` made of it, each element in quotes: `"1"`, `"10"`, `"9"`. The page tells the reader what they predicted and what the answer is, and the caption gives the reason: `sort()` compares the elements as strings.
@@ -118,7 +118,7 @@ Write the lines in this order. Section 1 has already answered most of them.
 3. **Changed condition.** Name the input, both of its values and the outcome under each, and say what stays the same. You write the outcomes now, before any drawing, so that the picture has to match a prediction you made in advance.
 4. **Reader's own work.** List what the page lets the reader do, and promise only what it will do. This line is also your plan for the steps: here a prediction (the first step), a setting to switch, and buttons that add numbers (the last step).
 5. **Leaves out.** Say where the claim stops. This one has two parts: what `sort()` does that the explainer does not cover, and the limit of its last step, which adds 2, 25 and 100, each once. The model will enforce that limit.
-6. **Check yourself.** Under the header, write a question the reader can answer after the last step, about a case the steps did not show, and its answer. `[2, 10, 1]` is not on the page, where every array starts with 10, 9, 1. The page asks the question after the last step and keeps the answer hidden until the reader opens it.
+6. **Check yourself.** Ask which example could disprove a plausible guess. Both “shorter first” and text order put 2 before 25. Only one puts 25 before 9. Ask for a reason and keep it hidden until the reader opens it.
 7. **Why this explainer.** Write your reasons, including why a still would not do. This is section 1's third question, answered for your subject. Rayner does not read this part; it is for your reviewer.
 
 The finished script, with the two lines that section 4 adds:
@@ -137,7 +137,10 @@ The finished script, with the two lines that section 4 adds:
 
 ## Check yourself
 
-1. Why do 2 and 25 stay in the same order when you switch rules, but 25 and 9 trade places?
+1. A friend says shorter numbers come first. Which pair, 2 and 25 or 9 and 25, can disprove that guess with the default sort?
+   Try 9 and 25. "25" comes first because the first digit 2 precedes 9. Both rules put 2 before 25, so that pair alone cannot settle the question.
+
+2. Why do 2 and 25 stay in the same order when you switch rules, but 25 and 9 trade places?
    "2" is a prefix of "25" and 2 is smaller than 25. For "25" and "9", the first characters decide the text order. The digit 2 precedes 9 even though 25 is larger than 9.
 
 ## Why this explainer
@@ -306,7 +309,7 @@ test('the live step adds each number once, at the end of the array', () => {
 
 `real` is the oracle: it calls Node's `sort()` on a copy of the array. The three tests do different jobs:
 
-1. The first compares `sorted` with `real` on six fixed arrays, under both compare functions. The arrays are the reader's own array, the Check yourself array, numbers of different lengths, negatives and zero, a fraction with a repeated number, and `1e21`, whose string is `"1e+21"`.
+1. The first compares `sorted` with `real` on six fixed arrays, under both compare functions. The arrays are the reader's own array, a second input, numbers of different lengths, negatives and zero, a fraction with a repeated number, and `1e21`, whose string is `"1e+21"`.
 2. The second uses [`exploreModel`](MACHINES.md#test-the-model-before-drawing) to walk every array the reader can reach with the buttons, using `next` and `bound` as the page will, and compares each with `real`. Its count, `1 + 3 + 6 + 6`, is the start, then each number alone, then each ordered pair, then each order of all three: 16 states. This is the "every array the live step reaches" of the Checked against line.
 3. The third pins what `next` and `bound` do, including the exact words of the refusal.
 
@@ -454,7 +457,11 @@ export default class SortAsText extends Scene {
       caption: `You call [${values.join(', ')}].sort(${asText ? '' : '(a, b) => a - b'}). Where does 10 land?`,
       predict: { options: ['First', 'Between 1 and 9', 'Last'], answer: sorted(values, compare).indexOf(10) },
     });
-    await s.enter(picture);
+    await s.enter(picture, { describe: () => {
+      const { values, sorted: visible } = this.state;
+      const input = `Input ${values.join(', ')}.`;
+      return visible ? `${input} As ${asText ? 'text' : 'numbers'}: ${sorted(values, compare).join(', ')}.` : input;
+    } });
 
     await this.step('answer', {
       title: 'How 10 and 9 compare',
@@ -465,11 +472,10 @@ export default class SortAsText extends Scene {
       },
       line: 'Find 10 in each row and see which neighbours changed.',
       caption: asText
-        ? `With no compare function, ${answerOf(this)}. Compare "1" with "10". They start alike, so the shorter string comes first. Now compare "10" with "9". The first character decides it. "1" comes before "9".`
+        ? `With no compare function, ${answerOf(this)}. Compare "1" with "10". They start alike, so the shorter string comes first. Now compare "10" with "9". The first different character decides it. "1" comes before "9". Length only decides when one string starts with the entire other string.`
         : `With no compare function, ${answerOf(this)}, and 10 would go before 9. (a, b) => a - b compares them as numbers: 9 minus 10 is negative, so 9 comes before 10. A positive result would put 9 after 10.`,
     });
-    this.state = { ...this.state, sorted: true };
-    await picture.sync();
+    await s.change({ state: { ...this.state, sorted: true } });
 
     // The reader's buttons: each puts a number on the end of the array. Its sorted box flies down
     // from just under where the number joins the array, along the gap between the rows and down into
@@ -478,7 +484,6 @@ export default class SortAsText extends Scene {
       events: EVENTS,
       next,
       bound,
-      views: [picture],
       transition: t => {
         const n = t.event.slice(4), c = t.choreograph(picture), [x] = c.to(`array:${n}`).center(), [to] = c.to(`sorted:${n}`).center();
         return beats(c, flight(c, `sorted:${n}`, [[x!, -0.2], [to!, -0.2]]), { fresh: [`sorted:${n}`], lead: ['array:', 'sorted:'] });
@@ -490,7 +495,7 @@ export default class SortAsText extends Scene {
       title: 'Add 100 and sort again',
       line: 'Press add: where will each number land?',
       caption: (asText ? 'As text, "100" begins with "10", so it falls between "10" and "9".' : 'As a number, 100 is the largest value.')
-        + ' Point to the gap for 25. Press add 25, then add 2. Switch the compare function and repeat both presses. Which of 2 and 25 crosses 9? Why does 2 stay before both?',
+        + ' Suppose shorter numbers came first. Would 25 go before 9? Try add 25, then add 2. Switch the compare function and repeat. Which pair changes order, 2 and 25 or 9 and 25?',
     });
     await machine.send('add 100');
   }
@@ -503,14 +508,14 @@ Read it from the top.
 
 Why control the drawing directly here? Readers can add numbers only after the two rows appear, and each addition travels between the rows. For one drawing that follows the same rules throughout, use [the shorter Hanoi approach](WORKED-EXAMPLES.md#explore-a-puzzle).
 
-**The stage and the view.** `stage(this)` draws the paper and a heading that follows each step's title and line. `s.view` captures the stage’s colours and lettering. Here `'center'` keeps the centre fixed when the picture changes size. Pass `drawSort` directly. It receives the current state, any presentation choices in `shown` and the stage’s drawing context. When a step changes the model, `picture.sync()` moves the picture to match. `check` redraws every view from every step's state and fails one that differs, so the picture cannot drift from the state.
+**The stage and the view.** `stage(this)` draws the paper and a heading that follows each step's title and line. `s.view` captures the stage’s colours and lettering. Here `'center'` keeps the centre fixed when the picture changes size. Pass `drawSort` directly. It receives the current state, any presentation choices in `shown` and the stage’s drawing context. Give `s.change` the next state. Rayner moves the picture to match. `check` redraws every view from every step's state and fails one that differs, so the picture cannot drift from the state.
 
-**The machine.** A `Machine` is what makes the last step live. Create it once the sorted row appears. The machine uses that state as its starting point. Give it the model’s `EVENTS`, `next` and `bound` and the views to redraw. One `transition` handles every press. The new number's sorted box flies down from where the number joined the array, along the gap between the rows, after the boxes it passes have made room. `beats` and `flight` are the kit's functions for that. `runTime: 2.2` is the transition's length in seconds, and section 8 shows what happens without it.
+**The machine.** A `Machine` is what makes the last step live. Create it once the sorted row appears. The machine uses that state as its starting point. Give it the model’s `EVENTS`, `next` and `bound` and Rayner updates the pictures on stage. One `transition` handles every press. The new number's sorted box flies down from where the number joined the array, along the gap between the rows, after the boxes it passes have made room. `beats` and `flight` are the kit's functions for that. `runTime: 2.2` is the transition's length in seconds, and section 8 shows what happens without it.
 
 **A step.** `await this.step(name, { title, line, caption })` starts a step, and the lines after it, up to the next `this.step`, are what happens in that step:
 
-- **`ask`** brings the picture in with `s.enter(picture)`. Its `predict` gives the reader the three buttons. The `answer` is computed from the model, the zero-based position `sorted(values, compare).indexOf(10)`, and never typed, so it changes with the setting: "Between 1 and 9" with no compare function, "Last" with `a - b`. The next step reveals it. `check` fails a prediction whose answer is not one of its options, or that no later step reveals.
-- **`answer`** sets `sorted: true` in the state and calls `picture.sync()`, and the sorted row appears. Its caption takes the script's Answer through `answerOf(this)`, so the sentence is written in one place. Both scenarios' captions say it, which is what `check` looks for.
+- **`ask`** brings the picture in with `s.enter`. Its `predict` gives the reader the three buttons. The `answer` is computed from the model, the zero-based position `sorted(values, compare).indexOf(10)`, and never typed, so it changes with the setting: "Between 1 and 9" with no compare function, "Last" with `a - b`. The next step reveals it. `check` fails a prediction whose answer is not one of its options, or that no later step reveals.
+- **`answer`** passes `sorted: true` in the new state to `s.change`, and the sorted row appears. Its caption takes the script's Answer through `answerOf(this)`, so the sentence is written in one place. Both scenarios' captions say it, which is what `check` looks for.
 - **`add`** plays `machine.send('add 100')`: the scene presses the first button itself, so the reader sees one number land before they try. A machine is live at the step where it last plays, so this is the step where the page shows a button for each event. `check` explores every state those buttons can reach, 16 here, and draws and tests each one.
 
 Save the file. To watch the page while you work on it, run `npx rayner preview sort-as-text/scene.ts --watch` in a second terminal and open http://127.0.0.1:5174/. It rebuilds when you save.
@@ -587,7 +592,7 @@ The first answer caption tried to say everything:
 <!-- draft: caption sort-as-text/scene.ts -->
 ```diff
 -        ? `With no compare function, ${answerOf(this)}: it turns each element into a string, then orders the strings by their UTF-16 code units, comparing them one character at a time from the left. "10" begins with "1", which comes before "9", so 10 goes between 1 and 9, whatever the numbers are worth. That is why [10, 9, 1].sort() gives [1, 10, 9], and why sorting numbers by size needs a compare function such as (a, b) => a - b.`
-+        ? `With no compare function, ${answerOf(this)}. Compare "1" with "10". They start alike, so the shorter string comes first. Now compare "10" with "9". The first character decides it. "1" comes before "9".`
++        ? `With no compare function, ${answerOf(this)}. Compare "1" with "10". They start alike, so the shorter string comes first. Now compare "10" with "9". The first different character decides it. "1" comes before "9". Length only decides when one string starts with the entire other string.`
 ```
 
 <!-- check: caption -->
@@ -642,7 +647,7 @@ With every fix in, `check` passes. It prints its report as JSON and saves it in 
       "step": "answer",
       "at": 2
     },
-    "questions": 1,
+    "questions": 2,
     "missing": [],
     "problems": []
   },
@@ -751,7 +756,7 @@ These are this repository's own numbers, from its Git history and pull requests.
 
 | Explainer | Grounding | script.md | model.ts | model.test.ts | scene.ts | picture.ts | Whole folder |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| sort-as-text (this guide) | live | 18 | 40 | 24 | 67 | 31 | 180 |
+| sort-as-text (this guide) | live | 21 | 40 | 24 | 69 | 31 | 185 |
 | galton-board | live | 30 | 115 | 140 | 175 | 140 | 765 |
 | float-sum | live | 30 | 177 | 175 | 181 | 58 | 794 |
 | unified-diff | live | 28 | 152 | 196 | 191 | 46 | 745 |

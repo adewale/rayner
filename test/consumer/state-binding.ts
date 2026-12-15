@@ -42,6 +42,13 @@ class TypedState extends Scene {
     await s.steps([{ ...simple, state: { count: 2 } }], picture);
     const rules = { ...picture, events: ['add'] as const, next: (st: { count: number }) => ({ count: st.count + 1 }) };
     await s.steps([{ ...simple, send: ['add'] }], rules);
+    await s.steps([simple], { ...rules, draw: [picture.draw, (st, _ctx, sh) => new Rectangle({ width: st.count + sh.label.length })] });
+    // @ts-expect-error no first drawing
+    await s.steps([simple], { ...rules, draw: [] });
+    // @ts-expect-error the second drawing must also accept the declared state
+    await s.steps([simple], { ...rules, draw: [picture.draw, (st: { word: string }) => new Rectangle({ width: st.word.length })] });
+    // @ts-expect-error a single-picture transition cannot silently choreograph just the first of two
+    await s.steps([simple], { ...rules, draw: [picture.draw, picture.draw], transition: () => { throw new Error(); } });
     // @ts-expect-error only a declared event can change the model
     await s.steps([{ ...simple, send: ['subtract'] }], rules);
     // @ts-expect-error a move and its result cannot both be authored

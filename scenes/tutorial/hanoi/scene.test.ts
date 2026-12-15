@@ -61,6 +61,7 @@ test('readers can finish from the landing, then replay from the full tower', asy
     const n = Number(values.disks);
     const disks = Array.from({ length: n }, (_, i) => n - i);
     assert.deepEqual(machines![0]!.offers?.map(({ step, live }) => [step, live?.from, live?.state]), [
+      ['clear', 'rest', { pegs: [[n], disks.slice(1), []] }],
       ['largest', 'rest', { pegs: [[], disks.slice(1), [n]] }],
       ['solved', 'start', { pegs: [disks, [], []] }],
     ]);

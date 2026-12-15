@@ -1,22 +1,28 @@
 # Views: the picture as a function of state
 
-For a picture that follows the same model throughout a story, give `stage(this).steps(list, { draw })` one drawing. [The bucket](DOMAIN-MODEL.md#state-presentation-and-a-picture) shows how an author can change the count or the label independently. [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle) sends moves and lets the model compute the new state.
+Give `stage(this).steps(list, { draw })` one drawing or a list of drawings for the same model. [The bucket](DOMAIN-MODEL.md#state-presentation-and-a-picture) shows how an author can change the count or the label independently. [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle) sends moves and lets the model compute the new state.
 
 ## One change, several pictures
 
-In the [cinema](../recipes/how-rayner-works/scene.ts), the seating plan and the sign read the same facts. To play a recording of the first move, start with Ada in A and Bo in C.
+In the [cinema](../recipes/how-rayner-works/scene.ts), the seating plan and the sign read the same facts. Start with Ada in A and Bo in C. Let the reader try two different actions from the same row.
+
+```ts
+await s.steps([
+  { id: 'row', title: 'One free seat', caption: 'What will the sign say if Ada moves?' },
+  { id: 'move', title: 'A different seat is free', send: ['Move Ada'], live: true,
+    caption: 'Move Ada back, then undo. Now let Bo leave. Which action changes the count?' },
+], { draw: [seats, sign], events, next });
+```
+
+Each drawing takes `(state, context, shown)`. For a recording, keep `draw: [seats, sign]`, omit `events`, `next` and `live`, and replace `send` with `state: { ada: 'B', bo: true }`. For a custom transition that controls the paths of several independent pictures, use [Machine](MACHINES.md).
+
+### Between other animations
+
+When the story needs to mix a recorded change with other actions, enter the drawings once and supply the next facts.
 
 ```ts
 await s.enter(seats, sign);
 await s.change({ state: { ada: 'B', bo: true } });
-```
-
-Each drawing takes `(state, context, shown)`, just like the shared drawing in `steps`. The count stays still. To let a reader choose moves, enter the same drawings and use the [rule](../recipes/how-rayner-works/model.ts) instead of recording the outcome.
-
-```ts
-await s.enter(seats, sign);
-const cinema = new Machine(this, { events, next });
-await cinema.send('Move Ada');
 ```
 
 A change supplies a complete `state`, a complete `shown`, or both. An omitted input keeps its value. For example, `await s.change({ shown: {} })` clears optional emphasis. To retain other fields when changing one, use `await s.change({ state: { ...this.state, ada: 'B' } })`.
@@ -83,7 +89,7 @@ Decide where the next state comes from.
 | --- | --- | --- |
 | A sequence of examples | `await s.steps([...])` | Each step has its own state, leaving `this.state` alone. In one list, consecutive default cards of the same kind update in place. A custom `draw(state, context)` starts on a clear stage. |
 | One drawing follows the model | `await s.steps(list, { draw })` | Changing `state` or `shown` updates the picture. A caption alone leaves it still. |
-| Several pictures share the same state | `await s.enter(left, right)` with two drawings, then `await s.change({ state })` | Each drawing reads the same facts. |
+| Several pictures share the same state | `s.steps(list, { draw: [left, right] })` | Each drawing reads the same facts. |
 | A manually placed view changes | Assign `this.state` or one field, then `await v.sync()` | The same readout follows successive values, as in the [choreography recipe](../recipes/choreography.ts). |
 | A reader chooses an event | Use a [`Machine`](MACHINES.md). In the scene, use `await machine.send(event)` or `await machine.sendSequence(events)`. | Each event takes its turn and shows the state that `next` computes. `rayner check` explores events within the declared limit. |
 | A value changes continuously | `await v.tween(stateAt)`, or `await tweenState(scene, stateAt)` for several views | A fresh drawing at each sample keeps a dot [on its circle](CHOREOGRAPHY.md#following-one-number). |

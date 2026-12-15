@@ -55,6 +55,8 @@ A cinema sign says **1 seat free**. Can you tell someone where to sit? Move Ada 
 
 [Run the example](recipes/how-rayner-works/scene.ts) with `npm run rayner -- preview recipes/how-rayner-works`. Try to produce the same sign with a different empty seat. Undo a move to compare.
 
+Give `steps` the rules and pictures once with `{ events, next, draw: [seats, sign] }`. A step such as `{ id: 'move', title: 'Same sign, different empty seat', caption: 'Which action changes the sign?', send: ['Move Ada'], live: true }` can invite the reader to try another move from that very row.
+
 The author decides which facts to keep and what each picture shows. Rayner takes care of keeping the pictures together. In this example [the rule](recipes/how-rayner-works/model.ts) knows nothing about drawing, and [the drawings](recipes/how-rayner-works/picture.ts) know nothing about the order of moves.
 
 ## Start with what you have

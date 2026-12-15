@@ -3,16 +3,19 @@
 - **Reader:** has never played the puzzle.
 - **Answer:** the smaller tower moves twice and the largest disk once.
 - **Changed condition:** add a disk. The whole old puzzle now has to be solved twice, once on each side of the new largest disk’s move.
-- **Reader's own work:** choose where the smaller disks must wait, finish from the largest disk’s landing, then solve from A.
+- **Reader's own work:** choose where the smaller disks must wait, block and unblock the largest move, finish from its landing, then solve from A.
 - **Checked against:** nothing external. In `model.test.ts`, a search of every arrangement from two through six disks checks the shortest solution for each size.
 - **Grounding:** none
 - **Leaves out:** extra pegs and other rules.
 
 ## Check yourself
 
-1. Disks 1 and 2 are on C. Disk 3 is on B. Where must both small disks go before disk 3 can move directly to C?
+1. Change the goal from C to B. Why would parking the smaller disks on B now be a mistake?
+   They would block the largest disk. A must be clear above it and B must be empty, so the smaller tower must wait on C.
+
+2. Disks 1 and 2 are on C. Disk 3 is on B. Where must both small disks go before disk 3 can move directly to C?
    On A. Disk 3 must be uncovered on B and C must be empty to receive it. Only A can hold the smaller disks.
-2. If three disks take seven moves, how many do four need?
+3. If three disks take seven moves, how many do four need?
    Fifteen. Move the top three to B in seven moves, move disk 4 to C, then bring the three across in seven more.
 
 ## Why this explainer

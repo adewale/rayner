@@ -294,7 +294,7 @@
     },
     {
       "feature": "Pictures rebuilt from state",
-      "uses": "Use `s.steps(list, { draw })` for one picture. For several, use `s.enter(left, right)` and `s.change({ state })`. Keep `s.view(draw)` and `.sync()` for individual timing. Check with `assertViewFollowsState` in `rayner/testing`.",
+      "uses": "Use `s.steps(list, { draw })` for one picture. For several, use `draw: [left, right]`. Keep `s.view(draw)` and `.sync()` for individual timing. Check with `assertViewFollowsState` in `rayner/testing`.",
       "guide": "[Views](VIEWS.md)",
       "items": [
         {

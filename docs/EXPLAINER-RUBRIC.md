@@ -6,9 +6,40 @@ In Hanoi a reader might remember that disk 3 goes to C on move four. Change the 
 
 Use [the authoring Skill](../skills/rayner-explainers/SKILL.md#start-with-one-question) to turn the first missing inference into a concrete edit. Describe what the page gives the reader and what they still have to guess. A passing render check cannot establish understanding.
 
+## Two judgments before editing
+
+Name a reader, a decision they face and a plausible wrong reason. Read the published example before its author notes. Cover the ending. Could you work out a changed case from what remains? Then try to do it using the artifact. Cite the sentence, pair of states or action that earned each mark.
+
+| What to inspect | 0 | 1 | 2 |
+| --- | --- | --- | --- |
+| **Explanation** | | | |
+| Problem | Topic only | Goal given | A concrete choice between plausible accounts or outcomes |
+| Mechanism | Result only | Rule or recipe | A constraint or chain shows why the result follows |
+| Contrast | Single outcome | Another example | A discriminating pair with a stated difference and what stays fixed |
+| Reach | No way beyond this case | Reusable rule or a limit | Apply it to a changed case and justify the outcome or boundary |
+| **Explainer** | | | |
+| Orientation | Must reconstruct the setup | Starting point given | Reader knows where to look and what to track |
+| Correspondence | Evidence hidden | Can reconstruct across steps | Same entities or quantities aligned across the crucial change |
+| Agency | Observe only | Can pause to decide or vary something | A specific prediction or construction before feedback, with a way to check |
+| Recovery | Verdict only, or none | Can revisit evidence | A wrong guess can be diagnosed against a specific alternative and retried |
+
+Use **?** for evidence you could not inspect. A printed pair of worked examples can earn full marks. A play button earns none by itself. Keep the two profiles separate. A false premise, inaccessible essential action or misleading picture blocks release regardless of marks. The [longer criteria](#the-criteria) help diagnose the weakest link.
+
+For a second reading, hide the scores. Have someone reconstruct the reasoning from the same segment and identify the first unsupported inference. Resolve disagreements against what the artifact actually shows. For evidence of learning, ask newcomers for a prediction **and a reason** on a fresh case, then another without the picture after a delay. Record which misconception survives. A reviewer rating predicts where to look.
+
+### Why these questions
+
+- [Schwartz and Bransford](https://aaalab.stanford.edu/papers/time_for_telling.pdf) had students differentiate cases before instruction, then predict outcomes on a later problem. Give the reader a difference worth explaining before naming the rule.
+- [Chi and colleagues](https://doi.org/10.1207/s15516709cog1803_3) prompted students to explain a text to themselves. Ask for the missing inference, even when the next move seems obvious.
+- [Rozenblit and Keil](https://pmc.ncbi.nlm.nih.gov/articles/PMC3062901/) found that trying to explain a mechanism exposed gaps in what people thought they understood. Take the picture away for the transfer question.
+- [Heer and Robertson](https://idl.cs.washington.edu/files/2007-AnimatedTransitions-InfoVis.pdf) studied how people track data through animated chart changes. Keep fixed landmarks still and check whether the viewer can follow one identity throughout a move. Their task measured perception. Transfer needs a separate test.
+- The [IES practice guide](https://ies.ed.gov/ncee/wwc/PracticeGuide/1) recommends alternating worked examples with problems and connecting concrete and abstract representations. [Distill](https://distill.pub/2020/communicating-with-interactive-articles/) shows how different representations of one object can support different reasoning. Try changing one fact and ask which picture should stay still.
+
+These anchors are editorial judgments inspired by that work. They have no validated weights or pass threshold. See [the comparative readings](evidence/explanation-readings.md) for examples and the changes they motivated.
+
 ## How to read
 
-Read `script.md` first: it states the explainer's intent. Note the question, the reader, the answer, the changed condition, the reader's own work, what the model is checked against and what it leaves out. Then identify, in the scene, the observation being explained, the rule or mechanism that accounts for it, and the changed condition whose result the reader could now predict, and point to the steps that connect those three. A numbered sequence and a correct answer are insufficient if the causal bridge is missing. Distinguish a rule being explained from an input the lesson assumes, and ask whether the reader has been told which is which. Judge the scene against the intent: an explainer that teaches well but not what its script says it is for has a script to fix, or a scene.
+After the first reading, open `script.md`. It states the explainer's intent. Note the question, the reader, the answer, the changed condition, the reader's own work, what the model is checked against and what it leaves out. Then identify, in the scene, the observation being explained, the rule or mechanism that accounts for it, and the changed condition whose result the reader could now predict, and point to the steps that connect those three. A numbered sequence and a correct answer are insufficient if the causal bridge is missing. Distinguish a rule being explained from an input the lesson assumes, and ask whether the reader has been told which is which. Judge the scene against the intent: an explainer that teaches well but not what its script says it is for has a script to fix, or a scene.
 
 Then read the explanation as a newcomer: the gallery title, every resting step and caption of the declared default scenario (from `settings[].default` in `describe.json`, not the first scenario listed), at least one other scenario where there is one, the ending, and the source and test trail. Use the page itself at 1280 × 800 and on a phone, from the first step and from fresh links to later steps. Check that the page supports the script's reasoning: each new inference has visible evidence, a useful comparison or an explicit premise. Keep the guiding question in mind: how valuable is this compared with the typical explanation of the same thing a reader could find?
 

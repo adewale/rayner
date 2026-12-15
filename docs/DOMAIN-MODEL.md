@@ -27,8 +27,10 @@ Try the same test on a basket and its total. What can you swap without changing 
 | A few values | Give `stage(this).steps(...)` a `state` such as `{ Requests: 4, Hits: 1 }`. Rayner draws and describes the rows. | [Sorting](../scenes/tutorial/sort) |
 | One special picture | Give that step its own `draw(state, context)`. | [An empty bucket](#a-local-example-does-not-replace-the-model) |
 | One picture across several states | Give `steps` one `draw`. Each step supplies just the state or emphasis that changes. | [Comparing policies](WORKED-EXAMPLES.md#compare-two-policies) |
-| Several pictures share facts | Enter the drawings together. Give `s.change({ state })` the next state once. | [Two caches and their request history](../scenes/explainers/cache-policies/scene.ts) |
+| Several pictures share facts | Pass `draw: [seats, sign]` once to `steps`. A recorded state or a move updates both. | [Cinema](../recipes/how-rayner-works/scene.ts) |
 | Readers choose the next move | Give the drawing the same `events` and `next` used by the model. Put the moves to play in a step’s `send` list. | [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle) |
+
+For the cinema, add a new reading of the row by adding its drawing to the list. Each function receives the same state, drawing context and presentation. Rayner handles entry, updates, reader moves and replay. When a name like `clear dog` needs a clearer button, supply `labels` as in the [Bloom filter](../scenes/explainers/bloom-filter/scene.ts). For a custom `transition` in `steps`, give one drawing, as in Hanoi. A [Machine](MACHINES.md) can choreograph several drawings individually.
 
 Keep an unchanged object still unless moving it helps explain the change. Follow a disk as it moves or hold a landmark steady as the camera turns. Show events together when their timing matters. For readers using reduced motion, preserve identities, order and outcomes in the resting picture and words.
 

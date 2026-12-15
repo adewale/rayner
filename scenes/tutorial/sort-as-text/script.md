@@ -10,7 +10,10 @@
 
 ## Check yourself
 
-1. Why do 2 and 25 stay in the same order when you switch rules, but 25 and 9 trade places?
+1. A friend says shorter numbers come first. Which pair, 2 and 25 or 9 and 25, can disprove that guess with the default sort?
+   Try 9 and 25. "25" comes first because the first digit 2 precedes 9. Both rules put 2 before 25, so that pair alone cannot settle the question.
+
+2. Why do 2 and 25 stay in the same order when you switch rules, but 25 and 9 trade places?
    "2" is a prefix of "25" and 2 is smaller than 25. For "25" and "9", the first characters decide the text order. The digit 2 precedes 9 even though 25 is larger than 9.
 
 ## Why this explainer
