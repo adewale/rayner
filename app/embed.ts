@@ -7,7 +7,7 @@ import { bindSnapshots, settingsProblem, stepQuery, PAGE_QUERY, pictureChange, p
 import type { Live, Prediction, LiveDraw, LivePlace, LiveRun, LogStart } from '../explain/internal.ts';
 import type { SceneClass, SceneOptions, Sink } from '../src/index.ts';
 import { StopScene } from '../src/internal.ts';
-import { resolveSettings } from '../explain/internal.ts';
+import { retrace, resolveSettings } from '../explain/internal.ts';
 import type { ExplainerClass, Settings, SnapshotStore } from '../explain/index.ts';
 import { playerTrace, playerDerived } from './embed-trace.ts';
 import type { PlayerStep, PlayerTrace } from './embed-trace.ts';
@@ -799,7 +799,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   function chrome() {
     const step = currentStep(),
       words = stepWords(step);
-    replay.hidden = step.meta?.timed !== true || reduced();
+    replay.hidden = (step.meta?.timed !== true && playback.kind !== 'rewinding') || reduced();
     replay.textContent = isPlaying() ? pause ? t.resumeMotion : t.pauseMotion : t.replayMotion;
     caption.textContent = words.caption;
     fillLede(ledeKicker, ledeTitle, ledeLine, selected, words);
@@ -1429,10 +1429,10 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   type Go = { scope: StateScope; target: Zoom | null };
   type Run = { at: Entry; index: () => number; release: (go: Go | null) => void; follow: () => boolean; cancel: () => void; done: Promise<boolean> };
   type Playback =
-    | { kind: 'resting' | 'cancelled'; scope: StateScope }
+    | { kind: 'resting' | 'cancelled' | 'rewinding'; scope: StateScope }
     | { kind: 'primed' | 'playing' | 'following'; scope: StateScope; run: Run };
   let playback: Playback = { kind: 'cancelled', scope: new StateScope() };
-  const isPlaying = () => playback.kind === 'playing' || playback.kind === 'following';
+  const isPlaying = () => playback.kind === 'rewinding' || playback.kind === 'playing' || playback.kind === 'following';
   function leaveStep(next: Playback) {
     const previous = playback;
     previous.scope.abort();
@@ -1700,7 +1700,31 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   const previous = () => {
     if (scenarioLoad.kind !== 'ready') return;
     const target = adjacentStep(trace.steps, selected, -1);
-    if (target !== selected) void show(target);
+    if (target === selected) return;
+    const step = currentStep();
+    if (target !== selected - 1 || step.meta.timed !== true || reduced() || isPlaying()) return void show(target);
+    const at = scenarioLoad.entry, scope = new StateScope();
+    revealStage();
+    leaveStep({ kind: 'rewinding', scope });
+    selected = target;
+    chrome();
+    link(true);
+    const container = el('div');
+    const sink = new ReaderSink(container, sinkOptions(at, true), readerView, scope.signal, narrow);
+    void scope.run(function* () {
+      yield* wait(retrace(at.Scene, step.step, async (scene, dt) => {
+        if (scope.signal.aborted) throw new StopScene();
+        const held = pause;
+        if (held) await held.wait;
+        if (scope.signal.aborted) throw new StopScene();
+        await sink.frame(scene, held ? 0 : dt);
+        if (!scope.signal.aborted && container.childNodes.length) {
+          stage.replaceChildren(...container.childNodes);
+          zoom.apply();
+        }
+      }));
+      return show(target, false);
+    });
   };
   prev.onclick = previous;
   backToStory.onclick = () => void show(lastStory);

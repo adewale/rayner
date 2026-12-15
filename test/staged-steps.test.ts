@@ -9,6 +9,7 @@ import { Scene, Group, Text, keyed, renderFrame, toSvgString } from '../src/inde
 import { TraceSink, assertStepState } from '../explain/testing.ts';
 import { openingOf } from '../explain/look.ts';
 import { stage } from '../explain/index.ts';
+import { retrace } from '../explain/internal.ts';
 import { liveSteps, runLive } from '../explain/live.ts';
 import type { StagedStep, DrawContext } from '../explain/index.ts';
 import { FanSink, ViewSink, KeySink, restingTextProblems } from '../tools/lib/explain-check.ts';
@@ -591,5 +592,35 @@ test('a timed step cannot compete with a state or an event, or use a fictitious 
       }
     }
     await assert.rejects(new Invalid(new TraceSink()).run(), /bad needs stateAt/);
+  }
+});
+
+test('Previous follows the authored nonlinear path and never invents a path across a cut', async () => {
+  class Curve extends Scene {
+    override state = { x: 0, y: 0 };
+    override async construct() {
+      const s = stage(this);
+      const draw = ({ x, y }: { x: number; y: number }) => keyed(new Text('A').moveTo([x, y]), 'point');
+      await s.steps([
+        { id: 'origin', title: 'Origin', caption: 'Begin here.' },
+        { id: 'arc', title: 'Arc', caption: 'Trace the curve.', stateAt: t => ({ y: t*t, x: t }) },
+        { id: 'cut', title: 'Cut', caption: 'Start again.', stateAt: t => ({ x: 0, y: t }) },
+      ], { draw });
+      await s.steps([
+        { id: 'other', title: 'Other', caption: 'Change view.', stateAt: t => ({ x: t, y: 1 }) },
+      ], { draw });
+    }
+  }
+  const samples: number[] = [];
+  await retrace(Curve, 'arc', async s => {
+    const [x,y] = s.find('point')!.center();
+    assert.ok(Math.abs(y - x*x) < 1e-5);
+    samples.push(x);
+  });
+  assert.ok(samples.length >= 30);
+  assert.ok(samples[0]! > 0.95 && Math.abs(samples.at(-1)!) < 1e-5);
+  assert.ok(samples.every((x, i) => !i || x <= samples[i - 1]!));
+  for (const cut of ['cut', 'other']) {
+    await retrace(Curve, cut, async () => assert.fail('no shared continuous path across ' + cut));
   }
 });

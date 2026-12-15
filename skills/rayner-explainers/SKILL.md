@@ -38,7 +38,7 @@ For values from a function or recording, use `stage(this).steps([...])` with `{ 
 
 Give one unusual step its own `draw`. For one changing picture, pass `{ draw }` once to `steps` and put changed states in the list. For live moves, pass `{ draw, events, next }` and give steps the moves to `send` as in [Hanoi](../../scenes/tutorial/hanoi/scene.ts).
 
-For [continuous changes](../../docs/VIEWS.md#one-clock-several-pictures), put `stateAt: t => modelAt(start + t * duration)` on a step with shared drawings. Use `runTime` for playback seconds. Choose meaningful endpoints that make sense with motion reduced. Check the midpoint against the model and the last frame against a direct link.
+For [continuous changes](../../docs/VIEWS.md#one-clock-several-pictures), put `stateAt: t => modelAt(start + t * duration)` on a step with shared drawings. Use `runTime` for playback seconds. Choose meaningful endpoints that make sense with motion reduced. Start each interval at the preceding stop to let Previous play the same motion backwards. Check the midpoint against the model and the last frame against a direct link. For a trail, derive the observations up to the chosen date from the model so seeking works in either direction.
 
 Start from something worth noticing. In [Manhattanhenge](../../docs/evidence/manhattanhenge-field-study.md), stop one evening twice. Hold height fixed in one view and direction fixed in the other. Keep both visible while the reader changes the date. A prediction needs a clue, such as yesterday’s movement. Curiosity alone can carry the opening.
 

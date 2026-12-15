@@ -87,3 +87,55 @@ test('a reader can pause, resume, replay or leave a timed step, and change only 
     await rm(folder, { recursive: true, force: true });
   }
 });
+
+test('Previous retraces the shared clock, holds on pause and lands on the same picture as a link', {
+  skip: !process.env.EXPLAIN_BROWSER && 'set EXPLAIN_BROWSER=1 for Chromium',
+}, async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'reverse-clock-'));
+  const browser = await launch();
+  try {
+    const file = join(folder, 'noon.html');
+    await buildExplainer(await collectProject('scenes/explainers/analemma', { write: false }), file);
+    const page = await browser.newPage({ offline: true, viewport: { width: 390, height: 844 }, reducedMotion: 'no-preference' });
+    const errors: string[] = [];
+    page.on('pageerror', e => errors.push(e.message));
+    const button = (name: string) => page.getByRole('button', { name, exact: true });
+    const ready = () => page.waitForSelector('[data-ready=true]', { state: 'attached' });
+    const ink = () => page.locator('.stage svg').first().screenshot();
+    await page.goto(pathToFileURL(file).href + '?step=still');
+    await ready();
+    const upright = await ink();
+    await button('Previous step').click();
+    await button('Pause motion').waitFor();
+    await page.waitForTimeout(950);
+    await button('Pause motion').click();
+    await button('Resume motion').waitFor();
+    await page.waitForTimeout(180);
+    const middle = await ink();
+    assert.ok(!upright.equals(middle));
+    await page.waitForTimeout(200);
+    assert.ok((await ink()).equals(middle));
+    await button('Resume motion').click();
+    await button('Replay motion').waitFor();
+    assert.match(page.url(), /step=may/);
+    const may = await ink();
+    assert.ok(!may.equals(middle));
+    await page.reload();
+    await ready();
+    assert.ok((await ink()).equals(may));
+    await page.keyboard.press('ArrowRight');
+    await button('Pause motion').waitFor();
+    await button('Replay motion').waitFor();
+    assert.ok((await ink()).equals(upright));
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.keyboard.press('ArrowLeft');
+    await page.waitForSelector('.stage:not([aria-busy=true]) svg:not(.leaving)');
+    await page.waitForSelector('.stage svg.leaving', { state: 'detached' });
+    assert.equal(await page.locator('.motion-control').isVisible(), false);
+    assert.ok((await ink()).equals(may));
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    await rm(folder, { recursive: true, force: true });
+  }
+});

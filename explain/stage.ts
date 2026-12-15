@@ -1,4 +1,4 @@
-import type { SceneInputs } from '../src/scene.ts';
+import { StopScene, type SceneClass, type Sink, type SceneInputs } from '../src/scene.ts';
 import { Mobject, Group, Rectangle, Circle, Text, FadeIn, FadeOut, Transform, keyed } from '../src/index.ts';
 import { linear } from '../src/rate.ts';
 import { tweenState, modelViews, turnAction, view, View, ViewSync, type SyncOptions, type ViewPlace } from './view.ts';
@@ -6,7 +6,7 @@ import { Animation, AnimationGroup, Succession } from '../src/animation.ts';
 import { stateTarget } from './state.ts';
 import { Machine, type MachineSpec, type Transition } from './machine.ts';
 import type { Choreography } from './choreograph.ts';
-import { cloneJson } from '../src/json.ts';
+import { canonicalJson, cloneJson } from '../src/json.ts';
 import type { Scene, Vec, Box, FadeOptions, SceneColors } from '../src/index.ts';
 import { setDrawn, keepOnTop, setStepState } from '../src/scene.ts';
 import { center, unionBoxes } from '../src/box.ts';
@@ -230,6 +230,19 @@ export interface DiagramPicture {
   dim?: readonly string[] | null;
   prefix?: string;
 }
+// Only the private playback run takes this path. No history of rendered
+// frames, second model, or backwards function for the author to supply.
+const retracing = new WeakMap<Scene, { step: string; drawing: boolean }>();
+export async function retrace(Source: SceneClass, step: string, paint: Sink['frame']) {
+  const back = { step, drawing: false };
+  const scene = new Source({
+    get skipUntil() { return back.drawing ? 0 : Infinity; },
+    async frame(scene, dt) { if (back.drawing) await paint(scene, dt); },
+  });
+  retracing.set(scene, back);
+  await scene.run();
+}
+
 /**
  * The stage on `scene`: its palette, heading, regions, diagrams and panels, and the helpers that
  * enter, keep and clear what it shows. Typed from the scene (`SceneInputs<S, Sh>`), so the draws it takes
@@ -658,6 +671,18 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
       let pictures: View<Mobject, S, Sh>[] | undefined;
       let machine: Machine<S, string> | undefined;
       for (const step of sequence) {
+        const back = retracing.get(scene);
+        if (back?.step === step.id) {
+          // Still on the preceding heading. Only retrace a continuous join
+          // in this same group of drawings. Otherwise land directly there.
+          const sample = step.stateAt;
+          if (sample && pictures && canonicalJson(sample(0)) === canonicalJson(scene.state) &&
+              (step.shown === undefined || canonicalJson(step.shown) === canonicalJson(scene.shown))) {
+            back.drawing = true;
+            await tweenState(scene, t => sample(1 - t), { views: pictures, runTime: step.runTime ?? 1, rateFunc: linear });
+          }
+          throw new StopScene();
+        }
         await begin(step, step.kind ?? listKind);
         if (!pictures) await api.clear({ runTime: 0.18 });
         if (!live) {

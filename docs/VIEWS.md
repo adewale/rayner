@@ -20,6 +20,10 @@ await s.steps([
 
 Here `start`, `aligned` and `sunset` are times in the model. `runTime` is playback time in seconds. Rayner samples `stateAt(t)` on a linear clock from 0 to 1, redraws all three views together and keeps the last sample. The state here is just `{ utc: number }` in milliseconds. Each drawing computes its geometry from that instant. Keep the same parts throughout each interval. The player provides pause, resume and replay. Reduced motion and direct step links show the endpoint. Pausing does not create a new address.
 
+In a shared sequence, start each timed interval where the previous step ended. From rest, **Previous** retraces that same interval with all drawings together. A cut between different pictures or states, a jump across a detail, or a request during playback goes directly to the earlier stop. With reduced motion, both directions show stills.
+
+[The analemma](../scenes/explainers/analemma/scene.ts) uses this for a linear journey through a year of noons. The first half builds a trail. Later, the pointer goes back to May while the entire trail stays visible. The model keeps the day being examined and the last day included in the trail. Both drawings can reconstruct any stop from those values and the orbit. Store observations at intervals that mean something for the subject, independent of playback speed.
+
 For a controlled comparison, let the reader change one input. The skyline event returns `{ ...night, skyline: night.skyline ? 0 : 0.5 }`. The time, date and position of the Sun stay fixed. The visible fraction and description change together. Undo and a link to the changed case come from the ordinary event history.
 
 ## One change, several pictures

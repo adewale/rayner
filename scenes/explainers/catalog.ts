@@ -66,6 +66,7 @@ export const EXPLAINERS: readonly { id: string; step: string; group: 'topic' | '
   { id: 'melody-rhythm', step: 'bar', group: 'topic', tier: 'gallery' },
   { id: 'seasons', step: 'latitude', group: 'topic', tier: 'gallery' },
   { id: 'henge', step: 'crossings', group: 'topic', tier: 'showcase' },
+  { id: 'analemma', step: 'year', group: 'topic', tier: 'gallery' },
   { id: 'great-circle', step: 'turn', group: 'topic', tier: 'gallery' },
   { id: 'oauth-pkce', step: 'attack', group: 'topic', tier: 'gallery' },
   { id: 'poppy', step: 'both', group: 'topic', tier: 'gallery' },
