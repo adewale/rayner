@@ -87,7 +87,7 @@ test(
       cues: boolean,
       long = false,
     ) => `import {Scene,Text} from '${ROOT}/src/index.ts';
-import {stage,settingsOf} from '${ROOT}/explain/index.ts';
+import { stage } from '${ROOT}/explain/index.ts';import { settingsOf } from '${ROOT}/explain/testing.ts';
 export default class Demo extends Scene {
 static meta={title:'Arc<T>',${cues ? "player:{accent:true,paper:true,corners:'square',minStageWidth:880}," : ''}};
 static settings=[{id:'mode',label:'isdigit()',default:'a',options:[{value:'a',label:'-m'},{value:'b',label:'-M'}]}];

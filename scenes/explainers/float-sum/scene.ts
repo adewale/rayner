@@ -52,7 +52,7 @@ export default explain({
     const upper = m.rounded.chosen === m.rounded.above;
 
     // 1. The result that needs explaining, as a language prints it.
-    await s.steps([
+    await s.present([
       {
         id: 'surprise',
         title: m.equal ? `${sum} == ${expected} is true, but not because the sum is exact` : `${sum} is not ${expected}`,
@@ -73,7 +73,7 @@ export default explain({
     ]);
 
     // 2. What is kept for a typed decimal: the digits grow out of the ones typed.
-    await s.step({ id: 'stored',
+    await s.present({ id: 'stored',
       title: `${a} is kept as a nearby fraction, ${sides[0]}`,
       line: 'A double is a whole number over a power of two.',
       caption: `A double, the machine’s number, holds a whole number divided by a power of two. One tenth is not such a fraction, just as one third has no finite decimal, so the machine keeps the nearest one it can: ${first.fraction.num} over 2 to the power ${first.fraction.power}, ${sides[0]}. ${b} is kept ${sides[1]} and ${expected} ${sides[2]}. ${answerOf(this)}.`,
@@ -97,7 +97,7 @@ export default explain({
     await s.enter(said, kept0, { describe: `${a} is kept as exactly ${first.fraction.num} over 2 to the power ${first.fraction.power}` });
 
     // 3. The doubles as points on a line, with the typed decimal between two of them.
-    await s.step({ id: 'line',
+    await s.present({ id: 'line',
       title: `${expected} falls in a gap between two doubles`,
       line: 'Ticks are doubles; between two ticks there is nothing to keep.',
       caption: `Three neighbouring doubles near ${expected}, drawn as ticks. Between ticks there is no number the machine can hold, and the gap here is 2 to the power minus ${m.gap.power}, about ${m.gapDigits.slice(0, 20)}. The ring marks ${expected} exactly as typed: it falls ${fraction(m.expectedAt % 1)} of the way across a gap, so it is kept as the nearer tick, the dot.`,
@@ -123,7 +123,7 @@ export default explain({
     s.keep(keptMark, { describe: `A dot on the tick ${expected} is kept as, the one that prints as ${prints[m.expectedTick]}` });
 
     // 4. The exact sum of the two kept numbers, and the question.
-    await s.step({ id: 'predict',
+    await s.present({ id: 'predict',
       title: 'The exact sum falls in the same gap. Which tick will it be kept as?',
       line: `Predict: the same double as ${expected}, or a different one?`,
       caption: `Now add the two numbers the machine kept for ${a} and ${b}, exactly, with no rounding. The result, the square, is not a double either: it falls ${m.rounded.where === 'tie' ? 'exactly halfway between two ticks' : `${fraction(m.rounded.along)} of the way across a gap`}. The machine has to keep one of the two. Will it be the tick ${expected} was kept as?`,
@@ -136,7 +136,7 @@ export default explain({
     await s.enter(sumMark, sumFlag, { describe: () => `A square for the exact sum of the two kept numbers, ${this.state.sumTick == null ? (m.rounded.where === 'tie' ? 'exactly halfway between two ticks' : 'between two ticks') : `rounded to the tick that prints as ${prints[this.state.sumTick]}`}` });
 
     // 5. The rounding: the sum hops to the tick it is kept as.
-    await s.step({ id: 'round',
+    await s.present({ id: 'round',
       title: m.equal ? `The sum is rounded ${upper ? 'up' : 'down'}, onto the double ${expected} is kept as` : `The sum is rounded ${upper ? 'up' : 'down'}, one double past ${expected}’s`,
       line: `${sum} == ${expected} is ${m.equal}. The dot stays put. The square rounds ${m.equal ? 'onto it' : 'to its neighbour'}.`,
       caption: m.equal
@@ -151,7 +151,7 @@ export default explain({
     await this.play(new MoveAlongPath(sumMark, hop, { runTime: 0.9 }));
 
     // 6. Why it prints what it prints: the shortest decimal that names the double.
-    await s.step({ id: 'print',
+    await s.present({ id: 'print',
       title: `The sum prints as ${m.prints}, the shortest name of its double`,
       line: 'Printing shows the fewest digits that tell a double from its neighbours.',
       caption: m.equal
@@ -177,7 +177,7 @@ export default explain({
 
     // 7. Other sums: which way the last rounding goes decides what a reader sees.
     const list = others();
-    await s.steps([
+    await s.present([
       {
         id: 'passing',
         title: 'Both comparisons return true. Are both sums exact?',

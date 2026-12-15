@@ -20,7 +20,6 @@ export type { AxisRange, NumberLineOptions, AxisStyle, AxesOptions, PlotOptions,
 // Motion
 export { Animation, Transform, FadeIn, FadeOut, Create, AnimationGroup, LaggedStart } from './animation.ts';
 export { MoveAlongPath } from './animation.ts';
-export type { MoveAlongPathOptions } from './animation.ts';
 export type { AnimationOptions, PlayOptions, Playable, ScheduledAnimation, TransformOptions, Match, KeyMatch, MatchKey, MatchSummary, FadeOptions, AnimationPhase } from './animation.ts';
 export { Circumscribe } from './animation.ts';
 export type { CircumscribeOptions } from './animation.ts';

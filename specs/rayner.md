@@ -92,7 +92,7 @@ The stepper is the primary way to read an explainer, because the author decides 
 
 Reader settings serve the stepper. A setting offers another *scenario* of the same explanation, and that scenario is again a full, stepped sequence. It is not a slider or a free input.
 
-- **Declared by the scene.** `static settings = [{ id, label, options, default }]`. The scene reads the values with `settingsOf(this)` and may change its diagrams, captions, numbers and even which steps exist.
+- **Declared by the scene.** `settings: [{ id, label, options, default }]`. The scene receives the values in `model(options)` and `narrative(s, options)` and may change its diagrams, captions, numbers and even which steps exist.
 - **Finite and built ahead.** The build runs every combination. Authors run `check` or `review` before publishing; `build` does not repeat validation.
 - **Under the title.** Scenarios are a segmented choice next to what they change. Switching keeps the reader's step, matched by name.
 - **The page is the tile.** The title, the scenarios, the picture, the stepper, the words, the steps, the transcript, the maker's mark and the way out are one bounded object; outside it the page has only background, and in a frame the host's.

@@ -7,7 +7,7 @@ export * from '../src/testing.ts';
 export { exploreModel } from './machine.ts';
 export { describeExplainer } from './describe.ts';
 export type { ExplainerDescription, ScenarioDescription, StepDescription, DescribeOptions } from './describe.ts';
-export { withSettings } from './settings.ts';
+export { settingsOf, withSettings } from './settings.ts';
 export { withIntent } from './intent.ts';
 export { loadProject, loadSnapshots } from './project.ts';
 export type { LoadedProject, LoadedScenario } from './project.ts';

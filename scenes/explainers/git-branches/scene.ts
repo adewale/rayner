@@ -21,7 +21,7 @@ export default explain({
     ]),
   ],
   style: 'github-light', headingSize: 0.6,
-  async narrative(s, options) {
+  narrative(_, options) {
     const frames = gitStory(options.history === 'diverged'),
       before = frames.at(-2)!,
       merged = frames.at(-1)!,
@@ -114,6 +114,6 @@ export default explain({
         draw: (st: Shown, s: DrawContext) => picture(s, st.frame, 'M and B have identical files.'),
       },
     ];
-    await s.steps(lessons);
+    return lessons;
   },
 });

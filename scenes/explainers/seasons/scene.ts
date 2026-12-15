@@ -81,7 +81,7 @@ export default explain({
     const mirror = place.lat === 0 ? year : daylightYear(-place.lat);
     const [north, south] = place.lat === 0 ? [january(latitude), january(-latitude)]
       : place.lat > 0 ? [year[0]!, mirror[0]!] : [mirror[0]!, year[0]!];
-    await s.step({ id: 'opposites',
+    await s.present({ id: 'opposites',
       title: 'One Earth on 15 January. Two very different days.',
       line: 'The two places are equally far from the equator, on opposite sides.',
       caption: 'Both places travel around the Sun together. Read their hours of daylight. If distance alone drove the seasons, would it favour one hemisphere while the other had winter? Keep these two numbers in mind as we follow Earth round its orbit.',
@@ -98,7 +98,8 @@ export default explain({
     // The common guess, as a prediction: if nearness made summer, the north would be nearest in July.
     const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     const distances = MID_MONTH.map(sunDistance);
-    await s.step({ id: 'nearest', draw: [],
+    const guess = drawGuess(colours);
+    await s.present({ id: 'nearest',
       title: 'Earth’s distance from the Sun changes through the year',
       line: 'Predict: in which month is Earth nearest the Sun?',
       // The month whose 15th is nearest, from the model's distance.
@@ -108,14 +109,12 @@ export default explain({
       },
       caption:
         'No. A change in orbital distance affects both hemispheres together. Yet Earth really does come closer to the Sun at one end of its orbit. This drawing exaggerates the oval. Which month belongs at that end?',
-    });
-    const guess = drawGuess(colours);
-    await s.enter(guess, {
+    }, () => s.enter(guess, {
       describe: 'An exaggerated oval orbit with the Sun off centre: Earth nearest the Sun at one end and farthest at the other, each asking which month',
-    });
+    }));
 
     // ---------------------------------------------------------------- tilt
-    await s.step({ id: 'tilt', draw: [],
+    await s.present({ id: 'tilt', draw: [],
       title: 'Nearest the Sun in early January, while the north tilts away',
       line: `Predict: in June, does ${place.name} get more or less than 12 hours of daylight?`,
       predict: { options: ['More', 'Less', 'About 12 hours'], answer: june.daylight > 12.05 ? 'More' : june.daylight < 11.95 ? 'Less' : 'About 12 hours' },
@@ -174,7 +173,7 @@ export default explain({
       };
     };
 
-    await s.step({ id: 'june',
+    await s.present({ id: 'june',
       title: `${place.name} in June: ${hours(june.daylight)} of daylight, noon Sun at ${degrees(june.altitude)}`,
       line: `Red dot: ${place.name}; yellow: its daylight, along its line.`,
       caption:
@@ -213,7 +212,7 @@ export default explain({
       decShare = noonShare(place.lat, -TILT);
     // The noon altitude as the reader can check it, exact to the hundredth, which the heading rounds to a tenth.
     const formula = formulaOf({ place: place.name, latitude: place.lat, june });
-    await s.step({ id: 'noon',
+    await s.present({ id: 'noon',
       title: `June noon: the Sun stands ${degrees(june.altitude)} up, giving ${pct(juneShare)} of overhead sunlight per m²`,
       line: 'Yellow: one beam, spread across the ground; white: the horizon.',
       caption: `The white line is ${place.name}’s horizon. A lower Sun spreads the same beam over more ground, sharing its light across a larger patch. A higher Sun concentrates that light. Here each square metre receives ${pct(juneShare)} of what it would under an overhead Sun, before the air takes its share. The noon Sun’s height is 90° minus the distance from ${place.name}’s latitude to the declination: ${formula}.`,
@@ -232,7 +231,7 @@ export default explain({
     });
 
     // ------------------------------------------------------------ december
-    await s.step({ id: 'december',
+    await s.present({ id: 'december',
       title:
         !flat
           ? `December: the same axis, and ${place.name}’s daylight goes ${hours(june.daylight)} to ${hours(december.daylight)}`
@@ -289,7 +288,7 @@ export default explain({
       : null;
     const beamSaid = (month: string, alt: number, patch: number, share: number) =>
       `${month}’s Sun, ${degrees(alt)} up, lays it on ${metres(patch)}: 1 ÷ ${patch.toFixed(2)} = ${pct(share)} of overhead per m²`;
-    await s.step({ id: 'spread',
+    await s.present({ id: 'spread',
       title:
         decPatch === null
           ? `The same 1 m beam lands on ${metres(junePatch!)} of ground in June; in December the noon Sun is down`
@@ -324,7 +323,7 @@ export default explain({
     s.opening(spread);
 
     // ------------------------------------------------------------ latitude
-    await s.step({ id: 'latitude',
+    await s.present({ id: 'latitude',
       title: `${tromso.name} swings from ${hours(tromso.june.daylight)} to ${hours(tromso.december.daylight)}; ${quito.name} stays at ${hours(quito.june.daylight)}`,
       line: 'Yellow: the lit part of each circle, which latitude sets.',
       caption:
@@ -359,7 +358,7 @@ export default explain({
       shortest = Math.min(...days);
     const noTilt = sunlight(place.lat, 0).daylight;
     const lengths = ['Under 12 hours', '12 hours', 'Over 12 hours'];
-    await s.step({ id: 'year', draw: [],
+    await s.present({ id: 'year', draw: [],
       title: `${place.name}’s daylight through the year`,
       predict: {
         prompt: `Without axial tilt, how much daylight would ${place.name} get in June?`,
@@ -456,7 +455,7 @@ export default explain({
       stronger = Math.round(((farthest / nearest) ** 2 - 1) * 100);
     const shares = [juneShare, decShare].sort((a, b) => a - b);
     const distanceSaid = `Without tilt, half of ${place.name}’s circle stays lit, giving it ${hours(noTilt)} year-round. At equal angles January sunlight is about ${stronger}% stronger than July sunlight.`;
-    await s.step({ id: 'distance',
+    await s.present({ id: 'distance',
       title:
         place.lat !== 0
           ? `15 January: ${hours(year[0]!)} of daylight in ${place.name}, ${hours(mirror[0]!)} at ${latitudeName(-place.lat)}`

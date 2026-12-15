@@ -59,7 +59,7 @@ import { explain } from 'rayner/explain';
 export default explain({
   style: 'hand-drawn',
   async narrative(s) {
-    await s.step({ id: 'lookup',
+    await s.present({ id: 'lookup',
       title: 'What happens at the cache?',
       caption: 'Which link would let a request skip the database?',
     });
@@ -70,7 +70,7 @@ KV -->|miss| D1[(D1)]
 KV -->|hit| Reply[Reply]
 D1 --> Reply` });
     await d.walk([['Request', 'H'], ['H', 'KV']]);
-    await s.step({ id: 'next',
+    await s.present({ id: 'next',
       title: 'Follow the next hop',
       caption: 'A cache hit goes straight to Reply. A miss goes to D1 first. Which link did the token take?',
     });
@@ -113,11 +113,11 @@ export default explain({
       `const n = ${n}`, `n < ${bound}  // ${n < bound}`,
     ], { fontSize: 0.6 });
     const before = code(limit), after = code(limit + 1).alignTo(before, [-1, 0]);
-    await s.step({ id: 'before', draw: before,
+    await s.present({ id: 'before', draw: before,
       title: 'Does the input pass?',
       caption: 'Would raising the limit by one change the answer?',
     });
-    await s.step({ id: 'after',
+    await s.present({ id: 'after',
       title: 'Raise the limit by one',
       caption: 'Which inputs now pass? Try one just below the old limit and one just below the new limit.',
     });
@@ -284,7 +284,12 @@ export default explain({
   style: 'nord', headingSize: 0.54,
   model: () => comparison([], []),
   shown: { lit: null } as { lit: string | null },
-  async narrative(s, options) {
+  draw: ({ Requests, ...rows }, drawing, sh) => card(drawing, [
+    ['Requests', Requests],
+    ['Slots', FILL.length],
+    ...Object.entries(rows).map(([label, values]) => [label, ...values] as const),
+  ], { columns: ['LRU', 'MRU'], width: 6.8, size: 0.3, lit: sh.lit === null ? null : { row: sh.lit }, key: 'cache' }),
+  narrative(_, options) {
     const next = options.next;
     const requests = [...FIRST, ...NEXT[next]];
     const lru = run('lru', FILL.length, requests), mru = run('mru', FILL.length, requests);
@@ -303,7 +308,7 @@ export default explain({
     const lastLru = run('lru', FILL.length, [catchUp], lru), lastMru = run('mru', FILL.length, [catchUp], mru);
     const final = comparison(lastLru, lastMru);
     const lost = (ahead === lru ? lastLru : lastMru).at(-1)!.evicted!;
-    await s.steps([
+    return [
       {
         id: 'full', state: after(FILL.length),
         title: 'Same items, same order', line: `${INCOMING} needs a slot. Which item will LRU drop?`,
@@ -346,13 +351,7 @@ export default explain({
         line: `Only ${lruHits < mruHits ? 'LRU' : 'MRU'} still held ${catchUp} after eight requests.`,
         caption: `Both columns now start with ${catchUp}. The trailing cache gets a hit. The leader misses and evicts ${lost}. The lead falls from ${Math.abs(lruHits - mruHits)} to ${Math.abs(lruHits - mruHits) - 1}. Imagine requesting ${catchUp} again. Would that close the gap any further? Check both columns before counting another hit.`,
       },
-    ], {
-      draw: ({ Requests, ...rows }, drawing, sh) => card(drawing, [
-        ['Requests', Requests],
-        ['Slots', FILL.length],
-        ...Object.entries(rows).map(([label, values]) => [label, ...values] as const),
-      ], { columns: ['LRU', 'MRU'], width: 6.8, size: 0.3, lit: sh.lit === null ? null : { row: sh.lit }, key: 'cache' }),
-    });
+    ];
   },
 });
 ```
@@ -415,7 +414,9 @@ export default explain({
   settings: [setting('disks', 'Disks', ['3', '4'], '3')],
   headingSize: 0.54,
   model: (options) => start(Number(options.disks)),
-  async narrative(s) {
+  events: MOVES, next, end: t => finished(t, t.pegs.flat().length) ? 'the tower is on C' : undefined,
+  draw: drawTower, describe: sayTower, transition: lift, runTime: 1,
+  narrative() {
     const n = this.state.pegs[0]!.length;
     const [clear, largest, rebuild] = plan(n);
     const pegs = ['A', 'B', 'C'];
@@ -423,7 +424,7 @@ export default explain({
     const half = clear.length, total = half + 1 + rebuild.length;
     const transfer = `${half} ${half === 1 ? 'move' : 'moves'}`;
 
-    await s.steps([
+    return [
       {
         id: 'start', title: 'Move the tower from A to C',
         caption: `Move one top disk at a time to an empty peg or onto a larger disk. For example, ${clear[0]} moves disk 1 off A. Could you put disk 2 on top of it?`,
@@ -441,10 +442,7 @@ export default explain({
         id: 'solved', title: `${half} + 1 + ${half} = ${total} moves`, send: rebuild, live: true,
         caption: `The smaller tower moves twice and the largest disk once. Disk ${n} stays on C while the smaller disks rebuild above it. A to B and B to C are the same puzzle with different peg names. Each takes ${transfer}. Start again from A. Suppose B were the goal. Where would the smaller disks have to wait? Try getting them there.`,
       },
-    ], {
-      events: MOVES, next, end: t => finished(t, n) ? 'the tower is on C' : undefined,
-      draw: drawTower, describe: sayTower, transition: lift, runTime: 1,
-    });
+    ];
   },
 });
 ```

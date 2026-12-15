@@ -276,7 +276,7 @@ export default explain({
       { label: 'First', id: 'c1', start: 0, hours: ninety.lifetime },
       { label: 'Replacement', id: 'c2', start: ninety.renewsAt, hours: ninety.lifetime },
     ]);
-    await s.step({ id: 'old-rule',
+    await s.present({ id: 'old-rule',
       title: `When does a ${adjective} certificate first qualify for renewal?`,
       line: 'Under Certbot 3.3’s 30-day rule, how far into its life is it first due?',
       // Measure eligibility independently of the next scheduled job.
@@ -313,7 +313,7 @@ export default explain({
       renewsHere = f30.renewsAt;
     const lifeLeft = (share: number) =>
       Math.abs(share - 1 / 3) < 1e-9 ? 'a third' : Math.abs(share - 2 / 3) < 1e-9 ? 'two thirds' : pct(share);
-    await s.step({ id: 'margin',
+    await s.present({ id: 'margin',
       ...(short ? { predict: {
         prompt: 'If renewal becomes due at hour 80 and checks run every 12 hours, which run tries first?',
         options: ['Hour 72', 'Hour 80', 'Hour 84'],
@@ -378,7 +378,7 @@ export default explain({
       const minutes = Math.round(defaultRenewalOffset(hours) * 60);
       return `${hours}h → ${Math.floor(minutes / 60)}h${minutes % 60 ? `${minutes % 60}m` : ''}`;
     });
-    await s.step({ id: 'new-rule',
+    await s.present({ id: 'new-rule',
       title: `Certbot 4.1 renews ${short ? 'half way' : 'two thirds of the way'} through a ${adjective} certificate`,
       line: both
         ? `${upperFirst(share)} of ${life.label} is ${at(frac.due, short)}, where the 30-day rule renews too.`
@@ -437,7 +437,7 @@ export default explain({
       const lengths = after.slice(1).map((t, i) => t - after[i]!);
       return lengths.length ? [Math.min(...lengths), Math.max(...lengths)] : null;
     })();
-    await s.step({ id: 'year', draw: [],
+    await s.present({ id: 'year', draw: [],
       predict: {
         prompt: `Switch to ${RULES[other].short} for the same ${span}. How many successful renewals compared with this rule?`,
         options: ['More', 'Fewer', 'The same'],
@@ -477,7 +477,7 @@ export default explain({
       theirs.firstRefused != null
         ? `every run renews until, at hour ${theirs.firstRefused}, Let’s Encrypt starts refusing most runs (the short marks under the strip, counted as refused)`
         : `each certificate is ${dueWords(other)} and ${replacedBy(other)} replaces it`;
-    await s.step({ id: 'other-rule',
+    await s.present({ id: 'other-rule',
       title: same
         ? `${RULES[other].name}: the same ${altCount} renewals`
         : `${RULES[other].name}: ${altCount} renewals instead`,
@@ -503,7 +503,14 @@ export default explain({
 
     // ------------------------------------------------------------------ slack
     const limited = rule === 'fixed30' && mine.firstRefused != null;
-    await s.step({ id: 'slack', draw: [],
+    const windows = gantt(adjective, [
+      { label: 'Valid', id: 'life', start: 0, hours: life.hours },
+      ...(['fraction', 'fixed30'] as const).map(r => {
+        const start = Math.round(byRule[r].due);
+        return { label: `Retry window, ${RULES[r].short}`, id: r, start, hours: life.hours - start };
+      }),
+    ]);
+    const margin = await s.present({ id: 'slack',
       title: limited
         ? `Renewing at every run, Let’s Encrypt refuses at hour ${mine.firstRefused}`
         : `A failed renewal leaves ${length(mine.slack, short)} to retry`,
@@ -513,15 +520,7 @@ export default explain({
       caption: limited
         ? `Let’s Encrypt allows ${LIMIT.burst} certificates for the same names in 7 days and gives one back every ${EMISSION} hours. After ${run.issued.filter((t) => t < mine.firstRefused!).length - 1} renewals the run at hour ${mine.firstRefused} is refused; in 365 days ${mine.refusedPerYear} runs are refused and ${mine.renewalsPerYear} renew.`
         : `When a renewal falls due the certificate still has ${length(mine.slack, short)} to run, time for ${mine.retries} twice-daily runs to try again if the CA or the challenge fails. ${upperFirst(RULES[other].short)} leaves ${length(theirs.slack, short)}${theirs.firstRefused != null ? `, but renews at every run until Let’s Encrypt refuses it at hour ${theirs.firstRefused}` : ''}.`,
-    });
-    const windows = gantt(adjective, [
-      { label: 'Valid', id: 'life', start: 0, hours: life.hours },
-      ...(['fraction', 'fixed30'] as const).map(r => {
-        const start = Math.round(byRule[r].due);
-        return { label: `Retry window, ${RULES[r].short}`, id: r, start, hours: life.hours - start };
-      }),
-    ]);
-    const margin = await s.show({ source: windows }, { box: 'full' });
+    }, () => s.show({ source: windows }, { box: 'full' }));
     await annotate(margin, chosenRule);
     // Each retry window says what it leaves, just left of its bar, in the row it belongs to.
     // A task's first shape is its bar; its row label travels with it.
@@ -574,14 +573,13 @@ export default explain({
     };
 
     // --------------------------------------------------------------- replaces
-    await s.step({ id: 'replaces', draw: [],
+    // The two functions occupy separate phone views, with each source line whole.
+    await s.present({ id: 'replaces',
       kind: 'detail',
       title: 'Certbot’s renewals still count against the limit',
       line: 'Certbot’s order names no predecessor, so the limit check runs.',
       caption: `Boulder skips the ${LIMIT.burst}-in-7-days check only for an order that names the certificate it replaces and arrives inside that certificate’s ARI window. Certbot 5.8’s order carries identifiers and a profile and names no predecessor, so its renewals are checked. The renewal window and this exemption are different: following the window does not itself name the replaced certificate. A refused order costs nothing; an issued certificate takes a token.`,
-    });
-    // The two functions occupy separate phone views, with each source line whole.
-    await s.code(EXEMPT_CODE, { at: [-7.55, -0.65, -0.1, 3.25], size: 0.22 });
+    }, () => s.code(EXEMPT_CODE, { at: [-7.55, -0.65, -0.1, 3.25], size: 0.22 }));
     await s.code(ORDER_LIMIT_CODE, { at: [0.1, -0.65, 7.55, 3.25], size: 0.22 });
     this.state.replaces = { replacesSent: false, burst: LIMIT.burst, emissionHours: EMISSION };
     this.shown = {};
@@ -607,7 +605,7 @@ export default explain({
     const afterWindow = ari.runs.length === 1 && ari.runs[0]!.at + BACKDATE >= ari.end;
     const firstRun = at(ari.runs[0]!.at, short);
     const yearly = ([low, high]: [number, number]) => low === high ? `${low}` : `${low} ${high - low === 1 ? 'or' : 'to'} ${high}`;
-    await s.step({ id: 'ari', draw: [],
+    await s.present({ id: 'ari', draw: [],
       kind: 'detail',
       title: `Let’s Encrypt’s ARI window: ${when(ari.start)} to ${when(ari.end)}`,
       line: settingFirst
@@ -644,17 +642,16 @@ export default explain({
     });
 
     // ------------------------------------------------------------------ limit
-    await s.step({ id: 'limit', draw: [],
+    const line = await s.present({ id: 'limit',
       kind: 'detail',
       title: 'Public certificates shrink from 398 days to 47',
       line: `${BR_PHASES[0].days} days, then ${BR_PHASES[1].days} from ${BR_PHASES[1].from.slice(0, 4)}, ${BR_PHASES[2].days} from ${BR_PHASES[2].from.slice(0, 4)} and ${BR_PHASES[3].days} from ${BR_PHASES[3].from.slice(0, 4)}.`,
       caption: `Why revisit a working renewal rule? The CA/Browser Forum is lowering the maximum lifetime for public TLS certificates. ${BR_PHASES[0].days} days until 15 March 2026, ${BR_PHASES[1].days} from then, ${BR_PHASES[2].days} from March 2027 and ${BR_PHASES[3].days} from March 2029. These are upper limits. An issuer can offer a shorter lifetime.`,
-    });
-    const line = await s.show({ source: BR_SOURCE }, { box: regionBox('full', { top: 3.1 }) });
+    }, () => s.show({ source: BR_SOURCE }, { box: regionBox('full', { top: 3.1 }) }));
     this.state.limits = BR_PHASES.map((p) => p.days);
 
     // ------------------------------------------------------------ letsencrypt
-    await s.step({ id: 'letsencrypt',
+    await s.present({ id: 'letsencrypt',
       kind: 'detail',
       title: 'Let’s Encrypt’s default reaches 45 days in 2028',
       line: `The classic profile: 90 days, then ${LE_DATES[1].days} from ${LE_DATES[1].date.slice(0, 4)} and ${LE_DATES[2].days} from ${LE_DATES[2].date.slice(0, 4)}.`,

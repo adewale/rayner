@@ -1,7 +1,7 @@
 // Published declarations must preserve literal settings and refuse incompatible Transform modes.
 import { Scene, Text, Transform } from 'rayner';
 import type { AnimationOptions, Mobject, TransformOptions } from 'rayner';
-import { settingsOf } from 'rayner/explain';
+import { settingsOf } from 'rayner/testing';
 import type { ExplainerClass, Setting, Settings } from 'rayner/explain';
 import { withSettings } from 'rayner/testing';
 
@@ -101,3 +101,8 @@ export function transformModes(from: Mobject, to: Mobject, dynamicTarget: Mobjec
   void contradictory;
   return new Transform(new Text('a'), new Text('b'), { match: 'text', replace: false });
 }
+
+// @ts-expect-error authored narratives receive the values directly
+import { settingsOf as legacySettings } from 'rayner/explain';
+// @ts-expect-error motion from the object's current position needs no special options type
+import type { MoveAlongPathOptions } from 'rayner';

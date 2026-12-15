@@ -246,7 +246,7 @@ export default explain({
     const total = run.matches.length,
       moveStarts = runs.nudge.playedX.findIndex((x) => x !== START[0]) + 1;
 
-    await s.steps([
+    await s.present([
       {
         id: 'played',
         title: `Played, the dot is halfway at t = ${t} s`,
@@ -310,16 +310,15 @@ export default explain({
       },
     ]);
 
-    await s.step({ id: 'clock', draw: [],
-      title: `Frame ${run.seekAt} is t = ${t} s in every run`,
-      line: `Scene time is the frame number × 1/${this.fps} s, however fast the frames are taken.`,
-      caption: `The receiver of a frame is called a sink. A browser sink waits between frames; a trace sink can take them immediately. That changes how fast the output arrives, not the scene’s clock: both reach t = ${SEEK_T} s at frame ${run.seekAt}. The target time therefore identifies the same frame even when earlier pictures are skipped.`,
-    });
     // The pipeline spans the stage above the timeline, which starts at RULER_TOP. Canvas and box
     // extents in pixels are the snapshot's.
     const RULER_TOP = -1.55;
     const flowAt: Box = [-7.35, RULER_TOP + 0.2, 7.35, 2.95];
-    const flow = await s.show({ source: FLOW }, { box: bleed(flowAt, [606.6, 222.7], [40, 40, 566.6, 182.7]) });
+    const flow = await s.present({ id: 'clock',
+      title: `Frame ${run.seekAt} is t = ${t} s in every run`,
+      line: `Scene time is the frame number × 1/${this.fps} s, however fast the frames are taken.`,
+      caption: `The receiver of a frame is called a sink. A browser sink waits between frames; a trace sink can take them immediately. That changes how fast the output arrives, not the scene’s clock: both reach t = ${SEEK_T} s at frame ${run.seekAt}. The target time therefore identifies the same frame even when earlier pictures are skipped.`,
+    }, () => s.show({ source: FLOW }, { box: bleed(flowAt, [606.6, 222.7], [40, 40, 566.6, 182.7]) }));
     inside(flow, ['Author', 'Browser', 'Trace', 'PNG'], flowAt, regionBox('top', { bottom: RULER_TOP }));
     s.diagramView(flow, (_, shown) => shown);
     const paced: [string, string][] = [
@@ -334,14 +333,13 @@ export default explain({
     // The scene time of each frame the state records, and when each sink takes it.
     await s.enter((st) => rulerPicture(field(st, 'ruler').times, RULER_TOP, c));
 
-    await s.step({ id: 'objects', draw: [],
+    // The classes fill the stage's height, left of centre, with the sink's note beside them.
+    const classesAt: Box = [-6.1, -3.55, 1.0, 2.95];
+    const classes = await s.present({ id: 'objects',
       title: 'A frame is the shapes on stage, as the playing animations left them',
       line: `Once the still reaches frame ${run.seekAt}, the playing animation decides where the dot is.`,
       caption: `A Scene owns the shapes and text, called mobjects, and its animations change them. Rayner’s sinks only read the frame. The output cannot reconstruct missing nudges: the dot’s position must already be right when the animation hands over that frame.`,
-    });
-    // The classes fill the stage's height, left of centre, with the sink's note beside them.
-    const classesAt: Box = [-6.1, -3.55, 1.0, 2.95];
-    const classes = await s.show({ source: CLASSES }, { box: bleed(classesAt, [397.786, 370.7], [40, 40, 358, 331]) });
+    }, () => s.show({ source: CLASSES }, { box: bleed(classesAt, [397.786, 370.7], [40, 40, 358, 331]) }));
     inside(classes, ['Scene', 'Mobject', 'Animation', 'Sink'], classesAt, regionBox('full', { right: classesAt[2] + 0.3 }));
     this.shown = {};
     s.diagramView(classes, (_, shown) => shown);
@@ -355,7 +353,7 @@ export default explain({
     const reads = sinkNote(sinkBox, c.soft);
     await s.enter(reads, { describe: 'Beside Sink: it reads each frame and changes nothing.' });
     // src/animation.ts:1-3 and 79-83: begin() copies the starting mobject; every frame blends two fixed endpoints.
-    await s.step({ id: 'begin',
+    await s.present({ id: 'begin',
       title: 'An animation fixes its endpoints when it begins',
       line: `At t = ${SEEK_T} s the blend is halfway, however many frames ran before.`,
       caption: `begin() copies the starting object. Each frame blends that copy with a fixed end by an amount set only by how far through its run time the animation is. Here rateFunc maps half the duration to half the distance. Try asking for that frame twice. Blending from the saved start gives the same position twice. Calling dot.shift(step) twice adds two steps.`,
@@ -388,7 +386,7 @@ export default explain({
 
     // Every frame of the tiny scene, seeked and compared with playback, for both kinds of motion.
     const count = (m: Motion) => runs[m].matches.filter(Boolean).length;
-    await s.steps([
+    await s.present([
       {
         id: 'check',
         title: `Seeked frame by frame: ${count('blend')} of ${total} match with blending, ${count('nudge')} with the nudge`,

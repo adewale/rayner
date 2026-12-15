@@ -32,7 +32,7 @@ export default explain({
     ];
     const runTime = 0.3;
     const full = fill.at(-1)!, order = full.lru.order;
-    await s.step({ id: 'full',
+    await s.present({ id: 'full',
       title: 'Same requests, two independent caches',
       line: `${incoming} arrives next. Which item will each cache drop?`,
       caption: `${listed(full.history)} filled both caches. The newest item sits on the left. A hit moves the requested item to the front. A miss needs a slot. When full, LRU drops the least recently used item and MRU drops the most recent. Which end will each clear for ${incoming}?`,
@@ -46,7 +46,7 @@ export default explain({
         + ` Requests: ${this.state.history.join(', ')}.`,
     });
     for (const state of fill) await s.change({ state, runTime });
-    await s.step({ id: 'evict',
+    await s.present({ id: 'evict',
       title: `${incoming} evicts opposite ends`, line: `${answer}.`,
       caption: `${answerOf(this)}. Both caches still have ${eviction.lru.hits} hits. Compare the slots with the two Evicted labels. Each missing key survives in the other cache. Which single request puts LRU ahead? Undo it and find one that puts MRU ahead.`,
       predict: {
@@ -74,7 +74,7 @@ export default explain({
         ? `${incoming} displaced ${eviction.mru.evicted} in MRU. On ${repeat.join(' ')}, LRU keeps both items and hits ${numberWord(repeat.length)} times. MRU evicts the one it needs next and misses each time.`
         : `On ${repeat.join(' ')}, ${policies.map(p => `${p.toUpperCase()} hits on ${listed(hits(p)) || 'no requests'}`).join('. ')}.`;
     const limit = requests.length + 3;
-    await s.step({ id: 'try',
+    await s.present({ id: 'try',
       title: winner === 'Tie' ? 'Both policies have the same number of hits'
         : loop ? `Repeating the loop favours ${winner}` : `Reusing ${listed(items)} favours ${winner}`,
       line: `${numberWord(requests.length, { capital: true })} requests: LRU ${lru.hits} hits, MRU ${mru.hits}.`,

@@ -15,7 +15,7 @@ export function frames(s: Stage, answer: string, opts?: StagedStepsOptions): Pro
   const run = exec(original, PIPELINE, FILE);
   const old = exec(original, [['cat', FILE]]).stdout,
     next = exec(run.shell, [['cat', FILE]]).stdout;
-  return s.steps([
+  return s.present([
     {
       id: 'reader-pipeline',
       title: 'You kept both shells. Where did HELLO go?',

@@ -72,7 +72,7 @@ export default explain({
     // 1. The puzzle: the same words at the same size, two widths.
     const candidates = ['l', ' ', 'H'];
     const savings = candidates.map(c => gains[sans.chars.indexOf(c)]!);
-    await s.steps([{
+    await s.present([{
       ...widthFrame,
       predict: {
         prompt: 'Replace one Mono advance with its Inter value. Which saves the most space?',
@@ -85,16 +85,15 @@ export default explain({
     const wide = Math.max(mine.width, theirs.width);
     const { measured, compare, advance } = measuredRows(font, other, wide, ink, soft);
     const total = advance.mono - advance.sans;
-    await s.step({ id: 'measure', draw: [],
+    const units = (f: FontName) => `${advance[f].toFixed(4)} units · ${NAME[f]}`;
+    const mineRule = ruler(measured, mine.stops, units(font), hot);
+    const theirRule = ruler(compare, theirs.stops, units(other), soft);
+    await s.present({ id: 'measure',
       kind: 'short',
       title: 'Each glyph moves the pen on by its own advance',
       line: `Boxed in both rows: Inter’s narrowest letters, ${named(stems)}, and its widest, ${sans.chars[wideAt]}.`,
       caption: `Width is the sum of the glyphs’ advances, and each font sets its own. JetBrains Mono gives all ${mono.advances.length} characters ${mono.advances[0]!.toFixed(3)}, so its line is ${mono.advances.length} × ${mono.advances[0]!.toFixed(3)} = ${advance.mono.toFixed(2)}. Inter gives each ${stemNames} only ${narrowest.toFixed(3)}. Switching one l saves ${savings[0]!.toFixed(3)}, beating even the blank space (${savings[1]!.toFixed(3)}). Together the boxed stems save ${sum(stems).toFixed(2)}. Only the ${listed(letters(wider))} is wider in Inter. Add the signed rows below to recover the ${total.toFixed(2)} difference.`,
-    });
-    const units = (f: FontName) => `${advance[f].toFixed(4)} units · ${NAME[f]}`;
-    const mineRule = ruler(measured, mine.stops, units(font), hot);
-    const theirRule = ruler(compare, theirs.stops, units(other), soft);
-    await s.enter(measured, { runTime: 0.5 });
+    }, () => s.enter(measured, { runTime: 0.5 }));
     // Reading order is words, then both ruler labels. Keep them together before their staggered entrances.
     s.keep(compare, mineRule, theirRule);
     const drawRule = { runTime: 0.9, lagRatio: 0 };
@@ -139,19 +138,18 @@ export default explain({
       }), { runTime: 0.35 });
 
     // 3. The same letter, two outlines: the prediction.
-    await s.steps([shapeFrame], { kind: 'detail' });
+    await s.present([shapeFrame], { kind: 'detail' });
     // The close-up replaces the gains card, including its row highlight.
     delete this.shown.lit;
 
     // 4. The answer to it: no glyph pairs across the fonts.
-    await s.step({ id: 'letterforms', draw: [],
+    const row = letterRow(font, wide, ink);
+    await s.present({ id: 'letterforms',
       kind: 'detail',
       title: `Answer: across the two fonts, none of the ${measured.children.length} glyphs pair`,
       line: `Every glyph pairs with its ${SMALL * 100}% copy; with the other font, none do.`,
       caption: `Rayner’s own shape matcher compares outlines after removing position and size. The ${SMALL * 100}% copy keeps those paths, so all ${measured.children.length} of its glyphs pair with the originals; the space has no outline to pair. In this phrase the other font changes the paths: none pairs across the fonts. A character name identifies a letter, not a particular outline.`,
-    });
-    const row = letterRow(font, wide, ink);
-    await s.enter(row, { runTime: 0.5 });
+    }, () => s.enter(row, { runTime: 0.5 }));
     const { smaller, across } = letterTargets(row, font, other, SMALL, wide, ink, hot);
     s.keep(smaller, across);
     // Each morph starts from a copy, so the original row stays to compare against.

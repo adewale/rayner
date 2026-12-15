@@ -33,7 +33,7 @@ export default explain({
   },
   settings: [roomSize],
   style: 'github-light', headingSize: 0.6,
-  async narrative(s, options) {
+  narrative(s, options) {
     const m = birthdayStory(Number(options.people));
     const { people, chance, pairs, others, one, even, evenPairs, evenOthers, matchedPairs, dates, factors, noMatch, shortcut } = m;
     const alternatives = roomSize.options.filter(o => Number(o.value) !== people);
@@ -42,7 +42,7 @@ export default explain({
     const doubling = m.growth.filter(r => r.people === 5 || r.people === 10);
     const [five, ten] = doubling;
     if (!five || !ten) throw new Error('The comparison needs both rooms');
-    await s.steps([
+    return s.present([
       {
         id: 'room',
         title: 'Do two of these people share a birthday?',

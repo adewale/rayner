@@ -44,7 +44,7 @@ export default explain({
     // 1. The author's input: a layout that names logical places, and a prediction. The code panel is
     // drawn from the layout the step's state records: the stage's direction and each card's options.
     const layout = { direction, start: { at: 'start' }, end: { at: 'end', direction: 'ltr' } } as const;
-    await s.steps([
+    await s.present([
       {
         id: 'code',
         title: `One layout on a ${reading} stage: which side is Start?`,
@@ -67,7 +67,7 @@ export default explain({
     ]);
 
     // 2. The output: placement from the stage, columns from the stage unless the card overrides them.
-    await s.step({ id: 'columns', draw: [],
+    await s.present({ id: 'columns', draw: [],
       title: rtl ? `Start lands on the right, its Field name right of ${INITIAL}` : 'Start lands on the left, and both cards put Field first',
       line: rtl
         ? 'Find End on the left. Its own ltr puts Field to the left of the number.'
@@ -95,7 +95,7 @@ export default explain({
     measure();
 
     // 3. An update keeps each card's columns.
-    await s.step({ id: 'updates', change: { field: UPDATED }, shown: { lit: 'Field' },
+    await s.present({ id: 'updates', change: { field: UPDATED }, shown: { lit: 'Field' },
       predict: {
         prompt: 'A map compass must stay on the left. Which placement survives both reading directions?',
         options: ['start', 'left', 'end'],
@@ -109,7 +109,7 @@ export default explain({
     measure();
 
     // 4. The countercase: physical regions do not follow the stage.
-    await s.step({ id: 'physical',
+    await s.present({ id: 'physical',
       title: rtl ? 'A card placed at left stays on the left' : 'At left and at start name the same half here',
       line: `Compare Left with Start at the same value, ${INITIAL}.`,
       caption: rtl

@@ -63,7 +63,7 @@ export default explain({
     const steps = [
       { id: 'slots' }, { id: 'fill', send: fill }, { id: 'next', send: change }, { id: 'result', send: finish },
     ] as const;
-    await s.steps(steps, {
+    await s.present(steps, {
       ...rules, describe: sayOverview, runTime: 0.4,
       draw: (st, drawing, _shown, stops) => drawOverview(st, drawing, stops.fill),
       words: ({ slots, fill: full }) => {
@@ -155,7 +155,7 @@ export default explain({
     ]);
 
     const detail = steps.map(step => ({ ...step, id: `implementation-${step.id}` as const }));
-    await s.steps(detail, {
+    await s.present(detail, {
       ...rules, kind: 'detail',
       words: ({ 'implementation-slots': start, 'implementation-fill': full, 'implementation-next': next, 'implementation-result': result }) => {
         const first = arrayQueue(queueOrder(full)), second = arrayQueue(first.after);

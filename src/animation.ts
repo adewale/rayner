@@ -1015,27 +1015,23 @@ export function prepareAnimation(x: Playable): ScheduledAnimation {
   return isAnimateBuilder(x) ? fromAnimateBuilder(x) : x;
 }
 
-export interface MoveAlongPathOptions extends AnimationOptions { fromCurrent?: boolean }
-
 /**
  * Move a mobject's center along a path. If the mobject isn't at the path's
  * start (a token at a box's center riding an edge that starts at the box's
  * border), the offset is blended out over the move instead of snapping on the
  * first frame: position(α) = path(α) + (1 − α)·(start − path(0)).
- * Pass { fromCurrent: false } for manim's snap-to-path behavior.
  */
 export class MoveAlongPath extends Animation {
   path: VMobject;
-  readonly #fromCurrent: boolean;
   /** Where the mobject's center is off the path's start; set as it begins. */
   #offset!: Vec;
 
-  constructor(mobject: Mobject, path: VMobject, { fromCurrent = true, ...opts }: MoveAlongPathOptions = {}) {
-    super(mobject, opts); this.path = path; this.#fromCurrent = fromCurrent;
+  constructor(mobject: Mobject, path: VMobject, opts: AnimationOptions = {}) {
+    super(mobject, opts); this.path = path;
   }
   protected override doBegin(): void {
     const c = this.mobject.center(), p0 = this.path.pointFromProportion(0);
-    this.#offset = this.#fromCurrent ? [c[0] - p0[0], c[1] - p0[1]] : [0, 0];
+    this.#offset = [c[0] - p0[0], c[1] - p0[1]];
     super.doBegin();
   }
   protected override doInterpolate(alpha: number): void {

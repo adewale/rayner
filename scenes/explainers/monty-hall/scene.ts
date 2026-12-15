@@ -316,7 +316,7 @@ export default explain({
       },
     });
 
-    await s.step({ id: 'choice',
+    await s.present({ id: 'choice',
       title: `You pick ${X}; the host opens ${B}: a goat`,
       line: 'Two closed doors. Should you switch? Try the same reveal under both host rules.',
       caption:
@@ -329,7 +329,7 @@ export default explain({
     // The round is played: you pick, and the host opens a door.
     await machine.sendSequence([`pick ${X}`, `open ${B}: goat`] as RoundEvent[]);
 
-    await s.step({ id: 'predict',
+    await s.present({ id: 'predict',
       title: `Stay with ${X}, or switch to ${C}?`,
       line: 'Would changing the host’s rule change your odds?',
       // It matters when the two hosts' switching chances differ, as the last step shows.
@@ -342,7 +342,7 @@ export default explain({
     // The same round, unchanged: only the question under it is new.
     await morph('predict', 0.5);
 
-    await s.step({ id: 'rounds',
+    await s.present({ id: 'rounds',
       title: `Which of these rounds could open ${B} to a goat?`,
       line: `Keep only rounds showing a goat at ${B}. Compare their widths. Does counting cells give the same odds?`,
       caption:
@@ -358,7 +358,7 @@ export default explain({
     main.rebuild();
     await s.enter(main, { describe, runTime: 0.5 });
 
-    await s.step({ id: 'odds',
+    await s.present({ id: 'odds',
       title: host === 'informed' ? `When the host who knows opens ${B}, switching wins ${wins(host)}` : `When a random host opens ${B} to a goat, switching wins ${wins(host)}`,
       line:
         host === 'informed'
@@ -372,7 +372,7 @@ export default explain({
     this.state = { ...this.state, opened: B, seen: seen[host] };
     await morph('odds', 0.9);
 
-    await s.step({ id: 'worlds',
+    await s.present({ id: 'worlds',
       predict: {
         prompt: 'Keep the top host’s rule, but have him choose B whenever both goats are available. After seeing B, how often does switching win?',
         options: chances.map(([label]) => label),
@@ -388,7 +388,7 @@ export default explain({
     // A host’s name and its own distribution appear together.
     await morph('worlds', 1.3);
 
-    await s.step({ id: 'ties',
+    await s.present({ id: 'ties',
       title: 'Both hosts know. Only one flips a coin.',
       line: 'Cover the other columns. Which half of the first column changes?',
       caption: `Both hosts always show a goat. With the car behind ${C}, both must open ${B}. With the car behind ${X}, the bottom host opens ${B} even when the coin would have sent him to ${C}. That adds one sixth to staying. Switching wins two of the ${tie.seen.sixths} surviving sixths. What would opening ${C} tell you about your first pick under the bottom rule?`,

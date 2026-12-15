@@ -7,7 +7,9 @@ export default explain({
   settings: [setting('disks', 'Disks', ['3', '4'], '3')],
   headingSize: 0.54,
   model: (options) => start(Number(options.disks)),
-  async narrative(s) {
+  events: MOVES, next, end: t => finished(t, t.pegs.flat().length) ? 'the tower is on C' : undefined,
+  draw: drawTower, describe: sayTower, transition: lift, runTime: 1,
+  narrative() {
     const n = this.state.pegs[0]!.length;
     const [clear, largest, rebuild] = plan(n);
     const pegs = ['A', 'B', 'C'];
@@ -15,7 +17,7 @@ export default explain({
     const half = clear.length, total = half + 1 + rebuild.length;
     const transfer = `${half} ${half === 1 ? 'move' : 'moves'}`;
 
-    await s.steps([
+    return [
       {
         id: 'start', title: 'Move the tower from A to C',
         caption: `Move one top disk at a time to an empty peg or onto a larger disk. For example, ${clear[0]} moves disk 1 off A. Could you put disk 2 on top of it?`,
@@ -33,9 +35,6 @@ export default explain({
         id: 'solved', title: `${half} + 1 + ${half} = ${total} moves`, send: rebuild, live: true,
         caption: `The smaller tower moves twice and the largest disk once. Disk ${n} stays on C while the smaller disks rebuild above it. A to B and B to C are the same puzzle with different peg names. Each takes ${transfer}. Start again from A. Suppose B were the goal. Where would the smaller disks have to wait? Try getting them there.`,
       },
-    ], {
-      events: MOVES, next, end: t => finished(t, n) ? 'the tower is on C' : undefined,
-      draw: drawTower, describe: sayTower, transition: lift, runTime: 1,
-    });
+    ];
   },
 });

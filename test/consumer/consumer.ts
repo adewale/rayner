@@ -13,7 +13,7 @@ import type { GrowFromEdgeOptions } from 'rayner/extras';
 export function choreography(scene: Scene & { state: { count: number } }) {
   const opts: GrowFromEdgeOptions = { initialScale: 0.01, runTime: 0.5 };
   const grow = new GrowFromEdge(new Rectangle(), [1, 0], opts);
-  const pulse = new PulseAlongPath(new Dot(), new Line([0, 0], [2, 0]), { remover: false, fromCurrent: false });
+  const pulse = new PulseAlongPath(new Dot(), new Line([0, 0], [2, 0]), { remover: false });
   scene.state = { count: 3 };
   // @ts-expect-error A typed scene's count is a number.
   scene.state = { count: 'three' };
@@ -235,7 +235,8 @@ export async function publicCollection(scene: Scene & { state: { status?: string
 import { Group, Mobject, VMobject, Circle, Polygon, Arc, Cross, CurvedArrow, BraceLabel, DecimalNumber, FadeOut, LaggedStart, Animation, linear, smooth, shaperFor, keyed } from 'rayner';
 import type { Box, Vec, SceneState, ScheduledAnimation, MatchKey, FadeOptions, FontName, SceneClass, Sink, Style, Palette } from 'rayner';
 import { callout, dimension, pin, legend, keyedParts } from 'rayner/drawing';
-import { Machine, refuse, isRefusal, answerOf, settingsOf, regionBox, mermaid } from 'rayner/explain';
+import { Machine, refuse, isRefusal, answerOf, regionBox, mermaid } from 'rayner/explain';
+import { settingsOf } from 'rayner/testing';
 import type { Refusal, Transition, MachineSpec, Choreography, Side, PictureNote, DiagramPicture, Stage, ExplainerClass, ExplainerMeta, Setting, StepKind, Description } from 'rayner/explain';
 import { MoveAlongPath } from 'rayner';
 import { seenFrom, seenPictures, depthOrder, latLon, toLatLon, greatArc, circleOn, between, project } from 'rayner/geo';

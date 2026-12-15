@@ -26,7 +26,7 @@ export function frames(stage: Stage, opts?: StagedStepsOptions): Promise<void> {
     BOTTOM = -1.0,
     W = 2.0,
     H = 1.05;
-  return stage.steps([
+  return stage.present([
     {
       id: 'shift',
       title: 'A queue in an array: each pop moves every value left',

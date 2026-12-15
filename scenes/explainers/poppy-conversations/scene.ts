@@ -155,7 +155,7 @@ export default explain({
       ...(roleOf('agent') !== roleOf('you') ? ['role'] : []),
       ...(authorOf('agent') !== authorOf('you') ? ['author.type'] : []),
     ];
-    await s.step({ id: 'open', draw: world, describe: () => sayWorld(this.state, this.shown),
+    await s.present({ id: 'open', draw: world, describe: () => sayWorld(this.state, this.shown),
       title: `Who wrote “${LINES.cold}”?`,
       line: 'Compare two ways to open the same conversation.',
       caption: `Here your agent opens with “${LINES.cold}” Imagine starting again and typing those exact words yourself. Both messages come from your side of the table. In Poppy, the Personal Agent Protocol, 201 means the conversation opened. The shop still owes you a reply.`,
@@ -170,7 +170,7 @@ export default explain({
     const offer = after.find(w => w.said?.line === 'offer')!.said!;
     const question = after.find(w => w.said?.line === 'size')!.said!;
     const confirmation = after.find(w => w.said?.line === 'confirm')!.said!;
-    await s.step({ id: 'read',
+    await s.present({ id: 'read',
       title: 'Read the two marks',
       line: `The offer has role ${roleOf(offer.speaker)} and author.type ${authorOf(offer.speaker)}.`,
       caption: `The role names the side. For both copies it is ${roleOf('you')}. Look at author.type instead. Your copy says ${authorOf('you')} and your agent’s says ${authorOf('agent')}. The shop’s reply changes the role but keeps the agent mark. ${answerOf(this)}.`,
@@ -178,7 +178,7 @@ export default explain({
     await play();
     machine.offer();
 
-    await s.step({ id: 'person',
+    await s.present({ id: 'person',
       title: 'Alex takes over at the shop',
       line: `“${LINES[question.line]}” has role ${roleOf(question.speaker)} and author.type ${authorOf(question.speaker)}.`,
       caption: 'While the shop looks for a person, its AI can still reply. Had nobody been free, the AI would explain why. When Alex joins, responder changes to human. Compare Alex’s message with the AI’s. Both have role company. Now Alex wants to speak directly to you.',
@@ -189,28 +189,28 @@ export default explain({
     });
     await play();
 
-    await s.step({ id: 'invite',
+    await s.present({ id: 'invite',
       title: 'Alex can ask. You can decline.',
       line: 'The invitation lands with your agent.',
       caption: 'The shop cannot seat you at the table. It can only add a user_requested event with a reason. The four conversation fields stay unchanged. Your agent asks whether you want to talk and can decline on your behalf.',
     });
     await play();
 
-    await s.step({ id: 'direct',
+    await s.present({ id: 'direct',
       title: 'You agree to a second conversation',
       line: 'Only your agent can open it.',
       caption: 'The smaller table is a Direct Conversation linked to the first. You speak for yourself and your agent can observe. The specialist asks you the same question about size that Alex asked your agent. The shop keeps the earlier history. A new message at the first table now gets 409 direct_conversation_open.',
     });
     await play();
 
-    await s.step({ id: 'words',
+    await s.present({ id: 'words',
       title: '“Medium, please.” Who wrote that?',
       line: `The specialist replies “${LINES[confirmation.line]}” Whose role is company?`,
       caption: 'You typed “Medium, please.” The specialist wrote the confirmation on the table. Both messages carry the human mark. The role changes from user to company. A summary written by your agent carries the agent mark, even if it says exactly the same thing. In this protocol only your own words count as yours. An unknown author type is treated as AI.',
     });
     await play();
 
-    await s.step({ id: 'owner',
+    await s.present({ id: 'owner',
       title: 'Who may continue this conversation',
       kind: 'detail',
       line: 'A mismatch looks like no conversation at all.',
@@ -219,7 +219,7 @@ export default explain({
     });
     await s.change({ shown: { owner: true }, runTime: 0.8 });
 
-    await s.step({ id: 'close',
+    await s.present({ id: 'close',
       title: 'The original conversation resumes',
       line: 'A closed chat can still have an exchange in progress.',
       caption: 'Your agent waits for the reply before closing the small table, since a close can drop an unprocessed message. Closing the chat leaves the exchange intact. Return to “Read the two marks”. Press “Company asks for you”, then “Agent writes” to decline. Which role and author appear? How does the table differ when you agree?',

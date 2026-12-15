@@ -128,7 +128,7 @@ test('missing steps fall back to the explanation when reference notes precede it
   const source = join(folder, 'leading-note.ts');
   await writeFile(
     source,
-    `import{Scene,Text}from'rayner';import{stage,settingsOf}from'rayner/explain';
+    `import{Scene,Text}from'rayner';import { stage } from 'rayner/explain';import { settingsOf } from 'rayner/testing';
 export default class Leading extends Scene{
 static meta={id:'leading-note',title:'Start with the explanation'};
 static settings=[{id:'case',label:'Case',default:'one',options:[{value:'one',label:'One'},{value:'two',label:'Two'}]}];
@@ -1301,7 +1301,7 @@ test('the loader passes theme=light or theme=dark from the host page\'s computed
   }
 });
 // player-tile T5: no catalog explainer changes style between scenarios, so this scene does.
-const TWO_PAPERS = `import{Scene,Text}from'rayner';import{stage,settingsOf}from'rayner/explain';
+const TWO_PAPERS = `import{Scene,Text}from'rayner';import { stage } from 'rayner/explain';import { settingsOf } from 'rayner/testing';
 export default class TwoPapers extends Scene{static meta={id:'two-papers',title:'Two papers'};
 static settings=[{id:'look',label:'Look',default:'cream',options:[{value:'cream',label:'Cream'},{value:'night',label:'Night'}]}];
 async construct(){const s=stage(this,{style:settingsOf(this).look==='night'?'nord':'hand-drawn'});

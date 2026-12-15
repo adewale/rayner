@@ -345,7 +345,7 @@ export function wrappedFields(ctx: DrawContext, natural: Card, width: number, he
       lines.push(line(current));
     }
     if (lines.some(t => t.width() > room || !t.text.trim()) || lines.map(t => t.text).join(' ') !== value.text)
-      throw new RangeError(`s.steps(): field ${JSON.stringify(name)} has no room to wrap. Use shorter words or supply draw(state, context)`);
+      throw new RangeError(`s.present(): field ${JSON.stringify(name)} has no room to wrap. Use shorter words or supply draw(state, context)`);
     const leading = Math.max(...lines.map(t => t.height())) + size * 0.06;
     natural.remove(label, value);
     label.moveTo([-x, y], [-edge, 0]);
@@ -354,7 +354,7 @@ export function wrappedFields(ctx: DrawContext, natural: Card, width: number, he
     y -= pitch + (lines.length - 1) * leading;
   }
   const h = -y + PAD - size * 1.05;
-  if (h > height) throw new RangeError('s.steps(): the card needs more lines than fit on the stage. Split the step or supply draw(state, context)');
+  if (h > height) throw new RangeError('s.present(): the card needs more lines than fit on the stage. Split the step or supply draw(state, context)');
   const panel = keyed(panelRect(ctx.palette, width, h), 'state:panel');
   parts.forEach(m => m.shift([0, h / 2]));
   const words = wordsFor(ctx.lang);

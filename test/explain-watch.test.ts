@@ -174,7 +174,7 @@ test('checkWatch validates sources, literal keys, unique reader labels, limits a
 
 // A two-scenario scene whose state differs by scenario: `only` exists only in the "b" scenario.
 const scene = (watch: string) =>
-  `import{Scene,Text}from'rayner';import{stage,settingsOf}from'rayner/explain';export default class W extends Scene{static meta={id:'watch',title:'Watch',watch:${watch}};static settings=[{id:'c',label:'Case',default:'a',options:[{value:'a',label:'A'},{value:'b',label:'B'}]}];async construct(){const s=stage(this);await this.step('one',{title:'One',caption:'One.'});await s.enter(new Text('one'));this.state.count=1;this.state.box={x:1};await this.step('two',{title:'Two',caption:'Two.'});await s.enter(new Text('two').moveTo([0,-1]));this.state.count=2;this.state.box={x:2};if(settingsOf(this).c==='b')this.state.only=true;}}`;
+  `import{Scene,Text}from'rayner';import { stage } from 'rayner/explain';import { settingsOf } from 'rayner/testing';export default class W extends Scene{static meta={id:'watch',title:'Watch',watch:${watch}};static settings=[{id:'c',label:'Case',default:'a',options:[{value:'a',label:'A'},{value:'b',label:'B'}]}];async construct(){const s=stage(this);await this.step('one',{title:'One',caption:'One.'});await s.enter(new Text('one'));this.state.count=1;this.state.box={x:1};await this.step('two',{title:'Two',caption:'Two.'});await s.enter(new Text('two').moveTo([0,-1]));this.state.count=2;this.state.box={x:2};if(settingsOf(this).c==='b')this.state.only=true;}}`;
 async function collect(name: string, watch: string) {
   const file = join(folder, name + '.ts');
   await writeFile(file, scene(watch));
@@ -196,9 +196,9 @@ export default class Hidden extends Scene {
   static meta = { watch:[{source:'model',key:'completed',label:'Completed'}] };
   async construct() {
     this.onStepEnd(() => { this.state.completed = true; });
-    await stage(this).steps(['one', 'two'].map((id, count) => ({
+    await stage(this).present(['one', 'two'].map((id, count) => ({
       id, title: id, line: 'A count.', caption: 'A local count.',
-      state: { count }, draw: st => new Text(String(st.count)),
+      example: { count }, draw: st => new Text(String(st.count)),
     })));
   }
 }`);
@@ -266,8 +266,8 @@ export default class Mixed extends Scene {
   state = { count: 7 };
   async construct() {
     const s = stage(this);
-    await s.steps([{ id: 'example', title: 'An example', line: 'Local count.', caption: 'A local specimen.',
-      state: { count: 100 }, draw: st => new Text(String(st.count)) }]);
+    await s.present([{ id: 'example', title: 'An example', line: 'Local count.', caption: 'A local specimen.',
+      example: { count: 100 }, draw: st => new Text(String(st.count)) }]);
     await this.step('model', { title: 'The model changes', caption: 'One more request is accepted.' });
     this.state.count++;
     await s.enter(new Text('Accepted ' + this.state.count).moveTo([0, -1]));
@@ -367,7 +367,7 @@ test('mixed readouts use a neutral localized heading and ship only selected form
   await writeFile(file, `import {Scene,Text} from 'rayner';import {stage} from 'rayner/explain';
 export default class Qualified extends Scene {
  state={n:7};shown={n:false};static meta={lang:'fr',watch:[{source:'model',key:'n',label:'Modèle'},{source:'local',key:'n',label:'Exemple'},{source:'shown',key:'n',label:'Surligné'},{source:'derived',key:'n',label:'Mesuré'}]};
- async construct(){const s=stage(this);this.addJson(()=>({n:42,privateNotes:'never ship'}));await s.steps([{id:'one',title:'Un exemple',line:'Un compteur.',caption:'Un exemple distinct.',state:{n:100},draw:st=>new Text(String(st.n))}]);this.state.n=8;}
+ async construct(){const s=stage(this);this.addJson(()=>({n:42,privateNotes:'never ship'}));await s.present([{id:'one',title:'Un exemple',line:'Un compteur.',caption:'Un exemple distinct.',example:{n:100},draw:st=>new Text(String(st.n))}]);this.state.n=8;}
 }`);
   const p = await collectProject(file, { write: false }), step = p.scenarios[0]!.trace.steps[0]!;
   const expected = [

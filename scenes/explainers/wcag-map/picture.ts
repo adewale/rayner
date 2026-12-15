@@ -102,7 +102,7 @@ export function frames(stage: Stage, versions: ReturnType<typeof compareVersions
   const focused = 'Pay';
   const buttons = ['Cancel', focused],
     at = (button: string, row: readonly string[]) => -3.5 + 7 * row.indexOf(button);
-  return stage.steps([
+  return stage.present([
     {
       id: 'checkout',
       title: 'You want to pay. Is it safe to press Enter?',

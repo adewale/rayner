@@ -98,7 +98,7 @@ function randomAnimation(r: Rng, pool: Mobject[]): import('../../src/index.ts').
     case 4: { const t = place(r, randomShape(r)); return new Transform(m, t, { replace: r.bool(0.3) }); }
     case 5: return m.animate.shift([r(-2, 2), r(-2, 2)]).setFill(r.pick(COLORS)).scale(r(0.5, 1.5));
     case 6: return new Indicate(m, { color: r.pick(COLORS), scaleFactor: r(1, 1.4) });
-    case 7: return new MoveAlongPath(m, new Line([r(-5, 5), r(-3, 3)], [r(-5, 5), r(-3, 3)]), { fromCurrent: r.bool() });
+    case 7: return new MoveAlongPath(m, new Line(r.bool() ? m.center() : [r(-5, 5), r(-3, 3)], [r(-5, 5), r(-3, 3)]));
     // Opacity alone changes, in place: what a cache keyed on points could miss
     case 8: return new Flash(m);
     default: return new LaggedStart(pool.map((x) => new FadeIn(x)), { lagRatio: r(0, 1) });

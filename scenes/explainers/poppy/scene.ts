@@ -51,7 +51,7 @@ export default explain({
     // No heading on the stage: the picture takes the stage's full height, so its words read on a
     // phone; the page prints each step's title and line under the picture.
 
-    await s.steps(STEPS, {
+    await s.present(STEPS, {
       words: (stops) => {
         const reply = (world: World) => {
           if (world.last?.kind !== 'request') throw new Error('Expected a request');

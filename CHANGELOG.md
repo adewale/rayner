@@ -4,6 +4,13 @@
 
 This is the first release meant for authors; 0.1.0 and 0.1.1 were previews. It requires Node 24 or later. Authoring targets Ubuntu and macOS; `rayner review` and diagram capture need Chromium. Start with [the tutorial](docs/TUTORIAL.md). [The reference](docs/REFERENCE.md) covers the API and the command line.
 
+### Breaking changes to authoring
+
+- Give `explain` a narrative list or return the list from a function. For a custom sequence, `s.present` replaces both `s.step` and `s.steps`. Reuse a drawing function across selections to keep a picture on stage.
+- A step's `example` is local. A `state` snapshot always advances the model. Change local `state` fields in old illustrations to `example`, including in `StagedStep`.
+- `settingsOf` has left `rayner/explain`. Read options in `model(options)` or `narrative(s, options)`.
+- `MoveAlongPath` and `PulseAlongPath` take `AnimationOptions`. The `fromCurrent` option and `MoveAlongPathOptions` are gone. To travel exactly on a curve, place the object at its start before showing it.
+
 ### Correctness and evidence
 
 - `rayner see --link` replays a reader’s experiment locally. Add `--json` to inspect the authored step and the reader’s result separately. `exploreModel` in `rayner/testing` finds a shortest path to each reachable state and rejects incomplete searches.
@@ -64,7 +71,7 @@ This is the first release meant for authors; 0.1.0 and 0.1.1 were previews. It r
 
 ### Authoring explainers
 
-- `settingsOf(this, MyScene)` infers literal setting identifiers and option unions from `static settings = [...] as const`, including through an abstract base class. The dynamic one-argument form remains available. The catalog and tutorial examples use the typed form. A class erased to `SceneClass` keeps safe model and shown types; `stateJson()` and `shownJson()` provide dynamic JSON access.
+- The model and narrative receive the selected options directly. Tests can inspect a scenario with `settingsOf` from `rayner/testing`.
 - `Transform` mode overloads refuse incompatible saved-state and copy options at compile time as well as at JavaScript admission; an option whose value is `undefined` is treated as omitted. `TransformOptions` is a union; custom option types extend it with an intersection.
 - Ring buffer's reading path keeps fixed slots, head/tail markers and queue order together, with implementation code in Details. Periodic groups opens its stack step on an unlabelled block-width schematic; GTFS compares defined routes with dated active trips before the optional timetable.
 - The cache-policies explainer drives independent LRU and MRU models with the same request stream, displays their views together and lets readers choose a bounded continuation. It uses one explicit product-state transition without a model registry or implicit partial-state merging.
@@ -82,10 +89,10 @@ This is the first release meant for authors; 0.1.0 and 0.1.1 were previews. It r
 - A scene initializes its model and presentation in `state` and `shown` fields. Views, machines and `view.tween` take their types from those fields. The scene validates both as JSON before frame zero. Functions, class instances, cycles and non-finite numbers are refused with their path. `having(state, ...keys)` narrows a state that changes shape. [Typed state](docs/REFERENCE.md#typed-state-and-shown)
 - A scene's state and what is shown read as JSON through `scene.stateJson()` and `scene.shownJson()`, and computed observations register with `scene.addJson(part)` and serialize separately through `derivedJson()` and trace `derived`. Diagram walks are evidence. A conflict between two derived providers throws; model and presentation keys remain unrestricted.
 - `stage(this)` runs once per scene. Its options are typed; at run time it checks only what a type cannot say: the palette's hex colours, the heading size and the style's name. `card()` and `code()` check their `size` and `width` the same way. `s.look` holds the colours a scene draws with (`paper`, `ink`, `soft`, `emphasis`, `good`, `bad`, `raised`, `rule`, `muted`). A region is named (`at: 'main'`) or given as a box with `regionBox('side', { top: 3.05 })`. A stage can run right to left (`direction: 'rtl'`). [Stage](docs/REFERENCE.md#stage)
-- `s.steps([...])` presents a list of steps, each drawn from its own state. `s.sketch` draws a path stroke by stroke. `s.opening(...subjects)` names what a phone opens a step on.
+- `s.present([...])` presents a list of steps. `s.sketch` draws a path stroke by stroke. `s.opening(...subjects)` names what a phone opens a step on.
 - The stage's animating verbs (`s.show`, `s.card`, `s.code`, `s.note`, `s.enter`, `s.clear`, `s.clearOverlays`, `s.focus`, `s.carry`, `s.sketch`), a diagram's `reveal`, `walk`, `enlarge`, `morph` and `hide`, a view's `sync` and `tween`, and a machine's `send` and `sendSequence` return an `Action<T>`. Awaited, it plays itself. Handed to `play()`, a `Succession` or a group, it plays there, so `this.play(s.focus(box), d.walk(hops))` moves the camera while a token travels. Its `value` is what it gives. An action plays once, and a step that ends with one made in it and never played fails. [Actions](docs/REFERENCE.md#actions)
 - A picture is never changed in place. What changes is drawn by a `view(scene, draw)` from the state and what is shown, and `view.sync()` morphs it by key, staged by default: what goes fades out before what comes fades in (`staged: false` fades both at once). A key sync whose pictures carry no keys is refused. `view.tween((t) => state)` redraws the view at every frame. [Views](docs/VIEWS.md)
-- [Changing what is shown](docs/VIEWS.md#changing-what-is-shown) says which way to change the state for which job: assignment and sync, a machine, `s.steps`, a tween or an authored transition.
+- [Changing what is shown](docs/VIEWS.md#changing-what-is-shown) says which way to change the state for which job: assignment and sync, a machine, `s.present`, a tween or an authored transition.
 - Cards and code panels take their marks as options: `lit: { row, as }` on a card, `lit: { lines, as }` and `added` on a code panel, with `width`, `fitHeight` and `key`. `panel: false` draws a card with no panel, which is how a readout of state is drawn. The word for what a mark says is `as` everywhere.
 - Diagrams: `d.enlarge(ids, { zoom })` enlarges parts inside the diagram's box (it was `d.focus`). `d.picture(marks, { notes, dim, prefix })` draws marks, notes and dimming from state for a view, `d.notePicture` one note, and `d.trail(hops)` a walk's trail. `s.diagramView(d, draw)` shows a diagram by a view, and `s.liveDiagram(d)` hands back for a reveal, enlargement or morph; `d.presentation` says which. A morph can carry its edits (`ops`), which the build replays through Agentic Mermaid. `d.shapes(id)`, `d.labels(id)`, `d.findings()` and `d.link()` read a part. [Diagrams](docs/REFERENCE.md#diagrams)
 - `mermaid.pie(slices)` and `mermaid.frontMatter(config)` build Mermaid source from typed values. `Diagram.measure(scene, spec, { box })` lays out a diagram before anything is drawn.
@@ -201,7 +208,7 @@ This is the first release meant for authors; 0.1.0 and 0.1.1 were previews. It r
 - `Text.text` is read-only: `setText()` changes it.
 - The engine's `StateReadout` and `stateView` are gone: draw a readout with `card(s, rows, { panel: false })` in a view.
 - `ViewSync` is internal: `view.sync()` returns an action.
-- `Mobject.replaceChild`, `applyAffine` and `arrangeInGrid`, `VMobject.numCurves`, `curveLength` and `curveParamAt`, `AnimationGroup.mobjects` (read `targets()`), `Transform.ownsTarget` and `sameStructure`, and the option echoes `Circumscribe.fadeOut`, `GrowFromEdge.initialScale`, `MoveAlongPath.fromCurrent` and `TransformMatching.fadeMismatches` are gone; the options stay. `Scene.time`, `frameCount` and `mobjects` are read-only.
+- `Mobject.replaceChild`, `applyAffine` and `arrangeInGrid`, `VMobject.numCurves`, `curveLength` and `curveParamAt`, `AnimationGroup.mobjects` (read `targets()`), `Transform.ownsTarget` and `sameStructure`, and the option echoes `Circumscribe.fadeOut`, `GrowFromEdge.initialScale`, and `TransformMatching.fadeMismatches` are gone; the options stay. `Scene.time`, `frameCount` and `mobjects` are read-only.
 - Pictures are not changed in place, so these are gone: `Diagram.mark`, `unmark`, `dim`, `note` and `clearNotes`, `walk`'s `trail` option, `Card.set` and `mark`, `CodeBlock.focus`, `morph` and `clearMarks`, and `s.emphasise`. Draw the marks from state with a view and `d.picture`, or with the panels' `lit` option.
 - `d.focus` is `d.enlarge`, and its camera move is gone: `s.focus` moves the camera. `s.focus`'s `with` option is gone: play the other animations in the same play.
 - `s.dimension`, `s.pin` and `s.callout` are gone: enter the kit's picture, `s.enter(pin(s.drawing, point, { label }))`, or draw it in, `new Create(s.keep(callout(s.drawing, target, text)), { lagRatio: 0.15 })`.

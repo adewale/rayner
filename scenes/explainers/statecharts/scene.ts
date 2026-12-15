@@ -143,7 +143,7 @@ export default explain({
     };
 
     // 1. A concrete machine, and the change that will hurt it.
-    await s.step({ id: 'machine',
+    await s.present({ id: 'machine',
       title: 'A coffee machine, one box at a time',
       line: 'Predict: how many arrows let you turn it off from any state and back on again?',
       // The flat machine's transitions beyond the plain cycle's, from the model.
@@ -153,7 +153,7 @@ export default explain({
     await s.enter(main, { describe, runTime: 0.7 });
 
     // 2. Shared behaviour is copied.
-    await s.step({ id: 'copies',
+    await s.present({ id: 'copies',
       title: 'A POWER_OFF copied onto every state, and one copy missed',
       line: 'Predict: the marked arrows all do the same thing. How could one arrow do the job?',
       caption: `Grinding has a POWER_OFF arrow. Brewing has none. A switch that works during grinding fails during brewing. The full design needs four POWER_OFF arrows and one POWER_ON, adding ${coffeeFlat.transitions - coffeePlain} to the original ${coffeePlain}. Repeated arrows are the first sign to look for. Could they share a starting point?`,
@@ -161,7 +161,7 @@ export default explain({
     await morph('copies');
 
     // 3. The box: a parent takes what its children don't. The name arrives here.
-    await s.step({ id: 'parent',
+    await s.present({ id: 'parent',
       title: 'A box around the four states takes the one POWER_OFF',
       line: 'Press POWER_OFF while brewing. Which box handles the event?',
       caption: `Brewing still has no POWER_OFF arrow of its own. In XState and SCXML the search continues at its parent, on. Press POWER_OFF. That one exit covers all four stages, cutting the complete design from ${coffeeFlat.transitions} transitions to ${coffeeChart.transitions}. A statechart is a state machine whose states can contain other states, active one at a time or several at once.`,
@@ -170,7 +170,7 @@ export default explain({
     await replay(brew, 'parent', RUNS.coffee.slice(0, 3));
 
     // 4. the reader places a new feature.
-    await s.step({ id: 'question',
+    await s.present({ id: 'question',
       title: 'Your turn: add a milk frother',
       line: 'Predict: where does the frother go, and how big is the flat machine?',
       predict: { prompt: 'How many states would a flat machine need, off included?', options: ['6', '8', '9', '16'], answer: String(frotherFlat.states) },
@@ -180,7 +180,7 @@ export default explain({
     await fresh('question');
 
     // 5. a second region.
-    await s.step({ id: 'frother',
+    await s.present({ id: 'frother',
       title: 'The frother is a second region, beside the brewing cycle',
       line: `A flat machine would need ${frotherFlat.states} states and ${frotherFlat.transitions} transitions; the statechart draws ${frotherChart.transitions} arrows.`,
       caption: `Grinding and frothing are both active. Press STOP. Grinding continues because STOP belongs to the frother alone. Undo and try POWER_OFF. Leaving on stops both regions. Every state while on would pair one of the four brewing states with still or frothing, giving ${frotherFlat.states - 1} pairs plus one shared off state. Open Details to test the same idea on a player.`,
@@ -189,7 +189,7 @@ export default explain({
     await replay(frother, 'frother', RUNS.frother.slice(0, 3));
 
     // 6. Independent features multiply.
-    await s.step({ id: 'multiply',
+    await s.present({ id: 'multiply',
       kind: 'detail',
       title: 'A media player: two on/off features make four flat states',
       line: `Predict: add a third on/off feature, ${SUBTITLES.region}. How many combinations must the flat states name?`,
@@ -199,7 +199,7 @@ export default explain({
     await fresh('multiply');
 
     // 7. Regions: the grid's own words move into two small machines.
-    await s.step({ id: 'regions',
+    await s.present({ id: 'regions',
       kind: 'detail',
       title: 'Split the box on into two small machines, called regions',
       line: `Send ${RUNS.player.join(', ')}. Will the flat player and the chart ever disagree?`,
@@ -215,7 +215,7 @@ export default explain({
     await morph('regions');
 
     // 8. Same behaviour, smaller drawing.
-    await s.step({ id: 'flatten',
+    await s.present({ id: 'flatten',
       kind: 'detail',
       title: 'No. Both players reach the same states after each event',
       line: 'Flatten the player and send the same events through both machines.',

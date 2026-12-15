@@ -2,7 +2,8 @@
 // by a named later step. The reader tests (test/browser/explain-predict.test.ts) choose an option and
 // read the reveal, standalone, framed and on a phone; the transcript test reads the built page.
 import { Scene, Text } from '../../../src/index.ts';
-import { stage, settingsOf } from '../../../explain/index.ts';
+import { stage } from '../../../explain/index.ts';
+import { settingsOf } from '../../../explain/testing.ts';
 
 /** The model: whether n is even, and how many times it halves before it is odd. */
 const parity = (n: number) => (n % 2 === 0 ? 'Even' : 'Odd');

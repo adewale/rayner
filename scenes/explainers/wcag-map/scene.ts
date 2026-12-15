@@ -164,14 +164,13 @@ export default explain({
 
     // ------------------------------------------------------------------ 2.0
     await readerFrames(s, versions, open, answerOf(this), { kind: 'short' });
-    await s.step({ id: 'v20', draw: [],
+    let topics = mapTopics(t20);
+    const d = await s.present({ id: 'v20',
       kind: 'detail',
       title: `The same list as a tree: ${PRINCIPLES.length} principles and ${guidelinesIn('2.0').length} guidelines in WCAG 2.0`,
       line: `Each number counts the criteria level ${level} asks for under that topic.`,
       caption: `WCAG 2.0 (${PUBLISHED['2.0']}) sorts its success criteria under ${PRINCIPLES.length} principles and ${guidelinesIn('2.0').length} guidelines. Conforming at level ${level} means meeting ${asks[level]}, and the number on each topic counts those under it. Find guideline 4.1. Its ${t20.guidelines['4.1']} criteria include Parsing, which leaves a gap in the 2.2 list.`,
-    });
-    let topics = mapTopics(t20);
-    const d = await s.show({ source: source(topics) }, { box: 'full' });
+    }, () => s.show({ source: source(topics) }, { box: 'full' }));
     this.state.v20 = t20;
     s.diagramView(d, (_st, shown) => shown);
     const mark = (ids: string[], color: string, as: string) =>
@@ -192,7 +191,7 @@ export default explain({
     const gained21 = guidelinesIn('2.1').filter((g) => t21.guidelines[g.num] !== (t20.guidelines[g.num] ?? 0));
     // One new guideline, 2.5 (wcag.json gives it versions 2.1 and 2.2); the tests hold the model to that.
     const fresh = guideline(c21.newGuidelines[0]!);
-    await s.step({ id: 'v21',
+    await s.present({ id: 'v21',
       kind: 'detail',
       title: `WCAG 2.1’s additions land in ${gained21.length} guidelines, one of them new`,
       line: `Marked guidelines gained criteria; ${fresh.num} ${fresh.name} is new.`,
@@ -208,7 +207,7 @@ export default explain({
     const gain = (num: string) => t22.principles[num]! - t20.principles[num]!;
     const top = Math.max(...PRINCIPLES.map((p) => gain(p.num)));
     const most = PRINCIPLES.filter((p) => gain(p.num) === top);
-    await s.step({ id: 'v22',
+    await s.present({ id: 'v22',
       kind: 'detail',
       title: `WCAG 2.2 adds criteria under ${where}, and removes 4.1.1 Parsing`,
       line: `Green: guidelines that gained criteria. Red: guideline 4.1, which lost one.`,
@@ -221,7 +220,7 @@ export default explain({
     });
 
     // ------------------------------------------------------------------ Parsing
-    await s.step({ id: 'parsing',
+    await s.present({ id: 'parsing',
       kind: 'detail',
       title: '4.1.1 Parsing is obsolete, so WCAG 2.2 drops it',
       line: 'Its markup problems are gone or covered by other criteria.',
@@ -248,7 +247,7 @@ export default explain({
         : listed(xs);
     const added = (['2.1', '2.2'] as const).filter((v) => by(v).length).map((v) => `${range(by(v))} in ${v}`);
     const forLevel = `for level ${level}`;
-    await s.step({ id: 'open',
+    await s.present({ id: 'open',
       kind: 'detail',
       title: gone.length
         ? `Guideline ${open} ${later.length ? `gained ${later.length} and ` : ''}lost 4.1.1 Parsing ${forLevel}`

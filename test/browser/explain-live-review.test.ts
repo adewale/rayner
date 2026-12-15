@@ -26,7 +26,7 @@ import { reviewScene } from '../../tools/lib/explain-review-scene.ts';
  * bright, and another adds a note when bright, readable at a 1280 px stage but small and far from
  * the lamp, so on a phone neither the whole picture nor the step's close-up reads it.
  */
-const lamp = (defect: boolean) => `import{Scene,Text,Group,Rectangle,keyed}from'rayner';import{Machine,refuse,view}from'rayner/explain';import{stage,settingsOf}from'rayner/explain';
+const lamp = (defect: boolean) => `import{Scene,Text,Group,Rectangle,keyed}from'rayner';import{Machine,refuse,view}from'rayner/explain';import { stage } from 'rayner/explain';import { settingsOf } from 'rayner/testing';
 const LEVELS=['off','dim','bright'];
 export default class Lamp extends Scene{
   static meta={id:'lamp',title:'A lamp a reader can switch'};

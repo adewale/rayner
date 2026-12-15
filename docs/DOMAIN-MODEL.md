@@ -111,12 +111,12 @@ The last step changes the label and keeps the two tokens. Omit `shown` when the 
 
 ## A local example does not replace the model
 
-Sometimes a step teaches with a separate specimen. `s.steps` gives each such step
+Sometimes a step teaches with a separate specimen. `s.present` gives each such step
 its own `example` and optional `draw`, leaving the model alone. For example, after the
 request above, the model still has two tokens while this step shows an empty bucket:
 
 ```ts
-await s.steps([{
+await s.present([{
   id: 'empty-example',
   title: 'An empty bucket cannot supply a token',
   line: 'Compare a bucket with no tokens left.',
@@ -127,7 +127,7 @@ await s.steps([{
 }]);
 ```
 
-Use this fragment inside `async narrative(s)` after presenting the earlier steps with `await s.steps(list, { draw })`. Its trace keeps
+Use this fragment inside `async narrative(s)` after presenting the earlier steps with `await s.present(list, { draw })`. Its trace keeps
 `before.tokens === 2`, `after.tokens === 2` and `state.tokens === 0`. The first two
 are the persistent model; the third is the local `StepRecord.state`. A field called
 `tokens` can legitimately occur in both. Combining them would lose information.

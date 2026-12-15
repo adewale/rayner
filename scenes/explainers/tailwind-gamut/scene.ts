@@ -129,13 +129,12 @@ export default explain({
     const srgbCurve = { id: 'srgb', label: 'sRGB edge', values: all.map((r) => r.srgb) } satisfies Curve;
     const twCurve: Curve = { id: 'tw', label: tw, values: all.map((r) => r.C) };
     const gap = sum.hueGap;
-    await s.step({ id: 'srgb-edge', draw: [],
+    let curves: Curve[] = [srgbCurve, twCurve], scale = CHROMA;
+    const d = await s.present({ id: 'srgb-edge',
       title: 'An sRGB screen’s edge sits at a different chroma for each colour',
       line: 'The outline is the most chroma sRGB can show on each spoke.',
       caption: `Each spoke is one of Tailwind’s ${n} coloured families at shade ${shade}, labelled with its hue. The outline marks the most chroma an sRGB screen can show at that colour’s own lightness and hue, its sRGB edge. A single chroma cutoff would not work: the limit depends on lightness and hue together. The spokes are evenly spaced; the hues are not: ${gap.lo.from} to ${gap.lo.to} is ${gap.lo.value}°, ${gap.hi.from} to ${gap.hi.to} ${gap.hi.value}°.`,
-    });
-    let curves: Curve[] = [srgbCurve, twCurve], scale = CHROMA;
-    const d = await s.show({ source: radar(all, curves, scale) }, { box: 'main', build: 'frame', runTime: 0.55 });
+    }, () => s.show({ source: radar(all, curves, scale) }, { box: 'main', build: 'frame', runTime: 0.55 }));
     await d.reveal(['curve:srgb']);
     await column(
       [
@@ -150,7 +149,7 @@ export default explain({
 
     // ------------------------------------------------------------------ palette
     const stillLeads = sum.mostOfSrgb.family === sum.furthest.family;
-    await s.step({ id: 'palette',
+    await s.present({ id: 'palette',
       title: `${out} of the ${n} ${shade} shades lie outside sRGB`,
       line: 'Keep the palette fixed. Change how you measure the overshoot.',
       predict: {
@@ -192,7 +191,7 @@ export default explain({
     const srgb100 = { ...srgbCurve, values: edge100 };
     const twOfSrgb = { ...twCurve, values: all.map((r) => r.ofSrgb) };
     const shareCurves = [srgb100, twOfSrgb];
-    await s.step({ id: 'share',
+    await s.present({ id: 'share',
       title: `${stillLeads ? 'Yes' : 'No'}. As a share of its edge, ${sum.mostOfSrgb.family}-${shade} reaches ${pct(sum.mostOfSrgb.value)}`,
       line: `The edge is now the 100 ring; ${sum.leastOfSrgb.family} has most room, at ${pct(sum.leastOfSrgb.value)}.`,
       caption: `Divide each colour’s chroma by its own sRGB limit. At 100% it just fits. The same ${out} colours cross that ring. Every colour past it shows an overshoot. ${sum.mostOfSrgb.family} goes furthest, to ${pct(sum.mostOfSrgb.value)}${
@@ -209,7 +208,7 @@ export default explain({
     const p3Curve = { id: 'p3', label: 'Display P3 edge', values: all.map((r) => r.p3OfSrgb) } satisfies Curve;
     const near = sum.nearestP3;
     const nearOnSrgb = twOfSrgb.values[all.findIndex(r => r.family === near.family)]!;
-    await s.step({ id: 'p3-edge',
+    await s.present({ id: 'p3-edge',
       title: `None of the ${n} lie outside Display P3`,
       line: `${near.family}-${shade} uses ${pct(nearOnSrgb)} of sRGB’s limit and ${pct(near.value)} of P3’s.`,
       caption: `Ring 100 still marks sRGB. The Display P3 edge lies beyond sRGB’s on every spoke, from ${pct(sum.p3OfSrgb.lo.value)} at ${sum.p3OfSrgb.lo.family} to ${pct(sum.p3OfSrgb.hi.value)} at ${sum.p3OfSrgb.hi.family}. All ${n} colours fit inside it. The closest is ${near.family}-${shade}, at ${pct(near.value)} of the P3 edge, ${near.spare.toFixed(3)} chroma short of it.`,
@@ -236,7 +235,7 @@ export default explain({
       // lightness move a little. The numbers here are binary search's, as color.js 0.7.1 also computes them.
       const mapped: Curve = { id: 'tw', label: `${tw} on sRGB`, values: all.map((r) => r.shownOfSrgb) };
       const lost = sum.lost;
-      await s.step({ id: 'srgb-screen',
+      await s.present({ id: 'srgb-screen',
         title: `On an sRGB screen, the ${out} land on its edge`,
         line: `Chroma drops to the edge; ${lost.family}-${shade} loses most, ${lost.from.toFixed(3)} to ${lost.to.toFixed(3)}.`,
         caption: `The authored colours stayed fixed. In this model, binary search lowers chroma at fixed lightness and hue, then clips. Hue moves by up to ${sum.hueShift.value}°. These numbers describe the mapping, not a measurement of your screen. ${lost.family}-${shade} loses most chroma: ${lost.from.toFixed(3)} to ${lost.to.toFixed(3)}.`,
@@ -255,7 +254,7 @@ export default explain({
     } else {
       // Overview.bs l.6439–6440: the CSS gamut mapping algorithms "implement a relative colorimetric intent,
       // thus colors inside the destination gamut are unchanged".
-      await s.step({ id: 'p3-screen',
+      await s.present({ id: 'p3-screen',
         title: `On a Display P3 screen, all ${n} show as written`,
         line: `Ring 100 is now the P3 edge; sRGB’s falls to ${pct(sum.srgbOfP3.lo.value)}–${pct(sum.srgbOfP3.hi.value)} of it.`,
         caption: `Ring 100 marks Display P3. The dot for ${near.family} moves from ${pct(nearOnSrgb)} of sRGB to ${pct(near.value)} of P3 because the scale changes. All ${n} colours fit without changing any Tailwind value. This models the P3 gamut and cannot establish how your display is calibrated. The sRGB edge falls to ${pct(sum.srgbOfP3.lo.value)}–${pct(sum.srgbOfP3.hi.value)} of P3’s.`,

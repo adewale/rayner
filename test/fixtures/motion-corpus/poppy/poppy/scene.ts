@@ -1,5 +1,6 @@
 import { AnimationGroup, Scene } from '../../../src/index.ts';
-import { answerOf, isRefusal, settingsOf, stage, Machine, view } from '../../../explain/index.ts';
+import { answerOf, isRefusal, stage, Machine, view } from '../../../explain/index.ts';
+import { settingsOf } from '../../../explain/testing.ts';
 import type { ExplainerMeta, Setting, Transition } from '../../../explain/index.ts';
 import { beats, carry, flight, pass } from '../lib/poppy-kit.ts';
 import { POPPY_EVENTS, STORY, next, start } from './model.ts';

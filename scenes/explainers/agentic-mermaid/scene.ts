@@ -155,7 +155,7 @@ export default explain({
       await update({ marks: { [hit.edge]: { color, as: `yes, to ${hit.node}` } } });
     };
 
-    await s.step({ id: 'source',
+    await s.present({ id: 'source',
       title: swapped
         ? 'This diagram sends a cache hit to the database'
         : missing
@@ -188,7 +188,7 @@ export default explain({
       ['Yes goes straight to Reply', '|yes| B[Reply]'],
       ['Database is reachable', 'C[Database]'],
     ] as const;
-    await s.step({ id: 'verify',
+    await s.present({ id: 'verify',
       predict: {
         prompt: 'Two diagrams differ only in which arrow says yes. Which test catches a hit going to Database?',
         options: assertions.map(([label]) => label),
@@ -228,7 +228,7 @@ export default explain({
       const note = new Text('The renderer cannot draw this source: no picture', { fontSize: 0.28, color: s.look.soft, shaping: this.textShaping }).moveTo([-3.2, -2.6]);
       return new Group(source, ...stack(report), note);
     };
-    await s.steps([
+    await s.present([
       {
         id: 'broken',
         kind: 'detail',
@@ -241,13 +241,12 @@ export default explain({
     ]);
 
     if (swapped) {
-      await s.step({ id: 'flagged', draw: [],
+      const flagged = await s.present({ id: 'flagged',
         kind: 'detail',
         title: 'Two arrows without labels produce two warnings',
         line: 'Both arrows have destinations. Can the renderer draw them without labels?',
         caption: `${UNLABELED}. ${NAMING} The warnings identify the unlabelled paths to Reply and Database. The diagram still renders, so ok stays true. A missing label is structural information the verifier can detect. Choosing the correct label needs task knowledge.`,
-      });
-      const flagged = await s.show({ source: BAD }, { box: 'main' });
+      }, () => s.show({ source: BAD }, { box: 'main' }));
       this.state.report = reportOf(flagged);
       await showWarnings(flagged, annotate(flagged), this.state.report);
       await s.enter(st => {
@@ -258,13 +257,12 @@ export default explain({
     }
 
     if (missing) {
-      await s.step({ id: 'repair', draw: [],
+      const repaired = await s.present({ id: 'repair',
         kind: 'detail',
         title: 'Two set_label operations clear both warnings',
         line: 'Each operation names the edge it changes by its id.',
         caption: 'With both destinations intact, set_label changes the label of a named edge. Here yes goes on A->B#0 and no on A->C#0, removing the missing-label warnings. That repairs the structural omission. It does not make the warning rule a test of cache behavior.',
-      });
-      const repaired = await s.show({ source: BAD }, { box: 'main' });
+      }, () => s.show({ source: BAD }, { box: 'main' }));
       this.state.ops = OPS;
       /** The edits as code, in the side column, all in focus. */
       const opsBlock = (st: MermaidState) => {
@@ -282,7 +280,7 @@ export default explain({
       }, { runTime: 0.35 });
     }
 
-    await s.step({ id: 'meaning', draw: [],
+    await s.present({ id: 'meaning', draw: [],
       title: 'Two clean reports. Which diagram handles a hit?',
       line: 'Follow yes. Only one path takes a hit straight to Reply.',
       caption: `${edit === 'complete' ? NAMING + ' ' : ''}The endpoints match. The two labels trade places. Both get ok: true with no warnings. Follow yes one arrow. It ends at Database on the left and Reply on the right. Only the right passes the hit test. Would that test catch a miss that also went straight to Reply?`,
@@ -320,7 +318,7 @@ export default explain({
     // the diagrams and their coloured paths follow in the close-up tour.
     s.opening(reports.wrong, reports.right);
 
-    await s.step({ id: 'history', draw: [],
+    await s.present({ id: 'history', draw: [],
       kind: 'detail',
       title: 'The saved report still says the task was not checked',
       line: 'Three commits in order, the last with the verifier’s findings.',

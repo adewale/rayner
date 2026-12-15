@@ -155,7 +155,7 @@ export default explain({
       RIGHT = regionBox(BELOW, { left: 1.5 });
 
     // ------------------------------------------------------------- revenu
-    await s.step({ id: 'revenu',
+    await s.present({ id: 'revenu',
       title: `Un couple ${enfants ? `avec ${ENFANTS[enfants]}` : 'sans enfant'} déclare ${rniTexte}`,
       line: `Prédire${deux} diviser par des parts puis multiplier, cela change-t-il l’impôt${nb}?`,
       caption: `Un couple marié ou pacsé, ${enfants ? `avec ${ENFANTS[enfants]}` : 'sans enfant'}, déclare ${rniTexte} de revenu net imposable pour 2024. Le calcul divise ce revenu par un nombre de parts, applique le barème au résultat, puis multiplie par ce même nombre. Si l’on finit par multiplier, pourquoi commencer par diviser${nb}? Le schéma s’arrête avant les réductions et crédits d’impôt${pv} il suit les parts, le barème, le plafond et la décote.`,
@@ -229,7 +229,7 @@ export default explain({
     );
 
     // -------------------------------------------------------------- parts
-    await s.step({ id: 'parts',
+    await s.present({ id: 'parts',
       title: `Ce revenu fait vivre ${2 + enfants} personnes${deux} ${partsTexte(r.parts)} parts`,
       line: !enfants
         ? 'Le couple compte 2 parts et aucun enfant n’en ajoute.'
@@ -254,7 +254,7 @@ export default explain({
     );
 
     // ----------------------------------------------------------- quotient
-    await s.step({ id: 'quotient',
+    await s.present({ id: 'quotient',
       title: `Le quotient${deux} ${eur2(r.quotient)} par part`,
       line: `${rniTexte} ÷ ${partsTexte(r.parts)} parts${deux} le barème s’applique à une seule part.`,
       caption: `Le barème s’applique au revenu d’une seule part, le quotient${deux} ${rniTexte} ÷ ${partsTexte(r.parts)} = ${eur2(r.quotient)}. Plus le foyer a de parts, plus ce quotient est bas, et plus il reste dans les tranches du bas.`,
@@ -270,7 +270,7 @@ export default explain({
       reached = b.slices.filter((x) => x.base > 0),
       top = reached.at(-1)!,
       moyen = r.parPart / r.quotient;
-    await s.step({ id: 'bareme',
+    await s.present({ id: 'bareme',
       title:
         top.rate > 0
           ? `Une part paie ${eur2(b.total)}, tranche par tranche`
@@ -317,7 +317,7 @@ export default explain({
       tHaut = pourcent(BAREME[2024][haut]!.rate),
       wHaut = rep[haut]!.entier,
       pHaut = rep[haut]!.parts;
-    await s.step({ id: 'tranches',
+    await s.present({ id: 'tranches',
       title: pHaut > 0 ? `Par parts, ${euros(pHaut)} atteignent la tranche à ${tHaut}, contre ${euros(wHaut)}` : `Par parts, aucun euro n’atteint la tranche à ${tHaut}`,
       line: `Comparez les zones à 0${nb}% sur les deux barres de ${rniTexte}.`,
       predict: {
@@ -356,7 +356,7 @@ export default explain({
     // --------------------------------------------------------- multiplie
     const gros = bareme(rni),
       enGros = gros.total;
-    await s.step({ id: 'multiplie',
+    await s.present({ id: 'multiplie',
       title: `Réponse${deux} ${euros(r.brut)} par parts, ${euros(enGros)} sur le revenu entier`,
       line: `Barres${deux} ${partsTexte(r.parts)} × l’impôt d’une part, par tranche${pv} ligne${deux} le barème sur le revenu entier.`,
       caption: `Avec un taux unique de ${pourcent(tauxUnique)}, les deux calculs donnent ${eur2(rni * tauxUnique)}. ${answerOf(this)}. La ligne montre ${eur2(enGros)} sur le revenu entier. Les barres donnent ${eur2(r.parPart)} × ${partsTexte(r.parts)} = ${eur2(r.brut)}.`,
@@ -384,7 +384,7 @@ export default explain({
     await entier.reveal(entier.order.filter((id) => id !== 'legend' && !entier.visible.has(id)));
 
     // --------------------------------------------------------- reference
-    await s.step({ id: 'reference',
+    await s.present({ id: 'reference',
       predict: {
         prompt: `Le plafond de ${euros(r.plafond)} réduit-il le gain des enfants pour ce revenu${nb}?`,
         options: ['Oui', 'Non'],
@@ -424,7 +424,7 @@ export default explain({
       ? 'Pour ce revenu, aucune barre ne dépasse la ligne.'
       : `Pour ce revenu, la barre dépasse la ligne avec ${lies.join(', ').replace(/, (\d)$/, ' et $1')} enfant${lies.length > 1 || lies[0]! > 1 ? 's' : ''}.`;
     const plafondTexte = euros(PARAMS[2024].plafond);
-    await s.step({ id: 'plafond',
+    await s.present({ id: 'plafond',
       title: !enfants
         ? 'Sans enfant, le plafond n’a rien à reprendre'
         : r.plafonne
@@ -491,7 +491,7 @@ export default explain({
     const seuil = PARAMS[2024].decoteSeuil,
       taux = PARAMS[2024].decoteTaux,
       fin = FIN_DECOTE;
-    await s.step({ id: 'decote',
+    await s.present({ id: 'decote',
       title:
         r.plafQf === 0
           ? 'Pas d’impôt, rien à décoter'
@@ -543,7 +543,7 @@ export default explain({
     // Each threshold rises by 0,896 % to 0,901 %; the title names the rounded figure only if all four share it.
     const hausses = [1, 2, 3, 4].map((i) => pourcent(BAREME[2025][i]!.from / BAREME[2024][i]!.from - 1, 1)),
       hausse = hausses.every((h) => h === hausses[0]) ? hausses[0]! : `${hausses[0]} à ${hausses.at(-1)}`;
-    await s.step({ id: 'revenus-2025', draw: [],
+    await s.present({ id: 'revenus-2025', draw: [],
       kind: 'detail',
       title: `Pour les revenus 2025, les seuils montent de ${hausse}`,
       line:

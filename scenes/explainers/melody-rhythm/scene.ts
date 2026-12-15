@@ -51,7 +51,7 @@ export default explain({
     ]),
   ],
   style: 'nord', headingSize: 0.6,
-  async narrative(s, options) {
+  narrative(s, options) {
     const { timing } = options;
     const { clips, flat, bpm, beatMs, movedStarts, movedDurations, crossing } = musicStory(timing, BPM);
     const score = { timing, bpm, beatMs, clips, movedStarts, movedDurations, crossing };
@@ -70,7 +70,7 @@ export default explain({
     const answer = 'The shifted B sounds off the beat because its G starts halfway through beat 4 and holds across the bar line, so the 1 of bar 2 brings no new note.';
 
     const edit = boundaryClips(bpm);
-    await s.steps([
+    return s.present([
       {
         id: 'listen',
         title: 'Same eight notes. Do they land on the same beats?',

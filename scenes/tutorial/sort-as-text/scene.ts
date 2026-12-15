@@ -13,7 +13,7 @@ export default explain({
     const { compare, values } = this.state;
     const asText = compare === 'none';
     const picture = s.view(drawSort, 'center');
-    await s.step({ id: 'ask',
+    await s.present({ id: 'ask',
       title: 'Where does 10 go?',
       line: 'Predict where 10 lands relative to 1 and 9.',
       caption: `You call [${values.join(', ')}].sort(${asText ? '' : '(a, b) => a - b'}). Where does 10 land?`,
@@ -25,7 +25,7 @@ export default explain({
       return visible ? `${input} As ${compare === 'none' ? 'text' : 'numbers'}: ${sorted(values, compare).join(', ')}.` : input;
     } });
 
-    await s.step({ id: 'answer', change: { sorted: true },
+    await s.present({ id: 'answer', change: { sorted: true },
       title: 'How 10 and 9 compare',
       predict: {
         prompt: 'Now add 100. Where will it land?',
@@ -52,7 +52,7 @@ export default explain({
       runTime: 2.2,
     });
 
-    await s.step({ id: 'add',
+    await s.present({ id: 'add',
       title: 'Add 100 and sort again',
       line: 'Press add: where will each number land?',
       caption: (asText ? '100 joins the end of the input. In the sorted row, "100" follows its prefix "10" but comes before "9". So 9 stays last even with a longer key in the row.' : '100 joins the end of both rows. As a number it belongs after 10, so the first three results keep their places.')

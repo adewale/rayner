@@ -35,7 +35,12 @@ export default explain({
   style: 'nord', headingSize: 0.54,
   model: () => comparison([], []),
   shown: { lit: null } as { lit: string | null },
-  async narrative(s, options) {
+  draw: ({ Requests, ...rows }, drawing, sh) => card(drawing, [
+    ['Requests', Requests],
+    ['Slots', FILL.length],
+    ...Object.entries(rows).map(([label, values]) => [label, ...values] as const),
+  ], { columns: ['LRU', 'MRU'], width: 6.8, size: 0.3, lit: sh.lit === null ? null : { row: sh.lit }, key: 'cache' }),
+  narrative(_, options) {
     const next = options.next;
     const requests = [...FIRST, ...NEXT[next]];
     const lru = run('lru', FILL.length, requests), mru = run('mru', FILL.length, requests);
@@ -54,7 +59,7 @@ export default explain({
     const lastLru = run('lru', FILL.length, [catchUp], lru), lastMru = run('mru', FILL.length, [catchUp], mru);
     const final = comparison(lastLru, lastMru);
     const lost = (ahead === lru ? lastLru : lastMru).at(-1)!.evicted!;
-    await s.steps([
+    return [
       {
         id: 'full', state: after(FILL.length),
         title: 'Same items, same order', line: `${INCOMING} needs a slot. Which item will LRU drop?`,
@@ -97,12 +102,6 @@ export default explain({
         line: `Only ${lruHits < mruHits ? 'LRU' : 'MRU'} still held ${catchUp} after eight requests.`,
         caption: `Both columns now start with ${catchUp}. The trailing cache gets a hit. The leader misses and evicts ${lost}. The lead falls from ${Math.abs(lruHits - mruHits)} to ${Math.abs(lruHits - mruHits) - 1}. Imagine requesting ${catchUp} again. Would that close the gap any further? Check both columns before counting another hit.`,
       },
-    ], {
-      draw: ({ Requests, ...rows }, drawing, sh) => card(drawing, [
-        ['Requests', Requests],
-        ['Slots', FILL.length],
-        ...Object.entries(rows).map(([label, values]) => [label, ...values] as const),
-      ], { columns: ['LRU', 'MRU'], width: 6.8, size: 0.3, lit: sh.lit === null ? null : { row: sh.lit }, key: 'cache' }),
-    });
+    ];
   },
 });

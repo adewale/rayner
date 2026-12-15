@@ -1,7 +1,8 @@
 import { clearRoute } from '../lib/clear-route.ts';
 import { AnimationGroup, Group, Rectangle, Scene, Text } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import { answerOf, isRefusal, settingsOf, stage, Machine, view } from '../../../explain/index.ts';
+import { answerOf, isRefusal, stage, Machine, view } from '../../../explain/index.ts';
+import { settingsOf } from '../../../explain/testing.ts';
 import type { ExplainerMeta, Setting, DrawContext, Transition } from '../../../explain/index.ts';
 import { TONE, beats, carry, codeSlip, cookie, flight, pass } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';

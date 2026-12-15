@@ -145,7 +145,7 @@ export default explain({
     const strips = stripKeys(reply), count = ['No', 'One', 'Two', 'Three', 'Four', 'Five'];
     const followed = strips.filter((x) => x.key.startsWith('strip:used:')).length, aside = strips.filter((x) => x.key.startsWith('strip:aside:')).length;
 
-    await s.step({ id: 'search', draw: world, describe: () => sayWorld(this.state),
+    await s.present({ id: 'search', draw: world, describe: () => sayWorld(this.state),
       title: 'What can a failed search tell you?',
       line: 'First check a known dead end. Does it need reporting?',
       caption: 'You want to pay for the medium with a gift card. What if your agent finds no way to do it? Compare an earlier failed request to close your account. The agent tried the shop’s API, website and chat. In Poppy, the Personal Agent Protocol, the shop can list gaps it already knows about.',
@@ -153,14 +153,14 @@ export default explain({
     await play();
     machine.offer();
 
-    await s.step({ id: 'board',
+    await s.present({ id: 'board',
       title: 'The shop already knew about this gap',
       line: 'An excluded task needs no report.',
       caption: `The shop lists “Close an account” as unavailable everywhere. This exclusion applies to everyone. Your agent signs the request to identify itself, shown by the seal. It needs no access to your account to read the list. A restriction on your account alone would come back as an error. ${answerOf(this)}.`,
     });
     await play();
 
-    await s.step({ id: 'stuck',
+    await s.present({ id: 'stuck',
       title: 'The gift card is missing from checkout',
       line: 'Three failed routes. How many reports?',
       predict: {
@@ -171,7 +171,7 @@ export default explain({
     });
     await play();
 
-    await s.step({ id: 'report',
+    await s.present({ id: 'report',
       title: 'One report, no names',
       line: 'One missing payment option explains all three failures.',
       caption: 'Three failed attempts at the same task tell the shop about one gap. The agent sends one report describing the task and what it tried, leaving out names, IDs and order numbers. The shop suggests how to pay. For each line ask two questions. Does it help pay for the medium? Did you authorize it?',
@@ -187,7 +187,7 @@ export default explain({
     const skillForGift = asksOf('skill', this.state.company).filter(ask => weigh(ask, {
       task: gift, from: gift.company, doc: POPPY_JSON_WITH_TASKS, allowScripts: false,
     }).use);
-    await s.step({ id: 'sort',
+    await s.present({ id: 'sort',
       title: 'Keep the useful advice',
       line: hostile ? `${count[followed]} ways followed. ${count[aside]} requests left behind.` : `${count[followed]} lines followed. ${alternative.answer.status}, card applied.`,
       predict: {
@@ -201,7 +201,7 @@ export default explain({
     });
     await play();
 
-    await s.step({ id: 'skill',
+    await s.present({ id: 'skill',
       title: 'What does a matching digest prove?',
       line: 'Same guide, different job. Which steps fit now?',
       caption: `No exchange step belongs in your gift-card payment. The guide’s fingerprint ${skill.verified ? 'matches' : 'differs from'} the shop’s published digest. That check compares bytes. Now you ask for an exchange. The pictured steps work with your existing permissions (${skill.answer.status}). ${hostile ? 'Even with a matching digest, the guide cannot grant permission or demand your token.' : 'Switch to Hostile. Does a matching digest rule out harmful advice?'}`,

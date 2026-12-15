@@ -36,7 +36,7 @@ test('the chart/view on every scenario follows the state recorded at each restin
   for (const guard of ['off', 'on']) for (const order of ['new-first', 'old-first']) {
     const checked = await assertViewFollowsState(
       withSettings(LatestSearchExplainer, { guard, order }),
-      scene => (scene as LatestSearchExplainer).chart as View | null,
+      scene => (scene as { chart?: View }).chart ?? null,
     );
     assert.equal(checked, 4, `${guard}/${order}: all four resting steps have a state-derived view`);
   }

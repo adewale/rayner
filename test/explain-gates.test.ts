@@ -18,7 +18,7 @@ import { fixedSnapshot, square } from './lib/random-snapshot.ts';
 const folder = await mkdtemp(join(tmpdir(), 'rayner-gates-'));
 after(() => rm(folder, { recursive: true, force: true }));
 
-const HEAD = `import{Scene,Text,Dot,Rectangle,Line,FadeIn,keyed}from'rayner';import{stage,settingsOf}from'rayner/explain';`;
+const HEAD = `import{Scene,Text,Dot,Rectangle,Line,FadeIn,keyed}from'rayner';import { stage } from 'rayner/explain';import { settingsOf } from 'rayner/testing';`;
 /** A scene module: `pre` at module level, `body` inside construct() after `const s=stage(this)`. */
 const scene = (body: string, pre = '', statics = '') =>
   `${HEAD}${pre}export default class Seeded extends Scene{${statics}async construct(){const s=stage(this);${body}}}`;
@@ -42,7 +42,7 @@ test('a clean scene passes every gate', async () => {
 
 test('a held picture can hand control to the reader once, but repeating the same controls adds nothing', async () => {
   const held = (repeat: boolean) => scene(`
-    await s.steps([
+    await s.present([
       { id:'one', title:'A switch', caption:'Look at the lamp.' },
       { id:'two', title:'Try it', caption:'Press toggle.', live:true },
       ${repeat ? "{ id:'three', title:'Again', caption:'Same controls.', live:true }" : ''}
@@ -394,7 +394,7 @@ test('rayner check exits 1 and names the failing gate on stderr', async () => {
 
 // A scene with two settings (2 × 3 scenarios) and three steps; `nudgeIn` names the one scenario whose last
 // step moves its dot by a nudge each frame instead of by blending, as the lantern explainer's tiny scene does.
-const CASES_HEAD = `import{Scene,Text,Dot,Animation}from'rayner';import{stage,settingsOf}from'rayner/explain';`;
+const CASES_HEAD = `import{Scene,Text,Dot,Animation}from'rayner';import { stage } from 'rayner/explain';import { settingsOf } from 'rayner/testing';`;
 const scenariosScene = (nudgeIn?: { motion: string; size: string }) =>
   `${CASES_HEAD}class Nudge extends Animation{constructor(m){super(m,{runTime:1});this.live=false}doBegin(){super.doBegin();this.live=true}doInterpolate(){if(this.live)this.mobject.shift([0.1,0])}doFinish(){}}` +
   `export default class Scenarios extends Scene{static settings=[` +

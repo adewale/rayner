@@ -1,5 +1,6 @@
 import { Scene, Text, Rectangle } from '../../../src/index.ts';
-import { stage, settingsOf } from '../../../explain/index.ts';
+import { stage } from '../../../explain/index.ts';
+import { settingsOf } from '../../../explain/testing.ts';
 import type { Mobject } from '../../../src/index.ts';
 
 /**

@@ -59,14 +59,13 @@ export default explain({
     if (hunks.length !== 1 || edit?.oldLines !== 1) throw new Error('Expected a single edit replacing the D1 query');
     const first = edit.newStart - 1, last = first + edit.newLines - 1;
     await readerFrames(s, which, answerOf(this));
-    await s.step({ id: 'before', draw: [],
+    const flow = await s.present({ id: 'before',
       kind: 'detail',
       title: 'Before: every request reads D1',
       line: `getUser is one D1 query, the outlined line ${edit.oldStart}.`,
       caption:
         'Trace getUser(7, env) twice. The outlined line asks D1, the database, for user 7. The handler keeps no copy of the row, so every lookup is a database read.',
-    });
-    const flow = await s.show({ source: BEFORE }, { box: 'top' });
+    }, () => s.show({ source: BEFORE }, { box: 'top' }));
     this.shown.flow = { walked: [], notes: [], dim: null };
     s.diagramView(flow, (_st, sh) => {
       const { walked, notes, dim } = field(sh, 'flow');
@@ -92,7 +91,7 @@ export default explain({
     await this.play(new Create(query, { runTime: 0.5 }));
     this.state.databaseReads = 'every request';
 
-    await s.step({ id: 'diff',
+    await s.present({ id: 'diff',
       kind: 'detail',
       title: `${numberWord(edit.newLines - edit.oldLines, { capital: true })} added lines and one rewritten`,
       line: 'Compare the old diagram with line 4 of the new code.',
@@ -142,7 +141,7 @@ export default explain({
     s.keep(lookup.outline, { describe: `${hitPath.lines}, the KV lookup and early return, outlined` });
     await this.play(lookup);
 
-    await s.step({ id: 'after',
+    await s.present({ id: 'after',
       kind: 'detail',
       title: 'Replayed on the diagram, the diff adds KV and a hit path',
       line: 'Follow null. Does the handler take the hit or miss path?',
@@ -156,7 +155,7 @@ export default explain({
     await showFlow({ notes: [{ id: 'KV', text: 'TTL 300 s', side: 'above' }] });
 
     const hit = which === 'hit';
-    await s.step({ id: 'request',
+    await s.present({ id: 'request',
       kind: 'detail',
       title: hit ? `In the merged code, a hit stops at line ${db}` : `In the merged code, a miss runs on to line ${last + 1}`,
       line: hit

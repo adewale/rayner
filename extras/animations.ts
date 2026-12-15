@@ -3,7 +3,7 @@
 // frame from those ends and how far the run has got. Each frame is a function of that progress alone,
 // so a frame sought on its own draws what a played run draws there.
 import { Animation, MoveAlongPath, linear } from '../src/index.ts';
-import type { AnimationOptions, Mobject, MoveAlongPathOptions, VMobject, Vec } from '../src/index.ts';
+import type { AnimationOptions, Mobject, VMobject, Vec } from '../src/index.ts';
 
 export interface GrowFromEdgeOptions extends AnimationOptions {
   /** How much of its size along the axis it starts at, from 0 to 1; above 0 by default, so a path it starts as still has length. */
@@ -68,7 +68,7 @@ export class PulseAlongPath extends MoveAlongPath {
   #parts: Mobject[] = [];
   #opacities: number[] = [];
 
-  constructor(mobject: Mobject, path: VMobject, opts: MoveAlongPathOptions = {}) {
+  constructor(mobject: Mobject, path: VMobject, opts: AnimationOptions = {}) {
     const options = { rateFunc: linear, remover: true, ...opts };
     super(mobject, path, options);
     this.#route = path;

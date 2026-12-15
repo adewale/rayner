@@ -72,7 +72,7 @@ test('a cached impure calculation cannot make its own stale picture pass the ind
       const s = stage(this);
       let extra = 0;
       const read = s.observe(st => st.count + extra);
-      await s.steps([{ id: 'one', title: 'One', caption: 'Count.' }], { draw: st => new Text(String(read(st))) });
+      await s.present([{ id: 'one', title: 'One', caption: 'Count.' }], { draw: st => new Text(String(read(st))) });
       extra = 10;
     }
   }

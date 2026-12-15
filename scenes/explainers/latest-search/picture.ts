@@ -5,7 +5,6 @@ import { TYPED, runSearch, raceLifetimes, racePage } from './model.ts';
 import type { CompletionOrder, Lifetime, Query, PageSpan, RaceState, RaceEvent, SearchSnapshot } from './model.ts';
 import { label, tile, emphasised } from '../../../explain/drawing.ts';
 import type { StagedStep } from '../../../explain/index.ts';
-type Illustration<T extends object> = Omit<StagedStep<T>, 'state'> & { example: T };
 
 const q = (query: Query | null) => (query ? `“${TYPED[query]}”` : 'nothing');
 /** The guarded handler's check, as one line: the last line of the tickets step's code, set at the
@@ -144,7 +143,7 @@ export type LatestSearchState = RaceIntro | RaceState | Tickets | Decision;
  * decisions (staged), and the guarded race played by its machine. `events` is the order the chosen
  * case plays: A starts, B starts, then the two landings in the completion order.
  */
-export async function story(order: CompletionOrder, answer: string): Promise<{ race: Illustration<RaceIntro>; overwrite: RaceStep; middle: [Illustration<Tickets>, ...Illustration<Decision>[]]; guard: RaceStep; events: RaceEvent[]; writes: { on: Query[]; off: Query[] } }> {
+export async function story(order: CompletionOrder, answer: string): Promise<{ race: StagedStep<RaceIntro>; overwrite: RaceStep; middle: [StagedStep<Tickets>, ...StagedStep<Decision>[]]; guard: RaceStep; events: RaceEvent[]; writes: { on: Query[]; off: Query[] } }> {
   const [off, on] = await Promise.all([runSearch(false, order), runSearch(true, order)]);
   const final = off.snapshots.at(-1)!, guarded = on.snapshots.at(-1)!;
   const done = final.completed, [first, last] = done as [Query, Query];
@@ -162,7 +161,7 @@ export async function story(order: CompletionOrder, answer: string): Promise<{ r
   const staleWins = final.shown !== guarded.shown;
   const prediction = (reply: Decision) => ({ options: ['Published', 'Dropped'], answer: reply.accepted ? 'Published' : 'Dropped' });
 
-  const decisions = replies.map((reply, i): Illustration<Decision> => {
+  const decisions = replies.map((reply, i): StagedStep<Decision> => {
     const { query, ticket, accepted, off: without, on: withGuard } = reply;
     const page = reply === difference
       ? `Without the guard you see ${q(without.shown)}. With it you see ${q(withGuard.shown)}${withGuard.shown ? '' : ' yet'}. Copy this step’s link to share the moment the pages differ.`

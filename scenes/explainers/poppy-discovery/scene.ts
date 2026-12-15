@@ -122,20 +122,20 @@ export default explain({
       return result;
     };
 
-    await s.step({ id: 'stranger', draw: world, describe: () => sayWorld(this.state),
+    await s.present({ id: 'stranger', draw: world, describe: () => sayWorld(this.state),
       title: 'Anyone can copy the shop’s file',
       line: 'Which claim checks out, which fails and which is still open?',
       caption: 'Compare three visits. The sign-in service lists example.com and leaves evil.example off its list. On a later visit to example.com, the shop’s own metadata request times out before the agent can check the service. Which visits give the agent enough evidence to proceed? Poppy, the Personal Agent Protocol, starts with the shop’s own file.',
     });
 
-    await s.step({ id: 'read',
+    await s.present({ id: 'read',
       title: 'Who served the file?',
       line: 'Compare the final address with the letterhead.',
       caption: 'Your agent asks www.example.com for /.well-known/poppy.json over HTTPS. A redirect takes it to the same path on example.com. The file lists ways into the shop and names example.com in organization.domain. That matches the final host.',
     });
     await play();
 
-    await s.step({ id: 'handshake',
+    await s.present({ id: 'handshake',
       title: 'Ask the issuer too',
       line: 'The return arrow confirms example.com.',
       predict: {
@@ -148,28 +148,28 @@ export default explain({
 
     const copy = verdict('copy');
     if (copy.accepted) throw new Error('A copied file passed discovery');
-    await s.step({ id: 'copy',
+    await s.present({ id: 'copy',
       title: 'A copy on a lookalike domain',
       line: 'Compare the letter l with the digit 1.',
       caption: `The copy still says example.com, but examp1e.com served it. It fails the ${GATE_NAME[copy.gate]} check. A lookalike naming itself could pass under the same logo. It would speak for examp1e.com alone. A familiar logo proves nothing about the domain.`,
     });
     await play();
 
-    await s.step({ id: 'claim',
+    await s.present({ id: 'claim',
       title: 'A claim with no return arrow',
       line: 'Does the issuer list evil.example?',
       caption: 'evil.example names itself and points at the real shop’s issuer. Poppy gives you a separate nickname, called a User ID, at each Company. If the agent trusted that first arrow alone, it could send your shop nickname and tokens to the wrong site. The returned list omits evil.example. The agent stops. A new entry from the issuer could change that verdict. Editing the shop’s own file cannot supply it.',
     });
     await play();
 
-    await s.step({ id: 'upload',
+    await s.present({ id: 'upload',
       title: 'Right host, wrong path',
       line: 'Could an uploaded file speak for the whole shop?',
       caption: 'deals.example redirects the agent to example.com/uploads/poppy.json. The host, letterhead and register all agree. Here every other check would pass. The exact path rule catches it. The final path must be exactly /.well-known/poppy.json with no query. Control of an uploads folder does not imply control of the shop’s configuration.',
     });
     await play();
 
-    await s.step({ id: 'no-issuer',
+    await s.present({ id: 'no-issuer',
       title: 'A shop with no issuer',
       line: 'No known issuer and a 404 let this shop use its domain.',
       caption: 'At corner.example, the metadata request returns 404. This shop offers signed-out Sessions only. The agent uses the domain itself as the Company identifier. Suppose the metadata request at example.com times out instead.',
@@ -180,14 +180,14 @@ export default explain({
     });
     await play();
 
-    await s.step({ id: 'outage',
+    await s.present({ id: 'outage',
       title: 'Silence leaves the issuer unknown',
       line: 'Changing the Company identifier would change the User ID.',
       caption: 'Both visits end at the issuer check. At corner.example a 404 confirmed the absence of an issuer. At example.com the agent already knows the issuer and a timeout says nothing about whether it changed. Falling back to example.com would silently change the Company from https://auth.example.com to https://example.com. After a timeout, an error status other than 404 or invalid metadata, the agent never falls back to the domain.',
     });
     await play();
 
-    await s.step({ id: 'one-company',
+    await s.present({ id: 'one-company',
       title: 'Two domains, one Company',
       line: 'Compare example.co.uk with evil.example.',
       caption: 'Both point to auth.example.com. Only example.co.uk appears in its register, so it shares the Company and User ID of example.com. Try each server and run the checks. At which arrow do the results diverge?',

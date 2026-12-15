@@ -2,7 +2,6 @@ import { Group, Text, Line, Rectangle, BraceLabel, SurroundingRectangle, shaperF
 import type { FontName, Mobject } from '../../../src/index.ts';
 import { label } from '../../../explain/drawing.ts';
 import type { StagedStep } from '../../../explain/index.ts';
-type Illustration<T extends object> = Omit<StagedStep<T>, 'state'> & { example: T };
 const word = 'Hello, outlines',
   size = 0.9; // the size the fidelity test measures
 export { word as WORD, size as SIZE };
@@ -30,7 +29,7 @@ type WidthState = { font: FontName; other: FontName; word: string; widths: numbe
 type ShapeState = { font: FontName; other: FontName; l: Record<FontName, number>; ink: Record<FontName, number> };
 
 /** The opening question, and the two l's that set up the shape-matching prediction. */
-export function frames(font: FontName, runs = { sans: measure('sans'), mono: measure('mono') }): [Illustration<WidthState>, Illustration<ShapeState>] {
+export function frames(font: FontName, runs = { sans: measure('sans'), mono: measure('mono') }): [StagedStep<WidthState>, StagedStep<ShapeState>] {
   const other: FontName = font === 'sans' ? 'mono' : 'sans';
   const widths = [runs[font].width, runs[other].width];
   const w = { sans: runs.sans.width, mono: runs.mono.width };

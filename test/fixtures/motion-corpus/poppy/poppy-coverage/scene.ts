@@ -1,6 +1,7 @@
 import { AnimationGroup, Scene, Text } from '../../../src/index.ts';
 import type { Animation } from '../../../src/index.ts';
-import { answerOf, isRefusal, settingsOf, stage, Machine, view } from '../../../explain/index.ts';
+import { answerOf, isRefusal, stage, Machine, view } from '../../../explain/index.ts';
+import { settingsOf } from '../../../explain/testing.ts';
 import type { Choreography, ExplainerMeta, Setting, Transition } from '../../../explain/index.ts';
 import { clearRoute } from '../lib/clear-route.ts';
 import { beats, carry, flight, pass } from '../lib/poppy-kit.ts';

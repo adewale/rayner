@@ -16,7 +16,7 @@ export type When = keyof typeof PROGRAMS;
 /** The opening step: the reader's program, the line asked about lit, and what the server has done. */
 export function frames(stage: Stage, which: When, predict: { options: string[]; answer: string }, opts?: StagedStepsOptions): Promise<void> {
   const program = PROGRAMS[which];
-  return stage.steps([
+  return stage.present([
     {
       id: 'ask',
       title: 'What does this send() do?',

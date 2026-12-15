@@ -428,7 +428,7 @@ export class Machine<S extends object, E extends string> {
   /** @internal Prepare only the model. Build each animation at its turn with the actual pictures. */
   static guided<S extends object, E extends string>(rules: Rules<S, E>, groups: readonly (readonly E[])[],
     previous?: GuidedRun<S, E>): GuidedRun<S, E> {
-    const api = 's.steps()';
+    const api = 's.present()';
     validateModel(rules, api);
     const moves = groups.map(group => sequenceEvents(group, api));
     const start = cloneJson(rules.start, api, 'start') as S;
@@ -445,7 +445,7 @@ export class Machine<S extends object, E extends string> {
       attach(machine) {
         const spec = machine.spec;
         if (!this.matches(spec, JSON.stringify([spec.start, spec.events, moves])))
-          throw new Error('s.steps(): the model changed while preparing the story');
+          throw new Error('s.present(): the model changed while preparing the story');
         machine.#forecast = results;
       },
     };

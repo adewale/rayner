@@ -8,7 +8,6 @@ import { gaveUp, task, PARTICIPANTS, colourOf, RGB, MEANING, COLOURS, SCORE, SES
 import type { Participant, Colour } from './model.ts';
 import { flow, label, table } from '../../../explain/drawing.ts';
 import type { StagedStep } from '../../../explain/index.ts';
-type Illustration<T extends object> = Omit<StagedStep<T>, 'state'> & { example: T };
 import { numberWord } from '../lib/format.ts';
 // Locations and observations: the report's task findings, pages 11, 21–22, 25–26, 34 and 40.
 const locations: Record<number, string[]> = {
@@ -62,7 +61,7 @@ const phrase: Record<Colour, string> = {
 type TaskFrame = { participant: Participant; task: number; location: string[] };
 /** The second frame's state: the same task's outcome for each of the six. */
 type SampleFrame = { participant: Participant; task: number; outcomes: { participant: Participant; colour: Colour; meaning: string }[] };
-export function frames(p: Participant): [Illustration<TaskFrame>, Illustration<SampleFrame>] {
+export function frames(p: Participant): [StagedStep<TaskFrame>, StagedStep<SampleFrame>] {
   const n = gaveUp(p)[0]!;
   const outcomes = PARTICIPANTS.map(participant => {
     const colour = colourOf(n, participant);
@@ -125,7 +124,7 @@ export function frames(p: Participant): [Illustration<TaskFrame>, Illustration<S
 }
 
 /** A proposed comparison. Neither group has run, so neither has an observed rate. */
-export function trial(): Illustration<{ groups: string[][] }> {
+export function trial(): StagedStep<{ groups: string[][] }> {
   return {
     id: 'trial',
     title: 'Would a visible Undo button help?',

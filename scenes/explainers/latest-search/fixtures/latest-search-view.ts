@@ -1,7 +1,6 @@
 // Retained chart/state oracle; the public lesson uses one ticket-based story.
-import { Scene, Group, Text, Axes, FadeIn } from '../../../../src/index.ts';
-import type { View } from '../../../../explain/index.ts';
-import { stage, settingsOf, view, having } from '../../../../explain/index.ts';
+import { Group, Text, Axes, FadeIn } from '../../../../src/index.ts';
+import { explain, view, having } from '../../../../explain/index.ts';
 import { code } from '../../../../explain/drawing.ts';
 import { runSearch, SEARCH_CODE } from '../model.ts';
 import type { CompletionOrder, Query, SearchSnapshot } from '../model.ts';
@@ -21,19 +20,19 @@ type ChartState = SearchSnapshot & {
   guardedHistory?: (Query | null)[];
 };
 
-export default class LatestSearchExplainer extends Scene {
-  override state: ChartState | { phase: 'idle' } = { phase: 'idle' };
-  override shown: { codeFocus?: { lines: [number, number]; as: string } } = {};
-
-  static meta = {
+export default explain({
+  style: 'github-dark', headingSize: 0.6,
+  model: (): ChartState | { phase: 'idle' } => ({ phase: 'idle' }),
+  shown: {} as { codeFocus?: { lines: [number, number]; as: string } },
+  meta: {
     id: 'latest-search',
     title: 'Why can an older search replace the latest result?',
     sources: [
       'https://github.com/adewale/rayner/blob/main/scenes/explainers/latest-search/model.ts',
       'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/then',
     ],
-  };
-  static settings = [
+  },
+  settings: [
     {
       id: 'guard',
       label: 'Latest-request guard',
@@ -52,11 +51,8 @@ export default class LatestSearchExplainer extends Scene {
         { value: 'old-first', label: 'A then B' },
       ],
     },
-  ] as const;
-  chart: View | null = null;
-
-  override async construct() {
-    const values = settingsOf(this, LatestSearchExplainer);
+  ] as const,
+  async narrative(s, values) {
     const guarded = values.guard === 'on';
     const order = values.order;
     // The displayed states come from resolving real JavaScript promises in an
@@ -68,7 +64,6 @@ export default class LatestSearchExplainer extends Scene {
     ]);
     const first = order === 'new-first' ? 'B' : 'A';
     const second = order === 'new-first' ? 'A' : 'B';
-    const s = stage(this, { style: 'github-dark', headingSize: 0.6 });
     const snapshot = (index: number, compare = false) => {
       const now = run.snapshots[index]!;
       return {
@@ -154,7 +149,7 @@ export default class LatestSearchExplainer extends Scene {
       },
       { drawing: s.drawing, place: false },
     );
-    this.chart = chart;
+    Object.assign(this, { chart });
     s.keep(chart, {
       describe: () => {
         const state = having(this.state, 'history');
@@ -224,4 +219,4 @@ export default class LatestSearchExplainer extends Scene {
     this.state = snapshot(2, true);
     await this.play(chart.sync({ match: 'text', staged: false, runTime: 0.55 }));
   }
-}
+});

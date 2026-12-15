@@ -12,7 +12,7 @@ export function frames(stage: Stage, which: Request, answer: string) {
     const first = readCount('miss'), second = readCount(hit ? 'hit' : 'miss');
     return { user, first, saved: hit ? 'object' : 'null', second, total: first + second };
   });
-  return stage.steps([
+  return stage.present([
     {
       id: 'reader-request',
       title: 'Does this request need the database?',

@@ -95,7 +95,8 @@ test('every adoption starts from the declared metadata: withIntent and loadProje
 
 test('independent project loads retain their own script and inherited declarations when their bound scenes run again', async () => {
   const { Scene } = await import('../src/index.ts');
-  const { answerOf, settingsOf } = await import('../explain/index.ts');
+  const { answerOf } = await import('../explain/index.ts');
+  const { settingsOf } = await import('../explain/testing.ts');
   const { loadProject, traceScene, withIntent, withSettings } = await import('../explain/testing.ts');
   class Base extends Scene {
     static meta: { sources: string[]; title?: 'Original?' } = { sources: ['first source'] };

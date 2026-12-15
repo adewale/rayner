@@ -39,7 +39,7 @@ export default explain({
     const big = (text: string, at: [number, number], size = 1.3) => new Text(text, { fontSize: size, color: s.look.ink, shaping: this.textShaping }).moveTo(at);
 
     // 1. The question, and the three answers side by side on one scale.
-    await s.steps([
+    await s.present([
       {
         id: 'question',
         title: `One word, three lengths: ${hi.bytes}, ${hi.points} and ${hi.characters}`,
@@ -63,7 +63,7 @@ export default explain({
     ]);
 
     // 2. The code points: one cell each, with its number and what it is.
-    await s.step({ id: 'points',
+    await s.present({ id: 'points',
       title: `${Count(hi.points)} code points: the numbered parts the word is stored as`,
       line: 'Each cell is one code point; U+0928 is its number in Unicode.',
       caption: `Unicode assigns numbers to letters and marks. U+0928 is the letter na. Four cells hold letters. U+094D is a virama, which helps join two letters here. The last cell holds a vowel mark. Dotted rings stand in for the letters that carry marks. Python’s len() counts all ${hi.points} code points.`,
@@ -88,7 +88,7 @@ export default explain({
     await s.enter(named, { describe: `Under each cell its code point and what it is: ${hi.parts.map((p) => `${p.hex} ${p.kind}`).join(', ')}` });
 
     // 3. The bytes: each code point's UTF-8, with the first one's in use.
-    await s.step({ id: 'bytes',
+    await s.present({ id: 'bytes',
       title: `${Count(hi.bytes)} bytes: UTF-8 writes each of these code points as three`,
       line: 'One column of three bytes per cell puts the word over the ten-byte limit.',
       caption: `UTF-8 uses one to four bytes per code point. The code points here each take three bytes, including every letter in this example. So the first code point, ${hi.parts[0]!.hex}, becomes ${hi.parts[0]!.bytes.map(byteHex).join(' ')}, and the ${count(hi.points)} code points become ${hi.bytes} bytes. Ten bytes cannot hold this name.`,
@@ -98,7 +98,7 @@ export default explain({
     await s.enter(stored, { describe: `Under each code point its three UTF-8 bytes, first byte on top; the first, ${hi.parts[0]!.hex}, is ${hi.parts[0]!.bytes.map(byteHex).join(' ')}` });
 
     // 4. The characters: the same cells, regrouped by key into what a reader sees.
-    await s.step({ id: 'characters',
+    await s.present({ id: 'characters',
       title: `${Count(hi.characters)} characters: a mark or a joined letter belongs to the letter before`,
       line: 'What a reader sees, and a cursor steps over, as one: a grapheme cluster.',
       caption: `The last character, ${hi.read.at(-1)}, takes ${groups.at(-1)!.bytes} bytes on its own. Its four cells hold two consonants, the virama between them and a vowel mark. A text editor can select them together as one unit. Unicode calls the group a grapheme cluster. We count one such cluster as one character here, however many code points it contains. That gives ${count(hi.characters)} characters, well within the form’s limit.`,
@@ -119,7 +119,7 @@ export default explain({
 
     // 5. Another word, and a prediction: its characters are shown, its code points are not yet.
     const heX = spread(he.read.length, 2.6, true);
-    await s.step({ id: 'predict',
+    await s.present({ id: 'predict',
       title: `Shalom has ${count(he.characters)} characters. How many code points?`,
       line: 'Count the dots and dashes as well as the letters. What will Python count?',
       caption: `Another greeting: shalom, in Hebrew, written with its points, the dots and dashes above and below the letters. A reader sees ${count(he.characters)} characters, read from the right. Which letters carry more than one code point? How many will Python’s len() count?`,
@@ -135,7 +135,7 @@ export default explain({
 
     // 6. The answer: every code point in its own cell, the vowel points among them.
     const marks = he.parts.filter((p) => p.kind !== 'letter').length, plain = lengths(he.parts.filter((p) => p.kind === 'letter').map((p) => p.char).join(''));
-    await s.step({ id: 'hebrew',
+    await s.present({ id: 'hebrew',
       predict: {
         prompt: 'Replace é in café with e followed by an accent. Which count stays the same?',
         options: ['Bytes', 'Code points', 'Characters'],
@@ -154,7 +154,7 @@ export default explain({
     // 7 and 8. Five greetings and two spellings of café, then the cut: where a limit lands inside a character.
     const rows = WORDS.map((w) => ({ id: w.id, text: w.text, ...lengths(w.text) }));
     const cuts = ([['bytes', 10], ['points', 4], ['characters', 2]] as const).map(([unit, n]) => cutStory(hi.text, n, unit));
-    await s.steps([
+    await s.present([
       {
         id: 'table',
         predict: {

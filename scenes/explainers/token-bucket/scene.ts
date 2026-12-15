@@ -227,7 +227,7 @@ export default explain({
     const { calls: plan, responses } = run(rate);
 
     // ------------------------------------------------------------- balance
-    await s.step({ id: 'balance',
+    await s.present({ id: 'balance',
       title: 'Ten requests from one client, and a bucket of five tokens',
       line: 'Predict: R1–R6 arrive at the same instant. How many get 200?',
       // The model's answers to the burst: how many of R1–R6 it serves.
@@ -271,7 +271,7 @@ export default explain({
     const capped = runs.filter(st => cappedAt(st.calls[8]!, st.calls[9]!, st.rate, st.capacity) !== null).map(st => st.rate);
     const sendThrough = (end: number) => machine.sendSequence(requests.slice(this.state.calls.length, end));
 
-    await s.step({ id: 'burst',
+    await s.present({ id: 'burst',
       title: 'Answer: five 200s, then a 429',
       line: 'Predict: R7 arrives half a second later, at 0.5 s. 200 or 429?',
       caption: `R1 through R5 spend one token each. R6 arrives at the same instant and finds ${f(5)}, so it gets 429. A burst can spend only the tokens saved up, and only elapsed time adds more. No timer needs to tick. On arrival, multiply the seconds since the last spend by the refill rate, here ${perSecond(rate)}. Add that credit to the balance left then, up to five. Can half a second earn a whole token?`,
@@ -281,7 +281,7 @@ export default explain({
     const empty = this.state;
     s.opening(chips.current.find('request:R5')!, chips.current.find('request:R6')!, names[4]!, names[5]!);
 
-    await s.step({ id: 'refill',
+    await s.present({ id: 'refill',
       title: `Answer: ${code7}. R7 finds ${tokens(r7.found)} after half a second`,
       predict: {
         prompt: `R9 leaves ${tokens(r9.after)}. After ${wait} seconds at ${perSecond(rate)}, how many tokens will R10 find?`,
@@ -299,7 +299,7 @@ export default explain({
     const burstAfter = (seconds: number) => Array.from({ length: 6 }, () => empty.lastRefill + seconds).reduce(bucketRequest, empty).allowed - empty.allowed;
     const retry = `Suppose six more requests arrive together after the first burst leaves the bucket empty. At ${perSecond(rate)}, the bucket admits ${burstAfter(1)} of six after 1 s and ${burstAfter(4)} of six after 4 s.`;
     const slow = machine.preview(requests, bucketStart(0.1)).at(-1)!;
-    await s.step({ id: 'later',
+    await s.present({ id: 'later',
       predict: {
         prompt: 'Keep the same arrivals. At 0.1 token per second, which request first changes from 200 to 429 compared with 1 per second?',
         options: ['R6', 'R7', 'R8', 'R10'],
@@ -320,21 +320,18 @@ export default explain({
 
     // --------------------------------------------------------------- trace
     // A slower refill cannot earn even one token between the burst and R10.
-    await s.step({ id: 'trace', draw: [],
+    // The curves explain refill in earlier steps. End on a large comparison of
+    // their outcomes, so a phone reader sees all three rates together.
+    const comparison = s.view(state => drawComparison(runs, state, colours), 'center');
+    await s.present({ id: 'trace', draw: comparison,
       title: 'The same ten requests at 1, 2 and 4 tokens a second',
       line: `429s at 4 / s: ${listed(run(4).rejected)}; at 1 / s: ${listed(run(1).rejected)}.`,
       caption: `Circles mean 200, crosses 429. R6 is refused at every rate because the burst leaves no time to refill. R10 is accepted at every rate shown. After waiting ${wait} seconds, it finds at least ${Math.min(...found)} tokens. Now calculate 0.1 by hand. R7 already failed at 1 per second. R8 changes first, with just ${slow.calls[7]!.found} token at 1 s. Even R10 finds only ${slow.calls[9]!.found} at ${r10.at} s. A request needs a whole token.`,
-    });
-    // The curves explain refill in earlier steps. End on a large comparison of
-    // their outcomes, so a phone reader sees all three rates together.
-
-    const comparison = s.view(state => drawComparison(runs, state, colours), 'center');
-    Object.assign(this, { readout: comparison });
-    await s.enter(comparison, {
       describe: () =>
         'Requests R1 to R10, left to right. ' +
         runs.map(({ rate, rejected }) => `${rate} / s: ${listed(rejected)} ${rejected.length > 1 ? 'get' : 'gets'} 429; all other requests get 200`).join('. ') +
         `. The ${rate} / s row is outlined.`,
     });
+    Object.assign(this, { readout: comparison });
   },
 });

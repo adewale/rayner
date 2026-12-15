@@ -78,10 +78,10 @@ is strongest halfway along. Child opacity ratios are preserved; existing dimming
 is not overwritten with full strength. Applying an easing also changes that pulse's
 timing; the default is linear.
 
-Options are `MoveAlongPathOptions`, exported from `rayner` with `MoveAlongPath`, which `PulseAlongPath` extends. With the default `fromCurrent: true`, any initial
-offset from the route is blended away rather than snapping on the first frame.
-Use `fromCurrent: false` to start exactly on the route. A live route edited after
-the animation begins does not change this traversal.
+Both moves take `AnimationOptions`. A token starts where the previous picture left it.
+Rayner blends away any initial offset from the route. To follow the entire route,
+place the token at its start before revealing it. Editing the route after playback
+begins leaves the current traversal unchanged.
 
 The token is removed by default. Cleanup restores its authored opacity so it can
 be reused, retaining the position it reached. With `remover: false` it stays in the

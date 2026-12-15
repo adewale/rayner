@@ -21,7 +21,7 @@ before(async()=>{
   folder=await mkdtemp(join(tmpdir(),'rayner-loading-'));
   const fixture=join(folder,'fixture');await mkdir(fixture);
   // An authored async construct is held by the test, not by a production reset hook.
-  await writeFile(join(fixture,'scene.ts'),`import{Scene,Text}from'rayner';import{settingsOf}from'rayner/explain';
+  await writeFile(join(fixture,'scene.ts'),`import{Scene,Text}from'rayner';import { settingsOf } from 'rayner/testing';
     export default class PendingScenario extends Scene {
       static settings=[{id:'mode',label:'Mode',default:'a',options:[{value:'a',label:'A'},{value:'b',label:'B'}]}];
       async construct(){const mode=settingsOf(this).mode;
@@ -34,7 +34,7 @@ before(async()=>{
   await buildExplainer(await collectProject(fixture,{write:false}),join(folder,'probe.html'));
   // A scene that counts, in the page, the runs that reach its end, and whose scenario c throws there on request.
   const counted=join(folder,'counted');await mkdir(counted);
-  await writeFile(join(counted,'scene.ts'),`import{Scene,Text}from'rayner';import{settingsOf}from'rayner/explain';
+  await writeFile(join(counted,'scene.ts'),`import{Scene,Text}from'rayner';import { settingsOf } from 'rayner/testing';
     export default class Counted extends Scene {
       static settings=[{id:'mode',label:'Mode',default:'a',options:[{value:'a',label:'A'},{value:'b',label:'B'},{value:'c',label:'C'}]}];
       async construct(){const mode=settingsOf(this).mode,page=typeof window==='undefined'?undefined:(window as any);

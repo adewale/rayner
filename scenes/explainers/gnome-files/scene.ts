@@ -91,7 +91,7 @@ export default explain({
     const p = options.participant;
 
     // ------------------------------------------------------------------ who was studied, and how it was scored
-    await s.step({ id: 'test',
+    await s.present({ id: 'test',
       kind: 'short',
       title: 'Six first-time users, eleven tasks, one colour per attempt',
       line: 'The report’s colours, and this page’s scores from green 5 to black 1.',
@@ -118,7 +118,7 @@ export default explain({
     this.state.key = { ...SCORE };
 
     // ------------------------------------------------------------------ one task, then all six people
-    await s.steps(readerFrames(p), { kind: 'short' });
+    await s.present(readerFrames(p), { kind: 'short' });
     // ------------------------------------------------------------------ every give-up, every person
     const mine = gaveUp(p),
       all = giveUps();
@@ -128,42 +128,38 @@ export default explain({
     const lost = SESSION.filter((n) => quitters(n).length > 0),
       people = PARTICIPANTS.filter((q) => gaveUp(q).length > 0).length,
       once = PARTICIPANTS.filter((q) => gaveUp(q).length === 1);
-    await s.step({ id: 'give-ups', draw: [],
-      title: answer,
-      line: `Black cells are give-ups: ${all.length}, in ${lost.length} tasks and ${people === 6 ? 'all six' : people} columns.`,
-      predict: {
-        prompt: 'Would putting Undo in plain sight reduce give-ups?',
-        options: ['Yes', 'No', 'Still unknown'],
-        answer: 'Still unknown',
-        reveal: 'trial',
-      },
-      caption: `In these sessions every one of the six gave up at least once, ${listed(once)} once each. All ${all.length} give-ups involved menus, but nine of eleven tasks used menus. Look at row 4. Three people completed Undo. The three who quit never opened its menu. That tells us where their search stopped. Can it tell us how the same task would go with a button?`,
-    });
     {
       const { table, rest, outline } = giveUpTable(p, lost, all.length, s.look);
-      s.opening(table, rest);
-      await s.enter(table, rest, outline, {
+      await s.present({ id: 'give-ups', draw: [table, rest, outline],
+        title: answer,
+        line: `Black cells are give-ups: ${all.length}, in ${lost.length} tasks and ${people === 6 ? 'all six' : people} columns.`,
+        predict: {
+          prompt: 'Would putting Undo in plain sight reduce give-ups?',
+          options: ['Yes', 'No', 'Still unknown'],
+          answer: 'Still unknown',
+          reveal: 'trial',
+        },
+        caption: `In these sessions every one of the six gave up at least once, ${listed(once)} once each. All ${all.length} give-ups involved menus, but nine of eleven tasks used menus. Look at row 4. Three people completed Undo. The three who quit never opened its menu. That tells us where their search stopped. Can it tell us how the same task would go with a button?`,
         describe: `Give-ups by task and participant, ${p} outlined: ${lost
           .map((n) => `${n} ${name(n)}: ${listed(quitters(n))} gave up`)
           .join('; ')}. Give-ups per participant: ${PARTICIPANTS.map((q) => `${q} ${gaveUp(q).length}`).join(', ')}; ${all.length} in all. No one gave up on the other ${SESSION.length - lost.length} tasks.`,
       });
+      s.opening(table, rest);
     }
     this.state.giveUps = { mine, others: Object.fromEntries(mine.map((n) => [n, others(n)])), total: all.length };
 
-    await s.steps([trial()], { kind: 'short' });
+    await s.present([trial()], { kind: 'short' });
 
     // ------------------------------------------------------------------ the whole heat map
-    await s.step({ id: 'heat-map', draw: [],
-      kind: 'detail',
-      title: 'The report’s heat map: eleven tasks by six people',
-      line: 'Numbers are this page’s scores; the note on a row names who gave up.',
-      // Ranking by black cells is this page's rule. ARTICLE §6.1 names icon size and Bookmarks the
-      // worst tasks without saying how it ranks them.
-      caption: `Rows are tasks in session order, columns participants, ${p} outlined; the note on a row names who gave up. Counting give-ups, ${listed(worst.map(said))} did worst, ${most} each. The article names changing the icon size and Add To Bookmarks the hardest, without saying how it ranks. Counting everyone graded moderate difficulty or worse puts those two first, with ${struggled(1).length} and ${struggled(9).length} people: the ranking depends on what is counted.`,
-    });
     {
       const { grid, outline, rowBox } = heatMap(p, s.look);
-      await s.enter(grid, outline, {
+      await s.present({ id: 'heat-map', draw: [grid, outline],
+        kind: 'detail',
+        title: 'The report’s heat map: eleven tasks by six people',
+        line: 'Numbers are this page’s scores; the note on a row names who gave up.',
+        // Ranking by black cells is this page's rule. ARTICLE §6.1 names icon size and Bookmarks the
+        // worst tasks without saying how it ranks them.
+        caption: `Rows are tasks in session order, columns participants, ${p} outlined; the note on a row names who gave up. Counting give-ups, ${listed(worst.map(said))} did worst, ${most} each. The article names changing the icon size and Add To Bookmarks the hardest, without saying how it ranks. Counting everyone graded moderate difficulty or worse puts those two first, with ${struggled(1).length} and ${struggled(9).length} people: the ranking depends on what is counted.`,
         describe: `The whole heat map as scores, rows in session order, ${p} outlined: ${SESSION.map(
           (n) => `${n} ${name(n)}: ${PARTICIPANTS.map((q) => `${q} ${scoreOf(n, q) ?? 'gray'}`).join(', ')}`,
         ).join('; ')}`,
@@ -192,15 +188,14 @@ export default explain({
       quit = shown.filter((t) => t.score === SCORE.black).map((t) => t.n),
       calm = shown.filter((t) => t.score >= 4).map((t) => t.n);
     const gray = shown.length < group.length ? ` ${p}’s Select All is outside the study’s scope, the report’s gray: no column.` : '';
-    await s.step({ id: 'journey', draw: [],
+    const d = await s.present({ id: 'journey',
       kind: 'detail',
       title: `${p}’s first ${numberWord(group.length)} tasks: gave up on ${listed(quit.map(said))}`,
       line: 'Each marked task is a give-up, scored 1, the lowest.',
       caption: `One column per task, in session order; the higher the face, the easier it went. Each marked task is a give-up: ${quit.map((n) => WHY[n]).join('; ')}.${
         calm.length ? ` The same person had no or very little difficulty with ${listed(calm.map(said))}.` : ''
       }${gray}`,
-    });
-    const d = await s.show({ source: source(j) }, { box: 'full' });
+    }, () => s.show({ source: source(j) }, { box: 'full' }));
     // The journey's view marks each task the state scores as a give-up, the report's black.
     s.diagramView(d, (st) => ({
       marks: Object.fromEntries(

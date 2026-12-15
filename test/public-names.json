@@ -21,11 +21,6 @@
       }
     },
     "rayner/explain": {
-      "settingsOf": {
-        "reason": "Existing Scene programs read the settings bound to their class.",
-        "guide": "docs/REFERENCE.md#settings",
-        "test": "test/bare-runtime.test.ts"
-      },
       "Diagram": {
         "check": "Routes over labels, Legibility: an imported connector over label ink, or an imported label under 14 px in its viewport, fails"
       },
@@ -180,6 +175,9 @@
       },
       "withSettings": {
         "tooling": "an author's test or tool that runs a scene in one scenario of its settings"
+      },
+      "settingsOf": {
+        "tooling": "Inspect which settings a test has bound to a scene."
       }
     }
   },
@@ -299,7 +297,7 @@
     },
     {
       "feature": "Pictures rebuilt from state",
-      "uses": "Use `s.steps(list, { draw })` for one picture. For several, use `draw: [left, right]`. Keep `s.view(draw)` and `.sync()` for individual timing. Check with `assertViewFollowsState` in `rayner/testing`.",
+      "uses": "Use `s.present(list, { draw })` for one picture. For several, use `draw: [left, right]`. Keep `s.view(draw)` and `.sync()` for individual timing. Check with `assertViewFollowsState` in `rayner/testing`.",
       "guide": "[Views](VIEWS.md)",
       "items": [
         {
@@ -416,7 +414,7 @@
     {
       "explaining": "A sequence of separate pictures, one per step",
       "start": "`bloom-filter`, `git-branches`",
-      "shows": "`s.steps([...])`: each step carries its `example` and a `draw(example, s)` for its picture; `rayner check` redraws every step after the run and fails one that comes out different",
+      "shows": "`s.present([...])`: each step carries its `example` and a `draw(example, s)` for its picture; `rayner check` redraws every step after the run and fails one that comes out different",
       "scenes": [
         "bloom-filter",
         "git-branches"
@@ -617,15 +615,15 @@
   "lookup": [
     {
       "feature": "A step with its own link and resting picture",
-      "uses": "`s.step({ id, title, caption })`, then `s.enter(...)` for its picture",
+      "uses": "`s.present({ id, title, caption, draw })`",
       "guide": "[Scene](REFERENCE.md#scene)",
       "scenes": [
         "token-bucket"
       ],
       "names": [],
       "patterns": {
-        "s.step": "\\bs\\.step\\(",
-        "s.enter": "\\bs\\.enter\\("
+        "s.present": "\\bs\\.present\\(",
+        "draw": "draw: comparison"
       }
     },
     {
@@ -636,7 +634,8 @@
         "birthday-paradox"
       ],
       "names": [
-        "setting", "explain"
+        "setting",
+        "explain"
       ],
       "patterns": {
         "settings": "\\bsettings:"
@@ -948,7 +947,7 @@
     },
     {
       "feature": "A picture that follows the model's state",
-      "uses": "Pass `draw` once to `s.steps`. Use `send` to play the moves and `start` to show the same run from a different perspective.",
+      "uses": "Pass `draw` once to `s.present`. Use `send` to play the moves and `start` to show the same run from a different perspective.",
       "guide": "[Views](VIEWS.md)",
       "scenes": [
         "ring-buffer"
@@ -957,7 +956,7 @@
         "explain"
       ],
       "patterns": {
-        "guided steps": "\\bs\\.steps\\(",
+        "guided steps": "\\bs\\.present\\(",
         "moves": "\\bsend:",
         "transition": "\\btransition\\("
       }

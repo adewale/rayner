@@ -129,7 +129,7 @@ export default explain({
 
     // ------------------------------------------------------------------ the guard
     // The code panel is a view of the step's state, with its focus bar and the callout of what the check returns.
-    await s.step({ id: 'guard',
+    await s.present({ id: 'guard',
       title: pair ? 'Two ways to write 2' : `A guard: ${guard}() checks ${q(c)} before int()`,
       line: pair ? 'Compare ASCII 2 with superscript ².' : `Predict: what happens if you call int(${q(c)}) directly?`,
       predict: pair ? {
@@ -178,7 +178,7 @@ export default explain({
 
     // ------------------------------------------------------------------ int()
     const resultTitle = `int(${q(c)}) ${parsed ? `returns ${int.value}` : 'raises ValueError'}`;
-    await s.step({ id: 'int', draw: [],
+    await s.present({ id: 'int', draw: [],
       title: pair && plainParses ? `int(${q(TWO)}) returns ${plain.value}. ${resultTitle}` : resultTitle,
       line: pair ? `ASCII ${q(TWO)} stays '${asciiFor(TWO)}'. Superscript ${q(c)} becomes '${asciiFor(c)}'.`
         : `${q(c)} becomes '${asciiFor(c)}' before parsing${parsed ? '' : `, and no number contains '?'`}.`,
@@ -244,7 +244,7 @@ export default explain({
       // Where each of the lineup sits among the sets, by its numeric type.
       lineup: lineup.lineup.map(({ char, type }) => ({ char, type })),
     };
-    await s.steps([
+    await s.present([
       {
         id: 'lineup',
         title: 'Eight numerals; int() accepts only the first four',
@@ -262,7 +262,7 @@ export default explain({
     ]);
 
     // ------------------------------------------------------------------ its row in the database
-    await s.step({ id: 'ucd', draw: [],
+    await s.present({ id: 'ucd', draw: [],
       title:
         id === 'han'
           ? '三 gets its value, 3, from Unihan'
@@ -323,7 +323,7 @@ export default explain({
     });
 
     // ------------------------------------------------------------------ the nested sets
-    await s.steps([
+    await s.present([
       {
         id: 'outcome',
         predict: {
@@ -364,7 +364,7 @@ export default explain({
     ]);
 
     // ------------------------------------------------------------------ the check that matches int()
-    await s.step({ id: 'match', draw: [],
+    await s.present({ id: 'match', draw: [],
       title: 'For one character, only isdecimal() matches int()',
       line: 'To test a whole string, call int() and catch ValueError.',
       // functions.rst:1078-1082: int() takes a sign, surrounding whitespace and single underscores.

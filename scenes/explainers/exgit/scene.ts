@@ -115,7 +115,7 @@ export default explain({
     const object = repo.objects[hello]!,
       header = new TextEncoder().encode(`${object.type} ${object.bytes.length}\0`),
       all = [...header, ...object.bytes];
-    await s.step({ id: 'blob',
+    await s.present({ id: 'blob',
       title: `Git hashes ${all.length} bytes to name this blob`,
       line: 'Does a complete snapshot require another copy of the files?',
       caption: `A blob holds a file’s contents. Count the five letters of hello and the newline. That explains the length in the header “blob ${object.bytes.length}”. A zero byte separates it from the contents. Git feeds all ${all.length} bytes to SHA-1 to get the id starting ${short(hello)}. Can you find “hello.txt” anywhere in those bytes? Would renaming the file change this id?`,
@@ -190,7 +190,7 @@ export default explain({
     };
 
     // ── tree: names live in the tree ────────────────────────────────────
-    await s.step({ id: 'tree',
+    await s.present({ id: 'tree',
       title: 'A tree gives those bytes a name',
       line: 'The name hello.txt is in the tree entry, not in the blob.',
       caption: 'Git stores mode 100644, the name hello.txt, a zero byte and the blob’s 20-byte id. Different trees can name the same blob without copying it. The labels “blob” and “sha1” identify the blob’s id and the tree’s own hash. Read each as seven hex digits followed by 33 on the next line.',
@@ -219,7 +219,7 @@ export default explain({
     await treeCode.focus(1, 3);
 
     // ── commit: a commit names a tree; a branch names a commit ─────────
-    await s.step({ id: 'commit',
+    await s.present({ id: 'commit',
       title: 'A commit names a tree; a branch names a commit',
       line: 'main → commit → tree → blob: each holds the next one’s id.',
       predict: {
@@ -248,7 +248,7 @@ export default explain({
 
     // ── change: a second commit writes only what is new ────────────────
     const mainMove = `${short(c1)} → ${short(c2)}`;
-    await s.step({ id: 'change',
+    await s.present({ id: 'change',
       title: reused
         ? `Answer: yes. Tree two names blob ${short(hello)} again`
         : `Answer: no. A new blob, a new tree and a new commit`,
@@ -322,7 +322,7 @@ export default explain({
 
     // ── head: the branch moves; HEAD follows it ─────────────────────────
     const renamed = secondCommit('rename');
-    await s.step({ id: 'head',
+    await s.present({ id: 'head',
       predict: {
         prompt: 'Start from commit one. Rename hello.txt to greeting.txt. How many new objects does that commit need?',
         options: ['1', '2', '3'], answer: String(renamed.written.length), reveal: 'rename',
@@ -351,7 +351,7 @@ export default explain({
     // Positions where the new id holds the old id's digit: the coloured digits, counted place for place.
     const inPlace = { tree: samePlace(t1, t2), commit: samePlace(c1, c2) },
       kept = inPlace.tree + inPlace.commit;
-    await s.step({ id: 'hashes',
+    await s.present({ id: 'hashes',
       kind: 'detail',
       title: 'Commit two’s bytes hold its tree’s and parent’s ids',
       line: `${kept} of 80 digits match in place, about the ${80 / 16} chance gives.`,
@@ -408,7 +408,7 @@ export default explain({
     Object.assign(this.state, { shared: reused });
 
     const entry = treeOf(renamed.repo, renamed.t2).entries[0]!;
-    await s.steps([{
+    await s.present([{
       id: 'rename',
       title: 'A rename writes a tree and a commit',
       line: 'Which column keeps the same id?',

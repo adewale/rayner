@@ -163,7 +163,7 @@ export default explain({
     ];
     const drawAnswer = await s.prepareDiagrams([whole(openPie), whole(breakdown)], { box: PIE });
     const answerSource = (state: Ext4State) => whole(state.reserve?.pie ?? field(state, 'df').pie, state.disk.label);
-    await s.step({ id: 'df',
+    await s.present({ id: 'df',
       title: `A new ${name} disk: users can write only ${of(sp.users)} of it`,
       line: `Predict: you haven’t added files yet. Where did ${size === '1g' ? bytesOf(gone) : gib(gone)} go?`,
       predict: { options: ['Mostly free but reserved', 'Mostly in use'], answer: held > l.metadata ? 'Mostly free but reserved' : 'Mostly in use' },
@@ -191,7 +191,7 @@ export default explain({
     // ------------------------------------------------------------------ the answer: the reserve
     const kernelDrawn = names.includes('Kernel reserve');
     const ratio = times(sp.root, l.metadata);
-    await s.step({ id: 'reserve',
+    await s.present({ id: 'reserve',
       title: `Answer: ${sp.percent}% is held back for root, ${ratio} all the metadata`,
       line: `Which needs more space, file records (inode tables) or the recovery log (journal)?`,
       predict: { options: ['Inode tables', 'Journal'], answer: l.inodeTables > l.journal ? 0 : 1, reveal: 'journal' },
@@ -242,7 +242,7 @@ export default explain({
 
     // ------------------------------------------------------------------ inode tables
     const perInode = l.inodeRatio / 1024;
-    await s.step({ id: 'inodes', draw: [],
+    await s.present({ id: 'inodes', draw: [],
       title: `Inode tables are ${ofMeta(l.inodeTables)} of the metadata`,
       line: `One ${INODE_SIZE}-byte inode per ${perInode} KiB of disk: ${grouped(l.inodes)} inodes.`,
       // mke2fs.c:1433-1443 size types; mke2fs.conf.in:7, 24-29 inode_ratio; mke2fs.c:2811-2812.
@@ -277,7 +277,7 @@ export default explain({
     });
 
     // ------------------------------------------------------------------ journal
-    await s.step({ id: 'journal',
+    await s.present({ id: 'journal',
       title:
         l.journal === 262144
           ? `The journal stops growing at 1 GiB`
@@ -302,7 +302,7 @@ export default explain({
     await s.change({ shown: { ...this.shown, journalRow: steps[JOURNAL_STEPS.findLastIndex(b => b <= l.blocks)]![0] }, runTime: 0.4 });
 
     // ------------------------------------------------------------------ the rest
-    await s.step({ id: 'other',
+    await s.present({ id: 'other',
       kind: 'detail',
       title: `The other ${grouped(l.other)} blocks: copies, bitmaps and the first files`,
       line: `Superblock copies in ${l.superGroups} of ${grouped(l.groups)} groups; two bitmaps in every group.`,
@@ -342,7 +342,7 @@ export default explain({
     // ------------------------------------------------------------------ the chosen reserve
     if (m !== DEFAULT_RESERVE) {
       const gained = chosen.users - sp.users;
-      await s.step({ id: 'chosen', draw: [],
+      const adjusted = await s.present({ id: 'chosen', shown: {},
         title: `With -m ${m}, users can write ${of(chosen.users)}`,
         line:
           m === 0
@@ -352,9 +352,7 @@ export default explain({
         caption: `Compare the user counts before and after lowering the root reserve from ${DEFAULT_RESERVE}% to ${m}%. Users gain ${grouped(gained)} blocks, exactly what root gives up. The ${grouped(l.metadata)} metadata blocks and the kernel reserve stay put. ${
           m === 0 ? 'Root now has the same space as any other user.' : 'You can also change the reserve later with tune2fs -m.'
         }`,
-      });
-      this.shown = {};
-      const adjusted = await s.show(whole(breakdown), { box: PIE });
+      }, () => s.show(whole(breakdown), { box: PIE }));
       this.state.chosen = {
         percent: m,
         root: chosen.root,
@@ -385,7 +383,7 @@ export default explain({
 
     // ------------------------------------------------------------------ three sizes
     const share = (x: Space, n: number) => percent(n, x.layout.blocks);
-    await s.step({ id: 'sizes', draw: [],
+    await s.present({ id: 'sizes', draw: [],
       title: `At -m ${m}, users can write ${all.map((a) => share(a.x, a.x.users)).join(', ')} of ${all.map((a) => a.label).join(', ')}`,
       line: `Metadata falls from ${all.map((a) => share(a.x, a.x.layout.metadata)).join(' to ')} of the disk as disks grow.`,
       caption: `Metadata shrinks as a share of the disk, from ${all.map((a) => share(a.x, a.x.layout.metadata)).join(' to ')}, because the journal stops at 1 GiB and larger disks get fewer inodes per byte. ${

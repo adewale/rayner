@@ -81,8 +81,9 @@ test('PulseAlongPath evaluates the route and opacity from alpha, keeps family op
   const group = new Group(a, b).setOpacity(0.3);
   a.setOpacity(0.4); b.setOpacity(0.7);
   const path = new Line([-3, 0], [3, 0]);
-  const pulse = new PulseAlongPath(group, path, { fromCurrent: false });
+  const pulse = new PulseAlongPath(group, path);
   path.shift([1, 2]);
+  group.moveTo(path.pointFromProportion(0));
   beginAnimation(pulse);
   path.shift([100, 100]); // the running effect reads its captured path
   const ids = group.family().map(m => mobjectId(m));
@@ -113,7 +114,7 @@ test('PulseAlongPath preserves the old message-token frames and restores authore
   };
   assert.deepEqual(await run(true), await run(false));
   const host = new Scene(new NullSink()), dot = new Dot().setOpacity(0.4), path = new Line([0, 0], [2, 0]);
-  const pulse = new PulseAlongPath(dot, path, { fromCurrent: false });
+  const pulse = new PulseAlongPath(dot, path);
   await host.play(pulse, { runTime: 0 });
   assert.ok(!host.familyMembers().includes(dot));
   close(dot.style.opacity, 0.4); close(dot.center()[0], 2);
@@ -227,7 +228,7 @@ test('growth and pulse can resample arbitrary alpha order without accumulating g
     (width, shift, alphas) => {
       const box = new Rectangle({ width, height: 1 }).moveTo([shift, 0]);
       const grow = new GrowFromEdge(box, LEFT); beginAnimation(grow);
-      const dot = new Dot(), pulse = new PulseAlongPath(dot, new Line([shift, 0], [shift + width, 0]), { fromCurrent: false }); beginAnimation(pulse);
+      const dot = new Dot().moveTo([shift, 0]), pulse = new PulseAlongPath(dot, new Line([shift, 0], [shift + width, 0])); beginAnimation(pulse);
       const scene = new Scene(new NullSink()).add(box, dot);
       interpolateAnimation(grow, 0.5); interpolateAnimation(pulse, 0.5); const middle = toSvgString(scene);
       for (const alpha of alphas) { interpolateAnimation(grow, alpha); interpolateAnimation(pulse, alpha); }

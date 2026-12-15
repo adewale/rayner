@@ -153,7 +153,7 @@ test('a trace holds ended steps only, so each one\'s end, last frame and state a
 });
 
 test('frame zero receives the bound model and shown before construct runs', async () => {
-  const { settingsOf } = await import('../explain/index.ts');
+  const { settingsOf } = await import('../explain/testing.ts');
   const { StopScene } = await import('../src/scene.ts');
   class Counter extends Scene {
     static settings = [{ id: 'start', label: 'Start', default: 'one', options: [

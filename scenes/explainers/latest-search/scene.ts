@@ -122,16 +122,16 @@ export default explain({
         throw new Error('the race machine and the promise run disagree');
     };
 
-    await s.steps([race], { kind: 'short' });
+    await s.present([race], { kind: 'short' });
     await played(overwrite, false);
-    await s.steps(middle, { kind: 'short' });
+    await s.present(middle, { kind: 'short' });
     await played(guard, true);
 
     const arrivals = await repeatSearch();
     const current = arrivals.find(r => r.ticket === arrivals.length)!;
     const stale = arrivals.find(r => r.byText !== r.byTicket);
     if (!stale) throw new Error('Repeat the latest query with different hit counts so the two checks visibly disagree');
-    await s.steps([{
+    await s.present([{
       id: 'repeat',
       title: `Two checks for the same query, “${current.query}”`,
       line: `Tickets arrive in order ${arrivals.map(r => r.ticket).join(', ')}. Can checking the query alone keep the freshest count?`,
@@ -151,7 +151,7 @@ export default explain({
       },
     }], { kind: 'short' });
 
-    await s.step({ id: 'page-only', draw: [],
+    await s.present({ id: 'page-only', draw: [],
       title: 'A blank page can hide a running search',
       line: `This view shows only the published result. Can you make A land without ever showing “${TYPED.A}”?`,
       caption: `Start A (“${TYPED.A}”), then land A. Undo that landing. Start B (“${TYPED.B}”) before landing A again. Both times you began with a blank page. What changed about the ticket that was current when A landed?`,

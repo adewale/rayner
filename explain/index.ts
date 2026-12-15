@@ -18,7 +18,7 @@ export { regionBox } from './look.ts';
 export type { Region, Look } from './look.ts';
 export { mermaid } from './mermaid.ts';
 export type { FrontMatterValue, PieSlice, PieOptions } from './mermaid.ts';
-export { setting, settingsOf } from './settings.ts';
+export { setting } from './settings.ts';
 export { answerOf } from './script.ts';
 export type { StepKind } from './script.ts';
 export type { Setting, Settings, ExplainerClass, ExplainerMeta, PlayerMeta } from './settings.ts';

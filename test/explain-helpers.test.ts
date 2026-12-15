@@ -144,8 +144,8 @@ test('persistent views and local specimens replay their captured colours after t
       const s = stage(this), initial = s.drawing;
       const persistent = view(this, (state, _shown, ctx) =>
         new Group(label(ctx, state.count), new Text('native default')), { drawing: initial });
-      await s.steps([{ id: 'sample', title: 'Sample', line: 'One sample.', caption: 'The sample holds seven.',
-        state: { count: 7 }, draw: (state, ctx) => new Group(label(ctx, state.count), new Text('native default')) }]);
+      await s.present([{ id: 'sample', title: 'Sample', line: 'One sample.', caption: 'The sample holds seven.',
+        example: { count: 7 }, draw: (state, ctx) => new Group(label(ctx, state.count), new Text('native default')) }]);
       const local = this.familyMembers().find(isView)!;
       assert.ok(local);
       const first = initial.palette.ink;
@@ -993,13 +993,13 @@ test('the regions meant to sit side by side never overlap', () => {
 
 test('the explain entry point exports exactly its documented names', async () => {
   assert.deepEqual(Object.keys(await import('../explain/index.ts')).sort(), [
-    'Diagram', 'Machine', 'answerOf', 'having', 'isRefusal', 'mermaid', 'refuse', 'regionBox', 'setting', 'settingsOf', 'stage', 'tweenState', 'view',
+    'Diagram', 'Machine', 'answerOf', 'explain', 'having', 'isRefusal', 'mermaid', 'refuse', 'regionBox', 'setting', 'stage', 'tweenState', 'view',
   ]);
   // The tooling went to rayner/testing.
   assert.deepEqual(Object.keys(await import('../explain/testing.ts')).sort(), [
     'TraceSink', 'assertStepState', 'assertSteps', 'assertViewFollowsState', 'describeExplainer',
     'diagramFindings', 'diagramOf', 'exploreModel', 'loadFonts',
-    'loadProject', 'loadSnapshots', 'pictureWordsAt', 'sampleAnimation', 'traceScene', 'withIntent', 'withSettings',
+    'loadProject', 'loadSnapshots', 'pictureWordsAt', 'sampleAnimation', 'settingsOf', 'traceScene', 'withIntent', 'withSettings',
   ]);
 });
 

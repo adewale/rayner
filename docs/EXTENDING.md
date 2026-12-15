@@ -39,7 +39,7 @@ and draws each frame from those ends and the progress alone. Here it is in full,
 <!-- from extras/animations.ts -->
 ```ts
 import { Animation, MoveAlongPath, linear } from 'rayner';
-import type { AnimationOptions, Mobject, MoveAlongPathOptions, VMobject, Vec } from 'rayner';
+import type { AnimationOptions, Mobject, VMobject, Vec } from 'rayner';
 ```
 
 Everything comes from `rayner`: the base class, and the types for its options. (`MoveAlongPath`,

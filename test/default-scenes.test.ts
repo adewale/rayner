@@ -17,7 +17,7 @@ Scene.captionWpm = Infinity;
 test('default fixtures select the declared default without executing unrelated scenarios; collection still checks all', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'rayner-default-fixture-'));
   try {
-    await writeFile(join(folder, 'scene.ts'), `import {Scene,Text} from 'rayner'; import {settingsOf} from 'rayner/explain';
+    await writeFile(join(folder, 'scene.ts'), `import {Scene,Text} from 'rayner'; import { settingsOf } from 'rayner/testing';
 export default class Fixture extends Scene {
  static meta={id:'default-fixture'};
  static settings=[{id:'choice',label:'Choice',default:'right',options:[{value:'wrong',label:'Wrong'},{value:'right',label:'Right'}]}];

@@ -63,7 +63,7 @@ export default explain({
     const skipped = m.queries.filter((q) => !q.maybe).length,
       wasted = m.queries.filter((q) => q.maybe && !q.stored).length;
 
-    await s.steps([
+    await s.present([
       {
         id: 'question',
         title: 'Is this name taken? Can we skip the database?',
@@ -147,7 +147,7 @@ export default explain({
       },
     ]);
 
-    await s.steps([{
+    await s.present([{
       id: 'try', title: 'Can you fool the filter twice?', send: ['take eel'],
       line: 'Does clearing dog’s bits also erase evidence for cat or eel?',
       caption: `Taking eel sets bits ${listed(locations('eel', size))}. ${probe.maybe ? 'Check wolf. It still gets through.' : `Check wolf. Did eel fill the gap at bit ${listed(zeros)}?`} Now check cat and eel. Both are taken. Predict which will still pass after you clear dog’s bits. Try it and check both again. Who else needed bit 1? Repeat at ${other.size} bits. Why is a missing bit more dangerous than a false alarm?`,

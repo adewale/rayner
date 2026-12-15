@@ -84,7 +84,7 @@ export default explain({
     };
 
     // 1. The theft, before any fix: the code alone buys a token.
-    await s.step({ id: 'stolen',
+    await s.present({ id: 'stolen',
       title: 'Without PKCE, a stolen code can buy a token',
       line: 'The thief arrives first. What could the server check besides the code?',
       caption:
@@ -105,18 +105,17 @@ export default explain({
     this.state = { stolenAccepted: stolen.at(-1)!.text === 'Access token' };
 
     // 2. The fix: a secret the code is bound to, sent ahead only as its hash.
-    await s.step({ id: 'secret', draw: [],
+    const derive = await s.present({ id: 'secret',
       title: 'Answer: bind the code to a secret the real client keeps',
       line: 'The challenge is the base64url SHA-256 of the verifier.',
       caption:
         `Anyone could extract a fixed secret from a copy of the app. For each sign-in, the client generates a fresh random code_verifier. It sends the server a code_challenge computed by hashing the verifier with SHA-256 and encoding the result in base64url. The server stores that challenge. Redeeming the code also needs the verifier, which never passes through the redirect. This is PKCE (Proof Key for Code Exchange). The card uses RFC 7636’s example verifier.`,
-    });
-    const derive = await s.show(
+    }, () => s.show(
       {
         source: 'graph LR\nV[code_verifier] -->|SHA-256| H[32-byte digest]\nH -->|base64url| C[code_challenge]',
       },
       { box: regionBox('full', { bottom: 0, top: 3.15 }) },
-    );
+    ));
     this.state = { verifier: VERIFIER, challenge };
     this.shown = {};
     const deriveView = s.diagramView(derive, present);
@@ -155,13 +154,12 @@ export default explain({
       return { digest, result, accepted: result === 'Access token', comparison: `${prefix(digest)} ${digest === challenge ? '=' : '≠'}` };
     };
 
-    await s.step({ id: 'authorize', draw: [],
+    const seq = await s.present({ id: 'authorize',
       title: 'The authorization request carries the challenge and S256',
       line: 'It goes through the browser, so treat the challenge as public.',
       caption:
         'The browser takes the public challenge and method (S256) to the server for sign-in and consent. Why send a hash? The server can check a verifier later by hashing it, without exposing the verifier in the browser.',
-    });
-    const seq = await s.show({ source: sequence(flow) }, { box: 'full', build: 'frame' });
+    }, () => s.show({ source: sequence(flow) }, { box: 'full', build: 'frame' }));
     this.shown = {};
     const seqView = s.diagramView(seq, present);
     // Reveal the messages in order. Keep earlier colours and label only the latest reply.
@@ -177,7 +175,7 @@ export default explain({
     };
     await reveal([authorize], CHALLENGE, 'carries the challenge', 'challenge + S256; verifier not sent');
 
-    await s.step({ id: 'code',
+    await s.present({ id: 'code',
       title: 'The redirect carries a short-lived code bound to the challenge',
       line: attacker
         ? 'Predict: the malicious app catches this code again. What happens when it redeems it?'
@@ -189,7 +187,7 @@ export default explain({
 
     if (attacker) {
       const guess = redemption(attack);
-      await s.step({ id: 'attack',
+      await s.present({ id: 'attack',
         title: 'Answer: invalid_grant. The stolen code fails without the verifier',
         line: `S256(guess) = ${guess.comparison} ${prefix(challenge)}. The code stays unused.`,
         caption:
@@ -201,7 +199,7 @@ export default explain({
     }
 
     const client = redemption(exchange);
-    await s.step({ id: 'exchange',
+    await s.present({ id: 'exchange',
       title: 'The real client redeems the code: S256 of its verifier matches',
       line: `S256(verifier) = ${client.comparison} ${prefix(challenge)}. The code is spent.`,
       caption: (attacker
@@ -214,7 +212,7 @@ export default explain({
       `S256(verifier) = ${client.comparison} bound challenge`);
 
     // The same sign-in redrawn by channel instead of by time: one lane another app can read, one it cannot.
-    await s.step({ id: 'channels',
+    await s.present({ id: 'channels',
       title: 'The code crosses the browser; the verifier does not',
       line: 'Trace the verifier. Which lane does it use?',
       caption:
@@ -231,7 +229,7 @@ export default explain({
     if (!attacker) return;
 
     // Replay the theft in any legal order, starting with the malicious app's head start.
-    await s.step({ id: 'any-order', draw: [],
+    await s.present({ id: 'any-order', draw: [],
       title: 'Even redeemed first, the stolen code gets invalid_grant',
       line: 'Keep the malicious app first. Change just the authorization request.',
       caption:

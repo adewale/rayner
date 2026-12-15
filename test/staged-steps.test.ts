@@ -1,4 +1,4 @@
-// stage.steps: each step's picture is a view of the state it records, so rayner check holds it to
+// stage.present: each step's picture is a view of the state it records, so rayner check holds it to
 // its draw as it holds every view: redrawn from the step's state at its end (ViewSink), and drawn
 // from other states to show it reads its own (viewIgnoresState). The deliberate defects here are
 // a draw that reads a counter each step advances and one that draws a captured constant.
@@ -22,7 +22,7 @@ async function run(steps: (bump: () => number) => StagedStep<any>[], kind: 'shor
   const bump = () => ++counter;
   class Steps extends Scene {
     override async construct() {
-      await stage(this).steps(steps(bump), { kind });
+      await stage(this).present(steps(bump), { kind });
     }
   }
   const sink = new TraceSink(), views = new ViewSink();
@@ -34,10 +34,10 @@ async function run(steps: (bump: () => number) => StagedStep<any>[], kind: 'shor
 }
 
 const staged = <S extends object>(id: string, state: S, draw: StagedStep<S>['draw']): StagedStep<S> =>
-  ({ id, title: `Step ${id}`, line: 'A line.', caption: 'A caption long enough to read.', state, draw });
+  ({ id, title: `Step ${id}`, line: 'A line.', caption: 'A caption long enough to read.', example: state, draw });
 const step = (id: string, n: number, draw: StagedStep<{ n: number }>['draw']) => staged(id, { n }, draw);
 
-test('stage.steps records each state, draws it as a view of that state, and every view redraws the same at its step\'s end', async () => {
+test('stage.present records each state, draws it as a view of that state, and every view redraws the same at its step\'s end', async () => {
   const { scene, trace, checked, problems } = await run(() => [1, 2, 3].map((n) => step(`s${n}`, n, (st, s) => words(s, st.n))));
   assert.deepEqual(trace.steps.map((s) => s.state), [{ n: 1 }, { n: 2 }, { n: 3 }]);
   assert.deepEqual(trace.steps.map((s) => s.after), [{}, {}, {}], 'local specimens leave the scene model intact');
@@ -94,24 +94,24 @@ test('a lone step reading its state passes; one with an empty state is exempt; a
 test('a step whose state is not JSON is refused before anything is drawn', async () => {
   await assert.rejects(
     run(() => [step('bad', Number.NaN, (st, s) => words(s, st.n))]),
-    /s\.steps\(\): state[.\w\[\]]* must .* \(step "bad"\)/,
+    /s\.present\(\): state[.\w\[\]]* must .* \(step "bad"\)/,
   );
 });
 
-test('stage.steps types each step by its own state, so one list holds steps whose states differ', async () => {
+test('stage.present types each step by its own state, so one list holds steps whose states differ', async () => {
   class Mixed extends Scene {
     override async construct() {
       const s = stage(this);
-      await s.steps([
-        { id: 'count', title: 'A count', line: 'A line.', caption: 'A caption long enough to read.', state: { n: 3 }, draw: (st, s) => words(s, st.n) },
+      await s.present([
+        { id: 'count', title: 'A count', line: 'A line.', caption: 'A caption long enough to read.', example: { n: 3 }, draw: (st, s) => words(s, st.n) },
         {
-          id: 'name', title: 'A name', line: 'A line.', caption: 'A caption long enough to read.', state: { name: 'three' },
+          id: 'name', title: 'A name', line: 'A line.', caption: 'A caption long enough to read.', example: { name: 'three' },
           draw: (st, s) => new Group(new Text(st.name, { fontSize: 0.5, color: s.look.ink, shaping: s.shaping })),
           describe: (st) => `The word ${st.name}`,
         },
       ]);
       // @ts-expect-error a step's draw reads its own state, not another step's
-      await s.steps([{ id: 'wrong', title: 'Wrong', line: 'A line.', caption: 'A caption.', state: { n: 1 }, draw: (st, s) => words(s, st.name) }]);
+      await s.present([{ id: 'wrong', title: 'Wrong', line: 'A line.', caption: 'A caption.', example: { n: 1 }, draw: (st, s) => words(s, st.name) }]);
     }
   }
   void Mixed;
@@ -125,9 +125,9 @@ test('heterogeneous staged inputs preserve the typed model during frames, callba
       const model = this.state;
       this.onStepEnd(() => { observed.push(this.state.count); assert.equal(this.state, model); });
       const s = stage(this);
-      await s.steps([
-        { id: 'local-count', title: 'Count', line: 'Count.', caption: 'The local count.', state: { n: 3 }, draw: (st, api) => words(api, st.n) },
-        { id: 'local-name', title: 'Name', line: 'Name.', caption: 'The local name.', state: { label: 'seven' }, draw: (st) => new Text(st.label) },
+      await s.present([
+        { id: 'local-count', title: 'Count', line: 'Count.', caption: 'The local count.', example: { n: 3 }, draw: (st, api) => words(api, st.n) },
+        { id: 'local-name', title: 'Name', line: 'Name.', caption: 'The local name.', example: { label: 'seven' }, draw: (st) => new Text(st.label) },
       ]);
       assert.equal(this.state.count, 7);
       await this.step('model');
@@ -193,10 +193,10 @@ test('a step can show its own fields, then hand over to a custom drawing without
     override state = { stock: 2 };
     override async construct() {
       const base = { title: 'Stock', line: 'Read the stock.', caption: 'Compare the balance.' };
-      await stage(this).steps([
-        { ...base, id: 'ready', state: { Name: 'Pear', Left: this.state.stock, Empty: false } },
-        { ...base, id: 'gone', state: { Left: 0, Empty: true } },
-        { ...base, id: 'custom', state: { row: [3] }, draw: (st, ctx) => words(ctx, st.row[0]!) },
+      await stage(this).present([
+        { ...base, id: 'ready', example: { Name: 'Pear', Left: this.state.stock, Empty: false } },
+        { ...base, id: 'gone', example: { Left: 0, Empty: true } },
+        { ...base, id: 'custom', example: { row: [3] }, draw: (st, ctx) => words(ctx, st.row[0]!) },
       ]);
     }
   }
@@ -218,10 +218,10 @@ test('implicit cards refuse an empty picture, empty words and structured data in
   for (const state of [{}, { ' ': 1 }, { Value: '' }, { Value: null }, { Value: { n: 2 } }, { Value: [1] }, [1]]) {
     class Bad extends Scene {
       override async construct() {
-        await stage(this).steps([{ id: 'sample', title: 'Test', line: 'Look.', caption: 'Test.', state } as any]);
+        await stage(this).present([{ id: 'sample', title: 'Test', line: 'Look.', caption: 'Test.', example: state } as any]);
       }
     }
-    await assert.rejects(new Bad(new TraceSink()).run(), Array.isArray(state) ? /state must be a JSON object/ : /s\.steps\(\): give the card/);
+    await assert.rejects(new Bad(new TraceSink()).run(), Array.isArray(state) ? /state must be a JSON object/ : /s\.present\(\): give the card/);
   }
 });
 
@@ -229,10 +229,10 @@ test('default cards keep the same input visible while the answer appears and cha
   class Example extends Scene {
     override async construct() {
       const words = { title: 'The order', line: 'Watch the balance.', caption: 'The original order stays in view.' };
-      await stage(this).steps([
-        { ...words, id: 'ask', state: { Order: 'Pears' } },
-        { ...words, id: 'count', state: { Order: 'Pears', Remaining: 400 } },
-        { ...words, id: 'sold', state: { Order: 'Pears', Remaining: 0 } },
+      await stage(this).present([
+        { ...words, id: 'ask', example: { Order: 'Pears' } },
+        { ...words, id: 'count', example: { Order: 'Pears', Remaining: 400 } },
+        { ...words, id: 'sold', example: { Order: 'Pears', Remaining: 0 } },
       ]);
     }
   }
@@ -261,9 +261,9 @@ test('default cards keep the same input visible while the answer appears and cha
 test('steps without a heading line keep the title, caption, local state and checked picture', async () => {
   class Minimal extends Scene {
     override async construct() {
-      await stage(this).steps([
-        { id: 'input', title: 'Before', caption: 'Start with two items.', state: { Count: 2 } },
-        { id: 'output', title: 'After', caption: 'One item remains.', state: { left: 1 }, draw: (st, ctx) => words(ctx, st.left) },
+      await stage(this).present([
+        { id: 'input', title: 'Before', caption: 'Start with two items.', example: { Count: 2 } },
+        { id: 'output', title: 'After', caption: 'One item remains.', example: { left: 1 }, draw: (st, ctx) => words(ctx, st.left) },
       ]);
     }
   }
@@ -282,9 +282,9 @@ test('a wide implicit card keeps each value under one key, with the same state a
   const Result = '777777777, 888888888, 999999999';
   class Example extends Scene {
     override async construct() {
-      await stage(this).steps([
-        { id: 'ask', title: 'Predict', caption: 'Consider the list.', state: { Input } },
-        { id: 'order', title: 'Order', caption: 'Compare the keys.', state: { Input, Keys, Result } },
+      await stage(this).present([
+        { id: 'ask', title: 'Predict', caption: 'Consider the list.', example: { Input } },
+        { id: 'order', title: 'Order', caption: 'Compare the keys.', example: { Input, Keys, Result } },
       ]);
     }
   }
@@ -320,8 +320,8 @@ test('wrapped values preserve punctuation and spaces in both directions and a st
   for (const direction of ['ltr', 'rtl'] as const) for (const change of [false, true]) {
     class Example extends Scene {
       override async construct() {
-        await stage(this, { direction }).steps([
-          { id: 'list', title: 'Text', caption: 'What changed?', state: { List: text, Count: 2, Active: true } },
+        await stage(this, { direction }).present([
+          { id: 'list', title: 'Text', caption: 'What changed?', example: { List: text, Count: 2, Active: true } },
         ]);
         const lines = this.find('value:List')!.family().filter(m => m instanceof Text);
         assert.ok(lines.length > 1);
@@ -343,7 +343,7 @@ test('long scalar values keep whole words, with an explicit drawing available wh
   const show = (state: Record<string, string>) => {
     class Example extends Scene {
       override async construct() {
-        await stage(this).steps([{ id: 'value', title: 'Value', caption: 'Read it.', state }]);
+        await stage(this).present([{ id: 'value', title: 'Value', caption: 'Read it.', example: state }]);
       }
     }
     return new Example(new TraceSink()).run();
@@ -352,11 +352,11 @@ test('long scalar values keep whole words, with an explicit drawing available wh
     const scene = await show({ [name]: 'W'.repeat(n) });
     assert.deepEqual(restingTextProblems(scene), []);
   }
-  await assert.rejects(show({ Input, Keys, Result: Input }), /s\.steps\(\).*more lines.*draw/);
-  await assert.rejects(show({ Token: 'W'.repeat(80) }), /s\.steps\(\).*Token.*wrap/);
+  await assert.rejects(show({ Input, Keys, Result: Input }), /s\.present\(\).*more lines.*draw/);
+  await assert.rejects(show({ Token: 'W'.repeat(80) }), /s\.present\(\).*Token.*wrap/);
   class Custom extends Scene {
     override async construct() {
-      await stage(this).steps([{ id: 'custom', title: 'Value', caption: 'Read it.', state: { Input, Keys, Result: Input },
+      await stage(this).present([{ id: 'custom', title: 'Value', caption: 'Read it.', example: { Input, Keys, Result: Input },
         draw: state => new Text(state.Input.slice(0, 4)) }]);
     }
   }
@@ -368,7 +368,7 @@ test('a shared drawing follows the model and emphasis, and stays in place throug
     override state = { n: 2 };
     override shown = { unit: 'coins' };
     override async construct() {
-      await stage(this).steps([
+      await stage(this).present([
         { id: 'start', title: 'Two coins', caption: 'Count the coins.' },
         { id: 'add', title: 'Add one', caption: 'Now count again.', state: { n: 3 } },
         { id: 'label', title: 'Name the currency', caption: 'Each coin is a penny.', shown: { unit: 'pennies' } },
@@ -400,10 +400,10 @@ test('a guided step cannot supply its own result and a recorded step cannot send
     let draws = 0;
     class Invalid extends Scene {
       override async construct() {
-        await stage(this).steps([step] as any, { ...rules, draw: () => { draws++; return new Text('one'); } } as any);
+        await stage(this).present([step] as any, { ...rules, draw: () => { draws++; return new Text('one'); } } as any);
       }
     }
-    await assert.rejects(new Invalid({ async frame() {} }).run(), /s\.steps\(\): one needs/);
+    await assert.rejects(new Invalid({ async frame() {} }).run(), /s\.present\(\): one needs/);
     assert.equal(draws, 0);
   }
 });
@@ -412,7 +412,7 @@ test('a shared drawing can leave the first move to the reader and replay it from
   class Switch extends Scene {
     override state = { on: false };
     override async construct() {
-      await stage(this).steps([
+      await stage(this).present([
         { id: 'start', title: 'A switch', caption: 'The lamp is off.' },
         { id: 'press', title: 'Try it', caption: 'Press twice. What changes?' },
       ], {
@@ -437,7 +437,7 @@ test('marked steps let a reader diverge from the resting state without changing 
   class Counter extends Scene {
     override state = { count: 0 };
     override async construct() {
-      await stage(this).steps([
+      await stage(this).present([
         { id: 'one', title: 'One', caption: 'Try another.', send: ['add'], live: true },
         { id: 'two', title: 'Two', caption: 'Try two more.', send: ['add'], live: true },
         { id: 'three', title: 'Three', caption: 'Compare.', send: ['add'] },
@@ -463,7 +463,7 @@ test('recorded pictures and cards cannot offer a model they do not have', async 
   for (const options of [{}, { draw: () => new Text('1') }]) {
     class Invalid extends Scene {
       override async construct() {
-        await stage(this).steps([{ id: 'one', title: 'One', caption: 'Try.', state: { n: 1 }, live: true }] as any, options as any);
+        await stage(this).present([{ id: 'one', title: 'One', caption: 'Try.', state: { n: 1 }, live: true }] as any, options as any);
       }
     }
     await assert.rejects(new Invalid({ async frame() {} }).run(), /one needs live: true and a model/);
@@ -483,13 +483,13 @@ test('recorded and reader moves update both drawings from the same facts', async
   class Recorded extends Scene {
     override state = { n: 1 };
     override async construct() {
-      await stage(this).steps([start, { ...finish, state: { n: 2 } }], { draw });
+      await stage(this).present([start, { ...finish, state: { n: 2 } }], { draw });
     }
   }
   class Live extends Scene {
     override state = { n: 1 };
     override async construct() {
-      await stage(this).steps([{ ...start, live: true }, { ...finish, send: ['inc'] }], {
+      await stage(this).present([{ ...start, live: true }, { ...finish, send: ['inc'] }], {
         draw, events: ['inc'], labels: { inc: 'Add one' }, next: ({ n }) => ({ n: n + 1 }),
       });
     }
@@ -511,7 +511,7 @@ test('steps refuses missing or ambiguous drawings before entering any of them', 
   for (const draw of [[], [valid, null], [valid, , valid], [valid, valid]]) {
     class Invalid extends Scene {
       override async construct() {
-        await stage(this).steps([{ id: 'one', title: 'One', caption: 'Check.' }], {
+        await stage(this).present([{ id: 'one', title: 'One', caption: 'Check.' }], {
           draw, events: ['next'], next: () => ({}), transition: () => {},
         } as any);
       }
@@ -526,7 +526,7 @@ test('a shared drawing frames the requested subjects after a move, then restores
   class Pair extends Scene {
     override state = { n: 1 };
     override async construct() {
-      await stage(this).steps([
+      await stage(this).present([
         { id: 'both', title: 'Compare', caption: 'Look at both.', opening: ['left', 'right'] },
         { id: 'one', title: 'Change', caption: 'Watch the right.', send: ['add'], opening: ['right'] },
         { id: 'all', title: 'Try', caption: 'Look again.' },
@@ -547,7 +547,7 @@ test('stateAt samples a nonlinear model on a linear clock for both drawings and 
   class Fall extends Scene {
     override state = { time: 0, y: 0 };
     override async construct() {
-      await stage(this).steps([
+      await stage(this).present([
         { id: 'fall', title: 'Fall', caption: 'Follow the two marks.', runTime: 1,
           stateAt: t => ({ time: t, y: 1 - t * t }) },
         { id: 'land', title: 'Landing', caption: 'Hold still.' },
@@ -587,7 +587,7 @@ test('a timed step cannot compete with a state or an event, or use a fictitious 
   ] as const) {
     class Invalid extends Scene {
       override async construct() {
-        await stage(this).steps([{ id: 'bad', title: 'Bad', caption: 'Bad', stateAt: sample, ...changes }] as any,
+        await stage(this).present([{ id: 'bad', title: 'Bad', caption: 'Bad', stateAt: sample, ...changes }] as any,
           { draw: () => new Text('unused'), ...rules } as any);
       }
     }
@@ -601,12 +601,12 @@ test('scrubbing follows the nonlinear model in either direction and starts after
     override async construct() {
       const s = stage(this);
       const draw = ({ x, y }: { x: number; y: number }) => keyed(new Text('A').moveTo([x, y]), 'point');
-      await s.steps([
+      await s.present([
         { id: 'origin', title: 'Origin', caption: 'Begin here.' },
         { id: 'arc', title: 'Arc', caption: 'Trace the curve.', stateAt: t => ({ y: t*t, x: t }) },
         { id: 'cut', title: 'Cut', caption: 'Start again.', stateAt: t => ({ x: 0, y: t }) },
       ], { draw });
-      await s.steps([
+      await s.present([
         { id: 'other', title: 'Other', caption: 'Change view.', stateAt: t => ({ x: t, y: 1 }) },
       ], { draw });
     }
@@ -633,13 +633,13 @@ test('a timed drawing among stills uses the model for scrubbing and leaves the s
   class Journey extends Scene {
     override state = { height: 2 };
     override async construct() {
-      await stage(this).steps([
-        { id: 'before', title: 'Release', caption: 'Start here.', state: { label: 'A' },
+      await stage(this).present([
+        { id: 'before', title: 'Release', caption: 'Start here.', example: { label: 'A' },
           draw: st => keyed(new Text(st.label).moveTo([0, 2]), 'ball') },
         { id: 'fall', title: 'Falling', caption: 'Watch the gap close.',
           stateAt: (t: number) => ({ height: 2 - 2*t*t }),
           draw: st => keyed(new Text('A').moveTo([0, st.height]), 'ball') },
-        { id: 'after', title: 'Landed', caption: 'Read the result.', state: { label: 'B' },
+        { id: 'after', title: 'Landed', caption: 'Read the result.', example: { label: 'B' },
           draw: st => keyed(new Text(st.label), 'ball') },
       ]);
     }
@@ -661,7 +661,7 @@ test('a timed drawing among stills uses the model for scrubbing and leaves the s
 test('a local picture cannot advertise moves that have no model to replay', async () => {
   class Invalid extends Scene {
     override async construct() {
-      await stage(this).steps([{ id: 'phantom', state: { n: 0 }, draw: () => new Text('A'), send: ['inc', 'inc'] }] as any);
+      await stage(this).present([{ id: 'phantom', state: { n: 0 }, draw: () => new Text('A'), send: ['inc', 'inc'] }] as any);
     }
   }
   await assert.rejects(new Invalid(new TraceSink()).run(), /phantom needs a model with events and next/);
@@ -678,7 +678,7 @@ test('a prediction, two pictures and a second telling share one run without adva
         next: ({ n }: { n: number }) => { calls.push(n); return { n: n + 1 }; },
       };
       const moves = ['add', 'add'] as const;
-      await s.steps([{ id: 'ask' }, { id: 'finish', send: moves }], {
+      await s.present([{ id: 'ask' }, { id: 'finish', send: moves }], {
         ...rules,
         words: stops => {
           assert.ok(Object.isFrozen(stops) && Object.isFrozen(stops.finish));
@@ -693,7 +693,7 @@ test('a prediction, two pictures and a second telling share one run without adva
           (st, ctx, _, stops) => words(ctx, stops.finish.n - st.n),
         ],
       });
-      await s.steps([{ id: 'again' }, { id: 'detail', send: moves }], {
+      await s.present([{ id: 'again' }, { id: 'detail', send: moves }], {
         ...rules, kind: 'detail',
         words: ({ again, detail }) => ({
           again: { title: 'Before', caption: String(again.n) },
@@ -730,8 +730,8 @@ test('results never override a different start, move order, limit, refusal or se
       override state = { n: 1 };
       override async construct() {
         const s = stage(this);
-        await s.steps([{ id: 'first', send: ['add', 'double'] }], { ...rules, words: () => ({ first: text }) });
-        await s.steps([{ id: 'second', send }] as any, {
+        await s.present([{ id: 'first', send: ['add', 'double'] }], { ...rules, words: () => ({ first: text }) });
+        await s.present([{ id: 'second', send }] as any, {
           ...rules, words: () => ({ second: text }), ...changes,
         } as any);
       }
@@ -753,7 +753,7 @@ test('a step can ask about a later outcome in place, leaving ordinary steps and 
   class Row extends Scene {
     override state = { n: 1 };
     override async construct() {
-      await stage(this).steps([
+      await stage(this).present([
         { id: 'ask', words: stops => {
           assert.equal(this.state.n, 1);
           assert.ok(Object.isFrozen(stops) && Object.isFrozen(stops.answer));
@@ -782,7 +782,7 @@ test('conflicting wording and attempts to supply a different move fail before dr
   async function run(step: object, options: object = {}) {
     class Invalid extends Scene {
       override async construct() {
-        await stage(this).steps([{ id: 'one', ...step }] as any, {
+        await stage(this).present([{ id: 'one', ...step }] as any, {
           events: ['go'], next: () => ({}), draw: () => assert.fail('must not draw'), ...options,
         } as any);
       }
@@ -803,7 +803,7 @@ test('a controlled sweep keeps every other field on reverse seeks and matches on
       const s = stage(this);
       const text = { title: 'Observe', caption: 'Keep the date fixed.' };
       const dot = (key: string, tilt: number) => new Group(keyed(new Text('Sun').moveTo([tilt / 10, 0]), key));
-      await s.steps([
+      await s.present([
         { id: 'day', ...text, change: { day: 8 } },
         { id: 'level', ...text, change: { tilt: 0 }, runTime: 1, opening: ['sun:'] },
         { id: 'again', ...text, change: { day: 10 } },
@@ -828,7 +828,7 @@ test('changing an absent, conflicting or nonnumeric timed field fails before the
     class Wrong extends Scene {
       override state = { x: 0, name: 'here' };
       override async construct() {
-        await stage(this).steps([{ id: 'one', title: 'One', caption: 'Read.', ...options }] as any,
+        await stage(this).present([{ id: 'one', title: 'One', caption: 'Read.', ...options }] as any,
           { draw: () => assert.fail('must not draw') });
       }
     }
@@ -846,7 +846,7 @@ test('a narrative cue follows a live step without changing the outcome or leakin
     override state = { count: 2 };
     override shown = { label: 'People' };
     override async construct() {
-      await stage(this).steps([
+      await stage(this).present([
         { id: 'start', live: true, title: 'Two waiting', caption: 'Count the people.' },
         { id: 'add', live: true, send: ['arrive'], shown: { label: 'Tickets' }, words: ({ add }) => ({
           title: 'One ticket each', caption: String(add.count),
@@ -877,14 +877,14 @@ test('extracting a drawing cannot change the next model state or turn an example
         const one = { id: 'one', title: 'One', caption: 'One token.', state: { ...initial, count: 1 } };
         const nine = { id: 'nine', title: 'Another bucket', caption: 'Nine in a different bucket.', example: { count: 9 } };
         if (shared) {
-          await s.steps([one], { draw });
-          await s.steps([nine], { draw });
+          await s.present([one], { draw });
+          await s.present([nine], { draw });
         } else {
-          await s.steps([{ ...one, draw }]);
-          await s.steps([{ ...nine, draw }]);
+          await s.present([{ ...one, draw }]);
+          await s.present([{ ...nine, draw }]);
         }
         assert.deepEqual(this.state, one.state);
-        await s.step({ id: 'two', title: 'Two', caption: 'Add one token.', change: { count: this.state.count + 1 }, draw });
+        await s.present({ id: 'two', title: 'Two', caption: 'Add one token.', change: { count: this.state.count + 1 }, draw });
       },
     });
     const sink = new TraceSink();
@@ -904,8 +904,54 @@ test('an example cannot silently override a move', async () => {
   const Invalid = explain({
     async narrative(s) {
       const both = { id: 'mixed', title: 'Mixed', caption: 'Which count?', example: { count: 1 }, state: { count: 2 } };
-      await s.steps([both] as never);
+      await s.present([both] as never);
     },
   });
   await assert.rejects(new Invalid(new TraceSink()).run(), /Supply an example by itself/);
+});
+
+test('a shared drawing survives a change of neighbours and follows the same move as its new neighbour', async () => {
+  const label = (key: string, x: number) => ({ count }: { count: number }, ctx: DrawContext) =>
+    keyed(words(ctx, count).shift([x, 0]), key);
+  const left = label('left', -4), middle = label('middle', 0), right = label('right', 4);
+  const Counter = explain({
+    model: () => ({ count: 1 }),
+    narrative: [
+      { id: 'one', title: 'One', caption: 'Two readings.', draw: [left, middle] },
+      { id: 'two', title: 'Two', caption: 'Keep the middle reading.', draw: [middle, right], change: { count: 2 } },
+      { id: 'three', title: 'Three', caption: 'Both count up.', change: { count: 3 } },
+    ],
+  });
+  const scene = new Counter(new TraceSink());
+  const root = () => scene.mobjects.find(m => m.family().some(part => part.key === 'middle'));
+  let first: ReturnType<typeof root>;
+  scene.onStep(() => { first ??= root(); });
+  await scene.run();
+  assert.ok(first);
+  assert.equal(root(), first);
+  assert.equal(scene.find('left'), undefined);
+  for (const [id, x] of [['middle', 0], ['right', 4]] as const) {
+    const part = scene.find(id)!;
+    assert.ok(Math.abs(part.center()[0] - x) < 1e-6);
+    assert.ok(part.family().some(m => m instanceof Text && m.text === 'count 3'));
+  }
+});
+
+test('selecting the same drawing twice is ambiguous', async () => {
+  const draw = (_: object, ctx: DrawContext) => words(ctx, 1);
+  const Repeated = explain({ narrative: [{ id: 'one', title: 'One', caption: 'One.', draw: [draw, draw] }] });
+  await assert.rejects(new Repeated(new TraceSink()).run(), /Repeated drawing in one/);
+});
+
+test('a raw stage also advances a snapshot and keeps a local example separate', async () => {
+  class Counter extends Scene {
+    override state = { count: 0 };
+    override async construct() {
+      const s = stage(this);
+      await s.present([{ id: 'one', title: 'One', caption: 'One.', state: { count: 1 } }]);
+      await s.present([{ id: 'two', title: 'Two', caption: 'Elsewhere.', example: { count: 2 } }]);
+    }
+  }
+  const scene = await new Counter(new TraceSink()).run();
+  assert.deepEqual(scene.state, { count: 1 });
 });

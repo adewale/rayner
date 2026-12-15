@@ -172,7 +172,7 @@ export default explain({
 
 
     // 1. The failure on the real timeline: a hand that places its own strokes pushes words out of their boxes.
-    await s.step({ id: 'text', draw: [],
+    await s.present({ id: 'text', draw: [],
       title: 'Why do the words escape their boxes?',
       line: 'How many words cross a box edge? Count the outlined words.',
       caption: `The words stayed where the layout placed them, but ${misses.length} of ${wordCountFree} poke out of their boxes. This simulated hand chained imperfect moves, every line setting off from where the previous one stopped. A displaced endpoint became the next line’s starting point. What must be fixed before the ink begins?`,
@@ -191,7 +191,7 @@ export default explain({
 
     // 3. For the real timeline, the layout comes first.
 
-    await s.step({ id: 'layout', draw: [],
+    await s.present({ id: 'layout', draw: [],
       kind: 'detail',
       title: 'For the real timeline, Agentic Mermaid fixes every box first',
       line: 'Every box, marker and label has its place before any ink.',
@@ -207,7 +207,7 @@ export default explain({
     const width = s.keep(dimension(s.drawing, [ex0, ey0], [ex1, ey0], `${fmt(ex1 - ex0, 2)} units`, { offset: -0.3 }));
     await this.play(new Create(width, { runTime: 0.6, lagRatio: 0.1 }));
 
-    await s.step({ id: 'marks',
+    await s.present({ id: 'marks',
       title: 'The hand is given the layout’s marks and nothing else',
       line: 'Blue pencil: the route the chart’s ink follows.',
       caption: `Match Midnight’s marker on the timeline to the blue ring. The words have gone, but their ${wordCount} boxes and the ring keep their positions. They are the same in both drawings.`,
@@ -231,7 +231,7 @@ export default explain({
     s.opening(traced, tally);
     this.state.marks = { outlines: outlineCount, filled: filledCount, words: wordCount };
 
-    await s.step({ id: 'hand',
+    await s.present({ id: 'hand',
       predict: {
         prompt: 'Only the rail ends off target. Chain exact moves from there. How far does Dawn shift compared with Dusk?',
         options: ['Less', 'The same distance', 'More'],
@@ -258,7 +258,7 @@ export default explain({
     });
     this.state.hand = { stray: Number(fmt(ringStray)) };
 
-    await s.step({ id: 'plate',
+    await s.present({ id: 'plate',
       kind: 'detail',
       title:
         which === 'first'
@@ -313,17 +313,16 @@ export default explain({
     this.state.scene = { layers: layers.map((l) => l.name), trespass };
     this.state.plate = { objects, stray: Number(fmt(chartStray)), letters: letterCount, sharpenings };
 
-    await s.step({ id: 'freehand', draw: [],
-      title: `Traced on fixed marks, all ${wordCountFree} words stay in their boxes`,
-      line: 'Top: the opening’s drawing. Bottom: the same chart traced on its marks.',
-      caption: `Above, every error rode along into the lines after it. Keep just the rail error and each later box shifts ${fmt(offsets[0]!)} units. Exact moves preserve the offset without multiplying it. That leaves ${escaped} of ${wordCountFree} labels outside. Below, each stroke starts at a fixed mark. The ink still wobbles, but the rail can no longer drag Dawn along with it.`,
-    });
     const freePanel = freeAt(1.15);
     const tracedPanel = tracedChart(tints, inked, ringInk, chartWords, chart, -2.6);
     const heads = panelHeads(s.look.ink);
-    await s.enter(heads, freePanel, tracedPanel, {
+    await s.present({ id: 'freehand',
+      title: `Traced on fixed marks, all ${wordCountFree} words stay in their boxes`,
+      line: 'Top: the opening’s drawing. Bottom: the same chart traced on its marks.',
+      caption: `Above, every error rode along into the lines after it. Keep just the rail error and each later box shifts ${fmt(offsets[0]!)} units. Exact moves preserve the offset without multiplying it. That leaves ${escaped} of ${wordCountFree} labels outside. Below, each stroke starts at a fixed mark. The ink still wobbles, but the rail can no longer drag Dawn along with it.`,
+    }, () => s.enter(heads, freePanel, tracedPanel, {
       describe: `Two drawings of the timeline. Above, drawn by a hand that sets off each line from where the last stopped: the boxes, rings and strings wander from left to right, and ${misses.length} of the ${wordCountFree} words, outlined in red, stick out of their boxes. Below, the same chart traced on the layout’s marks, every word inside its box.`,
-    });
+    }));
     s.opening(freePanel, tracedPanel);
     this.state.freehand = { singleMisses: escaped, singleOffsets: offsets, misses: misses.length, words: wordCountFree, maxOff: Number(fmt(maxOff)) };
   },

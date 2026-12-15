@@ -105,7 +105,7 @@ export default explain({
     const sent = delivery.messages.map(m => m.method);
 
     // ------------------------------------------------------------------ series
-    await s.step({ id: 'series',
+    await s.present({ id: 'series',
       title: 'A weekly stand-up is stored as one VEVENT',
       line: 'DTSTART is the first meeting; RRULE with COUNT=6 makes six.',
       // RFC 5545 §3.3.10, lines 2272–2274: COUNT; DTSTART counts as the first occurrence.
@@ -146,7 +146,7 @@ export default explain({
       s.change({ state, runTime, match: sameWords, staged: false });
 
     // ------------------------------------------------------------------ invite
-    await s.step({ id: 'invite',
+    await s.present({ id: 'invite',
       title: 'Inviting Bob to one meeting stores a second VEVENT',
       line: `RECURRENCE-ID ${GUEST_MEETING} ties Bob’s invitation to an existing date.`,
       // RFC 5545 §3.8.4.4, lines 6294–6306: UID names the set, RECURRENCE-ID one instance, by its original start.
@@ -156,7 +156,7 @@ export default explain({
 
     // ------------------------------------------------------------------ change
     const guestMeeting = bob.meetings.find(m => m.slot === GUEST_MEETING);
-    await s.step({ id: 'change',
+    await s.present({ id: 'change',
       predict: {
         prompt: 'Rebuild week three using only what Bob received. What remains on this server?',
         options: ['Meeting', 'Cancelled meeting', 'No entry'],
@@ -224,20 +224,19 @@ export default explain({
         opening: ['copies-weeks'],
       };
     };
-    if (copy === 'organiser') await s.steps([copiesStep()]);
+    if (copy === 'organiser') await s.present([copiesStep()]);
 
     // ------------------------------------------------------------------ schema
     // A detail step: before Alice's copy, which counts its parts on the schema, or after Bob's.
     const schemaStep = async () => {
-      await s.step({ id: 'schema', draw: [],
+      const drawn = await s.present({ id: 'schema',
         kind: 'detail',
         title: 'One UID: at most one master, any number of overrides',
         line: 'At a line’s end, a bar is one, a circle zero, a crow’s foot many.',
         // RFC 4791 §4.1, lines 479–487.
         caption:
           'The storage rules explain why Bob can keep one occurrence without Alice’s master rule. Marks at a line’s ends say how many: a bar is one, a circle zero, a crow’s foot many. RFC 4791 puts every VEVENT with one UID in one calendar object: the master, which it defines as the one without RECURRENCE-ID, and the overrides, which may be stored without it, as Bob’s is.',
-      });
-      const drawn = await s.show({ source: erSource('rfc') }, { box: FULL });
+      }, () => s.show({ source: erSource('rfc') }, { box: FULL }));
       this.state.schema = { relations: schema('rfc') };
       s.diagramView(drawn, (_st, shown) => shown);
       return drawn;
@@ -251,7 +250,7 @@ export default explain({
     const copyState = { copy, ...mine };
     const schemaView = copy === 'organiser' ? await schemaStep() : undefined;
     if (schemaView) {
-      await s.step({ id: 'copy',
+      await s.present({ id: 'copy',
         title: `Alice’s copy: ${counted(n.vevents, 'VEVENT', { words: true })}, one UID`,
         line: `${n.masters ? 'One master' : 'No master'} and ${counted(n.overrides, 'override', { words: true })}; her calendar shows ${numberWord(copyState.meetings.length)} meetings.`,
         caption: `The server stores Alice’s object as her app saved it: ${parts}, ${n.vevents > 1 ? 'all ' : ''}with UID standup. The notes on the schema count each part, and parts her copy lacks are dimmed. Bob’s copy is different: ${answer}.`,
@@ -310,10 +309,10 @@ export default explain({
         example: { copy: copyState, messages: sent },
         draw: bobsCopy,
       };
-      await s.steps([copyStep]);
+      await s.present([copyStep]);
     }
     // Bob's copy comes first, then the two copies side by side, then the schema as a detail; Alice's copy was drawn on it.
-    if (copy === 'guest') await s.steps([copiesStep()]);
+    if (copy === 'guest') await s.present([copiesStep()]);
     const er = schemaView ?? await schemaStep();
 
     // ------------------------------------------------------------------ server
@@ -323,7 +322,7 @@ export default explain({
         validate(SERVER_CASES[k]).map((r) => r.message),
       ]),
     );
-    await s.step({ id: 'server',
+    await s.present({ id: 'server',
       kind: 'detail',
       title: 'The server refuses a second master or a second RRULE',
       line: 'It answers 415, though RFC 5545 says just that RRULE SHOULD NOT repeat.',

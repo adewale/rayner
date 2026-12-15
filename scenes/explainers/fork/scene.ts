@@ -103,7 +103,7 @@ export default explain({
 
     // 1. A sentence that is true of every scenario the page offers.
     const sentence = (state: ForkState) => having(state, 'offered', 'runs', 'pending');
-    await s.step({ id: 'sentence',
+    await s.present({ id: 'sentence',
       predict: { options: ['Yes', 'No'], answer: r10(slow) === 200 ? 'Yes' : 'No' },
       title: '“R10 is accepted at every rate”',
       line: `Would R10 pass at ${perSecond(UNBUILT)}?`,
@@ -130,7 +130,7 @@ export default explain({
     });
 
     // 2. The answer, from the same model at a rate the page never built.
-    await s.step({ id: 'untested',
+    await s.present({ id: 'untested',
       predict: {
         prompt: `Open the saved page with ?rate=${UNBUILT}. Which rate runs?`,
         options: [perSecond(UNBUILT), `The default, ${perSecond(Number(RATE_SETTING.default))}`],
@@ -163,7 +163,7 @@ export default explain({
       links,
     };
     // The scenarios the setting makes, the slot a 0.1 scenario would fill, and where each link lands: all from the choice the state records.
-    await s.steps([
+    await s.present([
       {
         id: 'choice',
         title: `The build made ${RATES.length} scenarios, and a link opens one of them`,
@@ -178,13 +178,12 @@ export default explain({
     // 4. Where the live page went: Lantern rendered whatever was asked; Rayner offers what it built.
     // The diagram, its mark and the settings listing are the same in every scenario: Lantern's
     // architecture at the fork base and the token bucket's source, not values a model computes.
-    await s.step({ id: 'live', draw: [],
+    const lantern = await s.present({ id: 'live',
       kind: 'detail',
       title: 'Lantern, the engine Rayner was forked from, rendered frames on request',
       line: 'A reader can choose only a rate the scene lists, and each listed rate is a scenario the build runs.',
       caption: `Lantern’s Worker rendered requested scene times on demand. Rayner prepares the page and diagrams ahead of reading instead. A reader can choose only a rate the scene lists. That gives an author a finite set of outcomes to inspect, but publishing a prepared page still does not make an unchecked caption true for arbitrary inputs.`,
-    });
-    const lantern = await s.show({ source: LANTERN }, { box: regionBox(ABOVE, { right: 3 }) });
+    }, () => s.show({ source: LANTERN }, { box: regionBox(ABOVE, { right: 3 }) }));
     this.shown = {};
     s.diagramView(lantern, (_, shown) => shown);
     await s.change({ shown: { ...this.shown, marks: { Worker: { color: s.look.emphasis, as: 'renders on request' } } }, runTime: 0.45 });
@@ -200,7 +199,7 @@ export default explain({
     await s.code(SETTINGS, { at: BELOW, size: 0.24 });
 
     // 5. An example of the cost: every combination of settings is a scenario to build and check.
-    await s.steps([
+    await s.present([
       {
         id: 'scenarios',
         kind: 'detail',
@@ -221,15 +220,14 @@ export default explain({
     ]);
 
     // Details after the ending: what the build does for each scenario, and what replaced Lantern's live parts.
-    await s.step({ id: 'fork', draw: [],
+    // The two architectures, what the fork deleted and the path a page takes are fixed facts of the
+    // two code bases, the same in every scenario; the count of diagram families is the describer's own.
+    const flow = await s.present({ id: 'fork',
       kind: 'detail',
       title: 'The build draws the diagrams ahead of the page',
       line: 'Diagrams are captured at build time, so the page runs no diagram renderer.',
       caption: 'The build captures Agentic Mermaid’s diagrams and saves their geometry. The finished page draws those snapshots without a diagram renderer. Chromium is needed for capture, while stored snapshots can be used to build a page without recapturing them.',
-    });
-    // The two architectures, what the fork deleted and the path a page takes are fixed facts of the
-    // two code bases, the same in every scenario; the count of diagram families is the describer's own.
-    const flow = await s.show({ source: LANTERN }, { box: ABOVE });
+    }, () => s.show({ source: LANTERN }, { box: ABOVE }));
     this.shown = {};
     const flowView = s.diagramView(flow, (_, shown) => shown);
     await s.change({ shown: { ...this.shown, marks: Object.fromEntries(GONE.map(id => [id, { color: s.look.bad, as: 'deleted' }])) }, runTime: 0.45 });

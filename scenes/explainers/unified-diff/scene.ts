@@ -56,7 +56,7 @@ export default explain({
     const ink = s.look.ink, soft = s.look.soft, accent = s.look.emphasis;
 
     // 1. The patch, and the file it was made from.
-    await s.step({ id: 'patch',
+    await s.present({ id: 'patch',
       title: 'A patch names lines to remove, lines to add, and lines to find',
       line: 'Minus: remove. Plus: add. No mark: context, left alone.',
       caption: `Find workers = 2 under [web] in ${NAME}. The patch replaces it with workers = 4 and adds backlog = 64. The unmarked port and timeout lines help Git find the edit. Together these lines form a hunk under the @@ header. Can you find [web] anywhere in the patch?`,
@@ -68,7 +68,7 @@ export default explain({
     await s.enter(file.code, ...file.numbers, { describe: () => `${NAME}, numbered from 1: ${(this.state.result ?? this.state.file).join(' / ')}` });
 
     // 2. The header's numbers: a brace on the file's lines the old side names, joined to the header at its tip.
-    await s.step({ id: 'header',
+    await s.present({ id: 'header',
       title: `-${hunk.oldStart},${hunk.oldLines} says: ${hunk.oldLines} lines, starting at line ${hunk.oldStart}`,
       line: 'The old side of a hunk is its context lines and its minus lines.',
       caption: `Read each pair in the @@ header as start, count. To reconstruct the old side, cover the plus lines. The unchanged context and the minus line give the ${hunk.oldLines} lines inside the brace, starting at line ${hunk.oldStart}. Now cover the minus line instead. Context and plus lines give ${hunk.newLines} lines starting at line ${hunk.newStart}, the +${hunk.newStart},${hunk.newLines} in the header. Which lines appear on both sides?`,
@@ -84,7 +84,7 @@ export default explain({
     await this.play(new Create(link, { runTime: 0.4 }), new Create(brace, { runTime: 0.6 }));
 
     // 3. Applied to the author's own file: the patch's own hunk moves the lines.
-    await s.step({ id: 'apply',
+    await s.present({ id: 'apply',
       title: 'In the author’s file the hunk is where its header says',
       line: `Lines ${hunk.oldStart} to ${oldEnd} become lines ${hunk.newStart} to ${newEnd}: +${hunk.newStart},${hunk.newLines}.`,
       caption: `Compare the ends of the brace. The port at line ${made.at} stays put. Replacing one workers line with two lines moves the timeout from line ${oldEnd} to line ${newEnd}. The header gives both ranges for the author’s file. What if your copy differs? ${answerOf(this)}.`,
@@ -99,7 +99,7 @@ export default explain({
     // 4. The reader's copy, with the three lines the hunk expects laid beside the lines its header names.
     const drift = diffLines(BEFORE, copy)[0]!;
     const moved = drift.oldLines === 0, changed = drift.newStart, through = changed + drift.newLines - 1;
-    await s.step({ id: 'yours',
+    await s.present({ id: 'yours',
       title: moved ? 'Your copy has two new lines at the top' : 'In your copy the port has changed',
       line: 'Predict: will the patch still apply, and where?',
       caption: moved
@@ -125,7 +125,7 @@ export default explain({
 
     // 5. The search: a frame over three lines of the file and the hunk beside them, tried place by place.
     const { tried } = search;
-    await s.step({ id: 'search',
+    await s.present({ id: 'search',
       title: yours.applied ? `Git tries lines ${listed(tried)} and finds the hunk at line ${yours.at}` : `Git tries lines ${listed(tried)}: the hunk fits nowhere`,
       line: 'From the line the header names: one down, one up, two down.',
       caption: yours.applied
@@ -148,7 +148,7 @@ export default explain({
     const landed = attempt(LOOKALIKE).final;
     if (!landed.applied) throw new Error('the hunk fits the lookalike file');
     const section = sectionAt(LOOKALIKE, landed.at), target = sectionAt(BEFORE, hunk.oldStart);
-    await s.step({ id: 'result',
+    await s.present({ id: 'result',
       predict: {
         prompt: 'In another copy, both sections match. [admin] starts the match at line 2, [web] at line 6. The author edited [web]. Which section will Git change?',
         options: ['[web]', '[admin]', 'Neither'],
@@ -182,7 +182,7 @@ export default explain({
 
     const wide = apply(LOOKALIKE, [WIDE]);
     // 7. The practical boundary: a copy where the hunk's lines occur in another section, nearer its line.
-    await s.steps([
+    await s.present([
       {
         id: 'wrong',
         predict: {
@@ -209,7 +209,7 @@ export default explain({
 
     // 8. Replay the wider patch on the original lookalike. It now claims the top of the file.
     if (wide.ok) throw new Error('The wider hunk must refuse this copy');
-    await s.steps([{
+    await s.present([{
       id: 'guard',
       title: 'Including the section heading stops the wrong edit',
       line: 'Compare the first lines. Git tries the wider hunk only at the top.',

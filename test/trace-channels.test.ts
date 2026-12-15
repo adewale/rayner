@@ -12,8 +12,8 @@ class Channels extends Scene {
     const s = stage(this, { heading: false });
     this.addJson(() => ({ doubled: this.state.tokens * 2 }));
     this.record('setup', { tokens: this.state.tokens });
-    await s.steps([{ id: 'specimen', title: 'A local example', line: 'Zero tokens.', caption: 'A local example.',
-      state: { tokens: 0 }, draw: st => new Text(String(st.tokens)) }]);
+    await s.present([{ id: 'specimen', title: 'A local example', line: 'Zero tokens.', caption: 'A local example.',
+      example: { tokens: 0 }, draw: st => new Text(String(st.tokens)) }]);
     this.record('checkpoint', { tokens: this.state.tokens });
     await this.step('model', { title: 'One more token', caption: 'The persistent model gains a token.' });
     this.state.tokens++;

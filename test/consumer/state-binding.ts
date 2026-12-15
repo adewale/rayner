@@ -33,35 +33,35 @@ class TypedState extends Scene {
     // @ts-expect-error a drawing must accept this model
     s.enter((st: { other: number }) => new Rectangle({ width: st.other }));
     await tweenState(this, t => ({ count: t }));
-    await s.steps([
-      { id: 'count', title: 'Count', line: 'Count.', caption: 'Count.', state: { n: 2 }, draw: (st) => new Rectangle({ width: st.n }) },
-      { id: 'name', title: 'Name', line: 'Name.', caption: 'Name.', state: { label: 'three' }, draw: (st) => new Rectangle({ width: st.label.length }) },
+    await s.present([
+      { id: 'count', title: 'Count', line: 'Count.', caption: 'Count.', example: { n: 2 }, draw: (st) => new Rectangle({ width: st.n }) },
+      { id: 'name', title: 'Name', line: 'Name.', caption: 'Name.', example: { label: 'three' }, draw: (st) => new Rectangle({ width: st.label.length }) },
     ]);
     const simple = { id: 'summary', title: 'Summary', line: 'Compare.', caption: 'A small card.' };
     const picture = { kind: 'main' as const, draw: (st: { count: number }) => new Rectangle({ width: st.count }) };
-    await s.steps([{ ...simple, state: { count: 2 } }], picture);
-    await s.steps([
-      { ...simple, state: { name: 'first' }, draw: st => new Rectangle({ width: st.name.length }) },
+    await s.present([{ ...simple, state: { count: 2 } }], picture);
+    await s.present([
+      { ...simple, example: { name: 'first' }, draw: st => new Rectangle({ width: st.name.length }) },
       { ...simple, stateAt: (t: number) => ({ count: 1 + t }), draw: st => new Rectangle({ width: st.count }) },
     ]);
     // @ts-expect-error a timed step advances the declared model
-    await s.steps([{ ...simple, stateAt: (t: number) => ({ other: t }), draw: () => new Rectangle() }]);
+    await s.present([{ ...simple, stateAt: (t: number) => ({ other: t }), draw: () => new Rectangle() }]);
     // @ts-expect-error a timed step cannot also supply a still
-    await s.steps([{ ...simple, stateAt: (t: number) => ({ count: t }), state: { count: 2 }, draw: picture.draw }]);
+    await s.present([{ ...simple, stateAt: (t: number) => ({ count: t }), state: { count: 2 }, draw: picture.draw }]);
     const doubled = s.observe(st => st.count * 2);
     doubled(this.state).toFixed();
-    await s.steps([{ ...simple, change: { count: 4 }, runTime: 1 }], picture);
+    await s.present([{ ...simple, change: { count: 4 }, runTime: 1 }], picture);
     // @ts-expect-error changing one assumption cannot replace the model too
-    await s.steps([{ ...simple, state: { count: 3 }, change: { count: 4 } }], picture);
+    await s.present([{ ...simple, state: { count: 3 }, change: { count: 4 } }], picture);
     // @ts-expect-error a change belongs to the declared model
-    await s.steps([{ ...simple, change: { label: 'four' } }], picture);
+    await s.present([{ ...simple, change: { label: 'four' } }], picture);
     const rules = { ...picture, events: ['add'] as const, next: (st: { count: number }) => ({ count: st.count + 1 }) };
-    await s.steps([{ ...simple, send: ['add'] }], rules);
-    await s.steps([{ ...simple, shown: { label: 'again' }, send: ['add'] }], rules);
+    await s.present([{ ...simple, send: ['add'] }], rules);
+    await s.present([{ ...simple, shown: { label: 'again' }, send: ['add'] }], rules);
     // @ts-expect-error an event supplies its own next state
-    await s.steps([{ ...simple, change: { count: 9 } }], rules);
-    await s.steps<'add'>([{ ...simple, send: ['add'] }], rules);
-    await s.steps([
+    await s.present([{ ...simple, change: { count: 9 } }], rules);
+    await s.present<'add'>([{ ...simple, send: ['add'] }], rules);
+    await s.present([
       { id: 'ask', words: stops => {
         // @ts-expect-error only the two declared step names are available
         void stops.unlisted;
@@ -70,12 +70,12 @@ class TypedState extends Scene {
       { id: 'result', title: 'After', caption: 'Read it.', send: ['add'] },
     ], rules);
     // @ts-expect-error words cannot introduce a move outside the model
-    await s.steps([{ id: 'ask', words: () => simple, send: ['subtract'] }], rules);
+    await s.present([{ id: 'ask', words: () => simple, send: ['subtract'] }], rules);
     // @ts-expect-error a step has one source for its words
-    await s.steps([{ ...simple, words: () => simple }], rules);
+    await s.present([{ ...simple, words: () => simple }], rules);
     const moves = [{ id: 'ask' }, { id: 'result', send: ['add'] }] as const;
     const text = { title: 'Count', caption: 'Look at the count.' };
-    await s.steps(moves, {
+    await s.present(moves, {
       ...rules,
       words: stops => {
         const count: number = stops.result.count;
@@ -88,39 +88,39 @@ class TypedState extends Scene {
       draw: (st, _ctx, _sh, stops) => new Rectangle({ width: stops.result.count - st.count }),
     });
     // @ts-expect-error every move needs its own text
-    await s.steps(moves, { ...rules, words: () => ({ ask: text }) });
+    await s.present(moves, { ...rules, words: () => ({ ask: text }) });
     // @ts-expect-error predictions cannot introduce new events
-    await s.steps([{ id: 'ask', send: ['subtract'] }], { ...rules, words: () => ({ ask: text }) });
+    await s.present([{ id: 'ask', send: ['subtract'] }], { ...rules, words: () => ({ ask: text }) });
     // @ts-expect-error the words cannot provide both a move and its state
-    await s.steps([{ id: 'ask', state: { count: 3 } }], { ...rules, words: () => ({ ask: text }) });
-    await s.steps([simple], { ...rules, draw: [picture.draw, (st, _ctx, sh) => new Rectangle({ width: st.count + sh.label.length })] });
-    await s.steps([simple], { ...rules, start: { count: 0 }, liveStart: 'start',
+    await s.present([{ id: 'ask', state: { count: 3 } }], { ...rules, words: () => ({ ask: text }) });
+    await s.present([simple], { ...rules, draw: [picture.draw, (st, _ctx, sh) => new Rectangle({ width: st.count + sh.label.length })] });
+    await s.present([simple], { ...rules, start: { count: 0 }, liveStart: 'start',
       bound: st => st.count > 4 ? 'Stop at five' : undefined,
       motion: change => [{ during: 'ball', present: [change.event] }] });
     // @ts-expect-error motion cannot implicitly select one drawing from two
-    await s.steps([simple], { ...rules, draw: [picture.draw, picture.draw], motion: () => [] });
+    await s.present([simple], { ...rules, draw: [picture.draw, picture.draw], motion: () => [] });
     // @ts-expect-error no first drawing
-    await s.steps([simple], { ...rules, draw: [] });
+    await s.present([simple], { ...rules, draw: [] });
     // @ts-expect-error the second drawing must also accept the declared state
-    await s.steps([simple], { ...rules, draw: [picture.draw, (st: { word: string }) => new Rectangle({ width: st.word.length })] });
+    await s.present([simple], { ...rules, draw: [picture.draw, (st: { word: string }) => new Rectangle({ width: st.word.length })] });
     // @ts-expect-error a single-picture transition cannot silently choreograph just the first of two
-    await s.steps([simple], { ...rules, draw: [picture.draw, picture.draw], transition: () => { throw new Error(); } });
+    await s.present([simple], { ...rules, draw: [picture.draw, picture.draw], transition: () => { throw new Error(); } });
     // @ts-expect-error only a declared event can change the model
-    await s.steps([{ ...simple, send: ['subtract'] }], rules);
+    await s.present([{ ...simple, send: ['subtract'] }], rules);
     // @ts-expect-error a move and its result cannot both be authored
-    await s.steps([{ ...simple, send: ['add'], state: { count: 2 } }], rules);
+    await s.present([{ ...simple, send: ['add'], state: { count: 2 } }], rules);
     // @ts-expect-error one shared drawing follows the scene's declared state
-    await s.steps([{ ...simple, state: { count: 'two' } }], picture);
-    await s.steps([{ ...simple, state: { Name: 'One', Count: 1, Ready: false } }]);
+    await s.present([{ ...simple, state: { count: 'two' } }], picture);
+    await s.present([{ ...simple, example: { Name: 'One', Count: 1, Ready: false } }]);
     // @ts-expect-error nested objects need an explicit drawing
-    await s.steps([{ ...simple, state: { list: [1, 2] } }]);
-    await s.steps([{ ...simple, state: { list: [1, 2] }, draw: st => new Rectangle({ width: st.list.length }) }]);
+    await s.present([{ ...simple, example: { list: [1, 2] } }]);
+    await s.present([{ ...simple, example: { list: [1, 2] }, draw: st => new Rectangle({ width: st.list.length }) }]);
     const stillNumber: number = this.state.count;
     void stillNumber;
     // @ts-expect-error local step keys never become persistent model keys
     this.state.label;
-    await s.steps([{
-      id: 'wrong', title: 'Wrong', line: 'Wrong.', caption: 'Wrong.', state: { n: 1 },
+    await s.present([{
+      id: 'wrong', title: 'Wrong', line: 'Wrong.', caption: 'Wrong.', example: { n: 1 },
       // @ts-expect-error each draw is inferred from its own specimen
       draw: (st) => new Rectangle({ width: st.label.length }),
     }]);
@@ -185,12 +185,35 @@ explain({
   model: () => ({ count: 1, unit: 'tokens' }),
   async narrative(s) {
     const words = { id: 'one', title: 'One', caption: 'One token.' };
-    await s.steps([{ ...words, example: { note: 'separate' } }]);
-    await s.steps([{ ...words, state: { count: 2, unit: 'tokens' }, draw: st => new Rectangle({ width: st.count }) }]);
+    await s.present([{ ...words, example: { note: 'separate' } }]);
+    await s.present([{ ...words, state: { count: 2, unit: 'tokens' }, draw: st => new Rectangle({ width: st.count }) }]);
     // @ts-expect-error a replacement still needs the unit
-    await s.steps([{ ...words, state: { count: 3 } }]);
+    await s.present([{ ...words, state: { count: 3 } }]);
     // @ts-expect-error a pin cannot silently replace a model field
-    await s.step({ ...words, change: { pin: 'new' } });
-    await s.step({ ...words, change: { count: 3 } });
+    await s.present({ ...words, change: { pin: 'new' } });
+    await s.present({ ...words, change: { count: 3 } });
   },
 });
+
+// The same drawing can survive its neighbours changing, with no view handle.
+const bar = (state: { count: number }) => new Rectangle({ width: state.count });
+const mark = (state: { count: number }) => new Rectangle({ height: state.count });
+explain({
+  model: () => ({ count: 1 }),
+  narrative: [
+    { id: 'one', title: 'One', caption: 'One bar.', draw: bar },
+    { id: 'two', title: 'Two', caption: 'Compare width and height.', draw: [bar, mark], change: { count: 2 } },
+  ],
+});
+explain({
+  async narrative(s) {
+    // @ts-expect-error the old single-step verb is gone
+    await s.step({ id: 'one', title: 'One', caption: 'One.' });
+    // @ts-expect-error a list uses the same verb as an individual step
+    await s.steps([]);
+  },
+});
+const illustration: import('rayner/explain').StagedStep<{ count: number }> = {
+  id: 'count', title: 'A sample', caption: 'One bar.', example: { count: 1 }, draw: bar,
+};
+void illustration;

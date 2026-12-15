@@ -294,7 +294,7 @@ try {
     }
   }
   // Use native objects only, so this distribution smoke needs no browser.
-  const native = `import{Scene,Text,FadeIn}from'rayner';import{stage,settingsOf}from'rayner/explain';export default class Outside extends Scene{static meta={id:'outside',title:'An outside author'};static settings=[{id:'case',label:'Case',default:'a',options:[{value:'a',label:'A'},{value:'b',label:'B'}]}];async construct(){const s=stage(this);await this.step('one',{title:'First step',caption:'A native scene outside the checkout.'});await this.play(new FadeIn(new Text(settingsOf(this).case,{color:s.look.ink})));}}`;
+  const native = `import{Text,FadeIn}from'rayner';import{explain}from'rayner/explain';export default explain({meta:{id:'outside',title:'An outside author'},settings:[{id:'case',label:'Case',default:'a',options:[{value:'a',label:'A'},{value:'b',label:'B'}]}],async narrative(s,values){await s.present({id:'one',title:'First step',caption:'A native scene outside the checkout.'});await this.play(new FadeIn(new Text(values.case,{color:s.look.ink})));}});`;
   // This author keeps the title in the scene, so the starter's script.md (its other home) goes.
   await rm(join(folder, 'first/script.md'));
   await writeFile(join(folder, 'first/scene.ts'), native);

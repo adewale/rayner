@@ -51,15 +51,14 @@ export default explain({
     await frames(s, which, { options: Object.values(OPTIONS), answer: OPTIONS[asked.branch] });
 
     const said = answerOf(this);
-    await s.step({ id: 'answer', draw: [],
+    const d = await s.present({ id: 'answer',
       title: `send() in ${asked.ready}`,
       line: 'Match the ring on the diagram to the boxed branch in the code.',
       caption:
         which === 'connecting'
           ? `${said}. The ring marks CONNECTING. The client is still asking the server to open the connection. The first check throws at the boxed line before “bye” reaches the queue. Catching the error lets your code continue. What will the server receive if you do not call send() again?`
           : `${said}. Calling close() moves the ring to CLOSING before the server replies. Read the checks in order. The first check asks whether the socket is still CONNECTING, so it skips the throw here. The second detects CLOSING and returns before “bye” reaches the queue. The server still has just “hi”.`,
-    });
-    const d = await s.show({ source: SOURCE }, { box: DIAGRAM });
+    }, () => s.show({ source: SOURCE }, { box: DIAGRAM }));
     this.state = start;
     // send()'s code is drawn once; what the socket ran is boxed over it by the branch view.
     // Its lit bar is on the branch the last event ran, so the panel is a view of the state too.
@@ -164,7 +163,7 @@ export default explain({
     s.opening(...ran.map((i) => codeLines()[i]!), branch.current.find(`send:box:${this.state.branch}`)!);
     if (which === 'connecting') {
       const comparison = machine.preview(['server accepts', 'send()', 'close()', 'send()']);
-      await s.step({ id: 'open',
+      await s.present({ id: 'open',
         title: 'The server accepts: OPEN',
         predict: {
           prompt: 'One send() now and one just after close() both return normally. How many more messages reach this server?',
@@ -176,14 +175,14 @@ export default explain({
         caption: 'The ring moves from CONNECTING to OPEN, but Server got stays at zero. The throw left nothing queued for the open event to release. Which event could change the count without moving the ring?',
       });
       await machine.send('server accepts');
-      await s.step({ id: 'send',
+      await s.present({ id: 'send',
         title: 'Only the OPEN call adds a message',
         line: 'Press close(), then send(): what happens now?',
         caption: 'The ring stays on OPEN while Server got rises from zero to one. The boxed line queues the message. Press close(), then send() again. Which line is boxed when the count stays at one? A normal return alone cannot confirm delivery.',
       });
       await machine.send('send()');
     } else {
-      await s.step({ id: 'closed',
+      await s.present({ id: 'closed',
         title: 'The server answers: CLOSED',
         line: 'Try send() or close(). Watch readyState and the message count.',
         caption: 'CLOSING and CLOSED show the same server count. Only “hi” arrived. The close event finishes the handshake without delivering “bye”. Try send() in CLOSED. The same early return that ran in CLOSING still applies.',

@@ -27,7 +27,7 @@ export function frames(stage: Stage, sum: Summary, screen: Space, opts?: StagedS
   const name = `${most.family}-${shade}`;
   const pair = rows.filter(r => r.family === 'lime' || r.family === 'cyan');
   const leader = pair.reduce((a, b) => a.ofSrgb > b.ofSrgb ? a : b);
-  return stage.steps([
+  return stage.present([
     {
       id: 'two-colours',
       title: `Lime or cyan at shade ${shade}?`,

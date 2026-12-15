@@ -31,7 +31,7 @@ Equal full states share one entry even if their paths differ. An `observe` proje
 
 Run `rayner init --machine <directory>`. The [starter](../scenes/tutorial/door) shows a locked door. Will turning the key let you walk through? Press **open**, **unlock**, **open**. Only the last press moves the panel. Go forward to see what the key did by itself.
 
-The scene starts at `doorStart()`. It gives `stage(this).steps` the events, the rule `doorNext` and a drawing. The opening step asks what turning the key will do. The next two steps give the reader a way to find out.
+Give `explain` the starting model `doorStart`, the events, the rule `doorNext` and a drawing. The opening step asks what turning the key will do. The next two steps give the reader a way to find out.
 
 - `{ id: 'locked', live: true, … }` leaves the picture still and lets the reader experiment. A refusal explains why the door stayed put.
 - `{ id: 'rule', send: ['unlock'], … }` plays the author's move from the original locked state. The answer is the same even for someone who opened the door during the experiment.
@@ -48,14 +48,17 @@ before continuing.
 Write a title and caption directly on a step when you know what to say. When the words depend on a move, put `words` on the step that needs the result. In [Door](../scenes/tutorial/door/scene.ts), the question comes before the key turns. The step named `rule` sends `unlock`. The earlier question reads `rule.door` to find out whether the panel opens. Editing the unlock rule changes both the answer and the picture.
 
 ```ts
-await stage(this).steps([
-  { id: 'door', words: ({ rule }) => ({
-    title: 'What will unlock do?',
-    caption: 'If you turn the key once, can you walk through?',
-    predict: { options: Object.values(outcomes), answer: answer(rule.door), reveal: 'rule' },
-  }) },
-  { id: 'rule', send: ['unlock'], title: 'Turn the key', caption: 'Watch the bolt and the panel.' },
-], { events: DOOR_EVENTS, next: doorNext, draw: drawDoor });
+export default explain({
+  model: doorStart, events: DOOR_EVENTS, next: doorNext, draw: drawDoor,
+  narrative: [
+    { id: 'door', words: ({ rule }) => ({
+      title: 'What will unlock do?',
+      caption: 'If you turn the key once, can you walk through?',
+      predict: { options: Object.values(outcomes), answer: answer(rule.door), reveal: 'rule' },
+    }) },
+    { id: 'rule', send: ['unlock'], title: 'Turn the key', caption: 'Watch the bolt and the panel.' },
+  ],
+});
 ```
 
 Rayner prepares the moves in order, then gives `words` the read-only state after each named step. Keep `next` pure. A step without a move keeps the preceding state. Looking ahead changes neither the current picture nor the reader’s controls. If you already have a list of moves from the model, put a single `words` function in the options instead. It returns the text keyed by step ID. Use one placement per list.

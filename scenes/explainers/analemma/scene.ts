@@ -18,7 +18,7 @@ export default explain({
     // The clock can move over a finished exposure without retaking it.
     const exposure = s.observe(observations);
     const sun = s.observe((st: State) => st.day === st.through ? exposure(st).at(-1)! : noon(st.day, st));
-    await s.steps([
+    await s.present([
       { id: 'camera', title: 'One photo every day at noon',
         line: 'Face south. Keep the camera still and the clock on GMT.',
         caption: 'Start on 1 January in Greenwich, England. The large dot marks the Sun at 12:00. It’s just left of due south. The chart on the right spreads out the sideways motion so you can see it. Its middle line is south, where the Sun crosses at sundial noon.' },

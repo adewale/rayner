@@ -75,7 +75,7 @@ export default explain({
     const endOfInk = SAMPLE.indexOf(' ');
     const inkError = measuredStops[endOfInk]! - drawnStops[endOfInk]!;
     const correction = measuredEnd - drawnEnd;
-    await s.steps([
+    await s.present([
       {
         id: 'layout',
         title: `Measure the wrong face and the marker lands ${(wrong - actual).toFixed(2)} units too far`,
@@ -121,7 +121,7 @@ export default explain({
     // records, and are described from them.
     const advances = Object.fromEntries(CUTS.map(cut => [cut, phrase(drawing, cut).advance()]));
     const extra = advances.Bold! - advances.Regular!;
-    await s.step({ id: 'cuts', draw: [],
+    await s.present({ id: 'cuts', draw: [],
       title: 'Bold and italic are faces of their own, with their own advances',
       line: `Same text, size ${SIZE}: three cuts, three widths.`,
       caption: `Regular ends at the Garamond ruler’s ${advances.Regular!.toFixed(2)} units. Keep the ring ${GAP} beyond that point and change the text to Bold. What gap remains? Bold advances ${extra.toFixed(2)} units farther, leaving about ${(GAP - extra).toFixed(2)}. Even within one family, measure the cut you draw.`,
@@ -137,7 +137,7 @@ export default explain({
     });
 
     // 5. The same rule for a diagram: its boxes come from whichever widths the layout measured.
-    await s.step({ id: 'diagram', draw: [],
+    const d = await s.present({ id: 'diagram',
       title:
         widths === 'natural'
           ? 'Measured in EB Garamond first, each box fits its word'
@@ -147,8 +147,7 @@ export default explain({
           ? 'Under each box: how far its word was stretched to fit. Here, not at all.'
           : 'Under each box: how far its word was stretched to fit the width Inter would need.',
       caption: widths === 'natural' ? 'Rayner measures Ink and Paper in EB Garamond before the layout sizes their boxes. Both words keep their natural proportions, so both stretch factors are ×1.000. Try Inter estimates. Compare the factors below Ink and Paper. Would dividing both by the factor for Ink restore Paper too?' : 'The layout used Inter estimates, then the renderer fitted the Garamond words to those recorded widths. Each factor is a word’s recorded width over its own Garamond advance, and Paper’s is larger than Ink’s, so no single scale turns Inter widths into Garamond ones. Divide both by the factor for Ink. Paper stays stretched. Switch to measured widths to see both return to ×1.000.',
-    });
-    const d = await s.show(widths === 'natural' ? { source: DIAGRAM, lettering: 'natural' } : { source: DIAGRAM });
+    }, () => s.show(widths === 'natural' ? { source: DIAGRAM, lettering: 'natural' } : { source: DIAGRAM }));
     // Each word's stretch, from the width the captured layout recorded for it, goes into the state,
     // and the notes say what the state holds: the diagram is shown by a view that draws a note under
     // each word from the stretch the state records (none until it is recorded).

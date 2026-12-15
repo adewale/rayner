@@ -65,7 +65,7 @@ test('inferred machines use their own attached drawings, explicit selections sti
 
 test('a local step illustration cannot accidentally become a model picture', async () => {
   const scene = room(), s = stage(scene);
-  await s.steps([{ id: 'one', title: 'Local', line: 'One.', caption: 'Just one example.', state: { n: 4 }, draw: st => bar(st.n) }]);
+  await s.present([{ id: 'one', title: 'Local', line: 'One.', caption: 'Just one example.', example: { n: 4 }, draw: st => bar(st.n) }]);
   assert.equal(modelViews(scene).length, 0);
   await assert.rejects(async () => { await s.change({ state: { count: 2 } }); }, /enter a model picture/);
   assert.equal(scene.state.count, 1);

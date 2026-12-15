@@ -232,7 +232,7 @@ export default explain({
         : trustKey === 'list'
           ? `Set to the address list ${TRUST_CODE.list}, trust proxy tells Express to trust the load balancer’s network and the CDN edge’s range.`
           : `Setting trust proxy to ${trustKey} tells Express that ${trustKey === '1' ? 'one proxy stands' : 'two proxies stand'} in front of it; the path through the CDN has two.`;
-    await s.step({ id: 'paths',
+    await s.present({ id: 'paths',
       title: trustKey === 'list' ? 'With trust proxy set to an address list, what is req.ip?' : `With trust proxy ${trustKey}, what is req.ip?`,
       line: `Predict: ${ASKED[reqKey]}. Whose address does Express report?`,
       // Whose address req.ip names, from the model Express 5.3.0 is held to; the read step says it.
@@ -262,7 +262,7 @@ export default explain({
 
     // ------------------------------------------------------------------ follow
     const path = hops.map(({ at }, i): [string, string] => [i ? hops[i - 1]!.at.id : req.sender.id, at.id]);
-    await s.step({ id: 'follow',
+    await s.present({ id: 'follow',
       title: 'Where will Express stop?',
       line: `Beyond its own connection, Express sees only X-Forwarded-For: ${got.xff}.`,
       caption: `The socket tells Express who connected to it directly. To look one step further back, read the rightmost entry of X-Forwarded-For. Each proxy here appends the address it saw, so moving left takes you further from Express. The sender can supply the first entries. With trust proxy set to ${TRUST_CODE[trustKey]}, stop at the first untrusted address or the end of the list.`,
@@ -308,7 +308,7 @@ export default explain({
         : mine.outcome === 'proxy'
           ? `That is the CDN edge, so the ${req.sender.name}’s address is lost.`
           : `The attacker wrote that address; Express trusted its real one, ${ADDR.attacker}, as a proxy.`;
-    await s.step({ id: 'stop',
+    await s.present({ id: 'stop',
       title: 'Trace the walk from the socket',
       line: last
         ? `Express trusts ${count(trusted.length, 'address')} and reaches the end of the list.`
@@ -331,7 +331,7 @@ export default explain({
       };
     });
 
-    await s.step({ id: 'read',
+    await s.present({ id: 'read',
       title:
         trustKey === 'true'
           ? `req.ip is ${mine.ip}, because true trusts every address before it`
@@ -382,7 +382,7 @@ export default explain({
     if (answerOf(byList.forged).who !== 'attacker' || answerOf(byList.direct).who !== 'attacker')
       throw new Error('The address list must stop at the attacker on both routes');
     const listSays = `The address list trusts ${TRUSTED_RANGES.join(' and ')}, not the attacker’s address, so on both routes req.ip is ${WHO_ANSWER.attacker}.`;
-    await s.step({ id: 'routes',
+    await s.present({ id: 'routes',
       title:
         trustKey === 'list'
           ? 'By address, the list stops at the attacker on both routes; 2 does not'
@@ -431,7 +431,7 @@ export default explain({
     // ------------------------------------------------------------------ code
     // utils.js:197-213 compileTrust; proxy-addr index.js:57, 68-74 (alladdrs) and 231-232 (proxyaddr).
     // forwarded index.js:30-32: addrs is the socket address, then the header's entries right to left.
-    await s.step({ id: 'code',
+    await s.present({ id: 'code',
       title:
         trustKey === 'true'
           ? 'In the source, true becomes a function that trusts every address'
@@ -495,7 +495,7 @@ export default explain({
     // ------------------------------------------------------------------ requests
     const row = TABLE[trustKey];
     const wrong = REQUEST_KEYS.filter((q) => row[q].outcome !== 'sender');
-    await s.step({ id: 'requests',
+    await s.present({ id: 'requests',
       title:
         wrong.length === 0
           ? `With ${setting(trustKey)}, req.ip is the real sender on every path`
@@ -565,7 +565,7 @@ export default explain({
       2: '“ensure there are not multiple, different-length paths to the Express application such that the client can be less than the configured number of hops away, otherwise it may be possible for the client to provide any value.”',
       list: '“the untrusted IP address nearest to the application server is determined as the client’s IP address.”',
     };
-    await s.step({ id: 'why',
+    await s.present({ id: 'why',
       title:
         trustKey === 'true'
           ? 'true trusts whatever the sender wrote first'
@@ -614,7 +614,7 @@ export default explain({
 
     // ------------------------------------------------------------------ ranges
     const other: TrustKey = trustKey === 'list' ? '2' : 'list';
-    await s.step({ id: 'ranges',
+    await s.present({ id: 'ranges',
       title:
         trustKey === 'list'
           ? 'Counting two hops instead gives the attacker the short path'
@@ -655,7 +655,7 @@ export default explain({
     const allRight = TRUST_KEYS.filter((_, i) => rights[i] === REQUEST_KEYS.length).map((t) =>
       t === 'list' ? 'the address list' : `trust proxy ${t}`,
     );
-    await s.step({ id: 'table',
+    await s.present({ id: 'table',
       title: 'Twelve answers from real Express 5.3.0',
       line: `Green: the real sender; ${allRight.length ? `only ${allRight.join(' and ')} ${allRight.length === 1 ? 'gets' : 'get'} all three` : 'no setting gets all three'}.`,
       caption: `Each row is a setting and each column a request; green marks the real sender’s address. Out of three requests, true gets ${rights[0]} right, 1 gets ${rights[1]}, 2 gets ${rights[2]} and the address list gets ${rights[3]}. This scenario, ${TRUST_LABEL[trustKey]} with ${lowerFirst(REQUEST_LABEL[reqKey])}, is outlined.`,

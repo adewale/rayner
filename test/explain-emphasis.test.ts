@@ -501,16 +501,16 @@ test('a staged step says what its picture shows with describe, and its own card 
   class Staged extends Scene {
     override async construct() {
       const s = stage(this);
-      await s.steps([
+      await s.present([
         {
           id: 'geometry', title: 'A circle', line: '', caption: 'A circle.',
-          state: { r: 2 },
+          example: { r: 2 },
           describe: (st) => `A circle of radius ${st.r}`,
           draw: (st) => new Circle({ radius: st.r }),
         },
         {
           id: 'words', title: 'Words', line: '', caption: 'Words.',
-          state: { k: 'v' },
+          example: { k: 'v' },
           draw: (st, stage) => new Group(card(stage, [['k', st.k]], { at: [0, 2] }), new Text('under it', { color: INK }).moveTo([0, -2])),
         },
       ]);

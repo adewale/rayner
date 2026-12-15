@@ -55,7 +55,7 @@ export default explain({
       overHop = offRoute === undefined ? -1 : m.missing.slots.findIndex((b, i) => i > 0 && Math.min(b, m.missing.slots[i - 1]!) < offRoute && offRoute < Math.max(b, m.missing.slots[i - 1]!));
 
 
-    await s.steps([
+    await s.present([
       {
         id: 'question',
         title: `Delete key 0. Can Python still find key ${key}?`,
@@ -94,14 +94,14 @@ export default explain({
       return machine;
     };
 
-    await s.step({ id: 'broken',
+    await s.present({ id: 'broken',
       title: `Empty slot 0, and d[${key}] can no longer find ${value}`,
       line: `The search for ${key} starts at slot 0, reads never used, and stops.`,
       caption: `Suppose deletion cleared slot 0. A dash means insertion would have stopped here. Why search farther? Yet inserting ${key} had to pass this occupied slot to store ${value} in entry ${entry}. An emptied slot would end the search early, so deletion leaves a marker that says keep looking.`,
     });
     await play('incorrect-clear');
 
-    await s.step({ id: 'marker',
+    await s.present({ id: 'marker',
       title: 'CPython leaves D in slot 0, and the search goes on',
       line: 'Predict: key 24 was never stored and starts at slot 0. Where does its search stop, and why?',
       // The route's later slots and the never-used slot it flies over; the answer is where the model's search stops.
@@ -112,7 +112,7 @@ export default explain({
     cpython.offer();
 
     // The same dict answers the prediction: d[24] is one more event, so the route and the panel morph from d[key]'s.
-    await s.step({ id: 'missing',
+    await s.present({ id: 'missing',
       title: `Answer: at slot ${missingStop}, the first never-used slot on its route`,
       line: 'D and taken slots send a search on; a never-used slot stops it.',
       caption: `Key 24’s search passes ${listed(missingPasses)}, and stops at slot ${missingStop}, which has never been used: 24 is not in the dict. ${
@@ -124,7 +124,7 @@ export default explain({
     await cpython.send('d[24]');
     cpython.offer();
 
-    await s.steps([
+    await s.present([
       {
         id: 'hash',
         kind: 'detail',

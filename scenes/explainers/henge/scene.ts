@@ -98,7 +98,7 @@ export default explain({
     this.addInvariant('from the centre, the street and the horizon are straight', straight);
 
 
-    await s.steps([
+    await s.present([
       { id: 'street', title: 'Why does the Sun line up on so few evenings?', line: 'Choose one edge of the gap. Follow the Sun against it from night to night.',
         caption: `Look west down ${where.street} from ${where.name}. The buildings make a narrow slot. Tonight half the Sun fills it at the horizon. Call this Day 0. ${manhattan ? 'The Hayden Planetarium calls this Manhattanhenge' : 'Chicago calls this Chicagohenge'}. Since yesterday, sunset has shifted ${previousShift.toFixed(2)} of a Sun’s width. Come back to this exact spot tomorrow.`,
         example: { ...street, suns: [disc('aligned', firstHalf!, 'Day 0')], legend: 'Half Sun, true size' }, draw: streetView,
@@ -135,7 +135,7 @@ export default explain({
       const offset = `${Math.abs(d.horizontal).toFixed(2)}° to the ${d.horizontal < 0 ? 'left' : 'right'}`;
       return `${when} ${interval}. The Sun’s centre is ${height}, ${offset}.`;
     };
-    await s.steps([
+    await s.present([
       { id: 'descent', opening: ['sun:', 'dusk-elapsed', 'dusk-scale'], title: 'Watch the Sun enter the gap',
         line: `${relativeDay(firstFull!.date)} · The dot at the foot of the map is you. Follow the Sun in all three views.`,
         caption: `Two and a half minutes pass. The Sun moves down and right. When the ray from your position points straight along the street, the dot on the graph crosses the centre line. The Sun is still ${heightAbove(centre.height)} the flat horizon. The map points along the street and exaggerates the sideways movement.`,
@@ -146,7 +146,7 @@ export default explain({
         stateAt: between(centre.utc, half.utc), runTime: 4 },
     ], { draw: views, describe });
 
-    await s.steps([{
+    await s.present([{
       id: 'sunset', kind: 'detail', title: 'When is sunset?',
       line: 'Same evening, same street. Change only when you stop the clock.',
       caption: 'Watch the ray as you change the stopping rule. Anyhenge uses SunCalc’s start of sunset, close to when the bottom of the Sun meets a flat horizon. Half Sun puts the centre there. Wikipedia describes the last edge disappearing. All three happen after the Sun lines up here. We use the same local model for each rule, ignoring distant terrain.',
@@ -176,7 +176,7 @@ export default explain({
 
     const raisedDate = manhattan ? '2026-05-28' : '2026-03-19';
     const raised = eveningPair(m.place, raisedDate).centre;
-    await s.steps([
+    await s.present([
       { id: 'overhead',
         title: `From above: sunset lines up with ${where.street}${manhattan ? ', sunrise does not' : ', and so does sunrise'}`,
         line: 'North is up; the grid is schematic. Gold arrows: the Sun at sunset and sunrise on an alignment day.',
@@ -246,7 +246,7 @@ export default explain({
         { st: { ...street, skyline, suns: [disc('centre', centre)] }, title: 'Street centre', words: heightAbove(centre.altitude + REFRACTION - skyline) },
       ] };
     };
-    await s.steps([{
+    await s.present([{
       id: 'window', title: 'One evening, two moments', line: 'Left, stop at half Sun. Right, stop when the Sun lines up with the street.',
       caption: 'Advance one day at a time. In the other season the nightly shift reverses. Toggle the skyline to hide the lowest half degree of sky. Both moments stay fixed. On the left the centre stays at the flat horizon. On the right the height is measured from the visible edge. Dashed outlines trace hidden parts of the Sun.',
       opening: ['henge-pair-window:0', 'henge-pair-window:1', 'henge-pair-words:0', 'henge-pair-words:1', 'henge-pair-date'],

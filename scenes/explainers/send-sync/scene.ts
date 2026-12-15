@@ -153,7 +153,7 @@ export default explain({
     const [cellLayer, arcCell] = opening as [Layer, Layer];
     if (openRun.spawnMove || nameOf(OPENING_TYPE) !== arcCell.name)
       throw new Error('The opening program must be one the model says rustc refuses');
-    await s.step({ id: 'spawn',
+    await s.present({ id: 'spawn',
       title: 'rustc refuses to send this Arc to another thread',
       line: 'Predict: isn’t Arc the thread-safe pointer? Why is x refused?',
       // functions.rs:125-129: spawn needs F: Send + 'static. The error lines are rustc's, checked in
@@ -180,7 +180,7 @@ export default explain({
     // A type's quadrant as a prediction's options, answered by the model's Send and Sync.
     const QUADRANTS = [QUADRANT[1], QUADRANT[4], QUADRANT[2], QUADRANT[3]];
     const quadrant = (point: Layer) => QUADRANTS.indexOf(QUADRANT[point.quadrant]);
-    await s.step({ id: 'questions', draw: [],
+    await s.present({ id: 'questions', draw: [],
       title: 'Send and Sync: the two questions in that error',
       line: 'A closure takes Cell<i32> by value or by shared reference. Which works?',
       predict: { options: QUADRANTS, answer: quadrant(cellLayer) },
@@ -278,7 +278,7 @@ export default explain({
     await place(cellLayer.name);
 
     // Arc<Cell<i32>>: the point leaves "Send only" for "Neither".
-    await s.step({ id: 'arc-cell', draw: [],
+    await s.present({ id: 'arc-cell', draw: [],
       title: `Answer: ${arcCell.name} is ${traits(arcCell)}`,
       line: 'Arc protects the owner count. Can a mutex protect the Cell?',
       // sync.rs:135-147: Arc gives shared ownership of the data but adds no thread safety to it.
@@ -303,7 +303,7 @@ export default explain({
     const original = wrapper === 'arc' && inner === 'cell';
     const layers = original ? opening : build(wrapper, inner);
     const ctors = WRAPS[wrapper];
-    await s.step({ id: 'rules', draw: [],
+    await s.present({ id: 'rules', shown: {},
       title: 'The fix: Mutex<T> needs only T: Send, and is Sync too',
       line:
         wrapper === 'arc'
@@ -315,9 +315,7 @@ export default explain({
       // mutex.rs:240-256: Mutex gives one thread at a time access to T, so T need not be Sync.
       caption:
         'Why does a lock require Send? One thread can put a T into a Mutex and another can take it out. That transfers ownership. Only one thread at a time can access the contents, so Mutex<T> needs only T: Send to be both Send and Sync. The lines omit ?Sized and the allocator. Build your type from the inside out.',
-    });
-    this.shown = {};
-    await s.code((_, sh) => ({
+    }, () => s.code((_, sh) => ({
       key: 'rules', lit: sh.focus, at: [-7.8, -2.6, 7.8, 3.05], size: SIZE,
       lines: [
         '// alloc/src/sync.rs:284, 286',
@@ -327,7 +325,7 @@ export default explain({
         'unsafe impl<T: Send> Send for Mutex<T> {}',
         'unsafe impl<T: Send> Sync for Mutex<T> {}',
       ],
-    }));
+    })));
     await s.change({ shown: { ...this.shown, focus: {
       lines: [ctors.includes('Arc') ? 1 : 4, ctors.includes('Mutex') ? 5 : 2],
       as: ctors.length > 1 ? 'both wrappers' : 'this wrapper',
@@ -374,7 +372,7 @@ export default explain({
     const run = original ? openRun : threads(wrapper, inner);
     const both = run.spawnMove && run.scopeBorrow,
       none = !run.spawnMove && !run.scopeBorrow;
-    await s.step({ id: 'threads',
+    await s.present({ id: 'threads',
       title: both
         ? 'Both thread APIs accept x'
         : none

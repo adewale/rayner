@@ -27,7 +27,7 @@ One row per idea.
 | Picture | a `Mobject` tree | What a frame shows | |
 | State to picture | `draw` | A pure function that makes a picture. A step’s `draw(state, context)` receives its own specimen. A drawing shared across steps can also read `shown` as its third argument. Direct views take `(state, shown, context)`. Diagram views return a `DiagramPicture` from `(state, shown)`. A `FollowSpec` draws a single value. | `render` (views), the parameterless `draw(stage)` (steps), `build` |
 | View | `view(scene, draw)`, `view.sync()` | A picture that tracks model and presentation state. A shared drawing in `steps` manages the view for you. | `View.render`, `view(build)`, `stateView` |
-| Staged steps | `s.steps([...])` | Each step has an id, title and caption. By default its card or custom drawing uses the local `StepRecord.state`. With one shared drawing, steps update `scene.state` from recorded states or moves. | `lesson()`, `readerFirst()`, `presentFrame()` and the three `*Frame` types in the scene library |
+| Staged steps | `s.present([...])` | Each step has an id, title and caption. By default its card or custom drawing uses the local `StepRecord.state`. With one shared drawing, steps update `scene.state` from recorded states or moves. | `lesson()`, `readerFirst()`, `presentFrame()` and the three `*Frame` types in the scene library |
 | The phone's opening | **`s.opening(...)`**, a step's `opening` keys | The parts a caption compares, which the first close-up holds together; set per step | `s.reading(...)` and `reading` ("reading" sat beside the reader and its reader steps) |
 | Emphasis a scene draws itself | `emphasised(mobject, as)` | A mark the scene's own draw makes, tagged with what it shows where it is drawn; the phone's tour visits new emphasis first | `emphasises(scene, now)`; `s.emphasise(now)`, a callback read from state beside the draw |
 | What a mark says | `as` | The word a mark's description gives it, the same everywhere: a card's `lit: { row, as }`, a code panel's `lit: { lines, as }`, a diagram mark's `{ color, as }`, `emphasised(m, as)`. A code panel's highlighted lines are lit; `focus` means only the camera (`s.focus`) | `litAs` on a card; `focus` and `focusAs` on a code panel; `emphasised(m, what)` |
@@ -78,7 +78,7 @@ One row per idea.
 
 ## Decisions
 
-Five vocabularies meet in Rayner: the engine (Manim's words, kept on purpose), the explanation
+Five vocabularies meet in Rayner: the drawing engine, the explanation
 (step, caption, stage, scenario), verification (invariant, claim, trace, evidence), the reader's
 controls, and each explainer's own domain. `draw(state)` is where an explainer's domain becomes
 pictures, which is why it has one name everywhere. These decisions keep them apart:
@@ -103,7 +103,7 @@ pictures, which is why it has one name everywhere. These decisions keep them apa
 
 Each name's promise is checkable:
 
-- Staged steps are views of state. `s.steps` draws each step's picture as a view of its
+- Staged steps are views of state. `s.present` draws each step's picture as a view of its
   state, and `rayner check` holds it to its draw as it holds every view: it fails one whose
   picture differs from a fresh draw at its step's end, or whose sampled alternative inputs never demonstrate a different picture. The latter is a bounded diagnostic, not proof about all possible states; a threshold picture needs a valid contrasting example. Constants computed once
   per scenario, such as henge's model, pass: they are the same in both runs.
@@ -191,14 +191,12 @@ implementation. Automated checks do not substitute for evidence about authoring 
 
 A scheduler replacing direct awaits, a global view registry, a public project-builder hierarchy
 and a universal choice abstraction are not a promised backlog. Ordinary TypeScript and the
-existing model, settings and prediction concepts keep those responsibilities explicit. Manim's
-animation vocabulary, `view.tween` and the kit's palette helpers stay for their distinct jobs.
+existing model, settings and prediction concepts keep those responsibilities explicit. For custom motion, use `view.tween` to draw the model at each instant.
 
 ## Names deliberately kept
 
-- `scene.frame` for the camera, because Manim authors know `camera.frame`.
-- `become` and `Transform`: animations named as verbs follow Manim's
-  convention.
+- `scene.frame` sets the bounds of the visible part of the stage.
+- `become` immediately replaces the geometry of an object. `Transform` animates a change over time.
 - `keep`, `enter`, `focus`, `carry` and `opening`: stage verbs read well at their call sites.
 - `note` for a few words of secondary text, on the stage (`s.note`) and beside a diagram's part (`d.notePicture`, a picture's `notes`): in both a note comments on the picture rather than labelling it, and its owner says where it stands.
 - `describe`: words for what is shown, on the stage, on a part and in `rayner describe`. What a scene returns as JSON for its trace is named for what it is: `stateJson()`, `shownJson()` and `derivedJson()`.
@@ -219,8 +217,7 @@ worse than none. `Circumscribe` is kept, because it can `keep`.
 - `render` for state to picture. It already names the output pipeline: `renderFrame`.
 - `picture` as the function's name. It is a noun and stays the name for the result;
   `picture(state)` reads as a lookup.
-- Renaming `scene.frame` to `scene.camera`. It breaks a published, Manim-familiar name to free a word the 3D
-  work does not need.
+- Renaming `scene.frame` to `scene.camera`. The frame describes a rectangle in the scene. The engine renders whatever it contains.
 - `Camera` for the 3D eye. It would clash with `scene.frame`'s documentation ("the scene's camera").
   In Manim a camera renders the scene; here the viewpoint is state that a view draws, and it
   should sound like state. For the same reason `viewpoint` is not an engine type.

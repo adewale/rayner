@@ -1,6 +1,6 @@
 # Views: the picture as a function of state
 
-Give `stage(this).steps(list, { draw })` one drawing or a list of drawings for the same model. [The bucket](DOMAIN-MODEL.md#state-presentation-and-a-picture) shows how an author can change the count or the label independently. [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle) sends moves and lets the model compute the new state.
+Give `explain({ model, narrative, draw })` one drawing or a list of drawings for the same model. [The bucket](DOMAIN-MODEL.md#state-presentation-and-a-picture) shows how an author can change the count or the label independently. [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle) sends moves and lets the model compute the new state.
 
 ## What should a reader be able to stop on?
 
@@ -14,11 +14,26 @@ A fade, a moving label or a cut can help someone follow a change. It does not by
 
 **Check the comparison in both directions.** Open a link to the later state in a fresh player. Go back and return. The words, highlights, counts and pictures should agree with the direct link. Give a trail its own extent when the date being studied can move back along it. Clear a highlight if its subject disappears. Recompute descriptions from the same facts as the drawing.
 
+## Selecting pictures
+
+What does the sign by a cinema door leave out? Start with the sign. Then let readers see the seats. Keep the sign in place so they can see whether it changes when someone moves.
+
+```ts
+const narrative = [
+  { id: 'sign', title: 'One seat free', caption: 'Which seat?', draw: sign },
+  { id: 'row', title: 'Look inside', caption: 'The gap is on the left.', draw: [sign, seats] },
+  { id: 'move', title: 'A different gap', caption: 'Ada moved. The sign still says one.',
+    change: { row: ['Ada', null, 'Bo'] } },
+];
+```
+
+Here the starting row is `[null, 'Ada', 'Bo']`. Give `explain` that model and the list. Reuse the same drawing function wherever the same picture should stay. Omitting `draw` keeps the current selection. To remove only the sign, select `draw: seats`. Keep a shared drawing at the top level when the selection never changes.
+
 ## Stills and motion in the same story
 
 In [Galton Board](https://github.com/adewale/rayner/blob/main/scenes/explainers/galton-board/scene.ts) a reader can trace three different routes into one bin. Later they can drag back through the falling balls and see exactly which landing increased a pile. Each step needs only the facts that explain its picture.
 
-- In `explain`, a local illustration takes `example` and an optional `draw`. A full `state` changes what subsequent steps inherit. Moving the drawing between the step and the list leaves that choice intact. Older `stage(this)` programs still use `state` for a local illustration when each step supplies its own drawing.
+- In `explain`, a local illustration takes `example` and an optional `draw`. A full `state` changes what subsequent steps inherit. Moving the drawing between the step and the list leaves that choice intact.
 - A moving picture takes `stateAt(t)` and `draw`. The sample at `t = 1` becomes the scene’s state. With inline TypeScript functions, annotate the parameter as `(t: number)` so the drawing can infer the returned fields.
 - Across a timed step, use the same key for the same subject, such as the board. Give distinct projections their own outer keys. Rayner can then cut from a globe to a chart without inventing positions between the two.
 
@@ -32,7 +47,7 @@ In [Manhattanhenge](https://github.com/adewale/rayner/blob/main/scenes/explainer
 const interval = (from: number, to: number) =>
   (t: number) => ({ utc: Math.round(from + t * (to - from)) });
 
-await s.steps([
+await s.present([
   { id: 'descent', title: 'In the gap', caption: 'The Sun lines up while still above the horizon.',
     stateAt: interval(start, aligned), runTime: 4.5 },
   { id: 'horizon', title: 'At the horizon', caption: 'The Sun has kept moving to the right.',
@@ -55,7 +70,7 @@ For a controlled comparison, let the reader change one input. The skyline event 
 In the [analemma](https://github.com/adewale/rayner/blob/main/scenes/explainers/analemma/scene.ts) the reader has just seen a year of photographs at noon. Is the orbit’s oval shape responsible for the figure eight? Leave the camera, clock, dates and tilt alone.
 
 ```ts
-await s.steps([
+await s.present([
   { id: 'round', title: 'Give Earth a circular orbit',
     caption: 'The two loops become equal. Why are there still two?',
     change: { eccentricity: 0 }, runTime: 2.6 },
@@ -78,7 +93,7 @@ When changing representations also changes an assumption, say so at the transiti
 In the [cinema](../recipes/how-rayner-works/scene.ts), the seating plan and the sign read the same facts. Start with Ada in A and Bo in C. Let the reader try two different actions from the same row.
 
 ```ts
-await s.steps([
+await s.present([
   { id: 'row', title: 'One free seat', caption: 'What will the sign say if Ada moves?' },
   { id: 'move', title: 'A different seat is free', send: ['Move Ada'], live: true,
     caption: 'Move Ada back, then undo. Now let Bo leave. Which action changes the count?' },
@@ -158,17 +173,17 @@ Decide where the next state comes from.
 
 | The change | What to write | What the reader sees |
 | --- | --- | --- |
-| A sequence of examples | `await s.steps([...])` | Each step has its own state, leaving `this.state` alone. In one list, consecutive default cards of the same kind update in place. A custom `draw(state, context)` starts on a clear stage. |
-| One drawing follows the model | `await s.steps(list, { draw })` | Changing `state` or `shown` updates the picture. A caption alone leaves it still. |
-| Several pictures share the same state | `s.steps(list, { draw: [left, right] })` | Each drawing reads the same facts. |
+| A sequence of examples | `await s.present([...])` | Each step has its own state, leaving `this.state` alone. In one list, consecutive default cards of the same kind update in place. A custom `draw(state, context)` starts on a clear stage. |
+| One drawing follows the model | `await s.present(list, { draw })` | Changing `state` or `shown` updates the picture. A caption alone leaves it still. |
+| Several pictures share the same state | `s.present(list, { draw: [left, right] })` | Each drawing reads the same facts. |
 | A manually placed view changes | Assign `this.state` or one field, then `await v.sync()` | The same readout follows successive values, as in the [choreography recipe](../recipes/choreography.ts). |
 | A reader chooses an event | Use a [`Machine`](MACHINES.md). In the scene, use `await machine.send(event)` or `await machine.sendSequence(events)`. | Each event takes its turn and shows the state that `next` computes. `rayner check` explores events within the declared limit. |
 | A value changes continuously | `await v.tween(stateAt)`, or `await tweenState(scene, stateAt)` for several views | A fresh drawing at each sample keeps a dot [on its circle](CHOREOGRAPHY.md#following-one-number). |
 | An event needs a particular order of motion | In the [transition](MACHINES.md#refused-events-bounds-and-authored-transitions), use `const c = t.choreograph(v)`. | Use `c.follow` to move keyed parts with a sampled value. `c.rest()` brings the remaining parts to their final positions. |
 
-In `s.steps([...])`, TypeScript infers each `draw` input from that step’s `state`.
+In `s.present([...])`, TypeScript infers each `draw` input from that step’s `example`.
 To check the [empty bucket](DOMAIN-MODEL.md#a-local-example-does-not-replace-the-model)
-against `Model`, write `state: { tokens: 0 } satisfies Model`. The draw can use
+against `Model`, write `example: { tokens: 0 } satisfies Model`. The draw can use
 `state.tokens` directly. Other steps can supply different fields.
 
 Await one [action](REFERENCE.md#actions) directly. To show two changes together,

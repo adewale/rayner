@@ -64,7 +64,7 @@ export default explain({
     const ref = match.ref;
     const launched = run('desktop', { API_KEY: ref }, ['app'], items);
     await readerFrames(s, answerOf(this), launched);
-    await s.step({ id: 'boundary', draw: [],
+    const boundary = await s.present({ id: 'boundary',
       title: 'To pick a key, the agent searches titles, never values',
       kind: 'detail',
       line: `Predict: it asks for “${hitQuery}” and the typo “${missQuery}”. What comes back?`,
@@ -74,8 +74,7 @@ export default explain({
         answer: found.matches.length > 1 ? 'Two matches' : found.matches.length ? (suggested.length ? 'A match and a suggestion' : 'A match, and nothing for the typo') : 'Nothing at all',
       },
       caption: `find chooses items by comparing the query with their titles, so it needs no field values to choose. Here “${hitQuery}” and “${missQuery}” search ${items.length} sample titles.`,
-    });
-    const boundary = await s.show({ source: BOUNDARY }, { box: 'top' });
+    }, () => s.show({ source: BOUNDARY }, { box: 'top' }));
     const handled: [string, string][] = [
       ['Agent', 'Find'],
       ['Find', 'Op'],
@@ -109,7 +108,7 @@ export default explain({
 
     const near = suggested[0]!, word = near.toLowerCase();
     const editWords = counted(distance(missQuery, word), 'edit');
-    await s.step({ id: 'match', shown: { ...this.shown, dim: ['Agent', 'Find'] },
+    await s.present({ id: 'match', shown: { ...this.shown, dim: ['Agent', 'Find'] },
       kind: 'detail',
       title: `Answer: a match for “${hitQuery}”, a suggestion for “${missQuery}”`,
       line: `${match.title} contains every word of “${hitQuery}”; ${near} is ${editWords} from “${missQuery}”.`,
@@ -123,7 +122,7 @@ export default explain({
       leaked = values.filter((v) => printed.includes(v)).length;
     const approvals = PROMPTS_PER_COMMAND.desktop;
     const rotated = run('desktop', { API_KEY: ref }, ['app'], items === ITEMS ? ROTATED : ITEMS);
-    await s.step({ id: 'references', draw: [],
+    const sequence = await s.present({ id: 'references', shown: {},
       title: 'Which reply contains the key?',
       line: `${found.opCalls.length} op calls; every sample value is searched for in the output.`,
       predict: {
@@ -133,9 +132,7 @@ export default explain({
           : launched.childEnv.API_KEY !== rotated.childEnv.API_KEY ? 'App only' : 'Neither',
       },
       caption: `Follow the two return arrows. The op CLI sends item details for ${found.fetched.join(' and ')} to 2password. That reply contains the values. The wrapper strips them out. The agent gets references and matching metadata. Could it detect a rotation from that reply alone?`,
-    });
-    this.shown = {};
-    const sequence = await s.show(
+    }, () => s.show(
       {
         source: [
           'sequenceDiagram',
@@ -151,7 +148,7 @@ export default explain({
         ].join('\n'),
       },
       { box: 'full' },
-    );
+    ));
     const reply = 'message:T->A#0';
     s.diagramView(sequence, state => state.leaked === undefined ? {} : {
       marks: { [reply]: sequence.emphasis },
@@ -162,7 +159,7 @@ export default explain({
     });
     await s.change({ state: { ...this.state, leaked } });
 
-    await s.step({ id: 'run', draw: [],
+    await s.present({ id: 'run', draw: [],
       title: 'op swaps the reference for the key as it starts the app',
       line: 'Switch the fictional key. Which environment changes?',
       caption: 'The reference from the agent’s reply appears unchanged in the command and in API_KEY on the left. The app on the right receives the value that op resolves at launch. Switch the fictional key. Which side could tell two launches apart? By default op run masks secrets in terminal output. The app can still read them.',

@@ -34,7 +34,7 @@ export default explain({
   },
   style: 'github-light', headingSize: 0.6,
   model: (): BoardState => ({ rows: ROWS, dropped: 0, counts: Array<number>(ROWS + 1).fill(0), routes: [] }),
-  async narrative(s) {
+  narrative(s) {
     const m = boardStory(), { rows, most, counts: totals, total } = m;
     const all = routes(rows), rights = binOf(FIRST);
     if (rows !== 6 || FIRST.length !== rows || rights !== most || FIRST[0] === FIRST[1]) {
@@ -167,7 +167,7 @@ export default explain({
         new Group(brace, held, ...shares).setOpacity(smooth(elapsed - 1.7)));
     };
 
-    await s.steps([
+    return s.present([
       { id: 'three',
         title: 'Three turns. Find every way to reach the second bin.',
         line: 'Trace a route with your finger. L means left and R means right.',
