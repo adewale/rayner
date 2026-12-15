@@ -8,8 +8,8 @@ import assert from 'node:assert/strict';
 import { Scene, Group, Text, keyed, renderFrame, toSvgString } from '../src/index.ts';
 import { TraceSink, assertStepState } from '../explain/testing.ts';
 import { openingOf } from '../explain/look.ts';
-import { stage } from '../explain/index.ts';
-import { prepareInterval } from '../explain/internal.ts';
+import { refuse, stage } from '../explain/index.ts';
+import { afterMoves, prepareInterval } from '../explain/internal.ts';
 import { liveSteps, runLive } from '../explain/live.ts';
 import type { StagedStep, DrawContext } from '../explain/index.ts';
 import { FanSink, ViewSink, KeySink, restingTextProblems } from '../tools/lib/explain-check.ts';
@@ -665,4 +665,85 @@ test('a local picture cannot advertise moves that have no model to replay', asyn
     }
   }
   await assert.rejects(new Invalid(new TraceSink()).run(), /phantom needs a model with events and next/);
+});
+
+test('a prediction, two pictures and a second telling share one run without advancing the reader', async () => {
+  const calls: number[] = [], pictures: number[][] = [];
+  class Counter extends Scene {
+    override state = { n: 0 };
+    override async construct() {
+      const s = stage(this);
+      const rules = {
+        start: this.state, events: ['add'] as const,
+        next: ({ n }: { n: number }) => { calls.push(n); return { n: n + 1 }; },
+      };
+      const moves = ['add', 'add'] as const;
+      await s.steps([{ id: 'ask' }, { id: 'finish', send: moves }], {
+        ...rules,
+        words: stops => {
+          assert.ok(Object.isFrozen(stops) && Object.isFrozen(stops.finish));
+          assert.equal(this.state.n, 0);
+          return {
+            ask: { title: 'How many?', caption: 'Add two.', predict: { options: ['1', '2'], answer: String(stops.finish.n) } },
+            finish: { title: 'Count', caption: String(stops.finish.n) },
+          };
+        },
+        draw: [
+          (st, ctx, _, stops) => { pictures.push([st.n, stops.finish.n]); return words(ctx, st.n); },
+          (st, ctx, _, stops) => words(ctx, stops.finish.n - st.n),
+        ],
+      });
+      await s.steps([{ id: 'again' }, { id: 'detail', send: moves }], {
+        ...rules, kind: 'detail',
+        words: ({ again, detail }) => ({
+          again: { title: 'Before', caption: String(again.n) },
+          detail: { title: 'After', caption: String(detail.n) },
+        }),
+        draw: (st, ctx) => words(ctx, st.n),
+      });
+    }
+  }
+  const sink = new TraceSink();
+  await new Counter(sink).run();
+  assert.deepEqual(calls, [0, 1]);
+  assert.deepEqual(pictures[0], [0, 2]);
+  assert.deepEqual(pictures.at(-1), [2, 2]);
+  assert.deepEqual(sink.steps().map(s => [s.step, s.after, s.meta.raynerMoveCount]), [
+    ['ask', { n: 0 }, undefined], ['finish', { n: 2 }, 2],
+    ['again', { n: 0 }, undefined], ['detail', { n: 2 }, 2],
+  ]);
+  assert.deepEqual(sink.steps()[0]!.meta.predict, { options: ['1', '2'], answer: '2' });
+  calls.length = 0;
+  assert.deepEqual((await afterMoves(Counter, 'finish', 1)).state, { n: 1 });
+  assert.deepEqual(calls, [0, 1], 'a fresh scene computes its own prediction and plays only the requested prefix');
+});
+
+test('results never override a different start, move order, limit, refusal or set of events', async () => {
+  const text = { title: 'Count', caption: 'Read the count.' };
+  const rules = {
+    events: ['add', 'double'] as const, start: { n: 1 },
+    next: ({ n }: { n: number }, e: string) => ({ n: e === 'add' ? n + 1 : n * 2 }),
+    draw: (st: { n: number }, ctx: DrawContext) => words(ctx, st.n),
+  };
+  async function run(changes: object, send = ['add', 'double']) {
+    class Example extends Scene {
+      override state = { n: 1 };
+      override async construct() {
+        const s = stage(this);
+        await s.steps([{ id: 'first', send: ['add', 'double'] }], { ...rules, words: () => ({ first: text }) });
+        await s.steps([{ id: 'second', send }] as any, {
+          ...rules, words: () => ({ second: text }), ...changes,
+        } as any);
+      }
+    }
+    return (await new Example(new TraceSink()).run()).state;
+  }
+  assert.deepEqual(await run({ start: { n: 2 } }), { n: 6 });
+  assert.deepEqual(await run({}, ['double', 'add']), { n: 3 });
+  await assert.rejects(run({ events: ['double'] }), /not add/);
+  await assert.rejects(run({ next: () => refuse('locked') }), /refused.*locked/);
+  await assert.rejects(run({ bound: () => 'exhausted' }), /beyond.*exhausted/);
+  await assert.rejects(run({ end: () => 'closed' }), /beyond.*closed/);
+  await assert.rejects(run({ words: () => ({}) }), /missing words for second/);
+  await assert.rejects(run({ words: () => ({ second: { ...text, send: [] } }) }), /cannot change the model/);
 });

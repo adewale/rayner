@@ -1259,3 +1259,35 @@ test('preview and playback reject malformed event lists before running any rule'
   }
   assert.equal(runs, 0);
 });
+
+test('preview results survive comparisons and split playback, but never substitute for a different move or an independent check', async () => {
+  const scene = Object.assign(new Scene(new NullSink()), { state: { n: 0 } });
+  const calls: string[] = [], played: number[] = [];
+  const machine = new Machine<Counter, 'tick' | 'reset'>(scene, {
+    events: ['tick', 'reset'], views: [],
+    next: ({ n }, e) => {
+      calls.push(`${e} ${n}`);
+      return { n: e === 'reset' ? 0 : n + 1 };
+    },
+    result: ({ after }) => { played.push(after.n); return {}; },
+  });
+  const path = machine.preview(['tick', 'tick', 'tick'], { n: 0 });
+  path[1]!.n = 88;
+  path[3]!.n = 99;
+  machine.preview(['tick'], { n: 10 });
+  assert.deepEqual(played, []);
+  await scene.step('begin');
+  await machine.send('tick');
+  await scene.step('finish');
+  await machine.sendSequence(['tick', 'tick']);
+  assert.deepEqual(scene.state, { n: 3 });
+  assert.deepEqual(played, [1, 2, 3]);
+  assert.deepEqual(calls, ['tick 0', 'tick 1', 'tick 2', 'tick 10']);
+  assert.deepEqual(machine.outcome({ n: 0 }, 'tick'), { next: { n: 1 } });
+  await machine.send('tick');
+  await machine.send('reset');
+  await machine.send('reset');
+  assert.deepEqual(calls.slice(4), ['tick 0', 'tick 3', 'reset 4', 'reset 0']);
+  assert.deepEqual(played, [1, 2, 3, 4, 0, 0]);
+  assert.throws(() => machine.send(new String('tick') as never), /this machine takes/);
+});

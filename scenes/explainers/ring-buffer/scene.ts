@@ -1,7 +1,7 @@
 import { Scene, AnimationGroup, Succession, Text, Group, keyed, Transform, linear } from '../../../src/index.ts';
 import type { Choreography, ExplainerMeta } from '../../../explain/index.ts';
 import type { ScheduledAnimation, Vec, Mobject, Arrow } from '../../../src/index.ts';
-import { stage, setting, settingsOf, isRefusal, answerOf } from '../../../explain/index.ts';
+import { stage, setting, settingsOf, answerOf } from '../../../explain/index.ts';
 import { TYPE, code } from '../../../explain/drawing.ts';
 import { queueOrder, ringStart, ringNext, ringBound } from './model.ts';
 import type { RingState, RingEvent } from './model.ts';
@@ -56,58 +56,54 @@ export default class RingBufferExplainer extends Scene {
     const change = wrap ? ['pop', 'pop'] as const : ['push'] as const;
     const finish = wrap ? ['push', 'push'] as const : ['push'] as const;
     const rules = {
+      start: this.state,
       events: ['push', 'pop'] as const,
       next: ringNext,
       bound: ringBound,
     };
-    const start = this.state;
-    const advance = (st: RingState, event: RingEvent) => {
-      const state = ringNext(st, event);
-      if (isRefusal(state)) throw new Error('The example tried to pop an empty ring');
-      return state;
-    };
-    const full = fill.reduce(advance, start), next = change.reduce(advance, full), result = finish.reduce(advance, next);
-    if (full.length !== 5 || full.head !== 0 || full.tail !== 0 || full.next !== 6) {
-      throw new Error('The wrap and refusal examples need five pushes into an empty five-slot ring before push 6');
-    }
-    const written = full.marks[0]!.slot;
-    const sameMarkers = start.head === full.head && start.tail === full.tail;
-    await s.steps([
-      {
-        id: 'slots',
-        title: 'One ring is full. The other is empty.',
-        line: 'H marks the next read. T marks the next write.',
-        caption: `${answerOf(this)}. One ring has never been used. The other took five pushes. The slots are covered. Imagine swapping the rings. What would change in the picture?`,
-        predict: {
-          prompt: 'Using head and tail alone, which ring can pop?',
-          options: ['Ring 1', 'Ring 2', 'Cannot tell from the markers'],
-          answer: sameMarkers ? 'Cannot tell from the markers' : 'Ring 2',
-        },
+    const steps = [
+      { id: 'slots' }, { id: 'fill', send: fill }, { id: 'next', send: change }, { id: 'result', send: finish },
+    ] as const;
+    await s.steps(steps, {
+      ...rules, describe: sayOverview, runTime: 0.4,
+      draw: (st, drawing, _shown, stops) => drawOverview(st, drawing, stops.fill),
+      words: ({ slots, fill: full }) => {
+        if (full.length !== 5 || full.head !== 0 || full.tail !== 0 || full.next !== 6)
+          throw new Error('The wrap and refusal examples need five pushes into an empty five-slot ring before push 6');
+        const written = full.marks[0]!.slot;
+        const sameMarkers = slots.head === full.head && slots.tail === full.tail;
+        return {
+          slots: {
+            title: 'One ring is full. The other is empty.',
+            line: 'H marks the next read. T marks the next write.',
+            caption: `${answerOf(this)}. One ring has never been used. The other took five pushes. The slots are covered. Imagine swapping the rings. What would change in the picture?`,
+            predict: {
+              prompt: 'Using head and tail alone, which ring can pop?',
+              options: ['Ring 1', 'Ring 2', 'Cannot tell from the markers'],
+              answer: sameMarkers ? 'Cannot tell from the markers' : 'Ring 2',
+            },
+          },
+          fill: {
+            title: `Both at slot ${full.head}. Only ring 2 can pop.`,
+            line: 'Length distinguishes a full ring from an empty one.',
+            caption: `Ring 1 has length ${slots.length}. In ring 2, writing slot ${written} wraps tail to ${full.tail}. The markers match the empty ring exactly. Length ${full.length} tells us tail has made a full lap, so a pop can read the value at head.`,
+          },
+          next: {
+            title: wrap ? 'Pop 1 and 2; the other values stay put' : 'Push 6 is refused: every slot is occupied',
+            line: 'The slot numbers stay fixed.',
+            caption: wrap
+              ? 'Pop reads 1 at head, then 2, and advances head to slot 2. Values 3, 4 and 5 stay in their original slots. Tail still points at slot 0, the first place a push can reuse.'
+              : 'Push 6 finds all five slots occupied. The queue still holds 1, 2, 3, 4, 5, and head and tail stay at slot 0.',
+          },
+          result: {
+            title: wrap ? 'Answer: reuse slots 0 and 1, with no stored value moved' : 'Push 7 is refused too; the queue is unchanged',
+            line: wrap ? 'Follow 3 from head. Which value comes after 5?' : 'Follow 1 from head. Did either push replace it?',
+            caption: wrap
+              ? 'The slots emptied by the pops now hold 6 and 7. Head stays on 3 in slot 2 as tail catches up. Queue order puts 6 after 5 even though 6 occupies slot 0. Use the pop button five times. Which markers return to their starting positions? Check length before pushing again. Open Details to inspect the code.'
+              : 'Compare the Refused list with Queue order. The list grows from 6 to 6 and 7, but slot 0 still holds 1 and length stays at 5. Use the pop button to make room, then try push. Open Details to inspect the code.',
+          },
+        };
       },
-      {
-        id: 'fill', send: fill,
-        title: `Both at slot ${full.head}. Only ring 2 can pop.`,
-        line: 'Length distinguishes a full ring from an empty one.',
-        caption: `Ring 1 has length ${start.length}. In ring 2, writing slot ${written} wraps tail to ${full.tail}. The markers match the empty ring exactly. Length ${full.length} tells us tail has made a full lap, so a pop can read the value at head.`,
-      },
-      {
-        id: 'next', send: change,
-        title: wrap ? 'Pop 1 and 2; the other values stay put' : 'Push 6 is refused: every slot is occupied',
-        line: 'The slot numbers stay fixed.',
-        caption: wrap
-          ? 'Pop reads 1 at head, then 2, and advances head to slot 2. Values 3, 4 and 5 stay in their original slots. Tail still points at slot 0, the first place a push can reuse.'
-          : 'Push 6 finds all five slots occupied. The queue still holds 1, 2, 3, 4, 5, and head and tail stay at slot 0.',
-      },
-      {
-        id: 'result', send: finish,
-        title: wrap ? 'Answer: reuse slots 0 and 1, with no stored value moved' : 'Push 7 is refused too; the queue is unchanged',
-        line: wrap ? 'Follow 3 from head. Which value comes after 5?' : 'Follow 1 from head. Did either push replace it?',
-        caption: wrap
-          ? 'The slots emptied by the pops now hold 6 and 7. Head stays on 3 in slot 2 as tail catches up. Queue order puts 6 after 5 even though 6 occupies slot 0. Use the pop button five times. Which markers return to their starting positions? Check length before pushing again. Open Details to inspect the code.'
-          : 'Compare the Refused list with Queue order. The list grows from 6 to 6 and 7, but slot 0 still holds 1 and length stays at 5. Use the pop button to make room, then try push. Open Details to inspect the code.',
-      },
-    ], {
-      ...rules, draw: (st, drawing) => drawOverview(st, drawing, full), describe: sayOverview, runTime: 0.4,
     });
 
     // Checked on every frame by rayner check: a pointer moving between slots goes round the ring,
@@ -159,47 +155,47 @@ export default class RingBufferExplainer extends Scene {
       c.morph('ring:results', { match: 'text', staged: false, runTime: 0.45 }),
     ]);
 
-    const first = arrayQueue(queueOrder(full)), second = arrayQueue(first.after);
-    await s.steps([
-      {
-        id: 'implementation-slots',
-        title: 'Answer: keep the values still, and move two markers instead',
-        line: 'Which field tells a full ring from an empty one?',
-        predict: { options: [...counters], answer: counters.findIndex(field => start[field] !== full[field]) },
-        caption:
-          'Keep five fixed slots and remember two positions: head, the slot pop reads next, and tail, the slot push writes next. Push writes at tail and moves tail on; pop reads at head and moves head on. Values stay in their slots while head and tail move, and both wrap back to slot 0 to reuse freed slots. Queue order starts at head, not at the leftmost or lowest-numbered slot. The three fields start at 0.',
+    const detail = steps.map(step => ({ ...step, id: `implementation-${step.id}` as const }));
+    await s.steps(detail, {
+      ...rules, kind: 'detail',
+      words: ({ 'implementation-slots': start, 'implementation-fill': full, 'implementation-next': next, 'implementation-result': result }) => {
+        const first = arrayQueue(queueOrder(full)), second = arrayQueue(first.after);
+        return {
+          'implementation-slots': {
+            title: 'Answer: keep the values still, and move two markers instead',
+            line: 'Which field tells a full ring from an empty one?',
+            predict: { options: [...counters], answer: counters.findIndex(field => start[field] !== full[field]) },
+            caption:
+              'Keep five fixed slots and remember two positions: head, the slot pop reads next, and tail, the slot push writes next. Push writes at tail and moves tail on; pop reads at head and moves head on. Values stay in their slots while head and tail move, and both wrap back to slot 0 to reuse freed slots. Queue order starts at head, not at the leftmost or lowest-numbered slot. The three fields start at 0.',
+          },
+          'implementation-fill': {
+            title: 'Answer: both back at slot 0, so only length says full',
+            line: wrap ? 'Predict: pop twice. Which values leave, and does anything move?' : 'Predict: the ring is full. What does push 6 do?',
+            predict: wrap
+              ? { options: ['1 and 2 leave; nothing else moves', '1 and 2 leave; 3, 4 and 5 shift left'], answer: next.data.every((v, i) => v === null || v === full.data[i]) ? 0 : 1 }
+              : { options: ['Throws Full', 'Overwrites 1', 'Writes past slot 4'], answer: next.error === 'Full' ? 'Throws Full' : 'Overwrites 1' },
+            caption: 'Each push writes v at tail and adds one to length. The fifth push writes slot 4. Adding one gives 5, outside the ring. The % operator takes the remainder after division by five, so 5 % 5 sends tail back to slot 0. Both markers match their starting positions, but length now reads 5. The ring is full.',
+          },
+          'implementation-next': {
+            title: wrap ? 'Answer: 1 and 2 leave, and no other value moves' : 'Answer: push 6 throws Full before changing anything',
+            line: wrap ? 'Predict: tail is at 0. Where do push 6 and push 7 go?' : 'The first line of push finds length === 5.',
+            ...(wrap && { predict: {
+              options: ['Slots 0 and 1', 'Slots 2 and 3', 'Neither: the ring is full'],
+              answer: result.error ? 'Neither: the ring is full' : `Slots ${result.data.indexOf(6)} and ${result.data.indexOf(7)}`,
+            } }),
+            caption: wrap
+              ? `Each pop copies the value at head out to the tray, clears its slot and moves head on: 1 from slot 0, then 2 from slot 1, and head is at 2. The array queue would have moved ${first.moved} values and then ${second.moved}; the ring moved none. Tail is still at 0, the first of the two outlined slots the pops freed.`
+              : 'Push checks length === 5 on its first line, so with length 5 it throws Full before writing a slot or moving either marker. The 6 is crossed out short of slot 0 and goes to the refused tray, and head, tail and length do not change.',
+          },
+          'implementation-result': {
+            title: wrap ? 'Answer: into slots 0 and 1, the slots the pops freed' : 'push 7 is refused too, and the ring is unchanged',
+            line: wrap ? `Read from head, slot ${result.head}: ${queueOrder(result).join(', ')}.` : 'Head, tail and length still read 0, 0 and 5.',
+            caption: wrap
+              ? 'Tail wrapped to 0 after the fifth push, so 6 and 7 are copied into slots 0 and 1, the storage two pops gave back, and no stored value moves. Length is back to 5, with head and tail both at 2. Left to right the slots hold 6, 7, 3, 4, 5, but the queue starts at head and wraps past slot 4, so the markers decide the order, not the slot numbers.'
+              : 'push 7 is refused the same way and joins 6 in the refused tray; the ring still holds 1 to 5. Some ring buffers overwrite the oldest value instead. This one refuses, so no stored value is lost and the caller must handle Full.',
+          },
+        };
       },
-      {
-        id: 'implementation-fill', send: fill,
-        title: 'Answer: both back at slot 0, so only length says full',
-        line: wrap ? 'Predict: pop twice. Which values leave, and does anything move?' : 'Predict: the ring is full. What does push 6 do?',
-        predict: wrap
-          ? { options: ['1 and 2 leave; nothing else moves', '1 and 2 leave; 3, 4 and 5 shift left'], answer: next.data.every((v, i) => v === null || v === full.data[i]) ? 0 : 1 }
-          : { options: ['Throws Full', 'Overwrites 1', 'Writes past slot 4'], answer: next.error === 'Full' ? 'Throws Full' : 'Overwrites 1' },
-        caption: 'Each push writes v at tail and adds one to length. The fifth push writes slot 4. Adding one gives 5, outside the ring. The % operator takes the remainder after division by five, so 5 % 5 sends tail back to slot 0. Both markers match their starting positions, but length now reads 5. The ring is full.',
-      },
-      {
-        id: 'implementation-next', send: change,
-        title: wrap ? 'Answer: 1 and 2 leave, and no other value moves' : 'Answer: push 6 throws Full before changing anything',
-        line: wrap ? 'Predict: tail is at 0. Where do push 6 and push 7 go?' : 'The first line of push finds length === 5.',
-        ...(wrap && { predict: {
-          options: ['Slots 0 and 1', 'Slots 2 and 3', 'Neither: the ring is full'],
-          answer: result.error ? 'Neither: the ring is full' : `Slots ${result.data.indexOf(6)} and ${result.data.indexOf(7)}`,
-        } }),
-        caption: wrap
-          ? `Each pop copies the value at head out to the tray, clears its slot and moves head on: 1 from slot 0, then 2 from slot 1, and head is at 2. The array queue would have moved ${first.moved} values and then ${second.moved}; the ring moved none. Tail is still at 0, the first of the two outlined slots the pops freed.`
-          : 'Push checks length === 5 on its first line, so with length 5 it throws Full before writing a slot or moving either marker. The 6 is crossed out short of slot 0 and goes to the refused tray, and head, tail and length do not change.',
-      },
-      {
-        id: 'implementation-result', send: finish,
-        title: wrap ? 'Answer: into slots 0 and 1, the slots the pops freed' : 'push 7 is refused too, and the ring is unchanged',
-        line: wrap ? `Read from head, slot ${result.head}: ${queueOrder(result).join(', ')}.` : 'Head, tail and length still read 0, 0 and 5.',
-        caption: wrap
-          ? 'Tail wrapped to 0 after the fifth push, so 6 and 7 are copied into slots 0 and 1, the storage two pops gave back, and no stored value moves. Length is back to 5, with head and tail both at 2. Left to right the slots hold 6, 7, 3, 4, 5, but the queue starts at head and wraps past slot 4, so the markers decide the order, not the slot numbers.'
-          : 'push 7 is refused the same way and joins 6 in the refused tray; the ring still holds 1 to 5. Some ring buffers overwrite the oldest value instead. This one refuses, so no stored value is lost and the caller must handle Full.',
-      },
-    ], {
-      ...rules, kind: 'detail', start,
       draw(st, drawing) {
         const readout = new Group(...counters.flatMap((name, i) => {
           const label = new Text(name, { fontSize: TYPE.small, color: look.soft }).moveTo([-0.25 + i * 2.6, 2.68], [-1, 0]);

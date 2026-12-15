@@ -209,6 +209,7 @@ function modelOf<S extends object, E extends string>(spec: Rules<S, E>, state: S
 }
 
 function outcomeOf<S extends object, E extends string>(spec: Rules<S, E>, state: S, event: E, api: string): Outcome<S> {
+  if (!spec.events.includes(event)) throw new RangeError(`${api}: this machine takes ${spec.events.join(', ')}, not ${String(event)}`);
   const beyond = spec.bound?.(state, event);
   if (beyond !== undefined) return { beyond };
   const model = modelOf(spec, state, event);
@@ -248,6 +249,39 @@ export function exploreModel<S extends object, E extends string>(spec: Rules<S, 
   const { states, complete } = walk({ ...spec, events: [...spec.events] }, spec.start, 'exploreModel()', deepFreeze);
   if (!complete) throw new RangeError(`exploreModel(): more than ${states.length} states reachable, raise limit or bound the model`);
   return states;
+}
+
+function accepted<S extends object, E extends string>(rules: Rules<S, E>, event: E, state: S, api: string): S {
+  const o = outcomeOf(rules, state, event, api);
+  if ('beyond' in o) throw new RangeError(`${api}: ${String(event)} is beyond the story in ${JSON.stringify(state)}: ${o.beyond}`);
+  if ('refused' in o) throw new RangeError(`${api}: ${String(event)} is refused in ${JSON.stringify(state)}${o.refused ? `: ${o.refused}` : ''}`);
+  return o.next;
+}
+
+// Only the pure model result can be reused. Motion, presentation, observation and
+// independent exploration still run against the actual scene at their usual times.
+function forecast<S extends object, E extends string>(rules: Rules<S, E>, start: S,
+  moves: readonly E[][], api: string) {
+  const states: [S, ...S[]] = [start], after: S[] = [];
+  const results = new Map<string, S>();
+  for (const group of moves) {
+    for (const event of group) {
+      const before = states.at(-1)!;
+      const key = JSON.stringify([before, event]);
+      const next = results.get(key) ?? accepted(rules, event, cloneJson(before, api, 'state') as S, api);
+      results.set(key, next);
+      states.push(next);
+    }
+    after.push(states.at(-1)!);
+  }
+  return { states, after, results };
+}
+
+interface GuidedRun<S extends object, E extends string> {
+  readonly after: readonly S[];
+  readonly moves: readonly (readonly E[])[];
+  matches(rules: Rules<S, E>, inputs: string): boolean;
+  attach(machine: Machine<S, E>): void;
 }
 
 /** A model driven by events on one scene, typed by the scene's model type `S`. */
@@ -319,7 +353,6 @@ export class Machine<S extends object, E extends string> {
    * `next` is never asked for a state the story does not reach.
    */
   outcome(state: S, event: E, api = 'machine.send()'): Outcome<S> {
-    if (!this.spec.events.includes(event)) throw new RangeError(`${api}: this machine takes ${this.spec.events.join(', ')}, not ${String(event)}`);
     return outcomeOf(this.spec, state, event, api);
   }
 
@@ -377,27 +410,53 @@ export class Machine<S extends object, E extends string> {
     return turnAction(this.scene, 'machine.send()', play.runTime, () => play, [stateTarget(this.scene)]);
   }
 
+  // Keep at most one forecast per machine. Comparing a different starting
+  // state must not displace the run that the reader will actually see.
+  #forecast?: ReadonlyMap<string, S>;
+
   /** The starting model and the model after each event, without changing the scene or creating actions.
-   * Uses the same pure rules and refusals as sendSequence. Playback runs the rules again. */
+   * Playback can reuse a preview from the current state. The returned states are independent copies. */
   preview(events: readonly E[], from: S = this.scene.state): [S, ...S[]] {
     const api = 'machine.preview()';
     const sequence = sequenceEvents(events, api);
-    const states: [S, ...S[]] = [cloneJson(from, api, 'from') as S];
-    for (const event of sequence) states.push(this.accepted(event, states.at(-1)!, api));
-    return states;
+    const start = cloneJson(from, api, 'from') as S;
+    const { states, results } = forecast(this.spec, start, [sequence], api);
+    if (sequence.length && JSON.stringify(start) === JSON.stringify(this.scene.state)) this.#forecast = results;
+    return states.map(state => cloneJson(state, api, 'state') as S) as [S, ...S[]];
   }
 
-  private accepted(event: E, before: S, api: string): S {
-    const o = this.outcome(before, event, api);
-    if ('beyond' in o) throw new RangeError(`${api}: ${String(event)} is beyond the story in ${JSON.stringify(before)}: ${o.beyond}`);
-    if ('refused' in o) throw new RangeError(`${api}: ${String(event)} is refused in ${JSON.stringify(before)}${o.refused ? `: ${o.refused}` : ''}`);
-    return o.next;
+  /** @internal Prepare only the model. Build each animation at its turn with the actual pictures. */
+  static guided<S extends object, E extends string>(rules: Rules<S, E>, groups: readonly (readonly E[])[],
+    previous?: GuidedRun<S, E>): GuidedRun<S, E> {
+    const api = 's.steps()';
+    validateModel(rules, api);
+    const moves = groups.map(group => sequenceEvents(group, api));
+    const start = cloneJson(rules.start, api, 'start') as S;
+    // A second telling can use different names, pictures and timing. Reuse only
+    // the last run on this stage and only for identical pure rules and inputs.
+    const inputs = JSON.stringify([start, rules.events, moves]);
+    if (previous?.matches(rules, inputs)) return previous;
+    const { next, bound, end } = rules;
+    const { after, results } = forecast(rules, start, moves, api);
+    return {
+      moves,
+      matches: (model, key) => key === inputs && model.next === next && model.bound === bound && model.end === end,
+      after: after.map(state => deepFreeze(state)),
+      attach(machine) {
+        const spec = machine.spec;
+        if (!this.matches(spec, JSON.stringify([spec.start, spec.events, moves])))
+          throw new Error('s.steps(): the model changed while preparing the story');
+        machine.#forecast = results;
+      },
+    };
   }
 
   /** What one event plays from `from` (see send): its state change, then the views' morph or the transition and the views' finish. */
   private schedule(event: E, from: S) {
     const before = cloneJson(from, 'machine.send()', 'from') as S;
-    const after = this.accepted(event, before, 'machine.send()');
+    const prepared = typeof event === 'string' ? this.#forecast?.get(JSON.stringify([before, event])) : undefined;
+    const after = prepared === undefined ? accepted(this.spec, event, before, 'machine.send()')
+      : cloneJson(prepared, 'machine.send()', 'after') as S;
     const { views } = this.spec;
     const transition = this.transitionPlay(event, before, after);
     const built = canonicalJson(before);

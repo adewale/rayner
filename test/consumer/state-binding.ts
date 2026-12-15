@@ -50,6 +50,26 @@ class TypedState extends Scene {
     await s.steps([{ ...simple, stateAt: (t: number) => ({ count: t }), state: { count: 2 }, draw: picture.draw }]);
     const rules = { ...picture, events: ['add'] as const, next: (st: { count: number }) => ({ count: st.count + 1 }) };
     await s.steps([{ ...simple, send: ['add'] }], rules);
+    const moves = [{ id: 'ask' }, { id: 'result', send: ['add'] }] as const;
+    const text = { title: 'Count', caption: 'Look at the count.' };
+    await s.steps(moves, {
+      ...rules,
+      words: stops => {
+        const count: number = stops.result.count;
+        // @ts-expect-error the model at a step is read-only
+        stops.result.count = 4;
+        // @ts-expect-error only named steps have results
+        void stops.missing;
+        return { ask: text, result: { ...text, caption: String(count) } };
+      },
+      draw: (st, _ctx, _sh, stops) => new Rectangle({ width: stops.result.count - st.count }),
+    });
+    // @ts-expect-error every move needs its own text
+    await s.steps(moves, { ...rules, words: () => ({ ask: text }) });
+    // @ts-expect-error predictions cannot introduce new events
+    await s.steps([{ id: 'ask', send: ['subtract'] }], { ...rules, words: () => ({ ask: text }) });
+    // @ts-expect-error the words cannot provide both a move and its state
+    await s.steps([{ id: 'ask', state: { count: 3 } }], { ...rules, words: () => ({ ask: text }) });
     await s.steps([simple], { ...rules, draw: [picture.draw, (st, _ctx, sh) => new Rectangle({ width: st.count + sh.label.length })] });
     await s.steps([simple], { ...rules, start: { count: 0 }, liveStart: 'start',
       bound: st => st.count > 4 ? 'Stop at five' : undefined,
