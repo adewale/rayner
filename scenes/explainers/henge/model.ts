@@ -209,3 +209,19 @@ export function henge(place: Place) {
     meets };
 }
 export type Henge = ReturnType<typeof henge>;
+
+/** Two stops on the same downward path near an alignment. Solve for direction
+ * independently of height. Below the horizon we are tracing a hidden Sun. */
+export function eveningPair(place: Place, date: string) {
+  const half = moment(place, date, 'half');
+  const bearing = PLACES[place].bearing;
+  let lo = half.utc - 30 * 60000, hi = half.utc + 30 * 60000;
+  if (sunFrom(place, lo).azimuth > bearing || sunFrom(place, hi).azimuth < bearing)
+    throw new RangeError('The Sun does not cross the street direction within half an hour of sunset.');
+  for (let i = 0; i < 32; i++) {
+    const mid = (lo + hi) / 2;
+    if (sunFrom(place, mid).azimuth < bearing) lo = mid;
+    else hi = mid;
+  }
+  return { half, centre: { ...sunFrom(place, (lo + hi) / 2), date } };
+}

@@ -12,7 +12,9 @@ export function check(trace: Trace, values: Record<string, string>): void {
   const [firstHalf, secondHalf] = model.aligned.half, [firstFull] = model.aligned.full;
   const other = model.place === 'manhattan' ? 'Day -68' : 'Day +68';
   const ev = Object.fromEntries(model.evenings.map((e) => [e.role, e]));
-  assertSteps(trace, ['street', 'evenings', 'overhead', 'globe', 'sky', 'sweep', 'crossings', 'beyond', 'tilt', 'look', 'disc']);
+  assertSteps(trace, ['street', 'evenings', 'overhead', 'globe', 'sky', 'sweep', 'crossings', 'beyond', 'tilt', 'look', 'disc', 'skyline', 'window']);
+  assertStepState(trace, 'skyline', { rise: 0.5, bearing: model.bearing });
+  assertStepState(trace, 'window', { pass: 0, offset: 0 });
   // The two cities give different answers when the displacement is measured in apparent Sun widths.
   const widths = Math.abs(ev.next!.azimuth - ev.aligned!.azimuth) / (2 * ev.aligned!.semidiameter);
   assert.equal(widths > 0.5, model.place === 'chicago');

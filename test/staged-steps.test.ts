@@ -5,8 +5,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Scene, Group, Text, renderFrame, toSvgString } from '../src/index.ts';
+import { Scene, Group, Text, keyed, renderFrame, toSvgString } from '../src/index.ts';
 import { TraceSink, assertStepState } from '../explain/testing.ts';
+import { openingOf } from '../explain/look.ts';
 import { stage } from '../explain/index.ts';
 import { liveSteps, runLive } from '../explain/live.ts';
 import type { StagedStep, DrawContext } from '../explain/index.ts';
@@ -518,4 +519,25 @@ test('steps refuses missing or ambiguous drawings before entering any of them', 
       draw.length === 2 && draw[1] === valid ? /a custom transition needs a single drawing/ : /supply a drawing/);
     assert.equal(draws, 0);
   }
+});
+
+test('a shared drawing frames the requested subjects after a move, then restores the whole picture', async () => {
+  class Pair extends Scene {
+    override state = { n: 1 };
+    override async construct() {
+      await stage(this).steps([
+        { id: 'both', title: 'Compare', caption: 'Look at both.', opening: ['left', 'right'] },
+        { id: 'one', title: 'Change', caption: 'Watch the right.', send: ['add'], opening: ['right'] },
+        { id: 'all', title: 'Try', caption: 'Look again.' },
+      ], {
+        events: ['add'], next: ({ n }) => ({ n: n + 1 }),
+        draw: [() => keyed(new Text('Fixed'), 'left'), ({ n }) => keyed(new Text(String(n)), 'right')],
+      });
+    }
+  }
+  const seen: string[][] = [];
+  await new Pair({ async frame() {}, async stepEnd(scene) {
+    seen.push(openingOf(scene).map(m => m instanceof Text ? m.text : 'whole'));
+  } }).run();
+  assert.deepEqual(seen, [['Fixed', '1'], ['2'], ['whole', 'whole']]);
 });

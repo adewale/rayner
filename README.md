@@ -1,6 +1,6 @@
 # Rayner
 
-Rayner turns a working model into an explanation people can play with.
+Rayner turns a working model into an explanation people can play with. Give readers a question they can investigate.
 
 Test a TypeScript model against the system you’re explaining. Rayner draws its state and animates what changes. Readers can follow the story, try their own moves and share the moment that surprised them. The result is one HTML page of steps and a transcript, with no runtime network requests.
 

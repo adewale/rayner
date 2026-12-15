@@ -9,15 +9,15 @@ Rayner connects explanations to executable, testable accounts of reality. [Try t
 
 ## Start with one question
 
-Start with a decision the reader can make from the first picture. Teach the rule they need, then let them use it. In Hanoi, asking for a move count rewards prior knowledge. Ask where the smaller disks can wait. To free A and leave C empty, they have to go to B. Now move the goal to B and see if the reader can work out what changes.
+Start with what a reader can notice or decide from the first picture. Show what changes and what stays put. In Hanoi, asking for a move count rewards prior knowledge. Ask where the smaller disks can wait. To free A and leave C empty, they have to go to B. Now move the goal to B and see if the reader can work out what changes.
 
-Find two plausible rules that agree on the first example. Change one thing that makes them disagree. Leave the evidence in view while the reader decides, then give them a fresh case where the rule might fail. For a machine, mark the steps where they can try it with `live: true`. Omit the field for the usual handoff at the last move. Reopen a copied link to check that the puzzle still makes sense there.
+When readers might have two plausible rules in mind, find a case where both agree. Change one thing that makes them disagree. Leave the evidence in view while the reader decides, then give them a fresh case where the rule might fail. For a machine, mark the steps where they can try it with `live: true`. Omit the field for the usual handoff at the last move. Reopen a copied link to check that the puzzle still makes sense there.
 
-**State → operation → new state → observable difference.** Use the function, trace, diagram or diff to explain *why* that difference occurred. In `script.md`, name the reader’s prediction, evidence and limits. For an existing explanation, open the reported step first and check what someone arriving there can infer.
+**State → operation → new state → observable difference.** Use the function, trace, diagram or diff to explain *why* that difference occurred. In `script.md`, name what the reader can investigate, the evidence and its limits. For an existing explanation, open the reported step first and check what someone arriving there can infer.
 
 - **Helping a human author** — preserve their example and voice. Return one visible edit and its step link.
-- **Working together** — agree on a prediction. Find the smallest counterexample and replay it together.
-- **Working independently** — establish an external expectation. Show a plausible wrong rule fails. Record the revision, source, cases, bounds and gaps. Never report a diagram, diff or generated example as a measurement.
+- **Working together** — choose a change worth investigating and replay it together.
+- **Working independently** — establish an external expectation. Check a boundary or challenge a plausible wrong rule. Record the revision, source, cases, bounds and gaps. Never report a diagram, diff or generated example as a measurement.
 
 ## Start with one picture
 
@@ -38,7 +38,9 @@ For values from a function or recording, use `stage(this).steps([...])` with `{ 
 
 Give one unusual step its own `draw`. For one changing picture, pass `{ draw }` once to `steps` and put changed states in the list. For live moves, pass `{ draw, events, next }` and give steps the moves to `send` as in [Hanoi](../../scenes/tutorial/hanoi/scene.ts).
 
-When several pictures depend on the same facts, give `steps` their drawings together, as in the [cinema](../../recipes/how-rayner-works/scene.ts) with `draw: [seats, sign]`. Try one event that changes both and one that leaves a picture still. Use `describe` if reading the labels misses the relationship. Verify the spoken result after a reader action. Reserve explicit [view handles](../../docs/VIEWS.md) for work such as a carefully timed reveal.
+Start from something worth noticing. In [Manhattanhenge](../../docs/evidence/manhattanhenge-field-study.md), stop one evening twice. Hold height fixed in one view and direction fixed in the other. Keep both visible while the reader changes the date. A prediction needs a clue, such as yesterday’s movement. Curiosity alone can carry the opening.
+
+When several pictures depend on the same facts, give `steps` their drawings together, as in the [cinema](../../recipes/how-rayner-works/scene.ts) with `draw: [seats, sign]`. Try one event that changes both and one that leaves a picture still. Use the same step `opening` keys to frame the comparison when it becomes live. Use `describe` if reading the labels misses the relationship. Verify the spoken result after a reader action. Reserve explicit [view handles](../../docs/VIEWS.md) for work such as a carefully timed reveal.
 
 Use the [two judgments](../../docs/EXPLAINER-RUBRIC.md#two-judgments-before-editing) to pick the next edit. Where the cause is unclear, repair the example. Where the reader cannot test it, repair the interaction. Open the changed case from a fresh link and try to prove the wrong rule true.
 

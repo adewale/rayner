@@ -1,5 +1,7 @@
 # Judging an explainer
 
+Start with something the reader can notice. In [Manhattanhenge](evidence/manhattanhenge-field-study.md) the same gap between buildings frames a different amount of Sun each evening. A reader can be curious before they have a theory to test.
+
 After the last step, change one assumption. Could someone use what they just saw to predict the result **and say why**? Try it before reading the author's notes.
 
 In Hanoi a reader might remember that disk 3 goes to C on move four. Change the destination to B. A reader who can explain why the smaller disks must now wait on C has learned something that survives the change.
@@ -8,7 +10,7 @@ Use [the authoring Skill](../skills/rayner-explainers/SKILL.md#start-with-one-qu
 
 ## Two judgments before editing
 
-Name a reader, a decision they face and a plausible wrong reason. Read the published example before its author notes. Cover the ending. Could you work out a changed case from what remains? Then try to do it using the artifact. Cite the sentence, pair of states or action that earned each mark.
+Name a reader, what they are trying to notice or decide and which relationship they need to see. If a plausible rival account exists, name it. Read the published example before its author notes. Cover the ending. Could you work out a changed case from what remains? Then try to do it using the artifact. Cite the sentence, pair of states or action that earned each mark.
 
 | What to inspect | 0 | 1 | 2 |
 | --- | --- | --- | --- |

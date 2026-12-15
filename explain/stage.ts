@@ -138,7 +138,7 @@ type Picture<S extends object, Sh extends object> = StagedStepsOptions & {
   draw: Draw<S, Sh> | readonly [Draw<S, Sh>, ...Draw<S, Sh>[]];
   describe?: (state: S) => string;
 };
-type Shared = Story & { draw?: never; opening?: never; describe?: never };
+type Shared = Story & { draw?: never; opening?: readonly string[]; describe?: never };
 type Recorded<S, Sh> = Shared & { state?: S; shown?: Sh; send?: never; live?: never };
 type Guided<E> = Shared & {
   send?: readonly E[]; state?: never; shown?: never;
@@ -620,6 +620,10 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
   function steps<T extends readonly object[] | []>(list: { readonly [K in keyof T]: StepOf<T[K]> }, options?: StagedStepsOptions & { draw?: never; events?: never; next?: never }): Promise<void>;
   async function steps(list: readonly Story[], options: StagedStepsOptions = {}): Promise<void> {
     const { kind: listKind = 'main' } = options;
+    // Framing belongs to the story beat, whether the picture is local, shared or live.
+    const frame = (pictures: Mobject[], keys?: readonly string[]) => api.opening(...(keys
+      ? pictures.flatMap(p => p.family().filter(m => keys.includes(m.key ?? '')))
+      : pictures));
     for (const step of list) {
       if ('live' in step && step.live !== undefined && (step.live !== true || !('events' in options)))
         throw new TypeError(`s.steps(): ${step.id} needs live: true and a model with events and next to offer reader controls`);
@@ -634,7 +638,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         throw new TypeError('s.steps(): a custom transition needs a single drawing');
       const sequence = list as readonly (Recorded<S, Sh> | Guided<string>)[];
       for (const step of sequence) {
-        if ('draw' in step || 'opening' in step || 'describe' in step ||
+        if ('draw' in step || 'describe' in step ||
             (live ? 'state' in step || 'shown' in step || (step.send !== undefined && !Array.isArray(step.send)) : 'send' in step))
           throw new TypeError(`s.steps(): ${step.id} needs ${live ? 'moves from the model, without a state' : 'a recorded state'} and uses the shared drawing`);
       }
@@ -667,7 +671,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         }
         if (machine && step.send !== undefined) await machine.sendSequence(step.send);
         if (step.live) machine!.offer();
-        api.opening(...pictures);
+        frame(pictures, step.opening);
       }
       // A reader can still try the model if the story leaves every move to them.
       if (machine && machine.lastPlayedIn === null && !sequence.some(step => step.live)) machine.offer();
@@ -702,8 +706,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
       }, { place: false, drawing: context }, state);
       const drawing = picture.current;
       // What the step is about, when that is less than the whole drawing: a phone opens on it.
-      const about = step.opening ? drawing.family().filter((m) => step.opening!.includes(m.key ?? '')) : [drawing];
-      api.opening(...about);
+      frame([drawing], step.opening);
       // Describe the drawn labels (or the step's own words for its picture), not the state object or the
       // authored caption; a part that describes itself is described by itself, so its text is not repeated.
       const words = partsSeen(drawing).words.filter(Boolean).join('. ');

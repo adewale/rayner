@@ -43,10 +43,29 @@ const sink: Sink = { async frame() {} };
 
 const bare = () => new (class extends Scene { override async construct() {} })(sink);
 
-test('Henge both place scenarios expose their geometry at all eleven resting steps', async () => {
+test('Henge both place scenarios expose their geometry at all thirteen resting steps', async () => {
   const oracle = JSON.parse(readFileSync(new URL('./fixtures/henge-sun.json', import.meta.url), 'utf8'));
   const checked: string[] = [];
   const project = await loadProject(Henge, import.meta.dirname, { atRest(scene, step, values) {
+    if (step.name === 'window') {
+      const fixture = oracle.places[values.place!];
+      const date = fixture.alignments.half[0];
+      const [, , bearing] = fixture.half.find(([d]: string[]) => d === date);
+      const at = (key: string) => scene.familyMembers().find(m => m.key === 'henge-pair' + key)!.center();
+      const [left, horizon] = at('-window:0'), [middle] = at('-window:1');
+      const [x, y] = at(':0:mark:half'), [u, v] = at(':1:mark:centre');
+      const rad = Math.PI / 180;
+      // A stale, swapped or mirrored picture must fail even if its labels are right.
+      close(x - left, 2.8 * Math.tan((bearing - fixture.bearing) * rad) / Math.tan(2.45 * rad), 0.015);
+      close(y, horizon, 0.00001);
+      close(u, middle, 0.00001);
+      assert.equal(v > horizon, bearing > fixture.bearing);
+      assert.ok(scene.familyMembers().some(m => m instanceof Text && m.text.startsWith(dayName(date))));
+    }
+    if (step.name === 'skyline') {
+      const expected = values.place === 'manhattan' ? '0.10° above' : '0.04° below';
+      assert.ok(scene.familyMembers().some(m => m instanceof Text && m.text === expected), expected);
+    }
     if (step.name !== 'crossings') return;
     const dates: string[] = oracle.places[values.place!].alignments.half;
     assert.equal(dates.length, 2);

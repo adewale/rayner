@@ -33,7 +33,7 @@ const BIG = 0.6;
 /** One evening's Sun as the street view draws it: azimuth, apparent altitude (refraction added) and semidiameter. */
 export interface Disc { key: string; name: string; azimuth: number; altitude: number; semidiameter: number }
 /** A street view's state: the street, the Suns it shows, and one Sun too far aside to show, named at the edge. */
-export interface StreetState { bearing: number; metres: number; suns: readonly Disc[]; aside?: { name: string; azimuth: number } }
+export interface StreetState { bearing: number; metres: number; suns: readonly Disc[]; skyline?: number; aside?: { name: string; azimuth: number } }
 /** Where a street view goes on the stage, and how wide its view is: `field` degrees either side of the street. */
 export interface Frame { at: Vec; width: number; height: number; field: number; horizon: number }
 /** The street in metres: 42nd Street's 100 ft, walls of one height, the eye at standing height. */
@@ -54,7 +54,7 @@ export function lensOf(frame: Frame, bearing: number): { vp: Viewpoint; o: { at:
  * One street view, unmasked: the sky (the horizon and each Sun's disc), the ground, the road, the walls,
  * each disc's outline where the walls hide it, the day under each disc and the far Sun at the edge.
  */
-function streetParts(st: StreetState, frame: Frame, paper: string, s: DrawContext, key: string, names = true) {
+function streetParts(st: StreetState, frame: Frame, paper: string, s: DrawContext, key: string, mode: 'named' | 'close' | 'compare' = 'named') {
   const { vp, o } = lensOf(frame, st.bearing);
   const left = frame.at[0] - frame.width / 2, right = frame.at[0] + frame.width / 2;
   const bottom = frame.at[1] - frame.height / 2, horizonY = o.at[1];
@@ -62,10 +62,13 @@ function streetParts(st: StreetState, frame: Frame, paper: string, s: DrawContex
   const parts: Part[] = [
     // The horizon as far as the window reaches, a great circle, straight from the centre.
     { kind: 'path', key: `${key}:horizon`, lines: [Array.from({ length: 41 }, (_, i) => azAlt(st.bearing + frame.field * (i / 20 - 1), 0, 'inside'))], color: INK, width: 0.03 },
-    ...st.suns.map((d): Part => ({ kind: 'face', key: `${key}:sun:${d.key}`, rings: [circleOn(dir(d), d.semidiameter, 1, 10)], fill: SUN, fillOpacity: 1, stroke: SUN, width: 0.01 })),
+    ...(mode === 'compare' ? [] : st.suns).map((d): Part => ({ kind: 'face', key: `${key}:sun:${d.key}`, rings: [circleOn(dir(d), d.semidiameter, 1, 10)], fill: SUN, fillOpacity: 1, stroke: SUN, width: 0.01 })),
   ];
   const sky = seenFrom({ body: { radius: 1, fill: 'none', stroke: 'none', key: `${key}:body` }, parts }, vp, { ...o, key: `${key}:seen` });
   const ground = new Rectangle({ width: frame.width, height: horizonY - bottom + 0.02, fill: paper, stroke: 'none' }).moveTo([frame.at[0], (horizonY + bottom - 0.02) / 2]);
+  const rise = o.scale * Math.tan((st.skyline ?? 0) * rad);
+  const skyline = rise > 0 ? [new Rectangle({ width: frame.width, height: rise, fill: MUTED, stroke: 'none' })
+    .moveTo([frame.at[0], horizonY + rise / 2])] : [];
   const { road, walls } = canyon(st.bearing, street(st.metres));
   const box = [left, bottom, right, frame.at[1] + frame.height / 2] as const;
   const roadShape = shape(clip(flat(road, vp, o), box), { fill: ROAD, stroke: 'none' });
@@ -74,10 +77,17 @@ function streetParts(st: StreetState, frame: Frame, paper: string, s: DrawContex
   const outlines = st.suns.map((d) => {
     const c = new Circle({ radius: o.scale * Math.tan(d.semidiameter * rad), fill: 'none', stroke: SUN, strokeWidth: 0.03 }).moveTo(pinhole(dir(d), vp, o));
     c.style.dashArray = '0.07 0.05';
-    return c;
+    return keyed(c, `${key}:outline:${d.key}`);
   });
-  const g = new Group(sky, ground, roadShape, ...wallShapes, ...outlines);
-  if (names) {
+  // The live comparison slides two measurements on fixed axes. Use the same
+  // projected circle on both sides of the mask. The slide represents the
+  // change between nights, not the Sun's path through the sky that evening.
+  const markers = mode === 'compare' ? outlines.map((outline, i) => {
+    const fill = new Circle({ radius: outline.width() / 2, fill: SUN, stroke: 'none' }).moveTo(outline.center());
+    return keyed(fill, `${key}:mark:${st.suns[i]!.key}`);
+  }) : [];
+  const g = new Group(sky, ...markers, keyed(new Group(ground, ...skyline, roadShape, ...wallShapes), `${key}:street`), ...outlines);
+  if (mode === 'named') {
     // Put each label in the first row where it clears the others.
     const ends: number[] = [];
     for (const d of [...st.suns].sort((a, b) => a.azimuth - b.azimuth)) {
@@ -120,7 +130,7 @@ function windows(boxes: (readonly [number, number, number, number])[], paper: st
     ring([[l, b], [r, b], [r, t], [l, t]]);
     return keyed(new Rectangle({ width: r - l, height: t - b, fill: 'none', stroke: MUTED, strokeWidth: 0.025 }).moveTo([(l + r) / 2, (b + t) / 2]), `${key}-window:${i}`);
   });
-  return [mask, ...edges];
+  return [keyed(mask, `${key}-frame`), ...edges];
 }
 /** The street-view step's window: five degrees either side of the street. */
 export const WIDE: Frame = { at: [0, 0.15], width: 11.8, height: 5.2, field: 5, horizon: 0.35 };
@@ -132,19 +142,35 @@ export function streetView(st: StreetState & { legend?: string }, s: DrawContext
   if (st.legend) parts.push(keyed(label(s, st.legend, { color: INK, size: NAME }).moveTo([0, box[1] - 0.42]), `${key}-legend`));
   return keyed(new Group(...parts), key);
 }
-/** Two close views side by side, a degree either side of the street: each with its Sun and its words above. */
-export function closeViews(views: { st: StreetState; title: string; words: string }[], s: DrawContext, key = 'henge-close'): Group {
+/** Two close views side by side, with the same lens and level horizon in both. */
+export function closeViews(views: { st: StreetState; title: string; words: string }[], s: DrawContext, key = 'henge-close', date?: string): Group {
   const drawn = views.map(({ st }, i) => {
-    const frame: Frame = { at: [i === 0 ? -3.05 : 3.05, -0.2], width: 5.6, height: 3.9, field: 1.1, horizon: -0.9 };
-    return streetParts(st, frame, s.look.paper, s, `${key}:${i}`, false);
+    const x = i === 0 ? -3.05 : 3.05;
+    // Keep the hidden disc in frame even two nights away from Chicago's crossing.
+    const frame: Frame = date
+      ? { at: [x, 0], width: 5.6, height: 4.1, field: 2.45, horizon: 0 }
+      : { at: [x, -0.2], width: 5.6, height: 3.9, field: 1.1, horizon: -0.9 };
+    return streetParts(st, frame, s.look.paper, s, `${key}:${i}`, date ? 'compare' : 'close');
   });
   // The views, then paper over everything outside their windows, then the words beside the windows.
   const words = views.map(({ title, words }, i) => {
     const box = drawn[i]!.box, x = (box[0] + box[2]) / 2;
     return keyed(new Group(label(s, title, { color: INK, size: 0.58 }).moveTo([x, box[3] + 0.42]),
-      label(s, words, { color: SUN, size: NAME }).moveTo([x, box[1] - 0.42])), `${key}-words:${i}`);
+      label(s, words, { color: '#914500', size: NAME }).moveTo([x, box[1] - 0.42])), `${key}-words:${i}`);
   });
-  return keyed(new Group(...drawn.map((d) => d.g), ...windows(drawn.map((d) => d.box), s.look.paper, key), ...words), key);
+  const pair = new Group(...drawn.map((d) => d.g), ...windows(drawn.map((d) => d.box), s.look.paper, key), ...words);
+  if (date) pair.add(keyed(label(s, `${date}   ·   Dashed = hidden`, { color: INK, size: 0.56 }).moveTo([0, -3.16]), `${key}-date`));
+  return keyed(pair, key);
+}
+
+export const heightAbove = (height: number) => `${Math.abs(height).toFixed(2)}° ${height < 0 ? 'below' : 'above'}`;
+export interface SkylineState { bearing: number; metres: number; sun: Disc; rise: number }
+export function skylinePair({ bearing, metres, sun, rise }: SkylineState, s: DrawContext): Group {
+  return closeViews([0, rise].map(skyline => ({
+    st: { bearing, metres, suns: [sun], skyline },
+    title: skyline ? `Skyline +${skyline}°` : 'Flat horizon',
+    words: heightAbove(sun.altitude - skyline),
+  })), s, 'henge-skyline');
 }
 
 /** The disc step's state: the first half-Sun and full-Sun moments, with their dates and clock times. */

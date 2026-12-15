@@ -279,7 +279,7 @@ On stages under 600 px wide, each step opens on a close-up. The reader can [tour
 
 The planner measures painted bounds, descendant labels and sibling labels wholly inside the subjects. It opens on the comparison when that fits readably; otherwise it frames the changed artwork. An absent or unpainted subject is an error. For keyed view parts, use `s.opening(...picture.current.family().filter(m => keys.includes(m.key)))`.
 
-`{keep:true}` retains these subjects for later steps until another kept opening replaces them. A step's own opening wins for that step. `s.steps` supplies the parts named by its `opening` keys, or the whole drawing.
+`{keep:true}` retains these subjects for later steps until another kept opening replaces them. A step's own opening wins for that step. With `s.steps`, the same optional `opening` keys work on a local drawing, shared drawings and live steps. Rayner selects the parts across all the drawings after the step’s moves. Omit the keys to frame the whole drawing. See the two street views in [Manhattanhenge](../scenes/explainers/henge/scene.ts).
 
 `{zoom:2}` asks for at least a 2× opening even when the whole picture already reads. The planner clamps it to the subjects' fit and the reader's zoom limit. Combine it with `keep` for a continuing comparison. Reader crops omit neighbouring labels as whole units when their ink would be cut. Whole picture restores every label. Review still requires every teaching subject to be completely painted in an eligible tour stop and rejects partial visible label ink.
 
