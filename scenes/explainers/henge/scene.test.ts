@@ -43,7 +43,7 @@ const sink: Sink = { async frame() {} };
 
 const bare = () => new (class extends Scene { override async construct() {} })(sink);
 
-test('Henge both place scenarios expose their geometry at all thirteen resting steps', async () => {
+test('Henge both place scenarios expose their geometry at all sixteen resting steps', async () => {
   const oracle = JSON.parse(readFileSync(new URL('./fixtures/henge-sun.json', import.meta.url), 'utf8'));
   const checked: string[] = [];
   const project = await loadProject(Henge, import.meta.dirname, { atRest(scene, step, values) {
@@ -248,5 +248,44 @@ test('Henge globe: the place, the street carried on and the Sun overhead are whe
     const sun = piece(g, 'henge-globe:sun:aligned')!.seen!.lines[0]![0]!;
     close(toward(here, sun), 90 + REFRACTION, 0.003);
     assert.ok(toward(sun, meets) < 0.2);
+  }
+});
+
+test('one sunset runs down and right through all three projections, even between the two stops', async () => {
+  const project = await loadProject(Henge, import.meta.dirname);
+  for (const { Scene: Run, values } of project.scenarios) {
+    const place = values.place as Place;
+    const fixture = JSON.parse(readFileSync(new URL('./fixtures/henge-sun.json', import.meta.url), 'utf8')).places[place];
+    const date = fixture.alignments.full[0];
+    const [, seconds, bearing] = fixture.half.find(([d]: string[]) => d === date);
+    const samples = new Map<number, [number, number]>();
+    await new Run({ async frame(scene) {
+      if (!['descent', 'horizon'].includes(scene.currentStep?.name ?? '')) return;
+      const t = 'utc' in scene.state ? scene.state.utc : undefined;
+      if (typeof t !== 'number' || samples.has(t)) return;
+      const sun = scene.find('dusk-street-sun');
+      if (!sun) return;
+      const [x, y] = sun.center();
+      const offset = (x + 2.9) / 2.8, height = (y + 1.35) / 2.8;
+      const [u, v] = scene.find('dusk-plot-sun')!.center();
+      close((scene.find('dusk-plan-sun')!.center()[0] - 3.77) / 3.6, offset, 1e-5);
+      close((u - 3.77) / 3.6, offset, 1e-5);
+      close((v + 2.28) / 1.52, height, 1e-5);
+      samples.set(t, [offset, height]);
+    } }).run();
+    const motion = [...samples];
+    assert.ok(motion.length >= 250);
+    for (let i = 1; i < motion.length; i++) {
+      const [prev, [x, y]] = motion[i - 1]!, [time, [u, v]] = motion[i]!;
+      assert.ok(time > prev && time - prev < 1300);
+      assert.ok(u > x && v < y);
+    }
+    assert.ok(motion[0]![1][0] < -0.35);
+    const middle = motion.find(([, [x]]) => Math.abs(x) < 0.00001);
+    assert.ok(middle && middle[1][1] > 0.26);
+    const [end, [x, y]] = motion.at(-1)!;
+    close(end / 1000, seconds, 5);
+    close(x, bearing - fixture.bearing, 0.01);
+    close(y, 0, 1e-5);
   }
 });

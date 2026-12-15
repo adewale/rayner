@@ -1,9 +1,10 @@
-import { Scene, linear } from '../../../src/index.ts';
+import { Scene, smooth } from '../../../src/index.ts';
 import { depthOrder } from '../../../explain/geo.ts';
 import { checkStraight } from '../lib/straight.ts';
 import { setting, settingsOf, stage, answerOf, having, refuse } from '../../../explain/index.ts';
-import type { ExplainerMeta } from '../../../explain/index.ts';
-import { henge, eveningPair, shifted, declination, sunset, clock, dayName, REFRACTION, PLACES, OTHER, DATES } from './model.ts';
+import type { ExplainerMeta, DrawContext } from '../../../explain/index.ts';
+import { henge, atDusk, sunsetStops, eveningPair, shifted, declination, sunset, clock, dayName, REFRACTION, PLACES, OTHER, DATES } from './model.ts';
+import { streetAt, planAt, plotAt } from './dusk.ts';
 import type { Seen } from './model.ts';
 import { dome, year, look, globes, crossedBy } from './sky.ts';
 import { annual, overhead, offWest } from './picture.ts';
@@ -11,8 +12,8 @@ import { streetView, slotWidth, closeViews, heightAbove, skylinePair, halfAndFul
 import type { Disc, StreetState } from './place.ts';
 import type { YearState, LookState, DayAt } from './sky.ts';
 
-type Evening = { pass: 0 | 1; offset: number };
-type HengeState = YearState | LookState | Evening;
+type Evening = { pass: 0 | 1; offset: number; skyline: number };
+type HengeState = YearState | LookState | Evening | { utc: number };
 
 export default class Henge extends Scene {
   private readonly year = henge(settingsOf(this, Henge).place);
@@ -26,6 +27,9 @@ export default class Henge extends Scene {
       'https://www.6sqft.com/manhattanhenge-sunset-nyc-2025/',
       'https://www.nbcchicago.com/news/local/here-are-the-best-times-and-places-to-see-chicagohenge/2946913/',
       'https://en.wikipedia.org/wiki/Manhattanhenge',
+      'https://zeke.sikelianos.com/anyhenge/',
+      'https://anyhenge.ziki.boo/',
+      'https://cdnjs.cloudflare.com/ajax/libs/suncalc/1.9.0/suncalc.min.js',
       'https://en.wikipedia.org/wiki/Commissioners%27_Plan_of_1811',
       'https://www.openstreetmap.org/node/6997311896',
       'https://www.openstreetmap.org/node/42430673',
@@ -83,7 +87,6 @@ export default class Henge extends Scene {
       return `Day ${n > 0 ? '+' : ''}${n}`;
     };
     const otherDay = relativeDay(ev.other.date);
-    const counts = ['Once', 'Twice', 'Four times'];
     // Held on every frame by rayner check, the year's turn and the camera's descent included:
     // nothing the dome hides is drawn in front of it, and from the sphere's centre the street's
     // circle and the horizon are drawn straight.
@@ -92,8 +95,7 @@ export default class Henge extends Scene {
 
     const s = stage(this, { style: 'github-light', headingSize: 0.6 });
     await s.steps([
-      { id: 'street', title: 'Why does the Sun line up on so few evenings?', line: 'Predict: by tomorrow, will sunset shift by more than half a Sun’s width?',
-        predict: { options: ['Yes', 'No'], answer: radii > 1 ? 'Yes' : 'No' },
+      { id: 'street', title: 'Why does the Sun line up on so few evenings?', line: 'Choose one edge of the gap. Follow the Sun against it from night to night.',
         caption: `Look west down ${where.street} from ${where.name}. The buildings make a narrow slot. Tonight half the Sun fills it at the horizon. Call this Day 0. ${manhattan ? 'The Hayden Planetarium calls this Manhattanhenge' : 'Chicago calls this Chicagohenge'}. Since yesterday, sunset has shifted ${previousShift.toFixed(2)} of a Sun’s width. Come back to this exact spot tomorrow.`,
         state: { ...street, suns: [disc('aligned', firstHalf!, 'Day 0')], legend: 'Half Sun, true size' }, draw: streetView,
         opening: ['henge-view-window:0', 'henge-view-name:aligned', 'henge-view-legend'], describe: seenDown },
@@ -102,6 +104,57 @@ export default class Henge extends Scene {
         state: { ...street, suns: (['before', 'aligned', 'next', 'after'] as const).map((r) => disc(r, ev[r], relativeDay(ev[r].date))),
           aside: { name: otherDay, azimuth: ev.other.azimuth }, legend: 'Half Sun, true size. Dashed: behind the buildings' }, draw: streetView,
         opening: ['henge-view-window:0', 'henge-view-name:before', 'henge-view-name:aligned', 'henge-view-name:next', 'henge-view-name:after', 'henge-view-aside', 'henge-view-legend'], describe: seenDown },
+    ]);
+
+    // Two successive intervals on one trajectory. Both stops also work as stills.
+    const stops = sunsetStops(m.place, firstFull!.date);
+    const { centre, half } = stops;
+    const startTime = centre.utc - 150000;
+    // The clock is the only state. Keep coordinates out of machine identity:
+    // the last bits of trig can differ between the build and a browser.
+    const instant = (utc: number) => ({ utc: Math.round(utc) });
+    const between = (from: number, to: number) => (t: number) => instant(from + t * (to - from));
+    const sample = (st: HengeState) => atDusk(m.place, having(st, 'utc').utc);
+    const evening = between(startTime, stops.last.utc);
+    const path = Array.from({ length: 13 }, (_, i) => sample(evening(i / 12)));
+    const views = [
+      (st: HengeState, ctx: DrawContext) => streetAt(sample(st), where.metres, where.street, ctx),
+      (st: HengeState, ctx: DrawContext) => planAt(sample(st), ctx),
+      (st: HengeState, ctx: DrawContext) => plotAt(sample(st), path, ctx),
+    ] as const;
+    const describe = (st: HengeState) => {
+      const d = sample(st), seconds = Math.round((d.utc - centre.utc) / 1000);
+      const when = `${relativeDay(firstFull!.date)}, ${clock(m.place, d.utc)}.`;
+      if (!seconds) return `${when} The ray points down the street. The centre of the Sun is directly in the gap, ${heightAbove(d.height)} the flat horizon.`;
+      const height = Math.abs(d.height) < 0.001 ? 'on the horizon' : heightAbove(d.height) + ' the horizon';
+      return `${when} ${seconds} seconds after alignment. The Sun’s centre is ${height}, ${d.horizontal.toFixed(2)}° to the right.`;
+    };
+    await s.steps([
+      { id: 'descent', title: 'Watch the Sun enter the gap',
+        line: `${relativeDay(firstFull!.date)} · The dot at the foot of the map is you. Follow the Sun in all three views.`,
+        caption: `Two and a half minutes pass. The Sun moves down and right. When the ray from your position points straight along the street, the dot on the graph crosses the centre line. The Sun is still ${heightAbove(centre.height)} the flat horizon. The map points along the street and exaggerates the sideways movement.`,
+        stateAt: between(startTime, centre.utc), runTime: 4.5 },
+      { id: 'horizon', title: 'The Sun keeps going',
+        line: `${relativeDay(firstFull!.date)} · Same street, ${Math.round((half.utc - centre.utc) / 1000)} seconds later.`,
+        caption: `The Sun’s centre now touches the horizon, the horizontal line on the graph. Follow the ray above it. The Sun is already ${half.horizontal.toFixed(2)}° right of the street’s centre. The wall hides part of the disc. That’s how a Sun that filled the gap can miss the middle at sunset on the very same evening.`,
+        stateAt: between(centre.utc, half.utc), runTime: 4 },
+    ], { draw: views, describe });
+
+    await s.steps([{
+      id: 'sunset', kind: 'detail', title: 'When is sunset?',
+      line: 'Same evening, same street. Change only when you stop the clock.',
+      caption: 'Watch the ray as you change the stopping rule. Anyhenge uses SunCalc’s start of sunset, close to when the bottom of the Sun meets a flat horizon. Half Sun puts the centre there. Wikipedia describes the last edge disappearing. All three happen after the Sun lines up here. We use the same local model for each rule, ignoring distant terrain.',
+    }], {
+      draw: views, describe,
+      events: ['centre', 'start', 'half', 'last'],
+      labels: { centre: 'Street centre', start: 'Sunset start', half: 'Half Sun', last: 'Last edge' },
+      next: (st, event) => {
+        const target = instant(stops[event].utc);
+        return having(st, 'utc').utc === target.utc ? refuse('Already at this moment.') : target;
+      },
+    });
+
+    await s.steps([
       { id: 'overhead',
         title: `From above: sunset lines up with ${where.street}${manhattan ? ', sunrise does not' : ', and so does sunrise'}`,
         line: 'North is up; the grid is schematic. Gold arrows: the Sun at sunset and sunrise on an alignment day.',
@@ -118,38 +171,28 @@ export default class Henge extends Scene {
           `Earth from space, with ${st.name} on it. A red line carries the street on along the ground to a gold ring a quarter of the way round the globe, meeting it at ${Math.abs(st.meets.lat).toFixed(1)}° ${st.meets.lat >= 0 ? 'north' : 'south'}. The Sun stands overhead on that ring at half Sun on Day 0 and on the other city’s alignment day: ${st.suns.map((d) => `${d.name} at ${Math.abs(d.lat).toFixed(1)}° ${d.lat >= 0 ? 'north' : 'south'}`).join(', ')}.` },
       { id: 'sky', title: `June’s Sun sets ${offWest(june!.azimuth)}, December’s ${offWest(december!.azimuth).replace(' of west', '')}`,
         line: `Red: the street’s arc, rising from the horizon where the street points, ${offWest(m.bearing)}.`,
-        predict: {
-          prompt: 'From one December solstice to the next, how often will sunset cross the street’s direction?',
-          options: counts, answer: counts[[1, 2, 4].indexOf(m.ideal.length)]!,
-        },
         caption: `${where.city}’s sky as a dome, seen from outside, west of it. Each day the Sun’s centre goes round a circle about the celestial pole; the bold arc is its day, ending at a flat horizon. June’s circle lies more above the horizon and ends ${offWest(june!.azimuth)}, ${manhattan ? `${(june!.azimuth - m.bearing).toFixed(1)}° beyond the street` : 'far north of the street'}. December’s shorter path ends ${offWest(december!.azimuth)}${manhattan ? ', far short of it' : ', and the equinox path ends on the street'}. The circle shifts because Earth’s axis is tilted.`,
         state: { bearing: m.bearing, latitude: m.latitude, city: where.city, days: m.seasons.map(({ latitude, declination, azimuth, hourAngle }) => ({ latitude, declination, hourAngle, azimuth })) }, draw: dome },
     ]);
 
-    // The year as a turn of state: the view tweened over the orbital longitude, from the December
-    // solstice round to the next, redraws the day's circle from the model at every frame.
+    // The same clock now covers a year, from one December solstice to the next.
     const dayAt: DayAt = (longitude) => { const d = sunset(m.latitude, declination(longitude)); return { latitude: m.latitude, declination: d.declination, hourAngle: d.hourAngle, azimuth: d.azimuth }; };
     const start = this.winter;
-    await this.step('sweep', {
+    await s.steps([{
+      id: 'sweep', runTime: 4.5, stateAt: t => ({ ...start, longitude: start.longitude + 360 * t }),
       title: 'Follow the sunset through a year', line: 'Follow the gold sunset point along the horizon.',
       caption: `${answer}. From December the Sun’s daily circle slides north, and its sunset travels north with it. ${manhattan ? 'It passes the street, turns back in June, and passes it again.' : 'It reaches the street near the March equinox, turns back in June, and reaches it again near the September equinox.'} One fixed direction, crossed on the way out and on the way back. These circles come from an idealised circular orbit.`,
+    }], {
+      draw: (st, ctx) => year(having(st, 'longitude'), dayAt, ctx),
+      describe: st => yearWords(having(st, 'longitude'), dayAt),
     });
-    await s.clear({ runTime: 0.18 });
-    this.state = { ...start };
-    const sweep = s.view((st, _shown, drawing) => year(having(st, 'longitude'), dayAt, drawing));
-    s.opening(sweep);
-    await s.enter(sweep, { runTime: 0.24, describe: () => yearWords(having(this.state, 'longitude'), dayAt) });
-    await sweep.tween((t) => ({ ...start, longitude: start.longitude + (270 - start.longitude) * t }), { runTime: 4.5, rateFunc: linear });
 
     await s.steps([
       { id: 'crossings',
-        predict: {
-          prompt: 'Rotate the street to point 4° farther north than the northernmost sunset. How many crossings remain?',
-          options: ['None', 'One', 'Two'], answer: 'None',
-        }, title: `Across the street in ${month(firstHalf!.date)}, back across it in ${month(secondHalf!.date)}`, line: 'Find the two places where the gold curve cuts the street line.',
-        caption: `Every evening of 2026 as a chart. ${manhattan ? `The peak clears the street by just ${(Math.max(...m.year.map(d => d.azimuth)) - m.bearing).toFixed(1)}°. That small overshoot gives us two chances.` : 'The street line runs almost through due west.'} On a flat horizon the closest half Suns are ${dayName(firstHalf!.date)} (Day 0) and ${dayName(secondHalf!.date)}. Turn the street farther north and its line rises.`,
+        title: `Across the street in ${month(firstHalf!.date)}, back across it in ${month(secondHalf!.date)}`, line: 'Find the two places where the gold curve cuts the street line.',
+        caption: `Every evening of 2026 as a chart. ${manhattan ? `The peak clears the street by just ${(Math.max(...m.year.map(d => d.azimuth)) - m.bearing).toFixed(1)}°. That small overshoot gives us two chances.` : 'The street line runs almost through due west.'} On a flat horizon the closest half Suns are ${dayName(firstHalf!.date)} (Day 0) and ${dayName(secondHalf!.date)}. A street pointing above the peak would miss the sunset all year.`,
         state: { bearing: m.bearing, street: where.street, year: m.year, crossings: [firstHalf!, secondHalf!].map((e) => ({ date: e.date, name: dayName(e.date) })) }, draw: annual },
-      { id: 'beyond', title: 'A street the sunset never reaches',
+      { id: 'beyond', kind: 'detail', title: 'A street the sunset never reaches',
         line: 'Follow the street line back toward the peak. Where would the two dates meet?',
         caption: `The gold curve still records exactly the same evenings in ${where.city}. Only the street turned. Even at its northern limit the Sun falls short. Imagine sliding the line back through the peak and the crossings separate again, one on either side of June’s turning point. Try ${other.city} and compare how far apart the real dates are there.`,
         state: { bearing: Math.max(...m.year.map(day => day.azimuth)) + 4, street: 'New street', year: m.year, crossings: [] },
@@ -166,18 +209,16 @@ export default class Henge extends Scene {
     const UP = { pitch: 78, scale: 2.4 }, DOWN = { pitch: 3, scale: 6.5 };
     const eye = (t: number): LookState => ({ bearing: m.bearing, pitch: UP.pitch + (DOWN.pitch - UP.pitch) * t, scale: UP.scale * (DOWN.scale / UP.scale) ** t, day: day(alignment) });
     const names = { day: month(firstHalf!.date) };
-    await this.step('look', {
+    await s.steps([{
+      id: 'look', stateAt: t => eye(smooth(t)), runTime: 5,
+      opening: ['henge-look-window', 'henge-look-legend', 'henge-look-sides', 'henge-look-sun'],
       kind: 'detail',
       title: 'From the sky to the street: bearing and height in one view', line: 'Stand at the dome’s centre and lower your eyes along the street.',
       caption: `Stand in the street, at the dome’s centre, and lower your eyes along the street’s circle to the horizon: the street views earlier are this view, narrowed. From the centre, the street’s circle, the horizon and the buildings’ edges stay straight, as a camera sees them. Left and right say whether the Sun is centred between the buildings; up and down say how much of its disc is above the horizon. The buildings and disc here are schematic.`,
+    }], {
+      draw: (st, ctx) => look(having(st, 'pitch'), ctx.look.paper, names, ctx),
+      describe: st => lookWords(having(st, 'pitch'), names),
     });
-    await s.clear({ runTime: 0.18 });
-    this.state = { ...eye(0) };
-    const streetLook = s.view((st, _shown, drawing) => look(having(st, 'pitch'), drawing.look.paper, names, drawing));
-    // The phone opens on the camera's window and its legend; the sky's lines run on past the window, under the paper.
-    s.opening(...streetLook.current.family().filter((part) => ['henge-look-window', 'henge-look-legend', 'henge-look-sides', 'henge-look-sun'].includes(part.key ?? '')));
-    await s.enter(streetLook, { runTime: 0.24, describe: () => lookWords(having(this.state, 'pitch'), names) });
-    await streetLook.tween((t) => ({ ...eye(t) }), { runTime: 5 });
 
     const raisedDate = manhattan ? '2026-05-28' : '2026-03-19';
     const raised = eveningPair(m.place, raisedDate).centre;
@@ -190,6 +231,9 @@ export default class Henge extends Scene {
         draw: halfAndFull, opening: ['henge-close-window:0', 'henge-close-window:1', 'henge-close-words:0', 'henge-close-words:1'],
         describe: st =>
           `Two close views down the street at true size. Left: half Sun on ${st.half.date} at ${st.half.clock}, its centre on the horizon in the slot between the buildings. Right: full Sun on ${st.full.date} at ${st.full.clock}, its lower edge on the horizon.` },
+    ]);
+
+    await s.steps([
       { id: 'skyline', kind: 'detail', title: 'What counts as the horizon?', line: `${dayName(raisedDate)} at ${clock(m.place, raised.utc)}. Keep the Sun fixed. Compare the height of its centre above each horizon.`,
         caption: `Cover half a degree of sky at the far end of the street. The Sun still crosses the middle at the same time, but less of it shows. ${manhattan ? 'With that extra height the model picks 28 and 29 May, like Hayden, but 13 and 14 July, two days later than Hayden. The half degree is an experiment. Your skyline depends on where you stand.' : 'The model now picks 19 March for half Sun. Stand somewhere with a lower skyline and the best evening can change again.'}`,
         state: { ...street, sun: disc('centre', raised), rise: 0.5 }, draw: skylinePair,
@@ -199,36 +243,37 @@ export default class Henge extends Scene {
 
     // Keep the evening fixed across both views. Only the stopping rule differs.
     const pair = (state: HengeState) => {
-      const { pass, offset } = having(state, 'offset');
+      const { pass, offset, skyline } = having(state, 'offset');
       const date = shifted(m.aligned.half[pass]!.date, offset);
       const { half, centre } = eveningPair(m.place, date);
       const x = off(half);
-      return { date: dayName(date), views: [
-        { st: { ...street, suns: [disc('half', half)] }, title: 'At the horizon', words: `${Math.abs(x).toFixed(2)}° ${x < 0 ? 'left' : 'right'}` },
-        { st: { ...street, suns: [disc('centre', centre)] }, title: 'At street centre', words: heightAbove(centre.altitude + REFRACTION) },
+      return { date: dayName(date), skyline, views: [
+        { st: { ...street, skyline, suns: [disc('half', half)] }, title: 'Flat horizon', words: `${Math.abs(x).toFixed(2)}° ${x < 0 ? 'left' : 'right'}` },
+        { st: { ...street, skyline, suns: [disc('centre', centre)] }, title: 'Street centre', words: heightAbove(centre.altitude + REFRACTION - skyline) },
       ] };
     };
-    this.state = { pass: 0, offset: 0 };
+    this.state = { pass: 0, offset: 0, skyline: 0 };
     await s.steps([{
       id: 'window', title: 'One evening, two moments', line: 'Left, stop at half Sun. Right, stop when the Sun lines up with the street.',
-      caption: `Try Next day. If the Sun sets right of centre, it passed the middle earlier, while higher. The dashed part is hidden by walls or ground. Switch to the other season and try a day later there. Which way does the disc move now? Both views use a flat horizon and the same approximate correction for the air.`,
+      caption: 'Advance one day at a time. In the other season the nightly shift reverses. Toggle the skyline to hide the lowest half degree of sky. Both moments stay fixed. On the left the centre stays at the flat horizon. On the right the height is measured from the visible edge. Dashed outlines trace hidden parts of the Sun.',
       opening: ['henge-pair-window:0', 'henge-pair-window:1', 'henge-pair-words:0', 'henge-pair-words:1', 'henge-pair-date'],
     }], {
-      events: ['earlier', 'later', 'season'],
-      labels: { earlier: 'Previous day', later: 'Next day', season: 'Other season' },
+      events: ['earlier', 'later', 'season', 'skyline'],
+      labels: { earlier: 'Previous day', later: 'Next day', season: 'Other season', skyline: 'Toggle skyline' },
       next: (state, event) => {
-        const { pass, offset } = having(state, 'offset');
-        if (event === 'season') return { pass: pass === 0 ? 1 : 0, offset };
-        const day = offset + (event === 'earlier' ? -1 : 1);
-        return Math.abs(day) > 2 ? refuse('These five evenings bracket the closest half Sun.') : { pass, offset: day };
+        const night = having(state, 'offset');
+        if (event === 'skyline') return { ...night, skyline: night.skyline ? 0 : 0.5 };
+        if (event === 'season') return { ...night, pass: night.pass === 0 ? 1 : 0 };
+        const day = night.offset + (event === 'earlier' ? -1 : 1);
+        return Math.abs(day) > 2 ? refuse('These five evenings bracket the closest half Sun.') : { ...night, offset: day };
       },
       draw: (state, ctx) => {
-        const { date, views } = pair(state);
-        return closeViews(views, ctx, 'henge-pair', date);
+        const { date, views, skyline } = pair(state);
+        return closeViews(views, ctx, 'henge-pair', `${date} · ${skyline ? '+0.5° skyline' : 'flat'}`);
       },
       describe: state => {
-        const { date, views } = pair(state);
-        return `${date}. At half Sun the centre is ${views[0]!.words} of the street’s centre line. When it crosses that line it is ${views[1]!.words} the horizon.`;
+        const { date, views, skyline } = pair(state);
+        return `${date}. ${skyline ? 'Skyline raised half a degree.' : 'Flat horizon.'} At the flat horizon the centre is ${views[0]!.words} of the street’s centre line. When it crosses that line it is ${views[1]!.words} the visible edge.`;
       },
     });
   }

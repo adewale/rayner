@@ -541,3 +541,55 @@ test('a shared drawing frames the requested subjects after a move, then restores
   } }).run();
   assert.deepEqual(seen, [['Fixed', '1'], ['2'], ['whole', 'whole']]);
 });
+
+test('stateAt samples a nonlinear model on a linear clock for both drawings and deterministic seeking', async () => {
+  class Fall extends Scene {
+    override state = { time: 0, y: 0 };
+    override async construct() {
+      await stage(this).steps([
+        { id: 'fall', title: 'Fall', caption: 'Follow the two marks.', runTime: 1,
+          stateAt: t => ({ time: t, y: 1 - t * t }) },
+        { id: 'land', title: 'Landing', caption: 'Hold still.' },
+      ], { draw: [
+        st => keyed(new Text('A').moveTo([-2, st.y]), 'left'),
+        st => keyed(new Text('B').moveTo([2, -st.y]), 'right'),
+      ] });
+    }
+  }
+  const trace = new TraceSink();
+  const frames = new Map<number, { t: number; image: string }>();
+  const scene = new Fall(new FanSink([trace, {
+    async frame(s) {
+      const { time: t } = s.state as { time: number };
+      if (!(t > 0 && t < 1)) return;
+      assert.ok(Math.abs(s.find('left')!.center()[1] - (1 - t * t)) < 1e-6);
+      assert.ok(Math.abs(s.find('right')!.center()[1] + (1 - t * t)) < 1e-6);
+      frames.set(s.frameCount, { t, image: toSvgString(s) });
+    },
+  }]));
+  await scene.run();
+  assert.equal(frames.size, scene.fps - 1);
+  const first = frames.keys().next().value!;
+  for (const [f, sample] of frames) assert.ok(Math.abs(sample.t - (f - first + 1) / scene.fps) < 1e-8);
+  const mid = first + Math.floor(scene.fps / 2) - 1;
+  assert.equal(toSvgString(await renderFrame(Fall, mid)), frames.get(mid)!.image);
+  assert.deepEqual(trace.steps().map(r => [r.meta.timed, r.after]), [
+    [true, { time: 1, y: 0 }], [undefined, { time: 1, y: 0 }],
+  ]);
+});
+
+test('a timed step cannot compete with a state or an event, or use a fictitious interval', async () => {
+  const sample = (time: number) => ({ time });
+  for (const [changes, rules] of [
+    [{ state: {} }, {}], [{ runTime: 0 }, {}], [{ runTime: Infinity }, {}], [{ stateAt: false }, {}],
+    [{}, { events: ['drop'], next: () => sample(1) }],
+  ] as const) {
+    class Invalid extends Scene {
+      override async construct() {
+        await stage(this).steps([{ id: 'bad', title: 'Bad', caption: 'Bad', stateAt: sample, ...changes }] as any,
+          { draw: () => new Text('unused'), ...rules } as any);
+      }
+    }
+    await assert.rejects(new Invalid(new TraceSink()).run(), /bad needs stateAt/);
+  }
+});

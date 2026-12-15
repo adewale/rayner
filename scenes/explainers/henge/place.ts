@@ -67,8 +67,8 @@ function streetParts(st: StreetState, frame: Frame, paper: string, s: DrawContex
   const sky = seenFrom({ body: { radius: 1, fill: 'none', stroke: 'none', key: `${key}:body` }, parts }, vp, { ...o, key: `${key}:seen` });
   const ground = new Rectangle({ width: frame.width, height: horizonY - bottom + 0.02, fill: paper, stroke: 'none' }).moveTo([frame.at[0], (horizonY + bottom - 0.02) / 2]);
   const rise = o.scale * Math.tan((st.skyline ?? 0) * rad);
-  const skyline = rise > 0 ? [new Rectangle({ width: frame.width, height: rise, fill: MUTED, stroke: 'none' })
-    .moveTo([frame.at[0], horizonY + rise / 2])] : [];
+  const skyline = rise > 0 ? [keyed(new Rectangle({ width: frame.width, height: rise, fill: MUTED, stroke: 'none' })
+    .moveTo([frame.at[0], horizonY + rise / 2]), `${key}:skyline`)] : [];
   const { road, walls } = canyon(st.bearing, street(st.metres));
   const box = [left, bottom, right, frame.at[1] + frame.height / 2] as const;
   const roadShape = shape(clip(flat(road, vp, o), box), { fill: ROAD, stroke: 'none' });
@@ -86,7 +86,7 @@ function streetParts(st: StreetState, frame: Frame, paper: string, s: DrawContex
     const fill = new Circle({ radius: outline.width() / 2, fill: SUN, stroke: 'none' }).moveTo(outline.center());
     return keyed(fill, `${key}:mark:${st.suns[i]!.key}`);
   }) : [];
-  const g = new Group(sky, ...markers, keyed(new Group(ground, ...skyline, roadShape, ...wallShapes), `${key}:street`), ...outlines);
+  const g = new Group(sky, ...markers, ...skyline, keyed(new Group(ground, roadShape, ...wallShapes), `${key}:street`), ...outlines);
   if (mode === 'named') {
     // Put each label in the first row where it clears the others.
     const ends: number[] = [];

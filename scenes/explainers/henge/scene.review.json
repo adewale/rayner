@@ -12,6 +12,9 @@
     { "step": "crossings", "opening": true, "targets": [{ "key": "henge-annual" }, { "key": "henge-annual-date:0" }, { "key": "henge-annual-date:1" }, { "key": "henge-annual-street" }] },
     { "step": "look", "opening": true, "targets": [{ "key": "henge-look-window" }, { "key": "henge-look-sun" }, { "key": "henge-look-legend" }, { "key": "henge-look-sides" }] },
     { "step": "disc", "opening": true, "targets": [{ "key": "henge-close-window:0" }, { "key": "henge-close-window:1" }, { "key": "henge-close-words:0" }, { "key": "henge-close-words:1" }] },
+    { "step": "descent", "opening": true, "targets": [{ "key": "dusk-street-sun" }, { "key": "dusk-plan-sun" }, { "key": "dusk-plot-sun" }, { "text": "Height above horizon" }] },
+    { "step": "horizon", "opening": true, "targets": [{ "key": "dusk-street-sun" }, { "key": "dusk-plan-sun" }, { "key": "dusk-plot-sun" }, { "text": "Height above horizon" }] },
+    { "step": "sunset", "opening": true, "targets": [{ "key": "dusk-street-sun" }, { "key": "dusk-plan-sun" }, { "key": "dusk-plot-sun" }, { "text": "Height above horizon" }] },
     { "step": "skyline", "opening": true, "targets": [{ "key": "henge-skyline-window:0" }, { "key": "henge-skyline-window:1" }, { "key": "henge-skyline-words:0" }, { "key": "henge-skyline-words:1" }] },
     { "step": "window", "opening": true, "targets": [{ "key": "henge-pair-window:0" }, { "key": "henge-pair-window:1" }, { "key": "henge-pair-words:0" }, { "key": "henge-pair-words:1" }, { "key": "henge-pair-date" }] }
   ]

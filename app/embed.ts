@@ -206,6 +206,23 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     ledeTitle = el('strong'),
     ledeLine = el('span', undefined, 'line');
   lede.append(ledeKicker, ledeTitle, ledeLine);
+  const replay = el('button', t.replayMotion, 'button motion-control');
+  replay.type = 'button';
+  replay.hidden = true;
+  // Pause at a frame boundary. The first frame on resume re-anchors the wall clock.
+  let pause: { wait: Promise<void>; resume: () => void } | undefined;
+  const resume = () => { pause?.resume(); pause = undefined; };
+  replay.addEventListener('click', () => {
+    if (!started || scenarioLoad.kind !== 'ready') return;
+    if (!isPlaying()) { revealStage(); void animate(true); return; }
+    if (pause) resume();
+    else {
+      let release!: () => void;
+      const wait = new Promise<void>(resolve => { release = resolve; });
+      pause = { wait, resume: release };
+    }
+    replay.textContent = pause ? t.resumeMotion : t.pauseMotion;
+  });
   const caption = el('p', undefined, 'caption');
   caption.setAttribute('aria-live', 'polite');
   // The resting picture in words, for readers who cannot see it or cannot read its labels:
@@ -381,7 +398,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   if (window.parent !== window) foot.append(wayOut);
   // One card: its header (the title and the scenarios), the picture mounted under it, the stepper
   // row, the words, the rows that open under them, then the footer.
-  player.append(head, frame, stepper, words, notice, transcript, foot, summary, ledeRuler);
+  player.append(head, frame, stepper, replay, words, notice, transcript, foot, summary, ledeRuler);
   // A frame the loader sizes to its content has no viewport height to fit: the card takes
   // the page's width, and the host page scrolls (embed.css, --player-reserve).
   const sizedToContent = window.parent !== window && params.has(PAGE_QUERY.parentOrigin);
@@ -782,6 +799,8 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   function chrome() {
     const step = currentStep(),
       words = stepWords(step);
+    replay.hidden = step.meta?.timed !== true || reduced();
+    replay.textContent = isPlaying() ? pause ? t.resumeMotion : t.pauseMotion : t.replayMotion;
     caption.textContent = words.caption;
     fillLede(ledeKicker, ledeTitle, ledeLine, selected, words);
     if (changes) fillChanges(changes, step);
@@ -1153,7 +1172,8 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
       if (derived) describePicture(step, derived);
       if (changes) fillChanges(changes, { ...step, watched: pictures.get(pictureKey(at, step, kept))?.watched ?? step.watched });
       // Reduced motion: no animation, but the old picture fades out over the new one, so the change is still seen.
-      const old = reduced() ? stage.querySelector('svg') : null;
+      // The poster belongs to the default step. Never lay it over a direct link.
+      const old = started && reduced() ? stage.querySelector('svg') : null;
       old?.classList.add('leaving');
       old?.addEventListener('animationend', () => old.remove());
       stage.replaceChildren(...container.childNodes, ...(old ? [old] : []));
@@ -1416,6 +1436,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   function leaveStep(next: Playback) {
     const previous = playback;
     previous.scope.abort();
+    resume();
     if ('run' in previous && (!('run' in next) || previous.run !== next.run)) previous.run.cancel();
     sound?.stop();
     playback = next;
@@ -1483,7 +1504,9 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
             finish(true);
             throw new StopScene();
           }
-          yield* wait(aim.sink.frame(scene, aim.drawn++ ? dt : 0));
+          const held = pause;
+          if (held) yield* wait(held.wait);
+          yield* wait(aim.sink.frame(scene, aim.drawn++ && !held ? dt : 0));
           attach(go);
           playback = {kind:'playing', scope:go.scope, run};
           fill(aim.index, (scene.frameCount - aim.frame0) / (aim.still - aim.frame0));

@@ -98,16 +98,16 @@ export function sunFrom(place: Place, utc: number) {
   return { utc, azimuth: v.azimuth, altitude: v.altitude - parallax, declination: s.declination, hourAngle, semidiameter: s.semidiameter, overhead: s.overhead };
 }
 export type Seen = ReturnType<typeof sunFrom>;
-export type Kind = 'half' | 'full';
+export type Kind = 'half' | 'full' | 'last';
 /** How far below the flat horizon the Sun's centre is at each event: refraction lifts it by REFRACTION. */
-export const target = (kind: Kind, semidiameter: number) => -REFRACTION + (kind === 'full' ? semidiameter : 0);
+export const target = (kind: Kind, semidiameter: number) => -REFRACTION + ({ full: 1, half: 0, last: -1 }[kind] * semidiameter);
 const DAY = 86400000;
 /** The UTC midnight that starts a date, 'YYYY-MM-DD'. */
 export const midnight = (date: string) => Date.parse(`${date}T00:00:00Z`);
 /** A date moved by `days`. */
 export const shifted = (date: string, days: number) => new Date(midnight(date) + days * DAY).toISOString().slice(0, 10);
 /**
- * The evening moment of half or full Sun at a place on a date: bisection on the Sun's altitude between the
+ * The evening moment of full Sun, half Sun or last contact at a place on a date: bisection on the Sun's altitude between the
  * place's mean solar noon and twelve hours later, where it only falls, once. `lift` raises the horizon by that many
  * degrees (refraction kept at 34′), for asking how buildings or terrain above the flat horizon would move the dates.
  */
@@ -224,4 +224,23 @@ export function eveningPair(place: Place, date: string) {
     else hi = mid;
   }
   return { half, centre: { ...sunFrom(place, (lo + hi) / 2), date } };
+}
+
+/** One physical instant is the only moving input to all three projections.
+ * Azimuth increases to the right as we face west. The constant correction is
+ * the same near-horizon approximation used by the year and evening pair. */
+export function atDusk(place: Place, utc: number) {
+  const sun = sunFrom(place, utc);
+  return { utc, horizontal: sun.azimuth - PLACES[place].bearing, height: sun.altitude + REFRACTION, radius: sun.semidiameter };
+}
+export type Dusk = ReturnType<typeof atDusk>;
+
+/** Same evening, different definitions. SunCalc 1.9.0 uses -0.3° geometric
+ * altitude for sunsetStart. Apply its threshold to our observer and orbit. */
+export function sunsetStops(place: Place, date: string) {
+  const { centre, half } = eveningPair(place, date);
+  const start = moment(place, date, 'half', REFRACTION - 0.3);
+  const last = moment(place, date, 'last');
+  return { centre: atDusk(place, centre.utc), start: atDusk(place, start.utc),
+    half: atDusk(place, half.utc), last: atDusk(place, last.utc) };
 }

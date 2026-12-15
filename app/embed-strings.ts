@@ -56,6 +56,9 @@ export interface Chrome {
   open: string;
   /** The loader's name for the frame when the host gives none. */
   frame: string;
+  replayMotion: string;
+  pauseMotion: string;
+  resumeMotion: string;
   reducedMotion: string;
   copied: string;
   /** A notice when the URL names a step this scenario does not have. */
@@ -169,6 +172,7 @@ const EN: Chrome = {
   madeWith: 'Made with Rayner',
   open: 'Open the explainer',
   frame: frameTitle('en'),
+  replayMotion: 'Replay motion', pauseMotion: 'Pause motion', resumeMotion: 'Resume motion',
   reducedMotion: 'Reduced motion is on, so the finished step is shown.',
   copied: 'Link copied.',
   noStep: (step) => `This scenario has no “${step}” step, so it opens at the first step.`,
@@ -249,6 +253,7 @@ const FR: Chrome = {
   madeWith: 'Réalisé avec Rayner',
   open: 'Ouvrir l’explication',
   frame: frameTitle('fr'),
+  replayMotion: 'Revoir l’animation', pauseMotion: 'Pause', resumeMotion: 'Reprendre',
   reducedMotion: 'Les animations sont réduites : l’étape s’affiche terminée.',
   copied: 'Lien copié.',
   noStep: (step) => `Ce scénario n’a pas d’étape « ${step} » : il s’ouvre à la première étape.`,

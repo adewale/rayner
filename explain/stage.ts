@@ -1,6 +1,7 @@
 import type { SceneInputs } from '../src/scene.ts';
 import { Mobject, Group, Rectangle, Circle, Text, FadeIn, FadeOut, Transform, keyed } from '../src/index.ts';
-import { modelViews, turnAction, view, View, ViewSync, type SyncOptions, type ViewPlace } from './view.ts';
+import { linear } from '../src/rate.ts';
+import { tweenState, modelViews, turnAction, view, View, ViewSync, type SyncOptions, type ViewPlace } from './view.ts';
 import { Animation, AnimationGroup, Succession } from '../src/animation.ts';
 import { stateTarget } from './state.ts';
 import { Machine, type MachineSpec, type Transition } from './machine.ts';
@@ -139,11 +140,15 @@ type Picture<S extends object, Sh extends object> = StagedStepsOptions & {
   describe?: (state: S) => string;
 };
 type Shared = Story & { draw?: never; opening?: readonly string[]; describe?: never };
-type Recorded<S, Sh> = Shared & { state?: S; shown?: Sh; send?: never; live?: never };
+type Recorded<S, Sh> = Shared & { shown?: Sh; send?: never; live?: never } & (
+  | { state?: S; stateAt?: never; runTime?: never }
+  /** Physical time runs linearly from 0 to 1. The last sample is the resting state. */
+  | { stateAt: (t: number) => S; runTime?: number; state?: never }
+);
 type Guided<E> = Shared & {
   send?: readonly E[]; state?: never; shown?: never;
   /** Let readers try the rules here. Mark every such step, or omit for the last move. */
-  live?: true;
+  live?: true; stateAt?: never; runTime?: never;
 };
 type Rules<S extends object, E extends string> = Pick<MachineSpec<S, E>, 'events' | 'next' | 'end' | 'runTime' | 'labels'>;
 type Motion<S, Sh, E> = {
@@ -610,6 +615,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
   // step after a custom scene. A caption alone should never cause a redraw.
   const begin = (step: Story, kind: StepKind) => scene.step(step.id, {
     title: step.title, line: step.line, caption: step.caption,
+    ...('stateAt' in step && typeof step.stateAt === 'function' ? { timed: true } : {}),
     ...(step.audio ? { audio: step.audio } : {}), ...(kind !== 'main' ? { kind } : {}), ...(step.predict ? { predict: step.predict } : {}),
   });
 
@@ -625,6 +631,13 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
       ? pictures.flatMap(p => p.family().filter(m => keys.includes(m.key ?? '')))
       : pictures));
     for (const step of list) {
+      if ('stateAt' in step || 'runTime' in step) {
+        if (!('draw' in options) || 'events' in options || 'state' in step ||
+            !('stateAt' in step) || typeof step.stateAt !== 'function' ||
+            ('runTime' in step && step.runTime !== undefined &&
+              (typeof step.runTime !== 'number' || !Number.isFinite(step.runTime) || step.runTime <= 0)))
+          throw new TypeError(`s.steps(): ${step.id} needs stateAt(t) with a shared drawing, no state or events, and a positive finite runTime`);
+      }
       if ('live' in step && step.live !== undefined && (step.live !== true || !('events' in options)))
         throw new TypeError(`s.steps(): ${step.id} needs live: true and a model with events and next to offer reader controls`);
     }
@@ -648,7 +661,8 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         await begin(step, step.kind ?? listKind);
         if (!pictures) await api.clear({ runTime: 0.18 });
         if (!live) {
-          const state = step.state === undefined ? scene.state : cloneJson(step.state, 's.steps()', 'state') as S;
+          const state = step.stateAt ? cloneJson(step.stateAt(0), 's.steps()', 'stateAt(0)') as S
+            : step.state === undefined ? scene.state : cloneJson(step.state, 's.steps()', 'state') as S;
           const shown = step.shown === undefined ? scene.shown : cloneJson(step.shown, 's.steps()', 'shown') as Sh;
           const changed = JSON.stringify(state) !== JSON.stringify(scene.state) || JSON.stringify(shown) !== JSON.stringify(scene.shown);
           if (!pictures) {
@@ -668,6 +682,9 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
             machine = new Machine(scene, { events, next, labels, end, runTime, views: pictures,
               transition: transition && (t => transition(t.choreograph(primary), t)) });
           }
+        }
+        if (step.stateAt) {
+          await tweenState(scene, step.stateAt, { views: pictures, runTime: step.runTime ?? 1, rateFunc: linear });
         }
         if (machine && step.send !== undefined) await machine.sendSequence(step.send);
         if (step.live) machine!.offer();

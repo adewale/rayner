@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { sky, eveningPair, declination, sunset, sunrise, crossings, henge, sunFrom, moment, aligned, along, clock, DATES, PLACES, TILT, REFRACTION, type Place } from './model.ts';
+import { sky, sunsetStops, eveningPair, declination, sunset, sunrise, crossings, henge, sunFrom, moment, aligned, along, clock, DATES, PLACES, TILT, REFRACTION, type Place } from './model.ts';
 import { fc, params } from '../lib/pbt.ts';
 import { azAlt, dayPath, streetCircle, sunsetOf, poleOf } from './sky.ts';
 
@@ -243,4 +243,23 @@ test('Henge paired views bracket the street crossing against independent half an
     }
   }
   assert.throws(() => eveningPair('manhattan', '2026-12-21'), RangeError);
+});
+
+test('Henge stopping rules differ on the same date even with one observer and constant refraction', () => {
+  for (const place of PLACE_KEYS) {
+    const fixture = sunFixture.places[place];
+    const date = fixture.alignments.full[0];
+    const { centre, start, half, last } = sunsetStops(place, date);
+    assert.ok(centre.utc < start.utc && start.utc < half.utc && half.utc < last.utc);
+    assert.ok(centre.horizontal < start.horizontal && start.horizontal < half.horizontal && half.horizontal < last.horizontal);
+    close(start.height - sunFixture.refraction, -0.3, 0.00001);
+    close(half.height, 0, 0.00001);
+    close(last.height, -last.radius, 0.00001);
+    const full = (fixture.full as Row[]).find(([d]) => d === date)!;
+    const middle = (fixture.half as Row[]).find(([d]) => d === date)!;
+    close(start.utc / 1000, full[1], 10);
+    close(half.utc / 1000, middle[1], 5);
+    // Over the last few minutes, going down the second radius takes nearly as long as the first.
+    close(last.utc / 1000 - middle[1], middle[1] - full[1], 6);
+  }
 });

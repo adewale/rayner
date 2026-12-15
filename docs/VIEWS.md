@@ -2,6 +2,26 @@
 
 Give `stage(this).steps(list, { draw })` one drawing or a list of drawings for the same model. [The bucket](DOMAIN-MODEL.md#state-presentation-and-a-picture) shows how an author can change the count or the label independently. [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle) sends moves and lets the model compute the new state.
 
+## One clock, several pictures
+
+In [Manhattanhenge](../scenes/explainers/henge/scene.ts) a sunset passes through the middle of a street. The Sun continues to move. By the time its centre reaches the horizon, it is already behind part of a building. Give the street, map and graph the **same instant**. To make the alignment legible at any reading speed, end a step there.
+
+```ts
+const interval = (from: number, to: number) =>
+  (t: number) => ({ utc: Math.round(from + t * (to - from)) });
+
+await s.steps([
+  { id: 'descent', title: 'In the gap', caption: 'The Sun lines up while still above the horizon.',
+    stateAt: interval(start, aligned), runTime: 4.5 },
+  { id: 'horizon', title: 'At the horizon', caption: 'The Sun has kept moving to the right.',
+    stateAt: interval(aligned, sunset), runTime: 4 },
+], { draw: [street, map, graph], describe });
+```
+
+Here `start`, `aligned` and `sunset` are times in the model. `runTime` is playback time in seconds. Rayner samples `stateAt(t)` on a linear clock from 0 to 1, redraws all three views together and keeps the last sample. The state here is just `{ utc: number }` in milliseconds. Each drawing computes its geometry from that instant. Keep the same parts throughout each interval. The player provides pause, resume and replay. Reduced motion and direct step links show the endpoint. Pausing does not create a new address.
+
+For a controlled comparison, let the reader change one input. The skyline event returns `{ ...night, skyline: night.skyline ? 0 : 0.5 }`. The time, date and position of the Sun stay fixed. The visible fraction and description change together. Undo and a link to the changed case come from the ordinary event history.
+
 ## One change, several pictures
 
 In the [cinema](../recipes/how-rayner-works/scene.ts), the seating plan and the sign read the same facts. Start with Ada in A and Bo in C. Let the reader try two different actions from the same row.

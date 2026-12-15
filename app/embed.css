@@ -300,3 +300,4 @@ h2{font-size:1rem;line-height:1.4;margin:24px 0 8px;text-wrap:balance}
   .step-bar [data-state=current]::before{height:10px;border:3px solid Highlight;background:Canvas}
   .step-bar [data-state=current] .fill{display:none}
 }
+.player>.motion-control{margin:0 var(--inset) 8px;min-height:44px;font-size:.9375rem}
