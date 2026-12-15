@@ -200,8 +200,8 @@ export default class MermaidExplainer extends Scene {
       line: missing
         ? 'One DECISION_BRANCH_UNLABELED warning per unlabelled edge, named by its id.'
         : swapped
-          ? 'The dot follows the yes edge as drawn: from Cached to Database.'
-          : 'The dot follows yes straight to Reply. Would reversing the labels change the report?',
+          ? 'Yes leads to Database. The verifier accepts that route even though it mishandles a hit.'
+          : 'Yes leads to Reply. Would swapping the labels change the report?',
       caption: missing
         ? `${UNLABELED}. ${NAMING} Both arrows still render. ${answer}.`
         : `Both exits carry labels and the diagram renders. Follow yes to ${swapped ? 'Database, even though a cache hit should go straight to Reply' : 'Reply, exactly where a cache hit should go'}. Look at the last line of the report. ${answer}.`,
@@ -235,7 +235,7 @@ export default class MermaidExplainer extends Scene {
         kind: 'detail',
         title: 'Cut the end off an edge, and verify returns ok: false',
         line: 'With no node at the end of its last arrow, can this source be drawn at all?',
-        caption: `The last arrow has no destination. This pinned renderer cannot draw it, so RENDER_FAILED makes ok false. UNSUPPORTED_SYNTAX identifies the dangling edge. The failure establishes a rendering problem without needing to know what a cache should do.`,
+        caption: `Compare the last line with the original edge to Database. Its arrow has no destination. This pinned renderer cannot draw it, so RENDER_FAILED makes ok false. UNSUPPORTED_SYNTAX identifies the dangling edge. The failure establishes a rendering problem without needing to know what a cache should do.`,
         state: { broken: { source: broken, ...BROKEN_REPORT } },
         draw: brokenPicture,
       },
@@ -244,8 +244,8 @@ export default class MermaidExplainer extends Scene {
     if (swapped) {
       await this.step('flagged', {
         kind: 'detail',
-        title: 'Delete both labels, and the verifier warns twice',
-        line: 'Does a missing label turn ok false too?',
+        title: 'Two arrows without labels produce two warnings',
+        line: 'Both arrows have destinations. Can the renderer draw them without labels?',
         caption: `${UNLABELED}. ${NAMING} The warnings identify the unlabelled paths to Reply and Database. The diagram still renders, so ok stays true. A missing label is structural information the verifier can detect. Choosing the correct label needs task knowledge.`,
       });
       await s.clear();
@@ -264,7 +264,7 @@ export default class MermaidExplainer extends Scene {
         kind: 'detail',
         title: 'Two set_label operations clear both warnings',
         line: 'Each operation names the edge it changes by its id.',
-        caption: 'set_label changes the label of a named edge. Here yes goes on A->B#0 and no on A->C#0, removing the missing-label warnings. That repairs the structural omission. It does not make the warning rule a test of cache behavior.',
+        caption: 'With both destinations intact, set_label changes the label of a named edge. Here yes goes on A->B#0 and no on A->C#0, removing the missing-label warnings. That repairs the structural omission. It does not make the warning rule a test of cache behavior.',
       });
       await s.clear();
       const repaired = await s.show({ source: BAD }, { box: 'main' });
@@ -288,7 +288,7 @@ export default class MermaidExplainer extends Scene {
     await this.step('meaning', {
       title: 'Two clean reports. Which diagram handles a hit?',
       line: 'Follow yes. Only one path takes a hit straight to Reply.',
-      caption: `${edit === 'complete' ? NAMING + ' ' : ''}Both diagrams have a yes branch and a path to Database. Both get ok: true with no warnings. Follow yes one arrow. It ends at Database on the left and Reply on the right. Only the right passes the hit test. Would that test catch a miss that also went straight to Reply?`,
+      caption: `${edit === 'complete' ? NAMING + ' ' : ''}The endpoints match. The two labels trade places. Both get ok: true with no warnings. Follow yes one arrow. It ends at Database on the left and Reply on the right. Only the right passes the hit test. Would that test catch a miss that also went straight to Reply?`,
     });
     await s.clear();
     this.state = { sources: {} };

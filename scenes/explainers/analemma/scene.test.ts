@@ -11,6 +11,9 @@ import { noon } from './model.ts';
 // must recover the chart’s time and declination, including between stops.
 function observation(scene: Scene) {
   const [x, y] = scene.find('sky-sun')!.center(), [u, v] = scene.find('clock-sun')!.center();
+  const guide = scene.find('height-guide')!.box()!;
+  assert.ok(Math.abs(guide[1] - v) < 0.0001 && Math.abs(guide[3] - v) < 0.0001);
+  assert.ok(guide[0] < u && guide[2] > u);
   const hour = Math.atan((x + 3.45) / 4.72);
   const dec = Math.atan((y + 0.24) * Math.cos(hour) / 4.72);
   assert.ok(Math.abs((u - 3.38) / 0.143 - hour * 720 / Math.PI) < 0.001);

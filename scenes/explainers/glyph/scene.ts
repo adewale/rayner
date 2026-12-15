@@ -143,6 +143,8 @@ export default class GlyphExplainer extends Scene {
 
     // 3. The same letter, two outlines: the prediction.
     await s.steps([shapeFrame], { kind: 'detail' });
+    // The close-up replaces the gains card, including its row highlight.
+    delete this.shown.lit;
 
     // 4. The answer to it: no glyph pairs across the fonts.
     await this.step('letterforms', {
@@ -152,8 +154,6 @@ export default class GlyphExplainer extends Scene {
       caption: `Rayner’s own shape matcher compares outlines after removing position and size. The ${SMALL * 100}% copy keeps those paths, so all ${measured.children.length} of its glyphs pair with the originals; the space has no outline to pair. In this phrase the other font changes the paths: none pairs across the fonts. A character name identifies a letter, not a particular outline.`,
     });
     await s.clear();
-    // The card has gone, and the row it lit with it.
-    delete this.shown.lit;
     const row = letterRow(font, wide, ink);
     await s.enter(row, { runTime: 0.5 });
     const { smaller, across } = letterTargets(row, font, other, SMALL, wide, ink, hot);

@@ -130,10 +130,10 @@ export default class PgPageExplainer extends Scene {
     // The page's outline, header and size are the same in every scenario (picture.ts).
     const { outline, header, headerLabel, pageSize } = drawPage(colours);
     const pageWords = () =>
-      `An 8192-byte page drawn top to bottom, not to scale: a ${PAGE_HEADER}-byte header, then free space` +
-      (this.state.tuple
-        ? `, then one ${LINE_POINTER}-byte line pointer under the header and one ${this.state.tuple.stored}-byte tuple at the very end of the page.`
-        : '.');
+      `An 8192-byte page drawn top to bottom, not to scale: a ${PAGE_HEADER}-byte header` +
+      (this.state.row
+        ? `, a ${LINE_POINTER}-byte line pointer, ${this.state.row.upper - this.state.row.lower} bytes free, then a ${this.state.row.stored}-byte tuple at the end of the page.`
+        : `, then ${field(this.state, 'empty').free} bytes free.`);
     const valueBytes = (x: Scenario) => COLUMNS[x.column].attrs.map(a => a.len).join(' + ');
     await this.step('page', {
       title: `Will more rows fit if we switch to ${narrow.label}?`,
@@ -175,7 +175,7 @@ export default class PgPageExplainer extends Scene {
       line: `Predict: ${w.label} ${w.tuple.data > t.data ? 'adds' : 'saves'} ${Math.abs(w.tuple.data - t.data)} bytes of data. How big is its tuple?`,
       predict: { options: [t.stored - 8, t.stored, t.stored + 8].map((n) => `${n} bytes`), answer: `${w.tuple.stored} bytes` },
       // heap_form_tuple (heaptuple.c:1151-1160); PageAddItemExtended (bufpage.c:310-316).
-      caption: `Count from both ends of the page. A ${LINE_POINTER}-byte line pointer at one end tells Postgres where to find the row’s tuple at the other. Start with a ${TUPLE_HEADER}-byte header padded to ${t.hoff}, then ${valueWords}. That makes ${t.lpLen} bytes. On this 64-bit build, round up to a multiple of 8, ${
+      caption: `Compare the free space with the empty page. The ${LINE_POINTER}-byte line pointer raises pd_lower from ${PAGE_HEADER} to ${PAGE_HEADER + LINE_POINTER}. The tuple lowers pd_upper from ${BLCKSZ} to ${c.page.offsets[0]}. Start with a ${TUPLE_HEADER}-byte header padded to ${t.hoff}, then ${valueWords}. That makes ${t.lpLen} bytes. On this 64-bit build, round up to a multiple of 8, ${
         t.lpLen === t.stored ? `which ${t.lpLen} already is` : `here ${t.stored}`
       }, so the row costs ${t.perRow} bytes, of which ${t.data} are the value${isText ? 's' : ''}.`,
     });

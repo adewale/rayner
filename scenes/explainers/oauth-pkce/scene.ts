@@ -3,7 +3,7 @@ import type { Choreography, DiagramPicture, Stage, View, ExplainerMeta } from '.
 import type { ScheduledAnimation } from '../../../src/index.ts';
 import { stage, setting, settingsOf, regionBox, Machine, having } from '../../../explain/index.ts';
 import { card } from '../../../explain/drawing.ts';
-import { GUESS, pkceChallenge, redeem, sha256 } from './model.ts';
+import { pkceChallenge, sha256 } from './model.ts';
 import { pkceFlow, theftFlow, lanes, readable, signInStart, signInNext, SIGN_IN_EVENTS, VERIFIER, type Message, type SignIn, type SignInEvent } from './model.ts';
 import { listed } from '../lib/format.ts';
 import { CHALLENGE, CODE, NAMES, SENDS, channelMap, laneWords, signInPicture, signInWords, tokenColor, type MessageId } from './picture.ts';
@@ -152,8 +152,8 @@ export default class OAuthExplainer extends Scene {
     const redemption = (messages: typeof flow) => {
       const request = messages.find(m => 'code_verifier' in m.carries)!;
       const digest = pkceChallenge(request.carries.code_verifier!);
-      const accepted = messages.at(-1)!.text === 'Access token';
-      return { digest, accepted, comparison: `${prefix(digest)} ${digest === challenge ? '=' : '≠'}` };
+      const result = messages.at(-1)!.text;
+      return { digest, result, accepted: result === 'Access token', comparison: `${prefix(digest)} ${digest === challenge ? '=' : '≠'}` };
     };
 
     await this.step('authorize', {
@@ -190,27 +190,27 @@ export default class OAuthExplainer extends Scene {
     await reveal([redirect], CODE, 'carries the code', 'code bound to the challenge');
 
     if (attacker) {
+      const guess = redemption(attack);
       await this.step('attack', {
         title: 'Answer: invalid_grant. The stolen code fails without the verifier',
-        line: 'S256 of the guess differs from the challenge bound to the code.',
+        line: `S256(guess) = ${guess.comparison} ${prefix(challenge)}. The code stays unused.`,
         caption:
           'The malicious app catches the redirect and its code as before, but the token request now needs a verifier. Lacking it, the app sends a guess. The server computes S256 of the guess, compares it with the challenge stored with the code, finds they differ and answers invalid_grant. The note shows six characters of each value. The server compares every character.',
       });
-      const guess = redemption(attack);
       this.state.attackerChallenge = guess.digest;
       this.state.attackerAccepted = guess.accepted;
       await reveal(attack, s.look.bad, 'attack', `S256(guess) = ${guess.comparison} ${prefix(challenge)}`);
     }
 
+    const client = redemption(exchange);
     await this.step('exchange', {
       title: 'The real client redeems the code: S256 of its verifier matches',
-      line: attacker
-        ? 'The calculation that rejected the guess now finds equal values.'
-        : 'The server hashes the verifier and compares it with the stored challenge.',
-      caption:
-        `Same unused code and stored challenge, two possible first attempts. A guess gives ${redeem(challenge, GUESS)}. The original verifier gives ${redeem(challenge, VERIFIER)} because its S256 matches. The usual code and client checks are assumed to pass. In this model a rejected guess leaves the code unused.`,
+      line: `S256(verifier) = ${client.comparison} ${prefix(challenge)}. The code is spent.`,
+      caption: (attacker
+        ? `The app’s guess got ${reply.text}. In this model that refusal leaves the code unused. The client sends the same code with the original verifier. `
+        : 'The client sends the code and its original verifier together over TLS. ') +
+        `The server compares the full hash with the same challenge it stored at authorization. They match, so the reply is “${client.result}”. The usual code and client checks are assumed to pass.`,
     });
-    const client = redemption(exchange);
     this.state.accepted = client.accepted;
     await reveal(exchange, client.accepted ? s.look.good : s.look.bad, client.accepted ? 'accepted' : 'rejected',
       `S256(verifier) = ${client.comparison} bound challenge`);

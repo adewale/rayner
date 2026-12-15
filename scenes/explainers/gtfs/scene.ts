@@ -205,7 +205,8 @@ export default class GtfsExplainer extends Scene {
       },
       caption: `On ${shortDate(before)} ${wasServices.length === 2 ? 'both timetables run' : wasServices.length ? `only ${wasServices[0]} runs` : 'neither runs'}. In calendar.txt the ${weekday(date)} column shows ${patternForDate}. A 1 schedules service and a 0 leaves it off. ${exceptionSummary}`,
     });
-    this.state.day = { date: before, running: was.map(t => t.trip_id!) };
+    const priorDay = { date: before, running: was.map(t => t.trip_id!) };
+    this.state.day = priorDay;
     await s.enter((st, drawing) => {
       const day = field(st, 'day');
       return drawDaySummary(day.date, FEED.routes.length, day.running.length, FEED.trips.length, drawing);
@@ -238,9 +239,18 @@ export default class GtfsExplainer extends Scene {
     // The complete timetable is available in Details, after the main comparison has been read whole.
     await this.step('day-chart-before', { kind: 'detail', title: `Trip times on ${longDate(before)}`, caption: 'One bar per trip, grouped by service_id. A repeating trip spans the hours vehicles leave its first stop; a one-off trip spans its first departure to last arrival. A bar marked no service does not run on this date.' });
     await s.clear();
-    const chart = await s.show({ source: ganttSource(FEED, before) }, { box: FULL });
-    await this.step('day-chart', { kind: 'detail', title: `Trip times on ${longDate(date)}`, caption: `The same route and trip rows, on the next date. The calendar changes which services run, leaving ${tripsToday.length} active trips. The main path now follows AB1 from its route row to those calendar rules.` });
-    await chart.morph({ source: ganttSource(FEED, date) }, { ops: edits });
+    this.state.day = priorDay;
+    const chart = await s.show({ source: ganttSource(FEED, priorDay.date) }, { box: FULL });
+    const ab1Change = wasServices.includes('FULLW') === running.includes('FULLW')
+      ? 'AB1 runs on both days. The extra trips belong to WE.'
+      : 'AB1 changes with every other FULLW trip.';
+    await this.step('day-chart', {
+      kind: 'detail',
+      title: `Trip times on ${longDate(date)}`,
+      caption: `Compare the FULLW bars on ${shortDate(before)} and ${shortDate(date)}. ${ab1Change} The route rows stay fixed while the active trip count changes from ${was.length} to ${tripsToday.length}.`,
+    });
+    await chart.morph({ source: ganttSource(FEED, selectedDay.date) }, { ops: edits });
+    this.state.day = selectedDay;
 
     // ------------------------------------------------------------------ route-trip
     const tripsByRoute = FEED.routes.map(

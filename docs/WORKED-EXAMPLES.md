@@ -296,7 +296,9 @@ export default class LruMru extends Scene {
     const [behind, ahead] = lruHits < mruHits ? [lru, mru] : [mru, lru];
     const catchUp = behind.at(-1)!.cache.find(key => !ahead.at(-1)!.cache.includes(key))!;
     const extended = [...requests, catchUp];
-    const final = comparison(run('lru', FILL.length, extended), run('mru', FILL.length, extended));
+    const lastLru = run('lru', FILL.length, extended), lastMru = run('mru', FILL.length, extended);
+    const final = comparison(lastLru, lastMru);
+    const lost = (ahead === lru ? lastLru : lastMru).at(-1)!.evicted!;
     await s.steps([
       {
         id: 'full', state: after(FILL.length),
@@ -308,10 +310,10 @@ export default class LruMru extends Scene {
         id: 'evict', state: after(FIRST.length), shown: { lit: 'Evicted' },
         title: `${INCOMING} evicts opposite ends`,
         line: `LRU drops ${lruOut}, the oldest; MRU drops ${mruOut}, the newest.`,
-        caption: `LRU evicts the item used longest ago, ${lruOut}. MRU evicts the most recent one, ${mruOut}. Now request ${NEXT[next][0]}. Which cache still holds it?`,
+        caption: `Both columns put ${INCOMING} first. LRU evicts the item used longest ago, ${lruOut}. MRU evicts the most recent one, ${mruOut}. Find ${NEXT[next][0]} in the two columns. Which cache can serve that next request without an eviction?`,
       },
       {
-        id: 'rest', state: after(requests.length),
+        id: 'rest', state: after(requests.length), shown: { lit: 'Hits' },
         predict: {
           prompt: `Try ${alternate.join(' ')} instead. The second ${again} is a hit. Which item does MRU drop for ${INCOMING}?`,
           options: replay[FILL.length - 1]!.cache,
@@ -325,7 +327,7 @@ export default class LruMru extends Scene {
       {
         id: 'verdict', shown: { lit: 'Newest first' },
         predict: {
-          prompt: 'Return to the eight requests on the card. Which single request would narrow the hit gap?',
+          prompt: 'After the eight requests on the card, which single request would narrow the hit gap?',
           options: FIRST, answer: catchUp,
         },
         line: `Imagine ${alternate.join(' ')} instead. The hit gives ${changed.cache.join(' ')}. MRU now drops ${victim}.`,
@@ -338,7 +340,7 @@ export default class LruMru extends Scene {
         id: 'next', state: final, shown: { lit: 'Hits' },
         title: `Request ${catchUp} narrows the gap`,
         line: `Only ${lruHits < mruHits ? 'LRU' : 'MRU'} still held ${catchUp} after eight requests.`,
-        caption: `The trailing cache gets a hit and the leader misses. The lead falls from ${Math.abs(lruHits - mruHits)} to ${Math.abs(lruHits - mruHits) - 1}. Imagine requesting ${catchUp} again. Would that close the gap any further? Check both columns before counting another hit.`,
+        caption: `Both columns now start with ${catchUp}. The trailing cache gets a hit. The leader misses and evicts ${lost}. The lead falls from ${Math.abs(lruHits - mruHits)} to ${Math.abs(lruHits - mruHits) - 1}. Imagine requesting ${catchUp} again. Would that close the gap any further? Check both columns before counting another hit.`,
       },
     ], {
       draw: ({ Requests, ...rows }, drawing, sh) => card(drawing, [
@@ -416,6 +418,7 @@ export default class Hanoi extends Scene {
     const pegs = ['A', 'B', 'C'];
     const spare = pegs.find(peg => !largest.includes(peg))!;
     const half = clear.length, total = half + 1 + rebuild.length;
+    const transfer = `${half} ${half === 1 ? 'move' : 'moves'}`;
 
     await stage(this, { headingSize: 0.54 }).steps([
       {
@@ -429,11 +432,11 @@ export default class Hanoi extends Scene {
       },
       {
         id: 'largest', title: `Disk ${n} goes to C`, send: [largest], live: true,
-        caption: `Now B is the start and A is the spare. Can you finish in ${half} moves? Disk ${n} can support every smaller disk, so C works like an empty peg. Which disk must you uncover on B before moving it to C?`,
+        caption: `Disk ${n} moves ${largest}. The tower on B stays intact. A is free, and C can take any smaller disk. Can you move that same tower from B to C in the ${transfer} it took to get it off A?`,
       },
       {
         id: 'solved', title: `${half} + 1 + ${half} = ${total} moves`, send: rebuild, live: true,
-        caption: `The smaller tower moves twice and the largest disk once. A to B and B to C are the same puzzle with different peg names. Each takes ${half} ${half === 1 ? "move" : "moves"}. Start again from A. Suppose B were the goal. Where would the smaller disks have to wait? Try getting them there.`,
+        caption: `The smaller tower moves twice and the largest disk once. Disk ${n} stays on C while the smaller disks rebuild above it. A to B and B to C are the same puzzle with different peg names. Each takes ${transfer}. Start again from A. Suppose B were the goal. Where would the smaller disks have to wait? Try getting them there.`,
       },
     ], {
       events: MOVES, next, end: t => finished(t, n) ? 'the tower is on C' : undefined,

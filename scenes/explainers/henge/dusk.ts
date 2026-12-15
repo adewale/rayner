@@ -16,7 +16,7 @@ const text = (s: DrawContext, words: string, at: Vec) => label(s, words, { at, s
 
 /** A level camera. Centre and radius use the same angular scale as the real
  * street opening. The silhouettes, roof heights and colours are illustrative. */
-export function streetAt(d: Dusk, metres: number, name: string, s: DrawContext) {
+export function streetAt(d: Dusk, metres: number, name: string, alignment: number, s: DrawContext) {
   const x = -2.9, horizon = -1.35, width = 7.15, scale = 2.8;
   const half = scale * slotWidth(metres) / 2;
   const g = new Group(text(s, name, [x, 2.81]), box(x, 0.5, width, 3.7, '#ffd586'));
@@ -45,7 +45,10 @@ export function streetAt(d: Dusk, metres: number, name: string, s: DrawContext) 
     }
     g.add(line([x, horizon], [x + side * 2.85, -2.81], '#ffb15c', 0.045));
   }
-  g.add(text(s, 'Street view', [x, -3.31]));
+  const seconds = Math.round((d.utc - alignment) / 1000);
+  // A fixed number of glyphs lets the same text family follow the clock through zero.
+  const elapsed = `Alignment ${seconds < 0 ? '−' : '+'}${String(Math.abs(seconds)).padStart(3, '0')} s`;
+  g.add(keyed(text(s, elapsed, [x, -3.31]), 'dusk-elapsed'));
   return keyed(g, 'dusk-street');
 }
 

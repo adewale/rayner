@@ -25,6 +25,18 @@ export function check(trace: Trace, values: Record<string, string>): void {
   if (screen === 'srgb') assertStepState(trace, 'srgb-screen', { shown: all.map((r) => [r.family, r.shown, r.hueShift, r.shownOfSrgb]) });
   else assertStepState(trace, 'p3-screen', { ofP3: all.map((r) => r.ofP3), srgbOfP3: all.map((r) => r.srgbOfP3) });
 
+  // The P3 outline first appears on sRGB axes. A label using the P3
+  // denominator there would describe a different radius on the same spoke.
+  const i = all.findIndex(row => row.family === sum.nearestP3.family);
+  assert.ok(i >= 0);
+  const spoke = (step: string, value: number) => {
+    const shown = trace.steps.find(s => s.step === step)!.shown as { notes: { id: string; text: string }[] };
+    const labels = shown.notes.filter(note => note.id === `dot:tw:${i}`);
+    assert.deepEqual(labels.map(note => note.text), [`${value.toFixed(1)}%`], step);
+  };
+  spoke('p3-edge', all[i]!.ofSrgb);
+  if (screen === 'p3') spoke('p3-screen', all[i]!.ofP3);
+
   // The headings say the model's counts.
   const title = (step: string) => String(trace.steps.find((s) => s.step === step)!.meta.title);
   assert.ok(title('palette').startsWith(`${sum.outsideSrgb.length} of the ${all.length} ${shade} shades`), title('palette'));

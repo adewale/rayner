@@ -109,15 +109,16 @@ export default class CacheMRExplainer extends Scene {
     await this.step('diff', {
       kind: 'detail',
       title: `${numberWord(edit.newLines - edit.oldLines, { capital: true })} added lines and one rewritten`,
-      line: 'Will a fresh KV entry always skip D1? Inspect line 4.',
+      line: 'Compare the old diagram with line 4 of the new code.',
       caption:
-        'Follow env.DB.prepare as the closing brace moves down. The old query now saves its result in row. The outlined condition asks whether hit is truthy. A row object passes, so only a miss reaches D1. A saved null counts as a miss here. Both paths return the same kind of result to the caller.',
+        'The diagram shows the original handler. Every request goes straight to D1. In the new code, find env.DB.prepare below the outlined early return. A saved row passes if (hit), so only a miss reaches D1. A saved null fails that check even when the entry is fresh. Which arrow would let a row skip D1?',
     });
-    await showFlow({ walked: [], notes: [] });
+    await showFlow({ walked: [], notes: [{ id: 'H', text: 'Before the change', side: 'above' }] });
     await this.play(new FadeOut(query, { runTime: 0.3 }));
     s.keep(merged, after, { describe: panelWords });
     const diff = new TransformDiff(before, after, { hunks, runTime: 1.6 });
     await this.play(diff, new Transform(shown, merged, { replace: true, runTime: 1.6 }));
+    this.state.databaseReads = 'misses only';
     // The rewritten query divides the edit into an early return and a miss path.
     const { changed, removed, added } = diff.plan;
     if (changed.length !== 1 || removed.length || added[0] !== first || added.at(-1) !== last)
@@ -164,9 +165,9 @@ export default class CacheMRExplainer extends Scene {
     });
     // The diff's bars and what they said go; the diagram takes the same edit.
     await this.play(...[bars, lookup.outline, ...said].map((m) => new FadeOut(m, { runTime: 0.4 })));
+    await showFlow({ notes: [] });
     await s.liveDiagram(flow, () => flow.morph({ source: AFTER }, { ops: OPS }));
     await showFlow({ notes: [{ id: 'KV', text: 'TTL 300 s', side: 'above' }] });
-    this.state.databaseReads = 'misses only';
 
     const hit = which === 'hit';
     await this.step('request', {

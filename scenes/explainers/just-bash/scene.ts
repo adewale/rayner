@@ -34,7 +34,6 @@ type BashState = { oldShell?: Shell; newShell?: Shell; stdout?: string; cat?: st
 // cards overlap and can both stay lit, so their highlighted rows are independent.
 type BashShown = DiagramPicture & {
   focus?: { lines: number | [number, number] };
-  written?: boolean;
   original?: { row: string };
   returned?: { row: string };
 };
@@ -133,7 +132,8 @@ export default class BashExplainer extends Scene {
     await astRoute.note({ id: 'Redirect', text: 'not a command', side: 'below' });
     // ── reduce: stdout threads through the builtins ─────────────────────
     const afterEcho = exec(old, [PIPELINE[0]]).stdout,
-      afterTr = exec(old, PIPELINE).stdout;
+      pipelineResult = exec(old, PIPELINE),
+      afterTr = pipelineResult.stdout;
     await this.step('reduce', {
       kind: 'detail',
       title: 'Where does HELLO come from?',
@@ -163,14 +163,13 @@ export default class BashExplainer extends Scene {
     await focus(3);
     await flowRoute.note({ id: 'Tr', text: q(afterTr), side: 'below' });
     await flowRoute.walk([['Tr', 'Output']]);
-    const run = exec(old, PIPELINE, FILE);
-    this.state = { oldShell: old, newShell: run.shell, stdout: run.stdout };
+    this.state = { oldShell: old, newShell: pipelineResult.shell, stdout: afterTr };
     // ── redirect: the write lands in a new value ────────────────────────
     await this.step('redirect', {
       title: 'The redirect writes into a copy, and exec returns the copy',
       line: `The returned shell holds ${FILE}; the original still has no files.`,
       caption:
-        'Use the returned shell. Each redirect copies the file list it receives. Start again from the original and the second copy will lack shout.txt. Follow HELLO from tr into the returned shell. Check the left card for a second clue. Even the step count on the original stays at 0.',
+        'The same two commands produce HELLO either way. Without the redirect, HELLO goes to stdout. With it, stdout is empty and shout.txt holds that text in the returned shell. Even the step count on the original stays at 0. Which shell should a second write start from to keep both files?',
     });
     // The code panel goes, and the diagram's notes and trail with it; the live diagram takes the edit.
     this.shown = {};
@@ -178,7 +177,7 @@ export default class BashExplainer extends Scene {
     await s.liveDiagram(flow, () => flow.morph({
       source: pipeline + `File[${FILE}]`,
     }));
-    await flowRoute.note({ id: 'File', text: q(run.shell.fs[FILE]!), side: 'below' });
+    const run = exec(old, PIPELINE, FILE);
     const side = { align: 'top', size: 0.3, width: 5.2 } as const;
     await s.card((st, sh) => {
       const shell = field(st, 'oldShell');
@@ -189,19 +188,22 @@ export default class BashExplainer extends Scene {
     });
     // The copy receives the same write that removed the output from stdout.
     await s.card((st, sh) => {
-      const { oldShell, newShell, stdout } = having(st, 'oldShell', 'newShell', 'stdout');
-      const shell = sh.written ? newShell : oldShell;
+      const { newShell: shell, stdout } = having(st, 'newShell', 'stdout');
       return {
         ...side, at: BOTTOM_RIGHT, title: 'Returned shell', key: 'after', lit: sh.returned,
         rows: [
           ['files', files(shell)],
           [FILE, shell.fs[FILE] == null ? '—' : q(shell.fs[FILE]!)],
           ['steps run', shell.steps],
-          ['stdout', q(sh.written ? stdout : afterTr)],
+          ['stdout', q(stdout)],
         ],
       };
     });
-    await s.change({ shown: { ...this.shown, written: true }, runTime: 0.45 });
+    await s.change({
+      state: { oldShell: old, newShell: run.shell, stdout: run.stdout },
+      shown: { ...this.shown, notes: [{ id: 'File', text: q(run.shell.fs[FILE]!), side: 'below' }] },
+      runTime: 0.45,
+    });
     await s.change({ shown: { ...this.shown, returned: { row: FILE } }, runTime: 0.4 });
     await s.change({ shown: { ...this.shown, original: { row: 'files' } }, runTime: 0.4 });
     // ── lookup: names resolve through a policy ──────────────────────────

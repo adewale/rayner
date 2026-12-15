@@ -133,7 +133,23 @@ export default class Sessions extends Scene {
     const sent = attempt('send').last!.verdict, url = attempt('url').last!.verdict;
     const replay = attempt('replay').last!.verdict, leaked = attempt('other-user').last!.verdict;
     const expired = attempt('expired');
-    const lateVerdict = storyStates(after[0], ['send', 'late'] as const, next).at(-1)!.last!.verdict;
+    // Each alternate history starts at the stranger's ticket. Its answer supplies the
+    // caption and its fresh ticket key keeps the two histories apart even on a seek.
+    const alternate = (tamper: 'other-user' | 'late') => {
+      const [events, take] = tamper === 'late'
+        ? [['send', tamper], 3] as const
+        : [[tamper, 'send'], 2] as const;
+      const history = storyStates(after[0], events, next).at(-1)!;
+      return {
+        verdict: history.last!.verdict,
+        show: () => {
+          this.state = history;
+          return showTicket({ ...ALL_SHOWN, take });
+        },
+      };
+    };
+
+    const late = alternate('late'), lateVerdict = late.verdict;
 
     await this.step('stranger', {
       title: 'One signed request, two clocks',
@@ -167,7 +183,7 @@ export default class Sessions extends Scene {
     await this.step('send', {
       title: 'The original arrives in time',
       line: remembers ? `All ${sent.passed.length} checks hold, two of them optional.` : `All ${sent.passed.length} required checks hold.`,
-      caption: `The original gets ${sent.answer.status}. Advance arrival alone to 00:15:20. The request is 120 seconds old, twice the limit. The shop rejects its signing time (iat) with ${lateVerdict.answer.status} even though the delegation lasts until 06:00. Inspect “An exact copy, two minutes later” to see where the ticket tears. ${
+      caption: `The original gets ${sent.answer.status}. Compare a copy arriving at 00:15:20. The request is 120 seconds old, twice the limit. The shop rejects its signing time (iat) with ${lateVerdict.answer.status} even though the delegation lasts until 06:00. Inspect “An exact copy, two minutes later” to see where the ticket tears. ${
         remembers ? 'For a fresh request this shop also remembers its ID (jti) and which User the key signed for.' : 'This shop skips the two optional checks, so the once and who rows stay unpunched.'
       }`,
     });
@@ -186,7 +202,7 @@ export default class Sessions extends Scene {
       line: 'What if the original request arrives again ten seconds after signing?',
       predict: { options: ['Accepted', 'Refused'], answer: replay.answer.status === 200 ? 'Accepted' : 'Refused' },
       caption:
-        'Here the signer changed. A thief’s key fails the token check. The agent’s published key used directly lacks a delegation. Restore the entire original request. Advance the arrival time. Ten seconds is inside the window. What else could give a copy away?',
+        'A thief’s key fails the token check. The ticket here shows a different failure. The agent signed directly with its published key, so the delegation is missing. An exact copy of the original has a valid delegation. What could give that copy away after just ten seconds?',
     });
     await play();
 
@@ -194,7 +210,7 @@ export default class Sessions extends Scene {
     const checked = receive(fresh.request, fresh.now, policy, expired.memory);
     await this.step('clock', {
       title: 'Age and reuse are separate checks',
-      line: remembers ? 'The quick copy is refused by jti, an optional check.' : `Without the optional jti check, the quick copy gets ${replay.answer.status}.`,
+      line: `Quick copy ${replay.answer.status}. Fresh request with expired delegation ${expired.last!.verdict.answer.status}.`,
       caption: `After ten seconds ${remembers ? 'the shop recognises the request ID (jti) and refuses the copy.' : 'the shop skips the jti check and answers ' + replay.answer.status + '.'} At 07:00 a thief signs a new request with the leaked key. The timestamp is fresh. The pictured request gets ${expired.last!.verdict.answer.status} because the delegation expired at 06:00. Must the Session ID change? Assume the Session is still open. Imagine a different request signed with newly delegated key ${fresh.request.session.signedBy}, keeping ID ${fresh.request.session.sid}. The header ${checked.failed ? 'fails' : 'passes'}. Without a token the exchange gets ${checked.answer.status}.`,
     });
     await play();
@@ -208,22 +224,6 @@ export default class Sessions extends Scene {
     });
     await play();
 
-    // Each alternate history starts at the stranger's ticket. Its answer supplies the
-    // caption and its fresh ticket key keeps the two histories apart even on a seek.
-    const alternate = (tamper: 'other-user' | 'late') => {
-      const [events, take] = tamper === 'late'
-        ? [['send', tamper], 3] as const
-        : [[tamper, 'send'], 2] as const;
-      const history = storyStates(after[0], events, next).at(-1)!;
-      return {
-        answer: history.last!.verdict.answer,
-        show: () => {
-          this.state = history;
-          return showTicket({ ...ALL_SHOWN, take });
-        },
-      };
-    };
-
     // A detail, where the shop remembers: the other history, in which the leaked key is used before
     // the agent sends. The picture is the model's state after those two tampers, from the start.
     if (remembers) {
@@ -232,7 +232,7 @@ export default class Sessions extends Scene {
         title: 'If the leaked key comes first',
         line: 'The shop refuses your own request.',
         kind: 'detail',
-        caption: `Suppose the thief uses your leaked key for another User before your agent sends the exchange. This shop accepts that header as the other User, signed out, and notes, an optional check, that the key signed for ${OTHER_USER}. Then your agent's genuine exchange arrives under the same key and is refused: ${first.answer.reason}. The shop knows which request arrived first. It cannot tell which signer was legitimate.`,
+        caption: `Suppose the thief uses your leaked key for another User before your agent sends the exchange. This shop accepts that header as the other User, signed out, and notes, an optional check, that the key signed for ${OTHER_USER}. Then your agent's genuine exchange arrives under the same key and is refused: ${first.verdict.answer.reason}. The shop knows which request arrived first. It cannot tell which signer was legitimate.`,
       });
       await first.show();
     }
@@ -240,12 +240,11 @@ export default class Sessions extends Scene {
     // The minute-old limit is independent of optional replay memory and the
     // delegation's lifetime. Keep the eight tamper controls, and show this other
     // history as a separately keyed detail, as with the leaked key used first.
-    const late = alternate('late');
     await this.step('late-copy', {
       title: 'An exact copy, two minutes later',
-      line: 'Compare when it was signed with when it arrived.',
+      line: 'The delegation is valid. The request is too old.',
       kind: 'detail',
-      caption: `The same sealed exchange arrives two minutes after it was signed. The delegation still lasts until 06:00, and every signature holds, but the when row tears at iat: ${late.answer.reason}. Both kinds of Company refuse it with ${late.answer.status} ${late.answer.error}, before the optional jti check. A fresh delegation alone would not make this old header fresh.`,
+      caption: `The same sealed exchange arrives two minutes after it was signed. The delegation still lasts until 06:00, and every signature holds, but the when row tears at iat: ${lateVerdict.answer.reason}. Both kinds of Company refuse it with ${lateVerdict.answer.status} ${lateVerdict.answer.error}, before the optional jti check. A fresh delegation alone would not make this old header fresh.`,
     });
     await late.show();
   }

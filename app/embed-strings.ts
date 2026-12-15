@@ -57,6 +57,8 @@ export interface Chrome {
   /** The loader's name for the frame when the host gives none. */
   frame: string;
   scrub: string;
+  betweenStops: string;
+  moveOf: (i: number, n: number) => string;
   replayMotion: string;
   pauseMotion: string;
   resumeMotion: string;
@@ -173,6 +175,8 @@ const EN: Chrome = {
   madeWith: 'Made with Rayner',
   open: 'Open the explainer',
   frame: frameTitle('en'),
+  betweenStops: 'Between stops',
+  moveOf: (i, n) => `Move ${i} of ${n}`,
   scrub: 'Scrub through the story',
   replayMotion: 'Replay motion', pauseMotion: 'Pause motion', resumeMotion: 'Resume motion',
   reducedMotion: 'Reduced motion is on, so the finished step is shown.',
@@ -197,8 +201,8 @@ const EN: Chrome = {
   startAgain: 'Start again',
   startAgainLabel: 'Start again from step 1',
   tryScenario: (label) => `Try ‘${label}’`,
-  hintKeys: '← → to step · click a segment to jump',
-  hintTouch: 'Tap a segment to jump; tap the current one to finish it',
+  hintKeys: '← → to step · drag to explore',
+  hintTouch: 'Drag to explore · tap to jump',
   notYet: (i) => `Step ${i}`,
   checkYourself: 'Check yourself',
   questionsHint: 'Answer each one before you open it.',
@@ -255,6 +259,8 @@ const FR: Chrome = {
   madeWith: 'Réalisé avec Rayner',
   open: 'Ouvrir l’explication',
   frame: frameTitle('fr'),
+  betweenStops: 'Entre deux étapes',
+  moveOf: (i, n) => `Mouvement ${i} sur ${n}`,
   scrub: 'Parcourir le récit',
   replayMotion: 'Revoir l’animation', pauseMotion: 'Pause', resumeMotion: 'Reprendre',
   reducedMotion: 'Les animations sont réduites : l’étape s’affiche terminée.',
@@ -285,8 +291,8 @@ const FR: Chrome = {
   startAgain: 'Recommencer',
   startAgainLabel: 'Recommencer à l’étape 1',
   tryScenario: (label) => `Essayer «\u202f${label}\u202f»`,
-  hintKeys: '← → pour changer d’étape · cliquez un segment pour y aller',
-  hintTouch: 'Touchez un segment pour y aller\u202f; touchez celui en cours pour le terminer',
+  hintKeys: '← → pour changer d’étape · faites glisser pour explorer',
+  hintTouch: 'Glissez pour explorer · touchez pour choisir',
   notYet: (i) => `Étape ${i}`,
   checkYourself: 'Vérifiez vos connaissances',
   questionsHint: 'Répondez à chaque question avant d’ouvrir la réponse.',

@@ -311,6 +311,13 @@
         {
           "label": "view.sync()",
           "pattern": "\\.sync\\("
+        },
+        {
+          "label": "stateAt",
+          "pattern": "\\bstateAt:"
+        },
+        {
+          "name": "tweenState"
         }
       ]
     },
@@ -663,7 +670,7 @@
     },
     {
       "feature": "Edited code, the new lines marked",
-      "uses": "Use `diffLines` to find the added lines. Return `{ lines, added }` from the `s.code` callback and call `codeView.sync()` after the edit",
+      "uses": "Compute added lines with `diffLines`. Return `{ lines, added }` from `s.code` and use `s.change({ state })` to update the code and calendar together.",
       "guide": "[Stage](REFERENCE.md#stage), [native diff](MATCHING.md#diff-driven)",
       "scenes": [
         "ical-recurrence"
@@ -675,7 +682,7 @@
       "patterns": {
         "projected code view": "\\bs\\.code\\(\\w+\\s*=>",
         "added": "\\badded,",
-        "sync": "\\bcodeView\\.sync\\("
+        "s.change": "\\bs\\.change\\(\\{\\s*state,"
       }
     },
     {
@@ -700,11 +707,14 @@
       "uses": "`new Transform(m, target)`",
       "guide": "[Animations and the clock](ENGINE-FUNDAMENTALS.md#animations-and-the-clock)",
       "scenes": [
-        "galton-board"
+        "monty-hall"
       ],
       "names": [
         "Transform"
-      ]
+      ],
+      "patterns": {
+        "door folding": "new Transform\\(shut, edgeOn\\("
+      }
     },
     {
       "feature": "A label changed, its shared letters kept",
@@ -909,15 +919,26 @@
     },
     {
       "feature": "A number counting up to its new value",
-      "uses": "`DecimalNumber`, morphed with `Transform`",
-      "guide": "[Graphing](GRAPHING.md#animating)",
+      "uses": "For a continuous readout, draw a `DecimalNumber` and use `sync({ match: 'index' })`.",
+      "guide": "[Readouts](VIEWS.md#other-readouts), [orbit recipe](https://github.com/adewale/rayner/blob/main/recipes/continuous.ts)",
+      "scenes": [],
+      "names": [
+        "DecimalNumber"
+      ]
+    },
+    {
+      "feature": "A count that changes at each landing",
+      "uses": "Use `tweenState(this, stateAt, { views: [count, pile] })` to draw the counter and bin heights from the same arrivals.",
+      "guide": "[Several views](VIEWS.md#api)",
       "scenes": [
         "galton-board"
       ],
       "names": [
-        "DecimalNumber",
-        "Transform"
-      ]
+        "tweenState"
+      ],
+      "patterns": {
+        "counter and bins": "views: \\[count, pile\\]"
+      }
     },
     {
       "feature": "A picture that follows the model's state",
@@ -966,7 +987,7 @@
     },
     {
       "feature": "A globe turned to face another place",
-      "uses": "`seenFrom(model, between(a, b, t))` in `s.view`, then `picture.tween(...)`",
+      "uses": "Return a viewpoint from `between(a, b, t)` as part of `stateAt(t)`. Draw the globe with `seenFrom` in the shared drawing.",
       "guide": "[3D](REFERENCE.md#3d-seenfrommodel-viewpoint)",
       "scenes": [
         "great-circle"
@@ -977,8 +998,8 @@
         "stage"
       ],
       "patterns": {
-        "stage view": "\\bs\\.view\\(",
-        "view.tween": "\\.tween\\("
+        "timed step": "\\bstateAt:",
+        "shared drawing": "\\{ draw: \\(st, drawing\\) => globe\\("
       }
     }
   ]

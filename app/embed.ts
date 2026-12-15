@@ -7,7 +7,7 @@ import { bindSnapshots, settingsProblem, stepQuery, PAGE_QUERY, pictureChange, p
 import type { Live, Prediction, LiveDraw, LivePlace, LiveRun, LogStart } from '../explain/internal.ts';
 import type { SceneClass, SceneOptions, Sink } from '../src/index.ts';
 import { StopScene } from '../src/internal.ts';
-import { prepareInterval, resolveSettings } from '../explain/internal.ts';
+import { afterMoves, prepareInterval, resolveSettings } from '../explain/internal.ts';
 import type { ExplainerClass, Settings, SnapshotStore } from '../explain/index.ts';
 import { playerTrace, playerDerived } from './embed-trace.ts';
 import type { PlayerStep, PlayerTrace } from './embed-trace.ts';
@@ -284,7 +284,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     if (tryScenario.textContent !== tryLabel) { tryScenario.textContent = tryLabel; tryScenario.title = tryLabel; }
   }
   /** At rest on the last step: the end of the explanation, not of a step still playing. */
-  const atEnd = () => !!trace && !isPlaying() && adjacentStep(trace.steps, selected, 1) === selected;
+  const atEnd = () => !!trace && !offset && !isPlaying() && adjacentStep(trace.steps, selected, 1) === selected;
   const tryLabel = () => (firstSetting ? t.tryScenario(nextOption().label) : '');
   const tools = el('div', undefined, 'tools');
   tools.setAttribute('role', 'group');
@@ -785,8 +785,9 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     for (const [key, value] of Object.entries(values)) url.searchParams.set(key, value);
     url.searchParams.set(PAGE_QUERY.step, currentStep().step);
     url.searchParams.delete(SENT);
-    if (offset) url.searchParams.set(PAGE_QUERY.frame, String(offset));
-    else url.searchParams.delete(PAGE_QUERY.frame);
+    url.searchParams.delete(PAGE_QUERY.frame);
+    url.searchParams.delete(PAGE_QUERY.move);
+    if (offset) url.searchParams.set(currentStep().meta.raynerMoveCount ? PAGE_QUERY.move : PAGE_QUERY.frame, String(offset));
     if (withoutParent) url.searchParams.delete(PAGE_QUERY.parentOrigin);
     if (log.length) url.search = `${url.search ? `${url.search}&` : '?'}${SENT}=${encodeLog(log)}`;
     return url;
@@ -802,32 +803,35 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   const firstMain = () => mainIndices()[0] ?? 0;
   const isDetail = (index: number) => offPath(trace.steps, index);
   // One clock across the main story. Omit caption holds and heading changes.
-  // Give each still a second of track to land on, without inventing in-between states.
+  // A still takes one move, or a second of track alongside timed steps.
   let offset = 0;
   function intervals() {
     let end = 0;
+    const still = trace.steps.some(s => s.meta.timed) ? trace.fps : 1;
     return mainIndices().map((index, i) => {
       const step = trace.steps[index]!;
       const frames = step.meta.timed === true && typeof step.meta.motionFrames === 'number' ? step.meta.motionFrames : 0;
-      const start = i || !frames ? end : -1;
-      end = start + (frames || (i ? trace.fps : 0));
-      return { index, start, end, frames, first: (step.holdFrame ?? step.frame1) - frames };
+      const moves = typeof step.meta.raynerMoveCount === 'number' ? step.meta.raynerMoveCount : 0;
+      const size = frames || moves;
+      const start = i || !size ? end : -1;
+      end = start + (size || (i ? still : 0));
+      return { index, start, end, size, moves, first: (step.holdFrame ?? step.frame1) - frames };
     });
   }
   let path: ReturnType<typeof intervals> = [];
   function position(frame?: number) {
     const part = path.find(p => p.index === selected);
     if (!part) return;
-    const value = frame === undefined ? offset || part.frames : Math.max(0, Math.min(part.frames, frame - part.first));
-    scrub.valueAsNumber = part.frames ? part.start + value : part.end;
-    const progress = part.frames ? ' · ' + Math.round(100 * value / part.frames) + '%' : '';
-    scrub.setAttribute('aria-valuetext', stepWords(currentStep()).title + progress);
+    const value = frame === undefined ? offset || part.size : Math.max(0, Math.min(part.size, part.moves ? frame : frame - part.first));
+    scrub.valueAsNumber = part.size ? part.start + value : part.end;
+    const progress = part.size ? ' · ' + Math.round(100 * value / part.size) + '%' : '';
+    scrub.setAttribute('aria-valuetext', part.moves && value < part.size ? t.moveOf(value, part.moves) : (offset ? t.betweenStops : stepWords(currentStep()).title) + progress);
   }
   // Native keyboard increments would otherwise get stuck inside a still
   // whenever the thumb snaps to its stop.
   scrub.onkeydown = e => {
     const part = path.find(p => p.index === selected);
-    if (!part || part.frames || !part.end || !['ArrowLeft', 'ArrowDown', 'PageDown'].includes(e.key)) return;
+    if (!part || part.size || !part.end || !['ArrowLeft', 'ArrowDown', 'PageDown'].includes(e.key)) return;
     e.preventDefault();
     void show(adjacentStep(trace.steps, selected, -1), false);
   };
@@ -836,7 +840,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     const value = scrub.valueAsNumber;
     const part = path.find(p => value <= p.end);
     if (!part) return;
-    if (!part.frames && part.index === selected && !isPlaying()) { position(); return; }
+    if (!part.size && part.index === selected && !isPlaying()) { position(); return; }
     void show(part.index, false, [], value - part.start);
   };
   // Commit a drag once. Updating history at pointer frequency can cause
@@ -844,12 +848,15 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   scrub.onchange = () => { if (scenarioLoad.kind === 'ready') link(false); };
   function chrome() {
     const step = currentStep(),
-      words = stepWords(step);
+      words = offset ? {
+        title: typeof step.meta.raynerMoveCount === 'number' ? t.moveOf(offset, step.meta.raynerMoveCount) : t.betweenStops,
+        line: '', caption: '',
+      } : stepWords(step);
     replay.hidden = step.meta?.timed !== true || reduced();
     replay.textContent = isPlaying() ? pause ? t.resumeMotion : t.pauseMotion : offset ? t.resumeMotion : t.replayMotion;
     caption.textContent = words.caption;
     fillLede(ledeKicker, ledeTitle, ledeLine, selected, words);
-    if (changes) fillChanges(changes, step);
+    if (changes) fillChanges(changes, offset ? { ...step, watched: [] } : step);
     prev.disabled = adjacentStep(trace.steps, selected, -1) === selected;
     backToStory.hidden = !isDetail(selected);
     bar.hidden = isDetail(selected) || path.length > 0;
@@ -862,9 +869,9 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     }
     else lastStory = selected;
     endControls(atEnd(), atEnd() ? tryLabel() : '');
-    if (questions) questions.hidden = selected !== mainIndices().at(-1);
+    if (questions) questions.hidden = !!offset || selected !== mainIndices().at(-1);
     drawPredict();
-    reached.add(step.step);
+    if (!offset) reached.add(step.step);
     nameSteps();
     // Done, current, to do, in the rail and on the step bar. Only the current segment is a Tab
     // stop, full at rest and empty as its step starts.
@@ -884,7 +891,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     // Busy while a step plays: the resting picture, and its description, are still to come.
     if (isPlaying()) stage.setAttribute('aria-busy', 'true');
     else stage.removeAttribute('aria-busy');
-    describePicture(step);
+    describePicture(offset ? { ...step, derived: undefined } : step);
   }
   /** The reader's predictions this page load, by scenario and asking step: the option's index. */
   const predicted = new Map<string, number>(),
@@ -920,7 +927,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   /** The prediction row for the step on show: the answers it reveals, then the prediction it asks. */
   let predictAsked = '';
   function drawPredict() {
-    const all = predictions(),
+    const all = offset ? [] : predictions(),
       asks = all.find((p) => p.at === selected),
       reveals = all.filter((p) => p.revealAt === selected);
     predictRow.hidden = !asks && !reveals.length;
@@ -985,7 +992,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   const reached = new Set<string>(),
     outline = Source.meta?.player?.outline === true;
   function nameSteps() {
-    let furthest = selected;
+    let furthest = offset ? selected - 1 : selected;
     trace.steps.forEach((s, i) => { if (reached.has(s.step) && i > furthest) furthest = i; });
     const main = mainIndices();
     for (const b of steps.querySelectorAll<HTMLButtonElement>('button')) {
@@ -1164,13 +1171,13 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     });
   }
   function* settle(step: PlayerStep, target: Zoom | null, at: Entry, scope: StateScope) {
-    sound?.set(step.meta.audio);
+    sound?.set(offset ? undefined : step.meta.audio);
     if (target) zoom.to(target);
     else zoom.apply();
     root.classList.remove('loading');
     yield* wait(Promise.resolve(document.dispatchEvent(new CustomEvent(STEP_TYPE, { detail: { step: step.step, settings: values } }))));
     toHost({ step: step.step, index: selected, total: stepCount(), settings: { ...values } });
-    if (!offset) primeNext(at);
+    if (!offset && !drag?.active) primeNext(at);
   }
   /**
    * Show step `index` at rest. `log` is a link's events for the step's machine: the longest prefix
@@ -1187,8 +1194,8 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
       selected = Math.max(0, Math.min(stepCount() - 1, index));
       const part = path.find(p => p.index === selected);
       const lastOffset = offset;
-      offset = !log.length && part && Number.isInteger(frame) && frame > 0 && frame < part.frames ? frame : 0;
-      const sameInterval = !!(offset && lastOffset && interval?.step === currentStep() && !push);
+      offset = !log.length && part && Number.isInteger(frame) && frame > 0 && frame < part.size ? frame : 0;
+      const sameInterval = !!(offset && !part?.moves && lastOffset && interval?.step === currentStep() && !push);
       if (sameInterval) position();
       else {
         explored({ kind: 'leave' });
@@ -1196,7 +1203,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
         chrome();
         reserve();
       }
-      if (push || !scrub.matches(':active')) link(push, log);
+      if (push || (!drag?.active && !scrub.matches(':active'))) link(push, log);
       const step = currentStep();
       const container = el('div');
       let now: LiveNow | null = null,
@@ -1219,19 +1226,20 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
       const [derived, target, found] = yield* wait(Promise.all([
         restingPicture(at, step, now, kept, container, scope),
         sameInterval ? null : framing(step, scope, at),
-        log.length ? Promise.resolve(now) : liveAt(at, step),
+        log.length || offset ? Promise.resolve(now) : liveAt(at, step),
       ]));
       if (found && !log.length) explored({ kind: 'link', now: found, log: [] });
       drawLive();
       if (found) liveRow.dataset.drawn = encodeLog(kept);
       if (derived) {
         describePicture(step, derived);
+        if (offset) caption.textContent = summary.textContent;
         if (offset) scrub.setAttribute('aria-valuetext', scrub.getAttribute('aria-valuetext') + ' · ' + summary.textContent);
       }
-      if (changes) fillChanges(changes, { ...step, watched: pictures.get(pictureKey(at, step, kept))?.watched ?? step.watched });
+      if (changes && !offset) fillChanges(changes, { ...step, watched: pictures.get(pictureKey(at, step, kept))?.watched ?? step.watched });
       // Reduced motion: no animation, but the old picture fades out over the new one, so the change is still seen.
       // The poster belongs to the default step. Never lay it over a direct link.
-      const old = started && !offset && reduced() ? stage.querySelector('svg') : null;
+      const old = started && !offset && !drag?.active && reduced() ? stage.querySelector('svg') : null;
       old?.classList.add('leaving');
       old?.addEventListener('animationend', () => old.remove());
       stage.replaceChildren(...container.childNodes, ...(old ? [old] : []));
@@ -1270,12 +1278,19 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
    */
   function restingPicture(at: Entry, step: PlayerStep, now: LiveNow | null, log: readonly string[], container: HTMLElement, scope: StateScope): Promise<SceneStateLike | undefined> {
     if (offset) {
-      if (interval?.step !== step) interval = { step, sample: prepareInterval(at.Scene, step.step) };
       const frame = offset;
-      return interval.sample.then(async sample => {
+      const sample = async () => {
+        if (step.meta.raynerMoveCount) return afterMoves(at.Scene, step.step, frame);
+        if (interval?.step !== step) interval = { step, sample: prepareInterval(at.Scene, step.step) };
+        const draw = await interval.sample;
         scope.signal.throwIfAborted();
-        const scene = sample(frame);
-        await new ReaderSink(container, sinkOptions(at, false), readerView, scope.signal, narrow).frame(scene, 0);
+        return draw(frame);
+      };
+      return sample().then(async scene => {
+        scope.signal.throwIfAborted();
+        // The heading belongs to the destination. Even on a wide screen it
+        // can give away a result that has not yet happened in this picture.
+        await new ReaderSink(container, sinkOptions(at, false), readerView, scope.signal, () => true).frame(scene, 0);
         return playerDerived(scene.derivedJson());
       });
     }
@@ -1474,6 +1489,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   /** Forward the way the author wrote it: play the step, then rest on its last frame. */
   async function advance() {
     if (scenarioLoad.kind !== 'ready') return;
+    if (offset) return show(selected);
     const target = adjacentStep(trace.steps, selected, 1);
     if (target === selected) return;
     revealStage();
@@ -1580,7 +1596,12 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
           yield* wait(aim.sink.frame(scene, aim.drawn++ && !held ? dt : 0));
           attach(go);
           playback = {kind:'playing', scope:go.scope, run};
-          position(scene.frameCount);
+          if (currentStep().meta.raynerMoveCount) {
+            // Events are recorded at takeoff. The next move means the
+            // previous one has landed. Resting chrome supplies the last one.
+            const startedMoves = scene.currentStep?.evidence?.filter(e => e.kind === 'event').length ?? 0;
+            position(Math.max(0, startedMoves - 1));
+          } else position(scene.frameCount);
           fill(aim.index, (scene.frameCount - aim.frame0) / (aim.still - aim.frame0));
         });
       },
@@ -1663,7 +1684,8 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
    * run throws is not shown: the player keeps the scenario it had, says so, and moves on as before;
    * with none to keep, the load is `failed` and mountEmbed rejects.
    */
-  async function load(request: Settings, step?: string | (() => string | undefined), push = false, log: readonly string[] = [], frame = 0) {
+  async function load(request: Settings, step?: string | (() => string | undefined), push = false, log: readonly string[] = [], frame = 0, move = 0) {
+    drag = undefined;
     if (scenarioLoad.kind === 'loading') scenarioLoad.scope.abort();
     const scope = new StateScope();
     const history: ScenarioHistory = typeof step === 'function' ? {kind:'keep-step',name:step()} :
@@ -1702,7 +1724,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
       wanted = undefined;
       trace = entry.trace;
       path = intervals();
-      if (!path.some(p => p.frames) || !path.at(-1)?.end) path = [];
+      if (!path.some(p => p.size) || !path.at(-1)?.end) path = [];
       scrub.max = String(path.at(-1)?.end ?? 0);
       // Apply this scenario's validated cues, clearing any cue inherited from the previous scenario.
       for (const [property, value] of Object.entries(playerProperties(Source.meta?.player, entry.palette)))
@@ -1749,7 +1771,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
       for (const section of transcript.querySelectorAll<HTMLElement>('section')) section.hidden = section.dataset.scenario !== shown;
       shownScenario = shown;
       reserve();
-      yield* wait(show(selected, push, events, name && !fallback && name === currentStep().step ? frame : 0));
+      yield* wait(show(selected, push, events, name && !fallback && name === currentStep().step ? (currentStep().meta.raynerMoveCount ? move : frame) : 0));
     });
   }
   /** After a scenario failed to load: the scenario on show, its step and events redrawn at rest, else the `failed` load. */
@@ -1783,7 +1805,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   backToStory.onclick = () => void show(lastStory);
   // On the last step Next rests the step while it plays, and at rest starts again from step 1.
   next.onclick = () => {
-    if (scenarioLoad.kind==='ready' && adjacentStep(trace.steps, selected, 1) === selected) void (isPlaying() ? animate() : show(firstMain()));
+    if (!offset && scenarioLoad.kind==='ready' && adjacentStep(trace.steps, selected, 1) === selected) void (isPlaying() ? animate() : show(firstMain()));
     else void advance();
   };
   tryScenario.onclick = () => {
@@ -1791,13 +1813,47 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     next.focus();
     void load({ ...values, [firstSetting!.id]: nextOption().value }, undefined, true);
   };
+  // Keep native clicks and the roving Tab stop. Only capture after a
+  // horizontal drag, so a tap still jumps and a vertical swipe can scroll.
+  // Measure once: reaching the end can bring a scenario button into the row.
+  let drag: { id: number; x: number; left: number; width: number; active: boolean } | undefined;
+  bar.onpointerdown = e => {
+    if (!e.isPrimary || e.button !== 0 || !interactive()) return;
+    const { left, width } = bar.getBoundingClientRect();
+    (e.target as Element).setPointerCapture(e.pointerId);
+    drag = { id: e.pointerId, x: e.clientX, left, width, active: false };
+  };
+  bar.onpointermove = e => {
+    if (!drag || drag.id !== e.pointerId || !(e.buttons & 1) || !interactive()) return;
+    if (!drag.active) {
+      if (Math.abs(e.clientX - drag.x) < 4) return;
+      bar.setPointerCapture(e.pointerId);
+      drag.active = true;
+    }
+    const stops = mainIndices();
+    const fraction = (e.clientX - drag.left) / drag.width;
+    const at = Math.floor((getComputedStyle(bar).direction === 'rtl' ? 1 - fraction : fraction) * stops.length);
+    const target = stops[Math.max(0, Math.min(stops.length - 1, at))]!;
+    if (target !== selected || isPlaying()) void show(target, false);
+  };
+  const finishDrag = (e: PointerEvent) => {
+    if (drag?.id !== e.pointerId) return;
+    const moved = drag.active;
+    drag = undefined;
+    if (moved && scenarioLoad.kind === 'ready') {
+      link(false);
+      if (bar.contains(document.activeElement)) bar.querySelector<HTMLButtonElement>('[aria-current=step]')?.focus({ preventScroll: true });
+    }
+  };
+  bar.onpointerup = bar.onpointercancel = finishDrag;
+  bar.onlostpointercapture = e => { if (e.target === bar) finishDrag(e); };
   // Inside the step bar, arrows move a step and Home and End go to the ends; focus follows the
   // current segment (a roving Tab stop). The root's arrows skip buttons, so the bar has its own.
   bar.addEventListener('keydown', (e) => {
     if (!started || scenarioLoad.kind !== 'ready') return;
     const first = firstMain(), last = mainIndices().at(-1)!;
     const keys: Record<string, () => unknown> = {
-      ArrowRight: () => advance(),
+      ArrowRight: () => last !== selected && show(adjacentStep(trace.steps, selected, 1)),
       ArrowLeft: previous,
       Home: () => selected !== first && show(first),
       End: () => selected !== last && show(last),
@@ -1881,7 +1937,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     const q = new URLSearchParams(location.search);
     const request: Record<string, string> = {};
     for (const s of Source.settings ?? []) if (q.has(s.id)) request[s.id] = q.get(s.id)!;
-    return { request, step: q.get(PAGE_QUERY.step) ?? undefined, sent: decodeLog(q.get(SENT)), frame: Number(q.get(PAGE_QUERY.frame)) };
+    return { request, step: q.get(PAGE_QUERY.step) ?? undefined, sent: decodeLog(q.get(SENT)), frame: Number(q.get(PAGE_QUERY.frame)), move: Number(q.get(PAGE_QUERY.move)) };
   };
   // A host page drives the player through the loader (player-guidance G4): a step by name
   // and settings by id, validated as the URL's are (an undeclared id is ignored, as in a URL; an
@@ -1894,10 +1950,10 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   });
   window.addEventListener('popstate', () => {
     const q = fromURL();
-    void load(q.request, q.step, false, q.sent, q.frame);
+    void load(q.request, q.step, false, q.sent, q.frame, q.move);
   });
   const q = fromURL();
-  await load(q.request, q.step, false, q.sent, q.frame);
+  await load(q.request, q.step, false, q.sent, q.frame, q.move);
   started = true;
   // Read through its type: the loads above change it, which the narrowing from its first value does not see.
   const loaded = scenarioLoad as ScenarioLoad;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import type { Trace } from '../../../explain/testing.ts';
 import { assertStepState, pictureWordsAt } from '../../../explain/testing.ts';
-import { INVITED, MOVED_FROM, SERIES, SERVER_CASES, copyOf, counts, expand, guestCopy, organiserCopy, schema, validate, weeks } from './model.ts';
+import { GUEST_MEETING, INVITED, MOVED_FROM, SERIES, SERVER_CASES, copyOf, counts, expand, guestCopy, organiserCopy, schema, validate, weeks } from './model.ts';
 import type { Change, Copy } from './model.ts';
 
 /** Every scenario's step state equals the model's stored copies, meetings and refusals for that change and copy. */
@@ -15,6 +15,9 @@ export function check(trace: Trace, values: Record<string, string>): void {
   });
   assertStepState(trace, 'series', { series: expected(SERIES) });
   assertStepState(trace, 'invite', { invite: expected(INVITED) });
+  const invite = pictureWordsAt(trace, 'invite').full;
+  assert.ok(invite.includes(`RECURRENCE-ID:${GUEST_MEETING}`), invite);
+  assert.ok(invite.includes('Week 3: Mon 16 Nov, 09:00, with Bob'), invite);
   const after = organiserCopy(change);
   assertStepState(trace, 'change', { change: { change, ...expected(after) } });
   const changed = pictureWordsAt(trace, 'change').full;
@@ -23,6 +26,10 @@ export function check(trace: Trace, values: Record<string, string>): void {
   assert.ok(changed.includes(week), changed);
   assert.equal(trace.steps.find(s => s.step === 'change')!.meta.predict?.answer,
     change === 'skip' ? 'Cancelled meeting' : 'Meeting');
+  if (change === 'skip') {
+    assert.ok(changed.includes(`EXDATE:${GUEST_MEETING}`), changed);
+    assert.ok(!changed.includes(`RECURRENCE-ID:${GUEST_MEETING}`), changed);
+  }
   if (change === 'move') assert.ok(changed.includes(`RECURRENCE-ID:${MOVED_FROM}`), changed);
 
   // The copies view: Alice's and Bob's stored objects side by side, by the weeks of Alice's rule. A staged step drawn

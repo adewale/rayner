@@ -97,14 +97,14 @@ export default class Sort extends Scene {
       {
         id: 'predict', title: `Where will ${largest} first appear?`,
         line: `With ${test}, text gives [${show([test], false)}] and numbers give [${show([test], true)}].`,
-        caption: 'Text puts "10" before "4" because 1 precedes 4. Both rules agree on 8. Now sort the new input using the selected setting.',
+        caption: `Text puts "10" before "4" because 1 precedes 4. Both rules agree on 8. Find ${largest} in the Input row. Where will its first copy land ${numeric ? 'with a - b' : 'with no comparator'}?`,
         predict: { options: places, answer: place },
         state: { Input },
       },
       {
-        id: 'result', title: `Where did ${largest} first appear? ${place}.`, line: 'What did sort() compare? Look for quotes around the keys.',
+        id: 'result', title: `Where did ${largest} first appear? ${place}.`, line: `Track ${largest} from position ${input.indexOf(largest) + 1} in Input to position ${first + 1} in Result.`,
         caption: `By default, sort() compares strings. ${copies}${numeric
-          ? 'Your comparator uses numbers instead. When a - b is negative, a comes first. Equal numbers tie. Switch to None.'
+          ? 'The unquoted keys are numbers. When a - b is negative, a comes first. Equal numbers tie. Switch to None.'
           : 'Read two quoted keys from the left. At the first difference, the earlier character goes first, even if it begins a much larger number. If one key starts with the other, the shorter key comes first. Switch to numeric comparison.'
         } Does the first ${largest} stay in the same place?`,
         state: { Input, Keys, Result: result.join(', ') },

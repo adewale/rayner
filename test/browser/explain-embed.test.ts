@@ -2610,8 +2610,11 @@ test('reader model fixed runs: teaching and source navigation, segments, scenari
   assert.notEqual(stepsOf(references,{case:'one'}).length,stepsOf(references,{case:'two'}).length,'the second scenario adds a source step');
   assert.equal(teachingSpecs(references,{case:'one'}).length,teachingSpecs(references,{case:'two'}).length,'the teaching inventory stays fixed');
   assert.notEqual(teachingSpecs(references,{case:'one'}).length,teachingSpecs(references,{case:'all'}).length,'all-notes scenario rebuilds the inventory');
+  const toEnd = teachingSpecs(projects.get('mr-cache')!, {request:'hit'}).slice(1).map(() => Next);
   const runs = [
-    ...[{width:390,height:568},{width:1280,height:800}].flatMap(viewport=>['reader-request','before'].map(step=>({name:'mr-cache',values:['hit'],step,viewport,commands:[Next]}))),
+    ...[{width:390,height:568},{width:1280,height:800}].flatMap(viewport=>['reader-request','before'].map(step=>({
+      name:'mr-cache',values:['hit'],step,viewport,commands:step === 'reader-request' ? toEnd : [Next],
+    }))),
     {name:'references',values:['one'],commands:[ClickSegment(0),ClickSegment(1),ClickSegment(0),ClickSegment(1)]},
     {name:'mr-cache',values:['hit'],step:'after',commands:[Next,Key('ArrowRight'),StartAgain]},
     {name:'mr-cache',values:['hit'],step:'request',commands:[TryScenario,ClickSegment(1),Previous]},
@@ -2623,6 +2626,7 @@ test('reader model fixed runs: teaching and source navigation, segments, scenari
       await fc.asyncModelRun(()=>({model,real}),run.commands);
       if (run.name === 'mr-cache' && 'step' in run && run.step === 'reader-request' &&
           'viewport' in run && run.viewport.width === 390) {
+        assert.ok(isLast(model), 'reach the last teaching stop before poisoning the placement');
         const tryButton = real.page.locator('.player .button.try');
         await tryButton.evaluate(button => document.querySelector('.stepper .primary')!.after(button));
         await assert.rejects(verify(model, real, 'misplaced phone Try'), /Try follows explanation/);

@@ -247,6 +247,7 @@ export default class GitExplainer extends Scene {
     await commitCode.focus(0);
 
     // ── change: a second commit writes only what is new ────────────────
+    const mainMove = `${short(c1)} → ${short(c2)}`;
     await this.step('change', {
       title: reused
         ? `Answer: yes. Tree two names blob ${short(hello)} again`
@@ -255,8 +256,8 @@ export default class GitExplainer extends Scene {
         ? `${written.length} new objects: world’s blob, tree two and commit two.`
         : 'Changed bytes change every id above them.',
       caption: reused
-        ? `${answer}. Compare hello.txt in the two rows. Both point to ${short(hello)}. The new tree adds world.txt, so Git writes its blob, the new tree and the new commit. Both snapshots share the original hello blob.`
-        : `${answer}. Compare hello.txt in the two rows. The name stays the same, but the blob changes from ${short(hello)} to ${short(nextBlob)}. The new blob id changes the tree, and its id changes the commit. The parent link still leads to the original snapshot.`,
+        ? `${answer}. Compare hello.txt in the two rows. Both point to ${short(hello)}. The new tree adds world.txt, so Git writes its blob, the new tree and the new commit. Both snapshots share the original hello blob. The arrow from main still points to ${short(c1)}.`
+        : `${answer}. Compare hello.txt in the two rows. The name stays the same, but the blob changes from ${short(hello)} to ${short(nextBlob)}. The new blob id changes the tree, and its id changes the commit. The arrow from main still points to ${short(c1)}.`,
     });
     const B2 = `New["blob<br/>${short(nextBlob)}"]`,
       T2 = `T2["tree ${short(t2)}<br/>${second.entries.map(e => e.name).join(', ')}"]`,
@@ -327,8 +328,8 @@ export default class GitExplainer extends Scene {
         options: ['1', '2', '3'], answer: String(renamed.written.length), reveal: 'rename',
       },
       title: 'Moving main to commit two changes one reference',
-      line: 'refs/heads/main now holds commit two’s id; no object is copied.',
-      caption: 'main now names commit two. Moving this reference does not copy the objects it reaches, and the parent link keeps commit one reachable. The content objects remain immutable while the branch name moves. This is the logical object model; compression of those objects on disk is a separate question.',
+      line: `main moves ${mainMove}. Both commit rows stay the same.`,
+      caption: `Commit two already existed while main named commit one. Follow HEAD through main to ${short(c2)}. The branch now selects the second snapshot without copying a file. Its parent link still reaches ${short(c1)}. Compression on disk is a separate question.`,
     });
     repo.refs['refs/heads/main'] = c2;
     repo.refs.HEAD = { symbolic: 'refs/heads/main' };
@@ -337,7 +338,7 @@ export default class GitExplainer extends Scene {
     // Only the references change: each says what it holds, and both commits' rows stay below, untouched.
     await morph(HEADS);
     await note('head', 'HEAD', 'ref: refs/heads/main', 'above');
-    await note('main', 'Main', `${short(c1)} → ${short(c2)}`, 'below');
+    await note('main', 'Main', mainMove, 'below');
     await walk([
       ['HEAD', 'Main'],
       ['Main', 'C2'],
@@ -411,7 +412,7 @@ export default class GitExplainer extends Scene {
       id: 'rename',
       title: 'A rename writes a tree and a commit',
       line: 'Which column keeps the same id?',
-      caption: `The name changed in the tree entry. Compare the blob ids top to bottom. The same six bytes still give ${short(hello)}. The new tree names that blob, and the new commit records the new tree. An edit to the contents would also require a new blob here.`,
+      caption: `Start from commit one again. This time hello.txt becomes greeting.txt with its contents intact. Compare the blob ids top to bottom. The same six bytes still give ${short(hello)}. The new tree names that blob, and the new commit records the new tree. An edit to the contents would also require a new blob here.`,
       state: {
         rows: [
           { file: 'hello.txt', blob: hello, tree: t1, commit: c1 },

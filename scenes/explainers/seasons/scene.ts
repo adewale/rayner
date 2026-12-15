@@ -476,32 +476,22 @@ export default class SeasonsExplainer extends Scene {
     this.state.distance = { nearest, farthest };
     this.state.bars = { tilt: shares as [number, number], distance: [1 / farthest ** 2, 1 / nearest ** 2] };
     await this.play(...[...said, marks, guides].map((m) => new FadeOut(m, { runTime: 0.3 })));
-    const marker = drawJanuaryMarker(axes, year[0]!);
-    await s.enter(marker, { describe: `15 January marked on the chart at ${hours(year[0]!)}` });
     // The same model at the mirrored latitude: the other hemisphere on the same days.
-    // Its members enter one by one, so each is kept (and so described) itself.
-    const { own, second, other } = drawMirror(axes, place.name, place.lat, mirror[0]!, daylightAt, soft);
+    // Show both January dots on the same beat, once both curves are in place.
+    const { own, other, point, opposite } = drawMirror(axes, place.name, place.lat, mirror[0]!, daylightAt, soft);
+    const marker = drawJanuaryMarker(axes, year[0]!);
     if (other) {
-      s.keep(own, ...second.children.slice(1), {
+      s.keep(own, other, point, opposite, {
         describe: `The same model at ${latitudeName(-place.lat)}, ${place.name}’s curve turned upside down: ${hours(mirror[0]!)} on 15 January`,
       });
       await this.play(new Create(other), new FadeIn(own), { runTime: 1.5 });
-      await this.play(...second.children.slice(2).map((m) => new FadeIn(m)));
+      await this.play(new FadeIn(opposite));
     } else {
       s.keep(own, { describe: `${place.name}’s curve named at its end` });
       await this.play(new FadeIn(own));
     }
-    // The two causes on one scale, beside the chart: sunlight falls off as 1 / distance². A view of the
-    // state's bars.
-    await s.enter((st) => drawBars(st, colours).bars, {
-      describe: () => {
-        const st = now(),
-          { lowMonth, highMonth } = drawBars(st, colours),
-          [low, high] = st.bars!.tilt,
-          [july, january] = st.bars!.distance;
-        return `Two bars on one scale of sunlight per square metre, in percent of an overhead Sun: the tilt moves ${st.place}’s noon sunlight from ${pct(low)} in ${lowMonth} to ${pct(high)} in ${highMonth}; the distance moves an overhead Sun’s from ${pct(july)} in July to ${pct(january)} in January, ${stronger}% more`;
-      },
-    });
+    s.keep(marker, { describe: `15 January marked on the chart at ${hours(year[0]!)}` });
+    await this.play(new FadeIn(marker), ...(point ? [new FadeIn(point)] : []));
     // The January values, said beside their dots on tags that read over the curves: a view of the
     // state's daylight and its mirror.
     await s.enter((st, drawing) => drawTags(st, axes, drawing.look.paper), {
@@ -511,6 +501,17 @@ export default class SeasonsExplainer extends Scene {
         return st.latitude !== 0
           ? `Beside the 15 January dots: ${st.place} ${hours(days[0]!)}, ${latitudeName(-st.latitude)} ${hours(st.mirror![0]!)}`
           : `${st.place} on 15 January, ${hours(days[0]!)}, and on 15 July, ${hours(days[6]!)}`;
+      },
+    });
+    // The two causes on one scale, beside the chart: sunlight falls off as 1 / distance². A view of the
+    // state's bars.
+    await s.enter((st) => drawBars(st, colours).bars, {
+      describe: () => {
+        const st = now(),
+          { lowMonth, highMonth } = drawBars(st, colours),
+          [low, high] = st.bars!.tilt,
+          [july, january] = st.bars!.distance;
+        return `Two bars on one scale of sunlight per square metre, in percent of an overhead Sun: the tilt moves ${st.place}’s noon sunlight from ${pct(low)} in ${lowMonth} to ${pct(high)} in ${highMonth}; the distance moves an overhead Sun’s from ${pct(july)} in July to ${pct(january)} in January, ${stronger}% more`;
       },
     });
   }

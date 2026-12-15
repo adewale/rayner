@@ -390,7 +390,7 @@ export default class SendSyncExplainer extends Scene {
       // functions.rs:125-129: spawn needs F: Send + 'static. scoped.rs:201-204: Scope::spawn needs
       // F: Send + 'scope. The Reference (types/closure.md:734): a closure is Send if values it captures
       // by shared reference are Sync and values it captures by move are Send (marker.rs:105, :537).
-      caption: `The difference here is what the closure carries. A thread needs a Send closure, and a move closure that owns x is Send only if ${run.name} is. Our scoped example carries &x, which requires Sync. rustc 1.99.1 ${run.spawnMove ? 'accepts' : 'rejects'} the move and ${run.scopeBorrow ? 'accepts' : 'rejects'} the borrow. Choose Cell as T and switch between Arc and Arc<Mutex<T>>. Which wrapper changes what the threads can do?`,
+      caption: `Match the point for ${run.name} to the two rows. Both examples need a Send closure. That means a move closure that owns x is Send only if x is Send. The scoped closure here carries &x, so its row follows Sync. rustc 1.99.1 ${run.spawnMove ? 'accepts' : 'rejects'} the move and ${run.scopeBorrow ? 'accepts' : 'rejects'} the borrow. Choose Cell as T and switch between Arc and Arc<Mutex<T>>. Which wrapper changes what the threads can do?`,
     });
     await s.clearOverlays();
     await s.change({ shown: {
@@ -401,8 +401,8 @@ export default class SendSyncExplainer extends Scene {
     await s.enter((st, drawing) => {
       const { spawnMove, scopeBorrow } = field(st, 'threads');
       const result = card(drawing, [
-        ['spawn, needs Send', yesNo(spawnMove)],
-        ['scope, needs Sync', yesNo(scopeBorrow)],
+        ['move x, needs Send', yesNo(spawnMove)],
+        ['share &x, needs Sync', yesNo(scopeBorrow)],
       ], { at: RIGHT, align: 'top', size: SIZE, title: 'Compiles?' });
       return result.shift([RIGHT[0] + 0.1 - result.box()![0], 0]);
     });

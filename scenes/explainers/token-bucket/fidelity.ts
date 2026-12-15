@@ -13,6 +13,13 @@ export async function check(trace: Trace, values: Record<string, string>): Promi
     balances.push(bucket.tokens);
     return ok ? 200 : 429;
   });
+  // At each pause the gauge shows the last balance after spending, while the dots show arrivals.
+  for (const [step, n] of [['burst', 6], ['refill', 9], ['later', 10]] as const) {
+    assertStepState(trace, step, {
+      tokens: balances[n - 1], balances: balances.slice(0, n), responses: responses.slice(0, n),
+      lastRefill: TIMES[n - 1],
+    });
+  }
   assertStepState(trace, 'trace', { tokens: bucket.tokens, lastRefill: TIMES.at(-1)!, responses });
   // Once empty, six simultaneous calls can spend only the capped refill during the wait.
   const admitted = (wait: number) => Math.min(5, Number(values.rate) * wait);

@@ -159,7 +159,7 @@ export default class Statecharts extends Scene {
     await this.step('copies', {
       title: 'A POWER_OFF copied onto every state, and one copy missed',
       line: 'Predict: the marked arrows all do the same thing. How could one arrow do the job?',
-      caption: `Try switching off while brewing. That arrow is missing, so the button does nothing. The full design needs four POWER_OFF arrows and one POWER_ON, adding ${coffeeFlat.transitions - coffeePlain} to the original ${coffeePlain}. Repeated arrows are the first sign to look for. Could they share a starting point?`,
+      caption: `Grinding has a POWER_OFF arrow. Brewing has none. A switch that works during grinding fails during brewing. The full design needs four POWER_OFF arrows and one POWER_ON, adding ${coffeeFlat.transitions - coffeePlain} to the original ${coffeePlain}. Repeated arrows are the first sign to look for. Could they share a starting point?`,
     });
     await morph('copies');
 
@@ -167,7 +167,7 @@ export default class Statecharts extends Scene {
     await this.step('parent', {
       title: 'A box around the four states takes the one POWER_OFF',
       line: 'Press POWER_OFF while brewing. Which box handles the event?',
-      caption: `While brewing, the machine is also inside the box called on. In XState and SCXML, look for POWER_OFF on brewing first. There is no matching arrow, so check the parent box next. Press POWER_OFF to try it. One shared arrow now covers all four stages, cutting the transition count from ${coffeeFlat.transitions} to ${coffeeChart.transitions}. A statechart is a state machine whose states can contain other states, active one at a time or several at once.`,
+      caption: `Brewing still has no POWER_OFF arrow of its own. In XState and SCXML the search continues at its parent, on. Press POWER_OFF. That one exit covers all four stages, cutting the complete design from ${coffeeFlat.transitions} transitions to ${coffeeChart.transitions}. A statechart is a state machine whose states can contain other states, active one at a time or several at once.`,
     });
     // The machine starts off; switching it on and starting a brew takes it to brewing, where POWER_OFF arrives.
     await replay(brew, 'parent', RUNS.coffee.slice(0, 3));
@@ -223,7 +223,7 @@ export default class Statecharts extends Scene {
       title: 'No. Both players reach the same states after each event',
       line: 'Flatten the player and send the same events through both machines.',
       caption:
-        'Read across each row after the same event. Both players agree on playback and volume. Only the drawing changes. The chart saves space by describing each feature once, even though all the combinations remain possible.',
+        'Find playing and muted in the MUTE row. Compare it with PLAY. Muting changes volume while playback stays on playing in both machines. Only the drawing changes. The chart saves space by describing each feature once, even though all the combinations remain possible.',
     });
     await fresh('flatten');
   }

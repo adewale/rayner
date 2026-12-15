@@ -18,8 +18,8 @@ const HOST: Record<Rule, string> = { informed: 'Fair tie-break', random: 'Random
  * same word, and anything unkeyed by its place in the picture.
  */
 const byKey: Match = { by: 'key', text: 'whole', unkeyed: 'by-place' };
-/** Which picture is shown: the round, the strips, the odds, the copy or the worlds. */
-type Chapter = 'choice' | 'predict' | 'rounds' | 'odds' | 'copy' | 'worlds' | 'ties';
+/** Which picture is shown: the round, the strips, the odds or the worlds. */
+type Chapter = 'choice' | 'predict' | 'rounds' | 'odds' | 'worlds' | 'ties';
 /** What the later steps record: the odds and the strips' cells, then the door opened and what it leaves, then every world. */
 type MontyFacts = {
   tie?: { cells: Cell[]; seen: ReturnType<typeof oddsAfter> };
@@ -67,7 +67,6 @@ export default class MontyHall extends Scene {
   ];
   override async construct() {
     const host = this.host,
-      other: Host = host === 'informed' ? 'random' : 'informed',
       // The first pick is A: picking B or C only relabels the doors.
       choice = 0,
       example = montyExample(choice, 'switch'),
@@ -183,7 +182,6 @@ export default class MontyHall extends Scene {
      * The picture for a chapter: the round (the model) while the doors show, else a function of what is
      * shown alone, so the trace's view check and rayner check can redraw it.
      */
-    const strips = (chapter: Chapter, h: Host) => chapter === 'copy' && h === other ? cells[host] : cells[h];
     const picture = (chapter: Chapter, state: MontyState): Group => {
       switch (chapter) {
         case 'choice':
@@ -219,15 +217,13 @@ export default class MontyHall extends Scene {
             strip(s.drawing, tie.cells, SLOT.random, 'leftmost', dim),
             cellKey(SLOT.random - NAME),
           );
-        case 'copy':
         case 'worlds': {
-          // Copy: the other host's strip starts as a copy of this host's, then takes its own rounds.
           return new Group(
             heads(s.drawing, HEADS),
             ...HOSTS.flatMap((h) => [
               titleOf(h, SLOT[h] + NAME),
-              ...(chapter === 'worlds' ? [readout(SLOT[h] + NAME, seen[h].switchChance, `monty-readout-${h}`)] : []),
-              strip(s.drawing, strips(chapter, h), SLOT[h], h, dim),
+              readout(SLOT[h] + NAME, seen[h].switchChance, `monty-readout-${h}`),
+              strip(s.drawing, cells[h], SLOT[h], h, dim),
             ]),
             cellKey(SLOT.random - NAME),
           );
@@ -259,10 +255,12 @@ export default class MontyHall extends Scene {
       if (chapter === 'choice' || chapter === 'predict') return roundWords(round(this.state));
       if (chapter === 'ties') return [describeStrip('informed', cells.informed, dim), describeStrip('leftmost', tie.cells, dim), KEY].join('. ');
       const hosts = chapter === 'rounds' || chapter === 'odds' ? [host] : HOSTS;
-      return [...hosts.map(h => describeStrip(h, strips(chapter, h), chapter === 'rounds' ? undefined : dim)), KEY].join('. ');
+      return [...hosts.map(h => describeStrip(h, cells[h], chapter === 'rounds' ? undefined : dim)), KEY].join('. ');
     };
     const morph = async (chapter: Chapter, runTime: number) => {
-      await s.change({ shown: { chapter }, match: byKey, staged: false, runTime });
+      // In worlds the random host’s strip crosses its new readout on the way down.
+      // Land the moving strip before revealing the comparison labels.
+      await s.change({ shown: { chapter }, match: byKey, staged: chapter === 'worlds', runTime });
     };
 
     // One round a reader could play: each event is one move, refused when the rules forbid it, so
@@ -388,7 +386,7 @@ export default class MontyHall extends Scene {
     this.state = {
       choice, host, worlds, odds, informedWorlds, randomWorlds, cells, opened: B, seen, informed, random,
     };
-    await morph('copy', 0.8);
+    // A host’s name and its own distribution appear together.
     await morph('worlds', 1.3);
 
     await this.step('ties', {

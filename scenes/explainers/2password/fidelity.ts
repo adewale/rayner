@@ -19,5 +19,5 @@ export async function check(trace: Trace, values: Record<string, string>): Promi
   assert.equal(listing.split('(focused)').length - 1, 2, listing);
   assert.ok(listing.includes('Database no cloud, api close: suggested (focused)'), listing);
   assertStepState(trace, 'references', { leaked: 0 });
-  assertStepState(trace, 'run', { argv: launched.argv, childEnv: launched.childEnv });
+  assertStepState(trace, 'run', { argv: launched.argv, opEnv: launched.opEnv, childEnv: launched.childEnv });
 }

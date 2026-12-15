@@ -51,6 +51,8 @@ export function check(trace: Trace, values: Record<string, string>): void {
   assert.deepEqual(prediction.options, ['FULLW', 'WE', 'Both', 'Neither']);
   assert.equal(prediction.answer, active.length === 2 ? 'Both' : active[0] ?? 'Neither');
   assertStepState(trace, 'day', { day: { date, running: running.map((t) => t.trip_id), edits: ganttEdits(feed, before, date).length } });
+  assertStepState(trace, 'day-chart-before', { day: { date: before, running: tripsOn(feed, before).map(t => t.trip_id) } });
+  assertStepState(trace, 'day-chart', { day: { date, running: running.map(t => t.trip_id), edits: ganttEdits(feed, before, date).length } });
   const day = stopDay(feed, stop, date);
   const leaves = day.departures.length + day.headways.length > 0;
   // A staged step drawn from its state alone, so it also holds the date the card is titled with.

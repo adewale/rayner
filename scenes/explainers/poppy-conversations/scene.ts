@@ -169,17 +169,20 @@ export default class Conversations extends Scene {
     await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
     await play();
 
+    const offer = after.find(w => w.said?.line === 'offer')!.said!;
+    const question = after.find(w => w.said?.line === 'size')!.said!;
+    const confirmation = after.find(w => w.said?.line === 'confirm')!.said!;
     await this.step('read', {
       title: 'Read the two marks',
-      line: 'The shop replies. Look for company, then agent.',
-      caption: `The role names the side. For both copies it is ${roleOf('you')}. Look at author.type instead. Your copy says ${authorOf('you')} and your agent’s says ${authorOf('agent')}. Try the same test on the shop’s next reply. ${answerOf(this)}. Ask for a person here, or follow the handoff.`,
+      line: `The offer has role ${roleOf(offer.speaker)} and author.type ${authorOf(offer.speaker)}.`,
+      caption: `The role names the side. For both copies it is ${roleOf('you')}. Look at author.type instead. Your copy says ${authorOf('you')} and your agent’s says ${authorOf('agent')}. The shop’s reply changes the role but keeps the agent mark. ${answerOf(this)}.`,
     });
     await play();
     machine.offer();
 
     await this.step('person', {
       title: 'Alex takes over at the shop',
-      line: 'The shop stays on the same side. The writer changes.',
+      line: `“${LINES[question.line]}” has role ${roleOf(question.speaker)} and author.type ${authorOf(question.speaker)}.`,
       caption: 'While the shop looks for a person, its AI can still reply. Had nobody been free, the AI would explain why. When Alex joins, responder changes to human. Compare Alex’s message with the AI’s. Both have role company. Now Alex wants to speak directly to you.',
       predict: {
         prompt: 'Will that invitation alone open a Direct Conversation?',
@@ -198,14 +201,14 @@ export default class Conversations extends Scene {
     await this.step('direct', {
       title: 'You agree to a second conversation',
       line: 'Only your agent can open it.',
-      caption: 'The smaller table is a Direct Conversation linked to the first. You speak for yourself and your agent can observe. Watch the author mark when you answer “Medium, please.” The shop keeps the earlier history. A new message at the first table now gets 409 direct_conversation_open.',
+      caption: 'The smaller table is a Direct Conversation linked to the first. You speak for yourself and your agent can observe. The specialist asks you the same question about size that Alex asked your agent. The shop keeps the earlier history. A new message at the first table now gets 409 direct_conversation_open.',
     });
     await play();
 
     await this.step('words', {
       title: '“Medium, please.” Who wrote that?',
-      line: 'Look for your human mark before the shop replies.',
-      caption: 'You typed those words, so the message carries the human mark. A summary written by your agent carries the agent mark, even if it says exactly the same thing. In this protocol only your own words count as yours. An unknown author type is treated as AI.',
+      line: `The specialist replies “${LINES[confirmation.line]}” Whose role is company?`,
+      caption: 'You typed “Medium, please.” The specialist wrote the confirmation on the table. Both messages carry the human mark. The role changes from user to company. A summary written by your agent carries the agent mark, even if it says exactly the same thing. In this protocol only your own words count as yours. An unknown author type is treated as AI.',
     });
     await play();
 
@@ -221,7 +224,7 @@ export default class Conversations extends Scene {
     await this.step('close', {
       title: 'The original conversation resumes',
       line: 'A closed chat can still have an exchange in progress.',
-      caption: 'Your agent waits for the reply before closing the small table, since a close can drop an unprocessed message. Closing the chat leaves the exchange intact. Return to “Read the two marks”. Press “Company asks for you”, then “Agent writes” to decline. Which role and author appear? Undo and try “Open Direct Conversation” instead.',
+      caption: 'Your agent waits for the reply before closing the small table, since a close can drop an unprocessed message. Closing the chat leaves the exchange intact. Return to “Read the two marks”. Press “Company asks for you”, then “Agent writes” to decline. Which role and author appear? How does the table differ when you agree?',
     });
     await s.change({ shown: {}, runTime: 0.6 });
     await play();

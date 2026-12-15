@@ -15,7 +15,7 @@ export function check(trace:Trace,values:Record<string,string>) {
   const key=Number(values.key),m=dictStory(key);
   // The question step now carries the old lookup step's state: the intact dict and d[key]'s result.
   for(const name of ['question','hash']) assertStepState(trace,name,{key,dict:m.original,result:m.before});
-  assertStepState(trace,'collision',{dict:m.original,result:dictStory(16).before});
+  assertStepState(trace,'collision',{key:16,dict:m.original,result:dictStory(16).before});
   assertStepState(trace,'broken',{dict:m.wrong,result:m.broken,policy:'incorrect-clear'});
   assertStepState(trace,'marker',{dict:m.correct,result:m.repaired});
   assertStepState(trace,'missing',{dict:m.correct,result:m.missing});

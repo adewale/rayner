@@ -65,6 +65,8 @@ export function dial(s: State, c: DrawContext) {
     g.add(line([col, -2.27], [col, 2.30], i ? '#c6d8d9' : '#577486', i ? 0.021 : 0.035));
   }
   g.add(line([0.46, 0.12], [6.3, 0.12], '#beced3', 0.022),
+    // A moving horizontal guide cuts the finished loop twice at the same declination.
+    keyed(line([0.46, v], [6.3, v], '#98b4b5', 0.027), 'height-guide'),
     line([x,v],[u,v],coral,0.055),
     keyed(trail(s, chart, sea, 0.072), 'record'),
     keyed(dot(u, v, 0.155, amber, coral, 0.05), 'clock-sun'),

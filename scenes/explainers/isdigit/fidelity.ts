@@ -35,7 +35,11 @@ export function check(trace: Trace, values: Record<string, string>): void {
     assert.equal(trace.steps.find((s) => s.step === 'guard')!.meta.predict?.answer, 'ASCII 2 only');
     assert.match(String(trace.steps.find((s) => s.step === 'int')!.meta.title), /int\('2'\) returns 2\. int\('²'\) raises ValueError/);
   }
-  assertStepState(trace, 'int', { int: intOf(c) });
+  const passes = predicates(c)[guard];
+  assertStepState(trace, 'int', { guard: { predicate: guard, passes }, int: intOf(c) });
+  const readout = pictureWordsAt(trace, 'int').full;
+  assert.ok(readout.includes(`${guard}() ${passes ? 'True' : 'False'}`), readout);
+  assert.equal(readout.includes('Direct call'), !passes, readout);
   assertStepState(trace, 'outcome', { outcome: guarded(c, guard).outcome });
   assertStepState(trace, 'match', { accepts: Object.fromEntries(PREDICATES.map((k) => [k, accepts(k)])) });
   // The selected guard is the marked row. Counts come from the frozen Unicode 17 scan.

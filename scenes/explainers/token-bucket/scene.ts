@@ -293,8 +293,8 @@ export default class TokenBucketExplainer extends Scene {
         options: [...new Set([r10.after, ...found, CAPACITY, uncapped])].sort((a, b) => a - b).map(String),
         answer: String(r10.found),
       },
-      line: `R8 at 1 s finds ${f(7)}; R9 at the same instant finds what R8 left.`,
-      caption: `Between calls the line climbs ${perSecond(rate)}. Half a second after the burst, R7 finds ${tokens(r7.found)}, ${r7.ok ? 'enough for one request' : 'less than the one a request needs'}, so it gets ${code7}. The rate decides it: the same half second buys ${listed(halfSecond)}. ${verdict}`,
+      line: `R8 finds ${f(7)} at 1 s and spends one. R9 finds ${f(8)} at the same instant and gets ${responses[8]}.`,
+      caption: `The dots show tokens before spending. The gauge shows the ${tokens(r9.after)} left after R9. Half a second after the burst, R7 finds ${tokens(r7.found)}, ${r7.ok ? 'enough for one request' : 'less than the one a request needs'}, so it gets ${code7}. That half second buys ${listed(halfSecond)}. ${verdict}`,
     });
     await sendThrough(9);
     // R7 and R6's tag, where the climb to R7 starts, are read together.

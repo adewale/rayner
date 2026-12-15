@@ -49,5 +49,7 @@ test('rotation changes the app environment while the search reply and command re
   assert.ok(runs[0]!.found && runs[0]!.argv);
   assert.deepEqual(runs[0]!.found, runs[1]!.found);
   assert.deepEqual(runs[0]!.argv, runs[1]!.argv);
+  assert.equal(runs[0]!.opEnv?.API_KEY, 'op://Personal/Cloud API/credential');
+  assert.deepEqual(runs[0]!.opEnv, runs[1]!.opEnv);
   assert.notEqual(runs[0]!.childEnv?.API_KEY, runs[1]!.childEnv?.API_KEY);
 });

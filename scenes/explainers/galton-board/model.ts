@@ -105,6 +105,8 @@ export type BoardStory = ReturnType<typeof boardStory>;
 export interface BoardState {
   rows: number;
   dropped: number;
+  /** Seconds since the first launch, while the stream is in flight or settling. */
+  elapsed?: number;
   counts: number[];
   /** The route the step follows or the routes it lists, each as its turns. */
   routes: Turn[][];

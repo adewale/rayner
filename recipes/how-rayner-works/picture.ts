@@ -1,6 +1,6 @@
 import { Group, Rectangle, Text, keyed } from 'rayner';
 import type { DrawContext } from 'rayner/explain';
-import type { Row } from './model.ts';
+import { vacancies, type Row } from './model.ts';
 
 const x = { A: -3.2, B: 0, C: 3.2 };
 export function seats({ ada, bo }: Row, { look: { ink, soft, paper, emphasis } }: DrawContext) {
@@ -21,7 +21,7 @@ export function seats({ ada, bo }: Row, { look: { ink, soft, paper, emphasis } }
   return row;
 }
 
-export function sign({ bo }: Row, { look: { ink } }: DrawContext) {
-  return new Group(keyed(new Text(bo ? '1 seat free' : '2 seats free', { fontSize: 0.84, color: ink })
+export function sign(row: Row, { look: { ink } }: DrawContext) {
+  return new Group(keyed(new Text(vacancies(row) === 1 ? '1 seat free' : '2 seats free', { fontSize: 0.84, color: ink })
     .moveTo([0, 1.85]), 'vacancies'));
 }

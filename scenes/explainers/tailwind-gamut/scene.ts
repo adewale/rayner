@@ -197,9 +197,9 @@ export default class TailwindGamutExplainer extends Scene {
     await this.step('share', {
       title: `${stillLeads ? 'Yes' : 'No'}. As a share of its edge, ${sum.mostOfSrgb.family}-${shade} reaches ${pct(sum.mostOfSrgb.value)}`,
       line: `The edge is now the 100 ring; ${sum.leastOfSrgb.family} has most room, at ${pct(sum.leastOfSrgb.value)}.`,
-      caption: `Divide each colour’s chroma by its own sRGB limit. At 100% it just fits. Now every colour past it shows an overshoot on the chart. ${sum.mostOfSrgb.family} goes furthest, to ${pct(sum.mostOfSrgb.value)}${
+      caption: `Divide each colour’s chroma by its own sRGB limit. At 100% it just fits. The same ${out} colours cross that ring. Every colour past it shows an overshoot. ${sum.mostOfSrgb.family} goes furthest, to ${pct(sum.mostOfSrgb.value)}${
         stillLeads ? '' : `. Its smaller overshoot takes a larger share because its limit is lower than ${sum.furthest.family}’s`
-      }.${level.length ? ` ${listed(level)} ${level.length === 1 ? 'is' : 'are'} level with it to one decimal.` : ''} ${sum.leastOfSrgb.family} has the most room, at ${pct(sum.leastOfSrgb.value)}. The centre is now 50%, and the rings are 25 points apart.`,
+      }.${level.length ? ` ${listed(level)} ${level.length === 1 ? 'is' : 'are'} level with it to one decimal.` : ''} ${sum.leastOfSrgb.family} has the most room, at ${pct(sum.leastOfSrgb.value)}. The centre is 50%, and the rings are 25 points apart.`,
     });
     await compare(shareCurves);
     await onDot(sum.mostOfSrgb.family, pct(sum.mostOfSrgb.value));
@@ -210,13 +210,14 @@ export default class TailwindGamutExplainer extends Scene {
     // ------------------------------------------------------------------ p3-edge
     const p3Curve = { id: 'p3', label: 'Display P3 edge', values: all.map((r) => r.p3OfSrgb) } satisfies Curve;
     const near = sum.nearestP3;
+    const nearOnSrgb = twOfSrgb.values[all.findIndex(r => r.family === near.family)]!;
     await this.step('p3-edge', {
       title: `None of the ${n} lie outside Display P3`,
-      line: `Closest to the P3 edge: ${near.family}-${shade}, at ${pct(near.value)} of it.`,
-      caption: `The Display P3 edge on the same scale lies beyond sRGB’s on every spoke, from ${pct(sum.p3OfSrgb.lo.value)} at ${sum.p3OfSrgb.lo.family} to ${pct(sum.p3OfSrgb.hi.value)} at ${sum.p3OfSrgb.hi.family}. All ${n} colours fit inside it. The closest is ${near.family}-${shade}, at ${pct(near.value)} of the P3 edge, ${near.spare.toFixed(3)} chroma short of it.`,
+      line: `${near.family}-${shade} uses ${pct(nearOnSrgb)} of sRGB’s limit and ${pct(near.value)} of P3’s.`,
+      caption: `Ring 100 still marks sRGB. The Display P3 edge lies beyond sRGB’s on every spoke, from ${pct(sum.p3OfSrgb.lo.value)} at ${sum.p3OfSrgb.lo.family} to ${pct(sum.p3OfSrgb.hi.value)} at ${sum.p3OfSrgb.hi.family}. All ${n} colours fit inside it. The closest is ${near.family}-${shade}, at ${pct(near.value)} of the P3 edge, ${near.spare.toFixed(3)} chroma short of it.`,
     });
     await compare([...shareCurves, p3Curve]);
-    await onDot(near.family, pct(near.value));
+    await onDot(near.family, pct(nearOnSrgb));
     await column(
       [
         `Outside P3: ${sum.outsideP3.length ? `${sum.outsideP3.length} of ${n}` : 'none'}.`,
@@ -259,7 +260,7 @@ export default class TailwindGamutExplainer extends Scene {
       await this.step('p3-screen', {
         title: `On a Display P3 screen, all ${n} show as written`,
         line: `Ring 100 is now the P3 edge; sRGB’s falls to ${pct(sum.srgbOfP3.lo.value)}–${pct(sum.srgbOfP3.hi.value)} of it.`,
-        caption: `Now each spoke is measured against the Display P3 edge, the new 100 ring. All ${n} colours fit without changing any Tailwind value. This models the P3 gamut and cannot establish how your display is calibrated. The sRGB edge falls to ${pct(sum.srgbOfP3.lo.value)}–${pct(sum.srgbOfP3.hi.value)} of P3’s; ${near.family} comes closest, at ${pct(near.value)}.`,
+        caption: `Ring 100 marks Display P3. The dot for ${near.family} moves from ${pct(nearOnSrgb)} of sRGB to ${pct(near.value)} of P3 because the scale changes. All ${n} colours fit without changing any Tailwind value. This models the P3 gamut and cannot establish how your display is calibrated. The sRGB edge falls to ${pct(sum.srgbOfP3.lo.value)}–${pct(sum.srgbOfP3.hi.value)} of P3’s.`,
       });
       this.state.srgbOfP3 = all.map((r) => r.srgbOfP3);
       this.state.ofP3 = all.map((r) => r.ofP3);

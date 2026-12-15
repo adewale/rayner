@@ -81,7 +81,7 @@ export default class StringLength extends Scene {
     const groups = hi.read.map((text, k) => {
       const points = hi.parts.filter(p => p.cluster === k);
       const first = closeX[points[0]!.index]!, last = closeX[points.at(-1)!.index]!;
-      return { text, first, last, center: (first + last) / 2, count: points.length };
+      return { text, first, last, center: (first + last) / 2, count: points.length, bytes: points.flatMap(p => p.bytes).length };
     });
     const regrouped = `The same ${count(hi.points)} cells, drawn together where they make one character: ${groups.map(g => g.count).join(', ')} cells`;
     const reveal = { runTime: 1.4, lagRatio: 0.12 };
@@ -92,7 +92,7 @@ export default class StringLength extends Scene {
     // 3. The bytes: each code point's UTF-8, with the first one's in use.
     await this.step('bytes', {
       title: `${Count(hi.bytes)} bytes: UTF-8 writes each of these code points as three`,
-      line: 'Bytes are what a file, a column or a packet holds.',
+      line: 'One column of three bytes per cell puts the word over the ten-byte limit.',
       caption: `UTF-8 uses one to four bytes per code point. The code points here each take three bytes, including every letter in this example. So the first code point, ${hi.parts[0]!.hex}, becomes ${hi.parts[0]!.bytes.map(byteHex).join(' ')}, and the ${count(hi.points)} code points become ${hi.bytes} bytes. Ten bytes cannot hold this name.`,
     });
     this.state.view = 'bytes';
@@ -103,7 +103,7 @@ export default class StringLength extends Scene {
     await this.step('characters', {
       title: `${Count(hi.characters)} characters: a mark or a joined letter belongs to the letter before`,
       line: 'What a reader sees, and a cursor steps over, as one: a grapheme cluster.',
-      caption: `Look at the last character, ${hi.read.at(-1)}. Two consonants, the virama between them and a vowel mark take four cells. A text editor can select them together as one unit. Unicode calls the group a grapheme cluster. We count one such cluster as one character here, however many code points it contains. That gives ${count(hi.characters)} characters, well within the form’s limit.`,
+      caption: `The last character, ${hi.read.at(-1)}, takes ${groups.at(-1)!.bytes} bytes on its own. Its four cells hold two consonants, the virama between them and a vowel mark. A text editor can select them together as one unit. Unicode calls the group a grapheme cluster. We count one such cluster as one character here, however many code points it contains. That gives ${count(hi.characters)} characters, well within the form’s limit.`,
     });
     this.state.view = 'characters';
     await this.play(...fade(named, stored));
@@ -124,7 +124,7 @@ export default class StringLength extends Scene {
     await this.step('predict', {
       title: `Shalom has ${count(he.characters)} characters. How many code points?`,
       line: 'Count the dots and dashes as well as the letters. What will Python count?',
-      caption: `Another greeting: shalom, in Hebrew, written with its points, the dots and dashes above and below the letters. A reader sees ${count(he.characters)} characters, read from the right. Before the next step takes the word apart: how many code points will Python’s len() count?`,
+      caption: `Another greeting: shalom, in Hebrew, written with its points, the dots and dashes above and below the letters. A reader sees ${count(he.characters)} characters, read from the right. Which letters carry more than one code point? How many will Python’s len() count?`,
       // The reader commits before the cells split; the answer is the model's count.
       predict: { options: [he.characters, he.points, he.bytes].map(String), answer: String(he.points) },
     });

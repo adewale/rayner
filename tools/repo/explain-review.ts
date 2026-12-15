@@ -110,7 +110,7 @@ try {
       await mkdir(directory, { recursive: true });
       const t = chromeFor(project.Scene.meta?.lang);
       const teaching = teachingSteps(scenario.trace.steps);
-      const timed = teaching.some(step => step.meta.timed === true);
+      const timed = teaching.some(step => step.meta.timed === true || !!step.meta.raynerMoveCount);
       const standalone = await openPage();
       const steps = await reviewStoryScenario(
         standalone,

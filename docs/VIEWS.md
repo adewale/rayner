@@ -2,6 +2,18 @@
 
 Give `stage(this).steps(list, { draw })` one drawing or a list of drawings for the same model. [The bucket](DOMAIN-MODEL.md#state-presentation-and-a-picture) shows how an author can change the count or the label independently. [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle) sends moves and lets the model compute the new state.
 
+## What should a reader be able to stop on?
+
+Try dragging backwards to the instant before something changes. What can the reader compare? Make the difference visible from both directions.
+
+- In [Git branches](../scenes/explainers/git-branches/scene.ts) the branch name moves. The old commits keep their places. Two adjacent stops let readers tell the difference between creating a commit and moving a name.
+- In [Hanoi](../scenes/tutorial/hanoi/scene.ts) a single instruction to clear the largest disk takes several legal moves. Give a guided step its ordinary `send` array. The player lets readers inspect each completed move without requiring a caption per disk. The larger story still has four stops. The next stop offers its live controls after the smaller tower is in place.
+- In [Great Circle](../scenes/explainers/great-circle/scene.ts) the route stays fixed while the viewpoint turns. A reader can stop halfway to see how one line bends on the screen. Here the intermediate states are part of the explanation, so the step supplies `stateAt(t)`.
+
+A fade, a moving label or a cut can help someone follow a change. It does not by itself establish an intermediate state of the system. The step bar snaps to the authored stops for these transitions. Custom animation sequences keep the stops their author chose.
+
+**Check the comparison in both directions.** Open a link to the later state in a fresh player. Go back and return. The words, highlights, counts and pictures should agree with the direct link. Give a trail its own extent when the date being studied can move back along it. Clear a highlight if its subject disappears. Recompute descriptions from the same facts as the drawing.
+
 ## One clock, several pictures
 
 In [Manhattanhenge](../scenes/explainers/henge/scene.ts) a sunset passes through the middle of a street. The Sun continues to move. By the time its centre reaches the horizon, it is already behind part of a building. Give the street, map and graph the **same instant**. To make the alignment legible at any reading speed, end a step there.
@@ -20,7 +32,7 @@ await s.steps([
 
 Here `start`, `aligned` and `sunset` are times in the model. `runTime` is playback time in seconds. Rayner samples `stateAt(t)` on a linear clock from 0 to 1, redraws all three views together and keeps the last sample. The state here is just `{ utc: number }` in milliseconds. Each drawing computes its geometry from that instant. Keep the same parts throughout each interval. The player provides pause, resume and replay.
 
-**Next** plays to the next stop. **Previous** jumps to the preceding one. When the main story includes timed motion, drag the slider in either direction to examine the same instant in all the pictures. Focus it and use the arrow keys to move a frame at a time, or Home and End to reach the ends of the story. Copying a link after scrubbing preserves the selected frame. A plain step link opens at the stop. With reduced motion, Next jumps too and the slider still works.
+**Next** plays to the next stop. From inside an interval it finishes at that stop. **Previous** jumps to the preceding one. When the main story includes timed motion, drag the slider in either direction to examine the same instant in all the pictures. Focus it and use the arrow keys to move a frame at a time, or Home and End to reach the ends of the story. Copying a link after scrubbing preserves the selected frame. A plain step link opens at the stop. With reduced motion, Next jumps too and the slider still works.
 
 Start each interval at the preceding stop when the motion is continuous. If the story cuts to a different view or starting state, scrubbing uses that new starting point. Ordinary stills stay discrete and optional details stay off the main path.
 

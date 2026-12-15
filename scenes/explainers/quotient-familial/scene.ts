@@ -399,7 +399,7 @@ export default class QuotientFamilialExplainer extends Scene {
         ? `2 × barème(${eur2(rni / 2)})${pv} l’écart de ${eur2(r.avantage)} vient des enfants.`
         : `Les deux calculs donnent ${eur2(r.sansEnfants)}${pv} l’écart est nul.`,
       caption: enfants
-        ? `Gardez le revenu et le barème. Remplacez les ${partsTexte(r.parts)} parts par les deux parts du couple sans enfant. Seul l’écart de ${eur2(r.avantage)} vient des enfants. Quelle part de ce gain le foyer garde-t-il${nb}?`
+        ? `Gardez l’impôt brut de ${eur2(r.brut)}. La comparaison change. Au lieu de taxer tout le revenu en une seule part, on le répartit sur les deux parts du couple sans enfant. Seul l’écart de ${eur2(r.avantage)} vient des enfants. Quelle part de ce gain le foyer garde-t-il${nb}?`
         : `La référence est le même revenu pour un couple sur deux parts. Sans enfant, ce foyer a déjà deux parts${deux} les deux calculs sont identiques et l’avantage des enfants est nul.`,
     });
     await s.clearOverlays();
@@ -438,7 +438,7 @@ export default class QuotientFamilialExplainer extends Scene {
           ? `${eur2(r.sansEnfants)} − ${euros(r.plafond)} = ${eur2(r.plafQf)} d’impôt retenu.`
           : `Plafond${deux} ${r.demiParts} demi-part${r.demiParts > 1 ? 's' : ''} × ${plafondTexte}${pv} l’impôt reste ${eur2(r.brut)}.`,
       caption:
-        `Les enfants ne peuvent réduire l’impôt de plus de ${plafondTexte} pour chaque demi-part ajoutée aux deux parts du couple. Lisez la plus petite des deux hauteurs, barre ou ligne. Le gain conservé ici est de ${eur2(Math.min(r.avantage, r.plafond))}. ${liesTexte}` +
+        `Les enfants ne peuvent réduire l’impôt de plus de ${plafondTexte} pour chaque demi-part ajoutée aux deux parts du couple. Comparez le gain de ${eur2(r.avantage)} (barre) au plafond (ligne). Le foyer garde le plus petit des deux montants, soit ${eur2(Math.min(r.avantage, r.plafond))}. ${liesTexte}` +
         (!enfants
           ? ''
           : ' ' +

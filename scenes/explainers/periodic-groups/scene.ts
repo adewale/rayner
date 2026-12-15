@@ -54,7 +54,7 @@ export default class PeriodicGroupsExplainer extends Scene {
     // Sentences that speak for all 118 elements, not only the five scenarios, and the test that holds each.
     claims: [
       { says: 'every full run is 2, 6, 10 or 14 long', test: 'model.test.ts: the filling rule fills runs of 2, 6, 10 and 14' },
-      { says: 'every jump down step 1’s column is one of those row lengths', test: 'model.test.ts: down a group, each jump in atomic number is one whole period' },
+      { says: 'every jump down the selected column is one of those row lengths', test: 'model.test.ts: down a group, each jump in atomic number is one whole period' },
       { says: 'Slide every run of 6 to the right edge and every run of 10 into the middle', test: 'model.test.ts: stack into the s, d, p and f columns, helium apart' },
       { says: 'Every group 1 element ends in one s electron', test: 'model.test.ts: every group 1 element ends in one s electron' },
       { says: 'Every halogen ends in two s and five p electrons', test: 'model.test.ts: every halogen in two s and five p electrons' },
@@ -145,13 +145,13 @@ export default class PeriodicGroupsExplainer extends Scene {
     const options = [landed, middle, last.l === 's' ? ROW_CELLS.at(-1)! : position].map(ordinal);
     await this.step('fill', {
       title: 'One electron per cell, in runs laid side by side',
-      line: `Find ${symbol} in row ${here.period}. Then trace the second cell in each of the first two rows.`,
+      line: `Find ${symbol} in row ${here.period}. Its column has jumps of ${list(distinct.map(String))}.`,
       predict: {
         prompt: `Stack by run width. Which cell in each 32-cell row will line up with ${symbol} when the black runs of 14 move below?`,
         options,
         answer: place,
       },
-      caption: `Atomic number counts electrons in a neutral atom. Here every full run is 2, 6, 10 or 14 long. ${ownRuns} Runs of 2 start rows of ${list(ROW_CELLS.map(String))} cells, so every jump down step 1’s column is one of those row lengths. Where does grouping pairs put helium?`,
+      caption: `Atomic number counts electrons in a neutral atom. Here every full run is 2, 6, 10 or 14 long. ${ownRuns} Runs of 2 start rows of ${list(ROW_CELLS.map(String))} cells, so every jump down the selected column is one of those row lengths. Where does grouping pairs put helium?`,
     });
     {
       const fillState = (lit: number, runs: number, done: boolean): PeriodicState => ({
@@ -248,8 +248,8 @@ export default class PeriodicGroupsExplainer extends Scene {
     // Name only what the picture now needs; configuration machinery stays in the details.
     await this.step('names', {
       title: 'Helium finishes a shell, just like neon',
-      line: 'Follow He from its old spot, marked He?, to the far right.',
-      caption: `Beryllium fills the first run of two in shell 2. It still has six empty places. Neon fills those too. Two electrons fill helium’s entire first shell. Each run is a subshell. In neon’s 2s² 2p⁶, the leading 2 names the shell and the raised numbers count the electrons. Which neighbour of helium would you choose to illustrate a filled s subshell with room left in the shell?`,
+      line: 'Run width puts He over Be. A full outer shell puts He over Ne.',
+      caption: `At He?, helium and beryllium line up because both fill a run of two. Beryllium still has six empty places in shell 2. Neon fills those too. Two electrons fill helium’s entire first shell. Each run is a subshell. In neon’s 2s² 2p⁶, the leading 2 names the shell and the raised numbers count the electrons. Which neighbour of helium would you choose to illustrate a filled s subshell with room left in the shell?`,
     });
     await show({ ...base, note: 'names', blocks: true, lit: POSITIONS.length, strip: 'named', helium: 'over-ne', ghost: true, capacity: CAPACITY }, 1.2);
 

@@ -168,13 +168,13 @@ export default class Coverage extends Scene {
         options: ['None', 'One', 'Two', 'Three'],
         answer: ['None', 'One', 'Two', 'Three'][after.filter(w => w.last?.kind === 'reported').length]!,
       },
-      caption: 'The agent finds no gift-card field on any channel. This task is absent from the exclusions. The shop might have no idea its customers get stuck here.',
+      caption: 'Closing the account and paying by gift card both failed on the API, website and chat. The shop lists account closure among its exclusions. The gift card is missing from that list. Which failure could teach the shop something new?',
     });
     await play();
 
     await this.step('report', {
       title: 'One report, no names',
-      line: 'Decide for each line before you see the split.',
+      line: 'One missing payment option explains all three failures.',
       caption: 'Three failed attempts at the same task tell the shop about one gap. The agent sends one report describing the task and what it tried, leaving out names, IDs and order numbers. The shop suggests how to pay. For each line ask two questions. Does it help pay for the medium? Did you authorize it?',
       predict: {
         prompt: 'Can the agent follow every suggestion in this reply?',
@@ -190,7 +190,7 @@ export default class Coverage extends Scene {
     }).use);
     await this.step('sort', {
       title: 'Keep the useful advice',
-      line: hostile ? `${count[followed]} ways followed. ${count[aside]} requests left behind.` : `Both lines followed. ${alternative.answer.status}, card applied.`,
+      line: hostile ? `${count[followed]} ways followed. ${count[aside]} requests left behind.` : `${count[followed]} lines followed. ${alternative.answer.status}, card applied.`,
       predict: {
         prompt: 'An exchange guide matches its published digest. Which exchange steps belong in a gift-card payment?',
         options: ['None', 'Some'],
@@ -198,7 +198,7 @@ export default class Coverage extends Scene {
       },
       caption: 'The listed applyGiftCard operation serves your goal. The checkout page can open without credentials. ' + (hostile
         ? 'An unlisted API is ignored. Your address book is irrelevant, a shop’s claim is never your consent, and this task requires no second shop.'
-        : 'Switch to hostile. Can the agent still use these same two suggestions?'),
+        : 'Both suggestions help with the payment you requested. Which ones would still help if the shop also asked for your address book?'),
     });
     await play();
 

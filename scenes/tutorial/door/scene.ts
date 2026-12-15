@@ -23,18 +23,21 @@ export default class DoorMachine extends Scene {
         id: 'locked', live: true,
         title: 'Try open twice',
         line: 'Press open, then unlock, then open again.',
-        caption: 'Read the first refusal. Pause after unlock. Which part moved? Compare the two attempts to open the door. Advance to see just the effect of the key.',
+        caption: 'Compare the two attempts to open the door. What does the first refusal tell you about the bolt? Which part must change before open can move the panel?',
       },
       {
         id: 'rule', send: ['unlock'],
         title: `Unlocking ${answer.toLowerCase()}`,
-        line: 'Here is the locked door after unlock alone.',
-        caption: 'A locked door must unlock before it opens. The bolt disappears. The panel stays in place until you press open. How could you put the bolt back without moving the panel?',
+        line: 'Compare the bolt, the panel and the word below the door.',
+        caption: unlocked.door === 'open'
+          ? 'A locked door must unlock before it opens. Here the key also swings the panel aside. How could you put the bolt back?'
+          : 'A locked door must unlock before it opens. The word changes from locked to closed. The bolt disappears, but the panel stays put. Pressing open swings it aside. How could you put the bolt back without moving the panel?',
       },
     ], {
       events: DOOR_EVENTS, next: doorNext,
       draw: drawDoor,
-      describe: state => `A door, ${state.door}`,
+      describe: ({ door }) => door === 'open' ? 'Open door, panel swung aside.'
+        : door === 'locked' ? 'Locked door, panel shut and bolt in place.' : 'Closed door, panel shut and bolt withdrawn.',
       // Close the panel before its new word appears.
       transition: (c, { event }) => event === 'close'
         ? new Succession([c.morph('door:panel', { runTime: 0.3 }), c.rest({ runTime: 0.25 })])

@@ -136,7 +136,7 @@ export function frames(stage: Stage, seed: number, opts?: StagedStepsOptions): P
       id: 'reader-separate',
       title: 'With the route fixed first, two drawings stay on it',
       line: 'Blue band: the route the layout fixed. Grey and dark: two drawings of it.',
-      caption: `The route now fixes the corners before drawing. A simulated pen follows it like a mass pulled by a damped spring, and the next stroke starts from its own fixed mark. The magnifier shows different ink near the same route. The fix, in this hand model: lay the chart out first and let the hand only trace it, so a new drawing changes each stroke’s wobble and leaves every box where the layout put it.`,
+      caption: `The largest gap between matching box corners is ${worst.toFixed(2)} units. Trace a fixed route with the same two seeds and the largest gap between strokes is about ${between.toFixed(3)} units. Look inside the magnifier. A damped spring pulls the pen toward the route. The fix is to lay the chart out first and let the hand only trace it, so a new drawing changes each stroke’s wobble and leaves every box where the layout put it.`,
       state: { seed, seeds: { first: SEEDS.first, second: SEEDS.second }, stray, between, target, ink: seed === SEEDS.first ? ink.first : ink.second },
       draw: (st, s) => {
         const { ink, far, lensed } = traced(st.target, st.seeds);

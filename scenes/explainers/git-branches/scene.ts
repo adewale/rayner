@@ -73,7 +73,7 @@ export default class GitBranches extends Scene {
         title: advanced ? 'So git merge writes M, a commit with two parents' : 'Answer: nothing. git merge just moves main to B',
         line: `Predict: ${advanced ? 'without C' : 'with C on main'}, would Git move main to B or create M?`,
         caption: advanced
-          ? 'git merge feature creates M with parents C and B and moves main to it. M’s files have both edits, green and Home, because the two edits touch different files. Feature stays at B, and C stays in main’s history.'
+          ? 'Compare two outcomes starting with main at C. Moving main straight to B leaves title.txt absent. git merge feature puts main at M instead. Follow M’s two arrows to C and B. The edits touch different files, so M keeps both Home and green. Feature stays at B.'
           : 'B’s files differ from A’s, but B’s parent arrow leads back to A. git merge feature moves main from A to B without a new commit, which Git calls a fast-forward and does by default, and colour.txt turns green. A merge needs a new commit when each branch has a commit the other lacks; here A is already reachable from B.',
         state: shown(merged),
         // Whether the other history's merge writes a commit, from the model.
@@ -85,7 +85,7 @@ export default class GitBranches extends Scene {
         title: advanced ? 'Without C, main just moves to B' : 'With C on main, the merge needs M',
         line: advanced ? 'A is in B’s history, so moving main to B loses nothing.' : 'M has parents C and B, so main keeps both edits.',
         caption: advanced
-          ? 'Here main still points at A, B’s parent. git merge feature moves main to B without a new commit, which Git calls a fast-forward, and colour.txt turns green. Git fast-forwards by default; the option --no-ff would make a merge commit here anyway, by choice, though no edit would be lost without one.'
+          ? 'Here main started at A. Both labels point to B after the merge. B’s arrow leads back to A, so Git could move main to B without a new commit. This is a fast-forward. Git fast-forwards by default; the option --no-ff would make a merge commit here anyway, by choice, though no edit would be lost without one.'
           : 'Here main made C, adding Home. B does not contain C, so moving main to B would drop that edit from main’s history. git merge feature creates M with parents C and B, keeping green and Home. --no-ff can request a commit even when a fast-forward could keep both histories.',
         predict: { ...predictMerge(empty), reveal: 'empty', prompt: 'Suppose main makes an empty commit C after A. What does git merge feature do by default?' },
         state: shown(other),

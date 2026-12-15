@@ -357,10 +357,10 @@ export default class CertRenewalExplainer extends Scene {
     // --------------------------------------------------------------- new-rule
     const payoff =
       f30.due === 0
-        ? `With a fixed margin every run tries to renew. At half life, hour 80, the next check is at 84.`
+        ? `The fixed margin triggers the first run at ${at(f30.renewsAt, short)}. Half life falls at ${at(frac.due, short)}, between checks. Renewal waits until ${at(frac.renewsAt, short)}.`
         : f30.due === frac.due
           ? `On a ${adjective} certificate both fall due at ${at(frac.due, short)}.`
-          : `The threshold moves from ${at(f30.due, short)} to ${at(frac.due, short)}.`;
+          : `Compare the replacement starts. The fixed margin renews at ${at(f30.renewsAt, short)} and the default at ${at(frac.renewsAt, short)}.`;
     // The scenario's own lifetime, with the replacement each rule makes: the answer to the old-rule step's prediction.
     const share = short ? 'half' : 'two thirds',
       both = f30.renewsAt === frac.renewsAt,
@@ -478,7 +478,7 @@ export default class CertRenewalExplainer extends Scene {
     const otherOutcome =
       theirs.firstRefused != null
         ? `every run renews until, at hour ${theirs.firstRefused}, Let’s Encrypt starts refusing most runs (the short marks under the strip, counted as refused)`
-        : `${replacedBy(other)} replaces it`;
+        : `each certificate is ${dueWords(other)} and ${replacedBy(other)} replaces it`;
     await this.step('other-rule', {
       title: same
         ? `${RULES[other].name}: the same ${altCount} renewals`
@@ -486,7 +486,7 @@ export default class CertRenewalExplainer extends Scene {
       line: same
         ? `Over 365 days both rules renew ${f30.renewalsPerYear} times.`
         : `In 365 days: ${f30.renewalsPerYear} under ${RULES.fixed30.short}, ${frac.renewalsPerYear} under ${RULES.fraction.short}.`,
-      caption: `The lower strip is the same ${short ? 'two weeks' : 'year'} under ${RULES[other].short}: a certificate is ${dueWords(other)}, and ${otherOutcome}. ${
+      caption: `Over ${span}, compare ${count} renewals above with ${altCount} below. Under ${RULES[other].short}, ${otherOutcome}. ${
         same
           ? `Over 365 days both rules renew ${f30.renewalsPerYear} times.`
           : `Over 365 days ${RULES.fixed30.short} renews ${f30.renewalsPerYear} times and ${RULES.fraction.short} ${frac.renewalsPerYear}: ${compare}.`

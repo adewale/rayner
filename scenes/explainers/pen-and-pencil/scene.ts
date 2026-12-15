@@ -175,7 +175,7 @@ export default class PenAndPencil extends Scene {
     // 1. The failure on the real timeline: a hand that places its own strokes pushes words out of their boxes.
     await this.step('text', {
       title: 'Why do the words escape their boxes?',
-      line: 'Watch the last box as small errors add up.',
+      line: 'How many words cross a box edge? Count the outlined words.',
       caption: `The words stayed where the layout placed them, but ${misses.length} of ${wordCountFree} poke out of their boxes. This simulated hand chained imperfect moves, every line setting off from where the previous one stopped. A displaced endpoint became the next line’s starting point. What must be fixed before the ink begins?`,
     });
     await s.clear();
@@ -213,7 +213,7 @@ export default class PenAndPencil extends Scene {
     await this.step('marks', {
       title: 'The hand is given the layout’s marks and nothing else',
       line: 'Blue pencil: the route the chart’s ink follows.',
-      caption: `Find Midnight’s marker before the ink arrives. The pencil traces the layout’s fixed outlines. Remember that ring and the boxes for the ${wordCount} words. They are the same in both drawings.`,
+      caption: `Match Midnight’s marker on the timeline to the blue ring. The words have gone, but their ${wordCount} boxes and the ring keep their positions. They are the same in both drawings.`,
     });
     await drop(width);
     // The mark goes first, then the diagram fades; hide fades the view that shows it.

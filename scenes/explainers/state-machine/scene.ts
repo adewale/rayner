@@ -177,20 +177,20 @@ export default class StateMachineExplainer extends Scene {
           reveal: 'send',
         },
         line: 'Check the message count when the open event fires.',
-        caption: 'The handshake succeeds. The ring moves to OPEN and the open event fires. Before sending again, check the message count. Did the server get the earlier attempt?',
+        caption: 'The ring moves from CONNECTING to OPEN, but Server got stays at zero. The throw left nothing queued for the open event to release. Which event could change the count without moving the ring?',
       });
       await machine.send('server accepts');
       await this.step('send', {
         title: 'Only the OPEN call adds a message',
         line: 'Press close(), then send(): what happens now?',
-        caption: 'Read Server got after this send(). Press close(), then send() again. The count stays at one even though neither call threw. Undo twice and send while still OPEN. Which line runs this time? A normal return alone cannot confirm delivery.',
+        caption: 'The ring stays on OPEN while Server got rises from zero to one. The boxed line queues the message. Press close(), then send() again. Which line is boxed when the count stays at one? A normal return alone cannot confirm delivery.',
       });
       await machine.send('send()');
     } else {
       await this.step('closed', {
         title: 'The server answers: CLOSED',
         line: 'Try send() or close(). Watch readyState and the message count.',
-        caption: 'The close event fires and the ring moves to CLOSED. Try send() once more. It returns quietly, but the server count stays put. Checking for OPEN before sending helps avoid this silent loss. Delivery still needs its own confirmation.',
+        caption: 'CLOSING and CLOSED show the same server count. Only “hi” arrived. The close event finishes the handshake without delivering “bye”. Try send() in CLOSED. The same early return that ran in CLOSING still applies.',
       });
       await machine.send('server answers close()');
     }

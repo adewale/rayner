@@ -129,7 +129,9 @@ test('scrub the story offline, share an exact instant, resume forward and jump b
     await page.mouse.down();
     await page.mouse.move(box.x + box.width * 0.15, y, { steps: 12 });
     await page.mouse.up();
-    assert.match(page.url(), /step=high&rayner.frame=/);
+    // Read the actual address after pointer-up. The browser can deliver its
+    // history notification to Playwright after the mouse command returns.
+    assert.match(await page.evaluate(() => location.href), /step=high&rayner.frame=/);
     const spring = await ink();
     const value = Number(await slider.inputValue());
     await slider.press('ArrowRight');
@@ -146,6 +148,8 @@ test('scrub the story offline, share an exact instant, resume forward and jump b
     await page.goto(pathToFileURL(file).href + '?step=still&rayner.frame=30');
     await ready();
     assert.match(await page.locator('#picture-summary').innerText(), /Axis tilt 14.1°/);
+    assert.equal(await page.locator('.caption').textContent(), await page.locator('#picture-summary').textContent());
+    assert.match(await page.locator('.stage').getAttribute('aria-label') ?? '', /Between stops/);
     const middle = await ink();
     assert.ok(!upright.equals(middle) && !may.equals(middle));
     await page.waitForTimeout(200);
@@ -184,5 +188,113 @@ test('scrub the story offline, share an exact instant, resume forward and jump b
   } finally {
     await browser.close();
     await rm(folder, { recursive: true, force: true });
+  }
+});
+
+test('grouped moves have inspectable legal states, without revealing the answer or offering the end state’s controls early', {
+  skip: !process.env.EXPLAIN_BROWSER && 'set EXPLAIN_BROWSER=1 for Chromium',
+}, async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'scrub-moves-'));
+  const browser = await launch();
+  try {
+    const file = join(folder, 'hanoi.html');
+    await buildExplainer(await collectProject('scenes/tutorial/hanoi', { write: false }), file);
+    const page = await browser.newPage({ offline: true, viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+    const errors: string[] = [];
+    page.on('pageerror', e => errors.push(e.message));
+    const slider = page.getByRole('slider', { name: 'Scrub through the story' });
+    const ready = () => page.waitForSelector('[data-ready=true]', { state: 'attached' });
+    const ink = () => page.locator('.stage svg').first().screenshot();
+    await page.goto(pathToFileURL(file).href + '?disks=3');
+    await ready();
+    assert.equal(await slider.getAttribute('max'), '7');
+    await slider.press('ArrowRight');
+    await page.getByText('Move 1 of 3', { exact: true }).waitFor();
+    assert.match(page.url(), /step=clear&rayner.move=1$/);
+    assert.match(await page.locator('#picture-summary').innerText(), /A: 3, 2; B: empty; C: 1/);
+    assert.equal(await page.locator('.live:visible, .predict:visible').count(), 0);
+    assert.doesNotMatch(await page.locator('.stage').getAttribute('aria-label') ?? '', /on B/);
+    const paths = () => page.locator('.stage svg path').evaluateAll(nodes => nodes.map(p => p.getAttribute('d')));
+    const phone = await paths();
+    assert.ok(phone.length);
+    const first = await ink();
+    await slider.press('ArrowRight');
+    assert.match(await page.locator('#picture-summary').innerText(), /A: 3; B: 2; C: 1/);
+    await slider.press('ArrowLeft');
+    assert.ok(first.equals(await ink()));
+    await page.reload();
+    await ready();
+    assert.ok(first.equals(await ink()));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.reload();
+    await ready();
+    assert.ok(await page.locator('.stage').evaluate(el => el.clientWidth >= 600));
+    assert.deepEqual(await paths(), phone, 'a wide stage must not paint the answer above the same board');
+    await page.getByRole('button', {name:'Next step', exact:true}).click();
+    assert.match(page.url(), /step=clear$/);
+    assert.match(await page.locator('#picture-summary').innerText(), /A: 3; B: 2, 1; C: empty/);
+    assert.equal(await page.locator('.live:visible, .predict:visible').count(), 2);
+    await slider.press('End');
+    await slider.press('ArrowLeft');
+    assert.match(page.url(), /step=solved&rayner.move=2$/);
+    await page.getByRole('button', {name:'Next step', exact:true}).click();
+    assert.match(page.url(), /step=solved$/);
+    await page.goto(pathToFileURL(file).href + '?disks=4&step=clear&rayner.move=8');
+    await ready();
+    assert.equal(await slider.getAttribute('max'), '15');
+    assert.match(page.url(), /step=clear$/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    await rm(folder, {recursive: true, force: true});
+  }
+});
+
+test('drag across discrete stops in both directions without playing transitions or making a history entry per stop', {
+  skip: !process.env.EXPLAIN_BROWSER && 'set EXPLAIN_BROWSER=1 for Chromium',
+}, async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'scrub-stops-'));
+  const browser = await launch();
+  try {
+    const file = join(folder, 'cache.html');
+    await buildExplainer(await collectProject('scenes/explainers/mr-cache', { write: false }), file);
+    const page = await browser.newPage({ offline: true, viewport: { width: 390, height: 844 } });
+    const errors: string[] = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(pathToFileURL(file).href + '?request=hit');
+    await page.waitForSelector('[data-ready=true]', { state: 'attached' });
+    const bar = page.locator('.step-bar'), current = bar.locator('[aria-current=step]');
+    let area = (await bar.boundingBox())!;
+    const move = (f: number) => page.mouse.move(area.x + area.width*f, area.y + area.height/2, { steps: 4 });
+    const history = await page.evaluate(() => window.history.length);
+    await move(0.05);
+    await page.mouse.down();
+    await move(0.98);
+    assert.equal(await current.getAttribute('data-step'), 'cached-null');
+    await move(0.05);
+    assert.equal(await current.getAttribute('data-step'), 'reader-request');
+    await move(0.5);
+    await page.mouse.up();
+    assert.equal(await current.getAttribute('data-step'), 'reader-outcome');
+    assert.equal(await current.evaluate(b => b === document.activeElement), true);
+    assert.match(page.url(), /step=reader-outcome$/);
+    assert.equal(await page.evaluate(() => window.history.length), history);
+    assert.equal(await page.locator('.stage[aria-busy=true]').count(), 0);
+    await current.press('ArrowLeft');
+    assert.match(page.url(), /step=reader-request$/);
+    await bar.locator('button').last().click();
+    assert.match(page.url(), /step=cached-null$/);
+    await page.evaluate(() => { document.documentElement.dir = 'rtl'; });
+    area = (await bar.boundingBox())!;
+    await move(0.05);
+    await page.mouse.down();
+    await move(0.98);
+    await page.mouse.up();
+    assert.equal(await current.getAttribute('data-step'), 'reader-request');
+    assert.match(page.url(), /step=reader-request$/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    await rm(folder, {recursive: true, force: true});
   }
 });

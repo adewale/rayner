@@ -94,13 +94,13 @@ export default class FontMetrics extends Scene {
       {
         id: 'advance',
         predict: {
-          prompt: `Move the upper marker left by ${correction.toFixed(2)} units. If we shorten the label to “Ink”, will that same correction work?`,
+          prompt: `Move the opening’s JetBrains Mono marker left by ${correction.toFixed(2)} units. If we shorten the label to “Ink”, will that same correction work?`,
           options: ['Yes', 'Too far left', 'Too far right'],
           answer: inkError < correction ? 1 : inkError > correction ? 2 : 0,
         },
         title: 'A phrase’s width is the sum of its glyphs’ advances',
         line: `Ticks: where each glyph hands the pen to the next. Dashed: the ${advance.pen.spaces.length} spaces.`,
-        caption: `Each glyph moves the pen on by its advance, and the next glyph starts where the pen stopped. The dashed cells are spaces. They move the pen and the marker without adding ink. The ruler adds up all ${advance.pen.starts.length} advances, which is how the lower row placed its marker. Measure the face you draw: each face and cut gives the same text its own advances.`,
+        caption: `Each glyph moves the pen on by its advance, and the next glyph starts where the pen stopped. The dashed cells are spaces. They move the pen and the marker without adding ink. The ${advance.pen.starts.length} advances total ${advance.advance.toFixed(2)} units. Add the ${GAP} gap to locate the lower marker in the opening. Measure the face you draw: each face and cut gives the same text its own advances.`,
         state: advance,
         describe: (st) => `A tick under “${SAMPLE}” at each of its ${st.pen.starts.length - 1} pen positions, and dashed cells around its ${st.pen.spaces.length} spaces`,
         draw: drawAdvance,
@@ -121,13 +121,15 @@ export default class FontMetrics extends Scene {
 
     // 4. Within one family, every cut is its own face. The rows are a view of the advances the state
     // records, and are described from them.
+    const advances = Object.fromEntries(CUTS.map(cut => [cut, phrase(drawing, cut).advance()]));
+    const extra = advances.Bold! - advances.Regular!;
     await this.step('cuts', {
       title: 'Bold and italic are faces of their own, with their own advances',
       line: `Same text, size ${SIZE}: three cuts, three widths.`,
-      caption: 'Imagine leaving the marker half a unit beyond the end of Regular and changing just the words to Bold. What gap remains? Bold advances 0.44 units farther here, leaving a gap of about 0.06. Even within one font family, measure the cut you draw.',
+      caption: `Regular ends at the Garamond ruler’s ${advances.Regular!.toFixed(2)} units. Keep the ring ${GAP} beyond that point and change the text to Bold. What gap remains? Bold advances ${extra.toFixed(2)} units farther, leaving about ${(GAP - extra).toFixed(2)}. Even within one family, measure the cut you draw.`,
     });
     await s.clear();
-    this.state = { ...rulers, advances: Object.fromEntries(CUTS.map((cut) => [cut, phrase(drawing, cut).advance()])) };
+    this.state = { ...rulers, advances };
     const rows = s.view((st, _, ctx) => drawCuts(having(st, 'advances'), ctx));
     s.opening(rows);
     await s.enter(rows, {

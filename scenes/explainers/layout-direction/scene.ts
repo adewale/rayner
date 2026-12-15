@@ -108,7 +108,7 @@ export default class LayoutDirectionExplainer extends Scene {
       },
       title: 'Change the number. Does Field move?',
       line: `Follow Field as both cards change from ${INITIAL} to ${UPDATED}.`,
-      caption: `Change the digits. Field stays on the ${rtl ? 'right' : 'left'} in Start and on the left in End. Switch the stage direction and watch which label follows it.`,
+      caption: `Compare the two versions of Start. Its number changes, but Field stays on the ${rtl ? 'right' : 'left'} of the number. End keeps Field on the left because it sets its own direction. Which card would swap columns if the stage changed direction?`,
     });
     await s.change({ state: { ...this.state, field: UPDATED }, shown: { lit: 'Field' } });
     measure();
@@ -116,7 +116,7 @@ export default class LayoutDirectionExplainer extends Scene {
     // 4. The countercase: physical regions do not follow the stage.
     await this.step('physical', {
       title: rtl ? 'A card placed at left stays on the left' : 'At left and at start name the same half here',
-      line: `Back to ${INITIAL}. Switch directions and follow the card named Left.`,
+      line: `Compare Left with Start at the same value, ${INITIAL}.`,
       caption: rtl
         ? 'Use left for the compass. Compare Left here with Start on the right in the first pair. Their Field names still sit to the right of the digits. Where would you put a chapter heading that should follow reading order? These Latin labels and digits show placement only. Arabic or Hebrew shaping is a separate question.'
         : 'Here Left and Start look alike. Try rtl to test your compass. Left stays put while Start crosses the stage. A chapter heading that follows reading order needs start. These Latin labels and digits show placement only. Arabic or Hebrew shaping is a separate question.',
@@ -124,7 +124,8 @@ export default class LayoutDirectionExplainer extends Scene {
     stopMeasuringStart();
     await s.clear();
     this.state.field = INITIAL;
-    const rows = [['Field', INITIAL]] as const;
+    this.shown.lit = null;
+    const rows = [['Field', this.state.field]] as const;
     const left = card(s.drawing, rows, { at: 'left', key: 'left-card', ...CARD, title: `Left, ${direction}` });
     const right = card(s.drawing, rows, { at: 'right', key: 'right-card', ...CARD, title: `Right, ${direction}` });
     await s.enter(left, right);

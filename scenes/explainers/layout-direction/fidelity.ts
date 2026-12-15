@@ -67,6 +67,7 @@ export async function check(trace: Trace, values: Record<string, string>, { scen
   assert.deepEqual(seen, ['code', 'columns', 'updates', 'physical']);
   // The reader's derived value belongs only to steps where the Start card is visible.
   for (const step of trace.steps) {
+    assert.equal(step.shown?.lit ?? null, step.step === 'updates' ? 'Field' : null, step.step);
     const visible = step.step === 'columns' || step.step === 'updates';
     const side = rtl ? 'right of value' : 'left of value';
     assert.equal(step.derived?.startLabelSide, visible ? side : undefined, step.step);

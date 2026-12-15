@@ -59,6 +59,7 @@ test('the public story compares both rules and shows each ticket decision in bot
       assert.deepEqual(matches[0]!.family().filter(m => m instanceof Text).map(m => m.text), [text], key);
     };
     if (['race', 'overwrite', 'reader-guard'].includes(step.name)) {
+      for (let tick = 0; tick < 4; tick++) expectText(`event:${tick}`, String(tick + 1));
       expectText('timeline-search:A:label', a);
       expectText('timeline-search:B:label', b);
       if (step.name === 'race' && !newFirst) {

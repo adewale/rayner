@@ -270,7 +270,7 @@ export default class LanternExplainer extends Scene {
           ? `The still matches: the same SVG, fingerprint ${print}`
           : `The still differs: SVG ${seekPrint}, the dot ${run.seekedMoves} nudge along`,
         line: match
-          ? 'Blending works the dot out from the time alone.'
+          ? `At frame ${run.seekAt}, the dot and box both match playback.`
           : `Played, the dot made ${run.playedMoves} nudges by t = ${SEEK_T} s; seeked, it made ${run.seekedMoves}.`,
         caption: match ? `The pictures match because animate.moveTo calculates position from elapsed time and fixed endpoints. It does not need the earlier dot positions. ${answer}.` : `After ${moveStarts - 1} fade-in frames, playback adds ${run.playedMoves} nudges. Jump to frame ${run.seekAt} and the dot gets just ${run.seekedMoves}. The box grows from fixed endpoints. ${answer}.`,
         state: {
@@ -289,7 +289,7 @@ export default class LanternExplainer extends Scene {
         id: 'timeline',
         title: 'Seeked frame by frame, the nudged dot never passes its first step',
         line: 'Line: where playback has the dot. Dots: a still taken at each frame.',
-        caption: `Look at the right panel. At frame ${moveStarts}, playback and the still each make one nudge. At ${firstMiss}, playback makes its second. The still starts fresh and makes just one, even if you asked for frame ${run.seekAt} a moment ago. On the left, blending uses elapsed time, so each dot sits on the playback line.`,
+        caption: `The dashed line marks frame ${run.seekAt}. On the right, playback has ${runs.nudge.playedMoves} nudges there and a fresh still has ${runs.nudge.seekedMoves}. At frame ${moveStarts}, playback and the still each make one nudge. At ${firstMiss}, playback makes its second. The still makes one whether you arrive from a later or earlier frame. On the left, blending uses elapsed time, so each dot sits on the playback line.`,
         state: {
           timeline: {
             frames: total,

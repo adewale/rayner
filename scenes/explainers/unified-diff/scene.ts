@@ -90,7 +90,7 @@ export default class UnifiedDiff extends Scene {
     await this.step('apply', {
       title: 'In the author’s file the hunk is where its header says',
       line: `Lines ${hunk.oldStart} to ${oldEnd} become lines ${hunk.newStart} to ${newEnd}: +${hunk.newStart},${hunk.newLines}.`,
-      caption: `Git finds the ${hunk.oldLines} old-side lines at line ${made.at}, takes out the minus line and puts the plus lines in its place. This is the file the patch was made from, so everything is where the header says. But ${answerOf(this).replace(/^A/, 'a')}. The next steps change the file under the patch to show it.`,
+      caption: `Compare the ends of the brace. The port at line ${made.at} stays put. Replacing one workers line with two lines moves the timeout from line ${oldEnd} to line ${newEnd}. The header gives both ranges for the author’s file. What if your copy differs? ${answerOf(this)}.`,
     });
     this.state = made;
     const author = file.edit(made);
@@ -153,7 +153,7 @@ export default class UnifiedDiff extends Scene {
     const section = sectionAt(LOOKALIKE, landed.at), target = sectionAt(BEFORE, hunk.oldStart);
     await this.step('result', {
       predict: {
-        prompt: 'Now both sections match. [admin] starts the match at line 2, [web] at line 6. The author edited [web]. Which section will Git change?',
+        prompt: 'In another copy, both sections match. [admin] starts the match at line 2, [web] at line 6. The author edited [web]. Which section will Git change?',
         options: ['[web]', '[admin]', 'Neither'],
         answer: section,
       },
@@ -189,7 +189,7 @@ export default class UnifiedDiff extends Scene {
       {
         id: 'wrong',
         predict: {
-          prompt: 'Undo the edit. With three lines of context, the patch now starts with [web] at line 1. Which section will change?',
+          prompt: 'On the same unpatched copy with three lines of context, the patch now starts with [web] at line 1. Which section will change?',
           options: ['[admin]', '[web]', 'Neither'],
           answer: wide.ok ? sectionAt(LOOKALIKE, wide.placements[0]!.at) : 'Neither',
         },
@@ -216,7 +216,7 @@ export default class UnifiedDiff extends Scene {
       id: 'guard',
       title: 'Including the section heading stops the wrong edit',
       line: 'Compare the first lines. Git tries the wider hunk only at the top.',
-      caption: `With three lines of context this hunk would include ${target} itself and Git would refuse it here. The old side begins at line 1, so Git requires the top of the file to match. It finds ${section} there. Even the later ${target} cannot rescue the patch. When reviewing a clean edit, check the nearest section heading outside the changed lines.`,
+      caption: `Compare the two patches on the same starting file. The narrow hunk leaves line 1 outside its match. With three lines of context this hunk would include ${target} itself and Git would refuse it here. The old side begins at line 1, so Git requires the top of the file to match. It finds ${section} there. Even the later ${target} cannot rescue the patch. When reviewing a clean edit, check the nearest section heading outside the changed lines.`,
       state: { file: LOOKALIKE, header: header(WIDE), expected: oldSide(WIDE), tried: wide.tried, applied: wide.ok },
       draw: (st, drawing) => {
         const original = fileAt(drawing, st.file, COPY_AT, 'copy');

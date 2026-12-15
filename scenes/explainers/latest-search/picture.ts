@@ -62,11 +62,14 @@ export function timeline(s: DrawContext, lifetimes: readonly Life[], tracks: rea
     keyed(
       new Group(
         new Arrow([tickX(0), axisY], [RIGHT_EDGE, axisY], { stroke: s.look.soft, strokeWidth: 0.03, tipLength: 0.2, tipWidth: 0.16 }),
-        label(s, 'time', { color: s.look.soft, size: 0.62 }).moveTo([RIGHT_EDGE, axisY - 0.4], [1, 0]),
+        label(s, 'events', { color: s.look.soft, size: 0.62 }).moveTo([RIGHT_EDGE, axisY - 0.4], [1, 0]),
       ),
       'timeline-axis',
     ),
   );
+  // Share event numbers between the request bars, the page tracks and their spoken description.
+  for (let tick = 0; tick <= now; tick++)
+    parts.push(keyed(label(s, String(tick + 1), { at: [tickX(tick) - 0.3, axisY - 0.4], color: s.look.soft, size: 0.56 }), `event:${tick}`));
   const landings = lifetimes.flatMap((l) => (l.land === null ? [] : [l.land]));
   if (tracks.length) {
     for (const { query, land } of lifetimes) {
@@ -119,7 +122,8 @@ export function raceWords(st: RaceState): string {
     const l = lives.find((x) => x.query === query);
     return !l ? `${q(query)} is not typed yet` : l.land === null ? `${q(query)} started at event ${l.start + 1} and is still running` : `${q(query)} started at event ${l.start + 1} and landed at event ${l.land + 1}`;
   });
-  const pages = raceTracks(st).map(({ name, page }) => `${name}: the page shows ${page.map((p) => `${q(p.shown)}${p.stale ? ' (outlined in red)' : ''}`).join(', then ')}`);
+  const pages = raceTracks(st).map(({ name, page }) => `${name}: the page shows ${page.map(p =>
+    `${q(p.shown)}${p.from ? ' from event ' + (p.from + 1) : ' initially'}${p.stale ? ' (outlined in red)' : ''}`).join(', then ')}`);
   return [...searches, ...pages].join('. ');
 }
 

@@ -10,6 +10,8 @@ export function check(trace: Trace, values: Record<string, string>): void {
   assert.ok(PARTICIPANTS.includes(p), `unknown participant ${p}`);
   assertStepState(trace, 'test', { key: Object.fromEntries(COLOURS.map((c) => [c, SCORE[c]])) });
   const mine = gaveUp(p);
+  assertStepState(trace, 'reader-task', { participant: p, task: mine[0] });
+  assertStepState(trace, 'reader-sample', { participant: p, task: mine[0] });
   assert.equal(trace.steps.find(s => s.step === 'reader-task')!.meta.predict?.answer, quitters(mine[0]!).length === 1 ? 'Yes' : 'No');
   // One journey, of the group holding this participant's first give-up; a gray cell has no score and no column.
   const group = GROUPS.find((g) => g.includes(mine[0]!))!;

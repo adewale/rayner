@@ -120,5 +120,13 @@ test('predictions distinguish account access from joining with a matching cookie
     assert.match(reveal, /works only with the cookie/);
     assert.match(reveal, /joins with Vn3q \(303\).*Vn3q unused.*400 because the browser sent no join cookie/);
     assert.doesNotMatch(reveal, /submitted before/);
+    for (const [event, missing] of [['forge', 'no matching cookie'], ['phish', 'no stamp']] as const) {
+      const step = trace.steps.find(s => s.step === event)!;
+      const attempt = step.after.last;
+      assert.ok(attempt?.event === event);
+      assert.equal(attempt.answer.status, 400);
+      assert.ok(step.meta.line?.includes(shortCode(attempt.code)));
+      assert.ok(step.meta.line?.includes(missing));
+    }
   }
 });

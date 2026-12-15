@@ -60,13 +60,14 @@ const phrase: Record<Colour, string> = {
 /** The first frame's state: who gave up, on which task, and where its command sat. */
 type TaskFrame = { participant: Participant; task: number; location: string[] };
 /** The second frame's state: the same task's outcome for each of the six. */
-type SampleFrame = { task: number; outcomes: { participant: Participant; colour: Colour; meaning: string }[] };
+type SampleFrame = { participant: Participant; task: number; outcomes: { participant: Participant; colour: Colour; meaning: string }[] };
 export function frames(p: Participant): [StagedStep<TaskFrame>, StagedStep<SampleFrame>] {
   const n = gaveUp(p)[0]!;
   const outcomes = PARTICIPANTS.map(participant => {
     const colour = colourOf(n, participant);
     return { participant, colour, meaning: MEANING[colour] };
   });
+  const peer = outcomes.find(o => o.colour === 'green')!.participant;
   const row = outcomes.map(o => o.colour);
   const stuck = row.filter((c) => c === 'black').length;
   const rest = COLOURS.filter(c => c !== 'black')
@@ -83,7 +84,7 @@ export function frames(p: Participant): [StagedStep<TaskFrame>, StagedStep<Sampl
         options: ['Yes', 'No'],
         answer: stuck === 1 ? 'Yes' : 'No',
       },
-      caption: `The task read: ${task(n).text}. This schematic shows where the command sat; it is not a screenshot of Files. ${observations[n]} Now compare the same task across participants.`,
+      caption: `The task read: ${task(n).text}. This schematic shows where the command sat; it is not a screenshot of Files. ${observations[n]} Would someone else find it in the same place?`,
       state: { participant: p, task: n, location: locations[n]! },
       draw: (st, s) =>
         new Group(
@@ -96,8 +97,8 @@ export function frames(p: Participant): [StagedStep<TaskFrame>, StagedStep<Sampl
       id: 'reader-sample',
       title: `${people(stuck, true)} of the six gave up on ${named[n]}`,
       line: `The others: ${rest.join(', ')}.`,
-      caption: `Find someone who finished the task and someone who gave up. Both faced the same command in the same place. ${row.includes('gray') ? 'Set aside attempts the study excluded. ' : ''}Everyone also completed another menu task, changing the sort order. Across tasks, did the same few people keep giving up?`,
-      state: { task: n, outcomes },
+      caption: `${p} gave up on ${named[n]}. ${peer} completed it without difficulty. Both faced the same command in the same place. ${row.includes('gray') ? 'Set aside attempts the study excluded. ' : ''}Everyone also completed another menu task, changing the sort order. Across tasks, did the same few people keep giving up?`,
+      state: { task: n, participant: p, outcomes },
       draw: (st, s) =>
         new Group(
           ...st.outcomes.map(({ participant: q, colour: color }, i) => {
@@ -108,8 +109,8 @@ export function frames(p: Participant): [StagedStep<TaskFrame>, StagedStep<Sampl
                 width: 4.1,
                 height: 1.2,
                 fill: RGB[color],
-                stroke: s.look.ink,
-                strokeWidth: 0.03,
+                stroke: q === st.participant ? s.look.emphasis : s.look.ink,
+                strokeWidth: q === st.participant ? 0.1 : 0.03,
               }).moveTo([x, y]),
               label(s, q, { at: [x, y], color: color === 'black' ? '#ffffff' : '#151515', size: 0.8 }),
               ...outcomeLines[color].map((line, row) => label(s, line, { at: [x, y - 1 - row * 0.72], size: 0.65 })),

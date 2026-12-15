@@ -99,7 +99,7 @@ export default class RingBufferExplainer extends Scene {
     await this.step('fill', {
       title: `Both at slot ${full.head}. Only ring 2 can pop.`,
       line: 'Length distinguishes a full ring from an empty one.',
-      caption: `You couldn’t tell from the markers. Ring 1 stayed at length ${start.length}. Watch ring 2 fill. After writing slot ${written}, tail wraps to ${full.tail}. The markers look just as they did at the start, but length is now ${full.length}.`,
+      caption: `Ring 1 has length ${start.length}. In ring 2, writing slot ${written} wraps tail to ${full.tail}. The markers match the empty ring exactly. Length ${full.length} tells us tail has made a full lap, so a pop can read the value at head.`,
     });
     await overviewMachine.sendSequence(fill);
 
@@ -117,8 +117,8 @@ export default class RingBufferExplainer extends Scene {
       title: wrap ? 'Answer: reuse slots 0 and 1, with no stored value moved' : 'Push 7 is refused too; the queue is unchanged',
       line: wrap ? 'Follow 3 from head. Which value comes after 5?' : 'Follow 1 from head. Did either push replace it?',
       caption: wrap
-        ? 'Push 6 writes slot 0 and push 7 writes slot 1. Head and tail meet at slot 2, and reading from head gives 3, 4, 5, 6, 7. Each stored value stays in its slot. Use the pop button five times. Which markers return to their starting positions? Check length before pushing again. Open Details to inspect the code.'
-        : 'Push 7 also finds the buffer full. The ring still holds 1 through 5, and the refused values are 6 and 7. Use the pop button to make room, then try push. Open Details to inspect the code.',
+        ? 'The slots emptied by the pops now hold 6 and 7. Head stays on 3 in slot 2 as tail catches up. Queue order puts 6 after 5 even though 6 occupies slot 0. Use the pop button five times. Which markers return to their starting positions? Check length before pushing again. Open Details to inspect the code.'
+        : 'Compare the Refused list with Queue order. The list grows from 6 to 6 and 7, but slot 0 still holds 1 and length stays at 5. Use the pop button to make room, then try push. Open Details to inspect the code.',
     });
     await overviewMachine.sendSequence(finish);
     const result = this.state;
@@ -278,7 +278,7 @@ export default class RingBufferExplainer extends Scene {
       predict: wrap
         ? { options: ['1 and 2 leave; nothing else moves', '1 and 2 leave; 3, 4 and 5 shift left'], answer: next.data.every((v, i) => v === null || v === full.data[i]) ? 0 : 1 }
         : { options: ['Throws Full', 'Overwrites 1', 'Writes past slot 4'], answer: next.error === 'Full' ? 'Throws Full' : 'Overwrites 1' },
-      caption: 'Each push writes v at tail and adds one to length. Watch the fifth push write slot 4. Adding one gives 5, outside the ring. The % operator takes the remainder after division by five, so 5 % 5 sends tail back to slot 0. Both markers match their starting positions, but length now reads 5. The ring is full.',
+      caption: 'Each push writes v at tail and adds one to length. The fifth push writes slot 4. Adding one gives 5, outside the ring. The % operator takes the remainder after division by five, so 5 % 5 sends tail back to slot 0. Both markers match their starting positions, but length now reads 5. The ring is full.',
     });
     await machine.sendSequence(fill);
 

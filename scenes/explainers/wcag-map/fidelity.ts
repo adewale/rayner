@@ -12,7 +12,7 @@ export function check(trace: Trace, values: Record<string, string>): void {
   assert.equal(trace.steps.find(s => s.step === 'reader-focus')!.meta.predict?.answer, 'No');
   if (!LEVELS.includes(level)) throw new Error(`Unknown level ${level}`);
   assert.equal(trace.steps.find(s => s.step === 'checkout')!.meta.predict?.answer, 'Cannot tell');
-  assertStepState(trace, 'checkout', { buttons: ['Cancel', 'Pay'] });
+  assertStepState(trace, 'checkout', { buttons: ['Cancel', 'Pay'], focused: 'Pay' });
   const example = trace.steps.find(s => s.step === 'reader-levels')!;
   assert.match(String(example.meta.caption), /no conforming alternate version.*2\.4\.2 Page Titled/);
   assert.equal(pictureWordsAt(trace, 'reader-levels').full.match(/\bFails\b/g)?.length, 3, 'every row must show the missing title failure');

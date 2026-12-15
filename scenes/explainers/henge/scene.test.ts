@@ -259,6 +259,7 @@ test('one sunset runs down and right through all three projections, even between
     const date = fixture.alignments.full[0];
     const [, seconds, bearing] = fixture.half.find(([d]: string[]) => d === date);
     const samples = new Map<number, [number, number]>();
+    const elapsed = new Map<number, string>();
     await new Run({ async frame(scene) {
       if (!['descent', 'horizon'].includes(scene.currentStep?.name ?? '')) return;
       const t = 'utc' in scene.state ? scene.state.utc : undefined;
@@ -272,6 +273,7 @@ test('one sunset runs down and right through all three projections, even between
       close((u - 3.77) / 3.6, offset, 1e-5);
       close((v + 2.28) / 1.52, height, 1e-5);
       samples.set(t, [offset, height]);
+      elapsed.set(t, (scene.find('dusk-elapsed') as Text).text);
     } }).run();
     const motion = [...samples];
     assert.ok(motion.length >= 250);
@@ -284,6 +286,9 @@ test('one sunset runs down and right through all three projections, even between
     const middle = motion.find(([, [x]]) => Math.abs(x) < 0.00001);
     assert.ok(middle && middle[1][1] > 0.26);
     const [end, [x, y]] = motion.at(-1)!;
+    assert.equal(elapsed.get(motion[0]![0]), 'Alignment −150 s');
+    assert.equal(elapsed.get(middle[0]), 'Alignment +000 s');
+    assert.equal(elapsed.get(end), `Alignment +${Math.round((end - middle[0]) / 1000)} s`);
     close(end / 1000, seconds, 5);
     close(x, bearing - fixture.bearing, 0.01);
     close(y, 0, 1e-5);

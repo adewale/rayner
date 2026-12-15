@@ -677,7 +677,7 @@ export function drawJanuaryMarker(axes: Axes, value: number) {
 /**
  * The place's curve named at its end and, away from the equator, the same model at the mirrored
  * latitude: its curve, its 15 January dot at `mirrorJanuary` and its name. `daylightAt(lat)` is the
- * model's daylight at each x of the chart. Its members enter one by one.
+ * model's daylight at each x of the chart. The two curves share a calendar.
  */
 export function drawMirror(
   axes: Axes,
@@ -694,24 +694,17 @@ export function drawMirror(
     color: CURVE,
     edge: [-1, 0],
   });
-  const second = new Group(own);
-  let other: Mobject | undefined;
-  if (lat !== 0) {
-    other = axes.plot(daylightAt(-lat), { samples: 145, color: MIRROR, strokeWidth: 0.035 });
-    keyed(other, 'mirror-daylight-curve');
-    const point = new Dot({ radius: 0.09, color: MIRROR }).moveTo(axes.c2p(0.5, mirrorJanuary));
-    keyed(point, 'mirror-january-point');
-    second.add(
-      other,
-      point,
-      label(latitudeName(-lat), [end(-lat)[0] + 0.15, end(-lat)[1]], {
-        size: 0.2,
-        color: MIRROR,
-        edge: [-1, 0],
-      }),
-    );
-  }
-  return { own, second, other };
+  if (lat === 0) return { own };
+  const other = axes.plot(daylightAt(-lat), { samples: 145, color: MIRROR, strokeWidth: 0.035 });
+  keyed(other, 'mirror-daylight-curve');
+  const point = new Dot({ radius: 0.09, color: MIRROR }).moveTo(axes.c2p(0.5, mirrorJanuary));
+  keyed(point, 'mirror-january-point');
+  const opposite = label(latitudeName(-lat), [end(-lat)[0] + 0.15, end(-lat)[1]], {
+    size: 0.2,
+    color: MIRROR,
+    edge: [-1, 0],
+  });
+  return { own, other, point, opposite };
 }
 
 /**

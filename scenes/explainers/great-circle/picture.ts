@@ -203,6 +203,9 @@ export function onEquator(st: EquatorState, s: DrawContext): Group {
 /** The turning globe in words: how the string `r` looks from the viewpoint the state holds. */
 export function turnWords(vp: Viewpoint, r: Ends): string {
   const n = pole(r.from, r.to), v = latLon(vp.pitch, vp.yaw), tilt = Math.asin(n[0] * v[0] + n[1] * v[1] + n[2] * v[2]) / D;
-  const shape = Math.abs(tilt) < 0.5 ? 'a straight line through the middle of the globe: the eye lies in the sheet' : `an arc bowing ${tilt > 0 ? 'north' : 'south'}, the eye ${Math.abs(tilt).toFixed(0)}° out of the sheet`;
+  // Looking from north of the sheet puts the middle of this westbound arc below the chord.
+  const shape = Math.abs(tilt) < 1e-6
+    ? 'a straight line through the middle of the globe: the eye lies in the sheet'
+    : `an arc bowing ${tilt > 0 ? 'below' : 'above'} the line between the pins, the eye ${Math.abs(tilt) < 0.5 ? 'less than 1' : Math.abs(tilt).toFixed(0)}° out of the sheet`;
   return `The globe seen from ${vp.pitch.toFixed(0)}° N, ${Math.abs(vp.yaw).toFixed(0)}° W. The red string from London to Los Angeles looks like ${shape}.`;
 }

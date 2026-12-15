@@ -107,7 +107,7 @@ export default class PythonDict extends Scene {
       line: 'Predict: key 24 was never stored and starts at slot 0. Where does its search stop, and why?',
       // The route's later slots and the never-used slot it flies over; the answer is where the model's search stops.
       predict: { options: [...new Set([...m.missing.slots.slice(1), ...(offRoute === undefined ? [] : [offRoute])])].sort((a, b) => a - b).map((i) => `slot ${i}`), answer: `slot ${missingStop}` },
-      caption: `Repeat the same deletion and lookup with CPython’s rule. Entry 0 is still empty. Slot 0 now holds D, a marker whose key never matches. Follow the arrows to ${onward.join(', then ')} to find ${m.repaired.value}. For 24 start at 0. After each probe multiply the slot by 5, add 1 and take the remainder after division by 8. Which slot ends the search? Try d[24] or advance to watch.`,
+      caption: `Compare slot 0 after deleting key 0. With either rule, entry 0 is empty and ${value} stays in entry ${entry}. A dash stops the search. CPython leaves D, a marker whose key never matches, so d[${key}] continues to ${onward.join(', then ')} and finds ${m.repaired.value}. For 24 start at 0. After each probe multiply the slot by 5, add 1 and take the remainder after division by 8. Which slot ends the search? Try d[24] to check.`,
     });
     const cpython = await play('CPython marker');
     cpython.offer();
@@ -152,7 +152,7 @@ export default class PythonDict extends Scene {
         title: 'A taken slot sends the search on',
         line: `Key 16 passes taken slots ${listed(sixteen.slots.slice(0, -1).map(String))} to reach slot ${sixteen.slots.at(-1)}.`,
         caption: `When a key’s slot is taken, Python works out the next slot from the hash and tries again. Storing 8, it found slot 0 taken and used slot ${eight.slots.at(-1)}; storing 16, it found ${listed(sixteen.slots.slice(0, -1).map(String))} taken and used slot ${sixteen.slots.at(-1)}. A lookup retraces the same path, checking the key in each taken slot, until the key matches or it reads a never-used slot. That is why an emptied slot 0 stops the search for 8 and for 16.`,
-        state: { dict: m.original, result: sixteen, key, policy: 'CPython marker', route: route(m.original, sixteen) },
+        state: { dict: m.original, result: sixteen, key: sixteen.key, policy: 'CPython marker', route: route(m.original, sixteen) },
         draw: ({ dict, result }, drawing) => picture(drawing, {
           dict, path: result, ask: `d[${result.key}]`, middle: visit(result),
           outcome: result.value!,

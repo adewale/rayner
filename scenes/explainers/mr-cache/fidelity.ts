@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import type { Trace } from '../../../explain/testing.ts';
 import { Scene, Code, parseUnifiedDiff } from '../../../src/index.ts';
 import type { VMobject, Sink, SceneClass } from '../../../src/index.ts';
-import { assertStepState } from '../../../explain/testing.ts';
+import { assertStepState, pictureWordsAt } from '../../../explain/testing.ts';
 import type { FidelityRun } from '../../../test/lib/fidelity.ts';
 import * as mrCache from './code.ts';
 
@@ -19,6 +19,18 @@ export async function check(trace: Trace, values: Record<string, string>, { scen
       { user: 'Absent', first: 1, saved: 'null', second: 1, total: 2 },
     ],
   });
+  assertStepState(trace, 'before', { databaseReads: 'every request' });
+  for (const step of ['diff', 'after', 'request']) assertStepState(trace, step, { databaseReads: 'misses only' });
+  // Only the diagram is the baseline at diff. The code already has the guard.
+  const diff = pictureWordsAt(trace, 'diff').full;
+  assert.match(diff, /Before the change” beside Handler/);
+  assert.match(diff, /Handler → D1/);
+  assert.match(diff, /4: if \(hit\) return hit;/);
+  const after = pictureWordsAt(trace, 'after').full;
+  assert.doesNotMatch(after, /Before the change|Handler → D1/);
+  assert.match(after, /Handler → KV cache/);
+  assert.match(after, /KV cache → D1: miss/);
+  assert.match(after, /KV cache → Reply: hit/);
   assertStepState(trace, 'request', {
     request: values.request,
     reads: values.request === 'hit' ? 0 : 1,

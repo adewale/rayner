@@ -37,7 +37,7 @@ export default class CachePolicies extends Scene {
     await this.step('full', {
       title: 'Same requests, two independent caches',
       line: `${incoming} arrives next. Which item will each cache drop?`,
-      caption: `${listed(full.history)} filled both caches. The newest item sits on the left. A request for an item already here is a hit. Move it to the front. A miss needs a slot. When full, LRU drops the least recently used item and MRU drops the most recent. Which end will each clear for ${incoming}?`,
+      caption: `${listed(full.history)} filled both caches. The newest item sits on the left. A hit moves the requested item to the front. A miss needs a slot. When full, LRU drops the least recently used item and MRU drops the most recent. Which end will each clear for ${incoming}?`,
       predict: {
         options: [`LRU drops ${order.at(-1)}; MRU drops ${order[0]}`, `Both drop ${order.at(-1)}`, `Both drop ${order[0]}`],
         answer,
@@ -50,7 +50,7 @@ export default class CachePolicies extends Scene {
     for (const state of fill) await s.change({ state, runTime });
     await this.step('evict', {
       title: `${incoming} evicts opposite ends`, line: `${answer}.`,
-      caption: `${answerOf(this)}. Find a single request that puts LRU ahead. Undo it and find one that puts MRU ahead. Look for a key present in only one row. Reset before trying the sequence below.`,
+      caption: `${answerOf(this)}. Both caches still have ${eviction.lru.hits} hits. Compare the slots with the two Evicted labels. Each missing key survives in the other cache. Which single request puts LRU ahead? Undo it and find one that puts MRU ahead.`,
       predict: {
         prompt: `Who gets more hits over ${repeat.join(' ')}?`,
         options: ['LRU', 'MRU', 'Tie'],
@@ -71,9 +71,9 @@ export default class CachePolicies extends Scene {
     const loop = repeat.join(' ') === KEYS.join(' ');
     const items = [...new Set(repeat)];
     const explanation = loop && evictsNext('lru')
-      ? `On the second ${repeat.join(' ')}, LRU keeps evicting the item it needs next. MRU hits on ${listed(hits('mru'))}.`
+      ? `LRU dropped ${eviction.lru.evicted} to admit ${incoming}. On the second ${repeat.join(' ')}, LRU keeps evicting the item it needs next. MRU hits on ${listed(hits('mru'))}.`
       : items.length === 2 && hits('lru').length === repeat.length && evictsNext('mru')
-        ? `On ${repeat.join(' ')}, LRU keeps both items and hits ${numberWord(repeat.length)} times. MRU evicts the one it needs next and misses each time.`
+        ? `${incoming} displaced ${eviction.mru.evicted} in MRU. On ${repeat.join(' ')}, LRU keeps both items and hits ${numberWord(repeat.length)} times. MRU evicts the one it needs next and misses each time.`
         : `On ${repeat.join(' ')}, ${policies.map(p => `${p.toUpperCase()} hits on ${listed(hits(p)) || 'no requests'}`).join('. ')}.`;
     const limit = requests.length + 3;
     await this.step('try', {

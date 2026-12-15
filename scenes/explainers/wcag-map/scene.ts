@@ -169,7 +169,7 @@ export default class WcagMapExplainer extends Scene {
       kind: 'detail',
       title: `The same list as a tree: ${PRINCIPLES.length} principles and ${guidelinesIn('2.0').length} guidelines in WCAG 2.0`,
       line: `Each number counts the criteria level ${level} asks for under that topic.`,
-      caption: `WCAG 2.0 (${PUBLISHED['2.0']}) sorts its success criteria under ${PRINCIPLES.length} principles and ${guidelinesIn('2.0').length} guidelines. Conforming at level ${level} means meeting ${asks[level]}, and the number on each topic counts those under it. The next two steps show where in this tree 2.1 and 2.2 put their changes.`,
+      caption: `WCAG 2.0 (${PUBLISHED['2.0']}) sorts its success criteria under ${PRINCIPLES.length} principles and ${guidelinesIn('2.0').length} guidelines. Conforming at level ${level} means meeting ${asks[level]}, and the number on each topic counts those under it. Find guideline 4.1. Its ${t20.guidelines['4.1']} criteria include Parsing, which leaves a gap in the 2.2 list.`,
     });
     await s.clear();
     let topics = mapTopics(t20);

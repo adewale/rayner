@@ -372,14 +372,14 @@ export default class SignIn extends Scene {
       line: 'You tick both boxes. Which tag works before the new tokens arrive?',
       predict: { options: ['Old tag', 'New tag'], answer: prior.card === 0 ? 'Old tag' : 'New tag' },
       caption:
-        'Freeze here. You approved reading and writing. The shop has yet to deliver the replacement. If the agent asks to see the order now and then tries the exchange, which request can its current key cover?',
+        'Compare the two checks on the shop’s page with the single tooth on the agent’s key. You approved reading and writing. The shop has yet to deliver the replacement. Which request can the agent make with the key it holds?',
     });
     await play();
 
     await this.step('replace', {
       title: 'The new tag replaces the old',
       line: `Before delivery, ${allowed(prior)}. After delivery, ${allowed(replacement)}.`,
-      caption: `The old tag ${CARDS[0]} worked until ${device ? 'the poll returned the tokens' : 'the agent redeemed the code'}. Now the key has two teeth and the agent holds tag ${CARDS[1]}. Revoking the old tag leaves the account signed in. Switch sign-in routes. What delivers the new key?`,
+      caption: `Approval left tag ${CARDS[prior.card]} in use. When ${device ? 'the poll returned the tokens' : 'the agent redeemed the code'}, the agent received tag ${CARDS[replacement.card]} and a key with two teeth. The second tooth lets the agent change the order. Revoking the old tag leaves the account signed in. Switch sign-in routes. What delivers the new key?`,
     });
     await play();
 
@@ -394,7 +394,7 @@ export default class SignIn extends Scene {
     await this.step('sign-out', {
       title: 'Take the access back, keep your password',
       line: 'Who revokes the tag? Either way, it can’t get another key.',
-      caption: `To sign out, the agent revokes every refresh token it holds for your account. The Session continues signed out. A second account gets its own Session. To revoke the tag yourself, press “Agent asks to sign in”, “Approve both”, “${collectLabel}”, then “Disconnect in settings”. Here that includes the agent’s next failed refresh. Compare with Undo, then “Sign out”. An agent with your password could only have been blocked.`,
+      caption: `To sign out, the agent revokes every refresh token it holds for your account. The Session continues signed out. A second account gets its own Session. To revoke the tag yourself, press “Agent asks to sign in”, “Approve both”, “${collectLabel}”, then “Disconnect in settings”. The agent discovers that revocation when its next refresh fails. An agent with your password could only have been blocked.`,
     });
     await play();
   }

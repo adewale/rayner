@@ -277,6 +277,14 @@ test('saved stops keep each join with its table and the ownership explanation ch
     ['open', 'ask'], ['read', 'read'], ['person', 'person', 'joins', 'read'], ['invite', 'invite'],
     ['direct', 'direct', 'joins', 'read'], ['words', 'you', 'read'], ['owner'], ['close', 'close'],
   ]);
+  for (const [id, speaker, author] of [['read', 'company agent', 'agent'], ['person', 'person', 'human']] as const) {
+    const step = steps.find(s => s.step === id)!;
+    assert.equal(step.after.said?.speaker, speaker);
+    assert.ok(step.meta.line?.includes(`role company and author.type ${author}`));
+  }
+  const words = steps.find(s => s.step === 'words')!;
+  assert.equal(words.after.said?.line, 'confirm');
+  assert.match(words.meta.line!, /Done: medium/);
   const owner = steps.find(s => s.step === 'owner')!;
   assert.deepEqual(owner.after, owner.before);
   assert.equal(steps.at(-1)!.after.direct, 'closed');

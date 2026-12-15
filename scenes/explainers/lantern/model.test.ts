@@ -48,8 +48,6 @@ class Probe extends Transform {
   }
 }
 
-Scene.captionWpm = Infinity;
-
 test('clock: frame k is t = k / fps in every run, whatever the sink’s pace, a seek to frame k included', async () => {
   /** The scene time at each frame number, from a sink that takes `pause` before returning each frame. */
   const times = async (pause: () => Promise<void>) => {

@@ -14,6 +14,7 @@ export default class Hanoi extends Scene {
     const pegs = ['A', 'B', 'C'];
     const spare = pegs.find(peg => !largest.includes(peg))!;
     const half = clear.length, total = half + 1 + rebuild.length;
+    const transfer = `${half} ${half === 1 ? 'move' : 'moves'}`;
 
     await stage(this, { headingSize: 0.54 }).steps([
       {
@@ -27,11 +28,11 @@ export default class Hanoi extends Scene {
       },
       {
         id: 'largest', title: `Disk ${n} goes to C`, send: [largest], live: true,
-        caption: `Now B is the start and A is the spare. Can you finish in ${half} moves? Disk ${n} can support every smaller disk, so C works like an empty peg. Which disk must you uncover on B before moving it to C?`,
+        caption: `Disk ${n} moves ${largest}. The tower on B stays intact. A is free, and C can take any smaller disk. Can you move that same tower from B to C in the ${transfer} it took to get it off A?`,
       },
       {
         id: 'solved', title: `${half} + 1 + ${half} = ${total} moves`, send: rebuild, live: true,
-        caption: `The smaller tower moves twice and the largest disk once. A to B and B to C are the same puzzle with different peg names. Each takes ${half} ${half === 1 ? "move" : "moves"}. Start again from A. Suppose B were the goal. Where would the smaller disks have to wait? Try getting them there.`,
+        caption: `The smaller tower moves twice and the largest disk once. Disk ${n} stays on C while the smaller disks rebuild above it. A to B and B to C are the same puzzle with different peg names. Each takes ${transfer}. Start again from A. Suppose B were the goal. Where would the smaller disks have to wait? Try getting them there.`,
       },
     ], {
       events: MOVES, next, end: t => finished(t, n) ? 'the tower is on C' : undefined,

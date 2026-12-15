@@ -136,12 +136,12 @@ export default class FloatSum extends Scene {
     this.state = { ...this.state, sumAt: m.sumAt, sumTick: null };
     const sumMark = keyed(square(s.drawing, at(m.sumAt)), 'mark:sum');
     const sumFlag = flag(s.drawing, `${sum}, exactly`, sumMark, m.expectedAt <= m.sumAt ? 'right' : 'left');
-    await s.enter(sumMark, sumFlag, { describe: () => `A square for the exact sum of the two kept numbers, ${Math.abs(sumMark.center()[0] - at(m.sumAt)[0]) < 1e-6 ? `${m.rounded.where === 'tie' ? 'exactly halfway between two ticks' : 'between two ticks'}` : `moved onto the tick that prints as ${m.prints}`}` });
+    await s.enter(sumMark, sumFlag, { describe: () => `A square for the exact sum of the two kept numbers, ${this.state.sumTick == null ? (m.rounded.where === 'tie' ? 'exactly halfway between two ticks' : 'between two ticks') : `rounded to the tick that prints as ${prints[this.state.sumTick]}`}` });
 
     // 5. The rounding: the sum hops to the tick it is kept as.
     await this.step('round', {
       title: m.equal ? `The sum is rounded ${upper ? 'up' : 'down'}, onto the double ${expected} is kept as` : `The sum is rounded ${upper ? 'up' : 'down'}, one double past ${expected}’s`,
-      line: `${sum} == ${expected} is ${m.equal}. Try ${expression(other)}. Does the square or the dot switch ticks?`,
+      line: `${sum} == ${expected} is ${m.equal}. The dot stays put. The square rounds ${m.equal ? 'onto it' : 'to its neighbour'}.`,
       caption: m.equal
         ? `A tie always goes to the tick whose last binary digit is 0, here the ${upper ? 'upper' : 'lower'} one. That is the tick ${expected} was kept as, so the machine holds one and the same double for both, and == compares doubles: true. Neither ${a}, ${b}, ${expected} nor the sum is exactly what was typed; the two roundings met.`
         : `A tie always goes to the tick whose last binary digit is 0, here the ${upper ? 'upper' : 'lower'} one. ${expected} was kept as the ${upper ? 'lower' : 'upper'} tick. So the machine holds two different doubles, one gap apart, and == compares doubles: false. Typing ${expected} rounded one way, and adding rounded the other.`,

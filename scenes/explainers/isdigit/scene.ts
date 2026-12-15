@@ -140,7 +140,7 @@ export default class IsDigitExplainer extends Scene {
         answer: plainParses ? (parsed ? 'Both' : 'ASCII 2 only') : (parsed ? 'Superscript ² only' : 'Neither'),
       } : { options: ['A number', 'ValueError'], answer: parsed ? 'A number' : 'ValueError' },
       caption: pair ? `The rule is to call int() only if the check passes. The characters ${q(TWO)} and ${q(c)} have the same numeric value. Check what isdigit() returns for each, then predict what int() will do.`
-        : `The rule is to call int() only if the check passes. Would you trust ${guard}()? ${q(c)} has a Unicode numeric value of ${valueOf(c)}. The guard returns ${run.passes ? 'True, so this code calls int()' : 'False, so this code skips int()'}. Now predict the parser’s own decision.`,
+        : `The rule is to call int() only if the check passes. Would you trust ${guard}()? ${q(c)} has a Unicode numeric value of ${valueOf(c)}. The guard returns ${run.passes ? 'True, so this code calls int()' : 'False, so this code skips int()'}. Would a direct call succeed?`,
     });
     await s.clear();
     // `char`: the character the guard checks.
@@ -187,9 +187,9 @@ export default class IsDigitExplainer extends Scene {
         : `${q(c)} becomes '${asciiFor(c)}' before parsing${parsed ? '' : `, and no number contains '?'`}.`,
       // longobject.c:3193 calls _PyUnicode_TransformDecimalAndSpaceToASCII before parsing;
       // unicodeobject.c:9538-9552 rewrites each character; longobject.c:3209 is the error message.
-      caption: `A character can have a numeric value without being a digit you can use in the tens or units place. For a single numeral, CPython’s int() converts a decimal digit to its ASCII equivalent. Other non-ASCII numerals become '?'. ${c.char} ${
+      caption: `${pair ? 'Both characters pass isdigit(). The rewrite leaves the plain 2 alone.' : `${q(c)}.${guard}() returns ${TF(run.passes)}. ${run.passes ? 'The code reaches int().' : 'The code skips int(). This is a separate, direct call.'}`} For a single numeral, CPython’s int() converts a decimal digit to its ASCII equivalent. Other non-ASCII numerals become '?'. ${c.char} ${
         f.decimal ? `has the decimal digit value ${f.decimal}` : 'has no decimal digit value'
-      }, so it becomes '${asciiFor(c)}' and a direct call to int(${q(c)}) ${parsed ? `returns ${int.value}` : 'raises ValueError'}.${run.passes ? '' : ' The guard prevented that call.'}${run.outcome === 'raised' ? ' Passing the check did not guarantee a successful parse.' : ''}`,
+      }, so it becomes '${asciiFor(c)}' and a direct call to int(${q(c)}) ${parsed ? `returns ${int.value}` : 'raises ValueError'}.`,
     });
     await s.clear();
     this.state.int = int;
@@ -213,8 +213,11 @@ export default class IsDigitExplainer extends Scene {
       key: 'transform',
     }));
     // What int() does with it: a view of the state's answer, where the stage's note went.
-    await s.enter((st, drawing) =>
-      new Text(answer(st).said, { fontSize: SIZE, color: drawing.look.soft, shaping: drawing.shaping }).moveTo([0, -3.55]), { runTime: 0.3 });
+    await s.enter((st, drawing) => {
+      const { predicate, passes } = field(st, 'guard');
+      const result = `${predicate}() ${TF(passes)}    ${passes ? '' : 'Direct call: '}${answer(st).said}`;
+      return new Text(result, { fontSize: SIZE, color: drawing.look.soft, shaping: drawing.shaping }).moveTo([0, -3.55]);
+    }, { runTime: 0.3 });
 
     // ------------------------------------------------------------------ the lineup
     // One row in lineup order; a bracket spans the characters each call accepts, which the model

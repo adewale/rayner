@@ -296,7 +296,7 @@ export default class TrafficPolicyExplainer extends Scene {
       const leave = counts.map((c) => q(n - c, n));
       await this.step('second-hop', {
         title: `Under Cluster, ${inN(hop)} requests leave the node they reach`,
-        line: `Node 3 sends this request on to pod ${target} on Node 2.`,
+        line: `Node 3 can pick pod ${target} on Node 2 because both nodes list the same ${n} pods.`,
         // source-ip.md:204-209: the node that receives the packet sends it on to the node with the endpoint.
         caption: `Each node gets a third of the requests and picks among all ${n} pods. A request leaves its node when the pick runs elsewhere: ${counts
           .map((_, j) => `${inN(leave[j]!)} on ${NODES[j]}`)
@@ -319,7 +319,7 @@ export default class TrafficPolicyExplainer extends Scene {
         // source-ip.md:362-363: nodes without endpoints fail the load balancer's health checks.
         caption: `Under Local, kube-proxy answers the load balancer’s health check on each node: 200 when the node runs a pod of the Service, 503 when it runs none. ${
           failing.length ? `The load balancer stops sending to ${nodeList(failing)}. It divides requests equally among healthy nodes, regardless of their pod counts, so ` : 'So '
-        }${nodeList(healthy)} each get ${frac(node[healthy[0]!]!)} of the requests. The next choice happens inside each node: its share is divided among its own pods.`,
+        }${nodeList(healthy)} each get ${frac(node[healthy[0]!]!)} of the requests. Node 1 has ${counted(counts[0]!, 'pod')}. What fraction of the total reaches pod a?`,
       });
       await clearNotes();
       this.state.passes = health;
@@ -341,7 +341,7 @@ export default class TrafficPolicyExplainer extends Scene {
       line:
         policy === 'cluster'
           ? `Each node splits its 1/3 among all ${n} pods.`
-          : `Split by node, not pod: each node with pods gets ${frac(node[0]!)}.`,
+          : `Node 1 gets ${frac(node[0]!)}. Its ${counted(counts[0]!, 'pod')} ${counts[0] === 1 ? 'keeps it all' : `get ${frac(share.a!)} each`}.`,
       caption:
         policy === 'cluster'
           ? `${answer}: it gives each node 1/3, and under Cluster each node’s rules give each of the ${n} pods 1/${n} of that. Summed over the three nodes, each pod gets 1/${n} of all requests, wherever it runs.`
@@ -457,7 +457,7 @@ export default class TrafficPolicyExplainer extends Scene {
         : `With ${counts.join(', ')} pods, Local keeps both even load and the client’s address`,
       line: `Cluster sends ${inN(hop)} requests to another node; Local sends none.`,
       caption:
-        `With 2, 2, 0 both policies give quarters. Under Local each busy node splits half in two. Trace the source address. Under Cluster every pod sees a node’s address. Under Local it sees the client’s. ` +
+        `With 2, 2, 0 both policies give quarters. Under Local each busy node splits half in two. The source address distinguishes the policies even when shares match. Under Cluster every pod sees a node’s address. Under Local it sees the client’s. ` +
         (lUneven
           ? `With ${counts.join(', ')}, pod ${lHigh[1][0]} takes ${value(lHigh[0]) / value(lLowest[0])} times the load of pod ${lLowest[1][0]}.`
           : `Here each node with pods runs the same number, so splitting by node splits evenly by pod.`),

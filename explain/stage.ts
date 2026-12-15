@@ -220,6 +220,18 @@ export async function prepareInterval(Source: SceneClass, step: string) {
   return request.sample;
 }
 
+// A guided stop can contain several real changes. Replay its prefix using
+// the same machine, never an interpolated state or a second list of moves.
+const prefixes = new WeakMap<Scene, { step: string; count: number }>();
+/** @internal Draw a completed move inside an authored step. */
+export async function afterMoves(Source: SceneClass, step: string, count: number) {
+  const scene = new Source({ skipUntil: Infinity, async frame() {} });
+  prefixes.set(scene, { step, count });
+  await scene.run();
+  if (prefixes.has(scene)) throw new Error('No such move in ' + step);
+  return scene;
+}
+
 /** The scenes that have a stage: stage() runs once per scene. */
 const staged = new WeakSet<Scene>();
 /** The stage's final palette, including a palette adopted from a diagram. */
@@ -630,6 +642,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
   const begin = (step: Story & { runTime?: number }, kind: StepKind) => scene.step(step.id, {
     title: step.title, line: step.line, caption: step.caption,
     ...('stateAt' in step && typeof step.stateAt === 'function' ? { timed: true, motionFrames: Math.max(1, Math.round((step.runTime ?? 1) * scene.fps)) } : {}),
+    ...('send' in step && Array.isArray(step.send) && step.send.length > 1 ? { raynerMoveCount: step.send.length } : {}),
     ...(step.audio ? { audio: step.audio } : {}), ...(kind !== 'main' ? { kind } : {}), ...(step.predict ? { predict: step.predict } : {}),
   });
 
@@ -710,7 +723,15 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
           }
           await tweenState(scene, step.stateAt, { views: pictures, runTime, rateFunc: linear });
         }
-        if (machine && step.send !== undefined) await machine.sendSequence(step.send);
+        if (machine && step.send !== undefined) {
+          const prefix = prefixes.get(scene);
+          if (prefix?.step === step.id && Number.isInteger(prefix.count) && prefix.count > 0 && prefix.count < step.send.length) {
+            await machine.sendSequence(step.send.slice(0, prefix.count));
+            prefixes.delete(scene);
+            throw new StopScene();
+          }
+          await machine.sendSequence(step.send);
+        }
         if (step.live) machine!.offer();
         frame(pictures, step.opening);
       }

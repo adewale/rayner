@@ -71,3 +71,25 @@ test('galton-board: every route’s path starts above the top peg, ends in the b
     }
   }
 });
+
+test('during the drop each bar counts just the routes that have landed so far', async () => {
+  const { Scene } = (await loadProject(GaltonBoard, import.meta.dirname)).scenario();
+  const seen = new Set<number>();
+  await new Scene({ async frame(scene) {
+    if (scene.currentStep?.name !== 'pile') return;
+    const count = scene.find('dropped') as Text | undefined;
+    if (!count) return;
+    const arrived = Number(count.text);
+    assert.ok('dropped' in scene.state && 'counts' in scene.state);
+    assert.equal(scene.state.dropped, arrived);
+    seen.add(arrived);
+    const bins = Array(7).fill(0);
+    for (let route = 0; route < arrived; ++route) bins[route.toString(2).split('1').length - 1]++;
+    assert.deepEqual(scene.state.counts, bins);
+    for (const [bin, n] of bins.entries()) {
+      const bar = scene.find(`bar:${bin}`)!;
+      assert.ok(close(bar.height(), n * CHART_H / TALLEST), `ball ${arrived}, bin ${bin}`);
+    }
+  } }).run();
+  assert.deepEqual([...seen], Array.from({ length: 65 }, (_, i) => i));
+});

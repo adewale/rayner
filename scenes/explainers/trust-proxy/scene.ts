@@ -303,7 +303,7 @@ export default class TrustProxyExplainer extends Scene {
       ? `The list ends at ${mine.ip}, so that is req.ip.`
       : trustKey === 'list'
         ? `${mine.ip} is in neither range, so Express stops there: req.ip is ${mine.ip}.`
-        : `It does not trust the next, ${mine.ip}, so req.ip is ${mine.ip}.`;
+        : `The count runs out before ${mine.ip}, so req.ip is ${mine.ip}.`;
     const verdict =
       mine.outcome === 'sender'
         ? `That is the ${req.sender.name}’s real address.`
@@ -346,7 +346,7 @@ export default class TrustProxyExplainer extends Scene {
         options: ['Same address', 'Different address'],
         answer: TABLE[trustKey].forged.ip === TABLE[trustKey].direct.ip ? 0 : 1,
       },
-      caption: `${scriptAnswer}. ${stop}${forgedUnread ? ` The trust check stops before ${ADDR.forged}.` : ''}`,
+      caption: `Compare the stop on row ${trusted.length + 1} with Sent by (${req.sender.addr}). ${stop} ${scriptAnswer}.${forgedUnread ? ` The trust check stops before ${ADDR.forged}.` : ''}`,
     });
     this.state.ip = mine.ip;
     this.state.sender = { name: req.sender.name, addr: req.sender.addr };

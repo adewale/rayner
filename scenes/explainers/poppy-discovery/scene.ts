@@ -144,7 +144,7 @@ export default class PoppyDiscovery extends Scene {
         prompt: 'The same service leaves evil.example off its list. Accept its claim?',
         options: ['Yes', 'No'], answer: verdict('claim').accepted ? 'Yes' : 'No', reveal: 'claim',
       },
-      caption: `The shop publishes a second document naming auth.example.com as its issuer, the service that issues access tokens. Any site could name that issuer. So the agent asks the issuer which sites it serves. Its list includes example.com. ${answerOf(this)}. Now try three forged files.`,
+      caption: `The shop publishes a second document naming auth.example.com as its issuer, the service that issues access tokens. Any site could name that issuer. So the agent asks the issuer which sites it serves. Its list includes example.com. ${answerOf(this)}. A matching host establishes who served the file. The issuer’s reply establishes who can use its sign-in service.`,
     });
     await play();
 
@@ -173,7 +173,7 @@ export default class PoppyDiscovery extends Scene {
 
     await this.step('no-issuer', {
       title: 'A shop with no issuer',
-      line: 'A 404 lets the agent continue signed out.',
+      line: 'No known issuer and a 404 let this shop use its domain.',
       caption: 'At corner.example, the metadata request returns 404. This shop offers signed-out Sessions only. The agent uses the domain itself as the Company identifier. Suppose the metadata request at example.com times out instead.',
       predict: {
         prompt: 'May the agent use the domain alone after a timeout?',
@@ -185,7 +185,7 @@ export default class PoppyDiscovery extends Scene {
     await this.step('outage', {
       title: 'Silence leaves the issuer unknown',
       line: 'Changing the Company identifier would change the User ID.',
-      caption: 'Here the agent stops too. A timeout leaves the question open. A later valid reply could still confirm the shop. Falling back to example.com would silently change the Company from https://auth.example.com to https://example.com. After a timeout, an error status other than 404 or invalid metadata, the agent never falls back to the domain.',
+      caption: 'Both visits end at the issuer check. At corner.example a 404 confirmed the absence of an issuer. At example.com the agent already knows the issuer and a timeout says nothing about whether it changed. Falling back to example.com would silently change the Company from https://auth.example.com to https://example.com. After a timeout, an error status other than 404 or invalid metadata, the agent never falls back to the domain.',
     });
     await play();
 

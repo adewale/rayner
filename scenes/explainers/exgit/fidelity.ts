@@ -51,6 +51,12 @@ export async function check(trace: Trace, values: Record<string, string>): Promi
   const add = values.change === 'add';
   assert.equal(stepOf('commit').meta.predict?.answer, add ? 'Yes' : 'No');
   const change = stepOf('change');
+  const head = stepOf('head');
+  assert.deepEqual([change.after.head, head.after.head], [c1, c2]);
+  assert.deepEqual(head.after.rows, change.after.rows);
+  const move = `${c1.slice(0, 7)} → ${c2.slice(0, 7)}`;
+  assert.ok(head.meta.line?.includes(move));
+  assert.ok(pictureWordsAt(trace, 'head').full.includes(move));
   const rowsShown = change.after.rows as { shared: string | null; commits: { entries: { file: string; blob: string }[] }[] };
   assert.equal(rowsShown.shared, add ? 'hello.txt' : null);
   const helloEntry = ['hello.txt', hello];

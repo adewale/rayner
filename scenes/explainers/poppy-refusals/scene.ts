@@ -145,9 +145,10 @@ export default class Refusals extends Scene {
     });
     const { after, play } = storyPlayer(machine, STEPS);
     const answered = (trouble: Trouble) => {
-      const last = after.find(w => w.last?.trouble === trouble && w.last.fix)?.last;
-      if (!last?.fix || !last.again) throw new Error(`The story needs an answer to ${trouble}`);
-      return { reply: last.reply, fix: last.fix, again: last.again };
+      const result = after.find(w => w.last?.trouble === trouble && w.last.fix);
+      const last = result?.last;
+      if (!result || !last?.fix || !last.again) throw new Error(`The story needs an answer to ${trouble}`);
+      return { cart: result.cart, reply: last.reply, fix: last.fix, again: last.again };
     };
     const expired = answered('expire');
 
@@ -184,9 +185,10 @@ export default class Refusals extends Scene {
     });
     await play();
 
+    const delegation = answered('delegation'), ended = answered('end');
     await this.step('seal', {
       title: 'First 400. An expired delegation',
-      line: `${answered('delegation').reply.error} means repair the seal.`,
+      line: `${delegation.reply.error} → ${delegation.again.status}. Cart ${delegation.cart ? 'kept' : 'lost'}.`,
       caption: 'A delegation is the agent’s signed promise that a temporary key can sign requests for it. That promise expired. Changing the Session ID would leave the signature problem untouched. The agent renews the delegation and signs again in the same Session, keeping the cart.',
     });
     await play();
@@ -195,9 +197,9 @@ export default class Refusals extends Scene {
       title: 'What would a 401 cost?',
       line: 'This OAuth library would discard a good token.',
       predict: {
-        prompt: `Another 400, now ${answered('end').reply.error}. The seal is valid. Which repair works?`,
+        prompt: `Another 400, now ${ended.reply.error}. The seal is valid. Which repair works?`,
         options: [FIX_NAME.fix, FIX_NAME.refresh, FIX_NAME['new-session']],
-        answer: FIX_NAME[answered('end').fix],
+        answer: FIX_NAME[ended.fix],
       },
       caption: 'In our example the library treats 401 as a bad access token. Here the agent can keep the token and repair the signature. If the Session itself has ended, would signing again recover its cart?',
     });
@@ -205,8 +207,8 @@ export default class Refusals extends Scene {
 
     await this.step('ended', {
       title: 'Second 400. An ended Session',
-      line: `${answered('end').reply.error} means start a new Session.`,
-      caption: 'The seal is fine. The old Session ended, taking its cart with it. The agent starts another Session and tries once more. A second session_ended stops the retry, so the two sides cannot loop forever.',
+      line: `${ended.reply.error} → ${ended.again.status}. Cart ${ended.cart ? 'kept' : 'lost'}.`,
+      caption: 'Both retries succeed. Repairing a signature keeps the cart. Here the seal is fine, but the old Session ended, taking its cart with it. The agent starts another Session and tries once more. A second session_ended stops the retry, so the two sides cannot loop forever.',
     });
     this.shown = {};
     await play();

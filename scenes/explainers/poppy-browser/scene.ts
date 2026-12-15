@@ -218,7 +218,7 @@ export default class PoppyBrowser extends Scene {
     const lacking = stamped.dropped;
     await this.step('authorize', {
       title: 'Only the agent can stamp the code',
-      line: lacking ? '403: the key lacks poppy:browser-sign-in.' : signIn === 'signed in' ? 'The browser never sees the key.' : 'The agent sends its seal alone.',
+      line: lacking ? '403 with the key. The retry stamps the code for the Session alone.' : signIn === 'signed in' ? 'The browser never sees the key.' : 'The agent sends its seal alone.',
       predict: {
         prompt: `Two independent trials start with unused stamped code ${code}. Which browser joins?`,
         options: ['Original only', 'Fresh browser only', 'Both'], answer: other.status === 303 ? 'Both' : 'Original only',
@@ -261,10 +261,13 @@ export default class PoppyBrowser extends Scene {
     await s.clear({ runTime: 0.6 });
     await s.enter(drawLogins(s.drawing), { describe: sayLogins(), runTime: 0.7 });
 
+    const forged = after.find(w => w.last?.event === 'forge')?.last;
+    const phished = after.find(w => w.last?.event === 'phish')?.last;
+    if (forged?.event !== 'forge' || phished?.event !== 'phish') throw new Error('the story needs both join attempts');
     await this.step('forge', {
       title: 'A stamped code without its cookie',
-      line: 'A different browser cannot supply the matching half.',
-      caption: `A form from another site submits a different stamped code, ${shortCode(ATTACK_CODE)}. The join cookie stays behind. Without that matching cookie, the shop refuses the join.`,
+      line: `${shortCode(forged.code)} has a stamp but no matching cookie. Result ${forged.answer.status}.`,
+      caption: `A form from another site submits a different stamped code, ${shortCode(forged.code)}. The join cookie stays behind. Without that matching cookie, the shop refuses the join.`,
     });
     // And back: the table fades out, and the map, with the attacker's browser now on it, fades in.
     await s.clear({ runTime: 0.6 });
@@ -275,8 +278,8 @@ export default class PoppyBrowser extends Scene {
 
     await this.step('phish', {
       title: 'A cookie without a stamp',
-      line: 'Try both cases. Which check protects each one?',
-      caption: 'The other browser has the cookie. Your agent refuses to stamp a code from a message. Only its own rule protects you here. '
+      line: `${shortCode(phished.code)} has a cookie but no stamp. Result ${phished.answer.status}.`,
+      caption: 'The forged form lacked the cookie. Here the attacker’s browser has its own cookie. Your agent refuses to stamp a code from a message. That leaves the other half missing. '
         + 'Open the join page, authorize the code' + (lacking ? ' twice' : '') + ' and submit the form. Now try the attacks in either order.',
     });
     await play();

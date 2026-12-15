@@ -118,7 +118,7 @@ export default class Henge extends Scene {
     const evening = between(startTime, stops.last.utc);
     const path = Array.from({ length: 13 }, (_, i) => sample(evening(i / 12)));
     const views = [
-      (st: HengeState, ctx: DrawContext) => streetAt(sample(st), where.metres, where.street, ctx),
+      (st: HengeState, ctx: DrawContext) => streetAt(sample(st), where.metres, where.street, centre.utc, ctx),
       (st: HengeState, ctx: DrawContext) => planAt(sample(st), ctx),
       (st: HengeState, ctx: DrawContext) => plotAt(sample(st), path, ctx),
     ] as const;
@@ -127,7 +127,9 @@ export default class Henge extends Scene {
       const when = `${relativeDay(firstFull!.date)}, ${clock(m.place, d.utc)}.`;
       if (!seconds) return `${when} The ray points down the street. The centre of the Sun is directly in the gap, ${heightAbove(d.height)} the flat horizon.`;
       const height = Math.abs(d.height) < 0.001 ? 'on the horizon' : heightAbove(d.height) + ' the horizon';
-      return `${when} ${seconds} seconds after alignment. The Sun’s centre is ${height}, ${d.horizontal.toFixed(2)}° to the right.`;
+      const interval = `${Math.abs(seconds)} seconds ${seconds < 0 ? 'before' : 'after'} alignment`;
+      const offset = `${Math.abs(d.horizontal).toFixed(2)}° to the ${d.horizontal < 0 ? 'left' : 'right'}`;
+      return `${when} ${interval}. The Sun’s centre is ${height}, ${offset}.`;
     };
     await s.steps([
       { id: 'descent', title: 'Watch the Sun enter the gap',

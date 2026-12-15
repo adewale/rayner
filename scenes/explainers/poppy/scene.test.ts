@@ -16,6 +16,11 @@ test('the saved errand keeps both lanes together and compares the same exchange 
       assert.ok(last?.kind === 'request');
       assert.deepEqual([last.op, last.token, last.answer.status], ['exchange', token, status]);
     }
+    const links = ['challenge', 'approve', 'both'].map(id => {
+      const { cart, grant, linked } = at(id).after;
+      return [cart, grant, linked];
+    });
+    assert.deepEqual(links, [[true, false, 'no'], [true, true, 'no'], [true, true, 'yes']]);
     const { cart, grant, linked } = at('sign-out').after;
     assert.deepEqual([cart, grant, linked], [true, false, 'signed out']);
   }

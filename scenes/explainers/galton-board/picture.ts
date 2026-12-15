@@ -1,7 +1,7 @@
 // How the galton-board explainer draws its board: pegs in a triangle, a bin under each gap, the
 // arcs a ball hops along, and the chart the pile makes. Everything is placed from the model's rows
 // and turns, so a route drawn here is a route the model lists.
-import { Axes, Brace, Dot, Group, Line, Text, VMobject, keyed } from '../../../src/index.ts';
+import { Axes, Brace, Dot, Group, Line, Rectangle, Text, VMobject, keyed } from '../../../src/index.ts';
 import { ArcBetweenPoints } from '../../../extras/index.ts';
 import type { Vec } from '../../../src/index.ts';
 import type { DrawContext } from '../../../explain/index.ts';
@@ -105,11 +105,22 @@ export function binAxes(s: DrawContext, rows: number): Axes {
   return axes;
 }
 
-/** The pile as bars, one per bin, each keyed `bar:<bin>`. */
-export function drawPile(s: DrawContext, axes: Axes, counts: readonly number[]): Group {
-  const bars = axes.bar(counts, { x: counts.map((_, k) => k), width: 0.8, colors: s.look.emphasis, fillOpacity: 0.85 });
-  bars.children.forEach((bar, k) => keyed(bar, `bar:${k}`));
-  return keyed(bars, 'pile');
+// Each landing adds a fixed-height chip. It darkens as it settles, without
+// stretching the balls below it. Unused slots sit collapsed at the floor.
+export function drawPile(s: DrawContext, axes: Axes, counts: readonly number[], bins: number[][], elapsed: number | undefined, settle: number): Group {
+  const bars = bins.map((times, bin) => {
+    const stack = times.map((time, i) => {
+      const landed = i < counts[bin]!;
+      const age = elapsed === undefined ? settle : Math.max(0, elapsed - time);
+      return new Rectangle({
+        width: 0.8, height: landed ? CHART_H / TALLEST : 0,
+        fill: s.look.emphasis, stroke: 'none', fillOpacity: 0.85,
+        opacity: landed ? 0.25 + 0.75 * Math.min(1, age / settle) : 0,
+      }).moveTo(axes.c2p(bin, landed ? i + 0.5 : 0));
+    });
+    return keyed(new Group(...stack), `bar:${bin}`);
+  });
+  return keyed(new Group(...bars), 'pile');
 }
 
 /** How many balls each bin holds, under its floor. Keyed `count:<bin>`. */

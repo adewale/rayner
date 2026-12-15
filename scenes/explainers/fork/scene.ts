@@ -137,8 +137,8 @@ export default class ForkExplainer extends Scene {
         answer: slow.offered ? 0 : 1,
       },
       title: `At ${perSecond(UNBUILT)}, R10 finds ${slow.found.toFixed(1)} tokens and is refused`,
-      line: 'The sentence holds at every rate the page built and fails at one it never built.',
-      caption: `Five seconds at ${perSecond(UNBUILT)} means only ${slow.found.toFixed(1)} tokens have come back, so R10 gets 429. We can calculate that missing row here. Can a link make the saved page show it?`,
+      line: 'The sentence holds at every rate the page built. The bottom row breaks it.',
+      caption: `Five seconds at ${perSecond(UNBUILT)} means only ${slow.found.toFixed(1)} tokens have come back, so R10 gets 429. The rows above all show 200 for R10. The word “shown” limits the claim to those three rows. Can a link make the saved page show the fourth?`,
     });
     const unbuilt = { rate: slow.rate, r10: r10(slow), found: slow.found };
     // The question mark goes and the row of answers comes in under the offered rates.
@@ -168,7 +168,7 @@ export default class ForkExplainer extends Scene {
         id: 'choice',
         title: `The build made ${RATES.length} scenarios, and a link opens one of them`,
         line: `?rate=${listed} opens ${perSecond(Number(listed))}. ?rate=${UNBUILT} opens ${byDefault}.`,
-        caption: `${answer}. The link selects a row. To offer ${UNBUILT}, add that option, rebuild and check the new row. Which caption needs changing? Even “R10 is accepted at every rate shown” would now be false.`,
+        caption: `${answer}. ?rate=${UNBUILT} opens the default row, where R10 gets ${choice.scenarios.find(row => row.default)!.r10}. To offer ${UNBUILT}, add that option, rebuild and check the new row. Which caption needs changing? Even “R10 is accepted at every rate shown” would now be false.`,
         state: { choice },
         draw: ({ choice }) => drawChoice(choice, colours),
         opening: ['fork-choice-scenarios', 'fork-choice-fallback'],
@@ -277,7 +277,7 @@ export default class ForkExplainer extends Scene {
         kind: 'detail',
         title: 'The page holds each resting picture for its caption',
         line: `Moving ${motion.toFixed(1)} s, then still for ${held.toFixed(1)} s.`,
-        caption: `The scene clock reserves reading time after motion. The preceding caption gets ${(motion + held).toFixed(1)} seconds at ${Scene.captionWpm} words a minute. The ${motion.toFixed(1)}-second animation leaves ${held.toFixed(1)} seconds at rest. The reader can inspect the final diagram while the clock runs.`,
+        caption: `The scene clock reserves reading time after motion. The diagram capture caption gets ${(motion + held).toFixed(1)} seconds at ${Scene.captionWpm} words a minute. The ${motion.toFixed(1)}-second animation leaves ${held.toFixed(1)} seconds at rest. The reader can inspect the final diagram while the clock runs.`,
       };
     });
     const { motion, held, words } = timing;

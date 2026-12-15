@@ -1,4 +1,4 @@
-import { Scene, Succession } from '../../../src/index.ts';
+import { Scene, smooth } from '../../../src/index.ts';
 import type { Viewpoint } from '../../../explain/geo.ts';
 import { depthOrder, latLon, toLatLon, between } from '../../../explain/geo.ts';
 import { checkStraight } from '../lib/straight.ts';
@@ -92,35 +92,29 @@ export default class GreatCircle extends Scene {
       { id: 'stretch', title: 'Mercator’s map stretches the north sideways', line: 'Each bar spans 1,000 km at a different latitude.',
         caption: `Compare the bars. Mercator keeps compass directions true by using the same scale north–south and east–west at every point on the map. A bar at London’s latitude looks ${L.stretch.from.toFixed(1)} times as long as at the equator. Over Greenland it looks about twice as long. Neither pole fits on the map. This stretching makes the shortcut north look like a detour. The ruler’s line keeps one compass heading but covers more distance.`,
         state: { viewpoint: MERCATOR, route: L, km: 1000, stretch: L.stretch }, draw: stretched },
-      { id: 'globe', title: 'On a globe, a tight string swings north', line: 'The pale sheet passes through both cities and the Earth’s centre.',
-        caption: 'Now hold a globe, pin London and Los Angeles, and pull a string tight between them. A tight string takes the shortest path along the surface, and it swings north of both pins. Every point on the string lies on one flat sheet through London, Los Angeles and the centre of the globe. That sheet cuts the largest circle the sphere can hold, a great circle, and the shortest route between two places always runs along one.',
-        state: { viewpoint: HELD, route: L }, draw: globe, opening: ['globe:seen'] },
     ]);
 
-    // The aha: the same globe, turned. The viewpoint is state; the view tweened over its pitch draws
-    // the globe afresh at every angle, so a seek lands on the frame a full play shows.
-    await this.step('pause', {
-      title: 'The arc looks flatter. Is the trip shorter?',
-      line: 'Follow the two pins and the sheet as the globe tips.',
-      caption: 'Imagine marking the string where it meets each pin. Has either pin moved along the string? Predict the distance when you look straight along the sheet.',
-      predict: { prompt: 'What will the string measure edge-on?', options: ['Less', `${tens(L.km)} km`, 'More'], answer: `${tens(L.km)} km` },
-    });
-    await s.clear({ runTime: 0.18 });
-    const picture = s.view((st, _shown, drawing) => globe(st, drawing));
-    s.opening(picture);
-    await s.enter(picture, { runTime: 0.24, describe: () => turnWords(this.state.viewpoint, L) });
-    const base = { ...this.state };
-    // The eye moves from one viewpoint to the next: between() gives the viewpoint a fraction of the way.
-    const turnTo = (from: Viewpoint, to: Viewpoint, runTime: number) =>
-      picture.tween((t) => ({ ...base, viewpoint: between(from, to, t) }), { runTime });
+    // The pins and sheet stay in the same drawing. Only the eye moves.
+    const held = this.state;
+    const outward = 1.3, back = 1.4, pivot = outward / (outward + back);
     const halfway = between(HELD, PAST, 0.5);
-    await this.play(turnTo(HELD, halfway, 1.3));
-    await this.step('turn', {
-      title: `Seen edge-on, the same ${tens(L.km)} km look straight`,
-      line: 'The route never changes; only where you look from does.',
-      caption: 'Watch the arc bend the other way and then flatten again. The route did not change as the globe turned; only where you stood did. Imagine stretching the string between two points on the same latitude. Which latitude has its plane through Earth’s centre?',
-    });
-    await this.play(new Succession([turnTo(halfway, PAST, 1.3), turnTo(PAST, EDGE_ON, 1.4)]));
+    const look = (from: Viewpoint, to: Viewpoint, t: number) =>
+      ({ ...held, viewpoint: between(from, to, smooth(t)) });
+    await s.steps([
+      { id: 'globe', title: 'On a globe, a tight string swings north', line: 'The pale sheet passes through both cities and the Earth’s centre.',
+        caption: 'Now hold a globe, pin London and Los Angeles, and pull a string tight between them. A tight string takes the shortest path along the surface, and it swings north of both pins. Every point on the string lies on one flat sheet through London, Los Angeles and the centre of the globe. That sheet cuts the largest circle the sphere can hold, a great circle, and the shortest route between two places always runs along one.',
+        state: held, opening: ['globe:seen'] },
+      { id: 'pause', title: 'The arc looks flatter. Is the trip shorter?',
+        line: 'Follow the two pins and the sheet as the globe tips.',
+        caption: 'Imagine marking the string where it meets each pin. Has either pin moved along the string? Predict the distance when you look straight along the sheet.',
+        predict: { prompt: 'What will the string measure edge-on?', options: ['Less', `${tens(L.km)} km`, 'More'], answer: `${tens(L.km)} km` },
+        stateAt: t => look(HELD, halfway, t), runTime: outward },
+      { id: 'turn', title: `Seen edge-on, the same ${tens(L.km)} km look straight`,
+        line: 'The route never changes; only where you look from does.',
+        caption: 'Find the moment the sheet narrows to a line. The arc flattens, bends the other way and flattens again. The route did not change as the globe turned; only where you stood did. Imagine stretching the string between two points on the same latitude. Which latitude has its plane through Earth’s centre?',
+        stateAt: t => t < pivot ? look(halfway, PAST, t / pivot) : look(PAST, EDGE_ON, (t - pivot) / (1 - pivot)),
+        runTime: outward + back },
+    ], { draw: (st, drawing) => globe(st, drawing), describe: st => turnWords(st.viewpoint, st.route) });
 
     await s.steps([
       { id: 'north', title: `The sheet tips north, so the route peaks at ${Math.round(L.top.lat)}° N`, line: 'Grey: the equator, the one line of latitude that is a great circle.',

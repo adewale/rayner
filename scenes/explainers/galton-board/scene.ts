@@ -1,10 +1,10 @@
-import { Scene, Group, DecimalNumber, Create, FadeIn, FadeOut, Transform, Succession, LaggedStart, MoveAlongPath, smooth, linear, keyed } from '../../../src/index.ts';
-import { PulseAlongPath, GrowFromEdge } from '../../../extras/index.ts';
+import { Scene, Group, Text, Create, FadeIn, FadeOut, Succession, LaggedStart, MoveAlongPath, smooth, linear, keyed } from '../../../src/index.ts';
+import { PulseAlongPath } from '../../../extras/index.ts';
 import type { Mobject } from '../../../src/index.ts';
-import { stage, answerOf } from '../../../explain/index.ts';
+import { stage, answerOf, tweenState } from '../../../explain/index.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 import { bars } from '../../../explain/drawing.ts';
-import { FIRST, ROWS, binOf, boardStory, routes, routesTo } from './model.ts';
+import { FIRST, ROWS, binOf, boardStory, pileAfter, routes, routesTo } from './model.ts';
 import type { BoardState, Turn } from './model.ts';
 import { ball, binAxes, drawBell, drawBoard, drawCounts, drawLattice, drawPile, hops, routePath, sideWords } from './picture.ts';
 import { percent } from '../lib/format.ts';
@@ -140,22 +140,29 @@ export default class GaltonBoard extends Scene {
       caption: `A random drop can repeat a route or miss one. Here we count routes exactly. One ball took each of the ${total} routes. ${peak} of those routes end in the middle bin while only ${edgeCount} ends in each edge bin. ${answerOf(this)}, and since every route is equally likely, a ball is ${peak / edgeCount} times as likely to finish in the middle as at the far left.`,
     });
     const full: BoardState = { rows, dropped: total, counts: totals, routes: [] };
-    this.state = full;
+    this.state = empty;
     await this.play(...fadeOut(trail, secondTrail, ...asked));
-    const number = (n: number) => new DecimalNumber(n, { fontSize: 1.6, color: ink, anchor: 'start', shaping: this.textShaping }).moveTo([0.75, 1.5], [-1, 0]);
-    const count = keyed(number(0), 'dropped');
-    const counted = sideWords(s.drawing, [{ text: 'balls dropped,' }, { text: 'one down every route' }], 0.45);
-    await s.enter(count, ...counted, { describe: () => `${count.text} balls dropped, one down every route` });
     const axes = binAxes(s.drawing, rows);
-    const pile = drawPile(s.drawing, axes, totals);
-    s.keep(pile, { describe: `Bins filled to ${totals.join(', ')} balls, left to right` });
-    // PulseAlongPath moves evenly by default; smooth lets each ball leave the top slowly and settle into its bin.
-    const stream = new LaggedStart(all.map((route) => new PulseAlongPath(ball(s.drawing), routePath(route), { runTime: 1.5, rateFunc: smooth })), { lagRatio: 0.03 });
-    await this.play(
-      stream,
-      new LaggedStart(pile.children.map((bar) => new GrowFromEdge(bar, [0, -1], { runTime: stream.runTime * 0.7 })), { lagRatio: 0.03, runTime: stream.runTime }),
-      new Transform(count, number(total), { runTime: stream.runTime, rateFunc: linear }),
-    );
+    const count = s.view(st => keyed(new Text(String(st.dropped).padStart(String(total).length, '0'), {
+      fontSize: 1.6, color: ink, anchor: 'start', shaping: this.textShaping,
+    }).moveTo([0.75, 1.5], [-1, 0]), 'dropped'));
+    const flight = 1.5, lagRatio = 0.03, settle = 0.12;
+    const landAt = all.map((_, i) => flight * (1 + i * lagRatio));
+    const bins = totals.map((_, bin) => landAt.filter((_, i) => binOf(all[i]!) === bin));
+    const pile = s.view(st => drawPile(s.drawing, axes, st.counts, bins, st.elapsed, settle));
+    const counted = sideWords(s.drawing, [{ text: 'balls landed,' }, { text: 'one down every route' }], 0.45);
+    await s.enter(count, pile, ...counted, { describe: () =>
+      `${this.state.dropped} balls landed. Bins filled to ${this.state.counts.join(', ')} balls, left to right` });
+    // Route i lands one flight after it starts. Count that same prefix of routes in every bin.
+    const stream = new LaggedStart(all.map(route => new PulseAlongPath(ball(s.drawing), routePath(route),
+      { runTime: flight, rateFunc: smooth })), { lagRatio });
+    const runTime = stream.runTime + settle;
+    await this.play(stream, tweenState(this, t => {
+      if (t === 1) return full;
+      const elapsed = t * runTime;
+      const dropped = landAt.filter(time => time <= elapsed + 1e-9).length;
+      return { rows, dropped, counts: pileAfter(rows, dropped), routes: [], elapsed };
+    }, { views: [count, pile], runTime, rateFunc: linear }));
     const counts = drawCounts(s.drawing, rows, totals);
     const probability = sideWords(s.drawing, [{ text: middleLabel, bold: true }], -1.6);
     await s.enter(counts, ...probability, { runTime: 0.4 });

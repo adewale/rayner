@@ -44,7 +44,7 @@ export function frames(s: Stage, answer: string, opts?: StagedStepsOptions): Pro
       },
       title: 'Answer: the file is in the shell exec returned',
       line: 'Same command, two shell values: only the returned one holds shout.txt.',
-      caption: `Check each file list. The original has no entry for ${FILE}. The returned shell has an entry and cat reads HELLO from it. The shells diverge at the write because ${answer}. Now save a second file under a different name.`,
+      caption: `Check each file list. The original has no entry for ${FILE}. The returned shell has an entry and cat reads HELLO from it. The shells diverge at the write because ${answer}. Which file list should a second write copy?`,
       state: { old, next, file: run.shell.fs[FILE]! },
       draw: (st, s) =>
         table(

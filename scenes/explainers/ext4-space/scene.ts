@@ -197,9 +197,9 @@ export default class Ext4SpaceExplainer extends Scene {
       line: `Which needs more space, file records (inode tables) or the recovery log (journal)?`,
       predict: { options: ['Inode tables', 'Journal'], answer: l.inodeTables > l.journal ? 0 : 1, reveal: 'journal' },
       // mke2fs.c:2375-2378, 2832-2833; mke2fs.8.in:637-644; Linux super.c:4255-4283, balloc.c:620-665.
-      caption: `${answer}. Metadata uses ${grouped(l.metadata)} blocks (${of(l.metadata)}). Without -m, mke2fs reserves ${grouped(sp.root)} blocks for root. At mount the kernel holds back ${grouped(sp.kernel)} more${
+      caption: `${answer}. The user allowance stays at ${grouped(sp.users)} blocks. Metadata occupies ${grouped(l.metadata)} (${of(l.metadata)}). mke2fs reserves ${grouped(sp.root)} for root and the kernel holds back ${grouped(sp.kernel)}${
         kernelDrawn ? '' : `, ${of(sp.kernel)}, too thin to draw`
-      }. Of the ${grouped(gone)} unavailable blocks, ${grouped(held)} are still free. Does lowering the reserve shrink metadata?`,
+      }. Of the ${grouped(gone)} unavailable blocks, ${grouped(held)} are still free. Would lowering the reserve shrink metadata?`,
     });
     await s.clearOverlays();
     this.state.reserve = {

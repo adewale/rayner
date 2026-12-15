@@ -64,7 +64,7 @@ export default class MelodyRhythm extends Scene {
               : movedStarts !== 0 || movedDurations !== 0 || NOTE_NAMES[start.midi] !== 'E') {
       throw new Error('Melody Rhythm needs G held across the bar or A’s unchanged timing. Check B’s durations.');
     }
-    const describe = (st: typeof score) => st.clips.map(clip => {
+    const describe = (st: Pick<typeof score, 'clips'>) => st.clips.map(clip => {
       const beats = clip.notes.map(n => `${NOTE_NAMES[n.midi]} on ${n.at + 1}`);
       return `${clip.id.toUpperCase()}, counting eight beats: ${beats.join(', ')}.`;
     }).join(' ');
@@ -139,11 +139,12 @@ export default class MelodyRhythm extends Scene {
         id: 'edit',
         title: 'One edit brings E back onto the beat',
         line: 'New comparison. A holds G across the line. B cuts it short.',
-        caption: 'Tap “4 and 1” against the vertical beat lines. Both Gs start on “and”. Only the lower E starts on “1”. Play each version and follow D next. The lower E borrows half a beat from G, so both Ds still arrive together. A late start and a hold across a strong beat can happen separately.',
+        caption: 'Tap “4 and 1” against the vertical beat lines. The two G dots line up on “and”. Only the lower E starts on “1”. Play each version and follow D next. The lower E borrows half a beat from G, so both Ds still arrive together. A late start and a hold across a strong beat can happen separately.',
         state: { clips: edit, bpm },
         audio: { clips: edit },
+        describe,
         draw: (st, s) => scorePicture(s, st.clips, {
-          accent: true, marked: note => note.midi === 67, lit: onTheOne,
+          accent: true, onsets: true, marked: note => note.midi === 67, lit: onTheOne,
           footer: 'Both Gs start late. Only A holds across the 1.',
         }),
       },

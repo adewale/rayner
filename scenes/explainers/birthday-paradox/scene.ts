@@ -115,8 +115,8 @@ export default class BirthdayParadox extends Scene {
       {
         id: 'arrival',
         title: `One extra card adds ${people} pairs`,
-        line: 'Trace the dark row. Just its first square compares the newcomer with you.',
-        caption: `The newcomer gets one square for every card before it. All share one new birthday. If the old dates were all different, the newcomer could miss them in ${365 - people} ways out of 365. If two old dates were the same, there would be more free days, but the room would already have a match. Which rooms do we need to count to find the chance of no match?`,
+        line: `Pairs rise from ${pairs} to ${pairCount(people + 1)}. The chance rises from ${percent(chance)} to ${percent(birthdayChance(people + 1, 'any'))}.`,
+        caption: `The dark row gives the newcomer one square for every card before it. Only the first pairs them with you. The new birthday is unknown, so only earlier matches are marked. If all earlier dates differ, the newcomer can miss them on ${365 - people} days out of 365. A repeated date leaves more days free, but that room already has a match. Which rooms can still finish without one?`,
         state: { people: people + 1, pairs: pairCount(people + 1), chance: birthdayChance(people + 1, 'any'), matchedPairs },
         draw: (st, s) => pairGrid(s, {
           you: false, newcomer: true, people: st.people, count: st.pairs, chance: st.chance,

@@ -43,7 +43,7 @@ const LIST_WIDTH = 7.3;
 
 
 /**
- * A card's parts paired by what they say and where, so a sync keeps an unchanged row still and crossfades a changed
+ * Code and card parts paired by what they say and where, so a sync keeps an unchanged row still and crossfades a changed
  * value, as Card.set does; the panel and its bar pair by place.
  */
 const sameWords: MatchKey = (part, root) => {
@@ -131,7 +131,7 @@ export default class IcalRecurrenceExplainer extends Scene {
         key: 'stored',
       };
     });
-    const list = await s.card(st => {
+    await s.card(st => {
       const current = st.change ?? st.invite ?? field(st, 'series');
       const edit = st.change?.change;
       return {
@@ -143,20 +143,18 @@ export default class IcalRecurrenceExplainer extends Scene {
           : { row: week(GUEST_MEETING), as: edit === 'skip' ? 'skipped' : 'the override' },
       };
     });
-    const updateCalendar = async (runTime: number) => {
-      await codeView.sync();
-      await list.sync({ runTime, match: sameWords, staged: false });
-    };
+    // A single edit changes both the stored object and the six-week projection.
+    const updateCalendar = (state: IcalState, runTime: number) =>
+      s.change({ state, runTime, match: sameWords, staged: false });
 
     // ------------------------------------------------------------------ invite
     await this.step('invite', {
       title: 'Inviting Bob to one meeting stores a second VEVENT',
-      line: `Same UID, and RECURRENCE-ID ${GUEST_MEETING} names the third meeting.`,
+      line: `RECURRENCE-ID ${GUEST_MEETING} ties Bob’s invitation to an existing date.`,
       // RFC 5545 §3.8.4.4, lines 6294–6306: UID names the set, RECURRENCE-ID one instance, by its original start.
-      caption: `Start with Bob’s empty calendar. Alice invites Bob to the third meeting only. Her app keeps the repeating record (the master) and adds an exception (an override). Two fields tell the app what to replace. The UID identifies the series. RECURRENCE-ID identifies one meeting by its original start, ${GUEST_MEETING}. Bob gets that override without the master, so his calendar has no rule to generate the other dates.`,
+      caption: `Alice invites Bob to the third meeting only. Her list still has six dates. Her app keeps the repeating record (the master) and adds an exception (an override). Two fields tell the app what to replace. The UID identifies the series. RECURRENCE-ID identifies one meeting by its original start, ${GUEST_MEETING}. Bob gets that override without the master, so his calendar has no rule to generate the other dates.`,
     });
-    this.state.invite = calendarObject(INVITED);
-    await updateCalendar(0.45);
+    await updateCalendar({ ...this.state, invite: calendarObject(INVITED) }, 0.45);
 
     // ------------------------------------------------------------------ change
     const guestMeeting = bob.meetings.find(m => m.slot === GUEST_MEETING);
@@ -174,7 +172,7 @@ export default class IcalRecurrenceExplainer extends Scene {
             : 'Five meetings come from the rule, one from the override',
       line:
         copy === 'guest'
-          ? 'Predict: what does Bob’s calendar show now?'
+          ? 'Which change to Alice’s list reaches Bob’s copy of week three?'
           : change === 'move'
             ? 'RECURRENCE-ID keeps the rule’s start; DTSTART holds the new one.'
             : change === 'skip'
@@ -188,8 +186,7 @@ export default class IcalRecurrenceExplainer extends Scene {
               `Alice cancels the third meeting. Her app adds EXDATE:${GUEST_MEETING} to the first VEVENT and deletes the override that invited Bob. COUNT=6 still counts the excluded start, because RFC 5545 generates the rule’s starts first and then removes EXDATEs, so ${numberWord(alice.meetings.length)} meetings remain.`
             : 'Alice changes nothing else, so the object keeps two VEVENTs. A calendar takes all six starts from the rule, then puts the override in place of the start that equals its RECURRENCE-ID. Five meetings come from the first VEVENT and one from the second.',
     });
-    this.state.change = { ...alice, change };
-    await updateCalendar(change === 'none' ? 0.3 : 0.45);
+    await updateCalendar({ ...this.state, change: { ...alice, change } }, change === 'none' ? 0.3 : 0.45);
     if (change === 'none') s.opening(...codeView.current.code.lines.slice(0, masterLength));
 
     // ------------------------------------------------------------------ copies

@@ -56,7 +56,9 @@ export default class LruMru extends Scene {
     const [behind, ahead] = lruHits < mruHits ? [lru, mru] : [mru, lru];
     const catchUp = behind.at(-1)!.cache.find(key => !ahead.at(-1)!.cache.includes(key))!;
     const extended = [...requests, catchUp];
-    const final = comparison(run('lru', FILL.length, extended), run('mru', FILL.length, extended));
+    const lastLru = run('lru', FILL.length, extended), lastMru = run('mru', FILL.length, extended);
+    const final = comparison(lastLru, lastMru);
+    const lost = (ahead === lru ? lastLru : lastMru).at(-1)!.evicted!;
     await s.steps([
       {
         id: 'full', state: after(FILL.length),
@@ -68,10 +70,10 @@ export default class LruMru extends Scene {
         id: 'evict', state: after(FIRST.length), shown: { lit: 'Evicted' },
         title: `${INCOMING} evicts opposite ends`,
         line: `LRU drops ${lruOut}, the oldest; MRU drops ${mruOut}, the newest.`,
-        caption: `LRU evicts the item used longest ago, ${lruOut}. MRU evicts the most recent one, ${mruOut}. Now request ${NEXT[next][0]}. Which cache still holds it?`,
+        caption: `Both columns put ${INCOMING} first. LRU evicts the item used longest ago, ${lruOut}. MRU evicts the most recent one, ${mruOut}. Find ${NEXT[next][0]} in the two columns. Which cache can serve that next request without an eviction?`,
       },
       {
-        id: 'rest', state: after(requests.length),
+        id: 'rest', state: after(requests.length), shown: { lit: 'Hits' },
         predict: {
           prompt: `Try ${alternate.join(' ')} instead. The second ${again} is a hit. Which item does MRU drop for ${INCOMING}?`,
           options: replay[FILL.length - 1]!.cache,
@@ -85,7 +87,7 @@ export default class LruMru extends Scene {
       {
         id: 'verdict', shown: { lit: 'Newest first' },
         predict: {
-          prompt: 'Return to the eight requests on the card. Which single request would narrow the hit gap?',
+          prompt: 'After the eight requests on the card, which single request would narrow the hit gap?',
           options: FIRST, answer: catchUp,
         },
         line: `Imagine ${alternate.join(' ')} instead. The hit gives ${changed.cache.join(' ')}. MRU now drops ${victim}.`,
@@ -98,7 +100,7 @@ export default class LruMru extends Scene {
         id: 'next', state: final, shown: { lit: 'Hits' },
         title: `Request ${catchUp} narrows the gap`,
         line: `Only ${lruHits < mruHits ? 'LRU' : 'MRU'} still held ${catchUp} after eight requests.`,
-        caption: `The trailing cache gets a hit and the leader misses. The lead falls from ${Math.abs(lruHits - mruHits)} to ${Math.abs(lruHits - mruHits) - 1}. Imagine requesting ${catchUp} again. Would that close the gap any further? Check both columns before counting another hit.`,
+        caption: `Both columns now start with ${catchUp}. The trailing cache gets a hit. The leader misses and evicts ${lost}. The lead falls from ${Math.abs(lruHits - mruHits)} to ${Math.abs(lruHits - mruHits) - 1}. Imagine requesting ${catchUp} again. Would that close the gap any further? Check both columns before counting another hit.`,
       },
     ], {
       draw: ({ Requests, ...rows }, drawing, sh) => card(drawing, [

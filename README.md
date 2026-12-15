@@ -8,7 +8,7 @@ Test a TypeScript model against the system you’re explaining. Rayner draws its
 
 [![Step 3 of the Python dict explainer: slot 0 holds D, the deleted marker, so the lookup for key 8 moves on to slot 1 and finds pear. A setting switches the lookup to key 16, and the step list and caption sit beside and below the picture.](https://raw.githubusercontent.com/adewale/rayner/main/docs/images/python-dict-marker.png)](https://oshineye.dev/projects/rayner/python-dict)
 
-Pause, go back or share the exact step with a colleague or agent. Readers can use the keyboard, reduce motion or read the transcript. [Browse the explainers](https://oshineye.dev/projects/rayner/).
+Drag through the story in either direction or share the moment you stopped on. Readers can use the keyboard, reduce motion or read the transcript. [Browse the explainers](https://oshineye.dev/projects/rayner/).
 
 ## Quick start
 
@@ -90,7 +90,7 @@ In [Latest Search](https://oshineye.dev/projects/rayner/latest-search), can a pa
 
 **How do you move a tower when you can only move one disk at a time?** In [Hanoi](docs/WORKED-EXAMPLES.md#explore-a-puzzle), start with the biggest disk. It needs an empty landing spot on C. To uncover it on A, where must the other disks go? Follow the smaller tower on its two trips, then try your own route.
 
-The [scene](scenes/tutorial/hanoi/scene.ts) gives `steps` one [drawing](scenes/tutorial/hanoi/picture.ts) and the moves to play. The same [rules](scenes/tutorial/hanoi/model.ts) decide what happens when you take over. The progress bar follows one route through the model. A link can bring someone back to the exact move where your routes diverged. [From a card to an animated model](docs/DOMAIN-MODEL.md)
+The [scene](scenes/tutorial/hanoi/scene.ts) gives `steps` one [drawing](scenes/tutorial/hanoi/picture.ts) and the moves to play. The same [rules](scenes/tutorial/hanoi/model.ts) decide what happens when you take over. Drag the slider through the seven moves of the three-disk puzzle. Previous and Next take you between the four main stops. [See how Rayner chooses what a reader can stop on](docs/VIEWS.md#what-should-a-reader-be-able-to-stop-on). [From a card to an animated model](docs/DOMAIN-MODEL.md)
 
 ## How are you working?
 

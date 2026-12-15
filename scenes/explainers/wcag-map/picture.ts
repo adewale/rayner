@@ -99,7 +99,8 @@ export function frames(stage: Stage, versions: ReturnType<typeof compareVersions
     level: l, includes: LEVELS.slice(0, i + 1).join(' + '), total: criteria('2.2', l).length, requiresTitle: atLevel(title, l),
   }));
   const a = levels[0]!.total, aa = levels[1]!.total;
-  const buttons = ['Cancel', 'Pay'],
+  const focused = 'Pay';
+  const buttons = ['Cancel', focused],
     at = (button: string, row: readonly string[]) => -3.5 + 7 * row.indexOf(button);
   return stage.steps([
     {
@@ -112,7 +113,7 @@ export function frames(stage: Stage, versions: ReturnType<typeof compareVersions
         options: ['Pay has focus', 'Cancel has focus', 'Cannot tell'],
         answer: 'Cannot tell',
       },
-      state: { buttons },
+      state: { buttons, focused },
       draw: (st, s) => new Group(
         ...st.buttons.map(b => tile(s, b, { at: [at(b, st.buttons), 1.3], width: 5, height: 1 })),
       ),
@@ -120,16 +121,16 @@ export function frames(stage: Stage, versions: ReturnType<typeof compareVersions
     // An illustration of Focus Visible, not a claim that an outline alone meets every focus-related criterion.
     {
       id: 'reader-focus',
-      title: 'Now you can see which button has focus',
+      title: 'The outline reveals what Enter will do',
       line: 'Keep focus on the same button and restore its outline.',
       predict: {
         prompt: `Can checkout still meet WCAG 2.2 level ${level} with no page title?`,
         options: ['Yes', 'No'],
         answer: levels.find(r => r.level === level)!.requiresTitle ? 'No' : 'Yes',
       },
-      caption: 'On the upper form either button could have focus. Another Tab press could take you further away. Below, the outline lets you verify Pay before pressing Enter. Keep that fix but remove the page title. Assume there is no conforming alternate version.',
+      caption: 'Enter activates Pay in both forms. The upper form gives you no way to tell. The outline below lets you check without pressing a key. Keep that fix but remove the page title. Assume there is no conforming alternate version.',
       // The form both drawings show, and the button Tab reached, which only the lower one outlines.
-      state: { level, focusRequired: focus, buttons, focused: 'Pay' },
+      state: { level, focusRequired: focus, buttons, focused },
       draw: (st, s) =>
         new Group(
           label(s, 'No visible focus', { at: [0, 2.5], color: s.look.soft, size: 0.7 }),
@@ -145,7 +146,7 @@ export function frames(stage: Stage, versions: ReturnType<typeof compareVersions
       id: 'reader-levels',
       title: `Level ${level} asks for ${total.total} criteria in WCAG 2.2`,
       line: `Focus Visible is AA. Level ${level} ${focus ? 'includes it' : 'does not include it'}.`,
-      caption: `A screen reader user switching tabs now lacks a title to identify checkout. With no conforming alternate version, failing ${title.num} ${title.name} at A rules out all three levels. Read across AA. It includes all ${a} A criteria plus the ${aa - a} labelled AA, including Focus Visible. In Details, open the history of guideline ${guideline} to trace its ${selected} criteria at level ${level}.`,
+      caption: `Even with Pay outlined, a screen reader user switching tabs lacks a title to identify checkout. With no conforming alternate version, failing ${title.num} ${title.name} at A rules out all three levels. Read across AA. It includes all ${a} A criteria plus the ${aa - a} labelled AA, including Focus Visible. In Details, open the history of guideline ${guideline} to trace its ${selected} criteria at level ${level}.`,
       // `levels`: the table the picture shows, each level with the levels it includes and its WCAG 2.2 count.
       state: {
         level,

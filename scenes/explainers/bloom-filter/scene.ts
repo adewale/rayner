@@ -55,7 +55,9 @@ export default class BloomFilter extends Scene {
     const first = m.words.slice(0, 1);
     const inserted = { ...empty, bits: m.first, stored: first, owners: owners(first, size) };
     const both = { ...empty, bits: m.bits, stored: m.words, owners: m.owners };
-    const probeState = { ...both, query: probe };
+    const reads = (n: number) => m.queries.slice(0, n).filter(q => q.maybe).length;
+    const checked = { ...both, query: present, exactLookups: reads(2) };
+    const probeState = { ...checked, query: probe };
     const { queries, exactLookups, setBits, passChance, sampleSize, sampleFalsePositives } = m;
     const sizes = [s16, s32].map(({ size, setBits, sampleFalsePositives }) => ({ size, setBits, sampleFalsePositives }));
     const { words, ...filled } = full;
@@ -94,14 +96,14 @@ export default class BloomFilter extends Scene {
         title: `${absent.word} finds a 0: definitely not taken`,
         line: `No database read: had ${absent.word} been taken, all three of its bits would be 1.`,
         caption: `Looking up ${absent.word} uses the same hashes as insertion. If the name had been inserted, its three bits would be set. It finds a 0, so it cannot have been inserted and the database read is skipped. This is an insert-only Bloom filter: taking names sets bits, and nothing clears them.`,
-        state: { ...both, query: absent }, draw: drawLookup,
+        state: { ...both, query: absent, exactLookups: reads(1) }, draw: drawLookup,
       },
       {
         id: 'present',
         title: `${present.word} finds three 1s: maybe, so ask the database`,
-        line: 'Maybe hands the question to the database.',
+        line: `The row stays fixed. ${absent.word} hit a zero, but ${present.word} needs a database read.`,
         caption: `${present.word}’s bits ${listed(present.locations)} are all set. A taken name always finds its bits set, so the filter never wrongly says “not taken”. But three 1s could have been set by other names, so it can only say maybe and passes the check on; the database confirms ${present.word} is taken.`,
-        state: { ...both, query: present }, draw: drawLookup,
+        state: checked, draw: drawLookup,
       },
       {
         id: 'predict',
@@ -123,7 +125,7 @@ export default class BloomFilter extends Scene {
         caption: probe.maybe
           ? `Read the fills: bit ${listed(sources(m.owners, probe.locations))}. The filter sees three 1s with no names attached, so it says maybe; the database is asked and answers not taken. That wasted read is a false positive: a maybe for a name that is not taken. With ${other.size} bits, ${probe.word} lands on ${listed(otherProbe.locations)}, and bit ${listed(otherProbe.locations.filter((j) => other.bits[j] === 0))} is still 0.`
           : `With ${size} bits, ${probe.word} lands on ${listed(probe.locations)}: bit ${listed(sources(m.owners, probe.locations))}. No name set bit ${listed(zeros)}, so ${probe.word} is definitely free and the database is not asked. ${m.setBits} of these ${size} bits are set, against ${other.setBits} of ${other.size} in the shorter row, so an untaken name is more likely to land on a 0 here.`,
-        state: probeState, draw: (st, s) => drawLookup(st, s, 'sources'),
+        state: { ...probeState, exactLookups }, draw: (st, s) => drawLookup(st, s, 'sources'),
       },
       {
         id: 'pipeline',
@@ -143,7 +145,7 @@ export default class BloomFilter extends Scene {
         title: `After ${full.words.length} names, all ${size} bits are 1: always maybe`,
         line: `Keep taking names and the row only fills: ${absent.word}, ruled out earlier, now gets maybe too.`,
         caption: `Each name taken can fill more of the remaining zeros, and the ${ordinal(full.words.length)} name fills the last. From then on every name finds three 1s: the filter says maybe and sends every check to the database, saving no reads. The zeros were its only evidence. With these names the ${size}-bit row fills after ${full.words.length} and the ${other.size}-bit row after ${otherFull.words.length}; how long more memory helps depends on where the names’ bits land.`,
-        state: { ...empty, ...filled, stored: words, ruledOut: absent.word }, draw: drawFull,
+        state: { ...empty, ...filled, stored: words, ruledOut: absent.word, exactLookups: full.lookups.filter(Boolean).length }, draw: drawFull,
       },
     ]);
 

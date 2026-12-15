@@ -25,6 +25,7 @@ type PasswordState = {
   found?: ReturnType<typeof find>;
   leaked?: number;
   argv?: string[];
+  opEnv?: Record<string, string>;
   childEnv?: Record<string, string>;
 };
 
@@ -168,10 +169,10 @@ export default class PasswordExplainer extends Scene {
     await this.step('run', {
       title: 'op swaps the reference for the key as it starts the app',
       line: 'Switch the fictional key. Which environment changes?',
-      caption: 'Match the command to API_KEY on the left. Both use the same reference the agent received. On the right, the new app gets the value. Rotate again. Could a copied command tell you which value ran yesterday? Terminal output is separate. By default op run masks secrets there. The app itself can still read them.',
+      caption: 'The reference from the agent’s reply appears unchanged in the command and in API_KEY on the left. The app on the right receives the value that op resolves at launch. Switch the fictional key. Which side could tell two launches apart? By default op run masks secrets in terminal output. The app can still read them.',
     });
     await s.clear();
-    this.state.argv = launched.argv;
+    this.state = { ...this.state, argv: launched.argv, opEnv: launched.opEnv };
     const invocation = ['2password run --env API_KEY=\\', `"${ref}" \\`, '  -- app'];
     await s.code(state => ({
       lines: [...invocation, `→ ${having(state, 'argv').argv.join(' ')}`],
@@ -182,12 +183,14 @@ export default class PasswordExplainer extends Scene {
     }));
     // A complete reference fits a phone line when it follows its name.
     const entries = (env: Record<string, string>) => Object.entries(env).flatMap(([name, value]) => [`${name}:`, `  ${value}`]);
-    const before = code(s.drawing, entries(launched.opEnv), {
+    const before = code(s.drawing, entries(having(this.state, 'opEnv').opEnv), {
       at: regionBox('full', { right: -0.75, top: 0.7 }),
       title: "op's environment",
       size: 0.26,
     });
-    const child = code(s.drawing, entries(launched.childEnv), {
+    await s.enter(before);
+    const resolved = { ...this.state, childEnv: launched.childEnv };
+    const child = code(s.drawing, entries(resolved.childEnv), {
       at: regionBox('full', { left: 0.75, top: 0.7 }),
       title: "app's environment", key: 'app-env',
       size: 0.26,
@@ -199,11 +202,10 @@ export default class PasswordExplainer extends Scene {
       tipLength: 0.22,
       tipWidth: 0.18,
     });
-    await s.enter(before);
     await this.play(
       new Create(s.keep(pass, { describe: 'An arrow from op’s environment to the app’s' })),
       s.enter(child),
+      s.change({ state: resolved }),
     );
-    await s.change({ state: { ...this.state, childEnv: launched.childEnv } });
   }
 }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { describeExplainer, loadFonts, loadProject } from '../../../explain/testing.ts';
+import { afterMoves } from '../../../explain/internal.ts';
 import Hanoi from './scene.ts';
 
 // Search by assigning a peg to each disk, smallest first. The leftmost
@@ -50,6 +51,29 @@ test('each offered size plays the shortest route and asks where the smaller towe
     assert.equal(taller.length, 2 * route.length + 1);
     assert.notEqual(taller[0]!.at(-1), route[0]!.at(-1));
     for (const { meta } of steps) assert.doesNotMatch(`${meta.caption} ${meta.line}`, /\b1 moves\b/);
+  }
+});
+
+test('seeking inside a group lands on each legal board in either order', async () => {
+  const { scenarios } = await loadProject(Hanoi, import.meta.dirname);
+  for (const { Scene: Source, values } of scenarios) {
+    const n = Number(values.disks), route = shortest(n), half = (route.length-1)/2;
+    const positions = ['A'.repeat(n)];
+    for (const move of route) positions.push(positions.at(-1)!.replace(move[0]!, move[2]!));
+    for (const step of ['clear', 'solved']) {
+      const start = step === 'clear' ? 0 : half+1;
+      for (let j = half-1; j > 0; --j) {
+        const scene = await afterMoves(Source, step, j);
+        const board = positions[start+j]!;
+        const pegs = [...'ABC'].map(peg => [...board].flatMap((p, i) => p === peg ? [i+1] : []).reverse());
+        assert.deepEqual(scene.state, { pegs });
+        for (const [i, peg] of pegs.entries()) for (const [level, disk] of peg.entries()) {
+          const [x, y] = scene.find('disk' + disk)!.center();
+          assert.ok(Math.abs(x - 4.6*(i-1)) < 1e-5 && Math.abs(y - (0.8*level-1.45)) < 1e-5);
+        }
+      }
+      await assert.rejects(afterMoves(Source, step, half+1), /No such move/);
+    }
   }
 });
 

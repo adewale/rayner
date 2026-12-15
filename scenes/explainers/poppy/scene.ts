@@ -150,7 +150,7 @@ export default class Poppy extends Scene {
       title: 'You hand over a key, not your password',
       line: `You approve ${scopes}. Will the shop accept the exchange now?`,
       predict: { options: ['Accept', 'Refuse'], answer: both.status === 200 ? 'Accept' : 'Refuse' },
-      caption: `On the shop’s own page you approve ${scopes}. The shop issues an access token, drawn as a key with one tooth per granted scope. The agent gets this key without learning your password. The Session stays separate until a request carries the key.`,
+      caption: `On the shop’s own page you approve ${scopes}. The shop issues an access token, drawn as a key with one tooth per granted scope. The agent gets this key without learning your password. Look at the shop’s record. The cart is still there and the account still says “not linked”. The shop links it to your account when the agent presents the key.`,
     });
     await play();
 
@@ -166,7 +166,7 @@ export default class Poppy extends Scene {
         options: ['Cart', 'Order', 'Both', 'Neither'],
         answer: signedOut.cart ? (read(signedOut) === 200 ? 'Both' : 'Cart') : (read(signedOut) === 200 ? 'Order' : 'Neither'),
       },
-      caption: `Reading the order would get ${read(signedIn)}. The exchange uses the same key for ${scopes} with a fresh seal. ${
+      caption: `The same exchange got ${challenge.status} with a seal alone. Presenting the key links the Session to your account. Reading the order would get ${read(signedIn)}. ${
         made
           ? 'Write permission covers this change. This shop models the scope check and leaves approval of exact terms open.'
           : `Reading an order gives no permission to change it. Even for another item on that order the agent would need ${both.needs}. This shop leaves approval of exact terms open.`
@@ -186,7 +186,7 @@ export default class Poppy extends Scene {
     await this.step('sign-out', {
       title: 'Take the key back, keep the Session',
       line: `Same cart. Read ${read(signedIn)} → ${read(signedOut)}. Exchange ${both.status} → ${retry.status}.`,
-      caption: `The medium stays in the cart. The agent can still sign for this Session, but without a key the shop asks for account access again. Change “You approve”. Which of the four results changes? Try it from “Read poppy.json”. Add to cart, sign in and exchange, then sign out and retry.`,
+      caption: `The key is gone. The shop still recognises the seal and keeps the medium in this Session’s cart. A fresh exchange request would get ${retry.status}, just as it did before approval. Change “You approve”. Which of the four results changes?`,
     });
     await play();
   }
