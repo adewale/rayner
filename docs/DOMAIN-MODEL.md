@@ -30,7 +30,7 @@ Try the same test on a basket and its total. What can you swap without changing 
 | Several pictures share facts | Pass `draw: [seats, sign]` once to `steps`. A recorded state or a move updates both. | [Cinema](../recipes/how-rayner-works/scene.ts) |
 | Readers choose the next move | Give the drawing the same `events` and `next` used by the model. Put the moves to play in a step’s `send` list. | [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle) |
 
-For the cinema, add a new reading of the row by adding its drawing to the list. Each function receives the same state, drawing context and presentation. Rayner handles entry, updates, reader moves and replay. When a name like `clear dog` needs a clearer button, supply `labels` as in the [Bloom filter](../scenes/explainers/bloom-filter/scene.ts). For a custom `transition` in `steps`, give one drawing, as in Hanoi. A [Machine](MACHINES.md) can choreograph several drawings individually.
+For the cinema, add a new reading of the row by adding its drawing to the list. Each function receives the same state, drawing context and presentation. Rayner handles entry, updates, reader moves and replay. When a name like `clear dog` needs a clearer button, supply `labels` as in the [Bloom filter](https://github.com/adewale/rayner/blob/main/scenes/explainers/bloom-filter/scene.ts). For a custom `transition` in `steps`, give one drawing, as in Hanoi. A [Machine](MACHINES.md) can choreograph several drawings individually.
 
 Keep an unchanged object still unless moving it helps explain the change. Follow a disk as it moves or hold a landmark steady as the camera turns. Show events together when their timing matters. For readers using reduced motion, preserve identities, order and outcomes in the resting picture and words.
 
@@ -163,10 +163,9 @@ scope and limits.
 
 In [Hanoi](../scenes/tutorial/hanoi/scene.ts) the step that moves the biggest disk says `send: [largest]`. The model decides which disk moves and where it lands. The [drawing](../scenes/tutorial/hanoi/picture.ts) gives it a path over the pegs. Removing the custom path would change how the disk travels and leave the solution intact.
 
-For direct control over several views or the moment readers get controls, a `Machine` connects the model's `next(state, event)` to its views. `send` submits
-one event; `sendSequence` submits an ordered list, whether freshly authored for a
-guided explanation or taken from a reader's recorded events. For the
-[tutorial's door](../scenes/tutorial/door/scene.ts), starting open:
+In [Door](../scenes/tutorial/door/scene.ts) the question comes before the move. `words` can already read the state at `rule` to find out whether unlocking moved the panel. The drawing still shows a locked door until the reader reaches that step. [Comparing two moments](MACHINES.md#comparing-two-moments)
+
+For custom sequences of actions, a `Machine` connects the model's `next(state, event)` to its views. `send` submits one event and `sendSequence` submits an ordered list. For a door starting open, try these moves.
 
 ```ts
 await machine.send('close');

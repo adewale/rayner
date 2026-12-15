@@ -1,6 +1,6 @@
 # Judging an explainer
 
-Start with something the reader can notice. In [Manhattanhenge](evidence/manhattanhenge-field-study.md) the same gap between buildings frames a different amount of Sun each evening. A reader can be curious before they have a theory to test.
+Start with something the reader can notice. In [Manhattanhenge](https://github.com/adewale/rayner/blob/main/docs/evidence/manhattanhenge-field-study.md) the same gap between buildings frames a different amount of Sun each evening. A reader can be curious before they have a theory to test.
 
 After the last step, change one assumption. Could someone use what they just saw to predict the result **and say why**? Try it before reading the author's notes.
 
@@ -37,7 +37,7 @@ For a second reading, hide the scores. Have someone reconstruct the reasoning fr
 - [Heer and Robertson](https://idl.cs.washington.edu/files/2007-AnimatedTransitions-InfoVis.pdf) studied how people track data through animated chart changes. Keep fixed landmarks still and check whether the viewer can follow one identity throughout a move. Their task measured perception. Transfer needs a separate test.
 - The [IES practice guide](https://ies.ed.gov/ncee/wwc/PracticeGuide/1) recommends alternating worked examples with problems and connecting concrete and abstract representations. [Distill](https://distill.pub/2020/communicating-with-interactive-articles/) shows how different representations of one object can support different reasoning. Try changing one fact and ask which picture should stay still.
 
-These anchors are editorial judgments inspired by that work. They have no validated weights or pass threshold. See [the comparative readings](evidence/explanation-readings.md) for examples and the changes they motivated.
+These anchors are editorial judgments inspired by that work. They have no validated weights or pass threshold. See [the comparative readings](https://github.com/adewale/rayner/blob/main/docs/evidence/explanation-readings.md) for examples and the changes they motivated.
 
 ## How to read
 

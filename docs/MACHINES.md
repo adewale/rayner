@@ -31,20 +31,27 @@ Equal full states share one entry even if their paths differ. An `observe` proje
 
 Run `rayner init --machine <directory>`. The [starter](../scenes/tutorial/door) shows a locked door. Will turning the key let you walk through? Press **open**, **unlock**, **open**. Only the last press moves the panel. Go forward to see what the key did by itself.
 
-The scene starts at `doorStart()`. It gives `stage(this).steps` the events, the rule `doorNext` and a drawing. The two steps below have different jobs.
+The scene starts at `doorStart()`. It gives `stage(this).steps` the events, the rule `doorNext` and a drawing. The opening step asks what turning the key will do. The next two steps give the reader a way to find out.
 
 - `{ id: 'locked', live: true, … }` leaves the picture still and lets the reader experiment. A refusal explains why the door stayed put.
 - `{ id: 'rule', send: ['unlock'], … }` plays the author's move from the original locked state. The answer is the same even for someone who opened the door during the experiment.
 
-The stage keeps the drawing in sync. The starter adds a custom transition only to show the closing panel before its label changes. Remove the transition for default motion. The title and prediction both use the result of `doorNext(this.state, 'unlock')`.
+Where does the answer come from? The starter names the move once, in `rule`. In `words: ({ rule }) => …`, `rule.door` is the position of the door **after** that move. The opening prediction and the later explanation both read it. Rayner uses the same result to move the bolt when the reader reaches `rule`. Only the custom motion for closing the panel needs a transition.
+
 Try changing only the result of unlocking a locked door in
 `model.ts` from `closed` to `open`. The two steps agree about the automatic opener.
 The independent table in `model.test.ts` still catches the change. Restore the original rule
 before continuing.
 
-[Ring Buffer](../scenes/explainers/ring-buffer/scene.ts) explains the same operations twice, first as a queue and then with the code visible. The second `steps` call takes `start` to repeat the run from an empty queue. Omit it to continue where the preceding story left off. Its `bound` explains why the demonstration stops at nine values even though the queue can accept more.
+### Comparing two moments
 
-[Poppy](../scenes/explainers/poppy/scene.ts) gives readers a fresh start with `liveStart: 'start'`. That choice affects reader moves only. For a custom trip in a single drawing, `transition(c, change)` gets the keyed parts and `motion(change)` says what should stay visible or clear during the trip. Rayner attaches the checks to that drawing.
+Keep titles and captions beside their moves when you know the words in advance. When they depend on other steps, give `steps` the moves in order and use its optional `words` function. It receives a read-only state for each step ID and returns the text for those same IDs. A step without a move keeps the preceding state. Looking ahead changes neither the current picture nor the reader's controls.
+
+[Ring Buffer](https://github.com/adewale/rayner/blob/main/scenes/explainers/ring-buffer/scene.ts) puts an empty ring beside a full one. Both pointers are at zero in both rings. The fourth argument to `draw(state, context, shown, stops)` lets the opening picture put `stops.fill` beside the current state. The prediction compares `stops.slots` and `stops.fill` to ask which field gives the difference away.
+
+The walkthrough then shows the same operations with code visible. Both calls share the empty `start`, rules and groups of moves. Rayner reuses the last matching run on this stage, even when the step IDs, drawings and timing change. Omit `start` to continue where the preceding story left off. Ring Buffer’s `bound` explains why the demonstration stops at nine values even though the queue can accept more.
+
+[Poppy](https://github.com/adewale/rayner/blob/main/scenes/explainers/poppy/scene.ts) gives readers a fresh start with `liveStart: 'start'`. That choice affects reader moves only. For a custom trip in a single drawing, `transition(c, change)` gets the keyed parts and `motion(change)` says what should stay visible or clear during the trip. Rayner attaches the checks to that drawing.
 
 ### When the model needs its own machine
 
@@ -111,12 +118,17 @@ default) and refuses to play from any other, so a replay cannot drift from the m
 [action](REFERENCE.md#actions): await it, or hand it to `play()`, a `Succession` or a group, and a
 step that ends with one never played fails, as it does for a stage verb.
 
-If a prediction needs a future value, reuse the events you will play. Before sending
-`toLock`, `machine.preview([...toLock, 'unlock']).at(-1)!` tells you whether unlocking opens
-the door. `preview(events, from?)` returns the starting model followed by one model
-per event. It starts at the current scene state by default and stops with the same refusal or
-story limit as playback. It leaves the scene alone, makes no animations and records no events.
-Playback runs the pure rules again. For values already reached, read the scene state directly.
+For a prediction about a named step, use [the step’s own result](#comparing-two-moments).
+For a separate what-if, `machine.preview(events, from?)` returns the starting model and
+one model per event. It applies the same refusals and bounds as playback. It leaves the
+scene alone, makes no animations and records no events.
+
+[Token Bucket](https://github.com/adewale/rayner/blob/main/scenes/explainers/token-bucket/scene.ts) tries the same ten requests at
+three refill rates. When a preview starts from the current scene state, the machine
+keeps that run for playback. Trying other starting states leaves it available. A matching
+state and event can use the result even if playback splits the requests across several
+steps. Editing a returned copy cannot change the story. A fresh scene or an independent
+check evaluates its own rules.
 
 `rayner check` and the player read the rest from the spec. What an event does from a state is the
 next state, a refusal with the reason `next` gave, or the story's bound. Exploration visits every

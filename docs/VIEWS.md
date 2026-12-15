@@ -6,9 +6,9 @@ Give `stage(this).steps(list, { draw })` one drawing or a list of drawings for t
 
 Try dragging backwards to the instant before something changes. What can the reader compare? Make the difference visible from both directions.
 
-- In [Git branches](../scenes/explainers/git-branches/scene.ts) the branch name moves. The old commits keep their places. Two adjacent stops let readers tell the difference between creating a commit and moving a name.
+- In [Git branches](https://github.com/adewale/rayner/blob/main/scenes/explainers/git-branches/scene.ts) the branch name moves. The old commits keep their places. Two adjacent stops let readers tell the difference between creating a commit and moving a name.
 - In [Hanoi](../scenes/tutorial/hanoi/scene.ts) a single instruction to clear the largest disk takes several legal moves. Give a guided step its ordinary `send` array. The player lets readers inspect each completed move without requiring a caption per disk. The larger story still has four stops. The next stop offers its live controls after the smaller tower is in place.
-- In [Great Circle](../scenes/explainers/great-circle/scene.ts) the route stays fixed while the viewpoint turns. A reader can stop halfway to see how one line bends on the screen. Here the intermediate states are part of the explanation, so the step supplies `stateAt(t)`.
+- In [Great Circle](https://github.com/adewale/rayner/blob/main/scenes/explainers/great-circle/scene.ts) the route stays fixed while the viewpoint turns. A reader can stop halfway to see how one line bends on the screen. Here the intermediate states are part of the explanation, so the step supplies `stateAt(t)`.
 
 A fade, a moving label or a cut can help someone follow a change. It does not by itself establish an intermediate state of the system. The step bar snaps to the authored stops for these transitions. Custom animation sequences keep the stops their author chose.
 
@@ -16,7 +16,7 @@ A fade, a moving label or a cut can help someone follow a change. It does not by
 
 ## Stills and motion in the same story
 
-In [Galton Board](../scenes/explainers/galton-board/scene.ts) a reader can trace three different routes into one bin. Later they can drag back through the falling balls and see exactly which landing increased a pile. Each step needs only the facts that explain its picture.
+In [Galton Board](https://github.com/adewale/rayner/blob/main/scenes/explainers/galton-board/scene.ts) a reader can trace three different routes into one bin. Later they can drag back through the falling balls and see exactly which landing increased a pile. Each step needs only the facts that explain its picture.
 
 - A still takes `state` and an optional `draw`. Its values belong to that step.
 - A moving picture takes `stateAt(t)` and `draw`. The sample at `t = 1` becomes the scene’s state. With inline TypeScript functions, annotate the parameter as `(t: number)` so the drawing can infer the returned fields.
@@ -26,7 +26,7 @@ For a changing count, compute the count and the bars from the same arrivals. A g
 
 ## One clock, several pictures
 
-In [Manhattanhenge](../scenes/explainers/henge/scene.ts) a sunset passes through the middle of a street. The Sun continues to move. By the time its centre reaches the horizon, it is already behind part of a building. Give the street, map and graph the **same instant**. To make the alignment legible at any reading speed, end a step there.
+In [Manhattanhenge](https://github.com/adewale/rayner/blob/main/scenes/explainers/henge/scene.ts) a sunset passes through the middle of a street. The Sun continues to move. By the time its centre reaches the horizon, it is already behind part of a building. Give the street, map and graph the **same instant**. To make the alignment legible at any reading speed, end a step there.
 
 ```ts
 const interval = (from: number, to: number) =>
@@ -46,7 +46,7 @@ Here `start`, `aligned` and `sunset` are times in the model. `runTime` is playba
 
 Start each interval at the preceding stop when the motion is continuous. If the story cuts to a different view or starting state, scrubbing uses that new starting point. Ordinary stills stay discrete and optional details stay off the main path.
 
-[The analemma](../scenes/explainers/analemma/scene.ts) uses this for a linear journey through a year of noons. The first half builds a trail. Later, the pointer goes back to May while the entire trail stays visible. The model keeps the day being examined and the last day included in the trail. Both drawings can reconstruct any stop from those values and the orbit. Store observations at intervals that mean something for the subject, independent of playback speed.
+[The analemma](https://github.com/adewale/rayner/blob/main/scenes/explainers/analemma/scene.ts) uses this for a linear journey through a year of noons. The first half builds a trail. Later, the pointer goes back to May while the entire trail stays visible. The model keeps the day being examined and the last day included in the trail. Both drawings can reconstruct any stop from those values and the orbit. Store observations at intervals that mean something for the subject, independent of playback speed.
 
 For a controlled comparison, let the reader change one input. The skyline event returns `{ ...night, skyline: night.skyline ? 0 : 0.5 }`. The time, date and position of the Sun stay fixed. The visible fraction and description change together. Undo and a link to the changed case come from the ordinary event history.
 
