@@ -55,7 +55,7 @@ A cinema sign says **1 seat free**. Can you tell someone where to sit? Move Ada 
 
 [Run the example](recipes/how-rayner-works/scene.ts) with `npm run rayner -- preview recipes/how-rayner-works`. Try to produce the same sign with a different empty seat. Undo a move to compare.
 
-Give `steps` the rules and pictures once with `{ events, next, draw: [seats, sign] }`. A step such as `{ id: 'move', title: 'Same sign, different empty seat', caption: 'Which action changes the sign?', send: ['Move Ada'], live: true }` can invite the reader to try another move from that very row.
+Give `explain` the rules and pictures once with `{ events, next, draw: [seats, sign] }`. A step such as `{ id: 'move', title: 'Same sign, different empty seat', caption: 'Which action changes the sign?', send: ['Move Ada'], live: true }` can invite the reader to try another move from that very row.
 
 The **model** says who is sitting where. The **narrative** moves Ada before Bo leaves so readers can see the difference between changing seats and freeing one. The **representations** show the seating plan and the vacancy count. Rayner keeps them in sync. In this example [the rule](recipes/how-rayner-works/model.ts) knows nothing about drawing, and [the drawings](recipes/how-rayner-works/picture.ts) know nothing about the order of moves.
 
@@ -63,25 +63,25 @@ To [change one assumption](docs/VIEWS.md#change-one-assumption), the analemma us
 
 ## Start with what you have
 
-**State → operation → new state → observable difference.** For a first picture, give each step a stable link name, a title, a caption and the values the reader needs. To try a shorter version of the [sorting starter](scenes/tutorial/sort/scene.ts), keep everything through the line that sets `numeric` in `construct()` and replace the rest of that method with this code.
+**State → operation → new state → observable difference.** For a first picture, give each step a stable link name, a title, a caption and the values the reader needs. To try a shorter version of the [sorting starter](scenes/tutorial/sort/scene.ts), keep everything through the line that sets `numeric` in `narrative()` and replace the rest of that method with this code.
 
 ```ts
 const { result } = ordered(input, numeric);
 const Input = input.join(', ');
-await stage(this).steps([
+return [
   { id: 'predict', title: 'Sort these numbers', caption: 'Where will the largest number first appear?',
-    state: { Input } },
+    example: { Input } },
   { id: 'result', title: 'Read the new order',
     caption: 'By default, sort() compares strings. Switch the comparison rule. Where does the largest number first appear?',
-    state: { Input, Result: result.join(', ') } },
-]);
+    example: { Input, Result: result.join(', ') } },
+];
 ```
 
 Rayner draws and describes the rows and updates the card between steps. The full starter adds the comparison keys and prediction buttons. Keep both IDs so existing step links still work.
 
 Does the answer depend on a later move? [Door](scenes/tutorial/door/scene.ts) asks whether turning the key opens the door. It names the unlock step `rule` and reads `rule.door` in the question’s [`words` function](docs/MACHINES.md#comparing-two-moments). Rayner uses that same result to move the door when the reader reaches the step.
 
-When a picture helps, give the step a `draw` function. If the reader needs to see what happens between two positions, replace `state` with `stateAt(t)`. When several steps share a drawing, give it to `steps` once. For a puzzle, supply the rules and `send` the moves. [Rayner keeps the pictures and the reader’s position together](docs/VIEWS.md).
+Use `example` for a self-contained illustration. When one moment affects the next, give `explain` a starting `model` and a `draw` function. Each step can replace the `state` or `change` just the fields it names. Give a numeric change a `runTime` to see the motion. Use `stateAt(t)` for a path that follows a different rule. For a puzzle, supply the rules and `send` the moves. [Rayner keeps the pictures and the reader’s position together](docs/VIEWS.md).
 
 | Starting point | What to show | Example |
 | --- | --- | --- |

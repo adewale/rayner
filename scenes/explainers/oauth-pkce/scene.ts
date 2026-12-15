@@ -1,7 +1,7 @@
-import { Scene, Text, Arrow, Dot, AnimationGroup, Succession, FadeIn } from '../../../src/index.ts';
-import type { Choreography, DiagramPicture, Stage, View, ExplainerMeta } from '../../../explain/index.ts';
+import { Text, Arrow, Dot, AnimationGroup, Succession, FadeIn } from '../../../src/index.ts';
+import type { Choreography, DiagramPicture, View } from '../../../explain/index.ts';
 import type { ScheduledAnimation } from '../../../src/index.ts';
-import { stage, setting, settingsOf, regionBox, Machine, having } from '../../../explain/index.ts';
+import { explain, setting, regionBox, Machine, having } from '../../../explain/index.ts';
 import { card } from '../../../explain/drawing.ts';
 import { pkceChallenge, sha256 } from './model.ts';
 import { pkceFlow, theftFlow, lanes, readable, signInStart, signInNext, SIGN_IN_EVENTS, VERIFIER, type Message, type SignIn, type SignInEvent } from './model.ts';
@@ -51,11 +51,8 @@ function numbered(messages: Message[]) {
     return { ...m, id: `message:${pair}#${n}` };
   });
 }
-export default class OAuthExplainer extends Scene {
-  override state: OAuthState = signInStart();
-  override shown: OAuthShown = {};
-
-  static meta = {
+export default explain({
+  meta: {
     sources: ['https://www.rfc-editor.org/rfc/rfc7636', 'https://www.rfc-editor.org/rfc/rfc6749'],
     claims: [
       ...checkedBy(
@@ -69,11 +66,14 @@ export default class OAuthExplainer extends Scene {
         test: 'model.test.ts: in every order of the sign-in’s messages, only a request without a challenge lets the malicious app get a token',
       },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [setting('attacker', 'Replay the theft against PKCE', [['yes', 'Yes'], ['no', 'No']])];
-  override async construct() {
-    const attacker = settingsOf(this, OAuthExplainer).attacker === 'yes';
-    const s = stage(this, { headingSize: 0.6, style: STYLE });
+  },
+  settings: [setting('attacker', 'Replay the theft against PKCE', [['yes', 'Yes'], ['no', 'No']])],
+  headingSize: 0.6, style: STYLE,
+  model: (): OAuthState => signInStart(),
+  shown: {} as OAuthShown,
+  async narrative(s, options) {
+    const attacker = options.attacker === 'yes';
+
     const flow = numbered(pkceFlow(attacker));
     const authorize = flow.find(m => 'code_challenge' in m.carries)!;
     const challenge = authorize.carries.code_challenge!;
@@ -84,7 +84,7 @@ export default class OAuthExplainer extends Scene {
     };
 
     // 1. The theft, before any fix: the code alone buys a token.
-    await this.step('stolen', {
+    await s.step({ id: 'stolen',
       title: 'Without PKCE, a stolen code can buy a token',
       line: 'The thief arrives first. What could the server check besides the code?',
       caption:
@@ -105,13 +105,12 @@ export default class OAuthExplainer extends Scene {
     this.state = { stolenAccepted: stolen.at(-1)!.text === 'Access token' };
 
     // 2. The fix: a secret the code is bound to, sent ahead only as its hash.
-    await this.step('secret', {
+    await s.step({ id: 'secret', draw: [],
       title: 'Answer: bind the code to a secret the real client keeps',
       line: 'The challenge is the base64url SHA-256 of the verifier.',
       caption:
         `Anyone could extract a fixed secret from a copy of the app. For each sign-in, the client generates a fresh random code_verifier. It sends the server a code_challenge computed by hashing the verifier with SHA-256 and encoding the result in base64url. The server stores that challenge. Redeeming the code also needs the verifier, which never passes through the redirect. This is PKCE (Proof Key for Code Exchange). The card uses RFC 7636’s example verifier.`,
     });
-    await s.clear();
     const derive = await s.show(
       {
         source: 'graph LR\nV[code_verifier] -->|SHA-256| H[32-byte digest]\nH -->|base64url| C[code_challenge]',
@@ -156,13 +155,12 @@ export default class OAuthExplainer extends Scene {
       return { digest, result, accepted: result === 'Access token', comparison: `${prefix(digest)} ${digest === challenge ? '=' : '≠'}` };
     };
 
-    await this.step('authorize', {
+    await s.step({ id: 'authorize', draw: [],
       title: 'The authorization request carries the challenge and S256',
       line: 'It goes through the browser, so treat the challenge as public.',
       caption:
         'The browser takes the public challenge and method (S256) to the server for sign-in and consent. Why send a hash? The server can check a verifier later by hashing it, without exposing the verifier in the browser.',
     });
-    await s.clear();
     const seq = await s.show({ source: sequence(flow) }, { box: 'full', build: 'frame' });
     this.shown = {};
     const seqView = s.diagramView(seq, present);
@@ -179,7 +177,7 @@ export default class OAuthExplainer extends Scene {
     };
     await reveal([authorize], CHALLENGE, 'carries the challenge', 'challenge + S256; verifier not sent');
 
-    await this.step('code', {
+    await s.step({ id: 'code',
       title: 'The redirect carries a short-lived code bound to the challenge',
       line: attacker
         ? 'Predict: the malicious app catches this code again. What happens when it redeems it?'
@@ -191,7 +189,7 @@ export default class OAuthExplainer extends Scene {
 
     if (attacker) {
       const guess = redemption(attack);
-      await this.step('attack', {
+      await s.step({ id: 'attack',
         title: 'Answer: invalid_grant. The stolen code fails without the verifier',
         line: `S256(guess) = ${guess.comparison} ${prefix(challenge)}. The code stays unused.`,
         caption:
@@ -203,7 +201,7 @@ export default class OAuthExplainer extends Scene {
     }
 
     const client = redemption(exchange);
-    await this.step('exchange', {
+    await s.step({ id: 'exchange',
       title: 'The real client redeems the code: S256 of its verifier matches',
       line: `S256(verifier) = ${client.comparison} ${prefix(challenge)}. The code is spent.`,
       caption: (attacker
@@ -216,7 +214,7 @@ export default class OAuthExplainer extends Scene {
       `S256(verifier) = ${client.comparison} bound challenge`);
 
     // The same sign-in redrawn by channel instead of by time: one lane another app can read, one it cannot.
-    await this.step('channels', {
+    await s.step({ id: 'channels',
       title: 'The code crosses the browser; the verifier does not',
       line: 'Trace the verifier. Which lane does it use?',
       caption:
@@ -230,22 +228,15 @@ export default class OAuthExplainer extends Scene {
       runTime: 0.5,
       describe: `Two lanes between the client on the left and the auth server on the right. The red, dashed lane is the browser and the redirect, which another app can read: ${laneWords(map.browser)}. The green lane is the client’s own TLS connection to the token endpoint: ${laneWords(map.tls)}. Another app can read ${listed(this.state.readable)}, and not the code_verifier.`,
     });
-    if (attacker) await this.anyOrder(s);
-  }
+    if (!attacker) return;
 
-  /**
-   * The theft replayed as a machine (model.ts: signInNext): the client's request, the redirect to each app and each
-   * app's token request, in any order the protocol allows. The run plays the malicious app's head start; rayner check
-   * plays every order, and the invariant below holds in each.
-   */
-  async anyOrder(s: Stage) {
-    await this.step('any-order', {
+    // Replay the theft in any legal order, starting with the malicious app's head start.
+    await s.step({ id: 'any-order', draw: [],
       title: 'Even redeemed first, the stolen code gets invalid_grant',
       line: 'Keep the malicious app first. Change just the authorization request.',
       caption:
         'Try “Authorize with S256”, “App intercepts the redirect”, then “App redeems the code”. Reset and repeat with “Authorize, no challenge”. Without a binding the first redemption spends the code. With S256, in every order of these messages the malicious app never gets a token. What if it could also read the verifier from memory?',
     });
-    await s.clear();
     this.state = signInStart();
     // The sequence diagrams are gone: the machine plays under nothing shown.
     this.shown = {};
@@ -256,8 +247,8 @@ export default class OAuthExplainer extends Scene {
     // Checked on every frame, and through every transition from every state rayner check reaches: a code bound to a
     // challenge never gives the malicious app a token, in the model or in the picture.
     this.addInvariant('a code bound to a challenge gives the malicious app no token', (scene) => {
-      if (!(scene instanceof OAuthExplainer)) return false;
-      const st = scene.state;
+      if (scene !== this) return false;
+      const st = this.state;
       if (!('requested' in st) || typeof st.requested !== 'boolean') return false;
       const said = sheet.current.find('sign-in:label:app-answer')?.family().some((m) => m instanceof Text && m.text === 'Access token') ?? false;
       if (st.challenge !== null && (st.app.answer === 'Access token' || said)) return 'the malicious app holds a token for a code bound to a challenge';
@@ -294,5 +285,5 @@ export default class OAuthExplainer extends Scene {
     await machine.sendSequence(['AUTHORIZE_S256', 'INTERCEPT', 'APP_REDEEMS', 'REDIRECT', 'CLIENT_REDEEMS']);
     // A phone opens on the malicious app's request and the server's refusal.
     s.opening(...['app-request', 'app-answer'].map((id) => sheet.current.find(`sign-in:label:${id}`)!));
-  }
-}
+  },
+});

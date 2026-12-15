@@ -60,19 +60,16 @@ test('the model agrees with the real system', () => {
   assert.deepEqual(model.start(), expected);
 });
 `,
-    'scene.ts': `import { Scene } from 'rayner';
-import { stage } from 'rayner/explain';
+    'scene.ts': `import { explain } from 'rayner/explain';
 import { start } from './model.ts';
 
-export default class Explainer extends Scene {
-  override async construct() {
-    await stage(this).steps([{
-      id: 'start', state: start(),
-      title: 'TODO: what this picture shows',
-      caption: 'TODO: include the Answer sentence from script.md in the step that reveals it',
-    }]);
-  }
-}
+export default explain({
+  narrative: [{
+    id: 'start', example: start(),
+    title: 'TODO: what this picture shows',
+    caption: 'TODO: include the Answer sentence from script.md in the step that reveals it',
+  }],
+});
 `,
   };
 }

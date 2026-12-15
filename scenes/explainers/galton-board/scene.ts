@@ -1,6 +1,6 @@
-import { Scene, Group, Text, smooth, keyed } from '../../../src/index.ts';
-import { stage, answerOf } from '../../../explain/index.ts';
-import type { ExplainerMeta, DrawContext } from '../../../explain/index.ts';
+import { Group, Text, smooth, keyed } from '../../../src/index.ts';
+import { explain, answerOf } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/index.ts';
 import { bars } from '../../../explain/drawing.ts';
 import { FIRST, ROWS, binOf, boardStory, pileAfter, routes, routesTo } from './model.ts';
 import type { BoardState, Turn } from './model.ts';
@@ -8,10 +8,8 @@ import { ball, binAxes, drawBell, drawBoard, drawCounts, drawLattice, drawPile, 
 import { percent } from '../lib/format.ts';
 import { checkedBy } from '../lib/claims.ts';
 
-export default class GaltonBoard extends Scene {
-  override state: BoardState = { rows: ROWS, dropped: 0, counts: Array<number>(ROWS + 1).fill(0), routes: [] };
-
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       'https://galton.org/books/natural-inheritance/pdf/galton-nat-inh-1up-clean.pdf',
       'https://docs.python.org/3.12/library/math.html#math.comb',
@@ -33,10 +31,10 @@ export default class GaltonBoard extends Scene {
       { says: 'The arcs show every hop a ball could make', shown: true as const },
       { says: 'Drop exactly one ball down each of the 64 routes', test: 'model.test.ts: every route is listed once' },
     ],
-  } satisfies ExplainerMeta;
-
-  override async construct() {
-    const s = stage(this, { style: 'github-light', headingSize: 0.6 });
+  },
+  style: 'github-light', headingSize: 0.6,
+  model: (): BoardState => ({ rows: ROWS, dropped: 0, counts: Array<number>(ROWS + 1).fill(0), routes: [] }),
+  async narrative(s) {
     const m = boardStory(), { rows, most, counts: totals, total } = m;
     const all = routes(rows), rights = binOf(FIRST);
     if (rows !== 6 || FIRST.length !== rows || rights !== most || FIRST[0] === FIRST[1]) {
@@ -175,7 +173,7 @@ export default class GaltonBoard extends Scene {
         line: 'Trace a route with your finger. L means left and R means right.',
         caption: 'At each peg you can turn either way. The second bin from the left takes one right and two lefts. Try LLR. How many different places can you put the R?',
         predict: { prompt: 'How many routes finish in that bin?', options: ['1', '2', '3', '4'], answer: String(short.length) },
-        state: { ...small, routes: [short[0]!] },
+        example: { ...small, routes: [short[0]!] },
         draw: (st, d) => new Group(drawBoard(d, st.rows), drawLattice(d, st.rows),
           keyed(routePath(st.routes[0]!, { stroke: accent, strokeWidth: 0.055 }), 'example'),
           ...sideWords(d, [{ text: st.routes[0]!.join(' '), mono: true }, { text: 'One right turn.' }, { text: 'Where else can it go?' }])),
@@ -184,7 +182,7 @@ export default class GaltonBoard extends Scene {
         title: `${short.length} routes, one destination`,
         line: 'Move R one place earlier each time.',
         caption: 'Look at LRL and RLL. The paths meet again after two turns. From there the ball has the same choices. Try the same swap when we double the depth of the board.',
-        state: small,
+        example: small,
         draw: (st, d) => new Group(drawBoard(d, st.rows),
           ...st.routes.map(route => keyed(routePath(route, { stroke: accent, strokeWidth: 0.055 }), route.join(''))),
           ...sideWords(d, st.routes.map(route => ({ text: route.join(' '), mono: true })))),
@@ -247,7 +245,7 @@ export default class GaltonBoard extends Scene {
         title: 'At the edges the curve drifts from the count',
         line: 'The board ends at its last bin; the curve runs on past it.',
         caption: `${estimate}. The curve is an approximation. One route in ${total} reaches the left edge bin, ${pct(m.edgeExact, 2)} of the balls; the curve gives that bin ${pct(m.edgeCurve, 2)}. The curve also keeps going past the last bin, putting ${pct(m.beyond, 2)} of its area on each side where the board has no bins at all. Use the curve for the middle of a pile like this, and count routes at its edges.`,
-        state: { ...full, tails: { beyond: m.beyond, edgeCurve: m.edgeCurve, edgeExact: m.edgeExact } } satisfies BoardState,
+        example: { ...full, tails: { beyond: m.beyond, edgeCurve: m.edgeCurve, edgeExact: m.edgeExact } } satisfies BoardState,
         draw: (st, s) => {
           const t = st.tails, total = st.dropped;
           const rows = [
@@ -259,5 +257,5 @@ export default class GaltonBoard extends Scene {
         },
       },
     ]);
-  }
-}
+  },
+});

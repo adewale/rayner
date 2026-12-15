@@ -69,8 +69,12 @@ test('what stays in the public API: a user or a written reason', async () => {
     /newHelper \(rayner\/drawing\) has no reason to be public: no explainer, tutorial scene or recipe uses it; use it in one, give it a reason in test\/public-names\.json with the guide and test that teach it, or stop exporting it from explain\/drawing\.ts/);
   assert.match(await found(() => {}, u, plus('rayner/testing', 'newTool')),
     /newTool \(rayner\/testing\) has no reason to be public: rayner\/testing is tooling, .* or stop exporting it from explain\/testing\.ts/);
-  // A name nothing uses stays only with a reason; none does today, so every name outside rayner/testing has a user.
-  for (const [entry, names] of exported) if (entry !== 'rayner/testing') for (const name of names) assert.equal(classOf(u, entry, name), 'used', `${name} (${entry})`);
+  // Migrated examples receive their settings directly. Old Scene programs still need settingsOf.
+  for (const [entry, names] of exported) if (entry !== 'rayner/testing') for (const name of names) {
+    const legacy = entry === 'rayner/explain' && name === 'settingsOf';
+    assert.equal(classOf(u, entry, name), legacy ? 'unused' : 'used', `${name} (${entry})`);
+  }
+  assert.match(await found(l => { delete l.names['rayner/explain']!['settingsOf']; }), /settingsOf \(rayner\/explain\) has no reason to be public/);
   // rayner/extras is built on the public API, and its names are held to the rule as any other entry point's are.
   assert.equal(classOf(u, 'rayner/extras', 'GrowFromEdge'), 'used');
   assert.match(await found(() => {}, without('thereAndBack', () => false)), /thereAndBack \(rayner\/extras\) has no reason to be public: no explainer, tutorial scene or recipe uses it; .* or stop exporting it from extras\/index\.ts/);

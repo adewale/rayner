@@ -25,7 +25,7 @@ export function frames(s: Stage, answer: string, opts?: StagedStepsOptions): Pro
         answer: old ? next ? 'Both' : 'Original' : next ? 'Returned' : 'Neither',
       },
       caption: `Start with an empty shell, s0. Keep the shell returned by exec as s1. The redirect sends HELLO to ${FILE}, but cat on s0 ${prints(old)}. This model prints nothing for a missing file or an empty one. What would you check on each shell to tell those cases apart?`,
-      state: { file: run.shell.fs[FILE]!, stdout: run.stdout, startingCat: old },
+      example: { file: run.shell.fs[FILE]!, stdout: run.stdout, startingCat: old },
       draw: (st, s) =>
         new Group(
           flow(s, ['echo hello', `tr → ${st.file.trim()}`, 'shout.txt'], { key: 'reader-flow' }),
@@ -45,7 +45,7 @@ export function frames(s: Stage, answer: string, opts?: StagedStepsOptions): Pro
       title: 'Answer: the file is in the shell exec returned',
       line: 'Same command, two shell values: only the returned one holds shout.txt.',
       caption: `Check each file list. The original has no entry for ${FILE}. The returned shell has an entry and cat reads HELLO from it. The shells diverge at the write because ${answer}. Which file list should a second write copy?`,
-      state: { old, next, file: run.shell.fs[FILE]! },
+      example: { old, next, file: run.shell.fs[FILE]! },
       draw: (st, s) =>
         table(
           s,

@@ -1,7 +1,8 @@
-import { Scene, Rectangle, Dot, FadeIn, Transform, Animation, toSvgString, renderFrame, StringSink } from '../../../src/index.ts';
+import { Scene } from '../../../src/index.ts';
+import { Rectangle, Dot, FadeIn, Transform, Animation, toSvgString, renderFrame, StringSink } from '../../../src/index.ts';
 import type { Box, Mobject, Vec } from '../../../src/index.ts';
-import { stage, regionBox, setting, settingsOf, answerOf } from '../../../explain/index.ts';
-import type { Diagram, DiagramPicture, ExplainerMeta } from '../../../explain/index.ts';
+import { explain, regionBox, setting, answerOf } from '../../../explain/index.ts';
+import type { Diagram, DiagramPicture } from '../../../explain/index.ts';
 import { START, END, tiny, timelinePicture, checkPicture, playedLabel, seekedLabel, playedPicture, seekPicture, rulerPicture, sinkNote } from './picture.ts';
 import type { Ink, Motion, TinyFrame, Still, Seek, TimelineState, CheckState } from './picture.ts';
 import { checkedBy } from '../lib/claims.ts';
@@ -159,11 +160,8 @@ function dotX(s: Scene): number {
 /** After the staged steps: the frame the still seeks to, and the scene time of each frame. */
 type LanternState = { frameAtSeek?: number; ruler?: { fps: number; times: number[] } };
 
-export default class LanternExplainer extends Scene {
-  override state: LanternState = {};
-  override shown: DiagramPicture = {};
-
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       'https://github.com/ivarvong/lantern',
       'https://github.com/ivarvong/lantern/blob/2c7bad5/src/scene.ts',
@@ -202,17 +200,20 @@ export default class LanternExplainer extends Scene {
         test: 'model.test.ts: seek: in a scene with updaters a still computes every frame before t',
       },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [
+  },
+  settings: [
     setting('motion', 'The dot moves by', [
       ['blend', 'Blending fixed endpoints'],
       ['nudge', 'A nudge each frame'],
     ], 'nudge'),
-  ];
-  override async construct() {
+  ],
+  headingSize: 0.6, style: STYLE,
+  model: (): LanternState => ({}),
+  shown: {} as DiagramPicture,
+  async narrative(s, options) {
     const answer = answerOf(this);
-    const motion = settingsOf(this, LanternExplainer).motion;
-    const s = stage(this, { headingSize: 0.6, style: STYLE });
+    const motion = options.motion;
+
     const c = s.look;
 
     // The tiny scene with both kinds of motion: this scenario's, and the other one the last step compares.
@@ -252,7 +253,7 @@ export default class LanternExplainer extends Scene {
         line: `A still at t = ${SEEK_T} s skips computing frames 1–${run.seekAt - 1}. Where is its dot?`,
         caption: `You ask Rayner for a still at the instant the dot reaches halfway. ${how} To reach frame ${run.seekAt}, Rayner counts frames 1–${run.seekAt - 1} without computing them. Will the still match playback?`,
         // The played frame, and where the still will be taken; what the still shows is not yet known.
-        state: { at, played },
+        example: { at, played },
         // Where the seeked dot lands, from the two runs: as played when they match, else short of it.
         predict: { options: ['Halfway, as played', 'Short of halfway', 'Past halfway'], answer: seeked.frame.dot === played.frame.dot ? 0 : seeked.frame.dot < played.frame.dot ? 1 : 2 },
         describe: (st) =>
@@ -273,7 +274,7 @@ export default class LanternExplainer extends Scene {
           ? `At frame ${run.seekAt}, the dot and box both match playback.`
           : `Played, the dot made ${run.playedMoves} nudges by t = ${SEEK_T} s; seeked, it made ${run.seekedMoves}.`,
         caption: match ? `The pictures match because animate.moveTo calculates position from elapsed time and fixed endpoints. It does not need the earlier dot positions. ${answer}.` : `After ${moveStarts - 1} fade-in frames, playback adds ${run.playedMoves} nudges. Jump to frame ${run.seekAt} and the dot gets just ${run.seekedMoves}. The box grows from fixed endpoints. ${answer}.`,
-        state: {
+        example: {
           seek: { motion, match, played: print, seeked: seekPrint, playedMoves: run.playedMoves, seekedMoves: run.seekedMoves },
           at,
           stills: { played, seeked },
@@ -290,7 +291,7 @@ export default class LanternExplainer extends Scene {
         title: 'Seeked frame by frame, the nudged dot never passes its first step',
         line: 'Line: where playback has the dot. Dots: a still taken at each frame.',
         caption: `The vertical line marks frame ${run.seekAt}. On the right, playback has ${runs.nudge.playedMoves} nudges there and a fresh still has ${runs.nudge.seekedMoves}. At frame ${moveStarts}, playback and the still each make one nudge. At ${firstMiss}, playback makes its second. The still makes one whether you arrive from a later or earlier frame. On the left, blending uses elapsed time, so each dot sits on the playback line.`,
-        state: {
+        example: {
           timeline: {
             frames: total,
             moveStarts,
@@ -309,12 +310,11 @@ export default class LanternExplainer extends Scene {
       },
     ]);
 
-    await this.step('clock', {
+    await s.step({ id: 'clock', draw: [],
       title: `Frame ${run.seekAt} is t = ${t} s in every run`,
       line: `Scene time is the frame number × 1/${this.fps} s, however fast the frames are taken.`,
       caption: `The receiver of a frame is called a sink. A browser sink waits between frames; a trace sink can take them immediately. That changes how fast the output arrives, not the scene’s clock: both reach t = ${SEEK_T} s at frame ${run.seekAt}. The target time therefore identifies the same frame even when earlier pictures are skipped.`,
     });
-    await s.clear();
     // The pipeline spans the stage above the timeline, which starts at RULER_TOP. Canvas and box
     // extents in pixels are the snapshot's.
     const RULER_TOP = -1.55;
@@ -334,12 +334,11 @@ export default class LanternExplainer extends Scene {
     // The scene time of each frame the state records, and when each sink takes it.
     await s.enter((st) => rulerPicture(field(st, 'ruler').times, RULER_TOP, c));
 
-    await this.step('objects', {
+    await s.step({ id: 'objects', draw: [],
       title: 'A frame is the shapes on stage, as the playing animations left them',
       line: `Once the still reaches frame ${run.seekAt}, the playing animation decides where the dot is.`,
       caption: `A Scene owns the shapes and text, called mobjects, and its animations change them. Rayner’s sinks only read the frame. The output cannot reconstruct missing nudges: the dot’s position must already be right when the animation hands over that frame.`,
     });
-    await s.clear();
     // The classes fill the stage's height, left of centre, with the sink's note beside them.
     const classesAt: Box = [-6.1, -3.55, 1.0, 2.95];
     const classes = await s.show({ source: CLASSES }, { box: bleed(classesAt, [397.786, 370.7], [40, 40, 358, 331]) });
@@ -356,7 +355,7 @@ export default class LanternExplainer extends Scene {
     const reads = sinkNote(sinkBox, c.soft);
     await s.enter(reads, { describe: 'Beside Sink: it reads each frame and changes nothing.' });
     // src/animation.ts:1-3 and 79-83: begin() copies the starting mobject; every frame blends two fixed endpoints.
-    await this.step('begin', {
+    await s.step({ id: 'begin',
       title: 'An animation fixes its endpoints when it begins',
       line: `At t = ${SEEK_T} s the blend is halfway, however many frames ran before.`,
       caption: `begin() copies the starting object. Each frame blends that copy with a fixed end by an amount set only by how far through its run time the animation is. Here rateFunc maps half the duration to half the distance. Try asking for that frame twice. Blending from the saved start gives the same position twice. Calling dot.shift(step) twice adds two steps.`,
@@ -395,7 +394,7 @@ export default class LanternExplainer extends Scene {
         title: `Seeked frame by frame: ${count('blend')} of ${total} match with blending, ${count('nudge')} with the nudge`,
         line: 'Would a three-frame sample catch a glitch that lasts one frame?',
         caption: `The strips compare each of those ${total} stills with its played frame, the whole SVG. Blending agrees throughout; the nudge first differs at frame ${firstMiss}. rayner check samples less: in every step of every scenario it seeks three frames: one midway, then its second-last and its last. Could a one-frame glitch between samples escape? Yes. Also, in a scene with updaters, a still computes every frame before t.`,
-        state: {
+        example: {
           check: { frames: total, matched: { blend: count('blend'), nudge: count('nudge') } },
           // Whether each frame's still is the played frame, for both kinds of motion: the cells.
           matches: { blend: runs.blend.matches, nudge: runs.nudge.matches },
@@ -409,5 +408,5 @@ export default class LanternExplainer extends Scene {
         draw: (st) => checkPicture(st, c),
       },
     ]);
-  }
-}
+  },
+});

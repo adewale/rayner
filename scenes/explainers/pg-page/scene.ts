@@ -1,7 +1,7 @@
-import { Scene, FadeOut, Create } from '../../../src/index.ts';
+import { FadeOut, Create } from '../../../src/index.ts';
 import type { Box, Group } from '../../../src/index.ts';
-import { stage, setting, settingsOf, regionBox, mermaid, answerOf, having } from '../../../explain/index.ts';
-import type { View, ExplainerMeta } from '../../../explain/index.ts';
+import { explain, setting, regionBox, mermaid, answerOf, having } from '../../../explain/index.ts';
+import type { View } from '../../../explain/index.ts';
 import { callout } from '../../../explain/drawing.ts';
 import {
   BLCKSZ,
@@ -77,11 +77,8 @@ const ROW_RIGHT: Box = [-0.9, -4.1, 7.55, 3.1];
 /** Where the tuple's grid sits: left, beside the other type's, from the answer step on. */
 type PgShown = { grid?: 'left'; pie?: { marked: string[] } };
 
-export default class PgPageExplainer extends Scene {
-  override state: PgState = { column: settingsOf(this, PgPageExplainer).column };
-  override shown: PgShown = {};
-
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       PG + 'include/storage/bufpage.h#L158-L218',
       PG + 'include/storage/itemid.h#L25-L30',
@@ -107,15 +104,17 @@ export default class PgPageExplainer extends Scene {
         test: 'model.test.ts: stored in a multiple of MAXALIGN',
       },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [
+  },
+  settings: [
     setting('column', 'Column', [['int4', 'int4'], ['int8', 'int8 (bigint)'], ['int4-text', 'int4 + text']]),
-  ];
-
-  override async construct() {
+  ],
+  style: STYLE, headingSize: 0.6,
+  model: (options): PgState => ({ column: options.column }),
+  shown: {} as PgShown,
+  async narrative(s) {
     const answer = answerOf(this);
     const { column } = this.state;
-    const s = stage(this, { style: STYLE, headingSize: 0.6 });
+
     const colours = s.look;
     const cases = (Object.keys(COLUMNS) as Column[]).map(k => scenarioOf(k, HEAP_DEFAULT_FILLFACTOR));
     const scenario = (k: Column) => cases.find(x => x.column === k)!;
@@ -135,7 +134,7 @@ export default class PgPageExplainer extends Scene {
         ? `, a ${LINE_POINTER}-byte line pointer, ${this.state.row.upper - this.state.row.lower} bytes free, then a ${this.state.row.stored}-byte tuple at the end of the page.`
         : `, then ${field(this.state, 'empty').free} bytes free.`);
     const valueBytes = (x: Scenario) => COLUMNS[x.column].attrs.map(a => a.len).join(' + ');
-    await this.step('page', {
+    await s.step({ id: 'page',
       title: `Will more rows fit if we switch to ${narrow.label}?`,
       line: `Each integer shrinks by 4 bytes. Does that buy space for more rows?`,
       // The model's full pages: how many more narrow rows than wide ones, answered where the tuples are swapped.
@@ -170,7 +169,7 @@ export default class PgPageExplainer extends Scene {
 
     // ------------------------------------------------------------------ one row
     const valueWords = isText ? `the ${COLUMNS[column].attrs[0]!.name}, then ${TEXT_CHARS} characters after a 1-byte length` : `the ${c.label}`;
-    await this.step('row', {
+    await s.step({ id: 'row',
       title: `One ${c.label} row takes ${t.perRow} bytes of the page`,
       line: `Predict: ${w.label} ${w.tuple.data > t.data ? 'adds' : 'saves'} ${Math.abs(w.tuple.data - t.data)} bytes of data. How big is its tuple?`,
       predict: { options: [t.stored - 8, t.stored, t.stored + 8].map((n) => `${n} bytes`), answer: `${w.tuple.stored} bytes` },
@@ -238,7 +237,7 @@ export default class PgPageExplainer extends Scene {
         : column === 'int8'
           ? `Without int8’s last 4 bytes the tuple is ${w.tuple.lpLen} bytes, and the page still rounds it up to ${w.tuple.stored}: the 4 bytes saved become padding.`
           : `This short text needs no alignment, so after an int4 it starts at byte ${narrow.tuple.hoff + 4}, in what would be padding, and the tuple ${narrow.tuple.lpLen === narrow.tuple.stored ? `ends at ${narrow.tuple.stored}, a multiple of 8 already` : `rounds up from ${narrow.tuple.lpLen} to ${narrow.tuple.stored}`}; after an int8 it starts at ${wide.tuple.hoff + 8}, and the tuple ${wide.tuple.lpLen === wide.tuple.stored ? `ends at ${wide.tuple.stored}` : `rounds up from ${wide.tuple.lpLen} to ${wide.tuple.stored}`}.`;
-    await this.step('swap', {
+    await s.step({ id: 'swap',
       title: same
         ? `Answer: none. Both tuples are ${t.stored} bytes`
         : `Answer: ${more} more. The tuples are ${narrow.tuple.stored} and ${wide.tuple.stored} bytes`,
@@ -289,7 +288,7 @@ export default class PgPageExplainer extends Scene {
     // ------------------------------------------------------------------ a full page
     const sh = c.share,
       p = c.page;
-    await this.step('full', {
+    await s.step({ id: 'full', draw: [],
       title: `A full page holds ${p.rows} ${c.label} rows; ${percent(sh.data)} of it is data`,
       line: `Tuple headers take ${percent(sh.headers)} of the page${sh.headers > sh.data ? ', more than the data' : ''}.`,
       predict: {
@@ -301,7 +300,6 @@ export default class PgPageExplainer extends Scene {
         sh.headers > sh.data ? 'more than' : 'next to'
       } the ${percent(sh.data)} that is the values${isText ? ', counting the text’s length byte' : ''}: of each row’s ${t.perRow} bytes, ${t.data} are data. ${same ? `Each of these rows pays ${TUPLE_HEADER} header bytes for ${t.data} bytes of value, so the integer’s width is a small part of the page whichever type is chosen.` : `Here the 4 bytes did matter: they pushed the ${wide.label} tuple past a multiple of 8.`}`,
     });
-    await s.clear();
     this.state.full = { rows: p.rows, share: sh };
     /** The full page's pie, from the share the full step records. */
     const source = pie({ label: c.label, share: this.state.full.share });
@@ -310,7 +308,7 @@ export default class PgPageExplainer extends Scene {
 
     // ------------------------------------------------------------------ why that many
     const used = p.rows * t.perRow;
-    await this.step('why', {
+    await s.step({ id: 'why', draw: [],
       title: `Row ${p.rows + 1} would need ${t.stored} bytes and a pointer; ${p.free} are left`,
       line: `Free space less a ${LINE_POINTER}-byte pointer is ${p.heapFree} bytes, too few.`,
       // hio.c:520, 553, 703 and bufpage.c:906-921 (PageGetFreeSpace subtracts one ItemIdData).
@@ -320,7 +318,6 @@ export default class PgPageExplainer extends Scene {
           : `Even unrounded, its ${t.lpLen} bytes would not fit.`
       }`,
     });
-    await s.clear();
     this.state.why = { used, free: p.free, lower: p.lower, upper: p.upper, heapFree: p.heapFree, needs: t.stored, unrounded: t.lpLen };
     const whyPie = await s.show({ source }, { box: PIE_BOX });
     // How the pie is shown, apart from its source: the slices it marks. That is `shown`, not the
@@ -349,12 +346,11 @@ export default class PgPageExplainer extends Scene {
 
     // ------------------------------------------------------------------ compare
     const i4 = scenario('int4'), i4t = scenario('int4-text'), i8t = scenario('int8-text');
-    await this.step('compare', {
+    await s.step({ id: 'compare', draw: [],
       title: `int4 and int8 fill ${i4.pagesFor10000} pages alike; with text after them, ${i4t.pagesFor10000} and ${i8t.pagesFor10000}`,
       line: `Both integer rows take ${i4.tuple.perRow} bytes; with text, ${i4t.tuple.perRow} and ${i8t.tuple.perRow}.`,
       caption: `Each line is a table of 10 000 rows, as measured on Postgres 18.6. int4 and int8 rows both take ${i4.tuple.perRow} bytes, so both tables take ${i4.pagesFor10000} pages. Put an ${TEXT_CHARS}-character text column after the integer and the padding is used up differently: the int8 table takes ${i8t.pagesFor10000} pages to the int4 table’s ${i4t.pagesFor10000}. Whether a narrower type saves space depends on where the 8-byte boundaries fall.`,
     });
-    await s.clear();
     // The pie has gone, and the slice it marked with it.
     delete this.shown.pie;
     this.state.compare = Object.fromEntries(
@@ -369,5 +365,5 @@ export default class PgPageExplainer extends Scene {
         return [label, `${x.perRow} bytes a row, ${x.rows} a page, ${x.pages} pages`];
       }),
     }));
-  }
-}
+  },
+});

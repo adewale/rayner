@@ -1,8 +1,7 @@
 import { frames as readerFrames, trial, colourKey, giveUpTable, heatMap, KEY_TOP, KEY_PITCH } from './picture.ts';
-import { Scene, Create, keyed } from '../../../src/index.ts';
+import { Create, keyed } from '../../../src/index.ts';
 import { callout } from '../../../explain/drawing.ts';
-import { stage, setting, settingsOf, answerOf } from '../../../explain/index.ts';
-import type { ExplainerMeta } from '../../../explain/index.ts';
+import { explain, setting, answerOf } from '../../../explain/index.ts';
 import {
   COLOURS,
   GROUPS,
@@ -75,26 +74,24 @@ type FilesState = {
   journey?: [number, number][];
 };
 
-export default class GnomeFilesExplainer extends Scene {
-  override state: FilesState = {};
-
-  static meta = {
+export default explain({
+  meta: {
     sources: [REPORT, ARTICLE, 'https://technicallywewrite.com/images/2025/01/gnome3.png'],
     claims: checkedBy(
       'model.test.ts: every participant gave up at least once',
       'All six gave up at least once, each time on a menu command',
       'every one of the six gave up at least once',
     ),
-  } satisfies ExplainerMeta;
-  static settings = [setting('participant', 'Participant', PARTICIPANTS, 'P1')];
-
-  override async construct() {
+  },
+  settings: [setting('participant', 'Participant', PARTICIPANTS, 'P1')],
+  style: STYLE, headingSize: 0.6,
+  model: (): FilesState => ({}),
+  async narrative(s, options) {
     const answer = answerOf(this);
-    const p = settingsOf(this, GnomeFilesExplainer).participant;
-    const s = stage(this, { style: STYLE, headingSize: 0.6 });
+    const p = options.participant;
 
     // ------------------------------------------------------------------ who was studied, and how it was scored
-    await this.step('test', {
+    await s.step({ id: 'test',
       kind: 'short',
       title: 'Six first-time users, eleven tasks, one colour per attempt',
       line: 'The report’s colours, and this page’s scores from green 5 to black 1.',
@@ -105,7 +102,6 @@ export default class GnomeFilesExplainer extends Scene {
       caption:
         'Researchers for GNOME’s design team watched six first-time GNOME users, aged 21 to 47, try eleven tasks in test builds of Files 47. Their report colours each attempt from green, no difficulty, to black, could not complete; gray marks an approach the study excluded. This page also scores green 5 down to black 1 for its charts; that spacing is its choice, not a measured interval.',
     });
-    await s.clear();
     const key = keyed(colourKey(s.look.ink, SIZE), 'colour-key');
     await s.enter(key, {
       describe: `The report’s colour key with this page’s scores: ${COLOURS.map((c) => `${c}, ${SCORE[c] ?? 'no score'}, ${MEANING[c]}`).join('; ')}`,
@@ -132,7 +128,7 @@ export default class GnomeFilesExplainer extends Scene {
     const lost = SESSION.filter((n) => quitters(n).length > 0),
       people = PARTICIPANTS.filter((q) => gaveUp(q).length > 0).length,
       once = PARTICIPANTS.filter((q) => gaveUp(q).length === 1);
-    await this.step('give-ups', {
+    await s.step({ id: 'give-ups', draw: [],
       title: answer,
       line: `Black cells are give-ups: ${all.length}, in ${lost.length} tasks and ${people === 6 ? 'all six' : people} columns.`,
       predict: {
@@ -143,7 +139,6 @@ export default class GnomeFilesExplainer extends Scene {
       },
       caption: `In these sessions every one of the six gave up at least once, ${listed(once)} once each. All ${all.length} give-ups involved menus, but nine of eleven tasks used menus. Look at row 4. Three people completed Undo. The three who quit never opened its menu. That tells us where their search stopped. Can it tell us how the same task would go with a button?`,
     });
-    await s.clear();
     {
       const { table, rest, outline } = giveUpTable(p, lost, all.length, s.look);
       s.opening(table, rest);
@@ -158,7 +153,7 @@ export default class GnomeFilesExplainer extends Scene {
     await s.steps([trial()], { kind: 'short' });
 
     // ------------------------------------------------------------------ the whole heat map
-    await this.step('heat-map', {
+    await s.step({ id: 'heat-map', draw: [],
       kind: 'detail',
       title: 'The report’s heat map: eleven tasks by six people',
       line: 'Numbers are this page’s scores; the note on a row names who gave up.',
@@ -166,7 +161,6 @@ export default class GnomeFilesExplainer extends Scene {
       // worst tasks without saying how it ranks them.
       caption: `Rows are tasks in session order, columns participants, ${p} outlined; the note on a row names who gave up. Counting give-ups, ${listed(worst.map(said))} did worst, ${most} each. The article names changing the icon size and Add To Bookmarks the hardest, without saying how it ranks. Counting everyone graded moderate difficulty or worse puts those two first, with ${struggled(1).length} and ${struggled(9).length} people: the ranking depends on what is counted.`,
     });
-    await s.clear();
     {
       const { grid, outline, rowBox } = heatMap(p, s.look);
       await s.enter(grid, outline, {
@@ -198,7 +192,7 @@ export default class GnomeFilesExplainer extends Scene {
       quit = shown.filter((t) => t.score === SCORE.black).map((t) => t.n),
       calm = shown.filter((t) => t.score >= 4).map((t) => t.n);
     const gray = shown.length < group.length ? ` ${p}’s Select All is outside the study’s scope, the report’s gray: no column.` : '';
-    await this.step('journey', {
+    await s.step({ id: 'journey', draw: [],
       kind: 'detail',
       title: `${p}’s first ${numberWord(group.length)} tasks: gave up on ${listed(quit.map(said))}`,
       line: 'Each marked task is a give-up, scored 1, the lowest.',
@@ -206,7 +200,6 @@ export default class GnomeFilesExplainer extends Scene {
         calm.length ? ` The same person had no or very little difficulty with ${listed(calm.map(said))}.` : ''
       }${gray}`,
     });
-    await s.clear();
     const d = await s.show({ source: source(j) }, { box: 'full' });
     // The journey's view marks each task the state scores as a give-up, the report's black.
     s.diagramView(d, (st) => ({
@@ -217,5 +210,5 @@ export default class GnomeFilesExplainer extends Scene {
       ),
     }));
     await s.change({ state: { ...this.state, journey: shown.map(({ n, score }) => [n, score]) }, runTime: 0.45 });
-  }
-}
+  },
+});

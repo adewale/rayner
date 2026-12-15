@@ -1,7 +1,7 @@
-import { Scene, AnimationGroup, Succession, Text, Group, keyed, Transform, linear } from '../../../src/index.ts';
-import type { Choreography, ExplainerMeta } from '../../../explain/index.ts';
+import { AnimationGroup, Succession, Text, Group, keyed, Transform, linear } from '../../../src/index.ts';
+import type { Choreography } from '../../../explain/index.ts';
 import type { ScheduledAnimation, Vec, Mobject, Arrow } from '../../../src/index.ts';
-import { stage, setting, settingsOf, answerOf } from '../../../explain/index.ts';
+import { explain, setting, answerOf } from '../../../explain/index.ts';
 import { TYPE, code } from '../../../explain/drawing.ts';
 import { queueOrder, ringStart, ringNext, ringBound } from './model.ts';
 import type { RingState, RingEvent } from './model.ts';
@@ -31,21 +31,20 @@ const turnBetween = (from: number, to: number) => {
 /** Animations side by side in group time that does not ease, so each member's own easing is not compounded. */
 const together = (anims: ScheduledAnimation[]) => new AnimationGroup(anims, { rateFunc: linear });
 
-export default class RingBufferExplainer extends Scene {
-  override state: RingState = ringStart(SLOTS);
-
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       'https://github.com/ivarvong/lantern/blob/2c7bad5/scenes/ring-buffer.doc.json',
       'https://tc39.es/ecma262/2025/#sec-array.prototype.shift',
     ],
-  } satisfies ExplainerMeta;
-  static settings = [
+  },
+  settings: [
     setting('operations', 'Operations', [['wrap', 'Push 5, pop 2, push 2'], ['full', 'Push 7 into five slots']]),
-  ];
-  override async construct() {
-    const which = settingsOf(this, RingBufferExplainer).operations,
-      s = stage(this, { headingSize: 0.6, style: 'dusk' }),
+  ],
+  headingSize: 0.6, style: 'dusk',
+  model: (): RingState => ringStart(SLOTS),
+  async narrative(s, options) {
+    const which = options.operations,
       look = s.look;
 
     // The queue the ring replaces: an array whose pop moves every value left.
@@ -268,5 +267,5 @@ export default class RingBufferExplainer extends Scene {
         ]);
       },
     });
-  }
-}
+  },
+});

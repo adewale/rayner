@@ -1,8 +1,8 @@
 import { frames as readerFrames, files, prints, shellsPicture, shellsWords, commandLine, faded } from './picture.ts';
-import type { Choreography, Diagram, DiagramPicture, PictureNote, ExplainerMeta } from '../../../explain/index.ts';
-import { Scene, Text, Transform, AnimationGroup, Succession } from '../../../src/index.ts';
+import type { Choreography, Diagram, DiagramPicture, PictureNote } from '../../../explain/index.ts';
+import { Text, Transform, AnimationGroup, Succession } from '../../../src/index.ts';
 import type { Animation } from '../../../src/index.ts';
-import { stage, regionBox, answerOf, Machine, having } from '../../../explain/index.ts';
+import { explain, regionBox, answerOf, Machine, having } from '../../../explain/index.ts';
 import type { CardRow } from '../../../explain/drawing.ts';
 import { exec, FILE, PIPELINE } from './model.ts';
 import type { Shell } from './model.ts';
@@ -38,11 +38,8 @@ type BashShown = DiagramPicture & {
   returned?: { row: string };
 };
 
-export default class BashExplainer extends Scene {
-  override state: BashState = {};
-  override shown: BashShown = {};
-
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       'https://github.com/elixir-ai-tools/just_bash',
       'https://github.com/ivarvong/lantern/blob/2c7bad5/scenes/just-bash.ts',
@@ -51,10 +48,12 @@ export default class BashExplainer extends Scene {
       { says: 'leaves the shell you passed in unchanged', test: 'model.test.ts: exec leaves any shell it is given unchanged' },
       { says: 'only the returned one holds shout.txt', shown: true as const },
     ],
-  } satisfies ExplainerMeta;
-  override async construct() {
-    const s = stage(this, { headingSize: 0.6, style: STYLE }),
-      ink = s.look.ink,
+  },
+  headingSize: 0.6, style: STYLE,
+  model: (): BashState => ({}),
+  shown: {} as BashShown,
+  async narrative(s) {
+    const ink = s.look.ink,
       accent = s.look.emphasis;
     const old: Shell = { fs: {}, steps: 0 };
     const focus = (lines: number | [number, number]) =>
@@ -75,14 +74,13 @@ export default class BashExplainer extends Scene {
     };
     // ── command: a line of text and a shell value ──────────────────────
     await readerFrames(s, answerOf(this), { kind: 'short' });
-    await this.step('command', {
+    await s.step({ id: 'command', draw: [],
       kind: 'detail',
       title: 'A command line and the empty shell it runs on',
       line: 'Two commands, a pipe and a redirect; the shell starts with no files.',
       caption:
         'Read | as “pass this text to the next command” and > as “save the result in a file”. Where can that file live? This teaching shell keeps files in memory, inside a shell value. Other shell libraries can handle writes differently.',
     });
-    await s.clear();
     const echo = PIPELINE[0].join(' '), tr = PIPELINE[1].join(' ');
     const parts: [string, string][] = [
       [echo, 'command'],
@@ -104,14 +102,13 @@ export default class BashExplainer extends Scene {
     }));
     await focus(0);
     // ── parse: the command is a tree ────────────────────────────────────
-    await this.step('parse', {
+    await s.step({ id: 'parse', draw: [],
       kind: 'detail',
       title: 'Which command gets the redirect?',
       line: 'Echo and tr sit under the pipeline; the redirect is not a command.',
       caption:
         'A script holds a pipeline of two commands, echo and tr; the redirect records where the final output goes. The tree becomes the arguments the executor receives.',
     });
-    await s.clear();
     this.shown = {};
     const ast = await s.show(
       {
@@ -134,14 +131,13 @@ export default class BashExplainer extends Scene {
     const afterEcho = exec(old, [PIPELINE[0]]).stdout,
       pipelineResult = exec(old, PIPELINE),
       afterTr = pipelineResult.stdout;
-    await this.step('reduce', {
+    await s.step({ id: 'reduce', draw: [],
       kind: 'detail',
       title: 'Where does HELLO come from?',
       line: `Echo sets stdout to ${q(afterEcho)}; tr turns it into ${q(afterTr)}.`,
       caption:
         'Read stdout as the text a command produces. Start with an empty string. Echo replaces it with hello and a newline. The loop hands that string to tr, which uppercases it. That is what “reduce” means here. Each command takes the previous result and supplies the next one.',
     });
-    await s.clear();
     this.shown = {};
     const pipeline = `graph LR\nInput[empty stdin] --> Echo[${echo}]\nEcho --> Tr[${tr}]\nTr --> `;
     const flow = await s.show({ source: pipeline + 'Output[stdout]' }, { box: TOP });
@@ -165,7 +161,7 @@ export default class BashExplainer extends Scene {
     await flowRoute.walk([['Tr', 'Output']]);
     this.state = { oldShell: old, newShell: pipelineResult.shell, stdout: afterTr };
     // ── redirect: the write lands in a new value ────────────────────────
-    await this.step('redirect', {
+    await s.step({ id: 'redirect',
       title: 'The redirect writes into a copy, and exec returns the copy',
       line: `The returned shell holds ${FILE}; the original still has no files.`,
       caption:
@@ -207,14 +203,13 @@ export default class BashExplainer extends Scene {
     await s.change({ shown: { ...this.shown, returned: { row: FILE } }, runTime: 0.4 });
     await s.change({ shown: { ...this.shown, original: { row: 'files' } }, runTime: 0.4 });
     // ── lookup: names resolve through a policy ──────────────────────────
-    await this.step('lookup', {
+    await s.step({ id: 'lookup', draw: [],
       kind: 'detail',
       title: 'The model runs echo, tr and cat and refuses ls',
       line: 'A name with no branch falls to the last line and throws.',
       caption:
         'Exec dispatches on the command name: echo, tr and cat each have a branch, and any other name, such as ls, falls through to the last line and throws “Unknown model command”.',
     });
-    await s.clear();
     this.shown = {};
     const names = [...PIPELINE.map(([name]) => name), 'cat', 'ls'];
     const builtins = names.filter(n => lookup(n) === 'builtin');
@@ -254,14 +249,13 @@ export default class BashExplainer extends Scene {
     const chosen = run.shell,
       result = exec(chosen, [['cat', FILE]]),
       other = exec(old, [['cat', FILE]]);
-    await this.step('cat', {
+    await s.step({ id: 'cat', draw: [],
       kind: 'detail',
       title: 'cat reads the returned shell',
       line: `The returned shell has ${FILE}, so cat ${prints(result.stdout)}.`,
       caption:
         'cat looks up shout.txt in the shell you pass it. In the returned shell it finds HELLO. In the original the file is missing, and this model prints nothing. An empty file would look the same, so check the file list too.',
     });
-    await s.clear();
     this.shown = {};
     await s.code([`exec(${'returned'}, [["cat", "${FILE}"]])`], {
       at: regionBox('top', { bottom: 1.6 }),
@@ -285,13 +279,12 @@ export default class BashExplainer extends Scene {
     this.state.cat = result.stdout;
     // ── lesson: the shell as a chain of values ──────────────────────────
 
-    await this.step('lesson', {
+    await s.step({ id: 'lesson', draw: [],
       title: 'Keep the returned shell: the caller holds both and can cat either',
       line: `On s1 cat ${prints(newResult)}, on s0 it ${prints(oldResult)}; s0.fs is still ${JSON.stringify(old.fs)}.`,
       caption:
         'exec returns a new shell s1 and leaves s0 alone. Only s1 holds the file. Press “Fresh session”, then “cat on the newest shell”. Run the pipeline and press that same cat button again. Which shell did it read each time?',
     });
-    await s.clear();
     this.shown = {};
     // The caller's shells, drawn from the session: each command line is an event of a machine whose model is exec.
     this.state = sessionOfShells();
@@ -337,8 +330,8 @@ export default class BashExplainer extends Scene {
       await machine.send(event);
     }
     await focus(script.findIndex(x => x.event === 'CAT_NEWEST'));
-  }
-}
+  },
+});
 
 /**
  * A command line's motion: each part it adds comes in, in order. A new shell's box grows out of the box it was copied

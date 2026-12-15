@@ -2,6 +2,7 @@ import { Group, Text, Line, Rectangle, BraceLabel, SurroundingRectangle, shaperF
 import type { FontName, Mobject } from '../../../src/index.ts';
 import { label } from '../../../explain/drawing.ts';
 import type { StagedStep } from '../../../explain/index.ts';
+type Illustration<T extends object> = Omit<StagedStep<T>, 'state'> & { example: T };
 const word = 'Hello, outlines',
   size = 0.9; // the size the fidelity test measures
 export { word as WORD, size as SIZE };
@@ -29,7 +30,7 @@ type WidthState = { font: FontName; other: FontName; word: string; widths: numbe
 type ShapeState = { font: FontName; other: FontName; l: Record<FontName, number>; ink: Record<FontName, number> };
 
 /** The opening question, and the two l's that set up the shape-matching prediction. */
-export function frames(font: FontName, runs = { sans: measure('sans'), mono: measure('mono') }): [StagedStep<WidthState>, StagedStep<ShapeState>] {
+export function frames(font: FontName, runs = { sans: measure('sans'), mono: measure('mono') }): [Illustration<WidthState>, Illustration<ShapeState>] {
   const other: FontName = font === 'sans' ? 'mono' : 'sans';
   const widths = [runs[font].width, runs[other].width];
   const w = { sans: runs.sans.width, mono: runs.mono.width };
@@ -40,7 +41,7 @@ export function frames(font: FontName, runs = { sans: measure('sans'), mono: mea
       title: `Same words, same size: ${w.sans.toFixed(2)} or ${w.mono.toFixed(2)} units wide`,
       line: `Which letters make up the ${Math.abs(w.mono - w.sans).toFixed(2)}-unit difference?`,
       caption: `At size ${size}, “${word}” is ${widths[0]!.toFixed(2)} units wide in ${NAME[font]} and ${widths[1]!.toFixed(2)} in ${NAME[other]}. Both rows begin at the same place. Each character gets a stretch of the ruler called its advance. Try changing just one. Does a blank space take less room than a thin stroke?`,
-      state: { font, other, word, widths },
+      example: { font, other, word, widths },
       draw: (st, s) => {
         const g = new Group();
         [st.font, st.other].forEach((f, i) => {
@@ -63,7 +64,7 @@ export function frames(font: FontName, runs = { sans: measure('sans'), mono: mea
       title: 'To fill its wider cell, JetBrains Mono draws a different l',
       line: 'Will shape matching pair any Inter glyph with a JetBrains Mono one?',
       caption: `The font’s drawing of a letter is its glyph. Compare a boxed l on each ruler with its enlargement here. The box shows the same advance. The bar spans the ink. The widths below refer to the original size ${size}. Look for the flag and foot on JetBrains Mono’s lowercase “l”. If we ignore position and size, will any outlines match?`,
-      state: { font, other, l: { sans: sans.advance, mono: mono.advance }, ink: { sans: sans.ink, mono: mono.ink } },
+      example: { font, other, l: { sans: sans.advance, mono: mono.advance }, ink: { sans: sans.ink, mono: mono.ink } },
       draw: (st, s) => {
         const big = 3.4,
           g = new Group();

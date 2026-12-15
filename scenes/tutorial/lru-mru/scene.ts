@@ -1,6 +1,4 @@
-import { Scene } from '../../../src/index.ts';
-import { stage, setting, settingsOf } from '../../../explain/index.ts';
-import type { ExplainerMeta } from '../../../explain/index.ts';
+import { explain, setting } from '../../../explain/index.ts';
 import { card } from '../../../explain/drawing.ts';
 import { run, type Request } from './model.ts';
 
@@ -24,23 +22,21 @@ function comparison(lru: Request[], mru: Request[]) {
   };
 }
 
-export default class LruMru extends Scene {
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       'https://en.wikipedia.org/w/index.php?title=Cache_replacement_policies&oldid=1376205644',
       'https://www.vldb.org/conf/1985/P127.PDF',
     ],
-  } satisfies ExplainerMeta;
-  static settings = [setting('next', `After ${FIRST.join(' ')}, request`, [
+  },
+  settings: [setting('next', `After ${FIRST.join(' ')}, request`, [
     ['loop', `${NEXT.loop.join(' ')} again`], ['reuse', NEXT.reuse.join(' ')],
-  ])];
-
-  override state = comparison([], []);
-  override shown: { lit: string | null } = { lit: null };
-
-  override async construct() {
-    const s = stage(this, { style: 'nord', headingSize: 0.54 });
-    const next = settingsOf(this, LruMru).next;
+  ])],
+  style: 'nord', headingSize: 0.54,
+  model: () => comparison([], []),
+  shown: { lit: null } as { lit: string | null },
+  async narrative(s, options) {
+    const next = options.next;
     const requests = [...FIRST, ...NEXT[next]];
     const lru = run('lru', FILL.length, requests), mru = run('mru', FILL.length, requests);
     const after = (n: number) => comparison(lru.slice(0, n), mru.slice(0, n));
@@ -108,5 +104,5 @@ export default class LruMru extends Scene {
         ...Object.entries(rows).map(([label, values]) => [label, ...values] as const),
       ], { columns: ['LRU', 'MRU'], width: 6.8, size: 0.3, lit: sh.lit === null ? null : { row: sh.lit }, key: 'cache' }),
     });
-  }
-}
+  },
+});

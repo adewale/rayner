@@ -1,8 +1,7 @@
-import { Scene, Group, Brace, MathTex, Create, FadeIn, MoveAlongPath, Transform, keyed } from '../../../src/index.ts';
+import { Group, Brace, MathTex, Create, FadeIn, MoveAlongPath, Transform, keyed } from '../../../src/index.ts';
 import { ArcBetweenPoints } from '../../../extras/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import { stage, settingsOf, answerOf } from '../../../explain/index.ts';
-import type { ExplainerMeta } from '../../../explain/index.ts';
+import { explain, answerOf } from '../../../explain/index.ts';
 import { table } from '../../../explain/drawing.ts';
 import { SUMS, others, sumStory } from './model.ts';
 import type { Sum, SumState } from './model.ts';
@@ -16,15 +15,10 @@ const expression = ({ a, b }: Sum) => `${a} + ${b}`;
 /** A fraction of a gap, in words: the model's places are fifths and halves here. */
 const fraction = (x: number) => ({ 0.2: 'a fifth', 0.4: 'two fifths', 0.5: 'half', 0.6: 'three fifths', 0.8: 'four fifths' })[Math.round(x * 10) / 10] ?? `${x.toFixed(2)}`;
 
-export default class FloatSum extends Scene {
-  private readonly choice = settingsOf(this, FloatSum).sum;
-  private readonly sum = sumStory(choices.find(input => input.value === this.choice)!);
-  override state: SumState = {
-    a: this.sum.a, b: this.sum.b, expected: this.sum.expected, equal: this.sum.equal,
-    prints: this.sum.prints, expectedPrints: this.sum.expectedPrints, stored: [], ticks: [],
-  };
+const sums = choices.map(input => ({ choice: input.value, result: sumStory(input) }));
 
-  static meta = {
+export default explain({
+  meta: {
     // The fraction a double holds, and the gap between doubles, are typeset once by rayner snapshots.
     lettering: { math: true },
     sources: [
@@ -38,17 +32,20 @@ export default class FloatSum extends Scene {
       { says: 'only 0.5 + 0.25 is exact', test: 'model.test.ts: the last step’s sums' },
       { says: 'Printing does not show every digit a double holds', test: 'model.test.ts: a typed decimal is stored as the double JavaScript reads it as, and prints back as the shortest decimal that names it' },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [{
+  },
+  settings: [{
     id: 'sum', label: 'Sum', default: choices[0].value,
     options: choices.map(input => ({ value: input.value, label: expression(input) })),
-  }] as const;
-
-  override async construct() {
-    const s = stage(this, { style: 'nord', headingSize: 0.6 });
-    const m = this.sum;
+  }] as const,
+  style: 'nord', headingSize: 0.6,
+  model: ({ sum }): SumState => {
+    const { a, b, expected, equal, prints, expectedPrints } = sums.find(s => s.choice === sum)!.result;
+    return { a, b, expected, equal, prints, expectedPrints, stored: [], ticks: [] };
+  },
+  async narrative(s, { sum: choice }) {
+    const m = sums.find(s => s.choice === choice)!.result;
     const { a, b, expected } = m, sum = expression(m);
-    const other = sumStory(choices.find(input => input.value !== this.choice)!);
+    const other = sums.find(s => s.choice !== choice)!.result;
     const ticks = m.ticks.map((t) => t.double), prints = m.ticks.map((t) => t.prints);
     const [first, , third] = m.stored;
     const sides = m.stored.map((v) => (v.high ? 'a little high' : 'a little low'));
@@ -65,7 +62,7 @@ export default class FloatSum extends Scene {
           answer: m.stored.slice(0, 2).every(v => v.exact) ? 'At addition or later' : 'Before addition',
         },
         caption: `JavaScript prints ${m.prints} for ${sum}. Try ${expression(other)}. It prints ${other.prints}, so comparing it with ${other.expected} gives ${other.equal}. Both use binary64 addition. Which numbers does the machine actually add?`,
-        state: this.state,
+        example: this.state,
         draw: (st, s) =>
           new Group(table(s, ['You type', 'It prints'], [
             { key: 'sum', cells: [`${st.a} + ${st.b}`, st.prints] },
@@ -76,7 +73,7 @@ export default class FloatSum extends Scene {
     ]);
 
     // 2. What is kept for a typed decimal: the digits grow out of the ones typed.
-    await this.step('stored', {
+    await s.step({ id: 'stored',
       title: `${a} is kept as a nearby fraction, ${sides[0]}`,
       line: 'A double is a whole number over a power of two.',
       caption: `A double, the machine’s number, holds a whole number divided by a power of two. One tenth is not such a fraction, just as one third has no finite decimal, so the machine keeps the nearest one it can: ${first.fraction.num} over 2 to the power ${first.fraction.power}, ${sides[0]}. ${b} is kept ${sides[1]} and ${expected} ${sides[2]}. ${answerOf(this)}.`,
@@ -100,7 +97,7 @@ export default class FloatSum extends Scene {
     await s.enter(said, kept0, { describe: `${a} is kept as exactly ${first.fraction.num} over 2 to the power ${first.fraction.power}` });
 
     // 3. The doubles as points on a line, with the typed decimal between two of them.
-    await this.step('line', {
+    await s.step({ id: 'line',
       title: `${expected} falls in a gap between two doubles`,
       line: 'Ticks are doubles; between two ticks there is nothing to keep.',
       caption: `Three neighbouring doubles near ${expected}, drawn as ticks. Between ticks there is no number the machine can hold, and the gap here is 2 to the power minus ${m.gap.power}, about ${m.gapDigits.slice(0, 20)}. The ring marks ${expected} exactly as typed: it falls ${fraction(m.expectedAt % 1)} of the way across a gap, so it is kept as the nearer tick, the dot.`,
@@ -126,7 +123,7 @@ export default class FloatSum extends Scene {
     s.keep(keptMark, { describe: `A dot on the tick ${expected} is kept as, the one that prints as ${prints[m.expectedTick]}` });
 
     // 4. The exact sum of the two kept numbers, and the question.
-    await this.step('predict', {
+    await s.step({ id: 'predict',
       title: 'The exact sum falls in the same gap. Which tick will it be kept as?',
       line: `Predict: the same double as ${expected}, or a different one?`,
       caption: `Now add the two numbers the machine kept for ${a} and ${b}, exactly, with no rounding. The result, the square, is not a double either: it falls ${m.rounded.where === 'tie' ? 'exactly halfway between two ticks' : `${fraction(m.rounded.along)} of the way across a gap`}. The machine has to keep one of the two. Will it be the tick ${expected} was kept as?`,
@@ -139,7 +136,7 @@ export default class FloatSum extends Scene {
     await s.enter(sumMark, sumFlag, { describe: () => `A square for the exact sum of the two kept numbers, ${this.state.sumTick == null ? (m.rounded.where === 'tie' ? 'exactly halfway between two ticks' : 'between two ticks') : `rounded to the tick that prints as ${prints[this.state.sumTick]}`}` });
 
     // 5. The rounding: the sum hops to the tick it is kept as.
-    await this.step('round', {
+    await s.step({ id: 'round',
       title: m.equal ? `The sum is rounded ${upper ? 'up' : 'down'}, onto the double ${expected} is kept as` : `The sum is rounded ${upper ? 'up' : 'down'}, one double past ${expected}’s`,
       line: `${sum} == ${expected} is ${m.equal}. The dot stays put. The square rounds ${m.equal ? 'onto it' : 'to its neighbour'}.`,
       caption: m.equal
@@ -154,7 +151,7 @@ export default class FloatSum extends Scene {
     await this.play(new MoveAlongPath(sumMark, hop, { runTime: 0.9 }));
 
     // 6. Why it prints what it prints: the shortest decimal that names the double.
-    await this.step('print', {
+    await s.step({ id: 'print',
       title: `The sum prints as ${m.prints}, the shortest name of its double`,
       line: 'Printing shows the fewest digits that tell a double from its neighbours.',
       caption: m.equal
@@ -191,7 +188,7 @@ export default class FloatSum extends Scene {
           options: [...list.filter(row => row.equal).map(row => row.sum), 'Both'],
           answer: list.find(row => row.equal && row.where === 'exact')!.sum,
         },
-        state: { ...comparison, others: list.filter(row => row.equal) },
+        example: { ...comparison, others: list.filter(row => row.equal) },
         draw: (st, s) => new Group(table(s, ['Sum', 'Compare with', 'Result'],
           st.others.map((row, i) => ({ key: String(i), cells: [row.sum, row.expected, String(row.equal)] })),
           { key: 'passing', columns: { left: -6.3, gap: 0.7 }, at: [0, 1.5], gap: 1.2, size: 0.62 })),
@@ -201,11 +198,11 @@ export default class FloatSum extends Scene {
         title: 'Whether a sum looks right depends on where it falls',
         line: 'Four sums, what each prints as, and whether that is the decimal expected.',
         caption: `Two rows pass the equality test for different reasons. ${list[1]!.sum} rounds onto the double for ${list[1]!.expected}. Of these sums, only ${list[3]!.sum} is exact. Two quarters plus one quarter give exactly three quarters. The stored tenths need one more rounding after addition. ${list[2]!.sum} lands one tick below ${list[2]!.expected}’s double. For prices in whole cents, try adding 10 and 20 and comparing with 30. For measurements, choose a tolerance that fits the precision you need.`,
-        state: { ...comparison, others: list },
+        example: { ...comparison, others: list },
         draw: (st, s) =>
           new Group(table(s, ['Sum', 'Prints as', 'Against'], st.others.map((o) => ({ key: o.sum.replace(/[^0-9]+/g, '-'), cells: [o.sum, o.prints, `${o.equal ? 'equals' : 'not'} ${o.expected}`] })),
             { key: 'others', columns: { left: -7.1, gap: 0.7 }, at: [0, 2.3], gap: 1.15, size: 0.58 })),
       },
     ]);
-  }
-}
+  },
+});

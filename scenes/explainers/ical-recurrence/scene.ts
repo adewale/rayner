@@ -1,8 +1,8 @@
-import { Scene, Group, Text, diffLines } from '../../../src/index.ts';
+import { Group, Text, diffLines } from '../../../src/index.ts';
 import type { Box, MatchKey, Mobject } from '../../../src/index.ts';
-import { stage, setting, settingsOf, answerOf } from '../../../explain/index.ts';
+import { explain, setting, answerOf } from '../../../explain/index.ts';
 import { card, code } from '../../../explain/drawing.ts';
-import type { DrawContext, DiagramPicture, ExplainerMeta } from '../../../explain/index.ts';
+import type { DrawContext, DiagramPicture } from '../../../explain/index.ts';
 import {
   DTSTART,
   GUEST_MEETING,
@@ -61,11 +61,8 @@ type IcalState = {
   server?: { relations: Relation[]; refused: Record<string, string[]> };
 };
 
-export default class IcalRecurrenceExplainer extends Scene {
-  override state: IcalState = {};
-  override shown: DiagramPicture = {};
-
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       'https://www.rfc-editor.org/rfc/rfc5545#section-3.6.1',
       'https://www.rfc-editor.org/rfc/rfc5545#section-3.3.10',
@@ -91,28 +88,29 @@ export default class IcalRecurrenceExplainer extends Scene {
       { says: 'Bob has no rule, only that meeting', test: 'model.test.ts: the copies view' },
       { says: 'puts every VEVENT with one UID in one calendar object', test: 'model.test.ts: every marker in the ER source says what the model allows' },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [
+  },
+  settings: [
     setting('change', 'Alice’s change', [['none', 'No other change'], ['move', 'Move the second meeting'], ['skip', 'Skip Bob’s meeting']], 'skip'),
     setting('copy', 'Whose copy', [['organiser', 'Alice’s, the organiser'], ['guest', 'Bob’s, a guest at one meeting']], 'guest'),
-  ];
-
-  override async construct() {
+  ],
+  style: STYLE, headingSize: 0.6,
+  model: (): IcalState => ({}),
+  shown: {} as DiagramPicture,
+  async narrative(s, options) {
     const answer = answerOf(this);
-    const { change, copy } = settingsOf(this, IcalRecurrenceExplainer);
-    const s = stage(this, { style: STYLE, headingSize: 0.6 });
+    const { change, copy } = options;
+
     const delivery = guestCopy(change);
     const alice = calendarObject(organiserCopy(change)), bob = calendarObject(delivery.copy);
     const sent = delivery.messages.map(m => m.method);
 
     // ------------------------------------------------------------------ series
-    await this.step('series', {
+    await s.step({ id: 'series',
       title: 'A weekly stand-up is stored as one VEVENT',
       line: 'DTSTART is the first meeting; RRULE with COUNT=6 makes six.',
       // RFC 5545 §3.3.10, lines 2272–2274: COUNT; DTSTART counts as the first occurrence.
       caption: `Alice wants to invite Bob to one of six weekly meetings. Will he get all six? First look at Alice’s calendar. It shows six dates but stores one event record, called a VEVENT. DTSTART gives the first meeting, ${long(DTSTART)} 2026 at 09:00 UTC. RRULE repeats it weekly. COUNT=6 includes that first meeting.`,
     });
-    await s.clear();
     this.state.series = calendarObject(SERIES);
     const masterLength = lines(SERIES).length;
     // Only the latest edit contributes added lines.
@@ -148,7 +146,7 @@ export default class IcalRecurrenceExplainer extends Scene {
       s.change({ state, runTime, match: sameWords, staged: false });
 
     // ------------------------------------------------------------------ invite
-    await this.step('invite', {
+    await s.step({ id: 'invite',
       title: 'Inviting Bob to one meeting stores a second VEVENT',
       line: `RECURRENCE-ID ${GUEST_MEETING} ties Bob’s invitation to an existing date.`,
       // RFC 5545 §3.8.4.4, lines 6294–6306: UID names the set, RECURRENCE-ID one instance, by its original start.
@@ -158,7 +156,7 @@ export default class IcalRecurrenceExplainer extends Scene {
 
     // ------------------------------------------------------------------ change
     const guestMeeting = bob.meetings.find(m => m.slot === GUEST_MEETING);
-    await this.step('change', {
+    await s.step({ id: 'change',
       predict: {
         prompt: 'Rebuild week three using only what Bob received. What remains on this server?',
         options: ['Meeting', 'Cancelled meeting', 'No entry'],
@@ -221,7 +219,7 @@ export default class IcalRecurrenceExplainer extends Scene {
             : change === 'move'
               ? `Week three keeps its original start. Alice’s object now holds the master and ${counted(na.overrides, 'override', { words: true })}: the one that invited Bob, and a new one that moves the second meeting to ${short(MOVED_TO)}. Bob’s holds the one override he attends and no master. The iTIP ${sent.at(-1)} the server sends him carries that override again, so his calendar shows the third week and nothing of the move.`
               : `Alice’s object holds the master, whose RRULE gives all six weeks, and the override that puts Bob in the third. Bob’s holds that override and no master, so his calendar shows the third week and no other.`,
-        state,
+        example: state,
         draw: copiesPicture,
         opening: ['copies-weeks'],
       };
@@ -231,7 +229,7 @@ export default class IcalRecurrenceExplainer extends Scene {
     // ------------------------------------------------------------------ schema
     // A detail step: before Alice's copy, which counts its parts on the schema, or after Bob's.
     const schemaStep = async () => {
-      await this.step('schema', {
+      await s.step({ id: 'schema', draw: [],
         kind: 'detail',
         title: 'One UID: at most one master, any number of overrides',
         line: 'At a line’s end, a bar is one, a circle zero, a crow’s foot many.',
@@ -239,7 +237,6 @@ export default class IcalRecurrenceExplainer extends Scene {
         caption:
           'The storage rules explain why Bob can keep one occurrence without Alice’s master rule. Marks at a line’s ends say how many: a bar is one, a circle zero, a crow’s foot many. RFC 4791 puts every VEVENT with one UID in one calendar object: the master, which it defines as the one without RECURRENCE-ID, and the overrides, which may be stored without it, as Bob’s is.',
       });
-      await s.clear();
       const drawn = await s.show({ source: erSource('rfc') }, { box: FULL });
       this.state.schema = { relations: schema('rfc') };
       s.diagramView(drawn, (_st, shown) => shown);
@@ -254,7 +251,7 @@ export default class IcalRecurrenceExplainer extends Scene {
     const copyState = { copy, ...mine };
     const schemaView = copy === 'organiser' ? await schemaStep() : undefined;
     if (schemaView) {
-      await this.step('copy', {
+      await s.step({ id: 'copy',
         title: `Alice’s copy: ${counted(n.vevents, 'VEVENT', { words: true })}, one UID`,
         line: `${n.masters ? 'One master' : 'No master'} and ${counted(n.overrides, 'override', { words: true })}; her calendar shows ${numberWord(copyState.meetings.length)} meetings.`,
         caption: `The server stores Alice’s object as her app saved it: ${parts}, ${n.vevents > 1 ? 'all ' : ''}with UID standup. The notes on the schema count each part, and parts her copy lacks are dimmed. Bob’s copy is different: ${answer}.`,
@@ -310,7 +307,7 @@ export default class IcalRecurrenceExplainer extends Scene {
             : change === 'move'
               ? `${upperFirst(answer)}. Saving the move sends Bob an iTIP REQUEST, a scheduling message carrying a meeting’s details, but the server, Baïkal running sabre/dav, puts in it only the VEVENTs Bob attends: the third meeting’s override again. His copy still holds that one VEVENT, and the moved Tuesday meeting never appears in it.`
               : `${upperFirst(answer)}. The invitation reached Bob as an iTIP REQUEST, a scheduling message carrying a meeting’s details, holding only the VEVENTs he attends. The server stored it as it came: the third meeting’s override, with RECURRENCE-ID and no master, which RFC 4791 allows. His stored copy contains ${counted(copyState.meetings.length, 'meeting', { words: true })} and no rule to generate the others.`,
-        state: { copy: copyState, messages: sent },
+        example: { copy: copyState, messages: sent },
         draw: bobsCopy,
       };
       await s.steps([copyStep]);
@@ -326,7 +323,7 @@ export default class IcalRecurrenceExplainer extends Scene {
         validate(SERVER_CASES[k]).map((r) => r.message),
       ]),
     );
-    await this.step('server', {
+    await s.step({ id: 'server',
       kind: 'detail',
       title: 'The server refuses a second master or a second RRULE',
       line: 'It answers 415, though RFC 5545 says just that RRULE SHOULD NOT repeat.',
@@ -353,5 +350,5 @@ export default class IcalRecurrenceExplainer extends Scene {
       ],
     } });
     this.state.server = { relations, refused };
-  }
-}
+  },
+});

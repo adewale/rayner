@@ -8,6 +8,7 @@ import { gaveUp, task, PARTICIPANTS, colourOf, RGB, MEANING, COLOURS, SCORE, SES
 import type { Participant, Colour } from './model.ts';
 import { flow, label, table } from '../../../explain/drawing.ts';
 import type { StagedStep } from '../../../explain/index.ts';
+type Illustration<T extends object> = Omit<StagedStep<T>, 'state'> & { example: T };
 import { numberWord } from '../lib/format.ts';
 // Locations and observations: the report's task findings, pages 11, 21–22, 25–26, 34 and 40.
 const locations: Record<number, string[]> = {
@@ -61,7 +62,7 @@ const phrase: Record<Colour, string> = {
 type TaskFrame = { participant: Participant; task: number; location: string[] };
 /** The second frame's state: the same task's outcome for each of the six. */
 type SampleFrame = { participant: Participant; task: number; outcomes: { participant: Participant; colour: Colour; meaning: string }[] };
-export function frames(p: Participant): [StagedStep<TaskFrame>, StagedStep<SampleFrame>] {
+export function frames(p: Participant): [Illustration<TaskFrame>, Illustration<SampleFrame>] {
   const n = gaveUp(p)[0]!;
   const outcomes = PARTICIPANTS.map(participant => {
     const colour = colourOf(n, participant);
@@ -85,7 +86,7 @@ export function frames(p: Participant): [StagedStep<TaskFrame>, StagedStep<Sampl
         answer: stuck === 1 ? 'Yes' : 'No',
       },
       caption: `The task read: ${task(n).text}. This schematic shows where the command sat; it is not a screenshot of Files. ${observations[n]} Would someone else find it in the same place?`,
-      state: { participant: p, task: n, location: locations[n]! },
+      example: { participant: p, task: n, location: locations[n]! },
       draw: (st, s) =>
         new Group(
           flow(s, st.location, { key: 'reader-flow' }),
@@ -98,7 +99,7 @@ export function frames(p: Participant): [StagedStep<TaskFrame>, StagedStep<Sampl
       title: `${people(stuck, true)} of the six gave up on ${named[n]}`,
       line: `The others: ${rest.join(', ')}.`,
       caption: `${p} gave up on ${named[n]}. ${peer} completed it without difficulty. Both faced the same command in the same place. ${row.includes('gray') ? 'Set aside attempts the study excluded. ' : ''}Everyone also completed another menu task, changing the sort order. Across tasks, did the same few people keep giving up?`,
-      state: { task: n, participant: p, outcomes },
+      example: { task: n, participant: p, outcomes },
       draw: (st, s) =>
         new Group(
           ...st.outcomes.map(({ participant: q, colour: color }, i) => {
@@ -124,13 +125,13 @@ export function frames(p: Participant): [StagedStep<TaskFrame>, StagedStep<Sampl
 }
 
 /** A proposed comparison. Neither group has run, so neither has an observed rate. */
-export function trial(): StagedStep<{ groups: string[][] }> {
+export function trial(): Illustration<{ groups: string[][] }> {
   return {
     id: 'trial',
     title: 'Would a visible Undo button help?',
     line: 'Run the same task with two new groups. Neither outcome is known.',
     caption: 'Randomly assign new users to the two versions. Give identical instructions, then compare the fraction who abandon Undo. If only the button group gets training, a better result could come from training. The six original sessions give us a reason to test this change, but no result for either new group.',
-    state: { groups: [['A', 'Menu only', 'Unknown'], ['B', 'Menu + button', 'Unknown']] },
+    example: { groups: [['A', 'Menu only', 'Unknown'], ['B', 'Menu + button', 'Unknown']] },
     draw: (st, s) => table(s, ['Group', 'Undo', 'Gave up'], st.groups, {
       key: 'trial', columns: [-5.3, 0, 5.3], at: [0, 2], gap: 1.6,
     }),

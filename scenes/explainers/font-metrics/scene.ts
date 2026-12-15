@@ -1,6 +1,5 @@
-import { Scene, Text } from '../../../src/index.ts';
-import { stage, setting, settingsOf, having } from '../../../explain/index.ts';
-import type { ExplainerMeta } from '../../../explain/index.ts';
+import { Text } from '../../../src/index.ts';
+import { explain, setting, having } from '../../../explain/index.ts';
 import { drawContext, label } from '../../../explain/drawing.ts';
 import { SAMPLE, GAP, SIZE, CUTS, phrase, drawLayout, drawAdvance, drawRulers, drawCuts } from './picture.ts';
 import type { CutsState } from './picture.ts';
@@ -15,10 +14,8 @@ const DIAGRAM = 'graph LR\n' + WORDS.map(([id, text]) => `${id}[${JSON.stringify
 /** The cuts' advances, and each diagram word's stretch once the layout is measured. */
 type FontState = CutsState & { stretch?: Record<string, number> };
 
-export default class FontMetrics extends Scene {
-  override state: FontState | { phase: 'unmeasured' } = { phase: 'unmeasured' };
-
-  static meta = {
+export default explain({
+  meta: {
     sources: ['https://github.com/googlefonts/ebgaramond'],
     textContext: 'explicit' as const,
     lettering: { faces: { sans: 'eb-garamond' }, styles: ['bold', 'italic'] as const },
@@ -30,14 +27,15 @@ export default class FontMetrics extends Scene {
         test: 'scene.test.ts: every Garamond glyph in the phrase advances less than a JetBrains Mono cell',
       },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [
+  },
+  settings: [
     setting('widths', 'Diagram widths', [['natural', 'Measured in EB Garamond'], ['recorded', 'Inter estimates']]),
-  ];
+  ],
+  headingSize: 0.6, style: 'pen-and-ink',
+  model: (): FontState | { phase: 'unmeasured' } => ({ phase: 'unmeasured' }),
+  async narrative(s, options) {
+    const widths = options.widths;
 
-  override async construct() {
-    const widths = settingsOf(this, FontMetrics).widths;
-    const s = stage(this, { headingSize: 0.6, style: 'pen-and-ink' });
     const drawing = s.drawing;
     const regular = phrase(drawing);
     const run = regular.shapeRun(SAMPLE, SIZE);
@@ -88,7 +86,7 @@ export default class FontMetrics extends Scene {
           options: ['Yes', 'No'],
           answer: spaces.some(g => g.ax > 0) ? 0 : 1,
         },
-        state: layout,
+        example: layout,
         draw: drawLayout,
       },
       {
@@ -101,7 +99,7 @@ export default class FontMetrics extends Scene {
         title: 'A phrase’s width is the sum of its glyphs’ advances',
         line: `Ticks: where each glyph hands the pen to the next. Dashed: the ${advance.pen.spaces.length} spaces.`,
         caption: `Each glyph moves the pen on by its advance, and the next glyph starts where the pen stopped. The dashed cells are spaces. They move the pen and the marker without adding ink. The ${advance.pen.starts.length} advances total ${advance.advance.toFixed(2)} units. Add the ${GAP} gap to locate the lower marker in the opening. Measure the face you draw: each face and cut gives the same text its own advances.`,
-        state: advance,
+        example: advance,
         describe: (st) => `A tick under “${SAMPLE}” at each of its ${st.pen.starts.length - 1} pen positions, and dashed cells around its ${st.pen.spaces.length} spaces`,
         draw: drawAdvance,
       },
@@ -110,7 +108,7 @@ export default class FontMetrics extends Scene {
         title: `The upper marker went ${GAP} past a JetBrains Mono ruler`,
         line: 'Upper ticks: Garamond’s advances, as drawn. Lower: JetBrains Mono’s, as measured.',
         caption: `Follow the slanted line just after “Ink”. The rulers differ by ${inkError.toFixed(2)} there. Shifting by ${correction.toFixed(2)} would overshoot by ${(correction - inkError).toFixed(2)}. Every Garamond glyph here advances less than Mono’s ${monoRun.glyphs[0]!.ax.toFixed(2)}, so the error grows as you add letters. At the full length that same shift takes the solid dot exactly to the ring.`,
-        state: rulers,
+        example: rulers,
         describe: (st) => {
           const { drawn, measured, markers } = st.rulers;
           return `“${SAMPLE}” in Garamond, as in the opening’s upper row, with its filled marker ${markers.measured.toFixed(2)} units from the start. Under it, two rulers from the same start: Garamond’s ${drawn.length - 1} advances, ending at ${drawn.at(-1)!.toFixed(2)}, and JetBrains Mono’s, ending at ${measured.at(-1)!.toFixed(2)}; thin lines join matching pen stops and spread apart glyph by glyph. A filled marker ${(markers.measured - measured.at(-1)!).toFixed(1)} past the Mono ruler’s end, a ring ${(markers.drawn - drawn.at(-1)!).toFixed(1)} past Garamond’s`;
@@ -123,12 +121,11 @@ export default class FontMetrics extends Scene {
     // records, and are described from them.
     const advances = Object.fromEntries(CUTS.map(cut => [cut, phrase(drawing, cut).advance()]));
     const extra = advances.Bold! - advances.Regular!;
-    await this.step('cuts', {
+    await s.step({ id: 'cuts', draw: [],
       title: 'Bold and italic are faces of their own, with their own advances',
       line: `Same text, size ${SIZE}: three cuts, three widths.`,
       caption: `Regular ends at the Garamond ruler’s ${advances.Regular!.toFixed(2)} units. Keep the ring ${GAP} beyond that point and change the text to Bold. What gap remains? Bold advances ${extra.toFixed(2)} units farther, leaving about ${(GAP - extra).toFixed(2)}. Even within one family, measure the cut you draw.`,
     });
-    await s.clear();
     this.state = { ...rulers, advances };
     const rows = s.view((st, _, ctx) => drawCuts(having(st, 'advances'), ctx));
     s.opening(rows);
@@ -140,7 +137,7 @@ export default class FontMetrics extends Scene {
     });
 
     // 5. The same rule for a diagram: its boxes come from whichever widths the layout measured.
-    await this.step('diagram', {
+    await s.step({ id: 'diagram', draw: [],
       title:
         widths === 'natural'
           ? 'Measured in EB Garamond first, each box fits its word'
@@ -151,7 +148,6 @@ export default class FontMetrics extends Scene {
           : 'Under each box: how far its word was stretched to fit the width Inter would need.',
       caption: widths === 'natural' ? 'Rayner measures Ink and Paper in EB Garamond before the layout sizes their boxes. Both words keep their natural proportions, so both stretch factors are ×1.000. Try Inter estimates. Compare the factors below Ink and Paper. Would dividing both by the factor for Ink restore Paper too?' : 'The layout used Inter estimates, then the renderer fitted the Garamond words to those recorded widths. Each factor is a word’s recorded width over its own Garamond advance, and Paper’s is larger than Ink’s, so no single scale turns Inter widths into Garamond ones. Divide both by the factor for Ink. Paper stays stretched. Switch to measured widths to see both return to ×1.000.',
     });
-    await s.clear();
     const d = await s.show(widths === 'natural' ? { source: DIAGRAM, lettering: 'natural' } : { source: DIAGRAM });
     // Each word's stretch, from the width the captured layout recorded for it, goes into the state,
     // and the notes say what the state holds: the diagram is shown by a view that draws a note under
@@ -179,5 +175,5 @@ export default class FontMetrics extends Scene {
     await s.change({ state: { ...this.state, stretch }, runTime: 0.35 });
     const subjects = new Set([d.link(WORDS[0][0], WORDS[1][0]).id, ...WORDS.flatMap(([id]) => [id, `note:${id}`])]);
     s.opening(...dv.current.family().filter((m) => subjects.has(m.key ?? '')));
-  }
-}
+  },
+});

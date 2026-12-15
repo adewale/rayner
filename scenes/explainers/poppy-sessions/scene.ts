@@ -1,7 +1,7 @@
-import { AnimationGroup, Scene } from '../../../src/index.ts';
+import { AnimationGroup } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import { answerOf, setting, settingsOf, stage, Machine } from '../../../explain/index.ts';
-import type { ExplainerMeta, Transition } from '../../../explain/index.ts';
+import { answerOf, setting, explain, Machine } from '../../../explain/index.ts';
+import type { Transition } from '../../../explain/index.ts';
 import { POPPY_STAGE, beats, flight, storyPlayer, storyStates } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
 import { OTHER_USER, STEPS, TAMPERS, next, receive, renewedExchange, start } from './model.ts';
@@ -18,8 +18,8 @@ import type { Shown } from './picture.ts';
 // punches it check by check, in the order 5.2 and 5.3 give: down the chain, then down the claims,
 // until one check breaks. The answer appears only after the punching. Each tamper is an authored
 // transition, so the reader's own presses move as the story's do.
-export default class Sessions extends Scene {
-  static meta = {
+export default explain({
+  meta: {
     watch: [{source:'model',key:'sent',label:'Request sent'}, {source:'shown',key:'links',label:'Links on the ticket'}] as const,
     sources: [
       'https://personalagentprotocol.org/docs/1.0/spec',
@@ -30,19 +30,19 @@ export default class Sessions extends Scene {
       { says: 'never touches a request', test: 'model.test.ts: a header signed directly by a published key' },
       { says: 'every User ID its own delegated key', test: 'model.test.ts: one delegated key per User ID' },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [
+  },
+  settings: [
     setting('company', 'The Company remembers', [
       ['remembers', 'jtis and keys (optional)'],
       ['required', 'nothing optional'],
     ]),
-  ];
-  override state: SealWorld = start(settingsOf(this, Sessions).company);
-  override shown: Shown = { links: 0 };
-
-  override async construct() {
+  ],
+  ...POPPY_STAGE,
+  model: (options): SealWorld => start(options.company),
+  shown: { links: 0 } as Shown,
+  async narrative(s) {
     const { policy } = this.state, remembers = policy === 'remembers';
-    const s = stage(this, POPPY_STAGE);
+
     const world = s.view(drawWorld);
     const showTicket = (shown: Shown) => {
       return s.change({ shown });
@@ -151,15 +151,14 @@ export default class Sessions extends Scene {
 
     const late = alternate('late'), lateVerdict = late.verdict;
 
-    await this.step('stranger', {
+    await s.step({ id: 'stranger', draw: world, describe: () => sayWorld(this.state, this.shown),
       title: 'One signed request, two clocks',
       line: 'Signed at 00:13:20. The signing key lasts until 06:00.',
       caption:
         'Your agent signs a jacket exchange. The seal is the signed Session header in Poppy, the Personal Agent Protocol. Imagine two deliveries of those same bytes, one now and one at 00:15:20. The key is still good. Does that make both deliveries fresh?',
     });
-    await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
 
-    await this.step('address', {
+    await s.step({ id: 'address',
       title: 'The sender’s name is an address',
       kind: 'detail',
       line: 'The iss URL leads to the agent’s public keys.',
@@ -168,7 +167,7 @@ export default class Sessions extends Scene {
     });
     await showTicket({ links: 1 });
 
-    await this.step('delegation', {
+    await s.step({ id: 'delegation',
       title: 'The published key never touches a request',
       line: 'The shop allows 60 seconds for a signed request.',
       predict: {
@@ -180,7 +179,7 @@ export default class Sessions extends Scene {
     });
     await showTicket(ALL_SHOWN);
 
-    await this.step('send', {
+    await s.step({ id: 'send',
       title: 'The original arrives in time',
       line: remembers ? `All ${sent.passed.length} checks hold, two of them optional.` : `All ${sent.passed.length} required checks hold.`,
       caption: `The original gets ${sent.answer.status}. Compare a copy arriving at 00:15:20. The request is 120 seconds old, twice the limit. The shop rejects its signing time (iat) with ${lateVerdict.answer.status} even though the delegation lasts until 06:00. Inspect “An exact copy, two minutes later” to see where the ticket tears. ${
@@ -189,7 +188,7 @@ export default class Sessions extends Scene {
     });
     await play();
 
-    await this.step('moved', {
+    await s.step({ id: 'moved',
       title: 'Copied to another address',
       kind: 'detail',
       line: 'Another URL, or another shop: refused.',
@@ -197,7 +196,7 @@ export default class Sessions extends Scene {
     });
     await play();
 
-    await this.step('signer', {
+    await s.step({ id: 'signer',
       title: 'Can a fresh copy still fail?',
       line: 'What if the original request arrives again ten seconds after signing?',
       predict: { options: ['Accepted', 'Refused'], answer: replay.answer.status === 200 ? 'Accepted' : 'Refused' },
@@ -208,14 +207,14 @@ export default class Sessions extends Scene {
 
     const fresh = renewedExchange();
     const checked = receive(fresh.request, fresh.now, policy, expired.memory);
-    await this.step('clock', {
+    await s.step({ id: 'clock',
       title: 'Age and reuse are separate checks',
       line: `Quick copy ${replay.answer.status}. Fresh request with expired delegation ${expired.last!.verdict.answer.status}.`,
       caption: `After ten seconds ${remembers ? 'the shop recognises the request ID (jti) and refuses the copy.' : 'the shop skips the jti check and answers ' + replay.answer.status + '.'} At 07:00 a thief signs a new request with the leaked key. The timestamp is fresh. The pictured request gets ${expired.last!.verdict.answer.status} because the delegation expired at 06:00. Must the Session ID change? Assume the Session is still open. Imagine a different request signed with newly delegated key ${fresh.request.session.signedBy}, keeping ID ${fresh.request.session.sid}. The header ${checked.failed ? 'fails' : 'passes'}. Without a token the exchange gets ${checked.answer.status}.`,
     });
     await play();
 
-    await this.step('one-user', {
+    await s.step({ id: 'one-user',
       title: 'One key, one User',
       line: 'Change the memory setting. Which copy changes verdict?',
       caption: remembers
@@ -228,7 +227,7 @@ export default class Sessions extends Scene {
     // the agent sends. The picture is the model's state after those two tampers, from the start.
     if (remembers) {
       const first = alternate('other-user');
-      await this.step('first-use', {
+      await s.step({ id: 'first-use',
         title: 'If the leaked key comes first',
         line: 'The shop refuses your own request.',
         kind: 'detail',
@@ -240,12 +239,12 @@ export default class Sessions extends Scene {
     // The minute-old limit is independent of optional replay memory and the
     // delegation's lifetime. Keep the eight tamper controls, and show this other
     // history as a separately keyed detail, as with the leaked key used first.
-    await this.step('late-copy', {
+    await s.step({ id: 'late-copy',
       title: 'An exact copy, two minutes later',
       line: 'The delegation is valid. The request is too old.',
       kind: 'detail',
       caption: `The same sealed exchange arrives two minutes after it was signed. The delegation still lasts until 06:00, and every signature holds, but the when row tears at iat: ${lateVerdict.answer.reason}. Both kinds of Company refuse it with ${lateVerdict.answer.status} ${lateVerdict.answer.error}, before the optional jti check. A fresh delegation alone would not make this old header fresh.`,
     });
     await late.show();
-  }
-}
+  },
+});

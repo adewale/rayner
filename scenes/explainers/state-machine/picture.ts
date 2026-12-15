@@ -26,7 +26,7 @@ export function frames(stage: Stage, which: When, predict: { options: string[]; 
           ? 'You create a WebSocket and, on the very next line, call ws.send("bye"). The server has not answered the handshake yet. Does send() throw, send the message, or return without sending it?'
           : 'Your socket opens, and its open handler sends "hi", calls ws.close(), then calls ws.send("bye") on the next line. Does that last send() throw, send the message, or return without sending it?',
       predict,
-      state: { lines: [...program.lines], ask: program.ask, server: program.server },
+      example: { lines: [...program.lines], ask: program.ask, server: program.server },
       draw: (st, s) => {
         // The program, and right under it what the server has done, so a phone's opening holds both.
         const program = code(s, st.lines, { at: [0, 0.9], size: 0.42, lit: { lines: st.ask, as: 'asked about' }, key: 'program' });

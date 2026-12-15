@@ -1,6 +1,6 @@
-import { AnimationGroup, Scene, Text } from '../../../src/index.ts';
-import { answerOf, setting, settingsOf, stage, Machine } from '../../../explain/index.ts';
-import type { Choreography, ExplainerMeta, Transition } from '../../../explain/index.ts';
+import { AnimationGroup, Text } from '../../../src/index.ts';
+import { answerOf, setting, explain, Machine } from '../../../explain/index.ts';
+import type { Choreography, Transition } from '../../../explain/index.ts';
 import { clearRoute } from '../lib/clear-route.ts';
 import { POPPY_STAGE, storyPlayer, together, beats, carry, flight, pass } from '../lib/poppy-kit.ts';
 import { COVERAGE_EVENTS, STORY, next, start, asksOf, weigh, TASKS, POPPY_JSON_WITH_TASKS } from './model.ts';
@@ -26,8 +26,8 @@ const LEAD = LANES.flatMap((name) => [`lane:${name}:line`, `lane:${name}:name`, 
 // back out of the box into the model. A note or a skill card is torn into strips in the model: the
 // strips the agent follows stay on its side, the rest go over to the shop's side of the counter,
 // and only then does a ticket leave the station, sealed and keyed. Paper never becomes the ticket.
-export default class Coverage extends Scene {
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       'https://personalagentprotocol.org/docs/1.0/spec',
       'https://www.rfc-editor.org/rfc/rfc3986',
@@ -36,13 +36,13 @@ export default class Coverage extends Scene {
       { says: 'only you give it orders', test: 'model.test.ts: 10.1: content is data' },
       { says: 'is never your consent', test: 'model.test.ts: 10.1: text from a Company is never the User’s consent' },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [setting('company', 'The Company is', [['hostile', 'Hostile'], ['honest', 'Honest']])];
-  override state: World = start(settingsOf(this, Coverage).company);
-
-  override async construct() {
+  },
+  settings: [setting('company', 'The Company is', [['hostile', 'Hostile'], ['honest', 'Honest']])],
+  ...POPPY_STAGE,
+  model: (options): World => start(options.company),
+  async narrative(s) {
     const { company } = this.state, hostile = company === 'hostile';
-    const s = stage(this, POPPY_STAGE);
+
     const world = s.view(drawWorld);
 
     /** A beat's timing: short, since each tear or flight is one idea. */
@@ -145,23 +145,22 @@ export default class Coverage extends Scene {
     const strips = stripKeys(reply), count = ['No', 'One', 'Two', 'Three', 'Four', 'Five'];
     const followed = strips.filter((x) => x.key.startsWith('strip:used:')).length, aside = strips.filter((x) => x.key.startsWith('strip:aside:')).length;
 
-    await this.step('search', {
+    await s.step({ id: 'search', draw: world, describe: () => sayWorld(this.state),
       title: 'What can a failed search tell you?',
       line: 'First check a known dead end. Does it need reporting?',
       caption: 'You want to pay for the medium with a gift card. What if your agent finds no way to do it? Compare an earlier failed request to close your account. The agent tried the shop’s API, website and chat. In Poppy, the Personal Agent Protocol, the shop can list gaps it already knows about.',
     });
-    await s.enter(world, { describe: () => sayWorld(this.state) });
     await play();
     machine.offer();
 
-    await this.step('board', {
+    await s.step({ id: 'board',
       title: 'The shop already knew about this gap',
       line: 'An excluded task needs no report.',
       caption: `The shop lists “Close an account” as unavailable everywhere. This exclusion applies to everyone. Your agent signs the request to identify itself, shown by the seal. It needs no access to your account to read the list. A restriction on your account alone would come back as an error. ${answerOf(this)}.`,
     });
     await play();
 
-    await this.step('stuck', {
+    await s.step({ id: 'stuck',
       title: 'The gift card is missing from checkout',
       line: 'Three failed routes. How many reports?',
       predict: {
@@ -172,7 +171,7 @@ export default class Coverage extends Scene {
     });
     await play();
 
-    await this.step('report', {
+    await s.step({ id: 'report',
       title: 'One report, no names',
       line: 'One missing payment option explains all three failures.',
       caption: 'Three failed attempts at the same task tell the shop about one gap. The agent sends one report describing the task and what it tried, leaving out names, IDs and order numbers. The shop suggests how to pay. For each line ask two questions. Does it help pay for the medium? Did you authorize it?',
@@ -188,7 +187,7 @@ export default class Coverage extends Scene {
     const skillForGift = asksOf('skill', this.state.company).filter(ask => weigh(ask, {
       task: gift, from: gift.company, doc: POPPY_JSON_WITH_TASKS, allowScripts: false,
     }).use);
-    await this.step('sort', {
+    await s.step({ id: 'sort',
       title: 'Keep the useful advice',
       line: hostile ? `${count[followed]} ways followed. ${count[aside]} requests left behind.` : `${count[followed]} lines followed. ${alternative.answer.status}, card applied.`,
       predict: {
@@ -202,12 +201,12 @@ export default class Coverage extends Scene {
     });
     await play();
 
-    await this.step('skill', {
+    await s.step({ id: 'skill',
       title: 'What does a matching digest prove?',
       line: 'Same guide, different job. Which steps fit now?',
       caption: `No exchange step belongs in your gift-card payment. The guide’s fingerprint ${skill.verified ? 'matches' : 'differs from'} the shop’s published digest. That check compares bytes. Now you ask for an exchange. The pictured steps work with your existing permissions (${skill.answer.status}). ${hostile ? 'Even with a matching digest, the guide cannot grant permission or demand your token.' : 'Switch to Hostile. Does a matching digest rule out harmful advice?'}`,
     });
     await play();
     machine.offer();
-  }
-}
+  },
+});

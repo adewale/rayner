@@ -12,7 +12,9 @@ import { Resvg } from '@resvg/resvg-js';
 import { toSvgString } from '../../../src/index.ts';
 
 const PeriodicGroupsExplainer = withIntent(PeriodicGroupsScene, readFileSync('scenes/explainers/periodic-groups/script.md', 'utf8'), 'scenes/explainers/periodic-groups/script.md');
-type PeriodicGroupsExplainer = PeriodicGroupsScene;
+type PeriodicGroupsExplainer = InstanceType<typeof PeriodicGroupsScene>;
+const part = (scene: import('../../../src/index.ts').Scene, key: 'table' | 'notes') =>
+  scene.mobjects.find(m => m.key === 'periodic:' + key) as View | undefined;
 const project = loadProject(PeriodicGroupsExplainer, 'scenes/explainers/periodic-groups');
 
 test('retiring symbols remain above crossing cell papers while the rows stack', async () => {
@@ -38,7 +40,7 @@ test('retiring symbols remain above crossing cell papers while the rows stack', 
       assert.ok(scene instanceof PeriodicGroupsExplainer);
       if (scene.currentStep?.name === 'stack') {
         if (began < 0) began = scene.time;
-        const table = scene.table!.current;
+        const table = part(scene, 'table')!.current;
         if (poison) {
           // Restore the former chapter paint order, without changing any geometry,
           // alpha, keys or routes: each paper follows the previous symbol.
@@ -102,8 +104,8 @@ test('the table and note text follow the recorded state at every resting step', 
   await loadFonts();
   for (const element of ['na', 'cl', 'fe', 'cu', 'he']) {
     const Scene = withSettings(PeriodicGroupsExplainer, { element });
-    assert.equal(await assertViewFollowsState(Scene, (scene) => (scene as PeriodicGroupsExplainer).table as View | null), 6, `${element}: table`);
-    assert.equal(await assertViewFollowsState(Scene, (scene) => (scene as PeriodicGroupsExplainer).notes as View | null), 6, `${element}: notes`);
+    assert.equal(await assertViewFollowsState(Scene, (scene) => part(scene, 'table')), 6, `${element}: table`);
+    assert.equal(await assertViewFollowsState(Scene, (scene) => part(scene, 'notes')), 6, `${element}: notes`);
   }
 });
 
@@ -155,7 +157,7 @@ test('reader descriptions match the run fills and complete block fills in every 
         assert.equal(Boolean(scene.state.blocks), blocks, label);
         const colours = step.name === 'column' ? { '#f7f2e8': 118 } : step.name === 'family' ? expected.family
           : step.name === 'blocks' ? trailColours(expected.trail) : allBlocks;
-        const table = (scene as PeriodicGroupsExplainer).table!.current.family();
+        const table = part(scene, 'table')!.current.family();
         const cells = table.filter((m): m is Rectangle => m instanceof Rectangle && m.style.fill !== 'none');
         assert.equal(cells.length, Object.values(colours).reduce((sum, n) => sum + n, 0), `${label}: complete cell inventory`);
         const fills: Record<string, number> = {};
@@ -170,7 +172,7 @@ test('reader descriptions match the run fills and complete block fills in every 
         const words = table.filter((m): m is Text => m instanceof Text).map((t) => t.text);
         if (step.name === 'fill') {
           assert.ok(!words.some((w) => /columns/.test(w)), `${label}: no column strip before the table exists`);
-          const said = (scene as PeriodicGroupsExplainer).notes!.current.family()
+          const said = part(scene, 'notes')!.current.family()
             .filter((m): m is Text => m instanceof Text).map((t) => t.text);
           assert.deepEqual(said.filter((w) => w.startsWith('= ')), ['= 2', '= 8', '= 8', '= 18', '= 18', '= 32', '= 32'], `${label}: row lengths`);
           for (const w of ['run of 2', 'run of 6', 'run of 10', 'run of 14']) assert.ok(said.includes(w), `${label}: legend ${w}`);
@@ -251,7 +253,7 @@ test('the opening comparison and the answer note show the independently expected
       async frame() {},
       async stepEnd(scene, step) {
         if (!['column', 'stack', 'blocks'].includes(step.name)) return;
-        const picture = (scene as PeriodicGroupsExplainer).notes!.current;
+        const picture = part(scene, 'notes')!.current;
         const parts = picture.family();
         const one = (key: string): Mobject => {
           const found = parts.filter((m) => m.key === key);
@@ -274,7 +276,7 @@ test('the opening comparison and the answer note show the independently expected
         if (step.name === 'stack') {
           words(stacked[element]!);
           // Stacking puts helium's run of 2 at the left, so helium sits over beryllium until blocks moves it.
-          const table = (scene as PeriodicGroupsExplainer).table!.current.family();
+          const table = part(scene, 'table')!.current.family();
           const cell = (z: number) => {
             const found = table.find(m => m.key === `periodic-cell:${z}`);
             assert.ok(found instanceof Rectangle, `schematic retains cell ${z}`);
@@ -322,7 +324,7 @@ test('the opening comparison and the answer note show the independently expected
             previousY = said.center()[1]; lines++;
           }
           // Helium's run alone would put it in column 2: the dashed He? cell sits over beryllium.
-          const table = (scene as PeriodicGroupsExplainer).table!.current.family();
+          const table = part(scene, 'table')!.current.family();
           const ghost = table.filter((m) => m instanceof Text && m.text === 'He?');
           assert.equal(ghost.length, element === 'he' ? 1 : 0, `${element}: He? only in helium's case`);
           if (ghost.length) {

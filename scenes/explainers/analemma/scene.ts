@@ -1,46 +1,43 @@
-import { Scene } from '../../../src/index.ts';
-import { answerOf, stage } from '../../../explain/index.ts';
+import { answerOf, explain } from '../../../explain/index.ts';
 import { date, earth, noon, observations, sundial, TILT, YEAR } from './model.ts';
 import type { State } from './model.ts';
 import { sky, dial } from './picture.ts';
 
-const expose = (day: number): State => ({ ...earth, day, through: day });
-const scan = (from: number, to: number) => (t: number) => expose(from + t * (to - from));
+const expose = (day: number) => ({ day, through: day });
 
-export default class Analemma extends Scene {
-  override state = expose(0);
-  override shown = { level: false };
-  static meta = { sources: [
+export default explain({
+  meta: { sources: [
     'https://aa.usno.navy.mil/faq/eqtime',
     'https://gml.noaa.gov/grad/solcalc/solareqns.PDF',
     'https://en.wikipedia.org/wiki/Analemma',
-  ] };
-  override async construct() {
-    const s = stage(this, { style: 'github-light', headingSize: 0.6 });
+  ] },
+  style: 'github-light', headingSize: 0.6,
+  model: (): State => ({ ...earth, ...expose(0) }),
+  shown: { level: false },
+  async narrative(s) {
     // The clock can move over a finished exposure without retaking it.
     const exposure = s.observe(observations);
     const sun = s.observe((st: State) => st.day === st.through ? exposure(st).at(-1)! : noon(st.day, st));
     await s.steps([
       { id: 'camera', title: 'One photo every day at noon',
         line: 'Face south. Keep the camera still and the clock on GMT.',
-        caption: 'Start on 1 January in Greenwich, England. The large dot marks the Sun at 12:00. It’s just left of due south. The chart on the right spreads out the sideways motion so you can see it. Its middle line is south, where the Sun crosses at sundial noon.',
-        state: expose(0) },
+        caption: 'Start on 1 January in Greenwich, England. The large dot marks the Sun at 12:00. It’s just left of due south. The chart on the right spreads out the sideways motion so you can see it. Its middle line is south, where the Sun crosses at sundial noon.' },
       { id: 'late', opening: ['sun:', 'date', 'reading'], title: 'Two clocks disagree',
         line: 'The pale dots mark noons five days apart.',
         caption: 'By 11 February the clock says twelve but a sundial reads 11:46. The Sun still has about 14 minutes to travel before it reaches due south. Look for the short horizontal line from the middle to the dot. Each thin vertical guide is ten minutes from the centre.',
-        stateAt: scan(0, 41), runTime: 2 },
+        change: expose(41), runTime: 2 },
       { id: 'high', title: 'The Sun climbs through spring',
         line: 'The camera stays put. The noon Sun is now high above the roof.',
         caption: 'Earth’s axis leans about 23½° and keeps pointing almost the same way as Earth orbits the Sun. In June the northern half leans towards the Sun. That raises the noon Sun in Greenwich. Watch it come back down. Will it retrace the same path?',
-        stateAt: scan(41, 171), runTime: 4 },
+        change: expose(171), runTime: 4 },
       { id: 'early', shown: { level: true }, title: 'It comes down the other side',
         line: 'Follow both level lines. Which side of south is the Sun on in November?',
         caption: 'On 3 November the Sun has already passed south when the clock strikes twelve. The sundial reads 12:16. Look back at the February part of the curve, at nearly the same height. One dot falls east of south and the other west. That separation makes a loop.',
-        stateAt: scan(171, 306), runTime: 4 },
+        change: expose(306), runTime: 4 },
       { id: 'year', shown: { level: false }, title: 'A year makes an analemma',
         line: 'Each point is a different day at the same clock time.',
         caption: 'An analemma is the pattern of the Sun’s positions seen from one place at the same clock time throughout a year. Follow the Sun from morning to evening and you’d see an arc. Here every dot is a noon. Why are the two loops different sizes?',
-        stateAt: scan(306, YEAR), runTime: 2.2 },
+        change: expose(YEAR), runTime: 2.2 },
       { id: 'round', title: 'Give Earth a circular orbit',
         line: 'Keep the tilt. Watch the small loop grow and the large one shrink.',
         caption: 'As Earth orbits, it has to turn a little extra each day to face the Sun again. It travels faster in January than in July, so the extra turn varies. A circle removes that change of speed. The loops become equal, yet the eight survives. How can the sundial still get ahead and fall behind?',
@@ -69,5 +66,5 @@ export default class Analemma extends Scene {
       const side = Math.abs(p.minutes) < 0.01 ? 'due south' : p.minutes < 0 ? 'east of south' : 'west of south';
       return `${date(st.day)}, 12:00 GMT. The Sun is ${side}. Sundial time ${sundial(p.minutes)}. Axis tilt ${st.tilt.toFixed(1)}°. ${st.eccentricity ? 'Elliptical' : 'Circular'} orbit. ${st.through === YEAR ? 'A full year of noons.' : 'Exposures through ' + date(st.through) + '.'}`;
     } });
-  }
-}
+  },
+});

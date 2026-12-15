@@ -122,7 +122,7 @@ export function frames(stage: Stage, seed: number, opts?: StagedStepsOptions): P
         options: ['Identical strokes', 'Different strokes on the same route'],
         answer: between > 0 ? 1 : 0,
       },
-      state: { seeds: { first: SEEDS.first, second: SEEDS.second }, apart: apart.map((d) => Number(d.toFixed(3))), fromLayout: fromLayout.map((d) => Number(d.toFixed(3))) },
+      example: { seeds: { first: SEEDS.first, second: SEEDS.second }, apart: apart.map((d) => Number(d.toFixed(3))), fromLayout: fromLayout.map((d) => Number(d.toFixed(3))) },
       draw: (st, s) =>
         new Group(
           ...laid.map((b) => path([...boxPolygon(b), boxPolygon(b)[0]!], DASHED, 0.03, 0.8, '0.12 0.1')),
@@ -137,7 +137,7 @@ export function frames(stage: Stage, seed: number, opts?: StagedStepsOptions): P
       title: 'With the route fixed first, two drawings stay on it',
       line: 'Blue band: the route the layout fixed. Grey and dark: two drawings of it.',
       caption: `The largest gap between matching box corners is ${worst.toFixed(2)} units. Trace a fixed route with the same two seeds and the largest gap between strokes is about ${between.toFixed(3)} units. Look inside the magnifier. A damped spring pulls the pen toward the route. The fix is to lay the chart out first and let the hand only trace it, so a new drawing changes each stroke’s wobble and leaves every box where the layout put it.`,
-      state: { seed, seeds: { first: SEEDS.first, second: SEEDS.second }, stray, between, target, ink: seed === SEEDS.first ? ink.first : ink.second },
+      example: { seed, seeds: { first: SEEDS.first, second: SEEDS.second }, stray, between, target, ink: seed === SEEDS.first ? ink.first : ink.second },
       draw: (st, s) => {
         const { ink, far, lensed } = traced(st.target, st.seeds);
         const lens = new Circle({ radius: LENS * ZOOM, stroke: s.look.soft, strokeWidth: 0.025, fill: s.look.paper, fillOpacity: 1 }).moveTo(INSET as Vec);

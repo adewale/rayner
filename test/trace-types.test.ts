@@ -105,7 +105,7 @@ test('the classes withSettings and bindSnapshots bind, and loadProject, keep the
   assert.equal(bound.steps[0]!.after.items[0], 'a');
   const project = await loadProject(LatestSearch, 'scenes/explainers/latest-search', {
     atRest(scene, step) {
-      same<typeof scene, LatestSearch>(true);
+      same<typeof scene, InstanceType<typeof LatestSearch>>(true);
       same<typeof step, EndedStep>(true);
     },
   });

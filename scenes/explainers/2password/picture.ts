@@ -18,7 +18,7 @@ export function frames(stage: Stage, answer: string, launched: ReturnType<typeof
       },
       caption:
         'Paste an API key into chat and it stays in the conversation. Instead the agent sends a name. If you replace the value under that name, what changes next time?',
-      state: { needs: 'API_KEY', agentHasValue: false },
+      example: { needs: 'API_KEY', agentHasValue: false },
       draw: (st, s) =>
         new Group(
           flow(s, ['Agent', '?', 'Application'], { key: 'reader-flow' }),
@@ -32,7 +32,7 @@ export function frames(stage: Stage, answer: string, launched: ReturnType<typeof
       title: 'Answer: only the app gets a different value',
       line: `Switch the fictional key. The reference stays the same.`,
       caption: `${answer}. Switch the fictional key and launch again. Follow the same reference from the agent to op. Each time, op looks up the current value in the vault. The app receives that value, so you still need to trust the app.`,
-      state: { ref, value, agentHasValue: false, childHasValue: !!value },
+      example: { ref, value, agentHasValue: false, childHasValue: !!value },
       draw: (st, s) =>
         new Group(
           flow(s, ['Agent', 'op CLI', 'Application'], { key: 'reader-flow' }),

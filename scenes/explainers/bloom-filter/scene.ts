@@ -1,6 +1,4 @@
-import { Scene } from '../../../src/index.ts';
-import { setting, settingsOf, stage } from '../../../explain/index.ts';
-import type { ExplainerMeta } from '../../../explain/index.ts';
+import { setting, explain } from '../../../explain/index.ts';
 import { bloomStory, locations, owners, saturation, ROW_EVENTS, rowStart, rowNext } from './model.ts';
 import type { Row } from './model.ts';
 import { drawInsertion, drawLookup, drawFull, drawPipeline, drawRow, describeRow, sources } from './picture.ts';
@@ -12,10 +10,8 @@ const pct = (x: number) => percent(x, { under1: { digits: 2 } });
 
 const count = (n: number) => numberWord(n, { zero: 'none' });
 
-export default class BloomFilter extends Scene {
-  override state: Row = rowStart(Number(settingsOf(this, BloomFilter).bits) as 16 | 32);
-
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       'https://doi.org/10.1145/362686.362692',
       'https://www.jasondavies.com/bloomfilter/',
@@ -37,9 +33,11 @@ export default class BloomFilter extends Scene {
       { says: 'Keep taking names and the row only fills', test: 'model.test.ts: the row only fills' },
       { says: 'From then on every name finds three 1s', test: 'model.test.ts: a full row says maybe to every name' },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [setting('bits', 'Filter memory', [['16', '16 bits'], ['32', '32 bits']])];
-  override async construct() {
+  },
+  settings: [setting('bits', 'Filter memory', [['16', '16 bits'], ['32', '32 bits']])],
+  style: 'github-light', headingSize: 0.6,
+  model: (options): Row => rowStart(Number(options.bits) as 16 | 32),
+  async narrative(s) {
     const { size } = this.state;
     const m = bloomStory(size),
       other = bloomStory(size === 16 ? 32 : 16),
@@ -64,21 +62,21 @@ export default class BloomFilter extends Scene {
     const zeros = probe.locations.filter(j => !m.bits[j]);
     const skipped = m.queries.filter((q) => !q.maybe).length,
       wasted = m.queries.filter((q) => q.maybe && !q.stored).length;
-    const s = stage(this, { style: 'github-light', headingSize: 0.6 });
+
     await s.steps([
       {
         id: 'question',
         title: 'Is this name taken? Can we skip the database?',
         line: `cat and dog are taken. ${size} bits in memory will try to answer first.`,
         caption: `You type a username. If it’s free, could we tell without reading the database? Start with ${size} empty bits. Watch which names change them.`,
-        state: empty, draw: drawInsertion,
+        example: empty, draw: drawInsertion,
       },
       {
         id: 'insert',
         title: `Taking cat sets bits ${listed(cat)}`,
         line: 'Three hash functions each turn the name into a position.',
         caption: `Each hash gives a number. Divide it by ${size} and use the remainder as a position, counting from zero. Set those bits to 1. Purple helps us follow cat, but the row itself stores only the 1s and keeps no trace of the name. Change the row size. Which positions change?`,
-        state: inserted, draw: drawInsertion,
+        example: inserted, draw: drawInsertion,
       },
       {
         id: 'shared',
@@ -89,21 +87,21 @@ export default class BloomFilter extends Scene {
         caption: shared.length
           ? `dog’s bits ${listed(dog)} take its brown fill. Bit ${listed(shared)} was already 1 from cat, so it stays 1; its fill shows both names, but the row records only the 1. When a name finds all its bits set, other names may have set every one of them, so the filter can only say maybe.`
           : `dog’s bits ${listed(dog)} take its brown fill, and none of them was already set by cat. The fills tell the names apart for us; the row itself holds ${m.setBits} identical 1s, and nothing in it says which name set bit ${dog[0]} or bit ${cat[0]}. When a name finds all its bits set, other names may have set every one of them, so the filter can only say maybe.`,
-        state: both, draw: drawInsertion,
+        example: both, draw: drawInsertion,
       },
       {
         id: 'absent',
         title: `${absent.word} finds a 0: definitely not taken`,
         line: `No database read: had ${absent.word} been taken, all three of its bits would be 1.`,
         caption: `Looking up ${absent.word} uses the same hashes as insertion. If the name had been inserted, its three bits would be set. It finds a 0, so it cannot have been inserted and the database read is skipped. This is an insert-only Bloom filter: taking names sets bits, and nothing clears them.`,
-        state: { ...both, query: absent, exactLookups: reads(1) }, draw: drawLookup,
+        example: { ...both, query: absent, exactLookups: reads(1) }, draw: drawLookup,
       },
       {
         id: 'present',
         title: `${present.word} finds three 1s: maybe, so ask the database`,
         line: `The row stays fixed. ${absent.word} hit a zero, but ${present.word} needs a database read.`,
         caption: `${present.word}’s bits ${listed(present.locations)} are all set. A taken name always finds its bits set, so the filter never wrongly says “not taken”. But three 1s could have been set by other names, so it can only say maybe and passes the check on; the database confirms ${present.word} is taken.`,
-        state: checked, draw: drawLookup,
+        example: checked, draw: drawLookup,
       },
       {
         id: 'predict',
@@ -112,7 +110,7 @@ export default class BloomFilter extends Scene {
         caption: `Only cat and dog are taken. Find bits ${listed(probe.locations)} in the row. Does one of them rule out ${probe.word}? Predict the verdict, then switch to ${other.size} bits and try the same name.`,
         // The reader commits before the next step answers; the answer is the model's lookup.
         predict: { options: ['Maybe', 'Definitely not'], answer: probe.maybe ? 'Maybe' : 'Definitely not' },
-        state: probeState, draw: (st, s) => drawLookup(st, s, 'predict'),
+        example: probeState, draw: (st, s) => drawLookup(st, s, 'predict'),
       },
       {
         id: 'false-positive',
@@ -125,7 +123,7 @@ export default class BloomFilter extends Scene {
         caption: probe.maybe
           ? `Read the fills: bit ${listed(sources(m.owners, probe.locations))}. The filter sees three 1s with no names attached, so it says maybe; the database is asked and answers not taken. That wasted read is a false positive: a maybe for a name that is not taken. With ${other.size} bits, ${probe.word} lands on ${listed(otherProbe.locations)}, and bit ${listed(otherProbe.locations.filter((j) => other.bits[j] === 0))} is still 0.`
           : `With ${size} bits, ${probe.word} lands on ${listed(probe.locations)}: bit ${listed(sources(m.owners, probe.locations))}. No name set bit ${listed(zeros)}, so ${probe.word} is definitely free and the database is not asked. ${m.setBits} of these ${size} bits are set, against ${other.setBits} of ${other.size} in the shorter row, so an untaken name is more likely to land on a 0 here.`,
-        state: { ...probeState, exactLookups }, draw: (st, s) => drawLookup(st, s, 'sources'),
+        example: { ...probeState, exactLookups }, draw: (st, s) => drawLookup(st, s, 'sources'),
       },
       {
         id: 'pipeline',
@@ -138,14 +136,14 @@ export default class BloomFilter extends Scene {
         title: `The filter skips ${counted(skipped, 'read', { words: true, zero: 'none' })} and wastes ${count(wasted)}`,
         line: `Over ${grouped(m.sampleSize)} untaken names, ${pct(s16.sampleFalsePositives / s16.sampleSize)} pass at 16 bits and ${pct(s32.sampleFalsePositives / s32.sampleSize)} at 32.`,
         caption: `The upper table follows each lookup: a 0 skips the database; maybe sends the question on. An untaken name gets through only when all three of its bits are already set. A longer row leaves more empty positions, making that harder. The lower table tries both rows on the same ${grouped(m.sampleSize)} untaken names: fewer pass the larger row, so fewer reads are wasted. These are measured results for this sample and these hashes.`,
-        state: { ...both, queries, exactLookups, setBits, passChance, sampleSize, sampleFalsePositives, sizes }, draw: (st, s) => drawPipeline(s, st),
+        example: { ...both, queries, exactLookups, setBits, passChance, sampleSize, sampleFalsePositives, sizes }, draw: (st, s) => drawPipeline(s, st),
       },
       {
         id: 'full', kind: 'detail',
         title: `After ${full.words.length} names, all ${size} bits are 1: always maybe`,
         line: `Keep taking names and the row only fills: ${absent.word}, ruled out earlier, now gets maybe too.`,
         caption: `Each name taken can fill more of the remaining zeros, and the ${ordinal(full.words.length)} name fills the last. From then on every name finds three 1s: the filter says maybe and sends every check to the database, saving no reads. The zeros were its only evidence. With these names the ${size}-bit row fills after ${full.words.length} and the ${other.size}-bit row after ${otherFull.words.length}; how long more memory helps depends on where the names’ bits land.`,
-        state: { ...empty, ...filled, stored: words, ruledOut: absent.word, exactLookups: full.lookups.filter(Boolean).length }, draw: drawFull,
+        example: { ...empty, ...filled, stored: words, ruledOut: absent.word, exactLookups: full.lookups.filter(Boolean).length }, draw: drawFull,
       },
     ]);
 
@@ -157,5 +155,5 @@ export default class BloomFilter extends Scene {
       events: ROW_EVENTS, next: rowNext, draw: (state, context) => drawRow(context, state), describe: describeRow,
       labels: { 'take eel': 'Take eel', 'take owl': 'Take owl', 'check wolf': 'Check wolf', 'check owl': 'Check owl', 'check cat': 'Check cat', 'check eel': 'Check eel', 'clear dog': 'Clear dog’s bits' },
     });
-  }
-}
+  },
+});

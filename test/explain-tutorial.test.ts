@@ -161,8 +161,8 @@ test('`rayner init --blank` writes an explainer to write: an unfilled intent hea
     assert.match(intent.questions[0]!.question + intent.questions[0]!.answer, /^TODO: .+TODO: /);
     // The oracle test fails, saying what to do; the scene imports the package and draws the model's state.
     assert.match(read('model.test.ts'), /assert\.fail\('TODO: replace this placeholder with the expected state from an independent source/);
-    assert.match(read('scene.ts'), /^import \{ Scene \} from 'rayner';\nimport \{ stage \} from 'rayner\/explain';\nimport \{ start \} from '\.\/model\.ts';/);
-    assert.match(read('scene.ts'), /id: 'start', state: start\(\)/);
+    assert.match(read('scene.ts'), /^import \{ explain \} from 'rayner\/explain';\nimport \{ start \} from '\.\/model\.ts';/);
+    assert.match(read('scene.ts'), /id: 'start', example: start\(\)/);
     assert.doesNotMatch(read('scene.ts'), /\bline:/, 'the starter needs only a title and caption');
     assert.match(read('scene.ts'), /caption: 'TODO: include the Answer sentence from script.md/);
     // Keep the same test for a fixed result with no input export and then for a
@@ -397,7 +397,7 @@ test('the shorter README picture still answers the starter question under both c
     const prefix = starter.match(/^[\s\S]*?const numeric = [^;]+;\n/)?.[0];
     assert.ok(prefix, 'the starter sets numeric before the shorter example');
     await cp('scenes/tutorial/sort', folder, { recursive: true });
-    await writeFile(scene, prefix + fragment + '  }\n}\n');
+    await writeFile(scene, prefix + fragment + '  }\n});\n');
     const model = join(folder, 'model.ts');
     const original = readFileSync(model, 'utf8');
     for (const input of [[10, 9, 1], [-1, 0, -2], [1000000, 2000000, 3000000], [9, 10, 1, 10]]) {

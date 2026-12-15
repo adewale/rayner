@@ -1,7 +1,7 @@
-import { AnimationGroup, Scene, Succession, Text, linear } from '../../../src/index.ts';
+import { AnimationGroup, Succession, Text, linear } from '../../../src/index.ts';
 import type { Animation, Mobject } from '../../../src/index.ts';
-import { answerOf, setting, settingsOf, stage, Machine } from '../../../explain/index.ts';
-import type { Choreography, ExplainerMeta, Transition } from '../../../explain/index.ts';
+import { answerOf, setting, explain, Machine } from '../../../explain/index.ts';
+import type { Choreography, Transition } from '../../../explain/index.ts';
 import { POPPY_STAGE, MARGIN, beats, flight, pass, route, storyPlayer } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
 import { CARDS, SIGN_IN_EVENTS, stepsOf, next, start } from './model.ts';
@@ -30,8 +30,8 @@ const PAGE = ['window:frame', 'window:host', 'window:page', 'page:title', 'page:
 // signature to the counter's desk, and the key and the tag come back from there; a poll runs to the
 // desk and back; a swapped code and a thief's copy come from outside, not from the page or the agent,
 // and stop before a barrier or apart; at sign-out the tag goes back to the desk.
-export default class SignIn extends Scene {
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       'https://personalagentprotocol.org/docs/1.0/spec',
       'https://www.rfc-editor.org/rfc/rfc6749',
@@ -53,14 +53,14 @@ export default class SignIn extends Scene {
       ),
       { says: 'can sign only as itself', test: 'model.test.ts: 4.4: a copied refresh token is useless without the agent’s client assertion' },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [setting('flow', 'Sign in with', [['direct', 'Direct Sign-In'], ['device', 'Device Sign-In']])];
-  override state: World = start(settingsOf(this, SignIn).flow);
-  override shown: Shown = { password: true };
-
-  override async construct() {
+  },
+  settings: [setting('flow', 'Sign in with', [['direct', 'Direct Sign-In'], ['device', 'Device Sign-In']])],
+  ...POPPY_STAGE,
+  model: (options): World => start(options.flow),
+  shown: { password: true } as Shown,
+  async narrative(s) {
     const { flow } = this.state, device = flow === 'device', story = stepsOf(flow);
-    const s = stage(this, POPPY_STAGE);
+
     const world = s.view(drawWorld);
 
     type Pt = [number, number];
@@ -292,13 +292,12 @@ export default class SignIn extends Scene {
     const firstKey = answers.find(answer => answer?.kind === 'tokens');
     if (!firstKey) throw new Error('the story expected tokens');
 
-    await this.step('password', {
+    await s.step({ id: 'password', draw: world, describe: () => sayWorld(this.state, this.shown),
       title: 'The shortcut: hand over your password',
       line: 'Can you let the agent look at your order before letting it change it?',
       caption:
         'You ask your AI agent to exchange a jacket at example.com. If it signs in with your password, the shop sees both of you as the same customer. If the shop wants to stop that agent, it can only block it entirely. It has no separate permissions to withdraw. How could you take away the agent’s access and keep your own? Poppy, the Personal Agent Protocol, gives you that choice.',
     });
-    await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
 
     await this.step('ask', device
       ? {
@@ -316,7 +315,7 @@ export default class SignIn extends Scene {
     this.shown = { password: false };
     await play();
 
-    await this.step('approve', {
+    await s.step({ id: 'approve',
       title: 'You sign in there, and approve less',
       line: 'Your password goes to the Company, and no further.',
       caption: `You sign in on the Company’s page, with your password or however example.com allows${device ? ', on your phone; opening the link approves nothing by itself' : ''}. You tick orders:read, to look first, and leave orders:write. You may approve fewer scopes than the agent asked for. That is the whole idea: ${answerOf(this)}.`,
@@ -367,7 +366,7 @@ export default class SignIn extends Scene {
     const replacement = after.find(w => w.last?.kind === 'tokens' && w.last.replaced)?.holds;
     if (!replacement) throw new Error('the second response should replace the grant');
     const allowed = (grant: typeof prior) => grant.scopes.includes('orders:write') ? 'read and exchange' : 'read only';
-    await this.step('reask', {
+    await s.step({ id: 'reask',
       title: 'Two boxes ticked, one tooth on the key',
       line: 'You tick both boxes. Which tag works before the new tokens arrive?',
       predict: { options: ['Old tag', 'New tag'], answer: prior.card === 0 ? 'Old tag' : 'New tag' },
@@ -376,14 +375,14 @@ export default class SignIn extends Scene {
     });
     await play();
 
-    await this.step('replace', {
+    await s.step({ id: 'replace',
       title: 'The new tag replaces the old',
       line: `Before delivery, ${allowed(prior)}. After delivery, ${allowed(replacement)}.`,
       caption: `Approval left tag ${CARDS[prior.card]} in use. When ${device ? 'the poll returned the tokens' : 'the agent redeemed the code'}, the agent received tag ${CARDS[replacement.card]} and a key with two teeth. The second tooth lets the agent change the order. Revoking the old tag leaves the account signed in. Switch sign-in routes. What delivers the new key?`,
     });
     await play();
 
-    await this.step('thief', {
+    await s.step({ id: 'thief',
       title: 'A copied tag opens nothing',
       kind: 'detail',
       line: `${thief.error}: the tag was issued to agent.example.`,
@@ -391,11 +390,11 @@ export default class SignIn extends Scene {
     });
     await play();
 
-    await this.step('sign-out', {
+    await s.step({ id: 'sign-out',
       title: 'Take the access back, keep your password',
       line: 'Who revokes the tag? Either way, it can’t get another key.',
       caption: `To sign out, the agent revokes every refresh token it holds for your account. The Session continues signed out. A second account gets its own Session. To revoke the tag yourself, press “Agent asks to sign in”, “Approve both”, “${collectLabel}”, then “Disconnect in settings”. The agent discovers that revocation when its next refresh fails. An agent with your password could only have been blocked.`,
     });
     await play();
-  }
-}
+  },
+});

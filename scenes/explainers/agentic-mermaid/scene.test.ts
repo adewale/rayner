@@ -81,7 +81,7 @@ test('the two hit tests keep their own edges after either edit and refuse a swap
     async stepEnd(scene, step) {
       if (step.name !== 'meaning') return;
       const views = scene.mobjects.filter((m): m is View => 'draw' in m && typeof m.draw === 'function');
-      const sources = (scene as MermaidExplainer).state.sources;
+      const sources = (scene as InstanceType<typeof MermaidExplainer>).state.sources;
       for (const slot of ['wrong', 'right'] as const) {
         const diagram = views.filter(v => v.current.find(slot + ':A'));
         assert.equal(diagram.length, 1);

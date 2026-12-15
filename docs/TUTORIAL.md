@@ -53,26 +53,24 @@ export function ordered(values: readonly number[], numeric: boolean) {
 
 ## Draw the result
 
-The scene uses one model result for both the prediction and the answer. Rayner draws a row for each field in `state`. To customise one step, give it a [drawing function](REFERENCE.md#stage). Keep its `id` stable so links survive edits.
+The scene uses one model result for both the prediction and the answer. Rayner draws a row for each field in `example`. To customise one step, give it a [drawing function](REFERENCE.md#stage). Keep its `id` stable so links survive edits.
 
 <details>
 <summary>sort/scene.ts · prediction and result</summary>
 
 <!-- sort/scene.ts -->
 ```ts
-import { Scene } from 'rayner';
-import { setting, settingsOf, stage } from 'rayner/explain';
+import { setting, explain } from 'rayner/explain';
 import { input, ordered } from './model.ts';
 
-export default class Sort extends Scene {
-  static meta = { sources: ['https://tc39.es/ecma262/#sec-comparearrayelements'] };
-  static settings = [setting('order', 'Compare function', [['default', 'None'], ['numeric', '(a, b) => a - b']])];
-
-  override async construct() {
+export default explain({
+  meta: { sources: ['https://tc39.es/ecma262/#sec-comparearrayelements'] },
+  settings: [setting('order', 'Compare function', [['default', 'None'], ['numeric', '(a, b) => a - b']])],
+  narrative(_, options) {
     if (!Array.isArray(input) || input.length < 2 || input.length > 6 || ![...input].every(Number.isFinite))
       throw new Error('Choose 2 to 6 finite numbers, one per prediction button.');
 
-    const numeric = settingsOf(this, Sort).order === 'numeric';
+    const numeric = options.order === 'numeric';
     const { keys, result } = ordered(input, numeric);
     const places = input.length === 3 ? ['First', 'Middle', 'Last'] : input.map((_, i) => `Position ${i + 1}`);
     const largest = Math.max(...input);
@@ -90,19 +88,19 @@ export default class Sort extends Scene {
     const choices = [8, 10].map(n => ({ n, ...compare([...sample, n]) }));
     const test = choices.find(row => row.Text !== row.Numbers);
 
-    await stage(this).steps([
+    return [
       {
         id: 'sample', title: 'Can you tell which rule ran?',
         caption: 'Text compares digits from the left. Numbers compare by size. Think of a number that would separate the two rules.',
         predict: test && { prompt: 'Which number makes the orders differ?', options: choices.map(row => String(row.n)), answer: String(test.n) },
-        state: { Input: sample.join(', '), ...compare(sample) },
+        example: { Input: sample.join(', '), ...compare(sample) },
       },
       {
         id: 'predict', title: `Where will ${largest} first appear?`,
         line: test ? `With ${test.n}, text gives [${test.Text}] and numbers give [${test.Numbers}].` : 'Both rules gave the same order for both additions.',
         caption: `Text puts "10" before "4" because 1 precedes 4. Both rules agree on 8. Find ${largest} in the Input row. Where will its first copy land ${numeric ? 'with a - b' : 'with no comparator'}?`,
         predict: { options: places, answer: place },
-        state: { Input },
+        example: { Input },
       },
       {
         id: 'result', title: `Where did ${largest} first appear? ${place}.`, line: `Track ${largest} from position ${input.indexOf(largest) + 1} in Input to position ${first + 1} in Result.`,
@@ -110,11 +108,11 @@ export default class Sort extends Scene {
           ? 'The unquoted keys are numbers. When a - b is negative, a comes first. Equal numbers tie. Switch to None.'
           : 'Read two quoted keys from the left. At the first difference, the earlier character goes first, even if it begins a much larger number. If one key starts with the other, the shorter key comes first. Switch to numeric comparison.'
         } Does the first ${largest} stay in the same place?`,
-        state: { Input, Keys, Result: result.join(', ') },
+        example: { Input, Keys, Result: result.join(', ') },
       },
-    ]);
-  }
-}
+    ];
+  },
+});
 ```
 
 </details>

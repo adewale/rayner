@@ -21,6 +21,11 @@
       }
     },
     "rayner/explain": {
+      "settingsOf": {
+        "reason": "Existing Scene programs read the settings bound to their class.",
+        "guide": "docs/REFERENCE.md#settings",
+        "test": "test/bare-runtime.test.ts"
+      },
       "Diagram": {
         "check": "Routes over labels, Legibility: an imported connector over label ink, or an imported label under 14 px in its viewport, fails"
       },
@@ -377,7 +382,7 @@
       "start": "`scenes/tutorial/sort` (what `rayner init` writes)",
       "shows": "A prediction and a result drawn from the values the function returns",
       "scenes": ["tutorial/sort"],
-      "names": ["stage", "settingsOf"]
+      "names": ["explain", "setting"]
     },
     {
       "explaining": "Two algorithms or policies on the same input",
@@ -411,7 +416,7 @@
     {
       "explaining": "A sequence of separate pictures, one per step",
       "start": "`bloom-filter`, `git-branches`",
-      "shows": "`s.steps([...])`: each step carries its `state` and a `draw(state, s)` for its picture; `rayner check` redraws every step after the run and fails one that comes out different",
+      "shows": "`s.steps([...])`: each step carries its `example` and a `draw(example, s)` for its picture; `rayner check` redraws every step after the run and fails one that comes out different",
       "scenes": [
         "bloom-filter",
         "git-branches"
@@ -426,7 +431,7 @@
         "ring-buffer"
       ],
       "names": [
-        "stage"
+        "explain"
       ],
       "patterns": {
         "c.follow": "\\.follow\\("
@@ -446,13 +451,13 @@
     {
       "explaining": "A model the reader could drive with events",
       "start": "`scenes/tutorial/door` (what `rayner init --machine` writes), `statecharts` (the frother)",
-      "shows": "`live: true` in `stage.steps` hands over the door before the explanation. A `Machine` can coordinate multiple pictures. Both check the same rules and refusals.",
+      "shows": "`live: true` in `narrative` hands over the door before the explanation. A `Machine` can coordinate multiple pictures. Both check the same rules and refusals.",
       "scenes": [
         "tutorial/door",
         "statecharts"
       ],
       "names": [
-        "stage",
+        "explain",
         "Machine"
       ]
     },
@@ -464,7 +469,7 @@
         "statecharts"
       ],
       "names": [
-        "stage"
+        "explain"
       ],
       "patterns": {
         "s.view": "\\bs\\.view\\("
@@ -503,7 +508,7 @@
         "glyph"
       ],
       "names": [
-        "stage",
+        "explain",
         "BraceLabel",
         "Transform"
       ],
@@ -520,7 +525,7 @@
         "periodic-groups"
       ],
       "names": [
-        "stage"
+        "explain"
       ],
       "patterns": {
         "by: 'key'": "by: 'key'",
@@ -612,29 +617,29 @@
   "lookup": [
     {
       "feature": "A step with its own link and resting picture",
-      "uses": "`this.step(id, { title, caption })`, then `s.enter(...)` for its picture",
+      "uses": "`s.step({ id, title, caption })`, then `s.enter(...)` for its picture",
       "guide": "[Scene](REFERENCE.md#scene)",
       "scenes": [
         "token-bucket"
       ],
       "names": [],
       "patterns": {
-        "this.step": "\\bthis\\.step\\(",
+        "s.step": "\\bs\\.step\\(",
         "s.enter": "\\bs\\.enter\\("
       }
     },
     {
       "feature": "Scenarios a reader chooses between",
-      "uses": "`setting`, `settingsOf(this, MyScene)`",
+      "uses": "`setting`, then the options passed to `narrative`",
       "guide": "[Settings](REFERENCE.md#settings)",
       "scenes": [
         "birthday-paradox"
       ],
       "names": [
-        "setting", "settingsOf"
+        "setting", "explain"
       ],
       "patterns": {
-        "static settings": "\\bstatic settings\\b"
+        "settings": "\\bsettings:"
       }
     },
     {
@@ -660,7 +665,7 @@
         "trust-proxy"
       ],
       "names": [
-        "stage",
+        "explain",
         "code"
       ],
       "patterns": {
@@ -676,7 +681,7 @@
         "ical-recurrence"
       ],
       "names": [
-        "stage",
+        "explain",
         "diffLines"
       ],
       "patterns": {
@@ -934,7 +939,7 @@
         "galton-board"
       ],
       "names": [
-        "stage"
+        "explain"
       ],
       "patterns": {
         "arrivals": "stateAt: arrivals",
@@ -949,7 +954,7 @@
         "ring-buffer"
       ],
       "names": [
-        "stage"
+        "explain"
       ],
       "patterns": {
         "guided steps": "\\bs\\.steps\\(",
@@ -959,16 +964,16 @@
     },
     {
       "feature": "Panels placed for a right-to-left page",
-      "uses": "`stage(this, { direction })`, a card `at: 'start'`",
+      "uses": "`direction: options => options.direction`, a card `at: 'start'`",
       "guide": "[Spatial direction](REFERENCE.md#spatial-direction)",
       "scenes": [
         "layout-direction"
       ],
       "names": [
-        "stage"
+        "explain"
       ],
       "patterns": {
-        "direction": "stage\\(this, \\{[^}]*\\bdirection\\b",
+        "direction": "\\bdirection: options => options\\.direction",
         "at: 'start'": "at: 'start'"
       }
     },
@@ -996,7 +1001,7 @@
       "names": [
         "seenFrom",
         "between",
-        "stage"
+        "explain"
       ],
       "patterns": {
         "timed step": "\\bstateAt:",

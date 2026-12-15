@@ -38,7 +38,7 @@ export function frames(stage: Stage, sum: Summary, screen: Space, opts?: StagedS
         options: pair.map(r => r.family),
         answer: leader.family,
       },
-      state: { pair: pair.map(r => [r.family, r.C.toFixed(3), r.srgb.toFixed(3)]) },
+      example: { pair: pair.map(r => [r.family, r.C.toFixed(3), r.srgb.toFixed(3)]) },
       draw: (st, s) => table(s, ['Colour', 'Written', 'sRGB limit'], st.pair, {
         key: 'pair', columns: [-5, 0, 5], at: [0, 2], gap: 1.6,
       }),
@@ -49,7 +49,7 @@ export function frames(stage: Stage, sum: Summary, screen: Space, opts?: StagedS
       line: 'Left: the colour as written, which sRGB cannot show. Right: what an sRGB screen paints instead.',
       caption: `${leader.family} wins the pair. Using unrounded limits, ${pair.map(r => r.family + ' uses ' + r.ofSrgb.toFixed(1) + '%').join(' and ')}. Now look at the largest share across all 17 colours, ${name}. The hatching stands for a colour sRGB cannot show. CSS Color 4 gamut mapping gives ${preview}, with chroma reduced from ${most.C.toFixed(3)} to ${most.shown.toFixed(3)}.`,
       // `written` is the chroma as written; `writtenAs`, the theme's oklch() value the picture shows.
-      state: { shares: pair.map(r => r.family + ' ' + r.ofSrgb.toFixed(1) + '%').join('   ·   '),
+      example: { shares: pair.map(r => r.family + ' ' + r.ofSrgb.toFixed(1) + '%').join('   ·   '),
         shade, screen, colour: name, written: most.C, writtenAs: written, edge: most.srgb, shown: most.shown, preview },
       draw: (st, s) => {
         const split = st.writtenAs.indexOf(' ');

@@ -1,7 +1,7 @@
-import { Scene, Text, Group, keyed } from '../../../src/index.ts';
+import { Text, Group, keyed } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
-import { stage, settingsOf, regionBox, answerOf as scriptAnswerOf, having } from '../../../explain/index.ts';
-import type { DiagramPicture, ExplainerMeta } from '../../../explain/index.ts';
+import { explain, regionBox, answerOf as scriptAnswerOf, having } from '../../../explain/index.ts';
+import type { DiagramPicture } from '../../../explain/index.ts';
 import { card, code, legend } from '../../../explain/drawing.ts';
 import {
   ADDR,
@@ -148,11 +148,8 @@ type TrustState = {
 };
 type TrustShown = { network?: DiagramPicture; columnsMarked?: number };
 
-export default class TrustProxyExplainer extends Scene {
-  override state: TrustState = { table: {}, addresses: { ...ADDR }, setting: { ...settingsOf(this, TrustProxyExplainer) } };
-  override shown: TrustShown = {};
-
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       GUIDE + '#L26-L31',
       GUIDE + '#L53',
@@ -195,8 +192,8 @@ export default class TrustProxyExplainer extends Scene {
       { says: 'assumes every path has the same length', test: 'model.test.ts: with 2, an attacker straight at the load balancer chooses req.ip' },
       { says: 'the short path has only one', shown: true as const },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [
+  },
+  settings: [
     {
       id: 'trust',
       label: 'trust proxy',
@@ -209,9 +206,11 @@ export default class TrustProxyExplainer extends Scene {
       default: 'direct',
       options: REQUEST_KEYS.map((q) => ({ value: q, label: REQUEST_LABEL[q] })),
     },
-  ] as const;
-
-  override async construct() {
+  ] as const,
+  style: STYLE, headingSize: 0.6,
+  model: (options): TrustState => ({ table: {}, addresses: { ...ADDR }, setting: { ...options } }),
+  shown: {} as TrustShown,
+  async narrative(s) {
     const scriptAnswer = scriptAnswerOf(this);
     const values = this.state.setting,
       trustKey = values.trust,
@@ -222,7 +221,7 @@ export default class TrustProxyExplainer extends Scene {
       trust = TRUSTS[trustKey],
       reading = readAddresses(got.socket, got.xff, trust),
       mine = TABLE[trustKey][reqKey];
-    const s = stage(this, { style: STYLE, headingSize: 0.6 });
+
     const ink = s.look.ink;
 
     // ------------------------------------------------------------------ paths
@@ -233,14 +232,13 @@ export default class TrustProxyExplainer extends Scene {
         : trustKey === 'list'
           ? `Set to the address list ${TRUST_CODE.list}, trust proxy tells Express to trust the load balancer’s network and the CDN edge’s range.`
           : `Setting trust proxy to ${trustKey} tells Express that ${trustKey === '1' ? 'one proxy stands' : 'two proxies stand'} in front of it; the path through the CDN has two.`;
-    await this.step('paths', {
+    await s.step({ id: 'paths',
       title: trustKey === 'list' ? 'With trust proxy set to an address list, what is req.ip?' : `With trust proxy ${trustKey}, what is req.ip?`,
       line: `Predict: ${ASKED[reqKey]}. Whose address does Express report?`,
       // Whose address req.ip names, from the model Express 5.3.0 is held to; the read step says it.
       predict: { options: [`The ${req.sender.name}’s real address`, 'A proxy’s address', 'An address the sender invented'], answer: (['sender', 'proxy', 'forged'] as Outcome[]).indexOf(mine.outcome), reveal: 'read' },
       caption: `Here every connection Express sees comes from the load balancer, ${ADDR.balancer}. Some requests arrive there through the CDN. Others take a shortcut. ${meaning} For this request the ${req.sender.name}’s real address is ${req.sender.addr}. Will req.ip agree?`,
     });
-    await s.clear();
     const d = await s.show({ source: NETWORK }, { box: DIAGRAM });
     const drawNet = (_st: TrustState, sh: TrustShown) => sh.network ?? {};
     await this.play(
@@ -264,7 +262,7 @@ export default class TrustProxyExplainer extends Scene {
 
     // ------------------------------------------------------------------ follow
     const path = hops.map(({ at }, i): [string, string] => [i ? hops[i - 1]!.at.id : req.sender.id, at.id]);
-    await this.step('follow', {
+    await s.step({ id: 'follow',
       title: 'Where will Express stop?',
       line: `Beyond its own connection, Express sees only X-Forwarded-For: ${got.xff}.`,
       caption: `The socket tells Express who connected to it directly. To look one step further back, read the rightmost entry of X-Forwarded-For. Each proxy here appends the address it saw, so moving left takes you further from Express. The sender can supply the first entries. With trust proxy set to ${TRUST_CODE[trustKey]}, stop at the first untrusted address or the end of the list.`,
@@ -310,7 +308,7 @@ export default class TrustProxyExplainer extends Scene {
         : mine.outcome === 'proxy'
           ? `That is the CDN edge, so the ${req.sender.name}’s address is lost.`
           : `The attacker wrote that address; Express trusted its real one, ${ADDR.attacker}, as a proxy.`;
-    await this.step('stop', {
+    await s.step({ id: 'stop',
       title: 'Trace the walk from the socket',
       line: last
         ? `Express trusts ${count(trusted.length, 'address')} and reaches the end of the list.`
@@ -333,7 +331,7 @@ export default class TrustProxyExplainer extends Scene {
       };
     });
 
-    await this.step('read', {
+    await s.step({ id: 'read',
       title:
         trustKey === 'true'
           ? `req.ip is ${mine.ip}, because true trusts every address before it`
@@ -384,7 +382,7 @@ export default class TrustProxyExplainer extends Scene {
     if (answerOf(byList.forged).who !== 'attacker' || answerOf(byList.direct).who !== 'attacker')
       throw new Error('The address list must stop at the attacker on both routes');
     const listSays = `The address list trusts ${TRUSTED_RANGES.join(' and ')}, not the attacker’s address, so on both routes req.ip is ${WHO_ANSWER.attacker}.`;
-    await this.step('routes', {
+    await s.step({ id: 'routes',
       title:
         trustKey === 'list'
           ? 'By address, the list stops at the attacker on both routes; 2 does not'
@@ -433,7 +431,7 @@ export default class TrustProxyExplainer extends Scene {
     // ------------------------------------------------------------------ code
     // utils.js:197-213 compileTrust; proxy-addr index.js:57, 68-74 (alladdrs) and 231-232 (proxyaddr).
     // forwarded index.js:30-32: addrs is the socket address, then the header's entries right to left.
-    await this.step('code', {
+    await s.step({ id: 'code',
       title:
         trustKey === 'true'
           ? 'In the source, true becomes a function that trusts every address'
@@ -497,7 +495,7 @@ export default class TrustProxyExplainer extends Scene {
     // ------------------------------------------------------------------ requests
     const row = TABLE[trustKey];
     const wrong = REQUEST_KEYS.filter((q) => row[q].outcome !== 'sender');
-    await this.step('requests', {
+    await s.step({ id: 'requests',
       title:
         wrong.length === 0
           ? `With ${setting(trustKey)}, req.ip is the real sender on every path`
@@ -567,7 +565,7 @@ export default class TrustProxyExplainer extends Scene {
       2: '“ensure there are not multiple, different-length paths to the Express application such that the client can be less than the configured number of hops away, otherwise it may be possible for the client to provide any value.”',
       list: '“the untrusted IP address nearest to the application server is determined as the client’s IP address.”',
     };
-    await this.step('why', {
+    await s.step({ id: 'why',
       title:
         trustKey === 'true'
           ? 'true trusts whatever the sender wrote first'
@@ -616,7 +614,7 @@ export default class TrustProxyExplainer extends Scene {
 
     // ------------------------------------------------------------------ ranges
     const other: TrustKey = trustKey === 'list' ? '2' : 'list';
-    await this.step('ranges', {
+    await s.step({ id: 'ranges',
       title:
         trustKey === 'list'
           ? 'Counting two hops instead gives the attacker the short path'
@@ -657,7 +655,7 @@ export default class TrustProxyExplainer extends Scene {
     const allRight = TRUST_KEYS.filter((_, i) => rights[i] === REQUEST_KEYS.length).map((t) =>
       t === 'list' ? 'the address list' : `trust proxy ${t}`,
     );
-    await this.step('table', {
+    await s.step({ id: 'table',
       title: 'Twelve answers from real Express 5.3.0',
       line: `Green: the real sender; ${allRight.length ? `only ${allRight.join(' and ')} ${allRight.length === 1 ? 'gets' : 'get'} all three` : 'no setting gets all three'}.`,
       caption: `Each row is a setting and each column a request; green marks the real sender’s address. Out of three requests, true gets ${rights[0]} right, 1 gets ${rights[1]}, 2 gets ${rights[2]} and the address list gets ${rights[3]}. This scenario, ${TRUST_LABEL[trustKey]} with ${lowerFirst(REQUEST_LABEL[reqKey])}, is outlined.`,
@@ -683,5 +681,5 @@ export default class TrustProxyExplainer extends Scene {
         );
       },
     });
-  }
-}
+  },
+});

@@ -113,7 +113,7 @@ export function frames(stage: Stage, versions: ReturnType<typeof compareVersions
         options: ['Pay has focus', 'Cancel has focus', 'Cannot tell'],
         answer: 'Cannot tell',
       },
-      state: { buttons, focused },
+      example: { buttons, focused },
       draw: (st, s) => new Group(
         ...st.buttons.map(b => tile(s, b, { at: [at(b, st.buttons), 1.3], width: 5, height: 1 })),
       ),
@@ -130,7 +130,7 @@ export function frames(stage: Stage, versions: ReturnType<typeof compareVersions
       },
       caption: 'Enter activates Pay in both forms. The upper form gives you no way to tell. The outline below lets you check without pressing a key. Keep that fix but remove the page title. Assume there is no conforming alternate version.',
       // The form both drawings show, and the button Tab reached, which only the lower one outlines.
-      state: { level, focusRequired: focus, buttons, focused },
+      example: { level, focusRequired: focus, buttons, focused },
       draw: (st, s) =>
         new Group(
           label(s, 'No visible focus', { at: [0, 2.5], color: s.look.soft, size: 0.7 }),
@@ -148,7 +148,7 @@ export function frames(stage: Stage, versions: ReturnType<typeof compareVersions
       line: `Focus Visible is AA. Level ${level} ${focus ? 'includes it' : 'does not include it'}.`,
       caption: `Even with Pay outlined, a screen reader user switching tabs lacks a title to identify checkout. With no conforming alternate version, failing ${title.num} ${title.name} at A rules out all three levels. Read across AA. It includes all ${a} A criteria plus the ${aa - a} labelled AA, including Focus Visible. In Details, open the history of guideline ${guideline} to trace its ${selected} criteria at level ${level}.`,
       // `levels`: the table the picture shows, each level with the levels it includes and its WCAG 2.2 count.
-      state: {
+      example: {
         level,
         total: total.total,
         guideline,
@@ -163,7 +163,7 @@ export function frames(stage: Stage, versions: ReturnType<typeof compareVersions
       title: `Level ${level} asks for ${t20.total}, ${t21.total} or ${total.total} criteria, by version`,
       line: `One column per criterion, one row per version: 2.2 adds ${c22.added.length} and leaves a gap at 4.1.1 Parsing.`,
       caption: `Each column is one criterion at ${level === 'A' ? 'level A' : `level ${level} or below`}, coloured by the version that added it; each row is one version’s list. WCAG 2.1 added ${c21.added.length}; 2.2 added ${c22.added.length} and removed 4.1.1 Parsing, the dashed gap in its row. A newer version is not the older list plus extras, so “level ${level}” without a version names no list. ${answer}.`,
-      state: {
+      example: {
         level,
         totals: [t20.total, t21.total, total.total],
         added21: c21.added.length,

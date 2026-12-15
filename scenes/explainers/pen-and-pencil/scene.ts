@@ -4,10 +4,10 @@ import {
   freeDrawing, tallyLine, ringBand, markerMarks, ringInkLine, tracedChart, panelHeads,
 } from './picture.ts';
 import type { Strokes } from './picture.ts';
-import { Scene, Create, FadeOut, LaggedStart, keyed } from '../../../src/index.ts';
+import { Create, FadeOut, LaggedStart, keyed } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
-import { stage, setting, settingsOf, Diagram } from '../../../explain/index.ts';
-import type { DiagramPicture, ExplainerMeta } from '../../../explain/index.ts';
+import { explain, setting, Diagram } from '../../../explain/index.ts';
+import type { DiagramPicture } from '../../../explain/index.ts';
 import { code, dimension, callout } from '../../../explain/drawing.ts';
 import {
   WORLD,
@@ -42,11 +42,8 @@ type PenState = {
   freehand?: { singleMisses: number; singleOffsets: number[]; misses: number; words: number; maxOff: number };
 };
 
-export default class PenAndPencil extends Scene {
-  override state: PenState = {};
-  override shown: DiagramPicture = {};
-
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       'https://pele-art-diagrams.vercel.app/',
       'https://github.com/rheos/secondunit-videos/blob/main/references/pele-diagrams/README.md',
@@ -79,14 +76,16 @@ export default class PenAndPencil extends Scene {
         test: 'model.test.ts: with error, each corner carries the ones before',
       },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [
+  },
+  settings: [
     setting('hand', 'Draw the plate', [['first', 'First drawing'], ['second', 'Second drawing']], 'second'),
-  ];
-  override async construct() {
-    const which = settingsOf(this, PenAndPencil).hand,
-      seed = SEEDS[which],
-      s = stage(this, { style: STYLE, headingSize: 0.6 });
+  ],
+  style: STYLE, headingSize: 0.6,
+  model: (): PenState => ({}),
+  shown: {} as DiagramPicture,
+  async narrative(s, options) {
+    const which = options.hand,
+      seed = SEEDS[which];
     const facts = timelineFacts(WORLD);
     const drop = (...mobs: Mobject[]) => this.play(...mobs.map((m) => new FadeOut(m, { runTime: 0.3 })));
 
@@ -173,12 +172,11 @@ export default class PenAndPencil extends Scene {
 
 
     // 1. The failure on the real timeline: a hand that places its own strokes pushes words out of their boxes.
-    await this.step('text', {
+    await s.step({ id: 'text', draw: [],
       title: 'Why do the words escape their boxes?',
       line: 'How many words cross a box edge? Count the outlined words.',
       caption: `The words stayed where the layout placed them, but ${misses.length} of ${wordCountFree} poke out of their boxes. This simulated hand chained imperfect moves, every line setting off from where the previous one stopped. A displaced endpoint became the next line’s starting point. What must be fixed before the ink begins?`,
     });
-    await s.clear();
     const source = code(s.drawing, WORLD.split('\n'), { at: [-7.55, 1.2, -2.95, 2.75], size: 0.3 });
     const opening = freeAt(-1.5);
     const tally0 = tallyLine(misses.length, wordCountFree, s.look.ink);
@@ -193,13 +191,12 @@ export default class PenAndPencil extends Scene {
 
     // 3. For the real timeline, the layout comes first.
 
-    await this.step('layout', {
+    await s.step({ id: 'layout', draw: [],
       kind: 'detail',
       title: 'For the real timeline, Agentic Mermaid fixes every box first',
       line: 'Every box, marker and label has its place before any ink.',
       caption: 'Agentic Mermaid turns the timeline text into geometry: it places every period box, marker and event box, sizing the boxes using Inter’s letter widths. The hand receives those positions rather than deciding them while it draws. rough.js uses the same separation in its rectangle API: the caller supplies the corner and size, while roughness affects the strokes.',
     });
-    await s.clear();
     // The timeline's text stays in view in a corner while the layout it became arrives.
     const corner = code(s.drawing, WORLD.split('\n'), { at: [-7.55, 1.5, -2.95, 2.75], size: 0.3 });
     await s.enter(corner);
@@ -210,7 +207,7 @@ export default class PenAndPencil extends Scene {
     const width = s.keep(dimension(s.drawing, [ex0, ey0], [ex1, ey0], `${fmt(ex1 - ex0, 2)} units`, { offset: -0.3 }));
     await this.play(new Create(width, { runTime: 0.6, lagRatio: 0.1 }));
 
-    await this.step('marks', {
+    await s.step({ id: 'marks',
       title: 'The hand is given the layout’s marks and nothing else',
       line: 'Blue pencil: the route the chart’s ink follows.',
       caption: `Match Midnight’s marker on the timeline to the blue ring. The words have gone, but their ${wordCount} boxes and the ring keep their positions. They are the same in both drawings.`,
@@ -234,7 +231,7 @@ export default class PenAndPencil extends Scene {
     s.opening(traced, tally);
     this.state.marks = { outlines: outlineCount, filled: filledCount, words: wordCount };
 
-    await this.step('hand', {
+    await s.step({ id: 'hand',
       predict: {
         prompt: 'Only the rail ends off target. Chain exact moves from there. How far does Dawn shift compared with Dusk?',
         options: ['Less', 'The same distance', 'More'],
@@ -261,7 +258,7 @@ export default class PenAndPencil extends Scene {
     });
     this.state.hand = { stray: Number(fmt(ringStray)) };
 
-    await this.step('plate', {
+    await s.step({ id: 'plate',
       kind: 'detail',
       title:
         which === 'first'
@@ -316,12 +313,11 @@ export default class PenAndPencil extends Scene {
     this.state.scene = { layers: layers.map((l) => l.name), trespass };
     this.state.plate = { objects, stray: Number(fmt(chartStray)), letters: letterCount, sharpenings };
 
-    await this.step('freehand', {
+    await s.step({ id: 'freehand', draw: [],
       title: `Traced on fixed marks, all ${wordCountFree} words stay in their boxes`,
       line: 'Top: the opening’s drawing. Bottom: the same chart traced on its marks.',
       caption: `Above, every error rode along into the lines after it. Keep just the rail error and each later box shifts ${fmt(offsets[0]!)} units. Exact moves preserve the offset without multiplying it. That leaves ${escaped} of ${wordCountFree} labels outside. Below, each stroke starts at a fixed mark. The ink still wobbles, but the rail can no longer drag Dawn along with it.`,
     });
-    await s.clear();
     const freePanel = freeAt(1.15);
     const tracedPanel = tracedChart(tints, inked, ringInk, chartWords, chart, -2.6);
     const heads = panelHeads(s.look.ink);
@@ -330,5 +326,5 @@ export default class PenAndPencil extends Scene {
     });
     s.opening(freePanel, tracedPanel);
     this.state.freehand = { singleMisses: escaped, singleOffsets: offsets, misses: misses.length, words: wordCountFree, maxOff: Number(fmt(maxOff)) };
-  }
-}
+  },
+});

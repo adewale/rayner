@@ -1,7 +1,6 @@
-import { Scene, Group, Line, Brace, Create, FadeIn, FadeOut, Succession, SurroundingRectangle, Text, Transform, diffLines, keyed } from '../../../src/index.ts';
+import { Group, Line, Brace, Create, FadeIn, FadeOut, Succession, SurroundingRectangle, Text, Transform, diffLines, keyed } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import { stage, setting, settingsOf, answerOf } from '../../../explain/index.ts';
-import type { ExplainerMeta } from '../../../explain/index.ts';
+import { explain, setting, answerOf } from '../../../explain/index.ts';
 import { emphasised } from '../../../explain/drawing.ts';
 import { BEFORE, COPIES, HUNK as hunk, LOOKALIKE, NAME, PATCH, WIDE, apply, attempt, header, oldSide, sectionAt } from './model.ts';
 import type { PatchState } from './model.ts';
@@ -21,10 +20,8 @@ const WIDE_FILE = widest([...BEFORE, ...hunk.lines, ...Object.values(COPIES).fla
 const wrap = (text: string, width: number): string[] =>
   text.split(' ').reduce<string[]>((lines, word) => (lines.length && (lines.at(-1)! + ' ' + word).length <= width ? [...lines.slice(0, -1), `${lines.at(-1)} ${word}`] : [...lines, word]), []);
 
-export default class UnifiedDiff extends Scene {
-  override state: PatchState = { file: [...BEFORE], header: header(hunk) };
-
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       'https://git-scm.com/docs/git-apply/2.43.0',
       'https://github.com/git/git/blob/v2.43.0/apply.c',
@@ -40,17 +37,17 @@ export default class UnifiedDiff extends Scene {
       { says: 'every line below them has moved down by two', shown: true as const },
       { says: 'Git says so only if asked', test: 'model.test.ts: the page’s files' },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [
+  },
+  settings: [
     setting('copy', 'Since the patch was made, your copy', [
       ['moved', 'gained two lines at the top'],
       ['edited', 'had its port changed'],
     ]),
-  ];
-
-  override async construct() {
-    const s = stage(this, { style: 'github-light', headingSize: 0.6 });
-    const which = settingsOf(this, UnifiedDiff).copy;
+  ],
+  style: 'github-light', headingSize: 0.6,
+  model: (): PatchState => ({ file: [...BEFORE], header: header(hunk) }),
+  async narrative(s, options) {
+    const which = options.copy;
     const made = attempt(BEFORE).final;
     if (!made.applied) throw new Error('the patch applies to the file it was made from');
     const { before, search, final: yours } = attempt(COPIES[which]);
@@ -59,7 +56,7 @@ export default class UnifiedDiff extends Scene {
     const ink = s.look.ink, soft = s.look.soft, accent = s.look.emphasis;
 
     // 1. The patch, and the file it was made from.
-    await this.step('patch', {
+    await s.step({ id: 'patch',
       title: 'A patch names lines to remove, lines to add, and lines to find',
       line: 'Minus: remove. Plus: add. No mark: context, left alone.',
       caption: `Find workers = 2 under [web] in ${NAME}. The patch replaces it with workers = 4 and adds backlog = 64. The unmarked port and timeout lines help Git find the edit. Together these lines form a hunk under the @@ header. Can you find [web] anywhere in the patch?`,
@@ -71,7 +68,7 @@ export default class UnifiedDiff extends Scene {
     await s.enter(file.code, ...file.numbers, { describe: () => `${NAME}, numbered from 1: ${(this.state.result ?? this.state.file).join(' / ')}` });
 
     // 2. The header's numbers: a brace on the file's lines the old side names, joined to the header at its tip.
-    await this.step('header', {
+    await s.step({ id: 'header',
       title: `-${hunk.oldStart},${hunk.oldLines} says: ${hunk.oldLines} lines, starting at line ${hunk.oldStart}`,
       line: 'The old side of a hunk is its context lines and its minus lines.',
       caption: `Read each pair in the @@ header as start, count. To reconstruct the old side, cover the plus lines. The unchanged context and the minus line give the ${hunk.oldLines} lines inside the brace, starting at line ${hunk.oldStart}. Now cover the minus line instead. Context and plus lines give ${hunk.newLines} lines starting at line ${hunk.newStart}, the +${hunk.newStart},${hunk.newLines} in the header. Which lines appear on both sides?`,
@@ -87,7 +84,7 @@ export default class UnifiedDiff extends Scene {
     await this.play(new Create(link, { runTime: 0.4 }), new Create(brace, { runTime: 0.6 }));
 
     // 3. Applied to the author's own file: the patch's own hunk moves the lines.
-    await this.step('apply', {
+    await s.step({ id: 'apply',
       title: 'In the author’s file the hunk is where its header says',
       line: `Lines ${hunk.oldStart} to ${oldEnd} become lines ${hunk.newStart} to ${newEnd}: +${hunk.newStart},${hunk.newLines}.`,
       caption: `Compare the ends of the brace. The port at line ${made.at} stays put. Replacing one workers line with two lines moves the timeout from line ${oldEnd} to line ${newEnd}. The header gives both ranges for the author’s file. What if your copy differs? ${answerOf(this)}.`,
@@ -102,7 +99,7 @@ export default class UnifiedDiff extends Scene {
     // 4. The reader's copy, with the three lines the hunk expects laid beside the lines its header names.
     const drift = diffLines(BEFORE, copy)[0]!;
     const moved = drift.oldLines === 0, changed = drift.newStart, through = changed + drift.newLines - 1;
-    await this.step('yours', {
+    await s.step({ id: 'yours',
       title: moved ? 'Your copy has two new lines at the top' : 'In your copy the port has changed',
       line: 'Predict: will the patch still apply, and where?',
       caption: moved
@@ -128,7 +125,7 @@ export default class UnifiedDiff extends Scene {
 
     // 5. The search: a frame over three lines of the file and the hunk beside them, tried place by place.
     const { tried } = search;
-    await this.step('search', {
+    await s.step({ id: 'search',
       title: yours.applied ? `Git tries lines ${listed(tried)} and finds the hunk at line ${yours.at}` : `Git tries lines ${listed(tried)}: the hunk fits nowhere`,
       line: 'From the line the header names: one down, one up, two down.',
       caption: yours.applied
@@ -151,7 +148,7 @@ export default class UnifiedDiff extends Scene {
     const landed = attempt(LOOKALIKE).final;
     if (!landed.applied) throw new Error('the hunk fits the lookalike file');
     const section = sectionAt(LOOKALIKE, landed.at), target = sectionAt(BEFORE, hunk.oldStart);
-    await this.step('result', {
+    await s.step({ id: 'result',
       predict: {
         prompt: 'In another copy, both sections match. [admin] starts the match at line 2, [web] at line 6. The author edited [web]. Which section will Git change?',
         options: ['[web]', '[admin]', 'Neither'],
@@ -196,7 +193,7 @@ export default class UnifiedDiff extends Scene {
         title: 'A patch can apply cleanly in the wrong place',
         line: 'Git matched the lines. It cannot know which section was meant.',
         caption: `Read the section above the outline. ${section} already matches at line ${landed.at}, so Git stops looking. ${target} still has two workers. Which line just outside the outline could distinguish these sections? Look one line above the port.`,
-        state: { ...landed, landed: section, meant: target } satisfies PatchState,
+        example: { ...landed, landed: section, meant: target } satisfies PatchState,
         draw: (st, s) => {
           const { at } = st;
           const shown = fileAt(s, st.result, COPY_AT, 'copy');
@@ -217,7 +214,7 @@ export default class UnifiedDiff extends Scene {
       title: 'Including the section heading stops the wrong edit',
       line: 'Compare the first lines. Git tries the wider hunk only at the top.',
       caption: `Compare the two patches on the same starting file. The narrow hunk leaves line 1 outside its match. With three lines of context this hunk would include ${target} itself and Git would refuse it here. The old side begins at line 1, so Git requires the top of the file to match. It finds ${section} there. Even the later ${target} cannot rescue the patch. When reviewing a clean edit, check the nearest section heading outside the changed lines.`,
-      state: { file: LOOKALIKE, header: header(WIDE), expected: oldSide(WIDE), tried: wide.tried, applied: wide.ok },
+      example: { file: LOOKALIKE, header: header(WIDE), expected: oldSide(WIDE), tried: wide.tried, applied: wide.ok },
       draw: (st, drawing) => {
         const original = fileAt(drawing, st.file, COPY_AT, 'copy');
         const expected = keyed(codeAt(drawing, st.expected, [CARD_X, TOP], drawing.look.emphasis), 'card');
@@ -230,5 +227,5 @@ export default class UnifiedDiff extends Scene {
           wordsAt(drawing, 'Hunk expects', [CARD_X, LABEL_Y], { soft: true }));
       },
     }]);
-  }
-}
+  },
+});

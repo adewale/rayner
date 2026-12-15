@@ -19,7 +19,7 @@ export function frames(stage: Stage, which: Request, answer: string) {
       line: `Predict: how many database reads does a cache ${which} need?`,
       predict: { options: ['0', '1', '2'], answer: String(reads) },
       caption: `Call getUser twice for Ada. The cache starts empty, so the first lookup misses. The second finds Ada’s saved row under user:7 while it is visible and fresh. Focus on the ${which === 'hit' ? 'second' : 'first'} lookup. Count database reads separately from cache operations.`,
-      state: { request: which, beforeReads: 1, afterReads: reads },
+      example: { request: which, beforeReads: 1, afterReads: reads },
       draw: (st, s) =>
         new Group(
           flow(s, ['Request', 'Database', 'Response'], { key: 'reader-flow' }),
@@ -35,7 +35,7 @@ export function frames(stage: Stage, which: Request, answer: string) {
         prompt: 'D1 finds no user. KV saves null. How many D1 reads on the next lookup?',
         options: ['0', '1'], answer: String(lookups[1]!.second),
       },
-      state: { request: which, reads },
+      example: { request: which, reads },
       draw: (st, s) =>
         new Group(
           flow(s, st.request === 'hit' ? ['Request', 'KV hit', 'Response'] : ['KV miss', 'Database', 'KV write', 'Response'], { key: 'reader-flow' }),
@@ -48,7 +48,7 @@ export function frames(stage: Stage, which: Request, answer: string) {
       title: 'A saved null sends the second lookup back to D1',
       line: 'Both entries are fresh. Which one passes the test?',
       caption: 'Read across each row. Both first lookups read D1. On the next lookup Ada’s object passes if (hit), but JSON null is falsy. The absent user costs another D1 read and another KV write. To cache absence, the handler could store an object with a found flag and check that flag inside the hit branch.',
-      state: { lookups, guard: AFTER_CODE[3]!.trim() },
+      example: { lookups, guard: AFTER_CODE[3]!.trim() },
       draw: (st, s) => new Group(
         label(s, st.guard, { at: [0, 2.35], size: 0.78 }),
         table(s, ['User', 'First', 'KV', 'Second', 'Total'], st.lookups.map(r => ({

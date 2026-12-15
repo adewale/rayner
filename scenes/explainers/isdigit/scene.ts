@@ -1,6 +1,5 @@
-import { Scene, Text, Group } from '../../../src/index.ts';
-import { stage, setting, settingsOf, answerOf } from '../../../explain/index.ts';
-import type { ExplainerMeta } from '../../../explain/index.ts';
+import { Text, Group } from '../../../src/index.ts';
+import { explain, setting, answerOf } from '../../../explain/index.ts';
 import { callout, card, code } from '../../../explain/drawing.ts';
 import {
   CHARS,
@@ -60,10 +59,8 @@ type DigitState = {
   accepts?: Record<string, number>;
 };
 
-export default class IsDigitExplainer extends Scene {
-  override state: DigitState = {};
-
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       CPY + 'Doc/builtins/stdtypes.rst#L2432-L2523',
       CPY + 'Doc/builtins/functions.rst#L1050-L1086',
@@ -97,8 +94,8 @@ export default class IsDigitExplainer extends Scene {
         'For one character, only isdecimal() matches int()',
       ),
     ],
-  } satisfies ExplainerMeta;
-  static settings = [
+  },
+  settings: [
     setting('char', 'Character', [
       ['arabic', '٣ Arabic-Indic'],
       ['super', '² superscript'],
@@ -112,13 +109,14 @@ export default class IsDigitExplainer extends Scene {
       default: 'isdigit',
       options: PREDICATES.map((p) => ({ value: p, label: `${p}()` })),
     },
-  ] as const;
-
-  override async construct() {
+  ] as const,
+  style: STYLE, headingSize: 0.6,
+  model: (): DigitState => ({}),
+  async narrative(s, options) {
     const scriptAnswer = answerOf(this);
-    const { char: id, guard } = settingsOf(this, IsDigitExplainer);
+    const { char: id, guard } = options;
     const c = CHARS[id];
-    const s = stage(this, { style: STYLE, headingSize: 0.6 });
+
     const type = numericType(c),
       f = fields(c),
       p = predicates(c),
@@ -131,7 +129,7 @@ export default class IsDigitExplainer extends Scene {
 
     // ------------------------------------------------------------------ the guard
     // The code panel is a view of the step's state, with its focus bar and the callout of what the check returns.
-    await this.step('guard', {
+    await s.step({ id: 'guard',
       title: pair ? 'Two ways to write 2' : `A guard: ${guard}() checks ${q(c)} before int()`,
       line: pair ? 'Compare ASCII 2 with superscript ².' : `Predict: what happens if you call int(${q(c)}) directly?`,
       predict: pair ? {
@@ -142,7 +140,6 @@ export default class IsDigitExplainer extends Scene {
       caption: pair ? `The rule is to call int() only if the check passes. The characters ${q(TWO)} and ${q(c)} have the same numeric value. Check what isdigit() returns for each, then predict what int() will do.`
         : `The rule is to call int() only if the check passes. Would you trust ${guard}()? ${q(c)} has a Unicode numeric value of ${valueOf(c)}. The guard returns ${run.passes ? 'True, so this code calls int()' : 'False, so this code skips int()'}. Would a direct call succeed?`,
     });
-    await s.clear();
     // `char`: the character the guard checks.
     this.state.char = c.char;
     if (pair) this.state.control = { char: TWO.char, passes };
@@ -181,7 +178,7 @@ export default class IsDigitExplainer extends Scene {
 
     // ------------------------------------------------------------------ int()
     const resultTitle = `int(${q(c)}) ${parsed ? `returns ${int.value}` : 'raises ValueError'}`;
-    await this.step('int', {
+    await s.step({ id: 'int', draw: [],
       title: pair && plainParses ? `int(${q(TWO)}) returns ${plain.value}. ${resultTitle}` : resultTitle,
       line: pair ? `ASCII ${q(TWO)} stays '${asciiFor(TWO)}'. Superscript ${q(c)} becomes '${asciiFor(c)}'.`
         : `${q(c)} becomes '${asciiFor(c)}' before parsing${parsed ? '' : `, and no number contains '?'`}.`,
@@ -191,7 +188,6 @@ export default class IsDigitExplainer extends Scene {
         f.decimal ? `has the decimal digit value ${f.decimal}` : 'has no decimal digit value'
       }, so it becomes '${asciiFor(c)}' and a direct call to int(${q(c)}) ${parsed ? `returns ${int.value}` : 'raises ValueError'}.`,
     });
-    await s.clear();
     this.state.int = int;
     const answer = (st: DigitState) => {
       const result = field(st, 'int');
@@ -255,7 +251,7 @@ export default class IsDigitExplainer extends Scene {
         line: `isdigit() is True for the first four and for ${CHARS.super.char} too.`,
         // UnicodeData.txt lines 52, 1598, 2337, 16765, 179, 190, 7719; Unihan_NumericValues.txt line 29.
         caption: `Unicode gives each a numeric value: four ways to write 3, superscript two, one half, Roman twelve and Chinese three. Brackets above show which each string check accepts; below, what int() does. int() and isdecimal() accept only the first four, isdigit() adds ${CHARS.super.char}, and isnumeric() takes all eight. So the answer is ${scriptAnswer[0]!.toLowerCase()}${scriptAnswer.slice(1)}. ${c.char}, circled, is this scenario’s character. All eight have numeric values, so what does each check look up?`,
-        state: lineup,
+        example: lineup,
         describe: (st) => {
           const parses = st.lineup.filter((x) => 'value' in x.int).length,
             returned = [...new Set(st.lineup.slice(0, parses).map((x) => (x.int as { value: number }).value))];
@@ -266,7 +262,7 @@ export default class IsDigitExplainer extends Scene {
     ]);
 
     // ------------------------------------------------------------------ its row in the database
-    await this.step('ucd', {
+    await s.step({ id: 'ucd', draw: [],
       title:
         id === 'han'
           ? '三 gets its value, 3, from Unihan'
@@ -291,7 +287,6 @@ export default class IsDigitExplainer extends Scene {
               type === 'Decimal' ? 'all three' : type === 'Digit' ? 'only 7 and 8' : 'only 8'
             }, so its numeric type in Unicode is ${type}${type === 'Digit' ? ', and isdigit() and int() disagree on it' : ''}.`,
     });
-    await s.clear();
     this.state.fields = f;
     this.state.numericType = type;
     // The flags step is gone: what each check returns follows from the fields it reads, said in this step.
@@ -357,7 +352,7 @@ export default class IsDigitExplainer extends Scene {
               ? `The ${guard}() box is drawn heavy: the check passes ${c.char}, and int() raises ValueError.`
               : `The check fails on ${c.char}, so int() is never called; it would have raised ValueError too.`
         }`,
-        state: outcome,
+        example: outcome,
         describe: (st) => {
           const inside = (t: string) => st.lineup.filter((x) => x.type === t).map((x) => x.char).join(' ');
           const label = (p: Predicate) => `${p}(): ${grouped(st.counts[p])}`;
@@ -369,13 +364,12 @@ export default class IsDigitExplainer extends Scene {
     ]);
 
     // ------------------------------------------------------------------ the check that matches int()
-    await this.step('match', {
+    await s.step({ id: 'match', draw: [],
       title: 'For one character, only isdecimal() matches int()',
       line: 'To test a whole string, call int() and catch ValueError.',
       // functions.rst:1078-1082: int() takes a sign, surrounding whitespace and single underscores.
       caption: `Run both tests. "²".isdigit() passes but int("²") raises ValueError. "-7".isdigit() fails because of the sign, yet int("-7") returns -7. Switching to isdecimal() fixes the first error. The table counts single characters, so it cannot expose the second. For whole strings try int() and handle ValueError.`,
     });
-    await s.clear();
     this.state.accepts = Object.fromEntries(PREDICATES.map((k) => [k, accepts(k)]));
     // The counts, a view of the state's, with this scenario's check marked.
     const counts = await s.card(st => {
@@ -393,5 +387,5 @@ export default class IsDigitExplainer extends Scene {
       align: 'top',
       size: SIZE,
     });
-  }
-}
+  },
+});

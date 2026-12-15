@@ -1,7 +1,7 @@
-import { Scene, Group } from '../../../src/index.ts';
-import { stage, settingsOf, answerOf } from '../../../explain/index.ts';
+import { Group } from '../../../src/index.ts';
+import { explain, answerOf } from '../../../explain/index.ts';
 import { card } from '../../../explain/drawing.ts';
-import type { DiagramPicture, ExplainerMeta } from '../../../explain/index.ts';
+import type { DiagramPicture } from '../../../explain/index.ts';
 import { SINGLES, WRAPS, INNERS, OPENING, OPENING_TYPE, build, nameOf, layer, threads } from './model.ts';
 import type { Wrapper, Inner, Quadrant, Layer } from './model.ts';
 import { SIZE, SPOT, QUADRANT, chart, LEFT, RIGHT, ZOOM, valueName, columnLines, quadrantMap } from './picture.ts';
@@ -39,11 +39,8 @@ interface SendSyncState {
 // At any one stop there is a chart or a code panel, never two of either.
 type SendSyncShown = DiagramPicture & { focus?: { lines: [number, number]; as: string } };
 
-export default class SendSyncExplainer extends Scene {
-  override state: SendSyncState = {};
-  override shown: SendSyncShown = {};
-
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       RUST + 'alloc/src/sync.rs#L284-L286',
       RUST + 'alloc/src/rc.rs#L334-L342',
@@ -69,8 +66,8 @@ export default class SendSyncExplainer extends Scene {
       // The quadrant's name, as the chart labels it.
       { says: '“Send only”', shown: true as const },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [
+  },
+  settings: [
     // The default fixes the opening's Cell. Arc<T> alone rebuilds the refused x.
     {
       id: 'wrapper', label: 'Wrapper', default: 'arc-mutex',
@@ -80,14 +77,15 @@ export default class SendSyncExplainer extends Scene {
       id: 'inner', label: 'T', default: 'cell',
       options: (Object.keys(INNERS) as Inner[]).map(value => ({ value, label: nameOf(INNERS[value]) })),
     },
-  ] as const;
-
-  override async construct() {
+  ] as const,
+  style: 'hand-drawn', headingSize: 0.6,
+  model: (): SendSyncState => ({}),
+  shown: {} as SendSyncShown,
+  async narrative(s, options) {
     const answer = answerOf(this);
-    const values = settingsOf(this, SendSyncExplainer);
+    const values = options;
     const wrapper = values.wrapper,
       inner = values.inner;
-    const s = stage(this, { style: 'hand-drawn', headingSize: 0.6 });
 
     /** Lines of text at the reader's size, wrapped to the right column, from `top` down. */
     const lines = (rows: readonly (string | { text: string; head: true })[], top: number) => columnLines(rows, top, s.look);
@@ -155,7 +153,7 @@ export default class SendSyncExplainer extends Scene {
     const [cellLayer, arcCell] = opening as [Layer, Layer];
     if (openRun.spawnMove || nameOf(OPENING_TYPE) !== arcCell.name)
       throw new Error('The opening program must be one the model says rustc refuses');
-    await this.step('spawn', {
+    await s.step({ id: 'spawn',
       title: 'rustc refuses to send this Arc to another thread',
       line: 'Predict: isn’t Arc the thread-safe pointer? Why is x refused?',
       // functions.rs:125-129: spawn needs F: Send + 'static. The error lines are rustc's, checked in
@@ -182,14 +180,13 @@ export default class SendSyncExplainer extends Scene {
     // A type's quadrant as a prediction's options, answered by the model's Send and Sync.
     const QUADRANTS = [QUADRANT[1], QUADRANT[4], QUADRANT[2], QUADRANT[3]];
     const quadrant = (point: Layer) => QUADRANTS.indexOf(QUADRANT[point.quadrant]);
-    await this.step('questions', {
+    await s.step({ id: 'questions', draw: [],
       title: 'Send and Sync: the two questions in that error',
       line: 'A closure takes Cell<i32> by value or by shared reference. Which works?',
       predict: { options: QUADRANTS, answer: quadrant(cellLayer) },
       caption:
         'thread::spawn needs everything its closure owns to be Send: safe to move to another thread. Sync is the other question: can several threads hold a shared reference &T to it at once? The standard library defines T as Sync exactly when &T is Send. rustc answers both questions for a type, so the type lands in one of four quadrants.',
     });
-    await s.clear();
     const singles = SINGLES.map(layer);
     const labels = Object.keys(QUADRANT).map(q => `quadrant-label:${q}`);
     const parts = (point: Layer) => [`point:${point.name}`, `point:${point.name}:label`];
@@ -281,14 +278,13 @@ export default class SendSyncExplainer extends Scene {
     await place(cellLayer.name);
 
     // Arc<Cell<i32>>: the point leaves "Send only" for "Neither".
-    await this.step('arc-cell', {
+    await s.step({ id: 'arc-cell', draw: [],
       title: `Answer: ${arcCell.name} is ${traits(arcCell)}`,
       line: 'Arc protects the owner count. Can a mutex protect the Cell?',
       // sync.rs:135-147: Arc gives shared ownership of the data but adds no thread safety to it.
       // sync.rs:284, 286: Send and Sync for Arc<T> both need T: Send + Sync.
       caption: `${answer}, and the same holds for Sync. Imagine keeping a clone before moving x. Both threads can now reach the same Cell and call set. Arc locks neither write. Follow the point from “${QUADRANT[cellLayer.quadrant]}” to “${QUADRANT[arcCell.quadrant]}”.`,
     });
-    await s.clear();
     await wrap(cellLayer, arcCell);
     await tell({ ...arcCell, name: valueName(arcCell.name) }, [
       'Arc needs T: Send + Sync',
@@ -307,7 +303,7 @@ export default class SendSyncExplainer extends Scene {
     const original = wrapper === 'arc' && inner === 'cell';
     const layers = original ? opening : build(wrapper, inner);
     const ctors = WRAPS[wrapper];
-    await this.step('rules', {
+    await s.step({ id: 'rules', draw: [],
       title: 'The fix: Mutex<T> needs only T: Send, and is Sync too',
       line:
         wrapper === 'arc'
@@ -320,7 +316,6 @@ export default class SendSyncExplainer extends Scene {
       caption:
         'Why does a lock require Send? One thread can put a T into a Mutex and another can take it out. That transfers ownership. Only one thread at a time can access the contents, so Mutex<T> needs only T: Send to be both Send and Sync. The lines omit ?Sized and the allocator. Build your type from the inside out.',
     });
-    await s.clear();
     this.shown = {};
     await s.code((_, sh) => ({
       key: 'rules', lit: sh.focus, at: [-7.8, -2.6, 7.8, 3.05], size: SIZE,
@@ -379,7 +374,7 @@ export default class SendSyncExplainer extends Scene {
     const run = original ? openRun : threads(wrapper, inner);
     const both = run.spawnMove && run.scopeBorrow,
       none = !run.spawnMove && !run.scopeBorrow;
-    await this.step('threads', {
+    await s.step({ id: 'threads',
       title: both
         ? 'Both thread APIs accept x'
         : none
@@ -408,5 +403,5 @@ export default class SendSyncExplainer extends Scene {
       return result.shift([RIGHT[0] + 0.1 - result.box()![0], 0]);
     });
     await locator(layers.at(-1)!.quadrant);
-  }
-}
+  },
+});

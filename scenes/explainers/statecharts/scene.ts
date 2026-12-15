@@ -1,7 +1,6 @@
-import { Scene, Group, Dot, AnimationGroup, Succession, CurvedArrow } from '../../../src/index.ts';
-import type { ExplainerMeta } from '../../../explain/index.ts';
+import { Group, Dot, AnimationGroup, Succession, CurvedArrow } from '../../../src/index.ts';
 import type { Match, Box, Mobject, Arrow } from '../../../src/index.ts';
-import { stage, regionBox, having, Machine } from '../../../explain/index.ts';
+import { explain, regionBox, having, Machine } from '../../../explain/index.ts';
 import { CONTROLS, RUNS, player, coffee, coffeeWithFrother, flatten, playerRun, activeStates, chartCounts, flatCounts, send, drivenStart, drivenNext, events as chartEvents } from './model.ts';
 import type { StateNode, Driven } from './model.ts';
 import { SUBTITLES, cellKey, cellOf, FLAT, CHART, TRACE, COFFEE, fit, scaleFor, coffeeLayout, coffeePicture, flatPicture, chartPicture, tracePicture } from './picture.ts';
@@ -17,11 +16,8 @@ type Chapter = 'machine' | 'copies' | 'parent' | 'multiply' | 'grid' | 'regions'
 type Model = Driven | { current: string[] | null };
 type Shown = { chapter: Chapter };
 
-export default class Statecharts extends Scene {
-  override state: Model = { current: null };
-  override shown: Shown = { chapter: 'machine' };
-
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       'https://x.com/DavidKPiano/status/2116523008323981315',
       'https://www.state-machine.com/doc/Harel87.pdf',
@@ -39,10 +35,11 @@ export default class Statecharts extends Scene {
       { says: 'Only the drawing changes', test: 'model.test.ts: flattening each drawn chart reaches the configurations and transitions XState reaches' },
       { says: 'every state while on would pair one of the four brewing states with still or frothing', test: 'model.test.ts: every pair is reachable' },
     ],
-  } satisfies ExplainerMeta;
-
-  override async construct() {
-    const s = stage(this, { style: 'github-light', heading: false });
+  },
+  style: 'github-light', heading: false,
+  model: (): Model => ({ current: null }),
+  shown: { chapter: 'machine' } as Shown,
+  async narrative(s) {
     const comparison = playerRun(), playerChart = comparison.chart;
     const brew = coffee(), frother = coffeeWithFrother(),
       flatCoffee = flatten(brew),
@@ -146,7 +143,7 @@ export default class Statecharts extends Scene {
     };
 
     // 1. A concrete machine, and the change that will hurt it.
-    await this.step('machine', {
+    await s.step({ id: 'machine',
       title: 'A coffee machine, one box at a time',
       line: 'Predict: how many arrows let you turn it off from any state and back on again?',
       // The flat machine's transitions beyond the plain cycle's, from the model.
@@ -156,7 +153,7 @@ export default class Statecharts extends Scene {
     await s.enter(main, { describe, runTime: 0.7 });
 
     // 2. Shared behaviour is copied.
-    await this.step('copies', {
+    await s.step({ id: 'copies',
       title: 'A POWER_OFF copied onto every state, and one copy missed',
       line: 'Predict: the marked arrows all do the same thing. How could one arrow do the job?',
       caption: `Grinding has a POWER_OFF arrow. Brewing has none. A switch that works during grinding fails during brewing. The full design needs four POWER_OFF arrows and one POWER_ON, adding ${coffeeFlat.transitions - coffeePlain} to the original ${coffeePlain}. Repeated arrows are the first sign to look for. Could they share a starting point?`,
@@ -164,7 +161,7 @@ export default class Statecharts extends Scene {
     await morph('copies');
 
     // 3. The box: a parent takes what its children don't. The name arrives here.
-    await this.step('parent', {
+    await s.step({ id: 'parent',
       title: 'A box around the four states takes the one POWER_OFF',
       line: 'Press POWER_OFF while brewing. Which box handles the event?',
       caption: `Brewing still has no POWER_OFF arrow of its own. In XState and SCXML the search continues at its parent, on. Press POWER_OFF. That one exit covers all four stages, cutting the complete design from ${coffeeFlat.transitions} transitions to ${coffeeChart.transitions}. A statechart is a state machine whose states can contain other states, active one at a time or several at once.`,
@@ -173,7 +170,7 @@ export default class Statecharts extends Scene {
     await replay(brew, 'parent', RUNS.coffee.slice(0, 3));
 
     // 4. the reader places a new feature.
-    await this.step('question', {
+    await s.step({ id: 'question',
       title: 'Your turn: add a milk frother',
       line: 'Predict: where does the frother go, and how big is the flat machine?',
       predict: { prompt: 'How many states would a flat machine need, off included?', options: ['6', '8', '9', '16'], answer: String(frotherFlat.states) },
@@ -183,7 +180,7 @@ export default class Statecharts extends Scene {
     await fresh('question');
 
     // 5. a second region.
-    await this.step('frother', {
+    await s.step({ id: 'frother',
       title: 'The frother is a second region, beside the brewing cycle',
       line: `A flat machine would need ${frotherFlat.states} states and ${frotherFlat.transitions} transitions; the statechart draws ${frotherChart.transitions} arrows.`,
       caption: `Grinding and frothing are both active. Press STOP. Grinding continues because STOP belongs to the frother alone. Undo and try POWER_OFF. Leaving on stops both regions. Every state while on would pair one of the four brewing states with still or frothing, giving ${frotherFlat.states - 1} pairs plus one shared off state. Open Details to test the same idea on a player.`,
@@ -192,7 +189,7 @@ export default class Statecharts extends Scene {
     await replay(frother, 'frother', RUNS.frother.slice(0, 3));
 
     // 6. Independent features multiply.
-    await this.step('multiply', {
+    await s.step({ id: 'multiply',
       kind: 'detail',
       title: 'A media player: two on/off features make four flat states',
       line: `Predict: add a third on/off feature, ${SUBTITLES.region}. How many combinations must the flat states name?`,
@@ -202,7 +199,7 @@ export default class Statecharts extends Scene {
     await fresh('multiply');
 
     // 7. Regions: the grid's own words move into two small machines.
-    await this.step('regions', {
+    await s.step({ id: 'regions',
       kind: 'detail',
       title: 'Split the box on into two small machines, called regions',
       line: `Send ${RUNS.player.join(', ')}. Will the flat player and the chart ever disagree?`,
@@ -218,7 +215,7 @@ export default class Statecharts extends Scene {
     await morph('regions');
 
     // 8. Same behaviour, smaller drawing.
-    await this.step('flatten', {
+    await s.step({ id: 'flatten',
       kind: 'detail',
       title: 'No. Both players reach the same states after each event',
       line: 'Flatten the player and send the same events through both machines.',
@@ -226,5 +223,5 @@ export default class Statecharts extends Scene {
         'Find playing and muted in the MUTE row. Compare it with PLAY. Muting changes volume while playback stays on playing in both machines. Only the drawing changes. The chart saves space by describing each feature once, even though all the combinations remain possible.',
     });
     await fresh('flatten');
-  }
-}
+  },
+});

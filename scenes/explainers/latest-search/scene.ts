@@ -1,8 +1,8 @@
-import { Scene, keyed, Group, Transform, AnimationGroup, Succession, Cross } from '../../../src/index.ts';
+import { keyed, Group, Transform, AnimationGroup, Succession, Cross } from '../../../src/index.ts';
 import { rushInto } from '../../../extras/index.ts';
-import type { Choreography, Transition, ExplainerMeta } from '../../../explain/index.ts';
+import type { Choreography, Transition } from '../../../explain/index.ts';
 import type { ScheduledAnimation } from '../../../src/index.ts';
-import { stage, setting, settingsOf, answerOf, Machine, having } from '../../../explain/index.ts';
+import { explain, setting, answerOf, Machine, having } from '../../../explain/index.ts';
 import { story, raceTimeline, raceTracks, raceWords, tickX, trackY } from './picture.ts';
 import type { RaceStep, LatestSearchState } from './picture.ts';
 import { TYPED, raceStart, raceNext, raceShowsStale, repeatSearch, RACE_EVENTS } from './model.ts';
@@ -15,10 +15,8 @@ import { checkedBy } from '../lib/claims.ts';
 // B is the latest search. The two timelines that show the page are
 // machines: each event is a search starting or its response landing, through the same handler
 // createSearch runs, so `rayner check` explores every interleaving under each rule.
-export default class LatestSearchExplainer extends Scene {
-  override state: LatestSearchState = raceStart(false);
-
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       'https://github.com/adewale/rayner/blob/main/scenes/explainers/latest-search/model.ts',
       'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/then',
@@ -33,16 +31,18 @@ export default class LatestSearchExplainer extends Scene {
         'makes every older ticket stale',
       ),
     ],
-  } satisfies ExplainerMeta;
-  static settings = [
+  },
+  settings: [
     setting('order', 'First reply in the two-search race', [
       ['new-first', `“${TYPED.B}” answers first`],
       ['old-first', `“${TYPED.A}” answers first`],
     ], 'old-first'),
-  ];
-  override async construct() {
-    const order = settingsOf(this, LatestSearchExplainer).order;
-    const s = stage(this, { style: 'github-dark', headingSize: 0.6 });
+  ],
+  style: 'github-dark', headingSize: 0.6,
+  model: (): LatestSearchState => raceStart(false),
+  async narrative(s, options) {
+    const order = options.order;
+
     const { race, overwrite, middle, guard, events, writes } = await story(order, answerOf(this));
     const isRace = (st: object): st is RaceState => 'log' in st && 'guarded' in st;
     /** The race a machine plays, from the scene's state: a TypeError for a staged step's state. */
@@ -136,7 +136,7 @@ export default class LatestSearchExplainer extends Scene {
       title: `Two checks for the same query, “${current.query}”`,
       line: `Tickets arrive in order ${arrivals.map(r => r.ticket).join(', ')}. Can checking the query alone keep the freshest count?`,
       caption: `Read the queries in ticket order to see what you typed, then read down the table to see what came back. Ticket ${current.ticket} started last. ${arrivals.some(r => r.byTicket === null) ? 'A dash means nothing has been published. ' : ''}Ticket ${stale.ticket} also searched for “${current.query}”, so the text check shows its older count of ${stale.hits}. The ticket check ${stale.byTicket === null ? 'waits for the current reply' : `keeps the newer count of ${stale.byTicket}`}. The same words can name two different requests.`,
-      state: { arrivals },
+      example: { arrivals },
       draw: (st, s) => {
         const last = st.arrivals.at(-1)!;
         return new Group(
@@ -151,13 +151,12 @@ export default class LatestSearchExplainer extends Scene {
       },
     }], { kind: 'short' });
 
-    await this.step('page-only', {
+    await s.step({ id: 'page-only', draw: [],
       title: 'A blank page can hide a running search',
       line: `This view shows only the published result. Can you make A land without ever showing “${TYPED.A}”?`,
       caption: `Start A (“${TYPED.A}”), then land A. Undo that landing. Start B (“${TYPED.B}”) before landing A again. Both times you began with a blank page. What changed about the ticket that was current when A landed?`,
       kind: 'detail',
     });
-    await s.clear();
     this.state = raceStart(true);
     const drawing = s.drawing;
     const page = s.view(st => {
@@ -172,5 +171,5 @@ export default class LatestSearchExplainer extends Scene {
     await s.enter(page);
     s.opening(page);
     pageMachine.offer();
-  }
-}
+  },
+});

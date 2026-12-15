@@ -145,7 +145,9 @@ A name that loses its last user is removed or made internal in the next release,
 The audit that wrote this rule classed every value of every entry point: 108 used (including `tones`, which only the tutorial's kit example uses), 1 used only by the feature tour (`palette`, unused since the tour was removed), 1 unused (`Frame`) and 25 tooling, each tooling name run by the repository's tests and named in [the reference](REFERENCE.md#testing-and-tooling-api). Two entry points that were never published went: `rayner/kit` was folded into `rayner/drawing`, and `rayner/output`'s names moved to `rayner` or became internal. A later trim cut what had no user and moved to `rayner/extras` what had one but need not be built in. [The changelog](../CHANGELOG.md#removed-from-the-public-api) lists each name removed, made internal or moved, and what replaces it. That leaves 113 values, 98 used and 15 tooling. Names kept public with a reason and no user:
 
 <!-- generated from test/public-names.json by `node tools/repo/public-names.ts --write`: kept with a reason -->
-None: every public name outside `rayner/testing` has a user.
+| Name | Entry point | Why it stays public | Taught and run by |
+| --- | --- | --- | --- |
+| `settingsOf` | `rayner/explain` | Existing Scene programs read the settings bound to their class. | [REFERENCE.md#settings](REFERENCE.md#settings), `test/bare-runtime.test.ts` |
 <!-- end of generated kept names -->
 
 `this.frame.animate` is not a name but a pattern on the camera: on a stage it moves the picture and leaves the heading behind, so a scene moves the camera with `s.focus` ([camera](CAMERA.md)), and `test/public-names.test.ts` fails a scene with a stage whose code contains `frame.animate`. Some used names have one subject user, sometimes a thin one (galton-board's `smooth` easing); one user is enough, and a name that loses it meets this rule again.

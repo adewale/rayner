@@ -1,8 +1,8 @@
-import { Scene, Group, keyed } from '../../../src/index.ts';
+import { Group, keyed } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
-import { stage, setting, settingsOf, regionBox, mermaid, answerOf, having } from '../../../explain/index.ts';
+import { explain, setting, regionBox, mermaid, answerOf, having } from '../../../explain/index.ts';
 import { card } from '../../../explain/drawing.ts';
-import type { DiagramPicture, PictureNote, Having, ExplainerMeta } from '../../../explain/index.ts';
+import type { DiagramPicture, PictureNote, Having } from '../../../explain/index.ts';
 import {
   CLIENT_IP,
   PLACEMENTS,
@@ -117,12 +117,8 @@ interface TrafficState {
 const BELOW: Box = [-7.55, -4.25, 7.55, -1.45];
 const SIZE = 0.24;
 
-export default class TrafficPolicyExplainer extends Scene {
-  private readonly settings = settingsOf(this, TrafficPolicyExplainer);
-  override state: TrafficState = { policy: this.settings.policy, placement: [...PLACEMENTS[this.settings.pods]], client: CLIENT_IP };
-  override shown: DiagramPicture = {};
-
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       K8S + 'pkg/proxy/iptables/proxier.go#L390-L392',
       K8S + 'pkg/proxy/iptables/proxier.go#L1454-L1472',
@@ -158,8 +154,8 @@ export default class TrafficPolicyExplainer extends Scene {
       { says: 'every pod ends at', shown: true as const },
       { says: 'every node passes the health check', shown: true as const },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [
+  },
+  settings: [
     setting('policy', 'externalTrafficPolicy', [['local', 'Local'], ['cluster', 'Cluster']]),
     {
       id: 'pods',
@@ -167,13 +163,15 @@ export default class TrafficPolicyExplainer extends Scene {
       default: '3-1-0',
       options: (Object.keys(PLACEMENTS) as PlacementKey[]).map((k) => ({ value: k, label: PLACEMENTS[k].join(', ') })),
     },
-  ] as const;
-
-  override async construct() {
+  ] as const,
+  style: STYLE, headingSize: 0.6,
+  model: (options): TrafficState => ({ policy: options.policy, placement: [...PLACEMENTS[options.pods]], client: CLIENT_IP }),
+  shown: {} as DiagramPicture,
+  async narrative(s) {
     const answer = answerOf(this);
     const { policy, placement: counts } = this.state;
     const pods = podsOf(counts), n = pods.length;
-    const s = stage(this, { style: STYLE, headingSize: 0.6 });
+
     const groups = counts.map((_, j) => `group:n${j + 1}`);
     const ink = s.look.ink,
       paper = s.look.paper;
@@ -190,7 +188,7 @@ export default class TrafficPolicyExplainer extends Scene {
     const localShare = shares(counts, 'local'), clusterShare = shares(counts, 'cluster');
     const share = policy === 'local' ? localShare : clusterShare;
     const ranked = byShare(share), even = ranked.length === 1;
-    await this.step('topology', {
+    await s.step({ id: 'topology',
       predict: {
         options: ['Yes', 'No'],
         answer: even ? 'Yes' : 'No',
@@ -200,7 +198,6 @@ export default class TrafficPolicyExplainer extends Scene {
       line: `With externalTrafficPolicy ${POLICY[policy]}, will the pods get equal shares?`,
       caption: `Follow two choices. The load balancer picks a healthy node, a machine in the cluster. Its kube-proxy rules hand every request to a pod. ${placementWords(counts)}. Under Cluster, the default, a node can choose any pod of the Service. Local allows only the pods on that node. With externalTrafficPolicy set to ${POLICY[policy]}, will equal shares for healthy nodes give the pods equal shares?`,
     });
-    await s.clear();
     const d = await s.show({ source: cluster(counts, policy) }, { box: DIAGRAM });
     const clusterView = () => s.diagramView(d, (_, shown) => shown);
     clusterView();
@@ -233,7 +230,7 @@ export default class TrafficPolicyExplainer extends Scene {
     const spelled = chain
       .map((r) => (r.probability ? `1/${Math.round(1 / Number(r.probability))}` : 'always'))
       .join(', ');
-    await this.step('rules', {
+    await s.step({ id: 'rules',
       title:
         policy === 'cluster'
           ? `Each node’s rules pick one of all ${n} pods`
@@ -294,7 +291,7 @@ export default class TrafficPolicyExplainer extends Scene {
     if (policy === 'cluster') {
       // ---------------------------------------------------------------- second hop
       const leave = counts.map((c) => q(n - c, n));
-      await this.step('second-hop', {
+      await s.step({ id: 'second-hop',
         title: `Under Cluster, ${inN(hop)} requests leave the node they reach`,
         line: `Node 3 can pick pod ${target} on Node 2 because both nodes list the same ${n} pods.`,
         // source-ip.md:204-209: the node that receives the packet sends it on to the node with the endpoint.
@@ -310,7 +307,7 @@ export default class TrafficPolicyExplainer extends Scene {
     } else {
       // ---------------------------------------------------------------- health check
       const failing = health.flatMap((ok, j) => ok ? [] : [j]);
-      await this.step('health', {
+      await s.step({ id: 'health',
         title: failing.length
           ? `${nodeList(failing)} runs no pod, so it fails the health check`
           : 'Every node runs a pod, so every node passes the health check',
@@ -334,7 +331,7 @@ export default class TrafficPolicyExplainer extends Scene {
     const top = ranked[0]!,
       low = ranked.at(-1)!;
     const ratio = value(top[0]) / value(low[0]);
-    await this.step('shares', {
+    await s.step({ id: 'shares',
       title: even
         ? `Yes. Each pod gets ${frac(top[0])} of the requests`
         : `No. ${podList(top[1])} ${top[1].length > 1 ? 'get' : 'gets'} ${frac(top[0])} of the requests. ${podList(low[1])} ${low[1].length > 1 ? `get ${frac(low[0])} each` : `gets ${frac(low[0])}`}`,
@@ -381,7 +378,7 @@ export default class TrafficPolicyExplainer extends Scene {
           : [`${NODES[j]} cuts its ${frac(localNode[j]!)} into ${numberWord(c)} bands of ${frac(localShare[pods.find((p) => p.node === j)!.id]!)}`],
     );
     const cutWords = listed(localCuts);
-    await this.step('flow', {
+    await s.step({ id: 'flow', draw: [],
       predict: {
         prompt: 'With two pods on each of two healthy nodes and none on the third, which policy gives each pod a quarter?',
         options: ['Cluster alone', 'Local alone', 'Both'],
@@ -400,7 +397,6 @@ export default class TrafficPolicyExplainer extends Scene {
           ? `, so pod ${lHigh[1][0]}’s bar ends ${value(lHigh[0]) / value(lLowest[0])} times as wide as pod ${lLowest[1][0]}’s.`
           : `, so every pod ends at ${frac(lHigh[0])}, as under Cluster, but no band crosses nodes.`),
     });
-    await s.clear();
     this.shown = {};
     this.state.flow = {
       cluster: { nodes: clusterNode, bands: flows(counts, 'cluster'), shares: clusterShare },
@@ -423,7 +419,7 @@ export default class TrafficPolicyExplainer extends Scene {
     // ------------------------------------------------------------------ the client's address
     if (policy === 'cluster') {
       // ---------------------------------------------------------------- snat
-      await this.step('snat', {
+      await s.step({ id: 'snat',
         title: 'The pod sees the node’s address, not the client’s',
         line: `Node 3 swaps ${CLIENT_IP} for its own address, ${nodeIp(2)}.`,
         // proxier.go:1104-1110: under Cluster every packet in the external chain is marked for masquerade,
@@ -432,7 +428,7 @@ export default class TrafficPolicyExplainer extends Scene {
       });
     } else {
       // ---------------------------------------------------------------- local path
-      await this.step('local-path', {
+      await s.step({ id: 'local-path',
         title: 'The request stays on its node and keeps the client’s address',
         line: `Pod a sees ${CLIENT_IP}: no source NAT and no second hop.`,
         // proxier.go:1104-1146: under Local no masquerade rule applies to outside traffic, which goes to
@@ -451,7 +447,7 @@ export default class TrafficPolicyExplainer extends Scene {
     ]);
 
     // ------------------------------------------------------------------ compare
-    await this.step('compare', {
+    await s.step({ id: 'compare',
       title: lUneven
         ? `With ${counts.join(', ')} pods, Local trades even load for the client’s address`
         : `With ${counts.join(', ')} pods, Local keeps both even load and the client’s address`,
@@ -488,7 +484,7 @@ export default class TrafficPolicyExplainer extends Scene {
     await s.enter(left, right);
 
     // ------------------------------------------------------------------ caveats
-    await this.step('caveats', {
+    await s.step({ id: 'caveats',
       title: 'What these shares leave out',
       line: 'Shares are iptables-mode averages; IPVS defaults to round robin.',
       // ipvs/proxier.go:91-92 defaultScheduler "rr"; service_health.go:255 the weight header;
@@ -508,5 +504,5 @@ export default class TrafficPolicyExplainer extends Scene {
       { at: BELOW, size: SIZE },
     );
 
-  }
-}
+  },
+});

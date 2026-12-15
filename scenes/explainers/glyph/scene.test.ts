@@ -35,16 +35,16 @@ test('the ink bars span the l outlines, with the same scale as the dashed advanc
   const s = stage(new GlyphExplainer({ async frame() {} }));
   for (const font of ['sans', 'mono'] as const) {
     const frame = frames(font)[1];
-    const parts = frame.draw(frame.state, s.drawing).family();
-    for (const f of [font, frame.state.other]) {
+    const parts = frame.draw(frame.example, s.drawing).family();
+    for (const f of [font, frame.example.other]) {
       const letter = parts.find(p => p.key === `l:${f}`)!;
       const bar = parts.find(p => p.key === `ink:${f}`)!;
       const [left, bottom, right] = letter.children[0]!.box()!;
       const [x0, , x1, top] = bar.box()!;
       assert.ok(top < bottom && Math.abs(left - x0) < 1e-6 && Math.abs(right - x1) < 1e-6, f);
       const advance = width(f, 'l');
-      assert.ok(Math.abs(bar.width() / letter.width() * advance - frame.state.ink[f]) < 1e-6);
-      assert.ok(frame.state.ink[f] < advance);
+      assert.ok(Math.abs(bar.width() / letter.width() * advance - frame.example.ink[f]) < 1e-6);
+      assert.ok(frame.example.ink[f] < advance);
       const expected = f === 'sans' ? '0.079' : '0.468';
       assert.ok(parts.some(p => p instanceof Text && p.text === `ink ${expected}`));
     }

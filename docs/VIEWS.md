@@ -18,7 +18,7 @@ A fade, a moving label or a cut can help someone follow a change. It does not by
 
 In [Galton Board](https://github.com/adewale/rayner/blob/main/scenes/explainers/galton-board/scene.ts) a reader can trace three different routes into one bin. Later they can drag back through the falling balls and see exactly which landing increased a pile. Each step needs only the facts that explain its picture.
 
-- A still takes `state` and an optional `draw`. Its values belong to that step.
+- In `explain`, a local illustration takes `example` and an optional `draw`. A full `state` changes what subsequent steps inherit. Moving the drawing between the step and the list leaves that choice intact. Older `stage(this)` programs still use `state` for a local illustration when each step supplies its own drawing.
 - A moving picture takes `stateAt(t)` and `draw`. The sample at `t = 1` becomes the scene’s state. With inline TypeScript functions, annotate the parameter as `(t: number)` so the drawing can infer the returned fields.
 - Across a timed step, use the same key for the same subject, such as the board. Give distinct projections their own outer keys. Rayner can then cut from a globe to a chart without inventing positions between the two.
 

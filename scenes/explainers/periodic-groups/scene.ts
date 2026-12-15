@@ -1,6 +1,5 @@
-import { Scene, keyed } from '../../../src/index.ts';
-import type { View, ExplainerMeta } from '../../../explain/index.ts';
-import { stage, settingsOf, answerOf } from '../../../explain/index.ts';
+import { keyed } from '../../../src/index.ts';
+import { explain, answerOf } from '../../../explain/index.ts';
 import {
   POSITIONS,
   CAPACITY,
@@ -37,13 +36,8 @@ function rowSum(jump: number): string {
   return `${jump} = ${runs.map(run => run.sub.electrons).join(' + ')}`;
 }
 
-export default class PeriodicGroupsExplainer extends Scene {
-  private readonly choice = settingsOf(this, PeriodicGroupsExplainer).element;
-  private readonly symbol = ELEMENTS.find(symbol => symbol.toLowerCase() === this.choice)!;
-  private readonly z = atomicNumber(this.symbol);
-  override state: PeriodicState = { element: this.symbol, z: this.z, group: POSITIONS[this.z - 1]!.group!, note: 'column' };
-
-  static meta = {
+export default explain({
+  meta: {
     player: { minStageWidth: 880 },
     sources: [
       'https://en.wikipedia.org/w/index.php?title=Group_(periodic_table)&oldid=1381612279',
@@ -60,17 +54,20 @@ export default class PeriodicGroupsExplainer extends Scene {
       { says: 'Every halogen ends in two s and five p electrons', test: 'model.test.ts: every halogen in two s and five p electrons' },
       { says: 'Each badge counts the electrons after the noble gas that closes the row above', shown: true as const },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [{
+  },
+  settings: [{
     id: 'element', label: 'Follow an element', default: ELEMENTS[0].toLowerCase(),
     options: ELEMENTS.map(symbol => ({ value: symbol.toLowerCase(), label: upperFirst(nameOf(symbol)) })),
-  }] as const;
-  table: View | null = null;
-  notes: View | null = null;
-
-  override async construct() {
+  }] as const,
+  palette: { paper: PAPER, ink: INK, accent: '#176166', muted: SOFT }, headingSize: 0.6,
+  model: ({ element }): PeriodicState => {
+    const symbol = ELEMENTS.find(s => s.toLowerCase() === element)!;
+    const z = atomicNumber(symbol);
+    return { element: symbol, z, group: POSITIONS[z - 1]!.group!, note: 'column' };
+  },
+  async narrative(s) {
     const answer = answerOf(this);
-    const symbol = this.symbol;
+    const symbol = ELEMENTS.find(s => s === this.state.element)!;
     const { z, group } = this.state;
     const name = nameOf(symbol),
       Name = upperFirst(name);
@@ -99,7 +96,6 @@ export default class PeriodicGroupsExplainer extends Scene {
     });
 
     // Atlas stays inside the picture; the step number uses the shared player's teal.
-    const s = stage(this, { palette: { paper: PAPER, ink: INK, accent: '#176166', muted: SOFT }, headingSize: 0.6 });
 
     // How each state looks is picture.ts's; the steps below set the state.
     const followed: Followed = { z, group, name, Name, members, jumps, family };
@@ -107,7 +103,7 @@ export default class PeriodicGroupsExplainer extends Scene {
 
     // ---- 1. the column: a puzzle to predict ------------------------------------------
     const distinct = [...new Set(jumps)].sort((a, b) => a - b);
-    await this.step('column', {
+    await s.step({ id: 'column',
       title: `Why are the jumps down ${name}’s column uneven?`,
       line: `Predict: what makes the jumps down the column ${list(distinct.map(String))}?`,
       // Each jump is a row length the filling rule makes, so rows lower down are longer; the next step shows the rows.
@@ -118,8 +114,6 @@ export default class PeriodicGroupsExplainer extends Scene {
     // Both pictures are drawn from this.state, so every resting picture is the state it shows.
     const table = keyed(s.view(state => drawTable(state, followed)), 'periodic:table');
     const notes = keyed(s.view(state => drawNotes(state, followed)), 'periodic:notes');
-    this.table = table;
-    this.notes = notes;
     await s.enter(table, notes, { runTime: 0.8, describe: () => sayPeriodic(this.state, followed) });
     const show = (state: PeriodicState, runTime: number) =>
       s.change({ state, runTime, match: samePlace, staged: false });
@@ -143,7 +137,7 @@ export default class PeriodicGroupsExplainer extends Scene {
     const longRows = members.slice(-2);
     const middle = CAPACITY.s + CAPACITY.f;
     const options = [landed, middle, last.l === 's' ? ROW_CELLS.at(-1)! : position].map(ordinal);
-    await this.step('fill', {
+    await s.step({ id: 'fill',
       title: 'One electron per cell, in runs laid side by side',
       line: `Find ${symbol} in row ${here.period}. Its column has jumps of ${list(distinct.map(String))}.`,
       predict: {
@@ -223,7 +217,7 @@ export default class PeriodicGroupsExplainer extends Scene {
         family: 'From neon to radon, each noble gas ends in s² p⁶, a full s and p subshell; helium’s 1s² is shorter because shell 1 has no p subshell. Neon and argon count 8, ten short of their column, because rows 2 and 3 have no d run; from krypton on the count is 18.',
       },
     }[symbol];
-    await this.step('stack', {
+    await s.step({ id: 'stack',
       title: 'Stack runs of one length in the same columns',
       line: 'Three dots mark helium above beryllium on the left and neon on the right.',
       predict: {
@@ -246,7 +240,7 @@ export default class PeriodicGroupsExplainer extends Scene {
     }, 2.4);
 
     // Name only what the picture now needs; configuration machinery stays in the details.
-    await this.step('names', {
+    await s.step({ id: 'names',
       title: 'Helium finishes a shell, just like neon',
       line: 'Run width puts He over Be. A full outer shell puts He over Ne.',
       caption: `At He?, helium and beryllium line up because both fill a run of two. Beryllium still has six empty places in shell 2. Neon fills those too. Two electrons fill helium’s entire first shell. Each run is a subshell. In neon’s 2s² 2p⁶, the leading 2 names the shell and the raised numbers count the electrons. Which neighbour of helium would you choose to illustrate a filled s subshell with room left in the shell?`,
@@ -254,7 +248,7 @@ export default class PeriodicGroupsExplainer extends Scene {
     await show({ ...base, note: 'names', blocks: true, lit: POSITIONS.length, strip: 'named', helium: 'over-ne', ghost: true, capacity: CAPACITY }, 1.2);
 
     // ---- 4. blocks: the runs named as subshells, and their order ----------------------------
-    await this.step('blocks', {
+    await s.step({ id: 'blocks',
       kind: 'detail',
       title: `Which run fills next: ${name}’s ${z} electrons in order`,
       line: `The solid cells are ${name}’s ${z} electrons, in the order they fill.`,
@@ -283,7 +277,7 @@ export default class PeriodicGroupsExplainer extends Scene {
     s.opening(notes);
 
     // ---- 5. the family: the jumps, explained --------------------------------------------
-    await this.step('family', {
+    await s.step({ id: 'family',
       kind: 'detail',
       title: example.title,
       line: `Each jump is a row: ${distinct.map(rowSum).join(', ')}.`,
@@ -299,5 +293,5 @@ export default class PeriodicGroupsExplainer extends Scene {
       strip: 'named',
       family: family.map((m) => ({ symbol: m.symbol, config: m.config, count: m.count })),
     }, 1);
-  }
-}
+  },
+});

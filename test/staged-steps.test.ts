@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { Scene, Group, Text, keyed, renderFrame, toSvgString } from '../src/index.ts';
 import { TraceSink, assertStepState } from '../explain/testing.ts';
 import { openingOf, emphasisOf } from '../explain/look.ts';
-import { refuse, stage } from '../explain/index.ts';
+import { explain, refuse, stage } from '../explain/index.ts';
 import { afterMoves, prepareInterval } from '../explain/internal.ts';
 import { liveSteps, runLive } from '../explain/live.ts';
 import type { StagedStep, DrawContext } from '../explain/index.ts';
@@ -865,4 +865,47 @@ test('a narrative cue follows a live step without changing the outcome or leakin
     assert.deepEqual(scene.shown, { label });
     assert.equal((scene.find('reading') as Text).text, label + ' ' + count);
   }
+});
+
+test('extracting a drawing cannot change the next model state or turn an example into a move', async () => {
+  const initial = { count: 0, unit: 'tokens' };
+  const draw = ({ count }: { count: number }, ctx: DrawContext) => words(ctx, count);
+  for (const shared of [false, true]) {
+    const Example = explain({
+      model: () => initial,
+      async narrative(s) {
+        const one = { id: 'one', title: 'One', caption: 'One token.', state: { ...initial, count: 1 } };
+        const nine = { id: 'nine', title: 'Another bucket', caption: 'Nine in a different bucket.', example: { count: 9 } };
+        if (shared) {
+          await s.steps([one], { draw });
+          await s.steps([nine], { draw });
+        } else {
+          await s.steps([{ ...one, draw }]);
+          await s.steps([{ ...nine, draw }]);
+        }
+        assert.deepEqual(this.state, one.state);
+        await s.step({ id: 'two', title: 'Two', caption: 'Add one token.', change: { count: this.state.count + 1 }, draw });
+      },
+    });
+    const sink = new TraceSink();
+    const scene = new Example(sink);
+    assert.notEqual(scene.state, initial);
+    await scene.run();
+    const [one, nine, two] = sink.steps();
+    assert.deepEqual(one!.after, { count: 1, unit: 'tokens' });
+    assert.deepEqual(nine!.state, { count: 9 });
+    assert.deepEqual(nine!.before, one!.after);
+    assert.deepEqual(nine!.after, one!.after);
+    assert.deepEqual(two!.after, { count: 2, unit: 'tokens' });
+  }
+});
+
+test('an example cannot silently override a move', async () => {
+  const Invalid = explain({
+    async narrative(s) {
+      const both = { id: 'mixed', title: 'Mixed', caption: 'Which count?', example: { count: 1 }, state: { count: 2 } };
+      await s.steps([both] as never);
+    },
+  });
+  await assert.rejects(new Invalid(new TraceSink()).run(), /Supply an example by itself/);
 });

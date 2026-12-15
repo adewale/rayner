@@ -32,7 +32,7 @@ export function frames(stage: Stage, opts?: StagedStepsOptions): Promise<void> {
       title: 'A queue in an array: each pop moves every value left',
       line: `Predict: how could pop take ${q.popped} without moving the other ${q.moved}?`,
       caption: `The simplest queue keeps its values in order in an array. Push writes at the end; pop takes the front, then copies every other value one slot left, as the language’s definition of Array.prototype.shift does. Popping from five values moves ${q.moved}; from a thousand, ${big.moved}. Engines may store some arrays differently, but these are the copies the definition describes. The order stays right because every pop pays for every value left behind.`,
-      state: { before: q.before, after: q.after, popped: q.popped, moved: q.moved },
+      example: { before: q.before, after: q.after, popped: q.popped, moved: q.moved },
       draw: (st, s) => {
         const g = new Group();
         st.before.forEach((v, i) =>

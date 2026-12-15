@@ -1,8 +1,9 @@
+import type { Scene } from '../../../src/index.ts';
 import type { Evidence, Box } from '../../../src/index.ts';
 import { table } from '../../../explain/drawing.ts';
-import { Scene, FadeOut } from '../../../src/index.ts';
-import { stage, setting, settingsOf, regionBox, answerOf, having } from '../../../explain/index.ts';
-import type { DiagramPicture, Side, View, ExplainerMeta } from '../../../explain/index.ts';
+import { FadeOut } from '../../../src/index.ts';
+import { explain, setting, regionBox, answerOf, having } from '../../../explain/index.ts';
+import type { DiagramPicture, Side, View } from '../../../explain/index.ts';
 import { type Repo, parseTree } from './model.ts';
 import { objectLines, secondCommit } from './objects.ts';
 import { short, blobCells, blobIdRow, rowWords, hashArrow, abbrevBrace, commitRows, sharedBlob, idLabel, changedId, pairCounts } from './picture.ts';
@@ -68,11 +69,8 @@ const lastMatches = (scene: Scene, n: number): Evidence[] => {
 const samePlace = (a: string, b: string) => [...a].filter((c, i) => b[i] === c).length;
 
 
-export default class GitExplainer extends Scene {
-  override state: GitState = {};
-  override shown: GitShown = {};
-
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       'https://git-scm.com/book/en/v2/Git-Internals-Git-Objects',
       'https://github.com/ivarvong/lantern/blob/2c7bad5/scenes/lib/gitmodel.ts',
@@ -82,13 +80,15 @@ export default class GitExplainer extends Scene {
       'Git writes only the objects whose bytes are new',
       'Changed bytes change every id above them',
     ),
-  } satisfies ExplainerMeta;
-  static settings = [setting('change', 'The second commit', [['add', 'Add world.txt'], ['edit', 'Edit hello.txt']])];
-  override async construct() {
+  },
+  settings: [setting('change', 'The second commit', [['add', 'Add world.txt'], ['edit', 'Edit hello.txt']])],
+  headingSize: 0.6, style: STYLE,
+  model: (): GitState => ({}),
+  shown: {} as GitShown,
+  async narrative(s, options) {
     const answer = answerOf(this);
-    const which = settingsOf(this, GitExplainer).change,
+    const which = options.change,
       add = which === 'add',
-      s = stage(this, { headingSize: 0.6, style: STYLE }),
       emphasis = s.look.emphasis,
       colours = s.look;
     // A panel owns its highlight. Its key, recorded focus and view share one name.
@@ -115,7 +115,7 @@ export default class GitExplainer extends Scene {
     const object = repo.objects[hello]!,
       header = new TextEncoder().encode(`${object.type} ${object.bytes.length}\0`),
       all = [...header, ...object.bytes];
-    await this.step('blob', {
+    await s.step({ id: 'blob',
       title: `Git hashes ${all.length} bytes to name this blob`,
       line: 'Does a complete snapshot require another copy of the files?',
       caption: `A blob holds a file’s contents. Count the five letters of hello and the newline. That explains the length in the header “blob ${object.bytes.length}”. A zero byte separates it from the contents. Git feeds all ${all.length} bytes to SHA-1 to get the id starting ${short(hello)}. Can you find “hello.txt” anywhere in those bytes? Would renaming the file change this id?`,
@@ -190,7 +190,7 @@ export default class GitExplainer extends Scene {
     };
 
     // ── tree: names live in the tree ────────────────────────────────────
-    await this.step('tree', {
+    await s.step({ id: 'tree',
       title: 'A tree gives those bytes a name',
       line: 'The name hello.txt is in the tree entry, not in the blob.',
       caption: 'Git stores mode 100644, the name hello.txt, a zero byte and the blob’s 20-byte id. Different trees can name the same blob without copying it. The labels “blob” and “sha1” identify the blob’s id and the tree’s own hash. Read each as seven hex digits followed by 33 on the next line.',
@@ -219,7 +219,7 @@ export default class GitExplainer extends Scene {
     await treeCode.focus(1, 3);
 
     // ── commit: a commit names a tree; a branch names a commit ─────────
-    await this.step('commit', {
+    await s.step({ id: 'commit',
       title: 'A commit names a tree; a branch names a commit',
       line: 'main → commit → tree → blob: each holds the next one’s id.',
       predict: {
@@ -248,7 +248,7 @@ export default class GitExplainer extends Scene {
 
     // ── change: a second commit writes only what is new ────────────────
     const mainMove = `${short(c1)} → ${short(c2)}`;
-    await this.step('change', {
+    await s.step({ id: 'change',
       title: reused
         ? `Answer: yes. Tree two names blob ${short(hello)} again`
         : `Answer: no. A new blob, a new tree and a new commit`,
@@ -322,7 +322,7 @@ export default class GitExplainer extends Scene {
 
     // ── head: the branch moves; HEAD follows it ─────────────────────────
     const renamed = secondCommit('rename');
-    await this.step('head', {
+    await s.step({ id: 'head',
       predict: {
         prompt: 'Start from commit one. Rename hello.txt to greeting.txt. How many new objects does that commit need?',
         options: ['1', '2', '3'], answer: String(renamed.written.length), reveal: 'rename',
@@ -351,7 +351,7 @@ export default class GitExplainer extends Scene {
     // Positions where the new id holds the old id's digit: the coloured digits, counted place for place.
     const inPlace = { tree: samePlace(t1, t2), commit: samePlace(c1, c2) },
       kept = inPlace.tree + inPlace.commit;
-    await this.step('hashes', {
+    await s.step({ id: 'hashes',
       kind: 'detail',
       title: 'Commit two’s bytes hold its tree’s and parent’s ids',
       line: `${kept} of 80 digits match in place, about the ${80 / 16} chance gives.`,
@@ -413,7 +413,7 @@ export default class GitExplainer extends Scene {
       title: 'A rename writes a tree and a commit',
       line: 'Which column keeps the same id?',
       caption: `Start from commit one again. This time hello.txt becomes greeting.txt with its contents intact. Compare the blob ids top to bottom. The same six bytes still give ${short(hello)}. The new tree names that blob, and the new commit records the new tree. An edit to the contents would also require a new blob here.`,
-      state: {
+      example: {
         rows: [
           { file: 'hello.txt', blob: hello, tree: t1, commit: c1 },
           { file: entry.name, blob: entry.id, tree: renamed.t2, commit: renamed.c2 },
@@ -423,5 +423,5 @@ export default class GitExplainer extends Scene {
         st.rows.map(r => ({ key: r.file, cells: [r.file, short(r.blob), short(r.tree), short(r.commit)] })),
         { key: 'rename-ids', columns: { left: -7.5, right: 7.5 }, at: [0, 1.5], gap: 1.5, size: 0.58 }),
     }]);
-  }
-}
+  },
+});

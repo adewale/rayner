@@ -1,8 +1,8 @@
 import { frames as readerFrames } from './picture.ts';
-import { Scene, Arrow, Create } from '../../../src/index.ts';
-import { stage, setting, settingsOf, regionBox, answerOf, having } from '../../../explain/index.ts';
+import { Arrow, Create } from '../../../src/index.ts';
+import { explain, setting, regionBox, answerOf, having } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
-import type { DiagramPicture, ExplainerMeta } from '../../../explain/index.ts';
+import type { DiagramPicture } from '../../../explain/index.ts';
 import {
   ITEMS,
   ROTATED,
@@ -29,11 +29,8 @@ type PasswordState = {
   childEnv?: Record<string, string>;
 };
 
-export default class PasswordExplainer extends Scene {
-  override state: PasswordState = {};
-  override shown: DiagramPicture = {};
-
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       `${SOURCE}/src/discover.ts`,
       `${SOURCE}/src/op.ts`,
@@ -51,12 +48,14 @@ export default class PasswordExplainer extends Scene {
       { says: 'contains every word of', shown: true as const },
       { says: 'every sample value is searched for in the output', shown: true as const },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [setting('credential', 'Fictional key', [['original', 'Original'], ['rotated', 'Rotated']])];
-  override async construct() {
-    const s = stage(this, { headingSize: 0.6, style: STYLE }),
-      hot = s.look.emphasis;
-    const items = settingsOf(this, PasswordExplainer).credential === 'rotated' ? ROTATED : ITEMS;
+  },
+  settings: [setting('credential', 'Fictional key', [['original', 'Original'], ['rotated', 'Rotated']])],
+  headingSize: 0.6, style: STYLE,
+  model: (): PasswordState => ({}),
+  shown: {} as DiagramPicture,
+  async narrative(s, options) {
+    const hot = s.look.emphasis;
+    const items = options.credential === 'rotated' ? ROTATED : ITEMS;
     const found = find(QUERIES, items),
       [hitQuery, missQuery] = QUERIES,
       match = found.matches[0]!,
@@ -65,7 +64,7 @@ export default class PasswordExplainer extends Scene {
     const ref = match.ref;
     const launched = run('desktop', { API_KEY: ref }, ['app'], items);
     await readerFrames(s, answerOf(this), launched);
-    await this.step('boundary', {
+    await s.step({ id: 'boundary', draw: [],
       title: 'To pick a key, the agent searches titles, never values',
       kind: 'detail',
       line: `Predict: it asks for “${hitQuery}” and the typo “${missQuery}”. What comes back?`,
@@ -76,7 +75,6 @@ export default class PasswordExplainer extends Scene {
       },
       caption: `find chooses items by comparing the query with their titles, so it needs no field values to choose. Here “${hitQuery}” and “${missQuery}” search ${items.length} sample titles.`,
     });
-    await s.clear();
     const boundary = await s.show({ source: BOUNDARY }, { box: 'top' });
     const handled: [string, string][] = [
       ['Agent', 'Find'],
@@ -111,13 +109,12 @@ export default class PasswordExplainer extends Scene {
 
     const near = suggested[0]!, word = near.toLowerCase();
     const editWords = counted(distance(missQuery, word), 'edit');
-    await this.step('match', {
+    await s.step({ id: 'match', shown: { ...this.shown, dim: ['Agent', 'Find'] },
       kind: 'detail',
       title: `Answer: a match for “${hitQuery}”, a suggestion for “${missQuery}”`,
       line: `${match.title} contains every word of “${hitQuery}”; ${near} is ${editWords} from “${missQuery}”.`,
       caption: `${match.title} contains every word of “${hitQuery}”, so it matches. No title contains “${missQuery}”, so find compares spellings instead: “${missQuery}” is ${editWords} from “${word}”, close enough that ${near} comes back as a suggestion. Both answers compare the query with titles; neither looks at a secret.`,
     });
-    await s.change({ shown: { ...this.shown, dim: ['Agent', 'Find'] } });
     await s.change({ state: { ...this.state, found } });
 
     // What reached the agent: every sample value, searched for in find's printed result.
@@ -126,7 +123,7 @@ export default class PasswordExplainer extends Scene {
       leaked = values.filter((v) => printed.includes(v)).length;
     const approvals = PROMPTS_PER_COMMAND.desktop;
     const rotated = run('desktop', { API_KEY: ref }, ['app'], items === ITEMS ? ROTATED : ITEMS);
-    await this.step('references', {
+    await s.step({ id: 'references', draw: [],
       title: 'Which reply contains the key?',
       line: `${found.opCalls.length} op calls; every sample value is searched for in the output.`,
       predict: {
@@ -137,7 +134,6 @@ export default class PasswordExplainer extends Scene {
       },
       caption: `Follow the two return arrows. The op CLI sends item details for ${found.fetched.join(' and ')} to 2password. That reply contains the values. The wrapper strips them out. The agent gets references and matching metadata. Could it detect a rotation from that reply alone?`,
     });
-    await s.clear();
     this.shown = {};
     const sequence = await s.show(
       {
@@ -166,12 +162,11 @@ export default class PasswordExplainer extends Scene {
     });
     await s.change({ state: { ...this.state, leaked } });
 
-    await this.step('run', {
+    await s.step({ id: 'run', draw: [],
       title: 'op swaps the reference for the key as it starts the app',
       line: 'Switch the fictional key. Which environment changes?',
       caption: 'The reference from the agent’s reply appears unchanged in the command and in API_KEY on the left. The app on the right receives the value that op resolves at launch. Switch the fictional key. Which side could tell two launches apart? By default op run masks secrets in terminal output. The app can still read them.',
     });
-    await s.clear();
     this.state = { ...this.state, argv: launched.argv, opEnv: launched.opEnv };
     const invocation = ['2password run --env API_KEY=\\', `"${ref}" \\`, '  -- app'];
     await s.code(state => ({
@@ -207,5 +202,5 @@ export default class PasswordExplainer extends Scene {
       s.enter(child),
       s.change({ state: resolved }),
     );
-  }
-}
+  },
+});

@@ -1,14 +1,13 @@
-import { Scene } from '../../../src/index.ts';
-import { setting, settingsOf, stage } from '../../../explain/index.ts';
+import { setting, explain } from '../../../explain/index.ts';
 import { MOVES, finished, next, plan, start } from './model.ts';
 import { drawTower, lift, sayTower } from './picture.ts';
 
-export default class Hanoi extends Scene {
-  static meta = { sources: ['https://en.wikipedia.org/wiki/Tower_of_Hanoi'] };
-  static settings = [setting('disks', 'Disks', ['3', '4'], '3')];
-  override state = start(Number(settingsOf(this, Hanoi).disks));
-
-  override async construct() {
+export default explain({
+  meta: { sources: ['https://en.wikipedia.org/wiki/Tower_of_Hanoi'] },
+  settings: [setting('disks', 'Disks', ['3', '4'], '3')],
+  headingSize: 0.54,
+  model: (options) => start(Number(options.disks)),
+  async narrative(s) {
     const n = this.state.pegs[0]!.length;
     const [clear, largest, rebuild] = plan(n);
     const pegs = ['A', 'B', 'C'];
@@ -16,7 +15,7 @@ export default class Hanoi extends Scene {
     const half = clear.length, total = half + 1 + rebuild.length;
     const transfer = `${half} ${half === 1 ? 'move' : 'moves'}`;
 
-    await stage(this, { headingSize: 0.54 }).steps([
+    await s.steps([
       {
         id: 'start', title: 'Move the tower from A to C',
         caption: `Move one top disk at a time to an empty peg or onto a larger disk. For example, ${clear[0]} moves disk 1 off A. Could you put disk 2 on top of it?`,
@@ -38,5 +37,5 @@ export default class Hanoi extends Scene {
       events: MOVES, next, end: t => finished(t, n) ? 'the tower is on C' : undefined,
       draw: drawTower, describe: sayTower, transition: lift, runTime: 1,
     });
-  }
-}
+  },
+});

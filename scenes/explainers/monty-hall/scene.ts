@@ -1,7 +1,7 @@
-import { Scene, Group, Text, Transform, AnimationGroup, Succession, keyed } from '../../../src/index.ts';
-import type { Choreography, Transition, ExplainerMeta } from '../../../explain/index.ts';
+import { Group, Text, Transform, AnimationGroup, Succession, keyed } from '../../../src/index.ts';
+import type { Choreography, Transition } from '../../../explain/index.ts';
 import type { ScheduledAnimation, Mobject, Match } from '../../../src/index.ts';
-import { stage, setting, settingsOf, Machine, having } from '../../../explain/index.ts';
+import { explain, setting, Machine, having } from '../../../explain/index.ts';
 import { monty, montyExample, threeDoorWorlds, threeDoorCells, oddsAfter, roundStart, roundNext, roundDoor, roundResult, ROUND_EVENTS } from './model.ts';
 import type { Host, Round, RoundEvent } from './model.ts';
 import { label, tile, stat, emphasised } from '../../../explain/drawing.ts';
@@ -38,12 +38,8 @@ type MontyFacts = {
 /** The round a reader plays (the machine's), then the facts the strips are drawn from. */
 type MontyState = Round | MontyFacts;
 
-export default class MontyHall extends Scene {
-  private readonly host = settingsOf(this, MontyHall).host;
-  override state: MontyState = roundStart(this.host);
-  override shown: { chapter?: Chapter } = {};
-
-  static meta = {
+export default explain({
+  meta: {
     sources: ['https://mathigon.org/course/probability/monty-hall', 'https://doi.org/10.1080/00031305.1975.10479121'],
     // Sentences that reach past the strip on screen, and the test that holds each over every first pick.
     claims: [
@@ -58,15 +54,18 @@ export default class MontyHall extends Scene {
       { says: 'in only one of them and opens the car in the other', test: 'model.test.ts: the random host opens it in only half those rounds' },
       { says: 'had known where the car was and always shown a goat', test: 'model.test.ts: the host who knows always opens the only goat left' },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [
+  },
+  settings: [
     setting('host', 'Host rule', [
       ['informed', 'Knows where the car is; opens a goat at random'],
       ['random', 'Opens a random unchosen door'],
     ]),
-  ];
-  override async construct() {
-    const host = this.host,
+  ],
+  style: 'github-light', headingSize: 0.6,
+  model: ({ host }): MontyState => roundStart(host),
+  shown: {} as { chapter?: Chapter },
+  async narrative(s, options) {
+    const host = options.host,
       // The first pick is A: picking B or C only relabels the doors.
       choice = 0,
       example = montyExample(choice, 'switch'),
@@ -81,7 +80,7 @@ export default class MontyHall extends Scene {
       others = [0, 1, 2].filter((i) => i !== choice).map(door);
     const seen = { informed: oddsAfter(choice, 'informed', B), random: oddsAfter(choice, 'random', B) };
     const tie = { cells: threeDoorCells(choice, 'leftmost'), seen: oddsAfter(choice, 'leftmost', B) };
-    const s = stage(this, { style: 'github-light', headingSize: 0.6 });
+
     // The first strip shows every round; from the next on, only the rounds where he opened B to a goat count and the rest are greyed.
     const dim = (c: Cell) => c.opened !== B || c.shows === 'car';
     const KEY = 'Each cell: opens · shows · wins';
@@ -317,7 +316,7 @@ export default class MontyHall extends Scene {
       },
     });
 
-    await this.step('choice', {
+    await s.step({ id: 'choice',
       title: `You pick ${X}; the host opens ${B}: a goat`,
       line: 'Two closed doors. Should you switch? Try the same reveal under both host rules.',
       caption:
@@ -330,7 +329,7 @@ export default class MontyHall extends Scene {
     // The round is played: you pick, and the host opens a door.
     await machine.sendSequence([`pick ${X}`, `open ${B}: goat`] as RoundEvent[]);
 
-    await this.step('predict', {
+    await s.step({ id: 'predict',
       title: `Stay with ${X}, or switch to ${C}?`,
       line: 'Would changing the host’s rule change your odds?',
       // It matters when the two hosts' switching chances differ, as the last step shows.
@@ -343,7 +342,7 @@ export default class MontyHall extends Scene {
     // The same round, unchanged: only the question under it is new.
     await morph('predict', 0.5);
 
-    await this.step('rounds', {
+    await s.step({ id: 'rounds',
       title: `Which of these rounds could open ${B} to a goat?`,
       line: `Keep only rounds showing a goat at ${B}. Compare their widths. Does counting cells give the same odds?`,
       caption:
@@ -359,7 +358,7 @@ export default class MontyHall extends Scene {
     main.rebuild();
     await s.enter(main, { describe, runTime: 0.5 });
 
-    await this.step('odds', {
+    await s.step({ id: 'odds',
       title: host === 'informed' ? `When the host who knows opens ${B}, switching wins ${wins(host)}` : `When a random host opens ${B} to a goat, switching wins ${wins(host)}`,
       line:
         host === 'informed'
@@ -373,7 +372,7 @@ export default class MontyHall extends Scene {
     this.state = { ...this.state, opened: B, seen: seen[host] };
     await morph('odds', 0.9);
 
-    await this.step('worlds', {
+    await s.step({ id: 'worlds',
       predict: {
         prompt: 'Keep the top host’s rule, but have him choose B whenever both goats are available. After seeing B, how often does switching win?',
         options: chances.map(([label]) => label),
@@ -389,12 +388,12 @@ export default class MontyHall extends Scene {
     // A host’s name and its own distribution appear together.
     await morph('worlds', 1.3);
 
-    await this.step('ties', {
+    await s.step({ id: 'ties',
       title: 'Both hosts know. Only one flips a coin.',
       line: 'Cover the other columns. Which half of the first column changes?',
       caption: `Both hosts always show a goat. With the car behind ${C}, both must open ${B}. With the car behind ${X}, the bottom host opens ${B} even when the coin would have sent him to ${C}. That adds one sixth to staying. Switching wins two of the ${tie.seen.sixths} surviving sixths. What would opening ${C} tell you about your first pick under the bottom rule?`,
     });
     this.state = { ...this.state, tie };
     await morph('ties', 1.1);
-  }
-}
+  },
+});

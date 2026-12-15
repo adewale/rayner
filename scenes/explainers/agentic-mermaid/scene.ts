@@ -1,7 +1,7 @@
-import { Scene, Group, Text, keyed } from '../../../src/index.ts';
+import { Group, Text, keyed } from '../../../src/index.ts';
 import type { Box, Mobject } from '../../../src/index.ts';
-import { stage, setting, settingsOf, regionBox, answerOf, having } from '../../../explain/index.ts';
-import type { Diagram, DiagramPicture, PictureNote, ExplainerMeta } from '../../../explain/index.ts';
+import { explain, setting, regionBox, answerOf, having } from '../../../explain/index.ts';
+import type { Diagram, DiagramPicture, PictureNote } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
 // This explainer has no model of its own: its reports are agentic-mermaid 0.5.1's, for small three-node
 // flowcharts, captured with each diagram's snapshot (the broken source's is written below). It does not
@@ -82,30 +82,29 @@ function compare(d: Diagram) {
 }
 
 // scene.test.ts runs the pinned verifier on each check question's diagram.
-export default class MermaidExplainer extends Scene {
-  override state: MermaidState = { sources: {} };
-  override shown: Partial<Record<Slot, DiagramPicture>> = {};
-
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       'https://github.com/adewale/agentic-mermaid',
       'https://www.npmjs.com/package/agentic-mermaid/v/0.5.1',
       'https://github.com/adewale/agentic-mermaid/blob/main/AGENT_NATIVE.md',
     ],
-  } satisfies ExplainerMeta;
-  static settings = [
+  },
+  settings: [
     setting('edit', 'The agent’s first edit', [
       ['swapped', 'Labels yes to Database'],
       ['missing', 'Leaves out branch labels'],
       ['complete', 'Labels yes to Reply'],
     ]),
-  ];
-  override async construct() {
+  ],
+  headingSize: 0.6, style: STYLE,
+  model: (): MermaidState => ({ sources: {} }),
+  shown: {} as Partial<Record<Slot, DiagramPicture>>,
+  async narrative(s, options) {
     const answer = answerOf(this);
-    const edit = settingsOf(this, MermaidExplainer).edit,
+    const edit = options.edit,
       missing = edit === 'missing',
-      swapped = edit === 'swapped',
-      s = stage(this, { headingSize: 0.6, style: STYLE });
+      swapped = edit === 'swapped';
     const first = FIRST[edit],
       broken = BROKEN[edit];
     /** A code panel; `lit` puts its bar on line i or lines [a, b]. */
@@ -156,7 +155,7 @@ export default class MermaidExplainer extends Scene {
       await update({ marks: { [hit.edge]: { color, as: `yes, to ${hit.node}` } } });
     };
 
-    await this.step('source', {
+    await s.step({ id: 'source',
       title: swapped
         ? 'This diagram sends a cache hit to the database'
         : missing
@@ -189,7 +188,7 @@ export default class MermaidExplainer extends Scene {
       ['Yes goes straight to Reply', '|yes| B[Reply]'],
       ['Database is reachable', 'C[Database]'],
     ] as const;
-    await this.step('verify', {
+    await s.step({ id: 'verify',
       predict: {
         prompt: 'Two diagrams differ only in which arrow says yes. Which test catches a hit going to Database?',
         options: assertions.map(([label]) => label),
@@ -236,19 +235,18 @@ export default class MermaidExplainer extends Scene {
         title: 'Cut the end off an edge, and verify returns ok: false',
         line: 'With no node at the end of its last arrow, can this source be drawn at all?',
         caption: `Compare the last line with the original edge to Database. Its arrow has no destination. This pinned renderer cannot draw it, so RENDER_FAILED makes ok false. UNSUPPORTED_SYNTAX identifies the dangling edge. The failure establishes a rendering problem without needing to know what a cache should do.`,
-        state: { broken: { source: broken, ...BROKEN_REPORT } },
+        example: { broken: { source: broken, ...BROKEN_REPORT } },
         draw: brokenPicture,
       },
     ]);
 
     if (swapped) {
-      await this.step('flagged', {
+      await s.step({ id: 'flagged', draw: [],
         kind: 'detail',
         title: 'Two arrows without labels produce two warnings',
         line: 'Both arrows have destinations. Can the renderer draw them without labels?',
         caption: `${UNLABELED}. ${NAMING} The warnings identify the unlabelled paths to Reply and Database. The diagram still renders, so ok stays true. A missing label is structural information the verifier can detect. Choosing the correct label needs task knowledge.`,
       });
-      await s.clear();
       const flagged = await s.show({ source: BAD }, { box: 'main' });
       this.state.report = reportOf(flagged);
       await showWarnings(flagged, annotate(flagged), this.state.report);
@@ -260,13 +258,12 @@ export default class MermaidExplainer extends Scene {
     }
 
     if (missing) {
-      await this.step('repair', {
+      await s.step({ id: 'repair', draw: [],
         kind: 'detail',
         title: 'Two set_label operations clear both warnings',
         line: 'Each operation names the edge it changes by its id.',
         caption: 'With both destinations intact, set_label changes the label of a named edge. Here yes goes on A->B#0 and no on A->C#0, removing the missing-label warnings. That repairs the structural omission. It does not make the warning rule a test of cache behavior.',
       });
-      await s.clear();
       const repaired = await s.show({ source: BAD }, { box: 'main' });
       this.state.ops = OPS;
       /** The edits as code, in the side column, all in focus. */
@@ -285,12 +282,11 @@ export default class MermaidExplainer extends Scene {
       }, { runTime: 0.35 });
     }
 
-    await this.step('meaning', {
+    await s.step({ id: 'meaning', draw: [],
       title: 'Two clean reports. Which diagram handles a hit?',
       line: 'Follow yes. Only one path takes a hit straight to Reply.',
       caption: `${edit === 'complete' ? NAMING + ' ' : ''}The endpoints match. The two labels trade places. Both get ok: true with no warnings. Follow yes one arrow. It ends at Database on the left and Reply on the right. Only the right passes the hit test. Would that test catch a miss that also went straight to Reply?`,
     });
-    await s.clear();
     this.state = { sources: {} };
     this.shown = {};
     // Compare the failed hit test on the left with the passing one on the right. The scenario's own edit makes
@@ -324,13 +320,12 @@ export default class MermaidExplainer extends Scene {
     // the diagrams and their coloured paths follow in the close-up tour.
     s.opening(reports.wrong, reports.right);
 
-    await this.step('history', {
+    await s.step({ id: 'history', draw: [],
       kind: 'detail',
       title: 'The saved report still says the task was not checked',
       line: 'Three commits in order, the last with the verifier’s findings.',
       caption: `The history keeps source, edit and checked snapshot as separate commits. The snapshot records what this renderer drew and the findings it returned, including taskCorrectness: not-checked. Committing a clean report keeps that evidence. It does not widen what the verifier checked.`,
     });
-    await s.clear();
     const committed = pair.right.report;
     this.state = { sources: {}, report: committed };
     this.shown = {};
@@ -343,5 +338,5 @@ export default class MermaidExplainer extends Scene {
       { id: 'checked snapshot', text: `${committed.warnings.length} warnings; task: ${committed.taskCorrectness}`, side: 'right', size: 0.34 },
     ];
     for (const [i] of notes.entries()) await history({ notes: notes.slice(0, i + 1) }, 0.35);
-  }
-}
+  },
+});

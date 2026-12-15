@@ -1,7 +1,6 @@
-import { Scene, FadeIn, FadeOut, Create, keyed } from '../../../src/index.ts';
+import { FadeIn, FadeOut, Create, keyed } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
-import { stage, settingsOf } from '../../../explain/index.ts';
-import type { ExplainerMeta } from '../../../explain/index.ts';
+import { explain } from '../../../explain/index.ts';
 import { stat, emphasised, dimension, callout } from '../../../explain/drawing.ts';
 import { sunlight, daylightYear, noonShare, noonPatch, sunDistance, declinationOn, MID_MONTH } from './model.ts';
 import {
@@ -39,12 +38,8 @@ const EVENTS = [
   { day: 365 - 10, name: 'Dec solstice' },
 ] as const;
 
-export default class SeasonsExplainer extends Scene {
-  private readonly choice = settingsOf(this, SeasonsExplainer).place;
-  private readonly place = places.find(p => p.value === this.choice)!;
-  override state: SeasonState = { place: this.place.name, latitude: this.place.lat, june: { ...this.place.june } };
-
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       'https://spaceplace.nasa.gov/seasons/en/',
       'https://gml.noaa.gov/grad/solcalc/calcdetails.html',
@@ -62,15 +57,20 @@ export default class SeasonsExplainer extends Scene {
         'the day–night line always cuts the circle in half',
       ),
     ],
-  } satisfies ExplainerMeta;
-  static settings = [{
+  },
+  settings: [{
     id: 'place', label: 'Observe from', default: london.value,
     options: places.map(({ value, name }) => ({ value, label: name })),
-  }] as const;
-  override async construct() {
-    const place = this.place, june = this.state.june, december = { ...place.december };
+  }] as const,
+  headingSize: 0.6, style: 'tokyo-night',
+  model: ({ place }): SeasonState => {
+    const { name, lat, june } = places.find(p => p.value === place)!;
+    return { place: name, latitude: lat, june: { ...june } };
+  },
+  async narrative(s) {
+    const place = places.find(p => p.name === this.state.place)!, june = this.state.june, december = { ...place.december };
     const flat = place.swing <= 0.05;
-    const s = stage(this, { headingSize: 0.6, style: 'tokyo-night' });
+
     const soft = s.look.soft;
     const colours = s.look;
 
@@ -81,7 +81,7 @@ export default class SeasonsExplainer extends Scene {
     const mirror = place.lat === 0 ? year : daylightYear(-place.lat);
     const [north, south] = place.lat === 0 ? [january(latitude), january(-latitude)]
       : place.lat > 0 ? [year[0]!, mirror[0]!] : [mirror[0]!, year[0]!];
-    await this.step('opposites', {
+    await s.step({ id: 'opposites',
       title: 'One Earth on 15 January. Two very different days.',
       line: 'The two places are equally far from the equator, on opposite sides.',
       caption: 'Both places travel around the Sun together. Read their hours of daylight. If distance alone drove the seasons, would it favour one hemisphere while the other had winter? Keep these two numbers in mind as we follow Earth round its orbit.',
@@ -98,7 +98,7 @@ export default class SeasonsExplainer extends Scene {
     // The common guess, as a prediction: if nearness made summer, the north would be nearest in July.
     const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     const distances = MID_MONTH.map(sunDistance);
-    await this.step('nearest', {
+    await s.step({ id: 'nearest', draw: [],
       title: 'Earth’s distance from the Sun changes through the year',
       line: 'Predict: in which month is Earth nearest the Sun?',
       // The month whose 15th is nearest, from the model's distance.
@@ -109,21 +109,19 @@ export default class SeasonsExplainer extends Scene {
       caption:
         'No. A change in orbital distance affects both hemispheres together. Yet Earth really does come closer to the Sun at one end of its orbit. This drawing exaggerates the oval. Which month belongs at that end?',
     });
-    await s.clear();
     const guess = drawGuess(colours);
     await s.enter(guess, {
       describe: 'An exaggerated oval orbit with the Sun off centre: Earth nearest the Sun at one end and farthest at the other, each asking which month',
     });
 
     // ---------------------------------------------------------------- tilt
-    await this.step('tilt', {
+    await s.step({ id: 'tilt', draw: [],
       title: 'Nearest the Sun in early January, while the north tilts away',
       line: `Predict: in June, does ${place.name} get more or less than 12 hours of daylight?`,
       predict: { options: ['More', 'Less', 'About 12 hours'], answer: june.daylight > 12.05 ? 'More' : june.daylight < 11.95 ? 'Less' : 'About 12 hours' },
       caption:
         'Earth is nearest the Sun in early January, when the north has winter and the south summer. Distance cannot explain opposite seasons at once. The tilt of Earth’s axis, not its distance from the Sun, makes the seasons: the tilted axis keeps pointing the same way, so the north leans sunward in June and away in December. Sizes and distances are not to scale.',
     });
-    await s.clear();
     // The orbit's Sun and Earths: the Sun is carried on into the next step, and June's Earth grows into its side view.
     const tilt = drawOrbit(colours);
     await this.play(
@@ -176,7 +174,7 @@ export default class SeasonsExplainer extends Scene {
       };
     };
 
-    await this.step('june', {
+    await s.step({ id: 'june',
       title: `${place.name} in June: ${hours(june.daylight)} of daylight, noon Sun at ${degrees(june.altitude)}`,
       line: `Red dot: ${place.name}; yellow: its daylight, along its line.`,
       caption:
@@ -215,7 +213,7 @@ export default class SeasonsExplainer extends Scene {
       decShare = noonShare(place.lat, -TILT);
     // The noon altitude as the reader can check it, exact to the hundredth, which the heading rounds to a tenth.
     const formula = formulaOf({ place: place.name, latitude: place.lat, june });
-    await this.step('noon', {
+    await s.step({ id: 'noon',
       title: `June noon: the Sun stands ${degrees(june.altitude)} up, giving ${pct(juneShare)} of overhead sunlight per m²`,
       line: 'Yellow: one beam, spread across the ground; white: the horizon.',
       caption: `The white line is ${place.name}’s horizon. A lower Sun spreads the same beam over more ground, sharing its light across a larger patch. A higher Sun concentrates that light. Here each square metre receives ${pct(juneShare)} of what it would under an overhead Sun, before the air takes its share. The noon Sun’s height is 90° minus the distance from ${place.name}’s latitude to the declination: ${formula}.`,
@@ -234,7 +232,7 @@ export default class SeasonsExplainer extends Scene {
     });
 
     // ------------------------------------------------------------ december
-    await this.step('december', {
+    await s.step({ id: 'december',
       title:
         !flat
           ? `December: the same axis, and ${place.name}’s daylight goes ${hours(june.daylight)} to ${hours(december.daylight)}`
@@ -291,7 +289,7 @@ export default class SeasonsExplainer extends Scene {
       : null;
     const beamSaid = (month: string, alt: number, patch: number, share: number) =>
       `${month}’s Sun, ${degrees(alt)} up, lays it on ${metres(patch)}: 1 ÷ ${patch.toFixed(2)} = ${pct(share)} of overhead per m²`;
-    await this.step('spread', {
+    await s.step({ id: 'spread',
       title:
         decPatch === null
           ? `The same 1 m beam lands on ${metres(junePatch!)} of ground in June; in December the noon Sun is down`
@@ -326,7 +324,7 @@ export default class SeasonsExplainer extends Scene {
     s.opening(spread);
 
     // ------------------------------------------------------------ latitude
-    await this.step('latitude', {
+    await s.step({ id: 'latitude',
       title: `${tromso.name} swings from ${hours(tromso.june.daylight)} to ${hours(tromso.december.daylight)}; ${quito.name} stays at ${hours(quito.june.daylight)}`,
       line: 'Yellow: the lit part of each circle, which latitude sets.',
       caption:
@@ -361,7 +359,7 @@ export default class SeasonsExplainer extends Scene {
       shortest = Math.min(...days);
     const noTilt = sunlight(place.lat, 0).daylight;
     const lengths = ['Under 12 hours', '12 hours', 'Over 12 hours'];
-    await this.step('year', {
+    await s.step({ id: 'year', draw: [],
       title: `${place.name}’s daylight through the year`,
       predict: {
         prompt: `Without axial tilt, how much daylight would ${place.name} get in June?`,
@@ -387,7 +385,6 @@ export default class SeasonsExplainer extends Scene {
               ` The dimension on the right measures the gap, ${hours(tenths(longest) - tenths(shortest))}.`) +
         ' Earth is nearest the Sun in early January, two weeks after the December solstice.',
     });
-    await s.clear();
     this.state.daylight = year;
     this.state.polarDay = polarDay;
     this.state.polarNight = polarNight;
@@ -459,7 +456,7 @@ export default class SeasonsExplainer extends Scene {
       stronger = Math.round(((farthest / nearest) ** 2 - 1) * 100);
     const shares = [juneShare, decShare].sort((a, b) => a - b);
     const distanceSaid = `Without tilt, half of ${place.name}’s circle stays lit, giving it ${hours(noTilt)} year-round. At equal angles January sunlight is about ${stronger}% stronger than July sunlight.`;
-    await this.step('distance', {
+    await s.step({ id: 'distance',
       title:
         place.lat !== 0
           ? `15 January: ${hours(year[0]!)} of daylight in ${place.name}, ${hours(mirror[0]!)} at ${latitudeName(-place.lat)}`
@@ -516,5 +513,5 @@ export default class SeasonsExplainer extends Scene {
         return `Two bars on one scale of sunlight per square metre, in percent of an overhead Sun: the tilt moves ${st.place}’s noon sunlight from ${pct(low)} in ${lowMonth} to ${pct(high)} in ${highMonth}; the distance moves an overhead Sun’s from ${pct(july)} in July to ${pct(january)} in January, ${stronger}% more`;
       },
     });
-  }
-}
+  },
+});

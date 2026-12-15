@@ -330,7 +330,8 @@ export async function problems(ledger: Ledger, root = ROOT, u: Usage = usage(roo
     }
   }
   // The camera on a stage moves by s.focus, which keeps the heading on screen; frame.animate moves the picture and leaves the heading behind.
-  for (const who of usersOf(u, 'stage', 'rayner/explain'))
+  const staged = ['stage', 'explain'].flatMap(name => [...usersOf(u, name, 'rayner/explain')]);
+  for (const who of new Set(staged))
     if (/\bframe\.animate\b/.test(u.code.get(who) ?? '')) out.push(`${who} moves the camera with frame.animate on a stage; use s.focus, which keeps the heading on screen (docs/CAMERA.md)`);
   const scenes = new Set(u.code.keys());
   /** What a row of the examples or the feature index claims its scenes show, checked against what they use. */

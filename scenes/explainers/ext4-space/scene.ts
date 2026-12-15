@@ -1,7 +1,7 @@
-import { Scene, FadeOut } from '../../../src/index.ts';
+import { FadeOut } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
-import { stage, settingsOf, regionBox, mermaid, answerOf, having } from '../../../explain/index.ts';
-import type { DiagramPicture, View, ExplainerMeta } from '../../../explain/index.ts';
+import { explain, regionBox, mermaid, answerOf, having } from '../../../explain/index.ts';
+import type { DiagramPicture, View } from '../../../explain/index.ts';
 import {
   BLOCK,
   DEFAULT_RESERVE,
@@ -77,12 +77,8 @@ const CARD: Box = [1.35, -4.25, 7.55, 3.25];
 // Only one pie is on stage at a time. Its marks survive the transition between cards.
 type Ext4Shown = DiagramPicture & { journalRow?: string };
 
-export default class Ext4SpaceExplainer extends Scene {
-  private readonly format = settingsOf(this, Ext4SpaceExplainer);
-  override state: Ext4State = { disk: { size: this.format.size, label: SIZES[this.format.size].label, reserve: Number(this.format.reserve) } };
-  override shown: Ext4Shown = {};
-
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       E2FS + 'misc/mke2fs.conf.in#L1-L29',
       E2FS + 'misc/mke2fs.c#L1433-L1443',
@@ -116,8 +112,8 @@ export default class Ext4SpaceExplainer extends Scene {
       ),
       { says: 'only the kernel’s', test: 'model.test.ts: the model gives the mounted kernel’s statfs' },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [
+  },
+  settings: [
     {
       id: 'size',
       label: 'Size',
@@ -133,12 +129,14 @@ export default class Ext4SpaceExplainer extends Scene {
         label: m === DEFAULT_RESERVE ? `-m ${m} (default)` : `-m ${m}`,
       })),
     },
-  ] as const;
-
-  override async construct() {
+  ] as const,
+  style: STYLE, headingSize: 0.6,
+  model: (options): Ext4State => ({ disk: { size: options.size, label: SIZES[options.size].label, reserve: Number(options.reserve) } }),
+  shown: {} as Ext4Shown,
+  async narrative(s) {
     const answer = answerOf(this);
     const { size, label: name, reserve: m } = this.state.disk;
-    const s = stage(this, { style: STYLE, headingSize: 0.6 });
+
     const all = (Object.keys(SIZES) as Size[]).map(k => ({ k, label: SIZES[k].label, x: space(SIZES[k].bytes, m) }));
     const chosen = all.find(row => row.k === size)!.x,
       sp = m === DEFAULT_RESERVE ? chosen : space(SIZES[size].bytes, DEFAULT_RESERVE),
@@ -165,7 +163,7 @@ export default class Ext4SpaceExplainer extends Scene {
     ];
     const drawAnswer = await s.prepareDiagrams([whole(openPie), whole(breakdown)], { box: PIE });
     const answerSource = (state: Ext4State) => whole(state.reserve?.pie ?? field(state, 'df').pie, state.disk.label);
-    await this.step('df', {
+    await s.step({ id: 'df',
       title: `A new ${name} disk: users can write only ${of(sp.users)} of it`,
       line: `Predict: you haven’t added files yet. Where did ${size === '1g' ? bytesOf(gone) : gib(gone)} go?`,
       predict: { options: ['Mostly free but reserved', 'Mostly in use'], answer: held > l.metadata ? 'Mostly free but reserved' : 'Mostly in use' },
@@ -193,7 +191,7 @@ export default class Ext4SpaceExplainer extends Scene {
     // ------------------------------------------------------------------ the answer: the reserve
     const kernelDrawn = names.includes('Kernel reserve');
     const ratio = times(sp.root, l.metadata);
-    await this.step('reserve', {
+    await s.step({ id: 'reserve',
       title: `Answer: ${sp.percent}% is held back for root, ${ratio} all the metadata`,
       line: `Which needs more space, file records (inode tables) or the recovery log (journal)?`,
       predict: { options: ['Inode tables', 'Journal'], answer: l.inodeTables > l.journal ? 0 : 1, reveal: 'journal' },
@@ -244,7 +242,7 @@ export default class Ext4SpaceExplainer extends Scene {
 
     // ------------------------------------------------------------------ inode tables
     const perInode = l.inodeRatio / 1024;
-    await this.step('inodes', {
+    await s.step({ id: 'inodes', draw: [],
       title: `Inode tables are ${ofMeta(l.inodeTables)} of the metadata`,
       line: `One ${INODE_SIZE}-byte inode per ${perInode} KiB of disk: ${grouped(l.inodes)} inodes.`,
       // mke2fs.c:1433-1443 size types; mke2fs.conf.in:7, 24-29 inode_ratio; mke2fs.c:2811-2812.
@@ -252,7 +250,6 @@ export default class Ext4SpaceExplainer extends Scene {
         l.inodes,
       )} inodes of ${INODE_SIZE} bytes, in tables set aside now: ${grouped(l.inodeTables)} blocks, ${of(l.inodeTables)} of the disk.`,
     });
-    await s.clear();
     this.state.inodes = {
       type: l.type,
       inodeRatio: l.inodeRatio,
@@ -280,7 +277,7 @@ export default class Ext4SpaceExplainer extends Scene {
     });
 
     // ------------------------------------------------------------------ journal
-    await this.step('journal', {
+    await s.step({ id: 'journal',
       title:
         l.journal === 262144
           ? `The journal stops growing at 1 GiB`
@@ -305,7 +302,7 @@ export default class Ext4SpaceExplainer extends Scene {
     await s.change({ shown: { ...this.shown, journalRow: steps[JOURNAL_STEPS.findLastIndex(b => b <= l.blocks)]![0] }, runTime: 0.4 });
 
     // ------------------------------------------------------------------ the rest
-    await this.step('other', {
+    await s.step({ id: 'other',
       kind: 'detail',
       title: `The other ${grouped(l.other)} blocks: copies, bitmaps and the first files`,
       line: `Superblock copies in ${l.superGroups} of ${grouped(l.groups)} groups; two bitmaps in every group.`,
@@ -345,7 +342,7 @@ export default class Ext4SpaceExplainer extends Scene {
     // ------------------------------------------------------------------ the chosen reserve
     if (m !== DEFAULT_RESERVE) {
       const gained = chosen.users - sp.users;
-      await this.step('chosen', {
+      await s.step({ id: 'chosen', draw: [],
         title: `With -m ${m}, users can write ${of(chosen.users)}`,
         line:
           m === 0
@@ -356,7 +353,6 @@ export default class Ext4SpaceExplainer extends Scene {
           m === 0 ? 'Root now has the same space as any other user.' : 'You can also change the reserve later with tune2fs -m.'
         }`,
       });
-      await s.clear();
       this.shown = {};
       const adjusted = await s.show(whole(breakdown), { box: PIE });
       this.state.chosen = {
@@ -389,7 +385,7 @@ export default class Ext4SpaceExplainer extends Scene {
 
     // ------------------------------------------------------------------ three sizes
     const share = (x: Space, n: number) => percent(n, x.layout.blocks);
-    await this.step('sizes', {
+    await s.step({ id: 'sizes', draw: [],
       title: `At -m ${m}, users can write ${all.map((a) => share(a.x, a.x.users)).join(', ')} of ${all.map((a) => a.label).join(', ')}`,
       line: `Metadata falls from ${all.map((a) => share(a.x, a.x.layout.metadata)).join(' to ')} of the disk as disks grow.`,
       caption: `Metadata shrinks as a share of the disk, from ${all.map((a) => share(a.x, a.x.layout.metadata)).join(' to ')}, because the journal stops at 1 GiB and larger disks get fewer inodes per byte. ${
@@ -398,7 +394,6 @@ export default class Ext4SpaceExplainer extends Scene {
           : `A ${m}% reserve grows with the disk: at 20 TiB it is ${bytesOf(all[2]!.x.root)}, ${times(all[2]!.x.root, all[2]!.x.layout.metadata)} the metadata. Choose -m 0 here. Which share rises by exactly what root gives up?`
       }`,
     });
-    await s.clear();
     this.shown = {};
     this.state.sizes = Object.fromEntries(
       all.map((a) => [a.k, { metadata: a.x.layout.metadata, root: a.x.root, users: a.x.users }]),
@@ -417,5 +412,5 @@ export default class Ext4SpaceExplainer extends Scene {
         }),
       };
     });
-  }
-}
+  },
+});

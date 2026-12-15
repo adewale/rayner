@@ -1,9 +1,10 @@
+import { Scene } from '../../../src/index.ts';
 import { table } from '../../../explain/drawing.ts';
 import { answerOf, having } from '../../../explain/index.ts';
-import { Scene, Text } from '../../../src/index.ts';
+import { Text } from '../../../src/index.ts';
 import type { EndedStep } from '../../../src/index.ts';
-import { stage, regionBox } from '../../../explain/index.ts';
-import type { DiagramPicture, ExplainerMeta } from '../../../explain/index.ts';
+import { explain, regionBox } from '../../../explain/index.ts';
+import type { DiagramPicture } from '../../../explain/index.ts';
 import { RATE_SETTING, RATES, TIMES, runAt } from '../token-bucket/example.ts';
 import { PLACEMENTS } from '../traffic-policy/model.ts';
 import { drawChoice, drawOffered, drawTimeline, drawUnbuilt, perSecond } from './picture.ts';
@@ -51,11 +52,8 @@ type ForkState = Partial<SentenceState> & {
   families?: number;
   timing?: Timing;
 };
-export default class ForkExplainer extends Scene {
-  override state: ForkState = {};
-  override shown: DiagramPicture = {};
-
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       'https://github.com/ivarvong/lantern/blob/2c7bad5/README.md',
       'https://github.com/ivarvong/lantern/blob/2c7bad5/app/worker.ts',
@@ -79,10 +77,13 @@ export default class ForkExplainer extends Scene {
         'Every combination of options is a scenario the build makes and rayner check tests',
       ),
     ],
-  } satisfies ExplainerMeta;
-  override async construct() {
+  },
+  headingSize: 0.6, style: STYLE,
+  model: (): ForkState => ({}),
+  shown: {} as DiagramPicture,
+  async narrative(s, options) {
     const answer = answerOf(this);
-    const s = stage(this, { headingSize: 0.6, style: STYLE });
+
     /** The colours the pictures are drawn in. */
     const colours = s.look;
     // One run per rate drives its answer row, prediction and link destination.
@@ -102,13 +103,12 @@ export default class ForkExplainer extends Scene {
 
     // 1. A sentence that is true of every scenario the page offers.
     const sentence = (state: ForkState) => having(state, 'offered', 'runs', 'pending');
-    await this.step('sentence', {
+    await s.step({ id: 'sentence',
       predict: { options: ['Yes', 'No'], answer: r10(slow) === 200 ? 'Yes' : 'No' },
       title: '“R10 is accepted at every rate”',
       line: `Would R10 pass at ${perSecond(UNBUILT)}?`,
       caption: `You saved the token-bucket page offline. ${RATES.join(', ')} tokens a second are the only rates its reader can choose. R10 passes in all three rows. Try a slower refill on paper. Five requests empty the bucket at once. Each later request needs one whole token. R10 arrives five seconds after the burst.`,
     });
-    await s.clear();
     this.state.offered = offered.map(r => ({ rate: r.rate, r10: r10(r) }));
     this.state.runs = offered;
     this.state.pending = { rate: UNBUILT };
@@ -130,7 +130,7 @@ export default class ForkExplainer extends Scene {
     });
 
     // 2. The answer, from the same model at a rate the page never built.
-    await this.step('untested', {
+    await s.step({ id: 'untested',
       predict: {
         prompt: `Open the saved page with ?rate=${UNBUILT}. Which rate runs?`,
         options: [perSecond(UNBUILT), `The default, ${perSecond(Number(RATE_SETTING.default))}`],
@@ -169,7 +169,7 @@ export default class ForkExplainer extends Scene {
         title: `The build made ${RATES.length} scenarios, and a link opens one of them`,
         line: `?rate=${listed} opens ${perSecond(Number(listed))}. ?rate=${UNBUILT} opens ${byDefault}.`,
         caption: `${answer}. ?rate=${UNBUILT} opens the default row, where R10 gets ${choice.scenarios.find(row => row.default)!.r10}. To offer ${UNBUILT}, add that option, rebuild and check the new row. Which caption needs changing? Even “R10 is accepted at every rate shown” would now be false.`,
-        state: { choice },
+        example: { choice },
         draw: ({ choice }) => drawChoice(choice, colours),
         opening: ['fork-choice-scenarios', 'fork-choice-fallback'],
       },
@@ -178,13 +178,12 @@ export default class ForkExplainer extends Scene {
     // 4. Where the live page went: Lantern rendered whatever was asked; Rayner offers what it built.
     // The diagram, its mark and the settings listing are the same in every scenario: Lantern's
     // architecture at the fork base and the token bucket's source, not values a model computes.
-    await this.step('live', {
+    await s.step({ id: 'live', draw: [],
       kind: 'detail',
       title: 'Lantern, the engine Rayner was forked from, rendered frames on request',
       line: 'A reader can choose only a rate the scene lists, and each listed rate is a scenario the build runs.',
       caption: `Lantern’s Worker rendered requested scene times on demand. Rayner prepares the page and diagrams ahead of reading instead. A reader can choose only a rate the scene lists. That gives an author a finite set of outcomes to inspect, but publishing a prepared page still does not make an unchecked caption true for arbitrary inputs.`,
     });
-    await s.clear();
     const lantern = await s.show({ source: LANTERN }, { box: regionBox(ABOVE, { right: 3 }) });
     this.shown = {};
     s.diagramView(lantern, (_, shown) => shown);
@@ -208,7 +207,7 @@ export default class ForkExplainer extends Scene {
         title: `${PODS.length} pod placements × ${POLICIES.length} traffic policies make ${SCENARIOS} scenarios to build`,
         line: 'Every combination of options is a scenario the build makes and rayner check tests.',
         caption: `Prepared inputs have a cost: settings multiply. ${POLICIES.length} policies combined with ${PODS.length} pod placements produce ${SCENARIOS} scenarios, and another setting multiplies that collection again. Finite review becomes more work as the number of combinations grows.`,
-        state: { scenarios: { count: SCENARIOS, policies: POLICIES, pods: PODS } },
+        example: { scenarios: { count: SCENARIOS, policies: POLICIES, pods: PODS } },
         // A row per pod placement and a column per policy, each cell the scenario that combination makes.
         draw: ({ scenarios: { policies, pods } }, st) =>
           table(
@@ -222,13 +221,12 @@ export default class ForkExplainer extends Scene {
     ]);
 
     // Details after the ending: what the build does for each scenario, and what replaced Lantern's live parts.
-    await this.step('fork', {
+    await s.step({ id: 'fork', draw: [],
       kind: 'detail',
       title: 'The build draws the diagrams ahead of the page',
       line: 'Diagrams are captured at build time, so the page runs no diagram renderer.',
       caption: 'The build captures Agentic Mermaid’s diagrams and saves their geometry. The finished page draws those snapshots without a diagram renderer. Chromium is needed for capture, while stored snapshots can be used to build a page without recapturing them.',
     });
-    await s.clear();
     // The two architectures, what the fork deleted and the path a page takes are fixed facts of the
     // two code bases, the same in every scenario; the count of diagram families is the describer's own.
     const flow = await s.show({ source: LANTERN }, { box: ABOVE });
@@ -293,5 +291,5 @@ export default class ForkExplainer extends Scene {
         return `A timeline of the fork step on the page: ${t.motion.toFixed(1)} seconds of motion, then ${t.held.toFixed(1)} seconds still under its ${t.words}-word caption`;
       },
     });
-  }
-}
+  },
+});

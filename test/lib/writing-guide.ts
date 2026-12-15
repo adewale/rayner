@@ -85,9 +85,9 @@ export async function buildStage(doc: string, stage: string, folder: string, roo
   const put = (file: string, text: string) => writeFile(join(dir, file), text);
   const script = finished('script.md', root);
   if (['grounded', 'model', 'tested'].includes(stage)) {
-    const card = "state: { Input: start('none').values.join(', ') }";
+    const card = "example: { Input: start('none').values.join(', ') }";
     if (!doc.includes(card)) throw new Error('Show how the new model supplies the input card');
-    await put('scene.ts', replaceOnce(blank['scene.ts'], 'state: start()', card, GUIDE));
+    await put('scene.ts', replaceOnce(blank['scene.ts'], 'example: start()', card, GUIDE));
   }
   switch (stage) {
     case 'blank':

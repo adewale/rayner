@@ -1,5 +1,5 @@
 import { Scene, Rectangle, renderFrame } from 'rayner';
-import { stage, tweenState, view } from 'rayner/explain';
+import { explain, stage, tweenState, view } from 'rayner/explain';
 import { traceScene, loadProject } from 'rayner/testing';
 import type { TraceOf } from 'rayner/testing';
 import type { SceneClass } from 'rayner';
@@ -178,3 +178,19 @@ const raw = new Scene({ async frame() {} });
 // @ts-expect-error a raw scene has no declared domain key
 raw.state.count;
 void [MissingState, IncompleteShown, Uninitialized, dictionary, raw];
+
+// A standalone observation can have any shape. A snapshot must still fit
+// the model if the author moves the drawing onto a single step.
+explain({
+  model: () => ({ count: 1, unit: 'tokens' }),
+  async narrative(s) {
+    const words = { id: 'one', title: 'One', caption: 'One token.' };
+    await s.steps([{ ...words, example: { note: 'separate' } }]);
+    await s.steps([{ ...words, state: { count: 2, unit: 'tokens' }, draw: st => new Rectangle({ width: st.count }) }]);
+    // @ts-expect-error a replacement still needs the unit
+    await s.steps([{ ...words, state: { count: 3 } }]);
+    // @ts-expect-error a pin cannot silently replace a model field
+    await s.step({ ...words, change: { pin: 'new' } });
+    await s.step({ ...words, change: { count: 3 } });
+  },
+});

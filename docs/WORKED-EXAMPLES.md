@@ -7,9 +7,9 @@ After [your first explainer](TUTORIAL.md), try a recording, diagram or diff. For
 In a checkout after `npm ci`, save **one** example as `try/scene.ts` in a new folder. Run `npm run rayner -- preview try --watch`. Save an edit to `scene.ts` to revisit the same step. To inspect one stop in the terminal, use its link, for example `npm run --silent rayner -- see try --link '?step=r7'` for the recorded trace. These small experiments omit the [script and independent tests](TUTORIAL.md) of a finished explanation.
 
 Already ran `init --blank`? Keep `model.ts`, `model.test.ts` and `script.md`.
-For a function or recording, give `state` named text, number or boolean fields
+For a function or recording, give `example` named text, number or boolean fields
 from the model. For a diagram or diff, use the complete `scene.ts` example,
-including its imports and stage setup, then connect it to your model.
+including its imports, then connect it to your model.
 Test the model independently and include the script’s Answer in the step that reveals it.
 
 ### Recorded trace
@@ -21,24 +21,22 @@ Copy [the recording](https://github.com/adewale/rayner/blob/main/scenes/explaine
 
 <!-- try trace -->
 ```ts
-import { Scene } from 'rayner';
-import { stage } from 'rayner/explain';
+import { explain } from 'rayner/explain';
 import log from './calls.json' with { type: 'json' };
 
-export default class Burst extends Scene {
-  override async construct() {
-    const rate = 1;
-    const first = 6;
-    const calls = log.runs[rate].slice(first - 1, first + 2);
-    await stage(this).steps(calls.map(({ at, status, tokens }, i) => ({
-      id: `r${first + i}`, title: `Request ${first + i} at ${at} s`,
-      state: { Status: status, 'Tokens left': tokens },
-      caption: i === 0 && calls[1]
-        ? `With a refill rate of ${rate} per second, will the next request pass after ${calls[1].at - at} s?`
-        : status === 200 ? 'Spent a token.' : 'Less than one token was available.',
-    })));
-  }
-}
+const rate = 1;
+const first = 6;
+const calls = log.runs[rate].slice(first - 1, first + 2);
+
+export default explain({
+  narrative: calls.map(({ at, status, tokens }, i) => ({
+    id: `r${first + i}`, title: `Request ${first + i} at ${at} s`,
+    example: { Status: status, 'Tokens left': tokens },
+    caption: i === 0 && calls[1]
+      ? `With a refill rate of ${rate} per second, will the next request pass after ${calls[1].at - at} s?`
+      : status === 200 ? 'Spent a token.' : 'Less than one token was available.',
+  })),
+});
 ```
 
 For a checked explanation, put the recording and its selection in `model.ts`. Check the balances against the elapsed time and the refill rate.
@@ -56,13 +54,12 @@ The first preview uses [Chromium](REFERENCE.md#finding-chromium) to capture the 
 
 <!-- try route -->
 ```ts
-import { Scene } from 'rayner';
-import { stage } from 'rayner/explain';
+import { explain } from 'rayner/explain';
 
-export default class Lookup extends Scene {
-  override async construct() {
-    const s = stage(this, { style: 'hand-drawn' });
-    await this.step('lookup', {
+export default explain({
+  style: 'hand-drawn',
+  async narrative(s) {
+    await s.step({ id: 'lookup',
       title: 'What happens at the cache?',
       caption: 'Which link would let a request skip the database?',
     });
@@ -73,15 +70,15 @@ KV -->|miss| D1[(D1)]
 KV -->|hit| Reply[Reply]
 D1 --> Reply` });
     await d.walk([['Request', 'H'], ['H', 'KV']]);
-    await this.step('next', {
+    await s.step({ id: 'next',
       title: 'Follow the next hop',
       caption: 'A cache hit goes straight to Reply. A miss goes to D1 first. Which link did the token take?',
     });
     const hop = [['KV', 'Reply']] as const;
     await d.walk(hop);
     s.diagramView(d, () => ({ marks: d.trail(hop) }));
-  }
-}
+  },
+});
 ```
 
 In a checked explanation, take the path from the model and test which store the request actually reads. Pass the same path segment to `walk` and `trail`.
@@ -105,32 +102,31 @@ Replay the same step with `npm run --silent rayner -- see try --link '?step=next
 
 <!-- try diff -->
 ```ts
-import { Scene, Code, TransformDiff } from 'rayner';
-import { stage } from 'rayner/explain';
+import { Code, TransformDiff } from 'rayner';
+import { explain } from 'rayner/explain';
 
-export default class Limit extends Scene {
-  override async construct() {
+export default explain({
+  async narrative(s) {
     const n = 5;
     const limit = 5;
     const code = (bound: number) => new Code([
       `const n = ${n}`, `n < ${bound}  // ${n < bound}`,
     ], { fontSize: 0.6 });
-    const s = stage(this), before = code(limit), after = code(limit + 1).alignTo(before, [-1, 0]);
-    await this.step('before', {
+    const before = code(limit), after = code(limit + 1).alignTo(before, [-1, 0]);
+    await s.step({ id: 'before', draw: before,
       title: 'Does the input pass?',
       caption: 'Would raising the limit by one change the answer?',
     });
-    await s.enter(before);
-    await this.step('after', {
+    await s.step({ id: 'after',
       title: 'Raise the limit by one',
       caption: 'Which inputs now pass? Try one just below the old limit and one just below the new limit.',
     });
     await this.play(new TransformDiff(before, after));
-  }
-}
+  },
+});
 ```
 
-In a checked explanation, put the comparison in `model.ts` and test the values below, at and above the old limit. When the diff replaces a plain code block entered with `s.enter`, the stage reads the new lines automatically.
+In a checked explanation, put the comparison in `model.ts` and test the values below, at and above the old limit. When the diff replaces a plain code block supplied as `draw`, the stage reads the new lines automatically.
 
 At 5 the result flips from false to true. Set `n` to 4. Both rules accept it. At 6 both reject it. Does that mean only 5 changes? Try 5.5. Every number from 5 up to, but excluding, 6 now passes. Change `limit` to 7 and predict where that interval moves.
 
@@ -251,9 +247,7 @@ test('comparing two continuations does not change the shared prefix or repeat it
 
 <!-- lru-mru/scene.ts -->
 ```ts
-import { Scene } from 'rayner';
-import { stage, setting, settingsOf } from 'rayner/explain';
-import type { ExplainerMeta } from 'rayner/explain';
+import { explain, setting } from 'rayner/explain';
 import { card } from 'rayner/drawing';
 import { run, type Request } from './model.ts';
 
@@ -277,23 +271,21 @@ function comparison(lru: Request[], mru: Request[]) {
   };
 }
 
-export default class LruMru extends Scene {
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       'https://en.wikipedia.org/w/index.php?title=Cache_replacement_policies&oldid=1376205644',
       'https://www.vldb.org/conf/1985/P127.PDF',
     ],
-  } satisfies ExplainerMeta;
-  static settings = [setting('next', `After ${FIRST.join(' ')}, request`, [
+  },
+  settings: [setting('next', `After ${FIRST.join(' ')}, request`, [
     ['loop', `${NEXT.loop.join(' ')} again`], ['reuse', NEXT.reuse.join(' ')],
-  ])];
-
-  override state = comparison([], []);
-  override shown: { lit: string | null } = { lit: null };
-
-  override async construct() {
-    const s = stage(this, { style: 'nord', headingSize: 0.54 });
-    const next = settingsOf(this, LruMru).next;
+  ])],
+  style: 'nord', headingSize: 0.54,
+  model: () => comparison([], []),
+  shown: { lit: null } as { lit: string | null },
+  async narrative(s, options) {
+    const next = options.next;
     const requests = [...FIRST, ...NEXT[next]];
     const lru = run('lru', FILL.length, requests), mru = run('mru', FILL.length, requests);
     const after = (n: number) => comparison(lru.slice(0, n), mru.slice(0, n));
@@ -361,8 +353,8 @@ export default class LruMru extends Scene {
         ...Object.entries(rows).map(([label, values]) => [label, ...values] as const),
       ], { columns: ['LRU', 'MRU'], width: 6.8, size: 0.3, lit: sh.lit === null ? null : { row: sh.lit }, key: 'cache' }),
     });
-  }
-}
+  },
+});
 ```
 
 ### Drawing a picture of your own
@@ -414,17 +406,16 @@ Read the `send` lines first. The story asks for three things, to clear the bigge
 
 <!-- hanoi/scene.ts -->
 ```ts
-import { Scene } from 'rayner';
-import { setting, settingsOf, stage } from 'rayner/explain';
+import { setting, explain } from 'rayner/explain';
 import { MOVES, finished, next, plan, start } from './model.ts';
 import { drawTower, lift, sayTower } from './picture.ts';
 
-export default class Hanoi extends Scene {
-  static meta = { sources: ['https://en.wikipedia.org/wiki/Tower_of_Hanoi'] };
-  static settings = [setting('disks', 'Disks', ['3', '4'], '3')];
-  override state = start(Number(settingsOf(this, Hanoi).disks));
-
-  override async construct() {
+export default explain({
+  meta: { sources: ['https://en.wikipedia.org/wiki/Tower_of_Hanoi'] },
+  settings: [setting('disks', 'Disks', ['3', '4'], '3')],
+  headingSize: 0.54,
+  model: (options) => start(Number(options.disks)),
+  async narrative(s) {
     const n = this.state.pegs[0]!.length;
     const [clear, largest, rebuild] = plan(n);
     const pegs = ['A', 'B', 'C'];
@@ -432,7 +423,7 @@ export default class Hanoi extends Scene {
     const half = clear.length, total = half + 1 + rebuild.length;
     const transfer = `${half} ${half === 1 ? 'move' : 'moves'}`;
 
-    await stage(this, { headingSize: 0.54 }).steps([
+    await s.steps([
       {
         id: 'start', title: 'Move the tower from A to C',
         caption: `Move one top disk at a time to an empty peg or onto a larger disk. For example, ${clear[0]} moves disk 1 off A. Could you put disk 2 on top of it?`,
@@ -454,8 +445,8 @@ export default class Hanoi extends Scene {
       events: MOVES, next, end: t => finished(t, n) ? 'the tower is on C' : undefined,
       draw: drawTower, describe: sayTower, transition: lift, runTime: 1,
     });
-  }
-}
+  },
+});
 ```
 
 <details>

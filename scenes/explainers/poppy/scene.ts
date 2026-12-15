@@ -1,6 +1,5 @@
-import { AnimationGroup, Scene } from '../../../src/index.ts';
-import { answerOf, setting, settingsOf, stage } from '../../../explain/index.ts';
-import type { ExplainerMeta } from '../../../explain/index.ts';
+import { AnimationGroup } from '../../../src/index.ts';
+import { answerOf, setting, explain } from '../../../explain/index.ts';
 import { POPPY_STAGE, beats, carry, flight, pass } from '../lib/poppy-kit.ts';
 import { POPPY_EVENTS, STEPS, agentRequest, answer, next, start } from './model.ts';
 import type { Scope, World } from './model.ts';
@@ -30,8 +29,8 @@ const APPROVALS: Record<string, readonly Scope[]> = { 'read-write': ['orders:rea
 // network. The answer appears only once the ticket has landed. Each is an authored transition, so
 // a reader's own presses at the live step move as the story's do, and rayner check plays every one
 // from every state.
-export default class Poppy extends Scene {
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       'https://personalagentprotocol.org/docs/1.0/spec',
       'https://www.rfc-editor.org/rfc/rfc6749',
@@ -41,17 +40,16 @@ export default class Poppy extends Scene {
       { says: 'signs each Session request', test: 'model.test.ts: every request the agent sends carries a Session header' },
       { says: 'never grants account access', test: 'model.test.ts: a Session header never grants account access' },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [
+  },
+  settings: [
     setting('approve', 'You approve', [['read-write', 'Read and write'], ['read-only', 'Read only']]),
-  ];
-  override state: World = start(APPROVALS[settingsOf(this, Poppy).approve]!);
-
-  override async construct() {
+  ],
+  ...POPPY_STAGE,
+  model: (options): World => start(APPROVALS[options.approve]!),
+  async narrative(s) {
     const scopes = this.state.approves.join(' and ');
     // No heading on the stage: the picture takes the stage's full height, so its words read on a
     // phone; the page prints each step's title and line under the picture.
-    const s = stage(this, POPPY_STAGE);
 
     await s.steps(STEPS, {
       words: (stops) => {
@@ -175,5 +173,5 @@ export default class Poppy extends Scene {
         return beats(c, flight(c, 'ticket', path, TOKEN), { then: ['barrier'], lead: LEAD, fresh: FRESH });
       },
     });
-  }
-}
+  },
+});

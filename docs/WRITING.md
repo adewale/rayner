@@ -273,7 +273,7 @@ export const bound = (state: State, event: SortEvent): string | undefined => {
 };
 ```
 
-The new model takes a comparison rule and stores an array. In the blank `scene.ts` change `state: start()` to `state: { Input: start('none').values.join(', ') }`. You can keep inspecting the input while you work on the rule.
+The new model takes a comparison rule and stores an array. In the blank `scene.ts` change `example: start()` to `example: { Input: start('none').values.join(', ') }`. You can keep inspecting the input while you work on the rule.
 
 ### The test
 
@@ -431,27 +431,22 @@ Replace `sort-as-text/scene.ts` with this:
 
 <!-- sort-as-text/scene.ts -->
 ```ts
-import { Scene } from 'rayner';
-import { Machine, answerOf, setting, settingsOf, stage } from 'rayner/explain';
-import type { ExplainerMeta } from 'rayner/explain';
+import { Machine, answerOf, setting, explain } from 'rayner/explain';
 import { beats, flight } from 'rayner/drawing';
 import { EVENTS, bound, next, sorted, start, type State } from './model.ts';
 import { drawSort } from './picture.ts';
 
-export default class SortAsText extends Scene {
-  static meta = {
+export default explain({
+  meta: {
     sources: ['https://tc39.es/ecma262/2025/#sec-sortcompare'],
-  } satisfies ExplainerMeta;
-  static settings = [setting('compare', 'Compare function', [['none', 'none'], ['numbers', '(a, b) => a - b']])];
-
-  override state: State = start(settingsOf(this, SortAsText).compare);
-
-  override async construct() {
-    const s = stage(this);
+  },
+  settings: [setting('compare', 'Compare function', [['none', 'none'], ['numbers', '(a, b) => a - b']])],
+  model: (options): State => start(options.compare),
+  async narrative(s) {
     const { compare, values } = this.state;
     const asText = compare === 'none';
     const picture = s.view(drawSort, 'center');
-    await this.step('ask', {
+    await s.step({ id: 'ask',
       title: 'Where does 10 go?',
       line: 'Predict where 10 lands relative to 1 and 9.',
       caption: `You call [${values.join(', ')}].sort(${asText ? '' : '(a, b) => a - b'}). Where does 10 land?`,
@@ -463,7 +458,7 @@ export default class SortAsText extends Scene {
       return visible ? `${input} As ${compare === 'none' ? 'text' : 'numbers'}: ${sorted(values, compare).join(', ')}.` : input;
     } });
 
-    await this.step('answer', {
+    await s.step({ id: 'answer', change: { sorted: true },
       title: 'How 10 and 9 compare',
       predict: {
         prompt: 'Now add 100. Where will it land?',
@@ -475,7 +470,6 @@ export default class SortAsText extends Scene {
         ? `With no compare function, ${answerOf(this)}. Compare "1" with "10". They start alike, so the shorter string comes first. Now compare "10" with "9". The first different character decides it. "1" comes before "9". Length only decides when one string starts with the entire other string.`
         : `With no compare function, ${answerOf(this)}, and 10 would go before 9. (a, b) => a - b compares them as numbers: 9 minus 10 is negative, so 9 comes before 10. A positive result would put 9 after 10.`,
     });
-    await s.change({ state: { ...this.state, sorted: true } });
 
     // The reader's buttons: each puts a number on the end of the array. Its sorted box flies down
     // from just under where the number joins the array, along the gap between the rows and down into
@@ -491,31 +485,31 @@ export default class SortAsText extends Scene {
       runTime: 2.2,
     });
 
-    await this.step('add', {
+    await s.step({ id: 'add',
       title: 'Add 100 and sort again',
       line: 'Press add: where will each number land?',
       caption: (asText ? '100 joins the end of the input. In the sorted row, "100" follows its prefix "10" but comes before "9". So 9 stays last even with a longer key in the row.' : '100 joins the end of both rows. As a number it belongs after 10, so the first three results keep their places.')
         + ' Where does 25 belong? Try add 25, then add 2. Switch the compare function and repeat. Which pair changes order, 2 and 25 or 9 and 25?',
     });
     await machine.send('add 100');
-  }
-}
+  },
+});
 ```
 
 Read it from the top.
 
-**Sources and the setting.** `static meta` names the sources, which the page lists. `static settings` declares the changed condition as a setting with two options. `setting` keeps their literal names, and `settingsOf(this, SortAsText).compare` is typed as `'none' | 'numbers'`, with no cast or repeated union. The `state` field calls `start` with that setting, so each scenario begins with its selected comparison even at frame zero. The reader can switch between them, and `check` and `review` visit both. Inside `construct`, `asText` selects the captions for that comparison.
+**Sources and the setting.** `meta` names the sources, which the page lists. `settings` declares the changed condition as a setting with two options. `setting` keeps their literal names, and `options.compare` is typed as `'none' | 'numbers'`, with no cast or repeated union. The `model` function calls `start` with that setting, so each scenario begins with its selected comparison even at frame zero. The reader can switch between them, and `check` and `review` visit both. Inside `narrative`, `asText` selects the captions for that comparison.
 
 Why control the drawing directly here? Readers can add numbers only after the two rows appear, and each addition travels between the rows. For one drawing that follows the same rules throughout, use [the shorter Hanoi approach](WORKED-EXAMPLES.md#explore-a-puzzle).
 
-**The stage and the view.** `stage(this)` draws the paper and a heading that follows each step's title and line. `s.view` captures the stage’s colours and lettering. Here `'center'` keeps the centre fixed when the picture changes size. Pass `drawSort` directly. It receives the current state, any presentation choices in `shown` and the stage’s drawing context. Give `s.change` the next state. Rayner moves the picture to match. `check` redraws every view from every step's state and fails one that differs, so the picture cannot drift from the state.
+**The stage and the view.** `explain` draws the paper and a heading that follows each step's title and line. `s.view` captures the stage’s colours and lettering. Here `'center'` keeps the centre fixed when the picture changes size. Pass `drawSort` directly. It receives the current state, any presentation choices in `shown` and the stage’s drawing context. Set `change: { sorted: true }` on the answer step. Rayner moves the picture to match. `check` redraws every view from every step's state and fails one that differs, so the picture cannot drift from the state.
 
 **The machine.** A `Machine` is what makes the last step live. Create it once the sorted row appears. The machine uses that state as its starting point. Give it the model’s `EVENTS`, `next` and `bound` and Rayner updates the pictures on stage. One `transition` handles every press. The new number's sorted box flies down from where the number joined the array, along the gap between the rows, after the boxes it passes have made room. `beats` and `flight` are the kit's functions for that. `runTime: 2.2` is the transition's length in seconds, and section 8 shows what happens without it.
 
-**A step.** `await this.step(name, { title, line, caption })` starts a step, and the lines after it, up to the next `this.step`, are what happens in that step:
+**A step.** Use `await s.step({ id, title, line, caption })` to begin each step. It continues until the next call.
 
 - **`ask`** brings the picture in with `s.enter`. Its `predict` gives the reader the three buttons. The `answer` is computed from the model, the zero-based position `sorted(values, compare).indexOf(10)`, and never typed, so it changes with the setting: "Between 1 and 9" with no compare function, "Last" with `a - b`. The next step reveals it. `check` fails a prediction whose answer is not one of its options, or that no later step reveals.
-- **`answer`** passes `sorted: true` in the new state to `s.change`, and the sorted row appears. Its caption takes the script's Answer through `answerOf(this)`, so the sentence is written in one place. Both scenarios' captions say it, which is what `check` looks for.
+- **`answer`** sets `change: { sorted: true }`, and the sorted row appears. Its caption takes the script's Answer through `answerOf(this)`, so the sentence is written in one place. Both scenarios' captions say it, which is what `check` looks for.
 - **`add`** plays `machine.send('add 100')`: the scene presses the first button itself, so the reader sees one number land before they try. A machine is live at the step where it last plays, so this is the step where the page shows a button for each event. `check` explores every state those buttons can reach, 16 here, and draws and tests each one.
 
 Save the file. To watch the page while you work on it, run `npx rayner preview sort-as-text/scene.ts --watch` in a second terminal and open http://127.0.0.1:5174/. It rebuilds when you save.
@@ -756,7 +750,7 @@ These are this repository's own numbers, from its Git history and pull requests.
 
 | Explainer | Grounding | script.md | model.ts | model.test.ts | scene.ts | picture.ts | Whole folder |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| sort-as-text (this guide) | live | 21 | 40 | 24 | 69 | 31 | 185 |
+| sort-as-text (this guide) | live | 21 | 40 | 24 | 63 | 31 | 179 |
 | galton-board | live | 30 | 115 | 140 | 175 | 140 | 765 |
 | float-sum | live | 30 | 177 | 175 | 181 | 58 | 794 |
 | unified-diff | live | 28 | 152 | 196 | 191 | 46 | 745 |

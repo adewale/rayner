@@ -1,9 +1,7 @@
 import { frames, RING, drawSocketCard, branchSpans, drawTrails, drawRing, drawBranch, walkToken, SEND_LINES } from './picture.ts';
-import { Scene, Create, AnimationGroup, Succession } from '../../../src/index.ts';
-import { stage, setting, settingsOf, regionBox, answerOf, Machine } from '../../../explain/index.ts';
+import { Create, AnimationGroup, Succession } from '../../../src/index.ts';
+import { explain, setting, regionBox, answerOf, Machine } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
-import type { Card } from '../../../explain/drawing.ts';
-import type { View, ExplainerMeta } from '../../../explain/index.ts';
 import { BRANCH_LINES, SOCKET_EVENTS, socketNext, socketBound, socketReplay, socketStart } from './model.ts';
 import type { SocketState, SocketEvent } from './model.ts';
 
@@ -20,8 +18,8 @@ const DIAGRAM = regionBox('top', { left: -7.9, right: 7.9, bottom: 0.85 }),
   CARD = regionBox('full', { left: 2.35, top: 0.7 });
 const OPTIONS = { throw: 'It throws an error', queue: 'It sends the message', return: 'It returns, sends nothing' };
 
-export default class StateMachineExplainer extends Scene {
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       'https://websockets.spec.whatwg.org/#dom-websocket-send',
       'https://github.com/nodejs/undici/blob/v7.30.1/lib/web/websocket/websocket.js',
@@ -33,20 +31,17 @@ export default class StateMachineExplainer extends Scene {
         test: 'model.test.ts: Node’s own WebSocket does what the model says, in every state the live step reaches',
       },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [
+  },
+  settings: [
     setting('when', 'When send() is called', [
       ['connecting', 'Right after new WebSocket()'],
       ['closing', 'Right after close()'],
     ]),
-  ];
-  override state: SocketState = socketStart();
-  /** The socket's card, rebuilt from scene.state at every sync. */
-  readout!: View<Card>;
-
-  override async construct() {
-    const which = settingsOf(this, StateMachineExplainer).when,
-      s = stage(this, { headingSize: 0.6, style: 'dracula' });
+  ],
+  headingSize: 0.6, style: 'dracula',
+  model: (): SocketState => socketStart(),
+  async narrative(s, options) {
+    const which = options.when;
     // Where the page's machine starts: a new socket, or one whose open handler has sent "hi".
     const start: SocketState = which === 'connecting' ? socketStart() : { ...socketReplay(['server accepts', 'send()']), event: null, result: null, branch: null };
     // The program's send() on the asked-about line, run on the model: what the reader predicts.
@@ -56,7 +51,7 @@ export default class StateMachineExplainer extends Scene {
     await frames(s, which, { options: Object.values(OPTIONS), answer: OPTIONS[asked.branch] });
 
     const said = answerOf(this);
-    await this.step('answer', {
+    await s.step({ id: 'answer', draw: [],
       title: `send() in ${asked.ready}`,
       line: 'Match the ring on the diagram to the boxed branch in the code.',
       caption:
@@ -64,7 +59,6 @@ export default class StateMachineExplainer extends Scene {
           ? `${said}. The ring marks CONNECTING. The client is still asking the server to open the connection. The first check throws at the boxed line before “bye” reaches the queue. Catching the error lets your code continue. What will the server receive if you do not call send() again?`
           : `${said}. Calling close() moves the ring to CLOSING before the server replies. Read the checks in order. The first check asks whether the socket is still CONNECTING, so it skips the throw here. The second detects CLOSING and returns before “bye” reaches the queue. The server still has just “hi”.`,
     });
-    await s.clear();
     const d = await s.show({ source: SOURCE }, { box: DIAGRAM });
     this.state = start;
     // send()'s code is drawn once; what the socket ran is boxed over it by the branch view.
@@ -76,7 +70,8 @@ export default class StateMachineExplainer extends Scene {
     await s.enter(codeView, { runTime: 0.4 });
     const codeLines = () => codeView.current.code.lines;
     // The card shows the state, not a copy of it: each sync rebuilds it from scene.state.
-    const readout = (this.readout = s.view((st, _shown, drawing) => drawSocketCard(drawing, st, CARD)));
+    const readout = s.view((st, _shown, drawing) => drawSocketCard(drawing, st, CARD));
+    Object.assign(this, { readout });
     await s.enter(readout, { runTime: 0.35, shift: [0, -0.08] });
 
     const spans = branchSpans(codeView.current.code);
@@ -169,7 +164,7 @@ export default class StateMachineExplainer extends Scene {
     s.opening(...ran.map((i) => codeLines()[i]!), branch.current.find(`send:box:${this.state.branch}`)!);
     if (which === 'connecting') {
       const comparison = machine.preview(['server accepts', 'send()', 'close()', 'send()']);
-      await this.step('open', {
+      await s.step({ id: 'open',
         title: 'The server accepts: OPEN',
         predict: {
           prompt: 'One send() now and one just after close() both return normally. How many more messages reach this server?',
@@ -181,14 +176,14 @@ export default class StateMachineExplainer extends Scene {
         caption: 'The ring moves from CONNECTING to OPEN, but Server got stays at zero. The throw left nothing queued for the open event to release. Which event could change the count without moving the ring?',
       });
       await machine.send('server accepts');
-      await this.step('send', {
+      await s.step({ id: 'send',
         title: 'Only the OPEN call adds a message',
         line: 'Press close(), then send(): what happens now?',
         caption: 'The ring stays on OPEN while Server got rises from zero to one. The boxed line queues the message. Press close(), then send() again. Which line is boxed when the count stays at one? A normal return alone cannot confirm delivery.',
       });
       await machine.send('send()');
     } else {
-      await this.step('closed', {
+      await s.step({ id: 'closed',
         title: 'The server answers: CLOSED',
         line: 'Try send() or close(). Watch readyState and the message count.',
         caption: 'CLOSING and CLOSED show the same server count. Only “hi” arrived. The close event finishes the handshake without delivering “bye”. Try send() in CLOSED. The same early return that ran in CLOSING still applies.',
@@ -196,5 +191,5 @@ export default class StateMachineExplainer extends Scene {
       await machine.send('server answers close()');
     }
     s.opening(...codeLines(), diagram.current.find('diagram')!, ring.current.find(`socket:ring:${this.state.ready}`)!, readout.current);
-  }
-}
+  },
+});

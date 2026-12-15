@@ -1,6 +1,4 @@
-import { Scene } from '../../../src/index.ts';
-import { setting, settingsOf, stage } from '../../../explain/index.ts';
-import type { ExplainerMeta } from '../../../explain/index.ts';
+import { setting, explain } from '../../../explain/index.ts';
 import { BAR, boundaryClips, crossesBar, musicStory, NOTE_NAMES, onTheOne } from './model.ts';
 import { scorePicture } from './picture.ts';
 import { checkedBy } from '../lib/claims.ts';
@@ -11,8 +9,8 @@ import { checkedBy } from '../lib/claims.ts';
  */
 const BPM = 96;
 
-export default class MelodyRhythm extends Scene {
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       'https://learningmusic.ableton.com/make-beats/make-beats.html',
       'https://learningmusic.ableton.com/melodies/melodies.html',
@@ -45,18 +43,19 @@ export default class MelodyRhythm extends Scene {
         test: 'model.test.ts: the shifted B starts none on the 1 of bar 2',
       },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [
+  },
+  settings: [
     setting('timing', 'Version B', [
       ['syncopated', 'Start two notes half a beat later'],
       ['straight', 'Keep the same timing as A'],
     ]),
-  ];
-  override async construct() {
-    const { timing } = settingsOf(this, MelodyRhythm);
+  ],
+  style: 'nord', headingSize: 0.6,
+  async narrative(s, options) {
+    const { timing } = options;
     const { clips, flat, bpm, beatMs, movedStarts, movedDurations, crossing } = musicStory(timing, BPM);
     const score = { timing, bpm, beatMs, clips, movedStarts, movedDurations, crossing };
-    const melody = { state: score, audio: { clips } };
+    const melody = { example: score, audio: { clips } };
     const start = clips[1]!.notes.find(onTheOne);
     const holds = !start;
     // This lesson compares a held G with an unchanged control, not arbitrary shifts.
@@ -69,7 +68,7 @@ export default class MelodyRhythm extends Scene {
       return `${clip.id.toUpperCase()}, counting eight beats: ${beats.join(', ')}.`;
     }).join(' ');
     const answer = 'The shifted B sounds off the beat because its G starts halfway through beat 4 and holds across the bar line, so the 1 of bar 2 brings no new note.';
-    const s = stage(this, { style: 'nord', headingSize: 0.6 });
+
     const edit = boundaryClips(bpm);
     await s.steps([
       {
@@ -126,7 +125,7 @@ export default class MelodyRhythm extends Scene {
         caption: holds
           ? 'No. Find the gap between dots at the bar line. Your fifth tap falls inside a held C in B, while A starts a fresh C there. B still skips the 1 even without a change of pitch. Red dots mark starts between beats. Switch B back to A’s timing and try the fifth tap again.'
           : 'Yes. The fifth dot sits on the bar line in both rows. With all pitches C, A and B play one rhythm, every start on a beat. Switch B to “Start two notes half a beat later” and try the fifth tap again.',
-        state: { ...score, clips: flat, crossing: flat[1]!.notes.filter(crossesBar) },
+        example: { ...score, clips: flat, crossing: flat[1]!.notes.filter(crossesBar) },
         audio: { clips: flat },
         describe,
         draw: (st, s) => scorePicture(s, st.clips, {
@@ -140,7 +139,7 @@ export default class MelodyRhythm extends Scene {
         title: 'One edit brings E back onto the beat',
         line: 'New comparison. A holds G across the line. B cuts it short.',
         caption: 'Tap “4 and 1” against the vertical beat lines. The two G dots line up on “and”. Only the lower E starts on “1”. Play each version and follow D next. The lower E borrows half a beat from G, so both Ds still arrive together. A late start and a hold across a strong beat can happen separately.',
-        state: { clips: edit, bpm },
+        example: { clips: edit, bpm },
         audio: { clips: edit },
         describe,
         draw: (st, s) => scorePicture(s, st.clips, {
@@ -149,5 +148,5 @@ export default class MelodyRhythm extends Scene {
         }),
       },
     ]);
-  }
-}
+  },
+});

@@ -1,7 +1,7 @@
-import { AnimationGroup, Scene, Succession, Text } from '../../../src/index.ts';
+import { AnimationGroup, Succession, Text } from '../../../src/index.ts';
 import type { Animation } from '../../../src/index.ts';
-import { answerOf, stage, Machine } from '../../../explain/index.ts';
-import type { Choreography, ExplainerMeta } from '../../../explain/index.ts';
+import { answerOf, explain, Machine } from '../../../explain/index.ts';
+import type { Choreography } from '../../../explain/index.ts';
 import { POPPY_STAGE, storyPlayer, beats, flight } from '../lib/poppy-kit.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
 import { STEPS, TABLE_EVENTS, LINES, activeOf, authorOf, roleOf, bound, next, openDirectOf, start } from './model.ts';
@@ -39,8 +39,8 @@ function sameTurn(before: World, after: World): boolean {
 // the right edge; the invitation crosses the table from the Company's end to your agent, not to you;
 // and when the Direct Conversation opens, you move from the big table to the small one, and back
 // when it closes. Words that change are replaced, never morphed.
-export default class Conversations extends Scene {
-  static meta = {
+export default explain({
+  meta: {
     sources: ['https://personalagentprotocol.org/docs/1.0/spec'],
     claims: [
       { says: 'Every message says whether a person or an AI wrote it', test: 'model.test.ts: 8.8 and 8.7: every turn at the table is marked by who wrote it' },
@@ -53,12 +53,11 @@ export default class Conversations extends Scene {
         'Only your agent can open it',
       ),
     ],
-  } satisfies ExplainerMeta;
-  override state: World = start();
-  override shown: Shown = {};
-
-  override async construct() {
-    const s = stage(this, POPPY_STAGE);
+  },
+  ...POPPY_STAGE,
+  model: (): World => start(),
+  shown: {} as Shown,
+  async narrative(s) {
     const world = s.view(drawWorld);
 
     /**
@@ -156,7 +155,7 @@ export default class Conversations extends Scene {
       ...(roleOf('agent') !== roleOf('you') ? ['role'] : []),
       ...(authorOf('agent') !== authorOf('you') ? ['author.type'] : []),
     ];
-    await this.step('open', {
+    await s.step({ id: 'open', draw: world, describe: () => sayWorld(this.state, this.shown),
       title: `Who wrote “${LINES.cold}”?`,
       line: 'Compare two ways to open the same conversation.',
       caption: `Here your agent opens with “${LINES.cold}” Imagine starting again and typing those exact words yourself. Both messages come from your side of the table. In Poppy, the Personal Agent Protocol, 201 means the conversation opened. The shop still owes you a reply.`,
@@ -166,13 +165,12 @@ export default class Conversations extends Scene {
         answer: changed.length === 2 ? 'Both' : changed[0]!,
       },
     });
-    await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
     await play();
 
     const offer = after.find(w => w.said?.line === 'offer')!.said!;
     const question = after.find(w => w.said?.line === 'size')!.said!;
     const confirmation = after.find(w => w.said?.line === 'confirm')!.said!;
-    await this.step('read', {
+    await s.step({ id: 'read',
       title: 'Read the two marks',
       line: `The offer has role ${roleOf(offer.speaker)} and author.type ${authorOf(offer.speaker)}.`,
       caption: `The role names the side. For both copies it is ${roleOf('you')}. Look at author.type instead. Your copy says ${authorOf('you')} and your agent’s says ${authorOf('agent')}. The shop’s reply changes the role but keeps the agent mark. ${answerOf(this)}.`,
@@ -180,7 +178,7 @@ export default class Conversations extends Scene {
     await play();
     machine.offer();
 
-    await this.step('person', {
+    await s.step({ id: 'person',
       title: 'Alex takes over at the shop',
       line: `“${LINES[question.line]}” has role ${roleOf(question.speaker)} and author.type ${authorOf(question.speaker)}.`,
       caption: 'While the shop looks for a person, its AI can still reply. Had nobody been free, the AI would explain why. When Alex joins, responder changes to human. Compare Alex’s message with the AI’s. Both have role company. Now Alex wants to speak directly to you.',
@@ -191,28 +189,28 @@ export default class Conversations extends Scene {
     });
     await play();
 
-    await this.step('invite', {
+    await s.step({ id: 'invite',
       title: 'Alex can ask. You can decline.',
       line: 'The invitation lands with your agent.',
       caption: 'The shop cannot seat you at the table. It can only add a user_requested event with a reason. The four conversation fields stay unchanged. Your agent asks whether you want to talk and can decline on your behalf.',
     });
     await play();
 
-    await this.step('direct', {
+    await s.step({ id: 'direct',
       title: 'You agree to a second conversation',
       line: 'Only your agent can open it.',
       caption: 'The smaller table is a Direct Conversation linked to the first. You speak for yourself and your agent can observe. The specialist asks you the same question about size that Alex asked your agent. The shop keeps the earlier history. A new message at the first table now gets 409 direct_conversation_open.',
     });
     await play();
 
-    await this.step('words', {
+    await s.step({ id: 'words',
       title: '“Medium, please.” Who wrote that?',
       line: `The specialist replies “${LINES[confirmation.line]}” Whose role is company?`,
       caption: 'You typed “Medium, please.” The specialist wrote the confirmation on the table. Both messages carry the human mark. The role changes from user to company. A summary written by your agent carries the agent mark, even if it says exactly the same thing. In this protocol only your own words count as yours. An unknown author type is treated as AI.',
     });
     await play();
 
-    await this.step('owner', {
+    await s.step({ id: 'owner',
       title: 'Who may continue this conversation',
       kind: 'detail',
       line: 'A mismatch looks like no conversation at all.',
@@ -221,7 +219,7 @@ export default class Conversations extends Scene {
     });
     await s.change({ shown: { owner: true }, runTime: 0.8 });
 
-    await this.step('close', {
+    await s.step({ id: 'close',
       title: 'The original conversation resumes',
       line: 'A closed chat can still have an exchange in progress.',
       caption: 'Your agent waits for the reply before closing the small table, since a close can drop an unprocessed message. Closing the chat leaves the exchange intact. Return to “Read the two marks”. Press “Company asks for you”, then “Agent writes” to decline. Which role and author appear? How does the table differ when you agree?',
@@ -229,5 +227,5 @@ export default class Conversations extends Scene {
     await s.change({ shown: {}, runTime: 0.6 });
     await play();
     machine.offer();
-  }
-}
+  },
+});

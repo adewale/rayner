@@ -1,8 +1,7 @@
 import { frames as readerFrames, ruler, pairLines, NAME, measure, measuredRows, advanceCells, letterRow, letterTargets } from './picture.ts';
-import { Scene, Create, FadeIn, Transform } from '../../../src/index.ts';
+import { Create, FadeIn, Transform } from '../../../src/index.ts';
 import type { MatchSummary, FontName } from '../../../src/index.ts';
-import { stage, setting, settingsOf } from '../../../explain/index.ts';
-import type { ExplainerMeta } from '../../../explain/index.ts';
+import { explain, setting } from '../../../explain/index.ts';
 import { card, callout } from '../../../explain/drawing.ts';
 import { listed } from '../lib/format.ts';
 import { field } from '../lib/field.ts';
@@ -23,11 +22,8 @@ type GlyphState = {
   shapePairs?: { sameFont: number; otherFont: number };
 };
 
-export default class GlyphExplainer extends Scene {
-  override state: GlyphState | { font: FontName } = { font: settingsOf(this, GlyphExplainer).font };
-  override shown: { lit?: string } = {};
-
-  static meta = {
+export default explain({
+  meta: {
     sources: ['https://github.com/ivarvong/lantern/blob/2c7bad5/src/text.ts'],
     claims: [
       {
@@ -40,18 +36,20 @@ export default class GlyphExplainer extends Scene {
       },
       { says: 'Every glyph pairs with its 60% copy; with the other font, none do', shown: true as const },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [setting('font', 'Embedded font', [['sans', NAME.sans], ['mono', NAME.mono]])];
-  override async construct() {
+  },
+  settings: [setting('font', 'Embedded font', [['sans', NAME.sans], ['mono', NAME.mono]])],
+  style: STYLE, headingSize: 0.6,
+  model: (options): GlyphState | { font: FontName } => ({ font: options.font }),
+  shown: {} as { lit?: string },
+  async narrative(s) {
     const font = this.state.font,
-      s = stage(this, { style: STYLE, headingSize: 0.6 }),
       ink = s.look.ink,
       hot = s.look.emphasis,
       soft = s.look.soft;
     const runs = { sans: measure('sans'), mono: measure('mono') };
     const { sans, mono } = runs;
     const [widthFrame, shapeFrame] = readerFrames(font, runs);
-    const { other } = widthFrame.state;
+    const { other } = widthFrame.example;
     const mine = runs[font], theirs = runs[other];
     const wideAt = sans.advances.indexOf(Math.max(...sans.advances));
     // Where the difference comes from, character by character: JetBrains Mono's advance minus Inter's.
@@ -87,13 +85,12 @@ export default class GlyphExplainer extends Scene {
     const wide = Math.max(mine.width, theirs.width);
     const { measured, compare, advance } = measuredRows(font, other, wide, ink, soft);
     const total = advance.mono - advance.sans;
-    await this.step('measure', {
+    await s.step({ id: 'measure', draw: [],
       kind: 'short',
       title: 'Each glyph moves the pen on by its own advance',
       line: `Boxed in both rows: Inter’s narrowest letters, ${named(stems)}, and its widest, ${sans.chars[wideAt]}.`,
       caption: `Width is the sum of the glyphs’ advances, and each font sets its own. JetBrains Mono gives all ${mono.advances.length} characters ${mono.advances[0]!.toFixed(3)}, so its line is ${mono.advances.length} × ${mono.advances[0]!.toFixed(3)} = ${advance.mono.toFixed(2)}. Inter gives each ${stemNames} only ${narrowest.toFixed(3)}. Switching one l saves ${savings[0]!.toFixed(3)}, beating even the blank space (${savings[1]!.toFixed(3)}). Together the boxed stems save ${sum(stems).toFixed(2)}. Only the ${listed(letters(wider))} is wider in Inter. Add the signed rows below to recover the ${total.toFixed(2)} difference.`,
     });
-    await s.clear();
     const units = (f: FontName) => `${advance[f].toFixed(4)} units · ${NAME[f]}`;
     const mineRule = ruler(measured, mine.stops, units(font), hot);
     const theirRule = ruler(compare, theirs.stops, units(other), soft);
@@ -147,13 +144,12 @@ export default class GlyphExplainer extends Scene {
     delete this.shown.lit;
 
     // 4. The answer to it: no glyph pairs across the fonts.
-    await this.step('letterforms', {
+    await s.step({ id: 'letterforms', draw: [],
       kind: 'detail',
       title: `Answer: across the two fonts, none of the ${measured.children.length} glyphs pair`,
       line: `Every glyph pairs with its ${SMALL * 100}% copy; with the other font, none do.`,
       caption: `Rayner’s own shape matcher compares outlines after removing position and size. The ${SMALL * 100}% copy keeps those paths, so all ${measured.children.length} of its glyphs pair with the originals; the space has no outline to pair. In this phrase the other font changes the paths: none pairs across the fonts. A character name identifies a letter, not a particular outline.`,
     });
-    await s.clear();
     const row = letterRow(font, wide, ink);
     await s.enter(row, { runTime: 0.5 });
     const { smaller, across } = letterTargets(row, font, other, SMALL, wide, ink, hot);
@@ -182,5 +178,5 @@ export default class GlyphExplainer extends Scene {
       await this.play(new Create(s.keep(note), { runTime: 0.6, lagRatio: 0.15 }));
     }
     this.state = { ...measuring, shapePairs: { sameFont: sameFont.matched, otherFont: otherFont.matched } };
-  }
-}
+  },
+});

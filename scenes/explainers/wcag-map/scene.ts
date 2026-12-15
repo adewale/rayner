@@ -1,7 +1,7 @@
 import { frames as readerFrames } from './picture.ts';
-import { Scene } from '../../../src/index.ts';
-import { stage, setting, settingsOf, answerOf } from '../../../explain/index.ts';
-import type { DiagramPicture, ExplainerMeta } from '../../../explain/index.ts';
+
+import { explain, setting, answerOf } from '../../../explain/index.ts';
+import type { DiagramPicture } from '../../../explain/index.ts';
 import {
   GUIDELINES,
   LEVELS,
@@ -118,11 +118,8 @@ type WcagState = Partial<ReturnType<typeof compareVersions>> & {
   opened?: Criterion[];
 };
 
-export default class WcagMapExplainer extends Scene {
-  override state: WcagState = {};
-  override shown: DiagramPicture = {};
-
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       'https://www.w3.org/WAI/WCAG22/wcag.json',
       REPO + 'index.html#L93',
@@ -146,8 +143,8 @@ export default class WcagMapExplainer extends Scene {
       },
       { says: 'Every one dates from 2.0', shown: true as const },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [
+  },
+  settings: [
     setting('level', 'Conformance level', LEVELS, 'AA'),
     {
       id: 'guideline',
@@ -155,23 +152,24 @@ export default class WcagMapExplainer extends Scene {
       default: '2.4',
       options: ['1.4', '2.4', '2.5', '4.1'].map((g) => ({ value: g, label: `${g} ${guideline(g).name}` })),
     },
-  ] as const;
+  ] as const,
+  style: STYLE, headingSize: 0.6,
+  model: (): WcagState => ({}),
+  shown: {} as DiagramPicture,
+  async narrative(s, options) {
+    const { level, guideline: open } = options;
 
-  override async construct() {
-    const { level, guideline: open } = settingsOf(this, WcagMapExplainer);
-    const s = stage(this, { style: STYLE, headingSize: 0.6 });
     const versions = compareVersions(level);
     const { v20: t20, v21: { tally: t21, change: c21 }, v22: { tally: t22, change: c22 } } = versions;
 
     // ------------------------------------------------------------------ 2.0
     await readerFrames(s, versions, open, answerOf(this), { kind: 'short' });
-    await this.step('v20', {
+    await s.step({ id: 'v20', draw: [],
       kind: 'detail',
       title: `The same list as a tree: ${PRINCIPLES.length} principles and ${guidelinesIn('2.0').length} guidelines in WCAG 2.0`,
       line: `Each number counts the criteria level ${level} asks for under that topic.`,
       caption: `WCAG 2.0 (${PUBLISHED['2.0']}) sorts its success criteria under ${PRINCIPLES.length} principles and ${guidelinesIn('2.0').length} guidelines. Conforming at level ${level} means meeting ${asks[level]}, and the number on each topic counts those under it. Find guideline 4.1. Its ${t20.guidelines['4.1']} criteria include Parsing, which leaves a gap in the 2.2 list.`,
     });
-    await s.clear();
     let topics = mapTopics(t20);
     const d = await s.show({ source: source(topics) }, { box: 'full' });
     this.state.v20 = t20;
@@ -194,7 +192,7 @@ export default class WcagMapExplainer extends Scene {
     const gained21 = guidelinesIn('2.1').filter((g) => t21.guidelines[g.num] !== (t20.guidelines[g.num] ?? 0));
     // One new guideline, 2.5 (wcag.json gives it versions 2.1 and 2.2); the tests hold the model to that.
     const fresh = guideline(c21.newGuidelines[0]!);
-    await this.step('v21', {
+    await s.step({ id: 'v21',
       kind: 'detail',
       title: `WCAG 2.1’s additions land in ${gained21.length} guidelines, one of them new`,
       line: `Marked guidelines gained criteria; ${fresh.num} ${fresh.name} is new.`,
@@ -210,7 +208,7 @@ export default class WcagMapExplainer extends Scene {
     const gain = (num: string) => t22.principles[num]! - t20.principles[num]!;
     const top = Math.max(...PRINCIPLES.map((p) => gain(p.num)));
     const most = PRINCIPLES.filter((p) => gain(p.num) === top);
-    await this.step('v22', {
+    await s.step({ id: 'v22',
       kind: 'detail',
       title: `WCAG 2.2 adds criteria under ${where}, and removes 4.1.1 Parsing`,
       line: `Green: guidelines that gained criteria. Red: guideline 4.1, which lost one.`,
@@ -223,7 +221,7 @@ export default class WcagMapExplainer extends Scene {
     });
 
     // ------------------------------------------------------------------ Parsing
-    await this.step('parsing', {
+    await s.step({ id: 'parsing',
       kind: 'detail',
       title: '4.1.1 Parsing is obsolete, so WCAG 2.2 drops it',
       line: 'Its markup problems are gone or covered by other criteria.',
@@ -250,7 +248,7 @@ export default class WcagMapExplainer extends Scene {
         : listed(xs);
     const added = (['2.1', '2.2'] as const).filter((v) => by(v).length).map((v) => `${range(by(v))} in ${v}`);
     const forLevel = `for level ${level}`;
-    await this.step('open', {
+    await s.step({ id: 'open',
       kind: 'detail',
       title: gone.length
         ? `Guideline ${open} ${later.length ? `gained ${later.length} and ` : ''}lost 4.1.1 Parsing ${forLevel}`
@@ -272,5 +270,5 @@ export default class WcagMapExplainer extends Scene {
       ...mark(by('2.2').map(cid), s.look.good, 'added in 2.2'),
       ...mark(gone.map(cid), s.look.bad, 'removed in 2.2'),
     });
-  }
-}
+  },
+});

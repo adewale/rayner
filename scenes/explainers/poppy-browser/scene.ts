@@ -1,8 +1,8 @@
 import { clearRoute } from '../lib/clear-route.ts';
-import { AnimationGroup, Group, Rectangle, Scene, Text } from '../../../src/index.ts';
+import { AnimationGroup, Group, Rectangle, Text } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import { answerOf, setting, settingsOf, stage, Machine } from '../../../explain/index.ts';
-import type { ExplainerMeta, DrawContext, Transition } from '../../../explain/index.ts';
+import { answerOf, setting, explain, Machine } from '../../../explain/index.ts';
+import type { DrawContext, Transition } from '../../../explain/index.ts';
 import { POPPY_STAGE, storyPlayer, together, TONE, beats, carry, codeSlip, cookie, flight, pass } from '../lib/poppy-kit.ts';
 import { ATTACK_CODE, JOIN_EVENTS, PHISH_CODE, bound, end, newBrowser, next, start, stepsOf, submit, websiteAllows } from './model.ts';
 import type { JoinEvent, SignIn, World } from './model.ts';
@@ -44,8 +44,8 @@ const ISSUE_FRESH = [...FRESH, 'rack:none'];
 // together and the half seats against the Company's stub; the Session's cookie comes back to the
 // shelf. The attacker's stub comes from its own browser through yours; its cookie half comes from its
 // own shelf; its message stops beside your agent and goes no further.
-export default class PoppyBrowser extends Scene {
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       'https://personalagentprotocol.org/docs/1.0/spec',
       'https://www.rfc-editor.org/rfc/rfc9700',
@@ -61,20 +61,20 @@ export default class PoppyBrowser extends Scene {
       { says: 'the browser never sees the key', test: 'model.test.ts: the access token never passes through the browser' },
       { says: 'Your agent refuses to stamp a code from a message', test: 'model.test.ts: the agent authorizes only a code its own browser loaded' },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [
+  },
+  settings: [
     setting('signin', 'Your agent is', [
       ['signed-in', 'Signed in'],
       ['signed-out', 'Signed out'],
       ['no-scope', 'Signed in, no browser scope'],
     ]),
-  ];
-  override state: World = start(SIGN_INS[settingsOf(this, PoppyBrowser).signin]!);
-  override shown: Shown = { ...SHOWN_START };
-
-  override async construct() {
+  ],
+  ...POPPY_STAGE,
+  model: (options): World => start(SIGN_INS[options.signin]!),
+  shown: { ...SHOWN_START } as Shown,
+  async narrative(s) {
     const { signIn } = this.state;
-    const s = stage(this, POPPY_STAGE);
+
     const world = s.view(drawWorld);
 
     const codeOf = (t: Pick<Transition<World, JoinEvent>, 'event' | 'after'>) => {
@@ -193,15 +193,14 @@ export default class PoppyBrowser extends Scene {
     if (browsed?.event !== 'browse') throw new Error('the story has no browse');
     const signedIn = browsed.visit.via === 'session';
 
-    await this.step('fetch', {
+    await s.step({ id: 'fetch', draw: world, describe: () => sayWorld(this.state, this.shown),
       title: 'Two browsers know the code. Which joins?',
       line: 'The agent’s own page fetch carries its seal, never its key.',
       caption: 'Your agent can fetch a size guide, but its browser needs the cart. Imagine copying the join code into a fresh browser. Could that browser pick up the cart too? In Poppy, the Personal Agent Protocol, the seal identifies the agent and Session. A separate key grants account permissions.',
     });
-    await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
     await play();
 
-    await this.step('load', {
+    await s.step({ id: 'load',
       title: 'A ticket torn in two',
       line: 'The page shows the code. The browser keeps the cookie.',
       caption: 'The original browser opens the join page at example.com. The agent can read a one-time code on the page. A second piece, a short-lived cookie, goes into browser storage where page scripts cannot read it. Copy the visible code into a fresh browser. Which piece stayed behind?',
@@ -216,7 +215,7 @@ export default class PoppyBrowser extends Scene {
     const other = submit(stamped.company, newBrowser('fresh browser'), joined.code).answer;
     const code = shortCode(joined.code);
     const lacking = stamped.dropped;
-    await this.step('authorize', {
+    await s.step({ id: 'authorize',
       title: 'Only the agent can stamp the code',
       line: lacking ? '403 with the key. The retry stamps the code for the Session alone.' : signIn === 'signed in' ? 'The browser never sees the key.' : 'The agent sends its seal alone.',
       predict: {
@@ -230,7 +229,7 @@ export default class PoppyBrowser extends Scene {
     });
     await play();
 
-    await this.step('submit', {
+    await s.step({ id: 'submit',
       title: 'The halves meet in one browser',
       line: `Same unused code. Original ${joined.answer.status}, fresh ${other.status}.`,
       caption: `${answerOf(this)}. The original browser joins with ${code} (${joined.answer.status}). Only this browser held that half, and only the agent could stamp the code. Start again with ${code} unused. A fresh browser gets ${other.status} because ${other.status === 400 ? other.failed.join(' and ') : 'it joined'}. Each submission spends the code. The original browser had no earlier login.`,
@@ -241,7 +240,7 @@ export default class PoppyBrowser extends Scene {
     });
     await play();
 
-    await this.step('browse', {
+    await s.step({ id: 'browse',
       title: signedIn ? 'The browser joins your account' : 'The browser joins signed out',
       line: 'Change the sign-in setting. Does the join result change too?',
       caption: (signedIn
@@ -251,7 +250,7 @@ export default class PoppyBrowser extends Scene {
     });
     await play();
 
-    await this.step('logins', {
+    await s.step({ id: 'logins',
       title: 'What if the browser was already signed in?',
       kind: 'detail',
       line: 'Watch what happens to the older login.',
@@ -264,7 +263,7 @@ export default class PoppyBrowser extends Scene {
     const forged = after.find(w => w.last?.event === 'forge')?.last;
     const phished = after.find(w => w.last?.event === 'phish')?.last;
     if (forged?.event !== 'forge' || phished?.event !== 'phish') throw new Error('the story needs both join attempts');
-    await this.step('forge', {
+    await s.step({ id: 'forge',
       title: 'A stamped code without its cookie',
       line: `${shortCode(forged.code)} has a stamp but no matching cookie. Result ${forged.answer.status}.`,
       caption: `A form from another site submits a different stamped code, ${shortCode(forged.code)}. The join cookie stays behind. Without that matching cookie, the shop refuses the join.`,
@@ -276,12 +275,12 @@ export default class PoppyBrowser extends Scene {
     await s.enter(world, { describe: () => sayWorld(this.state, this.shown), runTime: 0.7 });
     await play();
 
-    await this.step('phish', {
+    await s.step({ id: 'phish',
       title: 'A cookie without a stamp',
       line: `${shortCode(phished.code)} has a cookie but no stamp. Result ${phished.answer.status}.`,
       caption: 'The forged form lacked the cookie. Here the attacker’s browser has its own cookie. Your agent refuses to stamp a code from a message. That leaves the other half missing. '
         + 'Open the join page, authorize the code' + (lacking ? ' twice' : '') + ' and submit the form. Now try the attacks in either order.',
     });
     await play();
-  }
-}
+  },
+});

@@ -1,7 +1,6 @@
-import { Scene, Group, Text, FadeOut, SurroundingRectangle, keyed, Transform } from '../../../src/index.ts';
+import { Group, Text, FadeOut, SurroundingRectangle, keyed, Transform } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
-import { stage, answerOf } from '../../../explain/index.ts';
-import type { ExplainerMeta } from '../../../explain/index.ts';
+import { explain, answerOf } from '../../../explain/index.ts';
 import { bars, table } from '../../../explain/drawing.ts';
 import { WORDS, apart, byteHex, cutStory, lengths, word } from './model.ts';
 import type { LengthState } from './model.ts';
@@ -11,11 +10,10 @@ import { numberWord } from '../lib/format.ts';
 const count = (n: number) => numberWord(n);
 const Count = (n: number) => numberWord(n, { capital: true });
 
-export default class StringLength extends Scene {
-  private readonly hindi = word('namaste').text;
-  override state: LengthState = { text: this.hindi, ...lengths(this.hindi), view: 'whole' };
+const hindi = word('namaste').text;
 
-  static meta = {
+export default explain({
+  meta: {
     // Devanagari, Hebrew, Arabic and Chinese are drawn from their own faces, and bold from real Bold cuts.
     lettering: { scripts: ['Deva', 'Hebr', 'Arab', 'Hani'], styles: ['bold'] },
     textContext: 'explicit' as const,
@@ -30,10 +28,10 @@ export default class StringLength extends Scene {
       { says: 'including every letter in this example', test: 'model.test.ts: the model’s bytes are TextEncoder’s' },
       { says: 'Only hello has one length', shown: true as const },
     ],
-  } satisfies ExplainerMeta;
-
-  override async construct() {
-    const s = stage(this, { style: 'github-light', headingSize: 0.6 });
+  },
+  style: 'github-light', headingSize: 0.6,
+  model: (): LengthState => ({ text: hindi, ...lengths(hindi), view: 'whole' }),
+  async narrative(s) {
     const whole = this.state;
     const hi = apart(whole.text), he = apart(word('shalom').text);
     const shown = (w: typeof hi) => w.parts.map((p) => ({ hex: p.hex, bytes: p.bytes.map(byteHex), cluster: p.cluster }));
@@ -47,7 +45,7 @@ export default class StringLength extends Scene {
         title: `One word, three lengths: ${hi.bytes}, ${hi.points} and ${hi.characters}`,
         line: 'The form accepts this name. Why might storage reject it?',
         caption: `A name field accepts ten characters. The database allows ten bytes. Someone enters ${hi.text}, namaste. The same input measures ${hi.bytes} bytes, ${hi.points} code points, or the ${hi.characters} characters a reader sees. ${answerOf(this)}. Which limit does the name exceed?`,
-        state: whole,
+        example: whole,
         draw: (st, s) => {
           const chart = bars(s, [
             { label: 'Bytes, in UTF-8', value: st.bytes, display: String(st.bytes) },
@@ -65,7 +63,7 @@ export default class StringLength extends Scene {
     ]);
 
     // 2. The code points: one cell each, with its number and what it is.
-    await this.step('points', {
+    await s.step({ id: 'points',
       title: `${Count(hi.points)} code points: the numbered parts the word is stored as`,
       line: 'Each cell is one code point; U+0928 is its number in Unicode.',
       caption: `Unicode assigns numbers to letters and marks. U+0928 is the letter na. Four cells hold letters. U+094D is a virama, which helps join two letters here. The last cell holds a vowel mark. Dotted rings stand in for the letters that carry marks. Python’s len() counts all ${hi.points} code points.`,
@@ -90,7 +88,7 @@ export default class StringLength extends Scene {
     await s.enter(named, { describe: `Under each cell its code point and what it is: ${hi.parts.map((p) => `${p.hex} ${p.kind}`).join(', ')}` });
 
     // 3. The bytes: each code point's UTF-8, with the first one's in use.
-    await this.step('bytes', {
+    await s.step({ id: 'bytes',
       title: `${Count(hi.bytes)} bytes: UTF-8 writes each of these code points as three`,
       line: 'One column of three bytes per cell puts the word over the ten-byte limit.',
       caption: `UTF-8 uses one to four bytes per code point. The code points here each take three bytes, including every letter in this example. So the first code point, ${hi.parts[0]!.hex}, becomes ${hi.parts[0]!.bytes.map(byteHex).join(' ')}, and the ${count(hi.points)} code points become ${hi.bytes} bytes. Ten bytes cannot hold this name.`,
@@ -100,7 +98,7 @@ export default class StringLength extends Scene {
     await s.enter(stored, { describe: `Under each code point its three UTF-8 bytes, first byte on top; the first, ${hi.parts[0]!.hex}, is ${hi.parts[0]!.bytes.map(byteHex).join(' ')}` });
 
     // 4. The characters: the same cells, regrouped by key into what a reader sees.
-    await this.step('characters', {
+    await s.step({ id: 'characters',
       title: `${Count(hi.characters)} characters: a mark or a joined letter belongs to the letter before`,
       line: 'What a reader sees, and a cursor steps over, as one: a grapheme cluster.',
       caption: `The last character, ${hi.read.at(-1)}, takes ${groups.at(-1)!.bytes} bytes on its own. Its four cells hold two consonants, the virama between them and a vowel mark. A text editor can select them together as one unit. Unicode calls the group a grapheme cluster. We count one such cluster as one character here, however many code points it contains. That gives ${count(hi.characters)} characters, well within the form’s limit.`,
@@ -121,7 +119,7 @@ export default class StringLength extends Scene {
 
     // 5. Another word, and a prediction: its characters are shown, its code points are not yet.
     const heX = spread(he.read.length, 2.6, true);
-    await this.step('predict', {
+    await s.step({ id: 'predict',
       title: `Shalom has ${count(he.characters)} characters. How many code points?`,
       line: 'Count the dots and dashes as well as the letters. What will Python count?',
       caption: `Another greeting: shalom, in Hebrew, written with its points, the dots and dashes above and below the letters. A reader sees ${count(he.characters)} characters, read from the right. Which letters carry more than one code point? How many will Python’s len() count?`,
@@ -137,7 +135,7 @@ export default class StringLength extends Scene {
 
     // 6. The answer: every code point in its own cell, the vowel points among them.
     const marks = he.parts.filter((p) => p.kind !== 'letter').length, plain = lengths(he.parts.filter((p) => p.kind === 'letter').map((p) => p.char).join(''));
-    await this.step('hebrew', {
+    await s.step({ id: 'hebrew',
       predict: {
         prompt: 'Replace é in café with e followed by an accent. Which count stays the same?',
         options: ['Bytes', 'Code points', 'Characters'],
@@ -167,7 +165,7 @@ export default class StringLength extends Scene {
         title: 'Why does café take more bytes in the last row?',
         line: 'Only hello has one length.',
         caption: `A test with hello can hide a bug. All three measurements give ${rows[0]!.bytes}. Compare the last two rows. Both read café. The first uses a single é (U+00E9). The second uses e (U+0065) followed by an acute accent (U+0301). That adds one code point and one UTF-8 byte. Both still have four characters.`,
-        state: { ...whole, table: rows },
+        example: { ...whole, table: rows },
         draw: (st, s) =>
           new Group(table(s, ['Example', 'Word', 'Bytes', 'Code points', 'Characters'],
             // The embedded face has é. Compose only for display, after counting the original input.
@@ -179,7 +177,7 @@ export default class StringLength extends Scene {
         title: 'Cut by bytes or code points and a character can be cut in half',
         line: 'A ten-byte field must store whole characters. Which cut preserves them?',
         caption: `Keep ${cuts[0]!.n} bytes and the first nine give three complete code points. The tenth starts the virama, so this cut drops it and leaves three bare letters. Keep ${cuts[1]!.n} code points and the virama has no following consonant to join. Keep ${cuts[2]!.n} characters and both are whole. They take six bytes. The next character needs twelve, so a ten-byte field has to leave four bytes unused to preserve whole characters.`,
-        state: { ...whole, cuts },
+        example: { ...whole, cuts },
         draw: (st, s) =>
           new Group(...st.cuts.flatMap((c, i) => {
             const y = 1.9 - i * 2.1, unit = { bytes: 'bytes', points: 'code points', characters: 'characters' }[c.unit];
@@ -191,5 +189,5 @@ export default class StringLength extends Scene {
           })),
       },
     ]);
-  }
-}
+  },
+});

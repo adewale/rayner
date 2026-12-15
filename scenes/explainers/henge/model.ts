@@ -194,7 +194,7 @@ export function henge(place: Place) {
   ];
   // The idealised sky at this latitude, for the dome and the year's turn: the street's crossings as orbital
   // longitudes in the year the turn runs, from the December solstice (-90) to the next (270).
-  const ideal = crossings(latitude, bearing).map((c) => (c > 270 ? c - 360 : c)).sort((x, y) => x - y);
+  const ideal = idealCrossings(latitude, bearing);
   const seasons = [-TILT, 0, TILT].map((d) => sunset(latitude, d));
   // Seen from above on the first alignment day: where the Sun sets and rises, and where the street's other end points.
   const back = (bearing + 180) % 360;
@@ -243,4 +243,9 @@ export function sunsetStops(place: Place, date: string) {
   const last = moment(place, date, 'last');
   return { centre: atDusk(place, centre.utc), start: atDusk(place, start.utc),
     half: atDusk(place, half.utc), last: atDusk(place, last.utc) };
+}
+
+// Start the orbit at the December solstice so both crossings fall in the same sweep.
+export function idealCrossings(latitude: number, bearing: number) {
+  return crossings(latitude, bearing).map((c) => (c > 270 ? c - 360 : c)).sort((x, y) => x - y);
 }

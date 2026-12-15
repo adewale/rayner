@@ -5,6 +5,7 @@ import { TYPED, runSearch, raceLifetimes, racePage } from './model.ts';
 import type { CompletionOrder, Lifetime, Query, PageSpan, RaceState, RaceEvent, SearchSnapshot } from './model.ts';
 import { label, tile, emphasised } from '../../../explain/drawing.ts';
 import type { StagedStep } from '../../../explain/index.ts';
+type Illustration<T extends object> = Omit<StagedStep<T>, 'state'> & { example: T };
 
 const q = (query: Query | null) => (query ? `“${TYPED[query]}”` : 'nothing');
 /** The guarded handler's check, as one line: the last line of the tickets step's code, set at the
@@ -143,7 +144,7 @@ export type LatestSearchState = RaceIntro | RaceState | Tickets | Decision;
  * decisions (staged), and the guarded race played by its machine. `events` is the order the chosen
  * case plays: A starts, B starts, then the two landings in the completion order.
  */
-export async function story(order: CompletionOrder, answer: string): Promise<{ race: StagedStep<RaceIntro>; overwrite: RaceStep; middle: [StagedStep<Tickets>, ...StagedStep<Decision>[]]; guard: RaceStep; events: RaceEvent[]; writes: { on: Query[]; off: Query[] } }> {
+export async function story(order: CompletionOrder, answer: string): Promise<{ race: Illustration<RaceIntro>; overwrite: RaceStep; middle: [Illustration<Tickets>, ...Illustration<Decision>[]]; guard: RaceStep; events: RaceEvent[]; writes: { on: Query[]; off: Query[] } }> {
   const [off, on] = await Promise.all([runSearch(false, order), runSearch(true, order)]);
   const final = off.snapshots.at(-1)!, guarded = on.snapshots.at(-1)!;
   const done = final.completed, [first, last] = done as [Query, Query];
@@ -161,7 +162,7 @@ export async function story(order: CompletionOrder, answer: string): Promise<{ r
   const staleWins = final.shown !== guarded.shown;
   const prediction = (reply: Decision) => ({ options: ['Published', 'Dropped'], answer: reply.accepted ? 'Published' : 'Dropped' });
 
-  const decisions = replies.map((reply, i): StagedStep<Decision> => {
+  const decisions = replies.map((reply, i): Illustration<Decision> => {
     const { query, ticket, accepted, off: without, on: withGuard } = reply;
     const page = reply === difference
       ? `Without the guard you see ${q(without.shown)}. With it you see ${q(withGuard.shown)}${withGuard.shown ? '' : ' yet'}. Copy this step’s link to share the moment the pages differ.`
@@ -176,7 +177,7 @@ export async function story(order: CompletionOrder, answer: string): Promise<{ r
           ? `Predict: ${q(last)} lands next with ticket ${tickets[last]}. Published or dropped?`
           : `Latest is still ${latest}: finishing a search does not change it.`,
       caption: `${q(query)} carries ticket ${ticket} and latest is ${latest}, so the guard ${accepted ? 'publishes its results' : 'drops its results'}. ${page}`,
-      state: reply,
+      example: reply,
       // The next landing's fate under the guard, from its ticket; the next step answers it.
       ...(i === 0 ? { predict: prediction(replies[1]!) } : {}),
       draw: (st, s) =>
@@ -199,7 +200,7 @@ export async function story(order: CompletionOrder, answer: string): Promise<{ r
       title: !staleWins ? 'Two final screens match. Did both pages stay current?' : `Type ${q('A')}, then ${q('B')}: two searches race`,
       line: `${q(first)} answers first and ${q(last)} last. ${staleWins ? 'Which result stays on screen?' : 'Which reply first separates the pages?'}`,
       caption: `You change the search to ${q('B')} while ${q('A')} is still running. Each bar starts when you type and ends at the reply dot. Spacing counts events. ${staleWins ? 'The page displays each reply as it arrives.' : 'Two pages finish as shown. One displays every reply. The other waits for the newest search. Which dot would you inspect for a difference?'}`,
-      state: { order, completion: done, lifetimes: off.lifetimes },
+      example: { order, completion: done, lifetimes: off.lifetimes },
       // When both final pages match, ask for the first difference instead.
       predict: { options: [q('A'), q('B')], answer: q(staleWins ? final.shown : difference.query) },
       draw: (st, s) =>
@@ -226,7 +227,7 @@ export async function story(order: CompletionOrder, answer: string): Promise<{ r
       title: 'Answer: number each search, and publish only the latest',
       line: `Predict: ${q(first)} lands first with ticket ${tickets[first]}. Published or dropped?`,
       caption: `${q(difference.query)} separates the pages. Issue tickets when searches start. ${q('A')} takes ${A}, then ${q('B')} takes ${B}. Finishing a search leaves the counter at ${latest}. When a result lands, publish it only if its ticket is still the latest. Starting a newer request makes every older ticket stale.`,
-      state: { tickets, latest },
+      example: { tickets, latest },
       predict: prediction(replies[0]!),
       draw: (st, s) =>
         new Group(

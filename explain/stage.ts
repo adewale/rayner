@@ -1,4 +1,5 @@
-import { StopScene, type SceneClass, type SceneInputs } from '../src/scene.ts';
+import { settingsOf, type Settings, type Setting, type ExplainerMeta } from './settings.ts';
+import { Scene, StopScene, type SceneClass, type SceneInputs } from '../src/scene.ts';
 import { Mobject, Group, Rectangle, Circle, Text, FadeIn, FadeOut, Transform, keyed } from '../src/index.ts';
 import { linear } from '../src/rate.ts';
 import { StateTween, tweenState, modelViews, turnAction, view, View, ViewSync, type SyncOptions, type ViewPlace } from './view.ts';
@@ -8,7 +9,7 @@ import { Machine, type MachineSpec, type MotionRule, type Transition } from './m
 import type { Choreography } from './choreograph.ts';
 import { observation } from './observation.ts';
 import { cloneJson } from '../src/json.ts';
-import type { Scene, Vec, Box, FadeOptions, SceneColors } from '../src/index.ts';
+import type { Vec, Box, FadeOptions, SceneColors } from '../src/index.ts';
 import { setDrawn, keepOnTop, setStepState } from '../src/scene.ts';
 import { center, unionBoxes } from '../src/box.ts';
 import { atHome } from '../src/svg.ts';
@@ -308,6 +309,10 @@ export interface DiagramPicture {
  * (`diagramView`'s) read the scene's model and shown types.
  */
 export function stage<S extends object, Sh extends object>(scene: SceneInputs<S, Sh>, options: StageOptions = {}) {
+  return present(scene, options, true);
+}
+
+function present<S extends object, Sh extends object, Legacy extends boolean>(scene: SceneInputs<S, Sh>, options: StageOptions, legacy: Legacy) {
   // A second stage would add a second backdrop, heading and step listeners over the first.
   if (staged.has(scene)) throw new Error('stage(): the scene has a stage already; call stage(this) once and keep what it returns');
   // The options are checked, and the backdrop and first heading made, before the stage touches the
@@ -724,9 +729,37 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     words: (stops: Stops<NoInfer<Id>, S>) => { [K in NoInfer<Id>]: Words };
   }): Promise<void>;
   function steps(list: readonly Recorded<S, Sh>[], options: Picture<S, Sh> & { events?: never; next?: never }): Promise<void>;
-  /** A drawing per step. A still uses its local state. A timed drawing advances the scene model. */
-  function steps<T extends readonly object[] | []>(list: { readonly [K in keyof T]: Illustrated<T[K], S> }, options?: StagedStepsOptions & { draw?: never; events?: never; next?: never }): Promise<void>;
-  async function steps(list: readonly (Story | Move<string, string, Sh>)[], options: StagedStepsOptions = {}): Promise<void> {
+  function steps<T extends object>(list: readonly (Story & { example: T; opening?: readonly string[] })[], options: StagedStepsOptions & {
+    draw: (example: T, context: DrawContext) => Mobject; describe?: (example: T) => string;
+  }): Promise<void>;
+  function steps<T extends readonly object[] | []>(list: { readonly [K in keyof T]: Illustration<T[K], S> }, options?: StagedStepsOptions & { draw?: never; events?: never; next?: never }): Promise<void>;
+  /** A snapshot advances the model in explain. The older stage treats a still as local. */
+  function steps<T extends readonly object[] | []>(list: { readonly [K in keyof T]: Illustrated<T[K], S> & (Legacy extends true ? unknown : T[K] extends S ? unknown : never) }, options?: StagedStepsOptions & { draw?: never; events?: never; next?: never }): Promise<void>;
+  async function steps(list: readonly (Story | Move<string, string, Sh>)[], input: StagedStepsOptions = {}): Promise<void> {
+    let selected = input;
+    // Old scene programs used the location of draw to distinguish an illustration
+    // from a model snapshot. In an explanation the author makes that choice once,
+    // independently of where (or whether) a representation was supplied.
+    const local = list.some(step => 'example' in step);
+    if (local) {
+      const options = input;
+      if ('events' in options || 'next' in options) throw new TypeError('An example cannot supply a model move');
+      const shared = options as Partial<Picture<S, Sh>>;
+      const draw = shared.draw;
+      if (draw && typeof draw !== 'function') throw new TypeError('An example needs a single drawing');
+      list = list.map(step => {
+        if (!('example' in step)) {
+          if ('stateAt' in step && !draw) return step;
+          throw new TypeError('Keep examples separate from model snapshots');
+        }
+        if ('state' in step || 'change' in step || 'stateAt' in step || 'send' in step || 'shown' in step || (draw && 'draw' in step))
+          throw new TypeError('Supply an example by itself, with at most one drawing');
+        const { example, ...rest } = step;
+        return { ...rest as Story, state: example, ...(draw && { draw, describe: shared.describe }) };
+      });
+      selected = { kind: options.kind };
+    }
+    const options = selected;
     const { kind: listKind = 'main' } = options;
     const inline = list.some(step => 'words' in step);
     if (inline && 'words' in options) throw new TypeError('s.steps(): supply words on steps or on the list, once');
@@ -885,14 +918,15 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         }
       }
       if (!previous) await api.clear({ runTime: 0.18 });
-      if (timed) scene.state = state as S;
+      const advances = timed || (!legacy && !local);
+      if (advances) scene.state = state as S;
       else setStepState(begun, state);
       const context = api.drawing, size = layout;
       const picture = new View<Mobject, S, Sh>(scene, (st) => {
         const drawn = step.draw === undefined ? stateCard(st, context, size).picture : step.draw(st, context);
         if (kind === 'short') keyed(drawn, 'reader-picture');
         return drawn;
-      }, { place: false, drawing: context }, timed ? undefined : state as S);
+      }, { place: false, drawing: context }, advances ? undefined : state as S);
       const drawing = picture.current;
       if (previous && (timed || followsInterval)) {
         // A change of subject is a cut. Never interpolate unrelated drawings by index.
@@ -910,7 +944,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
       // Describe the drawn labels (or the step's own words for its picture), not the state object or the
       // authored caption; a part that describes itself is described by itself, so its text is not repeated.
       const words = () => partsSeen(picture.current).words.filter(Boolean).join('. ');
-      const describe = timed ? () => step.describe?.(scene.state) ?? words() : step.describe?.(state) ?? words();
+      const describe = advances ? () => step.describe?.(scene.state) ?? words() : step.describe?.(state) ?? words();
       if (previous) {
         await scene.play(new Transform(previous, picture, { match: { by: 'key', text: 'whole' }, runTime: 0.42 }));
         overlays.delete(previous);
@@ -928,6 +962,27 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
 
   type Entry = Mobject | Draw<S, Sh>;
   const api = {
+    /** One moment in a custom narrative. Omit draw to keep the current pictures.
+     * A new selection replaces them. An empty selection leaves room for custom artwork. */
+    async step({ id, draw, describe, change, shown, ...words }: Story & {
+      draw?: Entry | readonly Entry[]; describe?: Describe['describe']; change?: Partial<S>; shown?: Sh;
+    }) {
+      const state = change === undefined ? undefined : variation(scene.state, id, change).state;
+      await scene.step(id, words);
+      if (draw !== undefined) await api.clear();
+      if (state !== undefined || shown !== undefined) {
+        const next = { state: state ?? scene.state, shown: shown ?? scene.shown };
+        if (modelViews(scene).length) await api.change(next);
+        else {
+          scene.state = next.state;
+          scene.shown = cloneJson(next.shown, 'step()', 'shown') as Sh;
+        }
+      }
+      if (draw !== undefined) {
+        const entries = draw instanceof Mobject || typeof draw === 'function' ? [draw] : draw;
+        if (entries.length) await api.enter(...entries, { describe });
+      }
+    },
     scene,
     /** Share a pure reading of JSON data across pictures and descriptions.
      * Only changes to the fields read by the last calculation invalidate it. */
@@ -1248,3 +1303,44 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
 }
 /** The stage that presents a scene with model S and presentation Sh. */
 export type Stage<S extends object = any, Sh extends object = any> = ReturnType<typeof stage<S, Sh>>;
+
+// A still illustration can be extracted or shared without ever advancing the model.
+type Still<T extends object> = Omit<StepInput<T>, 'state'> & { example: T; state?: never };
+type Example<T> = T extends object
+  ? Still<T> | (T extends Record<keyof T, string | number | boolean | undefined> ? Omit<Still<T>, 'draw'> & { draw?: never } : never)
+  : never;
+type Illustration<T, S> = (Example<T> & { stateAt?: never; runTime?: never }) | ([T] extends [S & object] ? Timed<T> : never);
+type Rows = readonly (Story & { example: Record<string, string | boolean | number | undefined> })[];
+type Content<S extends object, Sh extends object, D extends readonly Setting[], E extends string, Id extends string> =
+  | { narrative: Rows | ((this: SceneInputs<S, Sh>, story: ReturnType<typeof present<S, Sh, false>>, settings: Settings<D>) => Promise<void> | Rows);
+      draw?: never; events?: never; next?: never }
+  | (Picture<S, Sh> & { narrative: readonly Recorded<S, Sh>[]; events?: never; next?: never })
+  | (WithStops<S, Sh, E, NoInfer<Id>> & { narrative: readonly Told<S, NoInfer<E>, Id, Sh>[] });
+
+/** Give a reader a sequence of observations or moves. Each run gets its own model. */
+export function explain<const D extends readonly Setting[] = [], S extends object = object, Sh extends object = object,
+  const E extends string = string, const Id extends string = string>(
+  spec: Omit<StageOptions, 'direction'> & {
+    direction?: LayoutDirection | ((settings: Settings<D>) => LayoutDirection);
+    settings?: D;
+    meta?: ExplainerMeta;
+    model?: (settings: Settings<D>) => S;
+    shown?: Sh;
+  } & Content<S, Sh, D, E, Id>,
+): SceneClass<SceneInputs<S, Sh>> & Pick<typeof Scene, 'captionWpm'> & { settings: D; meta: ExplainerMeta & Record<string, unknown> } {
+  return class Explanation extends Scene {
+    static settings = (spec.settings ?? []) as D;
+    static meta = { ...spec.meta };
+    override state = cloneJson(spec.model ? spec.model(settingsOf(this, Explanation)) : {}, 'explain()', 'model') as S;
+    override shown = cloneJson(spec.shown ?? {}, 'explain()', 'shown') as Sh;
+    override async construct() {
+      const settings = settingsOf(this, Explanation);
+      const direction = typeof spec.direction === 'function' ? spec.direction(settings) : spec.direction;
+      const story = present<S, Sh, false>(this, { ...spec, direction }, false);
+      if (spec.events !== undefined) return story.steps<E, Id>(spec.narrative, spec);
+      if (spec.draw !== undefined) return story.steps(spec.narrative, spec);
+      const rows = typeof spec.narrative === 'function' ? await spec.narrative.call(this, story, settings) : spec.narrative;
+      if (rows) await story.steps(rows);
+    }
+  };
+}

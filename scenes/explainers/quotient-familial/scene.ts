@@ -1,8 +1,8 @@
-import { Scene, Group, Create } from '../../../src/index.ts';
+import { Group, Create } from '../../../src/index.ts';
 import { callout, code } from '../../../explain/drawing.ts';
 import type { CardRow } from '../../../explain/drawing.ts';
-import { stage, answerOf, setting, settingsOf, regionBox, mermaid, having } from '../../../explain/index.ts';
-import type { Diagram, ExplainerMeta } from '../../../explain/index.ts';
+import { explain, answerOf, setting, regionBox, mermaid, having } from '../../../explain/index.ts';
+import type { Diagram } from '../../../explain/index.ts';
 import { impot, bareme, tranche, repartition, BAREME, PARAMS, euros, pourcent, partsTexte, NNBSP } from './model.ts';
 import type { Impot } from './model.ts';
 import { drawRegle } from './picture.ts';
@@ -104,12 +104,8 @@ type FlowShown = { current: string[]; walked: [string, string][]; dim: string[] 
 /** The pipeline, each chart's marked bars, and which year's thresholds file is shown. */
 type QfShown = { flow?: FlowShown; barsMarked?: string[]; capMarked?: string[]; bareme?: 2024 | 2025 };
 
-export default class QuotientFamilialExplainer extends Scene {
-  private readonly settings = settingsOf(this, QuotientFamilialExplainer);
-  override state: QfState = { rni: Number(this.settings.revenu), enfants: Number(this.settings.enfants) };
-  override shown: QfShown = {};
-
-  static meta = {
+export default explain({
+  meta: {
     lang: 'fr',
     watch: [{ source: 'model', key: "rni", label: 'Revenu net imposable' }, { source: 'model', key: "parts", label: 'Parts' }, { source: 'model', key: "quotient", label: 'Quotient' }, { source: 'model', key: "impot", label: 'Impôt' }] as const,
     sources: [
@@ -132,21 +128,24 @@ export default class QuotientFamilialExplainer extends Scene {
       },
       { says: 'ne peuvent réduire l’impôt de plus de', test: 'model.test.ts: each year’s cap bounds' },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [
+  },
+  settings: [
     setting('enfants', 'Enfants à charge', ['0', '1', '2', '3'], '1'),
     setting('revenu', 'Revenu net imposable', [
       ['30000', euros(30000)],
       ['65673.88', euros(65673.88, 2)],
       ['150000', euros(150000)],
     ], '65673.88'),
-  ] as const;
-  override async construct() {
+  ] as const,
+  style: STYLE, headingSize: 0.6,
+  model: (options): QfState => ({ rni: Number(options.revenu), enfants: Number(options.enfants) }),
+  shown: {} as QfShown,
+  async narrative(s) {
     const { enfants, rni } = this.state;
     const r: Impot = impot(rni, enfants),
       tous = [0, 1, 2, 3].map((n) => impot(rni, n)),
       r25 = impot(rni, enfants, 2025);
-    const s = stage(this, { style: STYLE, headingSize: 0.6 });
+
     const rniTexte = rniTexteDe(rni);
 
     // The pipeline sits on top for the first ten steps; each step's picture is below it.
@@ -156,12 +155,11 @@ export default class QuotientFamilialExplainer extends Scene {
       RIGHT = regionBox(BELOW, { left: 1.5 });
 
     // ------------------------------------------------------------- revenu
-    await this.step('revenu', {
+    await s.step({ id: 'revenu',
       title: `Un couple ${enfants ? `avec ${ENFANTS[enfants]}` : 'sans enfant'} déclare ${rniTexte}`,
       line: `Prédire${deux} diviser par des parts puis multiplier, cela change-t-il l’impôt${nb}?`,
       caption: `Un couple marié ou pacsé, ${enfants ? `avec ${ENFANTS[enfants]}` : 'sans enfant'}, déclare ${rniTexte} de revenu net imposable pour 2024. Le calcul divise ce revenu par un nombre de parts, applique le barème au résultat, puis multiplie par ce même nombre. Si l’on finit par multiplier, pourquoi commencer par diviser${nb}? Le schéma s’arrête avant les réductions et crédits d’impôt${pv} il suit les parts, le barème, le plafond et la décote.`,
     });
-    await s.clear();
     const flow = await s.show({ source: FLOW }, { box: TOP });
     /** A callout drawn from the state, drawn in and kept. */
     const calloutOf = async (draw: (st: QfState) => Group) => {
@@ -231,7 +229,7 @@ export default class QuotientFamilialExplainer extends Scene {
     );
 
     // -------------------------------------------------------------- parts
-    await this.step('parts', {
+    await s.step({ id: 'parts',
       title: `Ce revenu fait vivre ${2 + enfants} personnes${deux} ${partsTexte(r.parts)} parts`,
       line: !enfants
         ? 'Le couple compte 2 parts et aucun enfant n’en ajoute.'
@@ -256,7 +254,7 @@ export default class QuotientFamilialExplainer extends Scene {
     );
 
     // ----------------------------------------------------------- quotient
-    await this.step('quotient', {
+    await s.step({ id: 'quotient',
       title: `Le quotient${deux} ${eur2(r.quotient)} par part`,
       line: `${rniTexte} ÷ ${partsTexte(r.parts)} parts${deux} le barème s’applique à une seule part.`,
       caption: `Le barème s’applique au revenu d’une seule part, le quotient${deux} ${rniTexte} ÷ ${partsTexte(r.parts)} = ${eur2(r.quotient)}. Plus le foyer a de parts, plus ce quotient est bas, et plus il reste dans les tranches du bas.`,
@@ -272,7 +270,7 @@ export default class QuotientFamilialExplainer extends Scene {
       reached = b.slices.filter((x) => x.base > 0),
       top = reached.at(-1)!,
       moyen = r.parPart / r.quotient;
-    await this.step('bareme', {
+    await s.step({ id: 'bareme',
       title:
         top.rate > 0
           ? `Une part paie ${eur2(b.total)}, tranche par tranche`
@@ -319,7 +317,7 @@ export default class QuotientFamilialExplainer extends Scene {
       tHaut = pourcent(BAREME[2024][haut]!.rate),
       wHaut = rep[haut]!.entier,
       pHaut = rep[haut]!.parts;
-    await this.step('tranches', {
+    await s.step({ id: 'tranches',
       title: pHaut > 0 ? `Par parts, ${euros(pHaut)} atteignent la tranche à ${tHaut}, contre ${euros(wHaut)}` : `Par parts, aucun euro n’atteint la tranche à ${tHaut}`,
       line: `Comparez les zones à 0${nb}% sur les deux barres de ${rniTexte}.`,
       predict: {
@@ -358,7 +356,7 @@ export default class QuotientFamilialExplainer extends Scene {
     // --------------------------------------------------------- multiplie
     const gros = bareme(rni),
       enGros = gros.total;
-    await this.step('multiplie', {
+    await s.step({ id: 'multiplie',
       title: `Réponse${deux} ${euros(r.brut)} par parts, ${euros(enGros)} sur le revenu entier`,
       line: `Barres${deux} ${partsTexte(r.parts)} × l’impôt d’une part, par tranche${pv} ligne${deux} le barème sur le revenu entier.`,
       caption: `Avec un taux unique de ${pourcent(tauxUnique)}, les deux calculs donnent ${eur2(rni * tauxUnique)}. ${answerOf(this)}. La ligne montre ${eur2(enGros)} sur le revenu entier. Les barres donnent ${eur2(r.parPart)} × ${partsTexte(r.parts)} = ${eur2(r.brut)}.`,
@@ -386,7 +384,7 @@ export default class QuotientFamilialExplainer extends Scene {
     await entier.reveal(entier.order.filter((id) => id !== 'legend' && !entier.visible.has(id)));
 
     // --------------------------------------------------------- reference
-    await this.step('reference', {
+    await s.step({ id: 'reference',
       predict: {
         prompt: `Le plafond de ${euros(r.plafond)} réduit-il le gain des enfants pour ce revenu${nb}?`,
         options: ['Oui', 'Non'],
@@ -426,7 +424,7 @@ export default class QuotientFamilialExplainer extends Scene {
       ? 'Pour ce revenu, aucune barre ne dépasse la ligne.'
       : `Pour ce revenu, la barre dépasse la ligne avec ${lies.join(', ').replace(/, (\d)$/, ' et $1')} enfant${lies.length > 1 || lies[0]! > 1 ? 's' : ''}.`;
     const plafondTexte = euros(PARAMS[2024].plafond);
-    await this.step('plafond', {
+    await s.step({ id: 'plafond',
       title: !enfants
         ? 'Sans enfant, le plafond n’a rien à reprendre'
         : r.plafonne
@@ -493,7 +491,7 @@ export default class QuotientFamilialExplainer extends Scene {
     const seuil = PARAMS[2024].decoteSeuil,
       taux = PARAMS[2024].decoteTaux,
       fin = FIN_DECOTE;
-    await this.step('decote', {
+    await s.step({ id: 'decote',
       title:
         r.plafQf === 0
           ? 'Pas d’impôt, rien à décoter'
@@ -545,7 +543,7 @@ export default class QuotientFamilialExplainer extends Scene {
     // Each threshold rises by 0,896 % to 0,901 %; the title names the rounded figure only if all four share it.
     const hausses = [1, 2, 3, 4].map((i) => pourcent(BAREME[2025][i]!.from / BAREME[2024][i]!.from - 1, 1)),
       hausse = hausses.every((h) => h === hausses[0]) ? hausses[0]! : `${hausses[0]} à ${hausses.at(-1)}`;
-    await this.step('revenus-2025', {
+    await s.step({ id: 'revenus-2025', draw: [],
       kind: 'detail',
       title: `Pour les revenus 2025, les seuils montent de ${hausse}`,
       line:
@@ -554,7 +552,6 @@ export default class QuotientFamilialExplainer extends Scene {
           : `Taux inchangés${pv} ce foyer paierait ${euros(r25.impot)} au lieu de ${euros(r.impot)}.`,
       caption: `Pour les revenus 2025, les seuils du barème montent mais les taux ne changent pas. La tranche à taux zéro peut donc contenir davantage d’euros par part. Avec aussi le plafond (${euros(PARAMS[2025].plafond)}) et la décote (${euros(PARAMS[2025].decoteSeuil)}) de 2025, le même revenu paierait ${r25.impot === r.impot ? `le même impôt, ${euros(r.impot)}` : `${euros(r25.impot)} au lieu de ${euros(r.impot)}`}.`,
     });
-    await s.clear();
     // The thresholds file is a view: which year's file it shows is in `shown.bareme`, and the lines the
     // 2025 revision adds are marked added. Both years take the 2024 file's width, with the code at the
     // panel's left padding, and the panel keys each line by its text, so a line both years share stays.
@@ -588,5 +585,5 @@ export default class QuotientFamilialExplainer extends Scene {
         ]),
       };
     });
-  }
-}
+  },
+});

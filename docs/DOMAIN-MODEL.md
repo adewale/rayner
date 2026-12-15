@@ -34,10 +34,10 @@ Try the same test on a basket and its total. What can you swap without changing 
 
 | What matters | What to write | Working example |
 | --- | --- | --- |
-| A few values | Give `stage(this).steps(...)` a `state` such as `{ Requests: 4, Hits: 1 }`. Rayner draws and describes the rows. | [Sorting](../scenes/tutorial/sort) |
+| A few values | Give each step in `explain({ narrative: [...] })` an `example` such as `{ Requests: 4, Hits: 1 }`. Rayner draws and describes the rows. | [Sorting](../scenes/tutorial/sort) |
 | One special picture | Give that step its own `draw(state, context)`. | [An empty bucket](#a-local-example-does-not-replace-the-model) |
 | One picture across several states | Give `steps` one `draw`. Each step supplies just the state or emphasis that changes. | [Comparing policies](WORKED-EXAMPLES.md#compare-two-policies) |
-| Several pictures share facts | Pass `draw: [seats, sign]` once to `steps`. A recorded state or a move updates both. | [Cinema](../recipes/how-rayner-works/scene.ts) |
+| Several pictures share facts | Pass `draw: [seats, sign]` once to `explain`. A recorded state or a move updates both. | [Cinema](../recipes/how-rayner-works/scene.ts) |
 | Readers choose the next move | Give the drawing the same `events` and `next` used by the model. Put the moves to play in a step’s `send` list. | [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle) |
 
 For the cinema, add a new reading of the row by adding its drawing to the list. Each function receives the same state, drawing context and presentation. Rayner handles entry, updates, reader moves and replay. When a name like `clear dog` needs a clearer button, supply `labels` as in the [Bloom filter](https://github.com/adewale/rayner/blob/main/scenes/explainers/bloom-filter/scene.ts). For a custom `transition` in `steps`, give one drawing, as in Hanoi. A [Machine](MACHINES.md) can choreograph several drawings individually.
@@ -90,28 +90,21 @@ The unguarded handler publishes A. The guarded page stays blank. Append `,B+land
 A bucket starts with three tokens. One request spends one. What should a reader see when the next request arrives? The count belongs to the model. Which request you are discussing belongs to the presentation.
 
 ```ts
-import { Scene, Text } from 'rayner';
-import { stage } from 'rayner/explain';
+import { Text } from 'rayner';
+import { explain } from 'rayner/explain';
 
-type Model = { tokens: number };
-
-export default class Bucket extends Scene {
-  override state: Model = { tokens: 3 };
-  override shown = { label: 'Available' };
-
-  override async construct() {
-    const s = stage(this);
-    await s.steps([
-      { id: 'supply', title: 'Three tokens', caption: 'Each request costs one token.' },
-      { id: 'request', title: 'Spend one', caption: 'How many more requests can pass?',
-        state: { tokens: this.state.tokens - 1 } },
-      { id: 'left', title: 'Two more', caption: 'A third request would have to wait for a refill.',
-        shown: { label: 'Requests left' } },
-    ], {
-      draw: (state, context, shown) => new Text(`${shown.label}: ${state.tokens}`, { color: context.look.ink }),
-    });
-  }
-}
+export default explain({
+  model: () => ({ tokens: 3 }),
+  shown: { label: 'Available' },
+  draw: (state, context, shown) => new Text(`${shown.label}: ${state.tokens}`, { color: context.look.ink }),
+  narrative: [
+    { id: 'supply', title: 'Three tokens', caption: 'Each request costs one token.' },
+    { id: 'request', title: 'Spend one', caption: 'How many more requests can pass?',
+      change: { tokens: 2 } },
+    { id: 'left', title: 'Two more', caption: 'A third request would have to wait for a refill.',
+      shown: { label: 'Requests left' } },
+  ],
+});
 ```
 
 The last step changes the label and keeps the two tokens. Omit `shown` when the state alone tells you what to draw. Rayner keeps the picture in place and updates it as the steps run. Give moving parts stable keys to keep their identity. [Views](VIEWS.md) covers coordinating several pictures or changing their placement.
@@ -119,7 +112,7 @@ The last step changes the label and keeps the two tokens. Omit `shown` when the 
 ## A local example does not replace the model
 
 Sometimes a step teaches with a separate specimen. `s.steps` gives each such step
-its own `state` and `draw`, without changing `scene.state`. For example, after the
+its own `example` and optional `draw`, leaving the model alone. For example, after the
 request above, the model still has two tokens while this step shows an empty bucket:
 
 ```ts
@@ -128,13 +121,13 @@ await s.steps([{
   title: 'An empty bucket cannot supply a token',
   line: 'Compare a bucket with no tokens left.',
   caption: 'This is a separate example. The request above left two tokens.',
-  state: { tokens: 0 },
+  example: { tokens: 0 },
   draw: (state) => new Text(`${state.tokens} tokens`, { font: 'mono' }),
   describe: (state) => `A separate bucket with ${state.tokens} tokens`,
 }]);
 ```
 
-Place that fragment inside `construct`, where `s` is in scope. Its trace keeps
+Use this fragment inside `async narrative(s)` after presenting the earlier steps with `await s.steps(list, { draw })`. Its trace keeps
 `before.tokens === 2`, `after.tokens === 2` and `state.tokens === 0`. The first two
 are the persistent model; the third is the local `StepRecord.state`. A field called
 `tokens` can legitimately occur in both. Combining them would lose information.

@@ -1,19 +1,7 @@
-import {
-  Scene,
-  Code,
-  Group,
-  Create,
-  FadeIn,
-  FadeOut,
-  Transform,
-  TransformDiff,
-  diffLines,
-  SurroundingRectangle,
-  Circumscribe,
-} from '../../../src/index.ts';
+import { Code, Group, Create, FadeIn, FadeOut, Transform, TransformDiff, diffLines, SurroundingRectangle, Circumscribe } from '../../../src/index.ts';
 import type { Box, Mobject } from '../../../src/index.ts';
-import { stage, setting, settingsOf, answerOf } from '../../../explain/index.ts';
-import type { Side, ExplainerMeta } from '../../../explain/index.ts';
+import { explain, setting, answerOf } from '../../../explain/index.ts';
+import type { Side } from '../../../explain/index.ts';
 // The merge request: the two texts TransformDiff animates, which
 // fidelity.ts holds to the real git diff.
 import { BEFORE_CODE, AFTER_CODE, BEFORE_SPANS, AFTER_SPANS, PATH, readCount, type Request } from './code.ts';
@@ -44,11 +32,8 @@ type FlowState = { walked: readonly (readonly [string, string])[]; notes: { id: 
 /** How many database reads the change leaves, then the request followed and its reads. */
 type CacheState = { databaseReads?: string; request?: Request; reads?: number };
 
-export default class CacheMRExplainer extends Scene {
-  override state: CacheState = {};
-  override shown: { flow?: FlowState } = {};
-
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       'https://github.com/ivarvong/lantern/blob/2c7bad5/scenes/mr-cache.ts',
       'https://developers.cloudflare.com/kv/api/read-key-value-pairs/',
@@ -60,11 +45,13 @@ export default class CacheMRExplainer extends Scene {
       { says: 'every lookup is a database read', shown: true as const },
       { says: 'so only a miss reaches D1', shown: true as const },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [setting('request', 'Follow a request', [['hit', 'Cache hit'], ['miss', 'Cache miss']])];
-  override async construct() {
-    const which = settingsOf(this, CacheMRExplainer).request,
-      s = stage(this, { headingSize: 0.6, style: 'hand-drawn' });
+  },
+  settings: [setting('request', 'Follow a request', [['hit', 'Cache hit'], ['miss', 'Cache miss']])],
+  headingSize: 0.6, style: 'hand-drawn',
+  model: (): CacheState => ({}),
+  shown: {} as { flow?: FlowState },
+  async narrative(s, options) {
+    const which = options.request;
 
     const path = PATH[which], reads = readCount(which);
     // The only edit replaces the old query. Git checks the hunk, including its bounds.
@@ -72,14 +59,13 @@ export default class CacheMRExplainer extends Scene {
     if (hunks.length !== 1 || edit?.oldLines !== 1) throw new Error('Expected a single edit replacing the D1 query');
     const first = edit.newStart - 1, last = first + edit.newLines - 1;
     await readerFrames(s, which, answerOf(this));
-    await this.step('before', {
+    await s.step({ id: 'before', draw: [],
       kind: 'detail',
       title: 'Before: every request reads D1',
       line: `getUser is one D1 query, the outlined line ${edit.oldStart}.`,
       caption:
         'Trace getUser(7, env) twice. The outlined line asks D1, the database, for user 7. The handler keeps no copy of the row, so every lookup is a database read.',
     });
-    await s.clear();
     const flow = await s.show({ source: BEFORE }, { box: 'top' });
     this.shown.flow = { walked: [], notes: [], dim: null };
     s.diagramView(flow, (_st, sh) => {
@@ -106,7 +92,7 @@ export default class CacheMRExplainer extends Scene {
     await this.play(new Create(query, { runTime: 0.5 }));
     this.state.databaseReads = 'every request';
 
-    await this.step('diff', {
+    await s.step({ id: 'diff',
       kind: 'detail',
       title: `${numberWord(edit.newLines - edit.oldLines, { capital: true })} added lines and one rewritten`,
       line: 'Compare the old diagram with line 4 of the new code.',
@@ -156,7 +142,7 @@ export default class CacheMRExplainer extends Scene {
     s.keep(lookup.outline, { describe: `${hitPath.lines}, the KV lookup and early return, outlined` });
     await this.play(lookup);
 
-    await this.step('after', {
+    await s.step({ id: 'after',
       kind: 'detail',
       title: 'Replayed on the diagram, the diff adds KV and a hit path',
       line: 'Follow null. Does the handler take the hit or miss path?',
@@ -170,7 +156,7 @@ export default class CacheMRExplainer extends Scene {
     await showFlow({ notes: [{ id: 'KV', text: 'TTL 300 s', side: 'above' }] });
 
     const hit = which === 'hit';
-    await this.step('request', {
+    await s.step({ id: 'request',
       kind: 'detail',
       title: hit ? `In the merged code, a hit stops at line ${db}` : `In the merged code, a miss runs on to line ${last + 1}`,
       line: hit
@@ -197,5 +183,5 @@ export default class CacheMRExplainer extends Scene {
     await s.enter(result, {
       describe: `Two request paths, ${which} highlighted: hit goes from KV to Reply with 0 D1 reads; miss goes from KV through D1 to Reply with 1 D1 read and caches the row for 300 seconds.`,
     });
-  }
-}
+  },
+});
