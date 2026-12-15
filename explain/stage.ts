@@ -4,7 +4,7 @@ import { linear } from '../src/rate.ts';
 import { StateTween, tweenState, modelViews, turnAction, view, View, ViewSync, type SyncOptions, type ViewPlace } from './view.ts';
 import { sampleAnimation, Animation, AnimationGroup, Succession } from '../src/animation.ts';
 import { stateTarget } from './state.ts';
-import { Machine, type MachineSpec, type Transition } from './machine.ts';
+import { Machine, type MachineSpec, type MotionRule, type Transition } from './machine.ts';
 import type { Choreography } from './choreograph.ts';
 import { cloneJson } from '../src/json.ts';
 import type { Scene, Vec, Box, FadeOptions, SceneColors } from '../src/index.ts';
@@ -101,6 +101,9 @@ export interface StagedStep<S extends object = Record<string, unknown>> {
 type StepInput<S extends object> = Omit<StagedStep<S>, 'line'> & { line?: string; live?: never };
 /** A step can omit its drawing when all the state fields fit a labelled card. */
 type CardStep<S extends object> = Omit<StepInput<S>, 'draw'> & { draw?: never };
+type Interval<S> = { stateAt: (t: number) => S; runTime?: number; state?: never };
+type Timed<S extends object> = Omit<StepInput<S>, 'state'> & Interval<S>;
+type Illustrated<T, Model> = (StepOf<T> & { stateAt?: never; runTime?: never }) | ([T] extends [Model & object] ? Timed<T> : never);
 type StepOf<S> = S extends object
   ? StepInput<S> | (S extends Record<keyof S, string | number | boolean> ? CardStep<S> : never)
   : never;
@@ -143,17 +146,23 @@ type Shared = Story & { draw?: never; opening?: readonly string[]; describe?: ne
 type Recorded<S, Sh> = Shared & { shown?: Sh; send?: never; live?: never } & (
   | { state?: S; stateAt?: never; runTime?: never }
   /** Physical time runs linearly from 0 to 1. The last sample is the resting state. */
-  | { stateAt: (t: number) => S; runTime?: number; state?: never }
+  | Interval<S>
 );
 type Guided<E> = Shared & {
   send?: readonly E[]; state?: never; shown?: never;
   /** Let readers try the rules here. Mark every such step, or omit for the last move. */
   live?: true; stateAt?: never; runTime?: never;
 };
-type Rules<S extends object, E extends string> = Pick<MachineSpec<S, E>, 'events' | 'next' | 'end' | 'runTime' | 'labels'>;
+type Rules<S extends object, E extends string> = Pick<MachineSpec<S, E>, 'events' | 'next' | 'end' | 'runTime' | 'labels' | 'bound' | 'liveStart'> & {
+  /** Begin a fresh run here. Otherwise continue from the scene's current state. */
+  start?: S;
+};
+type Change<S, E> = Pick<Transition<S, E>, 'event' | 'before' | 'after'>;
 type Motion<S, Sh, E> = {
   draw: Draw<S, Sh>;
-  transition?: (picture: Choreography, change: Pick<Transition<S, E>, 'event' | 'before' | 'after'>) => Animation | AnimationGroup;
+  transition?: (picture: Choreography, change: Change<S, E>) => Animation | AnimationGroup;
+  /** Keyed evidence during a trip in this drawing. Rayner supplies the view. */
+  motion?: (change: Change<S, E>) => readonly Omit<MotionRule, 'view'>[];
 };
 
 /** A picture's text and each part's box, rounded: what a redraw must reproduce. */
@@ -646,11 +655,25 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     ...(step.audio ? { audio: step.audio } : {}), ...(kind !== 'main' ? { kind } : {}), ...(step.predict ? { predict: step.predict } : {}),
   });
 
+  // Playback and scrubbing sample the same model whether the drawing is shared or local.
+  async function animate(id: string, pictures: View<Mobject, S, Sh>[], stateAt: (t: number) => S, runTime = 1) {
+    const request = seeking.get(scene);
+    if (request?.step === id) {
+      const tween = new StateTween(scene, pictures, stateAt, { runTime, rateFunc: linear }, 's.steps()');
+      request.sample = frame => {
+        sampleAnimation(tween, Math.min(1, frame / scene.fps / runTime));
+        return scene;
+      };
+      throw new StopScene();
+    }
+    await tweenState(scene, stateAt, { views: pictures, runTime, rateFunc: linear });
+  }
+
   /** Drawings for a sequence of model states, or events to play on a live model. */
-  function steps<const E extends string>(list: readonly Guided<NoInfer<E>>[], options: Picture<S, Sh> & Rules<S, E> & (Motion<S, Sh, E> | { transition?: never })): Promise<void>;
+  function steps<const E extends string>(list: readonly Guided<NoInfer<E>>[], options: Picture<S, Sh> & Rules<S, E> & (Motion<S, Sh, E> | { transition?: never; motion?: never })): Promise<void>;
   function steps(list: readonly Recorded<S, Sh>[], options: Picture<S, Sh> & { events?: never; next?: never }): Promise<void>;
-  /** A separate specimen per step. The scene's model is unchanged. */
-  function steps<T extends readonly object[] | []>(list: { readonly [K in keyof T]: StepOf<T[K]> }, options?: StagedStepsOptions & { draw?: never; events?: never; next?: never }): Promise<void>;
+  /** A drawing per step. A still uses its local state. A timed drawing advances the scene model. */
+  function steps<T extends readonly object[] | []>(list: { readonly [K in keyof T]: Illustrated<T[K], S> }, options?: StagedStepsOptions & { draw?: never; events?: never; next?: never }): Promise<void>;
   async function steps(list: readonly Story[], options: StagedStepsOptions = {}): Promise<void> {
     const { kind: listKind = 'main' } = options;
     // Framing belongs to the story beat, whether the picture is local, shared or live.
@@ -659,22 +682,27 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
       : pictures));
     for (const step of list) {
       if ('stateAt' in step || 'runTime' in step) {
-        if (!('draw' in options) || 'events' in options || 'state' in step ||
+        if ((!('draw' in options) && !('draw' in step && typeof step.draw === 'function')) ||
+            'events' in options || 'send' in step || 'state' in step ||
             !('stateAt' in step) || typeof step.stateAt !== 'function' ||
             ('runTime' in step && step.runTime !== undefined &&
               (typeof step.runTime !== 'number' || !Number.isFinite(step.runTime) || step.runTime <= 0)))
-          throw new TypeError(`s.steps(): ${step.id} needs stateAt(t) with a shared drawing, no state or events, and a positive finite runTime`);
+          throw new TypeError(`s.steps(): ${step.id} needs stateAt(t) with a drawing, no state or events, and a positive finite runTime`);
       }
+      if ('send' in step && !('events' in options))
+        throw new TypeError(`s.steps(): ${step.id} needs a model with events and next to send moves`);
       if ('live' in step && step.live !== undefined && (step.live !== true || !('events' in options)))
         throw new TypeError(`s.steps(): ${step.id} needs live: true and a model with events and next to offer reader controls`);
     }
     if ('draw' in options || 'events' in options || 'next' in options) {
-      const spec = options as Picture<S, Sh> | (Picture<S, Sh> & Rules<S, string> & Pick<Motion<S, Sh, string>, 'transition'>);
+      const spec = options as Picture<S, Sh> | (Picture<S, Sh> & Rules<S, string> & Pick<Motion<S, Sh, string>, 'transition' | 'motion'>);
       const live = 'events' in spec;
       const draws = typeof spec.draw === 'function' ? [spec.draw] : Array.isArray(spec.draw) ? [...spec.draw] : [];
       if (!draws.length || draws.some(draw => typeof draw !== 'function') || live !== ('next' in spec) || (live && typeof spec.next !== 'function'))
         throw new TypeError('s.steps(): supply a drawing and either recorded states or both events and next');
-      if ('transition' in spec && spec.transition !== undefined && typeof spec.draw !== 'function')
+      if (live && spec.motion !== undefined && typeof spec.motion !== 'function')
+        throw new TypeError('s.steps(): motion must be a function of the event and its states');
+      if (live && (spec.transition !== undefined || spec.motion !== undefined) && typeof spec.draw !== 'function')
         throw new TypeError('s.steps(): a custom transition needs a single drawing');
       const sequence = list as readonly (Recorded<S, Sh> | Guided<string>)[];
       for (const step of sequence) {
@@ -687,6 +715,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
       for (const step of sequence) {
         await begin(step, step.kind ?? listKind);
         if (!pictures) await api.clear({ runTime: 0.18 });
+        if (live && !pictures && spec.start !== undefined) scene.state = cloneJson(spec.start, 's.steps()', 'start') as S;
         if (!live) {
           const state = step.stateAt ? cloneJson(step.stateAt(0), 's.steps()', 'stateAt(0)') as S
             : step.state === undefined ? scene.state : cloneJson(step.state, 's.steps()', 'state') as S;
@@ -704,25 +733,14 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
           const { describe } = spec;
           await api.enter(...pictures, { describe: describe && (() => describe(scene.state)), runTime: 0.35 });
           if (live) {
-            const { events, next, labels, end, runTime, transition } = spec;
+            const { events, next, labels, end, bound, liveStart, runTime, transition, motion } = spec;
             const primary = pictures[0]!;
-            machine = new Machine(scene, { events, next, labels, end, runTime, views: pictures,
+            machine = new Machine(scene, { events, next, labels, end, bound, liveStart, runTime, views: pictures,
+              motion: motion && (t => motion(t).map(rule => ({ ...rule, view: primary }))),
               transition: transition && (t => transition(t.choreograph(primary), t)) });
           }
         }
-        if (step.stateAt) {
-          const request = seeking.get(scene);
-          const runTime = step.runTime ?? 1;
-          if (request?.step === step.id) {
-            const tween = new StateTween(scene, pictures, step.stateAt, { runTime, rateFunc: linear }, 's.steps()');
-            request.sample = frame => {
-              sampleAnimation(tween, Math.min(1, frame / scene.fps / runTime));
-              return scene;
-            };
-            throw new StopScene();
-          }
-          await tweenState(scene, step.stateAt, { views: pictures, runTime, rateFunc: linear });
-        }
+        if (step.stateAt) await animate(step.id, pictures, step.stateAt, step.runTime);
         if (machine && step.send !== undefined) {
           const prefix = prefixes.get(scene);
           if (prefix?.step === step.id && Number.isInteger(prefix.count) && prefix.count > 0 && prefix.count < step.send.length) {
@@ -739,18 +757,22 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
       if (machine && machine.lastPlayedIn === null && !sequence.some(step => step.live)) machine.offer();
       return;
     }
-    const steps = list as readonly StepOf<object>[];
-    let previous: Mobject | undefined;
+    const steps = list as readonly (StepOf<object> | Timed<S>)[];
+    let previous: View | undefined;
     let end = 0, layout: { width: number; top: number } | undefined;
     for (const [i, step] of steps.entries()) {
       const kind = step.kind ?? listKind;
       const begun = await begin(step, kind);
-      const specimen = (part: StepOf<object>) => cloneJson(part.state, 's.steps()', 'state', ` (step ${JSON.stringify(part.id)})`);
-      const state = specimen(step);
+      const specimen = (part: StepOf<object> | Timed<S>) => cloneJson(part.state, 's.steps()', 'state', ` (step ${JSON.stringify(part.id)})`);
+      const timed = 'stateAt' in step;
+      const followsInterval = i > 0 && 'stateAt' in steps[i - 1]!;
+      const state = timed ? cloneJson(step.stateAt(0), 's.steps()', 'stateAt(0)') : specimen(step);
       // Reserve the dimensions of a run of cards, never the future labels or values.
       // Appending the answer below the input should leave both edges of the input still.
       if (i >= end) {
-        previous = layout = undefined;
+        // Only join adjacent drawings through a timed interval. Cards keep their own layout.
+        if (!(timed || followsInterval) || !step.draw || !steps[i - 1]?.draw) previous = undefined;
+        layout = undefined;
         end = i;
         while (end < steps.length && steps[end]!.draw === undefined && (steps[end]!.kind ?? listKind) === kind) end++;
         if (end > i + 1) {
@@ -759,20 +781,32 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         }
       }
       if (!previous) await api.clear({ runTime: 0.18 });
-      setStepState(begun, state);
+      if (timed) scene.state = state as S;
+      else setStepState(begun, state);
       const context = api.drawing, size = layout;
-      const picture = new View(scene, (st: object) => {
+      const picture = new View<Mobject, S, Sh>(scene, (st) => {
         const drawn = step.draw === undefined ? stateCard(st, context, size).picture : step.draw(st, context);
         if (kind === 'short') keyed(drawn, 'reader-picture');
         return drawn;
-      }, { place: false, drawing: context }, state);
+      }, { place: false, drawing: context }, timed ? undefined : state as S);
       const drawing = picture.current;
+      if (previous && (timed || followsInterval)) {
+        // A change of subject is a cut. Never interpolate unrelated drawings by index.
+        // A named drawing is its own subject, even when it contains familiar parts
+        // (for example, the same cities on two different map projections).
+        const subjects = (root: Mobject) => root.key ? [root.key] : root.children.flatMap(part => part.key ? [part.key] : []);
+        const keys = new Set(subjects(previous.current));
+        if (!subjects(drawing).some(key => keys.has(key))) {
+          await api.clear({ runTime: 0.18 });
+          previous = undefined;
+        }
+      }
       // What the step is about, when that is less than the whole drawing: a phone opens on it.
-      frame([drawing], step.opening);
+      if (!timed) frame([drawing], step.opening);
       // Describe the drawn labels (or the step's own words for its picture), not the state object or the
       // authored caption; a part that describes itself is described by itself, so its text is not repeated.
-      const words = partsSeen(drawing).words.filter(Boolean).join('. ');
-      const describe = step.describe ? step.describe(state) : words;
+      const words = () => partsSeen(picture.current).words.filter(Boolean).join('. ');
+      const describe = timed ? () => step.describe?.(scene.state) ?? words() : step.describe?.(state) ?? words();
       if (previous) {
         await scene.play(new Transform(previous, picture, { match: { by: 'key', text: 'whole' }, runTime: 0.42 }));
         overlays.delete(previous);
@@ -780,6 +814,10 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         api.keep(picture, { describe });
         scene.add(picture);
       } else await api.enter(picture, { runTime: kind === 'short' ? 0.25 : 0.24, describe });
+      if (timed) {
+        await animate(step.id, [picture], step.stateAt, step.runTime);
+        frame([picture.current], step.opening);
+      }
       previous = picture;
     }
   }

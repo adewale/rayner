@@ -42,6 +42,10 @@ Try changing only the result of unlocking a locked door in
 The independent table in `model.test.ts` still catches the change. Restore the original rule
 before continuing.
 
+[Ring Buffer](../scenes/explainers/ring-buffer/scene.ts) explains the same operations twice, first as a queue and then with the code visible. The second `steps` call takes `start` to repeat the run from an empty queue. Omit it to continue where the preceding story left off. Its `bound` explains why the demonstration stops at nine values even though the queue can accept more.
+
+[Poppy](../scenes/explainers/poppy/scene.ts) gives readers a fresh start with `liveStart: 'start'`. That choice affects reader moves only. For a custom trip in a single drawing, `transition(c, change)` gets the keyed parts and `motion(change)` says what should stay visible or clear during the trip. Rayner attaches the checks to that drawing.
+
 ### When the model needs its own machine
 
 For example, with a drawing called `drawDoor` and an **open** starting state, this sequence reaches the same locked door as the starter.

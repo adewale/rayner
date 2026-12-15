@@ -628,3 +628,41 @@ test('scrubbing follows the nonlinear model in either direction and starts after
   }
   await assert.rejects(prepareInterval(Curve, 'origin'), /No timed step origin/);
 });
+
+test('a timed drawing among stills uses the model for scrubbing and leaves the stills local', async () => {
+  class Journey extends Scene {
+    override state = { height: 2 };
+    override async construct() {
+      await stage(this).steps([
+        { id: 'before', title: 'Release', caption: 'Start here.', state: { label: 'A' },
+          draw: st => keyed(new Text(st.label).moveTo([0, 2]), 'ball') },
+        { id: 'fall', title: 'Falling', caption: 'Watch the gap close.',
+          stateAt: (t: number) => ({ height: 2 - 2*t*t }),
+          draw: st => keyed(new Text('A').moveTo([0, st.height]), 'ball') },
+        { id: 'after', title: 'Landed', caption: 'Read the result.', state: { label: 'B' },
+          draw: st => keyed(new Text(st.label), 'ball') },
+      ]);
+    }
+  }
+  const trace = new TraceSink();
+  await new Journey(trace).run();
+  assert.deepEqual(trace.steps().map(step => [step.state, step.after]), [
+    [{ label: 'A' }, { height: 2 }], [undefined, { height: 0 }], [{ label: 'B' }, { height: 0 }],
+  ]);
+  const sample = await prepareInterval(Journey, 'fall');
+  const fps = sample(0).fps;
+  for (const t of [1, 0.5, 0, 0.5, 1]) {
+    const frame = sample(t * fps), height = 2 - 2*t*t;
+    assert.deepEqual(frame.state, { height });
+    assert.ok(Math.abs(frame.find('ball')!.center()[1] - height) < 1e-6);
+  }
+});
+
+test('a local picture cannot advertise moves that have no model to replay', async () => {
+  class Invalid extends Scene {
+    override async construct() {
+      await stage(this).steps([{ id: 'phantom', state: { n: 0 }, draw: () => new Text('A'), send: ['inc', 'inc'] }] as any);
+    }
+  }
+  await assert.rejects(new Invalid(new TraceSink()).run(), /phantom needs a model with events and next/);
+});

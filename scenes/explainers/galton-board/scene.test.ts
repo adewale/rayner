@@ -2,7 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadProject } from '../../../explain/testing.ts';
 import { Text } from '../../../src/index.ts';
-import type { Mobject } from '../../../src/index.ts';
+import type { View } from '../../../explain/index.ts';
+import type { BoardState, Turn } from './model.ts';
+import { prepareInterval } from '../../../explain/internal.ts';
+import type { Mobject, VMobject } from '../../../src/index.ts';
 import GaltonBoard from './scene.ts';
 import { FIRST, ROWS, binOf, boardStory, routes } from './model.ts';
 import { CHART_H, FLOOR, TALLEST, binX, hops, restAt, routePath } from './picture.ts';
@@ -73,12 +76,24 @@ test('galton-board: every route’s path starts above the top peg, ends in the b
 });
 
 test('during the drop each bar counts just the routes that have landed so far', async () => {
-  const { Scene } = (await loadProject(GaltonBoard, import.meta.dirname)).scenario();
+  const { Scene, trace } = (await loadProject(GaltonBoard, import.meta.dirname)).scenario();
+  const step = trace.steps.find(step => step.step === 'pile')!;
+  const start = (step.holdFrame ?? step.frame1) - Number(step.meta.motionFrames);
   const seen = new Set<number>();
   await new Scene({ async frame(scene) {
     if (scene.currentStep?.name !== 'pile') return;
     const count = scene.find('dropped') as Text | undefined;
-    if (!count) return;
+    // During the keyed handoff an invisible text run can already be present while
+    // the empty chips have no geometry. The first timed frame must have all bins.
+    if (scene.frameCount <= start) {
+      assert.equal(scene.find('pile'), undefined);
+      if (count) {
+        assert.equal(count.text, '00');
+        assert.equal(count.style.opacity, 0);
+      }
+      return;
+    }
+    assert.ok(count);
     const arrived = Number(count.text);
     assert.ok('dropped' in scene.state && 'counts' in scene.state);
     assert.equal(scene.state.dropped, arrived);
@@ -92,4 +107,87 @@ test('during the drop each bar counts just the routes that have landed so far', 
     }
   } }).run();
   assert.deepEqual([...seen], Array.from({ length: 65 }, (_, i) => i));
+});
+
+test('the first trail reaches its ball, and revisiting each landing restores every bead, chip and total', async () => {
+  const { Scene, trace } = (await loadProject(GaltonBoard, import.meta.dirname)).scenario();
+  const drop = await prepareInterval(Scene, 'drop');
+  const frames = (name: string) => Number(trace.steps.find(step => step.step === name)!.meta.motionFrames);
+  for (const f of [frames('drop'), 0, 10, 48, 97, 12]) {
+    const scene = drop(f);
+    const trail = scene.find('trail') as VMobject;
+    const [x, y] = scene.find('ball')!.center();
+    const [u, v] = trail.pointFromProportion(trail.style.drawFraction!);
+    assert.ok(close(x, u) && close(y, v), `trail at frame ${f}`);
+  }
+
+  const pile = await prepareInterval(Scene, 'pile');
+  const paths = routes(ROWS).map(route => routePath(route));
+  const last = frames('pile');
+  const ids = paths.map((_, i) => `bead:${i}`);
+  const initial = pile(0);
+  const beads = ids.map(id => initial.find(id)!);
+  assert.equal(new Set(beads).size, 64);
+  const seen = new Set<number>();
+  for (const f of [last, ...Array.from({ length: last }, (_, i) => last - 1 - i), last]) {
+    const scene = pile(f);
+    const seconds = f / scene.fps;
+    const bins = Array(7).fill(0);
+    let arrived = 0;
+    for (const [i, path] of paths.entries()) {
+      const progress = Math.min(1, Math.max(0, (seconds - 0.045 * i) / 1.5));
+      const alpha = progress ** 3 * (10 - 15 * progress + 6 * progress ** 2);
+      const [u, v] = path.pointFromProportion(alpha);
+      const bead = scene.find(ids[i]!)!;
+      assert.equal(bead, beads[i]);
+      const [x, y] = bead.center();
+      assert.ok(close(x, u) && close(y, v) && close(bead.style.opacity, Math.sin(Math.PI * alpha)), `bead ${i} frame ${f}`);
+      if (seconds >= 1.5 + 0.045 * i - 1e-9) {
+        arrived++;
+        bins[i.toString(2).split('1').length - 1]++;
+      }
+    }
+    assert.equal(Number((scene.find('dropped') as Text).text), arrived);
+    seen.add(arrived);
+    for (const [bin, n] of bins.entries()) {
+      const chips = scene.find(`bar:${bin}`)!.children.filter(chip => chip.style.opacity > 0);
+      assert.equal(chips.length, n);
+      const label = scene.find(`count:${bin}`) as Text;
+      if (arrived < 64) assert.equal(label.style.opacity, 0);
+      if (f === last) {
+        assert.equal(label.style.opacity, 1);
+        assert.equal(label.text, String(n));
+      }
+    }
+  }
+  assert.equal(seen.size, 65);
+});
+
+test('changing the supplied turns moves both routes and rewrites the board labels', async () => {
+  const { Scene, trace } = (await loadProject(GaltonBoard, import.meta.dirname)).scenario();
+  const first: Turn[] = ['R', 'L', 'L', 'L', 'R', 'L'];
+  const second: Turn[] = ['L', 'R', 'L', 'L', 'R', 'L'];
+  for (const id of ['drop', 'predict']) {
+    const endFrame = Number(trace.steps.find(step => step.step === id)!.meta.motionFrames);
+    const scene = (await prepareInterval(Scene, id))(endFrame);
+    const view = scene.mobjects.find(m => m.find('trail')) as View<Mobject, BoardState>;
+    const state: BoardState = { rows: 6, dropped: 0, counts: Array(7).fill(0), routes: [first, second] };
+    if (id === 'drop') {
+      state.routes = [first];
+      state.dropped = state.counts[2] = 1;
+    }
+    const changed = view.draw(state, {});
+    const labels = changed.family().filter(m => m instanceof Text).map(m => m.text);
+    assert.ok(labels.includes(first.join(' ')));
+    assert.ok(!labels.includes(FIRST.join(' ')));
+    const [x, y] = restAt(6, 2);
+    for (const key of id === 'drop' ? ['trail'] : ['trail', 'swapped']) {
+      const end = (changed.find(key) as VMobject).pointFromProportion(1);
+      assert.ok(close(end[0], x) && close(end[1], y));
+    }
+    if (id === 'drop') {
+      assert.ok(labels.includes('2 right, 4 left'));
+      assert.ok(close(changed.find('ball')!.center()[0], x));
+    } else assert.ok(labels.includes(second.join(' ')));
+  }
 });

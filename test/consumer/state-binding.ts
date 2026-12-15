@@ -40,9 +40,22 @@ class TypedState extends Scene {
     const simple = { id: 'summary', title: 'Summary', line: 'Compare.', caption: 'A small card.' };
     const picture = { kind: 'main' as const, draw: (st: { count: number }) => new Rectangle({ width: st.count }) };
     await s.steps([{ ...simple, state: { count: 2 } }], picture);
+    await s.steps([
+      { ...simple, state: { name: 'first' }, draw: st => new Rectangle({ width: st.name.length }) },
+      { ...simple, stateAt: (t: number) => ({ count: 1 + t }), draw: st => new Rectangle({ width: st.count }) },
+    ]);
+    // @ts-expect-error a timed step advances the declared model
+    await s.steps([{ ...simple, stateAt: (t: number) => ({ other: t }), draw: () => new Rectangle() }]);
+    // @ts-expect-error a timed step cannot also supply a still
+    await s.steps([{ ...simple, stateAt: (t: number) => ({ count: t }), state: { count: 2 }, draw: picture.draw }]);
     const rules = { ...picture, events: ['add'] as const, next: (st: { count: number }) => ({ count: st.count + 1 }) };
     await s.steps([{ ...simple, send: ['add'] }], rules);
     await s.steps([simple], { ...rules, draw: [picture.draw, (st, _ctx, sh) => new Rectangle({ width: st.count + sh.label.length })] });
+    await s.steps([simple], { ...rules, start: { count: 0 }, liveStart: 'start',
+      bound: st => st.count > 4 ? 'Stop at five' : undefined,
+      motion: change => [{ during: 'ball', present: [change.event] }] });
+    // @ts-expect-error motion cannot implicitly select one drawing from two
+    await s.steps([simple], { ...rules, draw: [picture.draw, picture.draw], motion: () => [] });
     // @ts-expect-error no first drawing
     await s.steps([simple], { ...rules, draw: [] });
     // @ts-expect-error the second drawing must also accept the declared state

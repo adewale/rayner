@@ -805,10 +805,10 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   // One clock across the main story. Omit caption holds and heading changes.
   // A still takes one move, or a second of track alongside timed steps.
   let offset = 0;
-  function intervals() {
+  function intervals(indices: number[]) {
     let end = 0;
-    const still = trace.steps.some(s => s.meta.timed) ? trace.fps : 1;
-    return mainIndices().map((index, i) => {
+    const still = indices.some(i => trace.steps[i]!.meta.timed) ? trace.fps : 1;
+    const parts = indices.map((index, i) => {
       const step = trace.steps[index]!;
       const frames = step.meta.timed === true && typeof step.meta.motionFrames === 'number' ? step.meta.motionFrames : 0;
       const moves = typeof step.meta.raynerMoveCount === 'number' ? step.meta.raynerMoveCount : 0;
@@ -817,8 +817,17 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
       end = start + (size || (i ? still : 0));
       return { index, start, end, size, moves, first: (step.holdFrame ?? step.frame1) - frames };
     });
+    return parts.some(p => p.size) && parts.at(-1)?.end ? parts : [];
   }
-  let path: ReturnType<typeof intervals> = [];
+  let story: ReturnType<typeof intervals> = [], path = story;
+  // A detail can have its own frames or moves. Keep them off the main clock.
+  function select(index: number) {
+    selected = index;
+    const detail = isDetail(index);
+    path = detail ? intervals([index]) : story;
+    const max = String(path.at(-1)?.end ?? 0);
+    if (scrub.max !== max) scrub.max = max;
+  }
   function position(frame?: number) {
     const part = path.find(p => p.index === selected);
     if (!part) return;
@@ -860,7 +869,8 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     prev.disabled = adjacentStep(trace.steps, selected, -1) === selected;
     backToStory.hidden = !isDetail(selected);
     bar.hidden = isDetail(selected) || path.length > 0;
-    scrub.hidden = isDetail(selected) || !path.length;
+    scrub.hidden = !path.length;
+    scrub.setAttribute('aria-label', isDetail(selected) ? `${t.details} · ${t.scrub}` : t.scrub);
     position(isPlaying() && !offset ? 0 : undefined);
     sayHint();
     if (isDetail(selected)) {
@@ -1191,7 +1201,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     const scope = new StateScope();
     leaveStep({ kind: 'resting', scope });
     return scope.run(function* () {
-      selected = Math.max(0, Math.min(stepCount() - 1, index));
+      select(Math.max(0, Math.min(stepCount() - 1, index)));
       const part = path.find(p => p.index === selected);
       const lastOffset = offset;
       offset = !log.length && part && Number.isInteger(frame) && frame > 0 && frame < part.size ? frame : 0;
@@ -1496,7 +1506,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     // A source run cannot animate across omitted reference steps without flashing them.
     if (reduced() || target !== selected + 1) return show(target);
     offset = 0;
-    selected = target;
+    select(target);
     explored({ kind: 'leave' });
     drawLive();
     link(true);
@@ -1723,9 +1733,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
       values = next;
       wanted = undefined;
       trace = entry.trace;
-      path = intervals();
-      if (!path.some(p => p.size) || !path.at(-1)?.end) path = [];
-      scrub.max = String(path.at(-1)?.end ?? 0);
+      story = intervals(mainIndices());
       // Apply this scenario's validated cues, clearing any cue inherited from the previous scenario.
       for (const [property, value] of Object.entries(playerProperties(Source.meta?.player, entry.palette)))
         document.documentElement.style.setProperty(property, value);
@@ -1758,7 +1766,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
       detailDisclosure.hidden = !detailSteps.childElementCount;
       railSummary.textContent = t.allSteps(mainIndices().length);
       bar.style.setProperty('--segments', String(mainIndices().length)); // its least width (embed.css)
-      bar.replaceChildren(...(path.length ? [] : mainIndices()).map((i, ordinal, all) => {
+      bar.replaceChildren(...(story.length ? [] : mainIndices()).map((i, ordinal, all) => {
         const step = trace.steps[i]!, li = el('li'), b = el('button'), label = stepWords(step).title;
         b.type = 'button'; b.dataset.step = step.step; b.dataset.index = String(i); b.title = label;
         b.setAttribute('aria-label', t.stepOf(ordinal + 1, all.length, label));

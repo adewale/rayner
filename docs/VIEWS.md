@@ -14,6 +14,16 @@ A fade, a moving label or a cut can help someone follow a change. It does not by
 
 **Check the comparison in both directions.** Open a link to the later state in a fresh player. Go back and return. The words, highlights, counts and pictures should agree with the direct link. Give a trail its own extent when the date being studied can move back along it. Clear a highlight if its subject disappears. Recompute descriptions from the same facts as the drawing.
 
+## Stills and motion in the same story
+
+In [Galton Board](../scenes/explainers/galton-board/scene.ts) a reader can trace three different routes into one bin. Later they can drag back through the falling balls and see exactly which landing increased a pile. Each step needs only the facts that explain its picture.
+
+- A still takes `state` and an optional `draw`. Its values belong to that step.
+- A moving picture takes `stateAt(t)` and `draw`. The sample at `t = 1` becomes the scene’s state. With inline TypeScript functions, annotate the parameter as `(t: number)` so the drawing can infer the returned fields.
+- Across a timed step, use the same key for the same subject, such as the board. Give distinct projections their own outer keys. Rayner can then cut from a globe to a chart without inventing positions between the two.
+
+For a changing count, compute the count and the bars from the same arrivals. A good test seeks to an instant twice, once from each direction, and counts the balls independently.
+
 ## One clock, several pictures
 
 In [Manhattanhenge](../scenes/explainers/henge/scene.ts) a sunset passes through the middle of a street. The Sun continues to move. By the time its centre reaches the horizon, it is already behind part of a building. Give the street, map and graph the **same instant**. To make the alignment legible at any reading speed, end a step there.

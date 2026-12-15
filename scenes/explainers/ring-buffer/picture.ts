@@ -3,7 +3,7 @@ import type { Vec } from '../../../src/index.ts';
 import { keyedParts } from '../../../explain/drawing.ts';
 import { TYPE, label, tile, emphasised } from '../../../explain/drawing.ts';
 import type { Stage, DrawContext, StagedStepsOptions, Look } from '../../../explain/index.ts';
-import { ringStory, queueOrder, type RingState } from './model.ts';
+import { LAST_PUSH, queueOrder, ringBound, type RingState } from './model.ts';
 
 /**
  * The queue a ring buffer replaces: values kept in array order, popped with
@@ -186,7 +186,7 @@ export function drawRing(st: RingState, k: Ink): Group {
   add(v == null ? new Group(new Circle({ radius: TOKEN, opacity: 0 }).moveTo(IN)) : new Group(token(k, v, false)).moveTo(IN), `ring:incoming:${v ?? 'none'}`);
   if (st.operation != null) {
     if (v != null) add(new Text('v', { fontSize: TYPE.small, font: 'mono', color: k.soft }).moveTo([IN[0] - 0.8, IN[1]]), 'ring:arg');
-    add(new Text(`Next ${st.next}`, { fontSize: TYPE.small, color: k.soft }).moveTo([-7.8, 2.86], [-1, 0]), `ring:next:${st.next}`);
+    add(new Text(ringBound(st, 'push') ? `Limit ${LAST_PUSH}` : `Next ${st.next}`, { fontSize: TYPE.small, color: k.soft }).moveTo([-7.8, 2.86], [-1, 0]), `ring:next:${st.next}`);
   }
   if (st.tray) {
     const label = new Text(st.tray.refused ? 'Refused' : 'Popped', { fontSize: TYPE.small, color: k.soft }).moveTo([-7.65, TRAY_Y], [-1, 0]);
@@ -212,17 +212,19 @@ export function sayRing(st: RingState): string {
   ];
   const v = pushArg(st.operation);
   if (v != null) said.push(`push(v) holds ${v}`);
-  if (st.operation != null) said.push(`The next push hands it ${st.next}`);
+  if (st.operation != null) said.push(ringBound(st, 'push') ?? `The next push hands it ${st.next}`);
   if (st.tray?.values.length)
     said.push(`Under the ring, ${st.tray.refused ? 'refused' : 'popped'}: ${st.tray.values.join(', ')}${st.tray.refused ? ', crossed out' : ''}`);
   return said.join('. ') + '.';
 }
 
+const nextPush = (st: RingState) => ringBound(st, 'push') ? 'No more pushes' : `Next push: ${st.next}`;
+
 /** The whole argument at phone size: fixed slots, markers, queue order and the last outcome. */
-export function drawOverview(st: RingState, s: DrawContext): Group {
+export function drawOverview(st: RingState, s: DrawContext, full: RingState): Group {
   if (st.operation === null) {
     // Show only the observable markers. Slot contents would give the game away.
-    const pair = [st, ringStory('full')[SLOTS - 1]!.result];
+    const pair = [st, full];
     return new Group(...pair.flatMap(({ head, tail }, i) => {
       const x = i ? 3.6 : -3.6;
       return [
@@ -257,7 +259,7 @@ export function drawOverview(st: RingState, s: DrawContext): Group {
     ['Queue order', 0.62, 2.1], [order.join('  ') || 'empty', 0.8, 1.2],
     [`H head: ${st.head}   T tail: ${st.tail}`, 0.6, 0.25], [`Length: ${st.length} / ${SLOTS}`, 0.62, -0.65],
     [st.operation ? `${st.operation}: ${outcome(st)}` : 'No operation yet', 0.62, -1.65],
-    [`Next push: ${st.next}`, 0.6, -2.5],
+    [nextPush(st), 0.6, -2.5],
     [st.tray ? `${st.tray.refused ? 'Refused' : 'Popped'}: ${st.tray.values.join(' ')}` : 'No returned values', 0.6, -3.35],
   ] as const;
   words.forEach(([text, size, y], i) => g.add(keyed(new Text(text, { fontSize: size, color: i === 4 && st.error ? s.look.bad : s.look.ink }).moveTo([3.3, y]), `overview:readout:${i}`)));
@@ -273,7 +275,7 @@ export function sayOverview(st: RingState): string {
     `H marks head ${st.head}; T marks tail ${st.tail}; length ${st.length} of ${SLOTS}`,
     `Queue order: ${order.join(', ') || 'empty'}`,
     `Last operation: ${st.operation ?? 'none'}${st.error ? `, ${st.error}` : st.returned ? `, returned ${st.returned.join(', ')}` : ''}`,
-    `Next push: ${st.next}`,
+    nextPush(st),
     ...(st.tray ? [`${st.tray.refused ? 'Refused' : 'Popped'} values: ${st.tray.values.join(', ')}`] : []),
     ...st.marks.map(mark => `Slot ${mark.slot} is emphasized after ${mark.kind}`),
   ].join('. ') + '.';

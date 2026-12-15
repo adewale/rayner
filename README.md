@@ -77,6 +77,8 @@ await stage(this).steps([
 
 Rayner draws and describes the rows and updates the card between steps. The full starter adds the comparison keys and prediction buttons. Keep both IDs so existing step links still work.
 
+When a picture helps, give the step a `draw` function. If the reader needs to see what happens between two positions, replace `state` with `stateAt(t)`. When several steps share a drawing, give it to `steps` once. For a puzzle, supply the rules and `send` the moves. [Rayner keeps the pictures and the reader’s position together](docs/VIEWS.md).
+
 | Starting point | What to show | Example |
 | --- | --- | --- |
 | A function and example inputs | Predict the result. Change one argument and compare. | [JavaScript sorting](scenes/tutorial/sort) |

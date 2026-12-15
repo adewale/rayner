@@ -65,7 +65,22 @@ test('a reader can pause, resume, replay or leave a timed step, and change only 
       await page.waitForFunction(text => document.querySelector('#picture-summary')?.textContent?.includes(text)
         && !document.querySelector('.stage[aria-busy=true], .stage svg.leaving'), text);
     };
+    const storyMax = await slider.getAttribute('max');
+    await go('look&rayner.frame=60');
+    const detail = page.getByRole('slider', { name: /Details/ });
+    assert.match(await detail.getAttribute('aria-valuetext') ?? '', /40%/);
+    const sky = await ink();
+    await detail.press('ArrowLeft');
+    assert.match(page.url(), /step=look&rayner.frame=59$/);
+    await detail.press('ArrowRight');
+    assert.match(page.url(), /step=look&rayner.frame=60$/);
+    assert.ok(sky.equals(await ink()));
+    await detail.press('End');
+    assert.match(page.url(), /step=look$/);
+    await button('Back to the explanation').click();
+    assert.equal(await slider.getAttribute('max'), storyMax);
     await go('sunset');
+    assert.equal(await page.getByRole('slider').count(), 0);
     await change('Street centre', '0.37° above');
     await change('Sunset start', '37 seconds after');
     await change('Half Sun', '134 seconds after');
@@ -296,5 +311,43 @@ test('drag across discrete stops in both directions without playing transitions 
   } finally {
     await browser.close();
     await rm(folder, {recursive: true, force: true});
+  }
+});
+
+test('scrub the two requests inside a detail and return to the same discrete story stop', {
+  skip: !process.env.EXPLAIN_BROWSER && 'set EXPLAIN_BROWSER=1 for Chromium',
+}, async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'scrub-detail-'));
+  const browser = await launch();
+  try {
+    const file = join(folder, 'poppy.html');
+    await buildExplainer(await collectProject('scenes/explainers/poppy', { write: false }), file);
+    const page = await browser.newPage({ offline: true });
+    const errors: string[] = [];
+    page.on('pageerror', e => errors.push(e.message));
+    const slider = page.getByRole('slider', { name: /Details/ });
+    const summary = page.locator('#picture-summary');
+    const ink = () => page.locator('.stage svg').first().screenshot();
+    await page.goto(pathToFileURL(file).href + '?approve=read-write&step=lanes&rayner.move=1');
+    await page.waitForSelector('[data-ready=true]', { state: 'attached' });
+    assert.equal(await slider.getAttribute('max'), '1');
+    assert.match(await summary.innerText(), /Website lane.*answered 204/);
+    const web = await ink();
+    await slider.press('ArrowRight');
+    assert.match(page.url(), /step=lanes$/);
+    assert.match(await summary.innerText(), /Chat lane.*answered 201/);
+    assert.ok(!web.equals(await ink()));
+    await slider.press('ArrowLeft');
+    assert.match(page.url(), /step=lanes&rayner.move=1$/);
+    assert.ok(web.equals(await ink()));
+    await page.getByRole('button', { name: 'Back to the explanation' }).click();
+    assert.equal(await page.getByRole('slider').count(), 0);
+    const bar = page.locator('.step-bar');
+    assert.equal(await bar.locator('[aria-current=step]').getAttribute('data-step'), 'errand');
+    assert.equal(await bar.locator('[data-step=lanes]').count(), 0);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    await rm(folder, { recursive: true, force: true });
   }
 });

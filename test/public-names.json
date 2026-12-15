@@ -421,12 +421,12 @@
     {
       "explaining": "A data structure changing step by step",
       "start": "`ring-buffer`",
-      "shows": "No diagram: native shapes drawn as views of `scene.state`, a `Machine` of push and pop, each event's motion authored with the transition's `t.choreograph`, `c.follow` for the pointers",
+      "shows": "The same `send` moves drive the overview and the code. The ring draws from state. Its `transition` uses `c.follow` to turn the pointers.",
       "scenes": [
         "ring-buffer"
       ],
       "names": [
-        "Machine"
+        "stage"
       ],
       "patterns": {
         "c.follow": "\\.follow\\("
@@ -781,7 +781,7 @@
     },
     {
       "feature": "A token sent along a curved route",
-      "uses": "`ArcBetweenPoints` (`rayner/extras`), `new MoveAlongPath(token, route)`",
+      "uses": "Sample a path with `pointFromProportion(t)` in a timed drawing, or use `new MoveAlongPath(token, route)` for a standalone animation.",
       "guide": "[Animations and the clock](ENGINE-FUNDAMENTALS.md#animations-and-the-clock)",
       "scenes": [
         "galton-board",
@@ -928,21 +928,22 @@
     },
     {
       "feature": "A count that changes at each landing",
-      "uses": "Use `tweenState(this, stateAt, { views: [count, pile] })` to draw the counter and bin heights from the same arrivals.",
-      "guide": "[Several views](VIEWS.md#api)",
+      "uses": "Give the pile step `stateAt: arrivals` and `draw: stream`. Each landing updates the number and the bins together.",
+      "guide": "[Pictures along one journey](VIEWS.md#what-should-a-reader-be-able-to-stop-on)",
       "scenes": [
         "galton-board"
       ],
       "names": [
-        "tweenState"
+        "stage"
       ],
       "patterns": {
-        "counter and bins": "views: \\[count, pile\\]"
+        "arrivals": "stateAt: arrivals",
+        "counter and bins": "draw: stream"
       }
     },
     {
       "feature": "A picture that follows the model's state",
-      "uses": "Use `s.steps(list, { draw })` for one picture or `s.change({ state })` for several. The ring uses `s.view(draw)` to time its readouts separately.",
+      "uses": "Pass `draw` once to `s.steps`. Use `send` to play the moves and `start` to show the same run from a different perspective.",
       "guide": "[Views](VIEWS.md)",
       "scenes": [
         "ring-buffer"
@@ -951,9 +952,9 @@
         "stage"
       ],
       "patterns": {
-        "this.state": "\\bthis\\.state\\b",
-        ".sync()": "\\.sync\\(",
-        "s.view": "\\bs\\.view\\("
+        "guided steps": "\\bs\\.steps\\(",
+        "moves": "\\bsend:",
+        "transition": "\\btransition\\("
       }
     },
     {

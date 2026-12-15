@@ -184,7 +184,7 @@ function exhibitOf(w: World): Exhibit {
 }
 
 /** The state as its picture: the line map, what was sent and why it matters, and the Company's answer. */
-export function drawWorld(w: World, _shown: object, s: DrawContext): Group {
+export function drawWorld(w: World, s: DrawContext): Group {
   const parts = keyedParts();
   const last = w.last, report = reportOf(w), request = last?.kind === 'request' ? last : null, teeth = w.approves.length;
 

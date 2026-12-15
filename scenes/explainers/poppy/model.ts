@@ -264,6 +264,16 @@ export function ruleOf(last: Exchange | null): Rule {
   return { section: '5.2', says: 'A signed-out request carries the Session header alone.' };
 }
 
-/** The events of the story, in order: what the steps replay. */
-export const STEPS = ['discover', 'cart', ['browse', 'chat'], 'exchange', 'sign-in', 'exchange', 'thief', 'sign-out'] as const;
-export const STORY: readonly PoppyEvent[] = STEPS.flat();
+/** Each stop owns its events, including both requests made on the other lanes. */
+export const STEPS = [
+  { id: 'errand', send: [] },
+  { id: 'discover', send: ['discover'] },
+  { id: 'seal', send: ['cart'] },
+  { id: 'lanes', send: ['browse', 'chat'] },
+  { id: 'challenge', send: ['exchange'] },
+  { id: 'approve', send: ['sign-in'] },
+  { id: 'both', send: ['exchange'] },
+  { id: 'thief', send: ['thief'] },
+  { id: 'sign-out', send: ['sign-out'] },
+] as const;
+export const STORY: readonly PoppyEvent[] = STEPS.flatMap<PoppyEvent>(step => step.send);

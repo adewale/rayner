@@ -2,14 +2,13 @@ import { test } from 'node:test';
 import type { View as StateView } from '../../../explain/index.ts';
 import assert from 'node:assert/strict';
 import { describeExplainer, loadFonts as loadViewFonts, withIntent, withSettings as viewSettings, assertViewFollowsState as viewFollowsState } from '../../../explain/testing.ts';
-import type { Scene as ViewScene } from '../../../src/index.ts';
 import RingBufferScene from './scene.ts';
 import { readFileSync } from 'node:fs';
 import { renderAsync } from '@resvg/resvg-js';
 import { Scene, Cross, Text, VMobject, toSvgString } from '../../../src/index.ts';
 import { stage } from '../../../explain/index.ts';
-import { drawRing, pointerAt } from './picture.ts';
-import { ringNext, ringStart } from './model.ts';
+import { drawOverview, drawRing, pointerAt, sayOverview, sayRing } from './picture.ts';
+import { ringBound, ringNext, ringStart } from './model.ts';
 import type { RingState, RingEvent } from './model.ts';
 const RingBufferExplainer = withIntent(RingBufferScene, readFileSync('scenes/explainers/ring-buffer/script.md', 'utf8'), 'scenes/explainers/ring-buffer/script.md');
 
@@ -17,10 +16,9 @@ test('ring-buffer views show the traced state at every step, in both scenarios',
   await loadViewFonts();
   for (const operations of ['wrap', 'full']) {
     const Ring = viewSettings(RingBufferExplainer, { operations });
-    for (const name of ['ring', 'readout', 'results'] as const) {
-      const pick = (scene: ViewScene) => (scene as unknown as Record<typeof name, StateView | undefined>)[name];
-      assert.equal(await viewFollowsState(Ring, pick), 4, `${operations}: ${name} checked at all four steps`);
-    }
+    // The four panels now share one View. Compare the entire picture on every replay.
+    const count = await viewFollowsState(Ring, scene => scene.find('ring:implementation')?.parent as StateView | undefined);
+    assert.equal(count, 4, `${operations}: ring, readout, results and code checked at all four steps`);
   }
 });
 
@@ -34,9 +32,10 @@ test('the active operation and ring labels fit the whole 390px phone picture in 
       async frame() {},
       async stepEnd(scene, step) {
         if (!step.name.startsWith('implementation-')) return;
-        const { ring, readout, results, code } = scene as RingBufferScene;
+        const ring = scene.find('ring:slot:0')?.parent;
+        const readout = scene.find('ring:readout'), results = scene.find('ring:results'), code = scene.find('code');
         const pop = operations === 'wrap' && step.name === 'implementation-next';
-        assert.ok(code?.texts.some(line => line.trim() === (pop ? 'data[head] = null;' : 'data[tail] = v;')));
+        assert.ok(code?.family().some(line => line instanceof Text && line.text.trim() === (pop ? 'data[head] = null;' : 'data[tail] = v;')));
         for (const view of [ring, readout, results, code]) {
           assert.ok(view && scene.familyMembers().includes(view));
           const labels = view.family().filter(m => m instanceof Text);
@@ -98,6 +97,33 @@ const take = (state: RingState, event: RingEvent): RingState => {
   assert.ok('data' in next, `${event} is a legal modeled transition`);
   return next;
 };
+
+test('after push 9 both pictures stop offering another value, even when a pop makes room', async () => {
+  await loadViewFonts();
+  const drawing = stage(new Scene({ async frame() {} })).drawing;
+  let full = ringStart(5);
+  for (let i = 0; i < 5; i++) full = take(full, 'push');
+  const eight = take(take(take(full, 'push'), 'push'), 'push');
+  const nine = take(eight, 'push');
+  const label = (state: RingState) => {
+    const line = drawOverview(state, drawing, full).find('overview:readout:5');
+    assert.ok(line instanceof Text);
+    return line.text;
+  };
+  assert.equal(ringBound(eight, 'push'), undefined);
+  assert.equal(label(eight), 'Next push: 9');
+  assert.match(sayOverview(eight), /Next push: 9/);
+  for (const state of [nine, take(nine, 'pop')]) {
+    assert.ok(ringBound(state, 'push'));
+    assert.equal(ringBound(state, 'pop'), undefined);
+    assert.equal(label(state), 'No more pushes');
+    assert.match(sayOverview(state), /No more pushes/);
+    assert.match(sayRing(state), /values 1 to 9/);
+    const next = drawRing(state, drawing.look).find('ring:next:10');
+    assert.ok(next instanceof Text);
+    assert.equal(next.text, 'Limit 9');
+  }
+});
 
 test('turning H and T clear the glyphs of the next value and incoming argument at every degree', async () => {
   await loadViewFonts();

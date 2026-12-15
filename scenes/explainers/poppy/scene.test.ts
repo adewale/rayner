@@ -8,6 +8,9 @@ test('the saved errand keeps both lanes together and compares the same exchange 
   assert.equal(scenarios.length, 2);
   for (const { trace, values } of scenarios) {
     const at = (id: string) => trace.steps.find(s => s.step === id)!;
+    assert.deepEqual(trace.steps.map(s => s.step), [
+      'errand', 'discover', 'seal', 'lanes', 'challenge', 'approve', 'both', 'thief', 'sign-out',
+    ]);
     const write = values.approve === 'read-write';
     assert.deepEqual(at('lanes').evidence!.filter(e => e.kind === 'event').map(e => e.event), ['browse', 'chat']);
     assert.equal(at('approve').meta.predict?.answer, write ? 'Accept' : 'Refuse');

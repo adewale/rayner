@@ -11,7 +11,7 @@ import { grouped } from '../lib/format.ts';
 import { checkedBy } from '../lib/claims.ts';
 
 
-// ---------------------------------------------------------------- viewpoints: state, turned by a view's tween
+// ---------------------------------------------------------------- viewpoints along the route
 const L = london(), M = madrid();
 /** The route's midpoint: looking straight at it, the eye lies in the route's plane. */
 const middle = greatCircle(L.from, L.to, 2)[1]!;
@@ -35,7 +35,7 @@ function straight(scene: Scene): true | string | undefined {
 }
 
 export default class GreatCircle extends Scene {
-  override state: GlobeState & { turn: { from: number; via: number; to: number } } = { viewpoint: { ...HELD }, route: london(), turn: { from: HELD.pitch, via: PAST.pitch, to: EDGE_ON.pitch } };
+  override state: GlobeState = { viewpoint: { ...HELD }, route: london() };
 
   static meta = {
     sources: [
@@ -57,8 +57,8 @@ export default class GreatCircle extends Scene {
       { says: 'turns south over Greenland and crosses Hudson Bay', test: 'model.test.ts: the route crosses Great Britain, Ireland, southern Greenland at its highest point, and Hudson Bay' },
       { says: 'the same scale north–south and east–west at every point on the map', test: 'model.test.ts: Mercator stretches north–south as much as east–west, so headings stay true' },
       { says: 'Is there a flat map on which every shortest route is a ruler’s line', test: 'model.test.ts: the gnomonic map draws every great circle straight' },
-      { says: 'The route never changes; only where you look from does', shown: true },
-      { says: 'The route did not change as the globe turned; only where you stood did', shown: true },
+      { says: 'Only your viewpoint changes as the globe turns', shown: true },
+      { says: 'The pins stayed fixed on the same sheet throughout the turn', shown: true },
     ],
   } satisfies ExplainerMeta;
 
@@ -95,23 +95,23 @@ export default class GreatCircle extends Scene {
     ]);
 
     // The pins and sheet stay in the same drawing. Only the eye moves.
-    const held = this.state;
+    const { route } = this.state;
     const outward = 1.3, back = 1.4, pivot = outward / (outward + back);
     const halfway = between(HELD, PAST, 0.5);
     const look = (from: Viewpoint, to: Viewpoint, t: number) =>
-      ({ ...held, viewpoint: between(from, to, smooth(t)) });
+      ({ route, viewpoint: between(from, to, smooth(t)) });
     await s.steps([
       { id: 'globe', title: 'On a globe, a tight string swings north', line: 'The pale sheet passes through both cities and the Earth’s centre.',
         caption: 'Now hold a globe, pin London and Los Angeles, and pull a string tight between them. A tight string takes the shortest path along the surface, and it swings north of both pins. Every point on the string lies on one flat sheet through London, Los Angeles and the centre of the globe. That sheet cuts the largest circle the sphere can hold, a great circle, and the shortest route between two places always runs along one.',
-        state: held, opening: ['globe:seen'] },
+        opening: ['globe:seen'] },
       { id: 'pause', title: 'The arc looks flatter. Is the trip shorter?',
         line: 'Follow the two pins and the sheet as the globe tips.',
         caption: 'Imagine marking the string where it meets each pin. Has either pin moved along the string? Predict the distance when you look straight along the sheet.',
         predict: { prompt: 'What will the string measure edge-on?', options: ['Less', `${tens(L.km)} km`, 'More'], answer: `${tens(L.km)} km` },
         stateAt: t => look(HELD, halfway, t), runTime: outward },
       { id: 'turn', title: `Seen edge-on, the same ${tens(L.km)} km look straight`,
-        line: 'The route never changes; only where you look from does.',
-        caption: 'Find the moment the sheet narrows to a line. The arc flattens, bends the other way and flattens again. The route did not change as the globe turned; only where you stood did. Imagine stretching the string between two points on the same latitude. Which latitude has its plane through Earth’s centre?',
+        line: 'Only your viewpoint changes as the globe turns.',
+        caption: 'Find the moment the sheet narrows to a line. The arc flattens, bends the other way and flattens again. The pins stayed fixed on the same sheet throughout the turn. Imagine stretching the string between two points on the same latitude. Which latitude has its plane through Earth’s centre?',
         stateAt: t => t < pivot ? look(halfway, PAST, t / pivot) : look(PAST, EDGE_ON, (t - pivot) / (1 - pivot)),
         runTime: outward + back },
     ], { draw: (st, drawing) => globe(st, drawing), describe: st => turnWords(st.viewpoint, st.route) });
