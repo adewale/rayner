@@ -289,7 +289,7 @@ export default class LanternExplainer extends Scene {
         id: 'timeline',
         title: 'Seeked frame by frame, the nudged dot never passes its first step',
         line: 'Line: where playback has the dot. Dots: a still taken at each frame.',
-        caption: `The dashed line marks frame ${run.seekAt}. On the right, playback has ${runs.nudge.playedMoves} nudges there and a fresh still has ${runs.nudge.seekedMoves}. At frame ${moveStarts}, playback and the still each make one nudge. At ${firstMiss}, playback makes its second. The still makes one whether you arrive from a later or earlier frame. On the left, blending uses elapsed time, so each dot sits on the playback line.`,
+        caption: `The vertical line marks frame ${run.seekAt}. On the right, playback has ${runs.nudge.playedMoves} nudges there and a fresh still has ${runs.nudge.seekedMoves}. At frame ${moveStarts}, playback and the still each make one nudge. At ${firstMiss}, playback makes its second. The still makes one whether you arrive from a later or earlier frame. On the left, blending uses elapsed time, so each dot sits on the playback line.`,
         state: {
           timeline: {
             frames: total,

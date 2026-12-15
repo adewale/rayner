@@ -357,7 +357,7 @@ export default class CertRenewalExplainer extends Scene {
     // --------------------------------------------------------------- new-rule
     const payoff =
       f30.due === 0
-        ? `The fixed margin triggers the first run at ${at(f30.renewsAt, short)}. Half life falls at ${at(frac.due, short)}, between checks. Renewal waits until ${at(frac.renewsAt, short)}.`
+        ? `With a fixed margin every run tries to renew, starting at ${at(f30.renewsAt, short)}. Half life falls between checks at ${at(frac.due, short)}. Renewal waits until ${at(frac.renewsAt, short)}.`
         : f30.due === frac.due
           ? `On a ${adjective} certificate both fall due at ${at(frac.due, short)}.`
           : `Compare the replacement starts. The fixed margin renews at ${at(f30.renewsAt, short)} and the default at ${at(frac.renewsAt, short)}.`;
