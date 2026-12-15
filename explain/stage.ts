@@ -1,12 +1,12 @@
-import { StopScene, type SceneClass, type Sink, type SceneInputs } from '../src/scene.ts';
+import { StopScene, type SceneClass, type SceneInputs } from '../src/scene.ts';
 import { Mobject, Group, Rectangle, Circle, Text, FadeIn, FadeOut, Transform, keyed } from '../src/index.ts';
 import { linear } from '../src/rate.ts';
-import { tweenState, modelViews, turnAction, view, View, ViewSync, type SyncOptions, type ViewPlace } from './view.ts';
-import { Animation, AnimationGroup, Succession } from '../src/animation.ts';
+import { StateTween, tweenState, modelViews, turnAction, view, View, ViewSync, type SyncOptions, type ViewPlace } from './view.ts';
+import { sampleAnimation, Animation, AnimationGroup, Succession } from '../src/animation.ts';
 import { stateTarget } from './state.ts';
 import { Machine, type MachineSpec, type Transition } from './machine.ts';
 import type { Choreography } from './choreograph.ts';
-import { canonicalJson, cloneJson } from '../src/json.ts';
+import { cloneJson } from '../src/json.ts';
 import type { Scene, Vec, Box, FadeOptions, SceneColors } from '../src/index.ts';
 import { setDrawn, keepOnTop, setStepState } from '../src/scene.ts';
 import { center, unionBoxes } from '../src/box.ts';
@@ -206,6 +206,20 @@ export const backdropOf = (scene: Pick<Scene, 'mobjects'>): Mobject | undefined 
  */
 export const paperOf = (scene: Pick<Scene, 'mobjects'>): string | undefined => backdropOf(scene)?.style.fill;
 const stagePalettes = new WeakMap<Scene, () => Palette>();
+// A private seek run stops after the step's setup, including any cut to a
+// different starting state. Reuse that placement for arbitrary frame order.
+type Seek = { step: string; sample?: (frame: number) => Scene };
+const seeking = new WeakMap<Scene, Seek>();
+/** @internal One prepared interval. No history of model states or rendered pictures. */
+export async function prepareInterval(Source: SceneClass, step: string) {
+  const scene = new Source({ skipUntil: Infinity, async frame() {} });
+  const request: Seek = { step };
+  seeking.set(scene, request);
+  await scene.run();
+  if (!request.sample) throw new Error('No timed step ' + step);
+  return request.sample;
+}
+
 /** The scenes that have a stage: stage() runs once per scene. */
 const staged = new WeakSet<Scene>();
 /** The stage's final palette, including a palette adopted from a diagram. */
@@ -230,19 +244,6 @@ export interface DiagramPicture {
   dim?: readonly string[] | null;
   prefix?: string;
 }
-// Only the private playback run takes this path. No history of rendered
-// frames, second model, or backwards function for the author to supply.
-const retracing = new WeakMap<Scene, { step: string; drawing: boolean }>();
-export async function retrace(Source: SceneClass, step: string, paint: Sink['frame']) {
-  const back = { step, drawing: false };
-  const scene = new Source({
-    get skipUntil() { return back.drawing ? 0 : Infinity; },
-    async frame(scene, dt) { if (back.drawing) await paint(scene, dt); },
-  });
-  retracing.set(scene, back);
-  await scene.run();
-}
-
 /**
  * The stage on `scene`: its palette, heading, regions, diagrams and panels, and the helpers that
  * enter, keep and clear what it shows. Typed from the scene (`SceneInputs<S, Sh>`), so the draws it takes
@@ -626,9 +627,9 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
 
   // Close the previous step before touching its state, including on the first
   // step after a custom scene. A caption alone should never cause a redraw.
-  const begin = (step: Story, kind: StepKind) => scene.step(step.id, {
+  const begin = (step: Story & { runTime?: number }, kind: StepKind) => scene.step(step.id, {
     title: step.title, line: step.line, caption: step.caption,
-    ...('stateAt' in step && typeof step.stateAt === 'function' ? { timed: true } : {}),
+    ...('stateAt' in step && typeof step.stateAt === 'function' ? { timed: true, motionFrames: Math.max(1, Math.round((step.runTime ?? 1) * scene.fps)) } : {}),
     ...(step.audio ? { audio: step.audio } : {}), ...(kind !== 'main' ? { kind } : {}), ...(step.predict ? { predict: step.predict } : {}),
   });
 
@@ -671,18 +672,6 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
       let pictures: View<Mobject, S, Sh>[] | undefined;
       let machine: Machine<S, string> | undefined;
       for (const step of sequence) {
-        const back = retracing.get(scene);
-        if (back?.step === step.id) {
-          // Still on the preceding heading. Only retrace a continuous join
-          // in this same group of drawings. Otherwise land directly there.
-          const sample = step.stateAt;
-          if (sample && pictures && canonicalJson(sample(0)) === canonicalJson(scene.state) &&
-              (step.shown === undefined || canonicalJson(step.shown) === canonicalJson(scene.shown))) {
-            back.drawing = true;
-            await tweenState(scene, t => sample(1 - t), { views: pictures, runTime: step.runTime ?? 1, rateFunc: linear });
-          }
-          throw new StopScene();
-        }
         await begin(step, step.kind ?? listKind);
         if (!pictures) await api.clear({ runTime: 0.18 });
         if (!live) {
@@ -709,7 +698,17 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
           }
         }
         if (step.stateAt) {
-          await tweenState(scene, step.stateAt, { views: pictures, runTime: step.runTime ?? 1, rateFunc: linear });
+          const request = seeking.get(scene);
+          const runTime = step.runTime ?? 1;
+          if (request?.step === step.id) {
+            const tween = new StateTween(scene, pictures, step.stateAt, { runTime, rateFunc: linear }, 's.steps()');
+            request.sample = frame => {
+              sampleAnimation(tween, Math.min(1, frame / scene.fps / runTime));
+              return scene;
+            };
+            throw new StopScene();
+          }
+          await tweenState(scene, step.stateAt, { views: pictures, runTime, rateFunc: linear });
         }
         if (machine && step.send !== undefined) await machine.sendSequence(step.send);
         if (step.live) machine!.offer();

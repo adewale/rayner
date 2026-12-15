@@ -18,9 +18,11 @@ await s.steps([
 ], { draw: [street, map, graph], describe });
 ```
 
-Here `start`, `aligned` and `sunset` are times in the model. `runTime` is playback time in seconds. Rayner samples `stateAt(t)` on a linear clock from 0 to 1, redraws all three views together and keeps the last sample. The state here is just `{ utc: number }` in milliseconds. Each drawing computes its geometry from that instant. Keep the same parts throughout each interval. The player provides pause, resume and replay. Reduced motion and direct step links show the endpoint. Pausing does not create a new address.
+Here `start`, `aligned` and `sunset` are times in the model. `runTime` is playback time in seconds. Rayner samples `stateAt(t)` on a linear clock from 0 to 1, redraws all three views together and keeps the last sample. The state here is just `{ utc: number }` in milliseconds. Each drawing computes its geometry from that instant. Keep the same parts throughout each interval. The player provides pause, resume and replay.
 
-In a shared sequence, start each timed interval where the previous step ended. From rest, **Previous** retraces that same interval with all drawings together. A cut between different pictures or states, a jump across a detail, or a request during playback goes directly to the earlier stop. With reduced motion, both directions show stills.
+**Next** plays to the next stop. **Previous** jumps to the preceding one. When the main story includes timed motion, drag the slider in either direction to examine the same instant in all the pictures. Focus it and use the arrow keys to move a frame at a time, or Home and End to reach the ends of the story. Copying a link after scrubbing preserves the selected frame. A plain step link opens at the stop. With reduced motion, Next jumps too and the slider still works.
+
+Start each interval at the preceding stop when the motion is continuous. If the story cuts to a different view or starting state, scrubbing uses that new starting point. Ordinary stills stay discrete and optional details stay off the main path.
 
 [The analemma](../scenes/explainers/analemma/scene.ts) uses this for a linear journey through a year of noons. The first half builds a trail. Later, the pointer goes back to May while the entire trail stays visible. The model keeps the day being examined and the last day included in the trail. Both drawings can reconstruct any stop from those values and the orbit. Store observations at intervals that mean something for the subject, independent of playback speed.
 

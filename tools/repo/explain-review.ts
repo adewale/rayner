@@ -110,6 +110,7 @@ try {
       await mkdir(directory, { recursive: true });
       const t = chromeFor(project.Scene.meta?.lang);
       const teaching = teachingSteps(scenario.trace.steps);
+      const timed = teaching.some(step => step.meta.timed === true);
       const standalone = await openPage();
       const steps = await reviewStoryScenario(
         standalone,
@@ -117,8 +118,8 @@ try {
         scenario,
         subjects,
         directory,
-        { chrome: readerChrome(t), home: PRODUCT.home, scenarios: project.Scene.settings?.length ?? 0, steps: teaching.map(s => s.step),
-          crop: { player: t.player, next: t.nextLabel, title: project.Scene.meta?.title ?? entry.id,
+        { timed, chrome: readerChrome(t), home: PRODUCT.home, scenarios: project.Scene.settings?.length ?? 0, steps: teaching.map(s => s.step),
+          crop: { timed, player: t.player, next: t.nextLabel, title: project.Scene.meta?.title ?? entry.id,
             kicker: t.stepOf(1, teaching.length), segments: teaching.length, scenarios: project.Scene.settings?.length ?? 0,
             madeWith: t.madeWith, home: PRODUCT.home, open: null } },
       );

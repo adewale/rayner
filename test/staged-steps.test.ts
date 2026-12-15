@@ -9,7 +9,7 @@ import { Scene, Group, Text, keyed, renderFrame, toSvgString } from '../src/inde
 import { TraceSink, assertStepState } from '../explain/testing.ts';
 import { openingOf } from '../explain/look.ts';
 import { stage } from '../explain/index.ts';
-import { retrace } from '../explain/internal.ts';
+import { prepareInterval } from '../explain/internal.ts';
 import { liveSteps, runLive } from '../explain/live.ts';
 import type { StagedStep, DrawContext } from '../explain/index.ts';
 import { FanSink, ViewSink, KeySink, restingTextProblems } from '../tools/lib/explain-check.ts';
@@ -595,7 +595,7 @@ test('a timed step cannot compete with a state or an event, or use a fictitious 
   }
 });
 
-test('Previous follows the authored nonlinear path and never invents a path across a cut', async () => {
+test('scrubbing follows the nonlinear model in either direction and starts after cuts', async () => {
   class Curve extends Scene {
     override state = { x: 0, y: 0 };
     override async construct() {
@@ -611,16 +611,20 @@ test('Previous follows the authored nonlinear path and never invents a path acro
       ], { draw });
     }
   }
-  const samples: number[] = [];
-  await retrace(Curve, 'arc', async s => {
-    const [x,y] = s.find('point')!.center();
-    assert.ok(Math.abs(y - x*x) < 1e-5);
-    samples.push(x);
-  });
-  assert.ok(samples.length >= 30);
-  assert.ok(samples[0]! > 0.95 && Math.abs(samples.at(-1)!) < 1e-5);
-  assert.ok(samples.every((x, i) => !i || x <= samples[i - 1]!));
-  for (const cut of ['cut', 'other']) {
-    await retrace(Curve, cut, async () => assert.fail('no shared continuous path across ' + cut));
+  const sample = await prepareInterval(Curve, 'arc');
+  const fps = sample(0).fps;
+  assert.ok(fps >= 30);
+  for (const f of [0, fps - 1, ...Array.from({ length: fps }, (_, i) => fps - i), 0]) {
+    const [x,y] = sample(f).find('point')!.center();
+    assert.ok(Math.abs(x - f/fps) < 1e-5 && Math.abs(y - x*x) < 1e-5);
   }
+  for (const cut of ['cut', 'other']) {
+    const seek = await prepareInterval(Curve, cut);
+    for (const f of [fps, 1, 0, fps / 2]) {
+      const [x,y] = seek(f).find('point')!.center();
+      assert.ok(Math.abs(x - (cut === 'cut' ? 0 : f/fps)) < 1e-5);
+      assert.ok(Math.abs(y - (cut === 'cut' ? f/fps : 1)) < 1e-5);
+    }
+  }
+  await assert.rejects(prepareInterval(Curve, 'origin'), /No timed step origin/);
 });

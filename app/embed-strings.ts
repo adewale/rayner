@@ -56,6 +56,7 @@ export interface Chrome {
   open: string;
   /** The loader's name for the frame when the host gives none. */
   frame: string;
+  scrub: string;
   replayMotion: string;
   pauseMotion: string;
   resumeMotion: string;
@@ -172,6 +173,7 @@ const EN: Chrome = {
   madeWith: 'Made with Rayner',
   open: 'Open the explainer',
   frame: frameTitle('en'),
+  scrub: 'Scrub through the story',
   replayMotion: 'Replay motion', pauseMotion: 'Pause motion', resumeMotion: 'Resume motion',
   reducedMotion: 'Reduced motion is on, so the finished step is shown.',
   copied: 'Link copied.',
@@ -253,6 +255,7 @@ const FR: Chrome = {
   madeWith: 'Réalisé avec Rayner',
   open: 'Ouvrir l’explication',
   frame: frameTitle('fr'),
+  scrub: 'Parcourir le récit',
   replayMotion: 'Revoir l’animation', pauseMotion: 'Pause', resumeMotion: 'Reprendre',
   reducedMotion: 'Les animations sont réduites : l’étape s’affiche terminée.',
   copied: 'Lien copié.',

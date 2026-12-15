@@ -336,11 +336,11 @@ class PictureFade extends BaseAnimation {
 }
 
 /**
- * A sampled model and its dependent views: one Follow draws every view over t from 0 to 1,
+ * @internal A sampled model and its dependent views: one Follow draws every view over t from 0 to 1,
  * writing the pictures on screen when it begins. A preceding sync can swap in a new picture;
  * the tween takes that one. The shared model target also reserves the nonvisual write.
  */
-class StateTween<S extends object, Sh extends object> extends Enclosing {
+export class StateTween<S extends object, Sh extends object> extends Enclosing {
   private readonly views: readonly View<Mobject, S, Sh>[];
   private readonly host: SceneInputs<S, Sh>;
   private readonly draw: (t: number) => readonly Mobject[];
