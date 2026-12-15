@@ -1,10 +1,12 @@
 import type { SceneInputs } from '../src/scene.ts';
 import { Mobject, Group, Rectangle, Circle, Text, FadeIn, FadeOut, Transform, keyed } from '../src/index.ts';
-import { view, View, type ViewPlace } from './view.ts';
+import { modelViews, turnAction, view, View, ViewSync, type SyncOptions, type ViewPlace } from './view.ts';
+import { Animation, AnimationGroup, Succession } from '../src/animation.ts';
+import { stateTarget } from './state.ts';
 import { Machine, type MachineSpec, type Transition } from './machine.ts';
 import type { Choreography } from './choreograph.ts';
 import { cloneJson } from '../src/json.ts';
-import type { Scene, Vec, Box, FadeOptions, Animation, AnimationGroup, SceneColors } from '../src/index.ts';
+import type { Scene, Vec, Box, FadeOptions, SceneColors } from '../src/index.ts';
 import { setDrawn, keepOnTop, setStepState } from '../src/scene.ts';
 import { center, unionBoxes } from '../src/box.ts';
 import { atHome } from '../src/svg.ts';
@@ -709,8 +711,32 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     }
   }
 
+  type Entry = Mobject | Picture<S, Sh>['draw'];
   const api = {
     scene,
+    /** Replace state, presentation, or both. All model pictures on stage follow
+     * the same change. Omit an input to retain its value at playback. */
+    change(input: ({ state: S; shown?: Sh } | { state?: S; shown: Sh }) &
+      Pick<SyncOptions, 'runTime' | 'match' | 'staged'>): Action {
+      const { runTime = 1, match = { by: 'key', text: 'whole' }, staged } = input;
+      const state = Object.hasOwn(input, 'state') ? cloneJson(input.state, 's.change()', 'state') as S : undefined;
+      const shown = Object.hasOwn(input, 'shown') ? cloneJson(input.shown, 's.change()', 'shown') as Sh : undefined;
+      if (!state && !shown) throw new TypeError('s.change(): give state or shown');
+      return turnAction(scene, 's.change()', runTime, () => {
+        const views = modelViews(scene);
+        if (!views.length) throw new RangeError('s.change(): enter a model picture before changing it');
+        // Commit both inputs before the first drawing runs. An omitted input
+        // keeps its identity, even after earlier members of a Succession.
+        const commit = new class extends Animation {
+          protected override doBegin() {
+            if (state) scene.state = state;
+            if (shown) scene.shown = shown;
+            super.doBegin();
+          }
+        }(stateTarget(scene), { runTime: 0 });
+        return new Succession([commit, new AnimationGroup(views.map(v => new ViewSync(v, { runTime, match, staged })))]);
+      }, [stateTarget(scene)]);
+    },
     /** The stage's current detached drawing context. An adopted palette creates a new snapshot. */
     get drawing(): DrawContext { return drawing; },
     /** Draw in stage coordinates with this stage's current palette and lettering. Pass an anchor to keep that point fixed on redraw. */
@@ -863,15 +889,22 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
       keepAll([first, ...(rest as Mobject[])], options);
       return first;
     },
-    /** Keep these and fade them in together, in one play (options as for FadeIn, plus `describe`). */
-    enter(...args: Mobject[] | [...Mobject[], FadeOptions & Describe]): Action {
+    /** Enter objects or drawings together. A drawing reads (state, context, shown),
+     * as in steps, and follows changes until removed. */
+    enter(...args: Entry[] | [...Entry[], FadeOptions & Describe]): Action {
       return act('s.enter()', () => {
-        const { describe, ...fade } = isOptions(args.at(-1)) ? (args.pop() as FadeOptions & Describe) : {};
-        const mobs = args as Mobject[];
+        const last = args.at(-1);
+        const { describe, ...fade } = typeof last !== 'function' && isOptions(last) ? (args.pop() as FadeOptions & Describe) : {};
+        const entries = args as Entry[];
+        let mobs: Mobject[];
         return {
           value: undefined,
-          start: () => keepAll(mobs, { describe }),
-          beats: mobs.length ? [{ runTime: fade.runTime ?? 1, play: () => mobs.map((m) => new FadeIn(m, fade)) }] : [],
+          start: () => {
+            mobs = entries.map(entry => typeof entry === 'function'
+              ? api.view((state, shown, ctx) => entry(state, ctx, shown)) : entry);
+            keepAll(mobs, { describe });
+          },
+          beats: entries.length ? [{ runTime: fade.runTime ?? 1, play: () => mobs.map((m) => new FadeIn(m, fade)) }] : [],
         };
       });
     },

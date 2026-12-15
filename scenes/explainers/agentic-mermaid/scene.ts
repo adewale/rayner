@@ -126,13 +126,12 @@ export default class MermaidExplainer extends Scene {
     const annotate = (d: Diagram, slot: Slot = 'main') => {
       this.state.sources[slot] = d.spec.source;
       this.shown[slot] = slot === 'wrong' || slot === 'right' ? { prefix: slot + ':' } : {};
-      const view = s.diagramView(d, (state, shown) => {
+      s.diagramView(d, (state, shown) => {
         if (state.sources[slot] !== d.spec.source) throw new Error(`Unexpected source for ${slot}`);
         return shown[slot]!;
       });
       return async (change: DiagramPicture, runTime = 0.45) => {
-        this.shown[slot] = { ...this.shown[slot], ...change };
-        await view.sync({ staged: false, runTime });
+        await s.change({ shown: { ...this.shown, [slot]: { ...this.shown[slot], ...change } }, staged: false, runTime });
       };
     };
     const reportLines = (r: ReturnType<typeof reportOf>) => [
@@ -181,7 +180,7 @@ export default class MermaidExplainer extends Scene {
       const source = block(st.sources.main!.split('\n'));
       return source.moveTo([SIDE[0], SIDE[3] - 0.5], [-1, 1]);
     };
-    await s.enter(s.view((st) => keyed(sourceAt(st), 'mermaid-source')), { runTime: 0.35 });
+    await s.enter((st) => keyed(sourceAt(st), 'mermaid-source'), { runTime: 0.35 });
 
     // Choose the assertion that distinguishes these two sources. The comparison below
     // independently follows each rendered arrow to check its destination.
@@ -211,10 +210,10 @@ export default class MermaidExplainer extends Scene {
     if (this.state.report.warnings.length) await showWarnings(d, main, this.state.report);
     else await follow(d, main, hitOf(d));
     // The verifier's report sits under the source it checked.
-    await s.enter(s.view((st) => {
+    await s.enter((st) => {
       const report = block(reportLines(having(st, 'report').report));
       return keyed(report.moveTo([SIDE[0], sourceAt(st).box()![1] - GAP], [-1, 1]), 'mermaid-report');
-    }), { runTime: 0.35 });
+    }, { runTime: 0.35 });
 
     // A source the renderer cannot draw: its text, the pinned verifier's report on it, the line that breaks it.
     const brokenPicture = (st: { broken: typeof BROKEN_REPORT & { source: string } }) => {
@@ -253,11 +252,11 @@ export default class MermaidExplainer extends Scene {
       const flagged = await s.show({ source: BAD }, { box: 'main' });
       this.state.report = reportOf(flagged);
       await showWarnings(flagged, annotate(flagged), this.state.report);
-      await s.enter(s.view(st => {
+      await s.enter(st => {
         const source = block(st.sources.main!.split('\n'));
         const report = block(reportLines(having(st, 'report').report));
         return keyed(new Group(...stack(source, report)), 'mermaid-flagged-column');
-      }), { runTime: 0.35 });
+      }, { runTime: 0.35 });
     }
 
     if (missing) {
@@ -275,15 +274,15 @@ export default class MermaidExplainer extends Scene {
         const ops = having(st, 'ops').ops;
         return stack(block(ops.flatMap((op) => [`{ kind: '${op.kind}',`, `  target: '${op.target}',`, `  label: '${op.label}' }`]), 0.3, SIDE, [0, ops.length * 3 - 1]))[0]!;
       };
-      await s.enter(s.view((st) => keyed(opsBlock(st), 'mermaid-ops')), { runTime: 0.35 });
+      await s.enter((st) => keyed(opsBlock(st), 'mermaid-ops'), { runTime: 0.35 });
       // The edits are replayed through Agentic Mermaid at build time, and must give the labelled source.
       await repaired.morph({ source: GOOD }, { ops: this.state.ops });
       this.state.report = reportOf(repaired);
       await annotate(repaired)({ marks: mark(this.state.ops.map(op => `edge:${op.target}`), 'marked') });
-      await s.enter(s.view((st) => {
+      await s.enter((st) => {
         const panel = block(reportLines(having(st, 'report').report).slice(0, 2));
         return keyed(panel.moveTo([SIDE[0], opsBlock(st).box()![1] - GAP], [-1, 1]), 'mermaid-rerun');
-      }), { runTime: 0.35 });
+      }, { runTime: 0.35 });
     }
 
     await this.step('meaning', {

@@ -262,8 +262,7 @@ export default class MontyHall extends Scene {
       return [...hosts.map(h => describeStrip(h, strips(chapter, h), chapter === 'rounds' ? undefined : dim)), KEY].join('. ');
     };
     const morph = async (chapter: Chapter, runTime: number) => {
-      this.shown = { chapter };
-      await main.sync({ match: byKey, staged: false, runTime });
+      await s.change({ shown: { chapter }, match: byKey, staged: false, runTime });
     };
 
     // One round a reader could play: each event is one move, refused when the rules forbid it, so

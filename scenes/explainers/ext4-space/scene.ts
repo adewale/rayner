@@ -145,8 +145,7 @@ export default class Ext4SpaceExplainer extends Scene {
     const of = (n: number) => percent(n, l.blocks);
     const ofMeta = (n: number) => percent(n, l.metadata);
     const mark = (view: View, slice: string, as = 'this step') => {
-      this.shown.marks = { [`slice:${slice}`]: { color: s.look.emphasis, as } };
-      return view.sync({ runTime: 0.45 });
+      return s.change({ shown: { ...this.shown, marks: { [`slice:${slice}`]: { color: s.look.emphasis, as } } }, runTime: 0.45 });
     };
     // Reducing the reserve can only shrink or remove its slice. The default
     // breakdown gives every whole-disk pie the same ordered palette.
@@ -302,8 +301,7 @@ export default class Ext4SpaceExplainer extends Scene {
       ...side, title: 'Journal by disk size', rows: steps, key: 'journal',
       lit: shown.journalRow ? { row: shown.journalRow, as: state.disk.label } : null,
     }));
-    this.shown.journalRow = steps[JOURNAL_STEPS.findLastIndex(b => b <= l.blocks)]![0];
-    await journalCard.sync({ runTime: 0.4 });
+    await s.change({ shown: { ...this.shown, journalRow: steps[JOURNAL_STEPS.findLastIndex(b => b <= l.blocks)]![0] }, runTime: 0.4 });
 
     // ------------------------------------------------------------------ the rest
     await this.step('other', {

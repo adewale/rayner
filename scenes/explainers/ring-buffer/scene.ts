@@ -210,7 +210,6 @@ export default class RingBufferExplainer extends Scene {
     };
     const machine = new Machine(this, {
       ...rules,
-      views: [ring, readout, results, codePanel],
       // A push takes 1.8 s, a pop 2.1 s and a refused push, which travels, is crossed and is trayed, 3 s.
       runTime: ({ event, after }) => (event === 'pop' ? 2.1 : after.error ? 3 : 1.8),
       transition: {

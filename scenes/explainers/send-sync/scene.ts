@@ -1,7 +1,7 @@
 import { Scene, Group } from '../../../src/index.ts';
 import { stage, settingsOf, answerOf } from '../../../explain/index.ts';
 import { card } from '../../../explain/drawing.ts';
-import type { DiagramPicture, View, ExplainerMeta } from '../../../explain/index.ts';
+import type { DiagramPicture, ExplainerMeta } from '../../../explain/index.ts';
 import { SINGLES, WRAPS, INNERS, OPENING, OPENING_TYPE, build, nameOf, layer, threads } from './model.ts';
 import type { Wrapper, Inner, Quadrant, Layer } from './model.ts';
 import { SIZE, SPOT, QUADRANT, chart, LEFT, RIGHT, ZOOM, valueName, columnLines, quadrantMap } from './picture.ts';
@@ -97,7 +97,7 @@ export default class SendSyncExplainer extends Scene {
      */
     const locator = async (here: Quadrant) => {
       this.state.here = here;
-      await s.enter(s.view((state, _shown, drawing) => quadrantMap(field(state, 'here'), drawing.look)), {
+      await s.enter((state, drawing) => quadrantMap(field(state, 'here'), drawing.look), {
         describe: () => `Map of the four quadrants, “${QUADRANT[field(this.state, 'here')]}” filled`
       });
     };
@@ -108,17 +108,16 @@ export default class SendSyncExplainer extends Scene {
       const source = chart(points.map(p => ({ name: p.name, q: p.quadrant })));
       const d = await s.show({ source }, { box: LEFT, ...(reveal ? { build: 'frame' as const } : {}) });
       if (reveal) await d.reveal(reveal);
-      return { d, view: s.diagramView(d, (_, shown) => shown) };
+      s.diagramView(d, (_, shown) => shown);
+      return d;
     };
     type MapView = Awaited<ReturnType<typeof start>>;
     // The refusal and the reader's chosen wrappers use the same two moves. Rename
     // the value in place, then move it only if the wrapper changes its quadrant.
     const wrap = async (inside: Layer, outside: Layer, previous?: MapView) => {
-      const map = previous ?? await start([inside]);
-      const { d, view } = map;
+      const d = previous ?? await start([inside]);
       if (previous) {
-        this.shown = {};
-        await view.sync();
+        await s.change({ shown: {} });
       }
       const from = previous ? valueName(inside.name) : inside.name;
       const to = valueName(outside.name);
@@ -131,21 +130,19 @@ export default class SendSyncExplainer extends Scene {
         }
         await d.enlarge(zoom(outside.quadrant), { zoom: ZOOM });
       });
-      return map;
+      return d;
     };
     /** A point's two answers, said on the point, with the column's words and the map beside the chart. */
     const tell = async (
-      view: View,
       point: Layer,
       // Words drawn from the state are a view of it; fixed words are just words.
       words: readonly string[] | ((st: SendSyncState) => readonly string[]),
     ) => {
-      this.shown.notes = [{
+      await s.change({ shown: { ...this.shown, notes: [{
         id: `point:${point.name}:label`, text: `Send: ${yesNo(point.send)}, Sync: ${yesNo(point.sync)}`, side: 'below', size: SIZE,
-      }];
-      await view.sync();
+      }] } });
       await s.enter(typeof words === 'function'
-        ? s.view((state) => new Group(...lines(words(state), RIGHT[3])))
+        ? (state) => new Group(...lines(words(state), RIGHT[3]))
         : new Group(...lines(words, RIGHT[3])));
       await locator(point.quadrant);
     };
@@ -165,7 +162,7 @@ export default class SendSyncExplainer extends Scene {
       // model.test.ts.
       caption: `x is an Arc, the pointer the standard library provides for sharing one value between threads; here it holds a Cell<i32>. thread::spawn runs a closure on a new thread, and move hands x to that closure. rustc refuses with error E0277, and the error names two traits: Sync, which Cell<i32> lacks, and Send, which ${arcCell.name} needed for the move.`,
     });
-    const opener = await s.code((_, sh) => ({
+    await s.code((_, sh) => ({
       key: 'opener', lit: sh.focus, at: [-7.8, -3.6, 7.8, 2.75], size: SIZE,
       lines: [
         ...OPENING,
@@ -178,8 +175,7 @@ export default class SendSyncExplainer extends Scene {
         '        implement `Send`',
       ],
     }));
-    this.shown.focus = { lines: [OPENING.length + 2, OPENING.length + 5], as: 'the two traits' };
-    await opener.sync();
+    await s.change({ shown: { ...this.shown, focus: { lines: [OPENING.length + 2, OPENING.length + 5], as: 'the two traits' } } });
     this.state.opening = openRun;
 
     // ------------------------------------------------------------------ the two questions
@@ -264,17 +260,14 @@ export default class SendSyncExplainer extends Scene {
         map = await start(singles, [...labels, ...parts(cellLayer)]);
       } else {
         await s.clearOverlays();
-        if (this.shown.notes) {
-          this.shown = {};
-          await map.view.sync();
-        }
+        if (this.shown.notes) await s.change({ shown: {} });
       }
-      const { d, view } = map;
+      const d = map;
       await s.liveDiagram(d, async () => {
         await d.reveal(parts(p));
         await d.enlarge(zoom(p.quadrant), { zoom: ZOOM });
       });
-      await tell(view, p, [
+      await tell(p, [
         ...(meta.id === 'cell' ? [
           `Move x: ${yesNo(p.send)}`,
           `Share &x: ${yesNo(p.sync)}`,
@@ -296,8 +289,8 @@ export default class SendSyncExplainer extends Scene {
       caption: `${answer}, and the same holds for Sync. Imagine keeping a clone before moving x. Both threads can now reach the same Cell and call set. Arc locks neither write. Follow the point from “${QUADRANT[cellLayer.quadrant]}” to “${QUADRANT[arcCell.quadrant]}”.`,
     });
     await s.clear();
-    const refused = await wrap(cellLayer, arcCell);
-    await tell(refused.view, { ...arcCell, name: valueName(arcCell.name) }, [
+    await wrap(cellLayer, arcCell);
+    await tell({ ...arcCell, name: valueName(arcCell.name) }, [
       'Arc needs T: Send + Sync',
       `T here: ${cellLayer.name}`,
       'See sync.rs:284, 286.',
@@ -328,7 +321,7 @@ export default class SendSyncExplainer extends Scene {
     });
     await s.clear();
     this.shown = {};
-    const rules = await s.code((_, sh) => ({
+    await s.code((_, sh) => ({
       key: 'rules', lit: sh.focus, at: [-7.8, -2.6, 7.8, 3.05], size: SIZE,
       lines: [
         '// alloc/src/sync.rs:284, 286',
@@ -339,11 +332,10 @@ export default class SendSyncExplainer extends Scene {
         'unsafe impl<T: Send> Sync for Mutex<T> {}',
       ],
     }));
-    this.shown.focus = {
+    await s.change({ shown: { ...this.shown, focus: {
       lines: [ctors.includes('Arc') ? 1 : 4, ctors.includes('Mutex') ? 5 : 2],
       as: ctors.length > 1 ? 'both wrappers' : 'this wrapper',
-    };
-    await rules.sync();
+    } } });
     await s.note(`Highlighted: the rules for ${wrapperLabel(wrapper)}`, { at: [0, -3.4], size: SIZE });
     this.state.layers = layers;
 
@@ -376,7 +368,7 @@ export default class SendSyncExplainer extends Scene {
       this.state.built = now;
       // The wrapper and the type it wraps, which the column's lines state.
       this.state.wrap = { ctor, inside: was };
-      await tell(built.view, { ...now, name: valueName(now.name) }, (st) => [
+      await tell({ ...now, name: valueName(now.name) }, (st) => [
         `${field(st, 'wrap').ctor} needs T: ${field(st, 'wrap').ctor === 'Arc' ? 'Send + Sync' : 'Send'}`,
         `T here: ${field(st, 'wrap').inside.name}`,
       ]);
@@ -401,20 +393,19 @@ export default class SendSyncExplainer extends Scene {
       caption: `The difference here is what the closure carries. A thread needs a Send closure, and a move closure that owns x is Send only if ${run.name} is. Our scoped example carries &x, which requires Sync. rustc 1.99.1 ${run.spawnMove ? 'accepts' : 'rejects'} the move and ${run.scopeBorrow ? 'accepts' : 'rejects'} the borrow. Choose Cell as T and switch between Arc and Arc<Mutex<T>>. Which wrapper changes what the threads can do?`,
     });
     await s.clearOverlays();
-    this.shown = {
+    await s.change({ shown: {
       marks: { [`point:${valueName(run.name)}`]: { color: both ? s.look.good : s.look.bad, as: both ? 'accepted' : 'rejected' } },
-    };
-    await built!.view.sync();
+    } });
     this.state.threads = run;
     // Match the lines' left edge rather than centring this narrow card in the column.
-    await s.enter(s.view((st, _, drawing) => {
+    await s.enter((st, drawing) => {
       const { spawnMove, scopeBorrow } = field(st, 'threads');
       const result = card(drawing, [
         ['spawn, needs Send', yesNo(spawnMove)],
         ['scope, needs Sync', yesNo(scopeBorrow)],
       ], { at: RIGHT, align: 'top', size: SIZE, title: 'Compiles?' });
       return result.shift([RIGHT[0] + 0.1 - result.box()![0], 0]);
-    }));
+    });
     await locator(layers.at(-1)!.quadrant);
   }
 }

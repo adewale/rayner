@@ -97,8 +97,7 @@ export default class Statecharts extends Scene {
       await s.enter(main, { describe, runTime: 0.6 });
     };
     const morph = async (chapter: Chapter) => {
-      this.shown = { chapter };
-      await main.sync({ match: byKey, staged: chapter === 'frother', runTime: 1.2 });
+      await s.change({ shown: { chapter }, match: byKey, staged: chapter === 'frother', runTime: 1.2 });
     };
     // The two charts a reader could drive, as Machines: each event is the model's send(), and
     // rayner check draws every configuration the events reach. The parent step replays a brew
@@ -122,7 +121,6 @@ export default class Statecharts extends Scene {
       const machine = new Machine<Model, string>(this, {
         events: chartEvents(chart),
         next: (state, event) => drivenNext(chart, having(state, 'config'), event),
-        views: [main],
         match: byKey,
         // 0.35 s to leave, 0.8 s along the arrow, 0.5 s to arrive.
         runTime: 1.65,

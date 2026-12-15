@@ -384,25 +384,34 @@ class StateTween<S extends object, Sh extends object> extends Enclosing {
 }
 
 /**
- * Sample the scene's model once at each eased time, then redraw every listed view from that state.
+ * Sample the scene's model once at each eased time. Redraw its attached model pictures
+ * at playback, or just the views selected explicitly.
  * `stateAt(t)` must depend only on t, return JSON, and preserve each view's family shape. The
  * action reserves the scene's state: a simultaneous model writer is refused before it begins.
  * Like view.tween(), this is seekable and single-use; a preceding sync's new picture is used.
  */
 export function tweenState<S extends object, Sh extends object>(
-  scene: SceneInputs<S, Sh>, stateAt: (t: number) => NoInfer<S>, options: TweenStateOptions<NoInfer<S>, NoInfer<Sh>>,
+  scene: SceneInputs<S, Sh>, stateAt: (t: number) => NoInfer<S>, options: Partial<TweenStateOptions<NoInfer<S>, NoInfer<Sh>>> = {},
 ): Action {
   return sampledState(scene, stateAt, options, 'tweenState()');
 }
 
 function sampledState<S extends object, Sh extends object>(
-  scene: SceneInputs<S, Sh>, stateAt: (t: number) => S, { views, runTime = 1, rateFunc }: TweenStateOptions<S, Sh>, call: string,
+  scene: SceneInputs<S, Sh>, stateAt: (t: number) => S, { views, runTime = 1, rateFunc }: Partial<TweenStateOptions<S, Sh>>, call: string,
 ): Action {
+  const opts = rateFunc ? { runTime, rateFunc } : { runTime };
+  if (views === undefined) {
+    return turnAction(scene, call, runTime, () => {
+      const attached = modelViews(scene);
+      if (!attached.length) throw new RangeError(`${call}: enter a model picture before sampling it`);
+      return new StateTween(scene, attached, stateAt, opts, call);
+    }, [stateTarget(scene)]);
+  }
   if (!views.length) throw new RangeError(`${call}: it needs the views to redraw, views: [a, b, ...]`);
   if (new Set(views).size !== views.length) throw new Error(`${call}: a view is listed twice; list each view once`);
   for (const v of views) if (!(v instanceof View) || !v.belongsTo(scene))
     throw new Error(`${call}: every view must read this scene's model; make it with view(scene, draw)`);
-  const selected = [...views], opts = rateFunc ? { runTime, rateFunc } : { runTime };
+  const selected = [...views];
   return turnAction(scene, call, runTime, () => new StateTween(scene, selected, stateAt, opts, call), [stateTarget(scene)]);
 }
 
@@ -415,6 +424,12 @@ function paintedFor<M extends Mobject>(scene: Scene, m: M): M {
 
 /** Whether `m` is a View, for a tool that finds the views on a stage (View is exported as a type only). */
 export const isView = (m: Mobject): m is View => m instanceof View;
+
+/** @internal Attached model drawings in paint order. Don't adopt a detached picture,
+ * another scene's view, or a card drawn from a step's local example. */
+export function modelViews<S extends object, Sh extends object>(scene: SceneInputs<S, Sh>): View<Mobject, S, Sh>[] {
+  return scene.familyMembers().filter((m): m is View<Mobject, S, Sh> => isView(m) && m.belongsTo(scene));
+}
 
 /**
  * A View of the scene's model: `draw(scene.state, scene.shown)` at each sync, its arguments typed

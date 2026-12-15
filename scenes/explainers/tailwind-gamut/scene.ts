@@ -114,8 +114,7 @@ export default class TailwindGamutExplainer extends Scene {
         const box = d.notePicture(id, text, { side }).box()!;
         return { side, cost: taken.reduce((sum, b) => sum + overlap(box, b), 0) };
       }).reduce((a, b) => b.cost < a.cost ? b : a);
-      this.shown.notes = [...notes, { id, text, side: best.side }];
-      await radarView.sync({ runTime: 0.35 });
+      await s.change({ shown: { ...this.shown, notes: [...notes, { id, text, side: best.side }] }, runTime: 0.35 });
     };
 
     // ------------------------------------------------------------------ the opening
@@ -165,11 +164,10 @@ export default class TailwindGamutExplainer extends Scene {
     });
     await s.clearOverlays();
     await d.reveal(['curve:tw']);
-    const radarView = s.diagramView(d, (_st, shown) => shown);
+    s.diagramView(d, (_st, shown) => shown);
     // Each comparison states the new curves once. The same IDs drive the edit and legend.
     const compare = async (next: Curve[]) => {
-      this.shown = {};
-      await radarView.sync({ runTime: 0.35 });
+      await s.change({ shown: {}, runTime: 0.35 });
       await s.clearOverlays();
       const ops: Record<string, unknown>[] = [];
       if (scale !== SHARE) ops.push({ kind: 'set_config', ...SHARE });

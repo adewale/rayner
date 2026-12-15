@@ -329,16 +329,13 @@ export default class SeasonsExplainer extends Scene {
         'Each line follows one place as Earth turns; yellow marks the daylight part. Tromsø’s circle is all day in June and all night in December, while the equator’s is always cut in half. London and Sydney sit between those extremes. These ideal day lengths count the Sun’s centre above a flat horizon, leaving out atmospheric bending and local terrain.',
     });
     // `daylightTable`: each place's daylight at each solstice, as the tables print it.
-    this.state.daylightTable = {
+    const daylightTable = {
       june: Object.fromEntries(places.map(p => [p.name, hours(p.june.daylight)])),
       december: Object.fromEntries(places.map(p => [p.name, hours(p.december.daylight)])),
     };
     await this.play(new FadeOut(spread, { runTime: 0.3 }));
     const extra = drawLatitudeCircles(places.map(p => ({ ...p, here: p === place })), soft);
-    await this.play(
-      J.globe.sync({ match: 'key', runTime: 0.3 }),
-      D.globe.sync({ match: 'key', runTime: 0.3 }),
-    );
+    await s.change({ state: { ...this.state, daylightTable }, runTime: 0.3 });
     await s.enter(extra, {
       describe: 'The other places’ latitude circles on both views, yellow where lit',
     });
@@ -496,7 +493,7 @@ export default class SeasonsExplainer extends Scene {
     }
     // The two causes on one scale, beside the chart: sunlight falls off as 1 / distance². A view of the
     // state's bars.
-    await s.enter(s.view((st) => drawBars(st, colours).bars), {
+    await s.enter((st) => drawBars(st, colours).bars, {
       describe: () => {
         const st = now(),
           { lowMonth, highMonth } = drawBars(st, colours),
@@ -507,7 +504,7 @@ export default class SeasonsExplainer extends Scene {
     });
     // The January values, said beside their dots on tags that read over the curves: a view of the
     // state's daylight and its mirror.
-    await s.enter(s.view((st, _shown, drawing) => drawTags(st, axes, drawing.look.paper)), {
+    await s.enter((st, drawing) => drawTags(st, axes, drawing.look.paper), {
       describe: () => {
         const st = now(),
           days = st.daylight!;

@@ -326,11 +326,10 @@ export default class PgPageExplainer extends Scene {
     // How the pie is shown, apart from its source: the slices it marks. That is `shown`, not the
     // model; its view draws them.
     this.shown.pie = { marked: [] };
-    const pieView = s.diagramView(whyPie, (_state, sh) => ({
+    s.diagramView(whyPie, (_state, sh) => ({
       marks: Object.fromEntries(field(sh, 'pie').marked.map((id) => [id, { color: whyPie.emphasis, as: 'too small for another row' }])),
     }));
-    this.shown.pie = { marked: ['slice:Free space'] };
-    await pieView.sync({ runTime: 0.45 });
+    await s.change({ shown: { ...this.shown, pie: { marked: ['slice:Free space'] } }, runTime: 0.45 });
     // The arithmetic, from the full page's row count, the row's cost and what the why step records.
     await s.card(state => {
       const { empty, full, row, why } = having(state, 'empty', 'full', 'row', 'why');

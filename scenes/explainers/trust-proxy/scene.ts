@@ -272,9 +272,8 @@ export default class TrustProxyExplainer extends Scene {
     });
     await s.clearOverlays();
     await d.walk(path);
-    const routeView = s.diagramView(d, drawNet);
-    this.shown.network = { marks: d.trail(path) };
-    await routeView.sync();
+    s.diagramView(d, drawNet);
+    await s.change({ shown: { ...this.shown, network: { marks: d.trail(path) } } });
     this.state.arrivals = hops;
     // Each machine on the path with the header it receives; the last is Express, whose socket address closes the card.
     await s.card(st => {
@@ -493,8 +492,7 @@ export default class TrustProxyExplainer extends Scene {
           },
         ));
     await s.enter(compile, loop);
-    this.state.trust = TRUST_CODE[trustKey];
-    await this.play(compile.sync(), loop.sync());
+    await s.change({ state: { ...this.state, trust: TRUST_CODE[trustKey] } });
 
     // ------------------------------------------------------------------ requests
     const row = TABLE[trustKey];
@@ -558,8 +556,7 @@ export default class TrustProxyExplainer extends Scene {
       requestsOf(this.state).map(({ q, outcome }) => outcomeWords(outcome, REQUESTS[q].sender.name)).join('. '),
     });
     for (const k of REQUEST_KEYS.keys()) {
-      this.shown.columnsMarked = k + 1;
-      await requestColumns.sync({ match: 'text', staged: false, runTime: 0.4 });
+      await s.change({ shown: { ...this.shown, columnsMarked: k + 1 }, match: 'text', staged: false, runTime: 0.4 });
     }
 
     // ------------------------------------------------------------------ why
@@ -597,18 +594,18 @@ export default class TrustProxyExplainer extends Scene {
     await s.clearOverlays();
     // Hidden since the read step, the diagram is detached: the reveal brings its live parts back.
     await d.reveal('rest');
-    const reasonView = s.diagramView(d, drawNet);
+    s.diagramView(d, drawNet);
     const listedProxy = { color: s.look.good, as: 'trusted by address' };
     const proxies = { 'service:edge': listedProxy, 'service:balancer': listedProxy };
     const bad = s.look.bad;
-    this.shown.network = trustKey === 'list'
+    const network: DiagramPicture = trustKey === 'list'
       ? { marks: { ...proxies, 'service:attacker': { color: bad, as: 'not trusted' } } }
       : trustKey === 'true'
         ? { marks: { 'service:attacker': { color: bad, as: 'writes the left-most entry' } } }
         : trustKey === '1'
           ? { marks: { 'service:edge': { color: bad, as: 'req.ip for every request through the CDN' } } }
           : { dim: ['attacker', 'balancer', 'express'], marks: { 'edge:attacker->balancer#0': { color: bad, as: 'one proxy fewer' } } };
-    await reasonView.sync();
+    await s.change({ shown: { ...this.shown, network } });
     const quote = wrap(QUOTE[trustKey], [BELOW[0] + 0.3, BELOW[3] - 0.1], BELOW[2] - BELOW[0] - 0.6, 0.28, ink);
     const cite = new Text(
       `Express guide, “Express behind proxies”, the ${trustKey === 'true' ? 'Boolean' : trustKey === 'list' ? 'IP addresses' : 'Number'} setting`,
@@ -635,8 +632,7 @@ export default class TrustProxyExplainer extends Scene {
           : `It gives the real sender for all three requests, where ${setting(trustKey)} gets ${numberWord(wrong.length)} wrong. The list is safe as long as each trusted range holds your proxies and no other machine.`),
     });
     await s.clearOverlays();
-    this.shown.network = { marks: proxies };
-    await reasonView.sync();
+    await s.change({ shown: { ...this.shown, network: { marks: proxies } } });
     this.state.table = { ...this.state.table, [other]: TABLE[other] };
     const side = (t: TrustKey, box: Box, key: string) =>
       s.view((st, _shown, drawing) => {
@@ -670,7 +666,7 @@ export default class TrustProxyExplainer extends Scene {
     await d.hide();
     delete this.shown.network;
     this.state.table = TABLE;
-    await s.enter(s.view(({ table, setting }) => drawAnswerTable(table, setting, REQUEST_LABEL, { head: SIZE, body: BIG }, colours)), {
+    await s.enter(({ table, setting }) => drawAnswerTable(table, setting, REQUEST_LABEL, { head: SIZE, body: BIG }, colours), {
       describe: () => {
         const { table, setting } = this.state;
         return (

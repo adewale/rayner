@@ -98,8 +98,8 @@ export default class GitExplainer extends Scene {
         return { lines: lines(state), at, key: `exgit-${name}`, lit: lit ? { lines: lit } : null };
       });
       const focus = (first: number, last = first) => {
-        this.shown.focus = { ...this.shown.focus, [name]: [first, last] };
-        return enter.value.sync({ match: 'index', runTime: 0.4 });
+        const focus = { ...this.shown.focus, [name]: [first, last] as [number, number] };
+        return s.change({ shown: { ...this.shown, focus }, match: 'index', runTime: 0.4 });
       };
       return { enter, focus };
     };
@@ -154,8 +154,8 @@ export default class GitExplainer extends Scene {
       return { marks: g.marks };
     };
     const mark = async (marks: NonNullable<DiagramPicture['marks']>) => {
-      this.shown.diagram = { ...field(this.shown, 'diagram'), marks };
-      await diagramView.sync({ match: 'index', runTime: 0.45 });
+      const diagram = { ...field(this.shown, 'diagram'), marks };
+      await s.change({ shown: { ...this.shown, diagram }, match: 'index', runTime: 0.45 });
     };
     const highlighted = (...parts: string[]) => Object.fromEntries(parts.map(part => [part, { color: emphasis, as: 'marked' }]));
     // Notes beside the diagram's parts, each its own view of the state, as Diagram.note draws and places one;
@@ -297,8 +297,7 @@ export default class GitExplainer extends Scene {
     };
     await s.enter(rows, { runTime: 0.5, describe: rowsInWords });
     // Redrawn with commit two's row under it, morphed by shape: what is the same stays, the rest grows in.
-    this.state.rows = { commits: [original, rowOf('commit two', c2)], shared };
-    await rows.sync({ match: 'shapes', staged: false, runTime: 1.2 });
+    await s.change({ state: { ...this.state, rows: { commits: [original, rowOf('commit two', c2)], shared } }, match: 'shapes', staged: false, runTime: 1.2 });
     const [grown] = lastMatches(this, 1);
     if (grown!.removed !== 0 || grown!.morphed !== 0) throw new Error('The morph did not keep commit one’s row whole');
     // The diagram's marks come first, so commit one's redrawn row has settled before anything copies from it.
@@ -317,8 +316,7 @@ export default class GitExplainer extends Scene {
       same = s.view((state, shown) => sharedBlob(field(state, 'rows'), shown.copied ? 1 : 0, colours));
       s.keep(same, { describe: rowsInWords });
       this.add(same);
-      this.shown.copied = true;
-      await same.sync({ match: 'index', runTime: 0.9 });
+      await s.change({ shown: { ...this.shown, copied: true }, match: 'index', runTime: 0.9 });
     }
 
     // ── head: the branch moves; HEAD follows it ─────────────────────────
@@ -394,15 +392,14 @@ export default class GitExplainer extends Scene {
       describe: () => `Tree two’s id ${this.state.t2} under tree one’s, and commit two’s id ${this.state.c2} under commit one’s; each digit equal to the old id’s in the same place is coloured`,
     });
     this.add(ids.treeNew, ids.commitNew);
-    this.shown.idsChanged = true;
-    await this.play(ids.treeNew.sync({ match: 'text', staged: false, runTime: 1.5 }), ids.commitNew.sync({ match: 'text', staged: false, runTime: 1.5 }));
+    await s.change({ shown: { ...this.shown, idsChanged: true }, match: 'text', staged: false, runTime: 1.5 });
     const [treeMatch, commitMatch] = lastMatches(this, 2);
     // What the two morphs paired, recorded with what the coloured digits show.
     this.state.paired = { tree: treeMatch!.matched as number, commit: commitMatch!.matched as number };
-    await s.enter(s.view((state, _shown, drawing) => {
+    await s.enter((state, drawing) => {
       const g = having(state, 'paired', 'samePlace');
       return pairCounts(g.paired, g.samePlace, idX, drawing.look.soft);
-    }), { runTime: 0.4 });
+    }, { runTime: 0.4 });
     await mark({});
     await mark(highlighted('C2', 'T2', 'C1', 'edge:C2->T2#0', 'edge:C2->C1#0'));
     await note('parent', 'edge:C2->C1#0', 'parent', 'below');

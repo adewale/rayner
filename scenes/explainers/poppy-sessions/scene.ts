@@ -45,8 +45,7 @@ export default class Sessions extends Scene {
     const s = stage(this, POPPY_STAGE);
     const world = s.view(drawWorld);
     const showTicket = (shown: Shown) => {
-      this.shown = shown;
-      return world.sync();
+      return s.change({ shown });
     };
     // The wax meets the stamp's foot. The rest of the stamp is a protected graphic:
     // a sheet may rise from below or come level from the side, never through its body.

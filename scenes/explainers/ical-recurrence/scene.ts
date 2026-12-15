@@ -245,7 +245,8 @@ export default class IcalRecurrenceExplainer extends Scene {
       await s.clear();
       const drawn = await s.show({ source: erSource('rfc') }, { box: FULL });
       this.state.schema = { relations: schema('rfc') };
-      return { drawn, view: s.diagramView(drawn, (_st, shown) => shown) };
+      s.diagramView(drawn, (_st, shown) => shown);
+      return drawn;
     };
 
     // ------------------------------------------------------------------ copy
@@ -266,13 +267,12 @@ export default class IcalRecurrenceExplainer extends Scene {
         ['MASTER', n.masters, 'master'], ['OVERRIDE', n.overrides, 'override'],
         ['RRULE', n.rrules, 'RRULE'], ['EXDATE', n.exdates, 'EXDATE'],
       ] as const;
-      this.shown = {
+      await s.change({ shown: {
         dim: ['entity:CALENDAR_OBJECT', ...entities.flatMap(([id, k]) => k ? ['entity:' + id] : [])],
         notes: entities.map(([id, k, word]) => ({
           id: 'entity:' + id, text: k ? counted(k, word) : `no ${word}`, side: 'above',
         })),
-      };
-      await schemaView.view.sync();
+      } });
     } else {
       /** Bob's stored object and the meetings his calendar shows, drawn from the step's state alone. */
       const bobsCopy = (st: { copy: typeof copyState }, s: DrawContext) =>
@@ -320,7 +320,7 @@ export default class IcalRecurrenceExplainer extends Scene {
     }
     // Bob's copy comes first, then the two copies side by side, then the schema as a detail; Alice's copy was drawn on it.
     if (copy === 'guest') await s.steps([copiesStep()]);
-    const { drawn: er, view } = schemaView ?? await schemaStep();
+    const er = schemaView ?? await schemaStep();
 
     // ------------------------------------------------------------------ server
     const refused = Object.fromEntries(
@@ -347,18 +347,14 @@ export default class IcalRecurrenceExplainer extends Scene {
       { kind: 'add_relation', from: rule.from, to: rule.to, leftCard: rule.left, rightCard: rule.right, label: rule.label },
     ] as const;
     // The notes and dimming go first, since the live schema the morph moves shows neither; it takes the edit, then its view shows it again.
-    if (schemaView) {
-      this.shown = {};
-      await view.sync();
-    }
+    if (schemaView) await s.change({ shown: {} });
     await s.liveDiagram(er, () => er.morph({ source: erSource('sabre') }, { ops }));
-    this.shown = {
+    await s.change({ shown: {
       notes: [
         { id: 'entity:MASTER', text: 'a second one: 415', side: 'above' },
         { id: 'entity:RRULE', text: 'a second one: 415', side: 'above' },
       ],
-    };
-    await view.sync();
+    } });
     this.state.server = { relations, refused };
   }
 }

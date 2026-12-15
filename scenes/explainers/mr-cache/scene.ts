@@ -82,13 +82,12 @@ export default class CacheMRExplainer extends Scene {
     await s.clear();
     const flow = await s.show({ source: BEFORE }, { box: 'top' });
     this.shown.flow = { walked: [], notes: [], dim: null };
-    const flowView = s.diagramView(flow, (_st, sh) => {
+    s.diagramView(flow, (_st, sh) => {
       const { walked, notes, dim } = field(sh, 'flow');
       return { marks: flow.trail(walked), notes, dim };
     });
     const showFlow = (change: Partial<FlowState>) => {
-      this.shown.flow = { ...field(this.shown, 'flow'), ...change };
-      return flowView.sync({ runTime: 0.45 });
+      return s.change({ shown: { ...this.shown, flow: { ...field(this.shown, 'flow'), ...change } }, runTime: 0.45 });
     };
     const codeStyle = { fontSize: 0.21, color: s.look.ink };
     const before = new Code(BEFORE_CODE, { ...codeStyle, spans: BEFORE_SPANS }),

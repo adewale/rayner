@@ -44,12 +44,13 @@ before continuing.
 
 ### When the model needs its own machine
 
-For example, with a view called `door` and an **open** starting state, this sequence reaches the same locked door as the starter.
+For example, with a drawing called `drawDoor` and an **open** starting state, this sequence reaches the same locked door as the starter.
 
 ```ts
-import { Machine } from 'rayner/explain';
+import { Machine, stage } from 'rayner/explain';
 
-const machine = new Machine(this, { events: DOOR_EVENTS, next: doorNext, views: [door] });
+await stage(this).enter(drawDoor);
+const machine = new Machine(this, { events: DOOR_EVENTS, next: doorNext });
 const toLock = ['close', 'lock'] as const;
 await machine.sendSequence(toLock);
 ```
@@ -79,7 +80,7 @@ the reader’s link and the explorer see the same JSON fields. An optional field
 | `transition` | One rule for all events or a map for particular events ([below](#refused-events-bounds-and-authored-transitions)) |
 | `result({ event, before, after })` | A transient response for an accepted event, kept as `shown.result` outside durable state identity ([transient responses](#transient-responses)) |
 | `motion({ event, before, after, target })` | Keyed context that must be present, absent or clear of text during a travel beat, checked by `rayner check` ([context during a trip](#context-during-a-trip)) |
-| `views` | The pictures synced after each event, each a [`view(scene, draw)`](VIEWS.md) of this machine's scene; a view of another scene is refused at construction |
+| `views` | By default, the machine takes the scene's attached model drawings in paint order at construction and keeps that list for replay. Enter drawings before construction. Supply `views` for a subset, for pictures you will enter later, or `[]` for a model alone. Each listed view must belong to this scene. |
 | `match` | How the views morph without an authored transition (default `{ by: 'key', text: 'whole' }`, a [`Match`](MATCHING.md): keyed parts keep their identity, and a keyed word that changes is replaced) |
 | `runTime` | Each event's morph or transition in seconds (default 0.6), or a function of `{ event, before, after }` |
 | `liveStart` | Set to `'start'` to let reader events begin at the model's `start` even when the step's resting state can still move. The guided replay stays authored. Reset restores the step's picture and clears the event log. Omit it for the usual resting-state start and automatic fallback at a terminal state. |

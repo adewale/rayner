@@ -209,14 +209,13 @@ export default class GnomeFilesExplainer extends Scene {
     await s.clear();
     const d = await s.show({ source: source(j) }, { box: 'full' });
     // The journey's view marks each task the state scores as a give-up, the report's black.
-    const journeyView = s.diagramView(d, (st) => ({
+    s.diagramView(d, (st) => ({
       marks: Object.fromEntries(
         (st.journey ?? []).flatMap(([, score], i) =>
           score === SCORE.black ? [[`task:task-${i}`, { color: s.look.bad, as: 'gave up' }]] : [],
         ),
       ),
     }));
-    this.state.journey = shown.map(({ n, score }) => [n, score]);
-    await journeyView.sync({ runTime: 0.45 });
+    await s.change({ state: { ...this.state, journey: shown.map(({ n, score }) => [n, score]) }, runTime: 0.45 });
   }
 }

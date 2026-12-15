@@ -110,9 +110,7 @@ export default class LayoutDirectionExplainer extends Scene {
       line: `Follow Field as both cards change from ${INITIAL} to ${UPDATED}.`,
       caption: `Change the digits. Field stays on the ${rtl ? 'right' : 'left'} in Start and on the left in End. Switch the stage direction and watch which label follows it.`,
     });
-    this.state.field = UPDATED;
-    this.shown.lit = 'Field';
-    await this.play(start.sync(), end.sync());
+    await s.change({ state: { ...this.state, field: UPDATED }, shown: { lit: 'Field' } });
     measure();
 
     // 4. The countercase: physical regions do not follow the stage.

@@ -2,9 +2,30 @@
 
 For a picture that follows the same model throughout a story, give `stage(this).steps(list, { draw })` one drawing. [The bucket](DOMAIN-MODEL.md#state-presentation-and-a-picture) shows how an author can change the count or the label independently. [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle) sends moves and lets the model compute the new state.
 
+## One change, several pictures
+
+In the [cinema](../recipes/how-rayner-works/scene.ts), the seating plan and the sign read the same facts. To play a recording of the first move, start with Ada in A and Bo in C.
+
+```ts
+await s.enter(seats, sign);
+await s.change({ state: { ada: 'B', bo: true } });
+```
+
+Each drawing takes `(state, context, shown)`, just like the shared drawing in `steps`. The count stays still. To let a reader choose moves, enter the same drawings and use the [rule](../recipes/how-rayner-works/model.ts) instead of recording the outcome.
+
+```ts
+await s.enter(seats, sign);
+const cinema = new Machine(this, { events, next });
+await cinema.send('Move Ada');
+```
+
+A change supplies a complete `state`, a complete `shown`, or both. An omitted input keeps its value. For example, `await s.change({ shown: {} })` clears optional emphasis. To retain other fields when changing one, use `await s.change({ state: { ...this.state, ada: 'B' } })`.
+
+Rayner copies the supplied inputs when you call `change`. When it plays, it applies them together and redraws the scene's attached model pictures, including cards, code and diagrams drawn from state. An unchanged picture stays still. Give a moving part a stable key so the reader can follow it. Static objects, removed pictures and a step’s local example stay independent. Enter at least one model drawing first.
+
 ## Direct control of a view
 
-When two readouts must change together or a diagram needs its own timing, you can control a view directly. `const v = s.view(draw)`
+Keep a handle when a particular picture needs its own timing, placement or inspection. Direct assignment alone does not animate anything. `const v = s.view(draw)`
 builds the first picture. Show it once with `await s.enter(v)`. Change the
 state, then `await v.sync()` to let the reader see what changed.
 
@@ -62,9 +83,10 @@ Decide where the next state comes from.
 | --- | --- | --- |
 | A sequence of examples | `await s.steps([...])` | Each step has its own state, leaving `this.state` alone. In one list, consecutive default cards of the same kind update in place. A custom `draw(state, context)` starts on a clear stage. |
 | One drawing follows the model | `await s.steps(list, { draw })` | Changing `state` or `shown` updates the picture. A caption alone leaves it still. |
+| Several pictures share the same state | `await s.enter(left, right)` with two drawings, then `await s.change({ state })` | Each drawing reads the same facts. |
 | A manually placed view changes | Assign `this.state` or one field, then `await v.sync()` | The same readout follows successive values, as in the [choreography recipe](../recipes/choreography.ts). |
 | A reader chooses an event | Use a [`Machine`](MACHINES.md). In the scene, use `await machine.send(event)` or `await machine.sendSequence(events)`. | Each event takes its turn and shows the state that `next` computes. `rayner check` explores events within the declared limit. |
-| A value changes continuously | `await v.tween(stateAt)`, or `await tweenState(scene, stateAt, { views })` for several views | A fresh drawing at each sample keeps a dot [on its circle](CHOREOGRAPHY.md#following-one-number). |
+| A value changes continuously | `await v.tween(stateAt)`, or `await tweenState(scene, stateAt)` for several views | A fresh drawing at each sample keeps a dot [on its circle](CHOREOGRAPHY.md#following-one-number). |
 | An event needs a particular order of motion | In the [transition](MACHINES.md#refused-events-bounds-and-authored-transitions), use `const c = t.choreograph(v)`. | Use `c.follow` to move keyed parts with a sampled value. `c.rest()` brings the remaining parts to their final positions. |
 
 In `s.steps([...])`, TypeScript infers each `draw` input from that step’s `state`.
@@ -91,8 +113,7 @@ function request(before: Comparison, key: Key): Comparison {
   };
 }
 
-this.state = request(this.state, 'D');
-await this.play(left.sync(), right.sync(), stream.sync());
+await s.change({ state: request(this.state, 'D') });
 ```
 
 The three named views (`cache:lru`, `cache:mru`, `cache:stream`) project the same committed input.
@@ -123,13 +144,13 @@ view.tween((t) => state, { runTime, rateFunc }?)   // an Action: the state at t,
 tweenState(scene, (t) => state, { views: [a, b], runTime, rateFunc }) // one model sample shared by several views; TweenStateOptions
 ```
 
-Use `await v.sync()` for a visible change. If the state changed after construction
+Use `await v.sync()` to update just that view after a direct assignment. If the state changed after construction
 but before the view appears, call `v.rebuild()` to replace its child immediately.
 Both respect the view’s [placement](#placement).
 
 For several pictures of one continuously changing model, use `tweenState` from
-`rayner/explain`. It samples `stateAt(t)` once and gives that state to every listed
-view before drawing the frame. Each view must belong to the same scene. Two
+`rayner/explain`. It samples `stateAt(t)` once and gives that state to every attached model
+view before drawing the frame. Supply `views` to select a subset. Each view must belong to the same scene. Two
 simultaneous `view.tween` calls would both replace that scene's whole state, so the
 scheduler refuses them before either sampler runs; sequence them or use one shared
 sampler. The same write check covers a machine's state adoption. Ordinary unrelated

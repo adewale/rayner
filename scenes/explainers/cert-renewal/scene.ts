@@ -260,9 +260,8 @@ export default class CertRenewalExplainer extends Scene {
     // One diagram at a time. Each annotation is the complete picture at rest.
     const annotate = (d: Diagram, picture: DiagramPicture) => {
       this.shown.diagram = {};
-      const view = s.diagramView(d, (_, shown) => field(shown, 'diagram'));
-      this.shown.diagram = picture;
-      return view.sync();
+      s.diagramView(d, (_, shown) => field(shown, 'diagram'));
+      return s.change({ shown: { ...this.shown, diagram: picture } });
     };
     const chosenRule = { marks: { [`task:${rule}`]: { color: colours.emphasis, as: 'the chosen rule' } } };
     const f30 = summarize('fixed30', key), frac = summarize('fraction', key);
@@ -290,14 +289,13 @@ export default class CertRenewalExplainer extends Scene {
     });
     const chart = await s.show({ source: oneRenewal }, { box: regionBox('top', { bottom: -0.25 }) });
     this.shown.code = { version: 'old', focus: [2, 3] };
-    const panels = [];
     for (const side of columns) {
-      panels.push(await s.code((_, shown) => {
+      await s.code((_, shown) => {
         const { version, focus, titles } = field(shown, 'code');
         const panel = version === 'old' ? listing(OLD_CODE, 4, side, focus) : listing(NEW_CODE, 5, side, focus);
         const title = titles?.[side];
         return { ...panel, title, at: regionBox(side, { top: -0.35 }), width: 6, key: 'code:' + side };
-      }));
+      });
     }
     await annotate(chart, { notes: [{ id: 'task:c2', text: `replaced at day ${days(ninety.renewsAt)}`, side: 'right' }] });
     this.state.oldRule = { due: ninety.due, renewsAt: ninety.renewsAt };
@@ -341,8 +339,7 @@ export default class CertRenewalExplainer extends Scene {
     // The chart's view fades out, its note with it.
     await chart.hide();
     delete this.shown.diagram;
-    this.shown.code = { version: 'old', focus: [7, 8], titles: { left: 'The 30-day default', right: 'The expiry test' } };
-    await this.play(...panels.map(p => p.sync()));
+    await s.change({ shown: { ...this.shown, code: { version: 'old', focus: [7, 8], titles: { left: 'The 30-day default', right: 'The expiry test' } } } });
     // The rows' state first: the picture is a view of it.
     this.state.margin = { rows, renewsAt: renewsHere };
     const marginState = (st: CertState) => field(st, 'margin');
@@ -392,8 +389,7 @@ export default class CertRenewalExplainer extends Scene {
     // The margin picture gives way to the replacements each rule makes, in the chart's place above the code.
     await this.play(new FadeOut(marginView, { runTime: 0.3 }));
     const replaced = await s.show({ source: replacements }, { box: regionBox('top', { bottom: -0.25 }) });
-    this.shown.code = { version: 'new', focus: [6, 9] };
-    await this.play(...panels.map(p => p.sync()));
+    await s.change({ shown: { ...this.shown, code: { version: 'new', focus: [6, 9] } } });
     // Each replacement's row names its rule and when it starts; the chosen rule's row is marked.
     await annotate(replaced, chosenRule);
     this.state.newRule = {

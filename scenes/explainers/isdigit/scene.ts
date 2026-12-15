@@ -213,8 +213,8 @@ export default class IsDigitExplainer extends Scene {
       key: 'transform',
     }));
     // What int() does with it: a view of the state's answer, where the stage's note went.
-    await s.enter(s.view((st, _shown, drawing) =>
-      new Text(answer(st).said, { fontSize: SIZE, color: drawing.look.soft, shaping: drawing.shaping }).moveTo([0, -3.55])), { runTime: 0.3 });
+    await s.enter((st, drawing) =>
+      new Text(answer(st).said, { fontSize: SIZE, color: drawing.look.soft, shaping: drawing.shaping }).moveTo([0, -3.55]), { runTime: 0.3 });
 
     // ------------------------------------------------------------------ the lineup
     // One row in lineup order; a bracket spans the characters each call accepts, which the model

@@ -36,7 +36,11 @@ For a new question, `rayner init --blank <folder>` connects the first picture an
 
 For values from a function or recording, use `stage(this).steps([...])` with `{ id, title, caption, state }` per step. Pick a short, stable `id` for links. Give `state` the named values a reader should see. The stage draws, describes and updates the rows. Add `line` only for a separate reading cue. Ask for a prediction before the title, caption or picture reveals the answer. Keep it optional.
 
-Give one unusual step its own `draw`. For one changing picture, pass `{ draw }` once to `steps` and put changed states in the list. For live moves, pass `{ draw, events, next }` and give steps the moves to `send` as in [Hanoi](../../scenes/tutorial/hanoi/scene.ts). Reach for [views](../../docs/VIEWS.md) or a [machine](../../docs/MACHINES.md) when you need to coordinate several drawings or specify exactly when to offer controls. Check the evidence on a phone and with reduced motion. [Writing guide](../../docs/WRITING.md) · [Review rubric](../../docs/EXPLAINER-RUBRIC.md)
+Give one unusual step its own `draw`. For one changing picture, pass `{ draw }` once to `steps` and put changed states in the list. For live moves, pass `{ draw, events, next }` and give steps the moves to `send` as in [Hanoi](../../scenes/tutorial/hanoi/scene.ts).
+
+When several pictures depend on the same facts, enter their drawing functions together with `await s.enter(seats, sign)`. Use `await s.change({ state })` for a recorded change or create a [machine](../../docs/MACHINES.md) after entry for reader moves. Change `shown` alone for emphasis. Each supplied input replaces that whole input. Reserve explicit [view handles](../../docs/VIEWS.md) for work such as a carefully timed reveal.
+
+Try to make two different states look identical in one picture. In the [cinema](../../recipes/how-rayner-works/scene.ts) the same vacancy count hides which seat is empty. Show what distinguishes the two cases, then change one fact that should affect both pictures. Check the evidence on a phone and with reduced motion. [Writing guide](../../docs/WRITING.md) · [Review rubric](../../docs/EXPLAINER-RUBRIC.md)
 
 ## Iterate at the scale of the edit
 

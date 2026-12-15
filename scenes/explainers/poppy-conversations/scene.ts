@@ -216,16 +216,14 @@ export default class Conversations extends Scene {
       caption:
         'Suppose the Company Agent had needed your account. It adds an authorization event; your agent signs you in and carries on in the same conversation with an access token. From then on the conversation belongs to agent.example, User ID usr_Q7c1vK and account A, whatever Session asks. Signed out, the agent gets a challenge to sign in again. Another User ID, or account B, gets 404, as if it did not exist.',
     });
-    this.shown = { owner: true };
-    await world.sync({ runTime: 0.8, match: { by: 'key', text: 'whole' } });
+    await s.change({ shown: { owner: true }, runTime: 0.8 });
 
     await this.step('close', {
       title: 'The original conversation resumes',
       line: 'A closed chat can still have an exchange in progress.',
       caption: 'Your agent waits for the reply before closing the small table, since a close can drop an unprocessed message. Closing the chat leaves the exchange intact. Return to “Read the two marks”. Press “Company asks for you”, then “Agent writes” to decline. Which role and author appear? Undo and try “Open Direct Conversation” instead.',
     });
-    this.shown = {};
-    await world.sync({ runTime: 0.6, match: { by: 'key', text: 'whole' } });
+    await s.change({ shown: {}, runTime: 0.6 });
     await play();
     machine.offer();
   }

@@ -4,6 +4,22 @@
 
 A picture projects the state. Animation lets you follow the change. Evidence tells you how far to trust the model. Try the [sorting tutorial](TUTORIAL.md), then change only the part that no longer expresses what you mean.
 
+## What would you need to remember?
+
+The [cinema](../recipes/how-rayner-works/scene.ts) has three seats. Ada can sit in A or B. Bo takes C or stays home.
+
+| Facts | Seating plan | Sign |
+| --- | --- | --- |
+| Ada in A, Bo here | Ada · empty · Bo | 1 seat free |
+| Ada in B, Bo here | empty · Ada · Bo | 1 seat free |
+| Ada in B, Bo away | empty · Ada · empty | 2 seats free |
+
+Cover the first two columns. Could you recover the opening row from the sign? The first two rows show why that fails. Now cover the last column. You can always reconstruct it from the facts. That makes the count a good thing to **derive**.
+
+The letters belong to seats. Ada's name belongs to her ticket. Giving those parts separate keys lets the reader follow her across a row that stays put. A highlight belongs in `shown` if changing it cannot change what anyone can do next.
+
+Try the same test on a basket and its total. What can you swap without changing the total? Which fact would be lost if the app saved only the price?
+
 ## Choose the smallest useful picture
 
 | What matters | What to write | Working example |
@@ -11,6 +27,7 @@ A picture projects the state. Animation lets you follow the change. Evidence tel
 | A few values | Give `stage(this).steps(...)` a `state` such as `{ Requests: 4, Hits: 1 }`. Rayner draws and describes the rows. | [Sorting](../scenes/tutorial/sort) |
 | One special picture | Give that step its own `draw(state, context)`. | [An empty bucket](#a-local-example-does-not-replace-the-model) |
 | One picture across several states | Give `steps` one `draw`. Each step supplies just the state or emphasis that changes. | [Comparing policies](WORKED-EXAMPLES.md#compare-two-policies) |
+| Several pictures share facts | Enter the drawings together. Give `s.change({ state })` the next state once. | [Two caches and their request history](../scenes/explainers/cache-policies/scene.ts) |
 | Readers choose the next move | Give the drawing the same `events` and `next` used by the model. Put the moves to play in a step’s `send` list. | [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle) |
 
 Keep an unchanged object still unless moving it helps explain the change. Follow a disk as it moves or hold a landmark steady as the camera turns. Show events together when their timing matters. For readers using reduced motion, preserve identities, order and outcomes in the resting picture and words.

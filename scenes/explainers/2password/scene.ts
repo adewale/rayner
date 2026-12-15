@@ -82,11 +82,10 @@ export default class PasswordExplainer extends Scene {
       ['Find', 'Op'],
     ];
     await boundary.walk(handled);
-    const boundaryView = s.diagramView(boundary, (_state, shown) => shown);
-    this.shown.marks = boundary.trail(handled);
-    await boundaryView.sync();
+    s.diagramView(boundary, (_state, shown) => shown);
+    await s.change({ shown: { ...this.shown, marks: boundary.trail(handled) } });
     // The listing changes when find returns. Match membership and suggestion rows come from its reply.
-    const listing = await s.code(({ found }) => {
+    await s.code(({ found }) => {
       const W = 14;
       const cell = (title: string) => {
         if (found?.matches.some(m => m.title === title && 'queries' in m && m.queries.includes(hitQuery))) return 'match';
@@ -117,10 +116,8 @@ export default class PasswordExplainer extends Scene {
       line: `${match.title} contains every word of “${hitQuery}”; ${near} is ${editWords} from “${missQuery}”.`,
       caption: `${match.title} contains every word of “${hitQuery}”, so it matches. No title contains “${missQuery}”, so find compares spellings instead: “${missQuery}” is ${editWords} from “${word}”, close enough that ${near} comes back as a suggestion. Both answers compare the query with titles; neither looks at a secret.`,
     });
-    this.shown.dim = ['Agent', 'Find'];
-    await boundaryView.sync();
-    this.state.found = found;
-    await listing.sync();
+    await s.change({ shown: { ...this.shown, dim: ['Agent', 'Find'] } });
+    await s.change({ state: { ...this.state, found } });
 
     // What reached the agent: every sample value, searched for in find's printed result.
     const values = items.flatMap((i) => i.fields.map((f) => f.value));
@@ -159,15 +156,14 @@ export default class PasswordExplainer extends Scene {
       { box: 'full' },
     );
     const reply = 'message:T->A#0';
-    const sequenceView = s.diagramView(sequence, state => state.leaked === undefined ? {} : {
+    s.diagramView(sequence, state => state.leaked === undefined ? {} : {
       marks: { [reply]: sequence.emphasis },
       notes: [
         { id: 'O', text: `${having(state, 'found').found.opCalls.length} calls, ${counted(approvals, 'approval')}`, side: 'right' },
         { id: reply, text: `secret values: ${state.leaked || 'none'}`, side: 'below' },
       ],
     });
-    this.state.leaked = leaked;
-    await sequenceView.sync();
+    await s.change({ state: { ...this.state, leaked } });
 
     await this.step('run', {
       title: 'op swaps the reference for the key as it starts the app',
@@ -177,7 +173,7 @@ export default class PasswordExplainer extends Scene {
     await s.clear();
     this.state.argv = launched.argv;
     const invocation = ['2password run --env API_KEY=\\', `"${ref}" \\`, '  -- app'];
-    const command = await s.code(state => ({
+    await s.code(state => ({
       lines: [...invocation, `→ ${having(state, 'argv').argv.join(' ')}`],
       at: 'top',
       size: 0.3,
@@ -208,7 +204,6 @@ export default class PasswordExplainer extends Scene {
       new Create(s.keep(pass, { describe: 'An arrow from op’s environment to the app’s' })),
       s.enter(child),
     );
-    this.state.childEnv = launched.childEnv;
-    await command.sync();
+    await s.change({ state: { ...this.state, childEnv: launched.childEnv } });
   }
 }

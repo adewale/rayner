@@ -139,11 +139,11 @@ Several views can follow the same model without competing state writers:
 ```ts
 import { tweenState } from 'rayner/explain';
 await tweenState(this, (t) => ({ angle: Math.PI * t }), {
-  views: [orbit, angleReadout], runTime: 1, rateFunc: linear,
+  runTime: 1, rateFunc: linear,
 });
 ```
 
-`tweenState` samples one state and redraws all listed views from it. Each view must
+`tweenState` samples one state and redraws all attached model pictures from it. Supply `views: [orbit, angleReadout]` to select just those two. Each view must
 read this scene's model, and appear once. It reserves the model write as well as the
 pictures, so a simultaneous tween or machine state adoption is refused. Its targets
 are the pictures on screen when its turn begins, including pictures swapped in by

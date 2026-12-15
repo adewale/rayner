@@ -178,7 +178,7 @@ export default class QuotientFamilialExplainer extends Scene {
     };
     const flowOf = (sh: QfShown) => field(sh, 'flow');
     this.shown.flow = { current: [], walked: [], dim: null } satisfies FlowShown;
-    const flowView = s.diagramView(flow, (_st, sh) => {
+    s.diagramView(flow, (_st, sh) => {
       const f = flowOf(sh);
       return {
         marks: { ...flow.trail(f.walked), ...Object.fromEntries(f.current.map((id) => [id, { color: flow.emphasis, as: 'étape en cours' }])) },
@@ -186,8 +186,7 @@ export default class QuotientFamilialExplainer extends Scene {
       };
     });
     const showFlow = async (change: Partial<FlowShown>) => {
-      this.shown.flow = { ...flowOf(this.shown), ...change };
-      await flowView.sync();
+      await s.change({ shown: { ...this.shown, flow: { ...flowOf(this.shown), ...change } } });
     };
     /** The pipeline's hops walked, the token first, then the trail they leave added to the state. */
     const walkFlow = async (hops: [string, string][], change: Partial<FlowShown> = {}, parallel = false) => {
@@ -200,12 +199,11 @@ export default class QuotientFamilialExplainer extends Scene {
      */
     const chartView = (d: Diagram, name: 'barsMarked' | 'capMarked', as: string) => {
       this.shown[name] = [];
-      const v = s.diagramView(d, (_st, sh) => ({
+      s.diagramView(d, (_st, sh) => ({
         marks: Object.fromEntries(field(sh, name).map((id) => [id, { color: d.emphasis, as }])),
       }));
       return async (marked: string[]) => {
-        this.shown[name] = marked;
-        await v.sync();
+        await s.change({ shown: { ...this.shown, [name]: marked } });
       };
     };
     /** A chart hidden: its view fades with its marks, and they leave `shown`. */
@@ -563,7 +561,7 @@ export default class QuotientFamilialExplainer extends Scene {
     const yamlOpts = { at: regionBox('full', { right: 0.2 }), align: 'top', size: 0.21, fitHeight: true } as const;
     this.shown.bareme = 2024;
     const width = code(s.drawing, yaml(2024), yamlOpts).panel.width();
-    const baremeView = await s.code((_st, sh) => {
+    await s.code((_st, sh) => {
       const year = field(sh, 'bareme'),
         lines = yaml(year);
       return {
@@ -573,8 +571,7 @@ export default class QuotientFamilialExplainer extends Scene {
         key: 'bareme',
       };
     });
-    this.shown.bareme = 2025;
-    await baremeView.sync({ runTime: 0.9 });
+    await s.change({ shown: { ...this.shown, bareme: 2025 }, runTime: 0.9 });
     this.state.impot2025 = r25.impot;
     // The thresholds, rates and parameters are the same in every scenario; the household's tax is its state.
     await s.card(state => {

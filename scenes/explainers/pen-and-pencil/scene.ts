@@ -204,9 +204,8 @@ export default class PenAndPencil extends Scene {
     const corner = code(s.drawing, WORLD.split('\n'), { at: [-7.55, 1.5, -2.95, 2.75], size: 0.3 });
     await s.enter(corner);
     const d = await s.show({ source: WORLD }, { box: CHART_BOX });
-    const layoutView = s.diagramView(d, (_, shown) => shown);
-    this.shown.marks = { [`period:period-${FOCUS}`]: { color: d.emphasis, as: 'measured' } };
-    await layoutView.sync({ runTime: 0.45 });
+    s.diagramView(d, (_, shown) => shown);
+    await s.change({ shown: { ...this.shown, marks: { [`period:period-${FOCUS}`]: { color: d.emphasis, as: 'measured' } } }, runTime: 0.45 });
     const [ex0, ey0, ex1] = focus.event.box;
     const width = s.keep(dimension(s.drawing, [ex0, ey0], [ex1, ey0], `${fmt(ex1 - ex0, 2)} units`, { offset: -0.3 }));
     await this.play(new Create(width, { runTime: 0.6, lagRatio: 0.1 }));
@@ -218,8 +217,7 @@ export default class PenAndPencil extends Scene {
     });
     await drop(width);
     // The mark goes first, then the diagram fades; hide fades the view that shows it.
-    delete this.shown.marks;
-    await layoutView.sync({ runTime: 0.3 });
+    await s.change({ shown: {}, runTime: 0.3 });
     await d.hide();
     const traced = await s.sketch(construction, {
       tool: 'pencil',

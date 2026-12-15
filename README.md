@@ -1,6 +1,6 @@
 # Rayner
 
-Rayner is for connecting explanations to executable, testable accounts of reality. Give readers a question they can investigate.
+Rayner turns a working model into an explanation people can play with.
 
 Test a TypeScript model against the system you’re explaining. Rayner draws its state and animates what changes. Readers can follow the story, try their own moves and share the moment that surprised them. The result is one HTML page of steps and a transcript, with no runtime network requests.
 
@@ -48,6 +48,14 @@ npm install --save-dev ../rayner/rayner-0.2.0.tgz
 In that project, start with `npx rayner init sort`. Use `npx rayner` wherever this guide uses `npm run rayner --` or `npm run --silent rayner --`.
 
 </details>
+
+## How Rayner works
+
+A cinema sign says **1 seat free**. Can you tell someone where to sit? Move Ada one seat to the right. The sign stays still. Now let Bo leave. Both the row and the sign change.
+
+[Run the example](recipes/how-rayner-works/scene.ts) with `npm run rayner -- preview recipes/how-rayner-works`. Try to produce the same sign with a different empty seat. Undo a move to compare.
+
+The author decides which facts to keep and what each picture shows. Rayner takes care of keeping the pictures together. In this example [the rule](recipes/how-rayner-works/model.ts) knows nothing about drawing, and [the drawings](recipes/how-rayner-works/picture.ts) know nothing about the order of moves.
 
 ## Start with what you have
 

@@ -13,7 +13,7 @@ import { identifierRule, isIdentifier } from './settings.ts';
 import { Group } from '../src/mobject.ts';
 import { linear } from '../src/rate.ts';
 import type { Scene, SceneInputs } from '../src/scene.ts';
-import { turnAction, ViewSync } from './view.ts';
+import { modelViews, turnAction, ViewSync } from './view.ts';
 import type { View } from './view.ts';
 import type { Action } from './action.ts';
 import type { Mobject } from '../src/mobject.ts';
@@ -92,8 +92,9 @@ interface MachineInput<S extends object, E extends string> {
   transition?: EventTransition<S, E> | MachineSpec<S, E>['transition'];
   /** Keyed context that must be present or absent during an actual travel beat. Evaluated by rayner check at the event's turn. */
   motion?: (t: Pick<Transition<S, E>, 'event' | 'before' | 'after' | 'target'>) => readonly MotionRule[];
-  /** Pictures of the scene's state, made with view(scene, draw), synced after each event. */
-  views: readonly View<Mobject, S>[];
+  /** Defaults to the model pictures on screen when the machine is made. Pass an
+   * explicit list for a subset, a machine made before entry, or a model-only run. */
+  views?: readonly View<Mobject, S>[];
   /**
    * How the views morph when an event has no authored transition (default
    * `{ by: 'key', text: 'whole' }`: keyed parts keep their identity, and a keyed Text whose words
@@ -113,6 +114,7 @@ interface MachineInput<S extends object, E extends string> {
 /** The event-indexed form. A shared rule passed to the constructor becomes a map here. */
 export interface MachineSpec<S extends object, E extends string> extends MachineInput<S, E> {
   start: S;
+  views: readonly View<Mobject, S>[];
   transition?: Partial<Record<E, EventTransition<S, E>>>;
 }
 
@@ -269,10 +271,13 @@ export class Machine<S extends object, E extends string> {
     if (spec.observe !== undefined && typeof spec.observe !== 'function') throw new TypeError('new Machine(): observe must be a pure function');
     // A structurally compatible View may belong to a different scene; its sync would read that
     // scene while this machine updates this one. Reject the mismatch before registering it.
-    if (spec.views.some((view) => !view.belongsTo(scene)))
+    const views = spec.views === undefined ? modelViews(scene) : spec.views;
+    if (!views.length && spec.views === undefined)
+      throw new RangeError('new Machine(): enter the model pictures first, or pass views explicitly (use [] for a model without pictures)');
+    if (views.some((view) => !view.belongsTo(scene)))
       throw new RangeError('new Machine(): every view must belong to this scene; make it with view(scene, draw)');
     this.scene = scene;
-    this.spec = frozenSpec(spec, scene);
+    this.spec = frozenSpec(spec, scene, views);
     machinesOf(scene).push(this as unknown as Machine<object, string>);
   }
 
@@ -520,7 +525,7 @@ function frozenMatch(match: Match = { by: 'key', text: 'whole' }): Match {
  * labels and transitions are frozen copies too, and whose `start` is copied at construction and again
  * at every read, so neither the caller nor a reader can change what the machine explores.
  */
-function frozenSpec<S extends object, E extends string>(spec: MachineInput<S, E>, scene: SceneInputs<S>): MachineModel<S, E> {
+function frozenSpec<S extends object, E extends string>(spec: MachineInput<S, E>, scene: SceneInputs<S>, views: MachineSpec<S, E>['views']): MachineModel<S, E> {
   const { transition, start: origin, match, runTime = 0.6, ...fields } = spec;
   const events = Object.freeze([...spec.events]);
   const transitions = typeof transition === 'function'
@@ -533,7 +538,7 @@ function frozenSpec<S extends object, E extends string>(spec: MachineInput<S, E>
     match: frozenMatch(match),
     get start() { return copy(start); },
     events,
-    views: Object.freeze([...spec.views]),
+    views: Object.freeze([...views]),
     ...(spec.labels ? { labels: Object.freeze({ ...spec.labels }) } : {}),
     ...(transitions ? { transition: Object.freeze(transitions) } : {}),
   });

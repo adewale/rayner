@@ -22,6 +22,17 @@ class TypedState extends Scene {
     // @ts-expect-error every selected view must draw this model type
     tweenState(this, (t) => ({ count: t }), { views: [word] });
     const s = stage(this);
+    await s.enter(st => new Rectangle({ width: st.count }), (st, _context, sh) => new Rectangle({ width: st.count + sh.label.length }));
+    await s.change({ state: { count: 2 }, shown: { label: 'two' } });
+    // @ts-expect-error a change needs a model or presentation
+    s.change({});
+    // @ts-expect-error the model is a complete replacement
+    s.change({ state: {} });
+    // @ts-expect-error presentation fields do not belong in the model
+    s.change({ state: { label: 'two' } });
+    // @ts-expect-error a drawing must accept this model
+    s.enter((st: { other: number }) => new Rectangle({ width: st.other }));
+    await tweenState(this, t => ({ count: t }));
     await s.steps([
       { id: 'count', title: 'Count', line: 'Count.', caption: 'Count.', state: { n: 2 }, draw: (st) => new Rectangle({ width: st.n }) },
       { id: 'name', title: 'Name', line: 'Name.', caption: 'Name.', state: { label: 'three' }, draw: (st) => new Rectangle({ width: st.label.length }) },

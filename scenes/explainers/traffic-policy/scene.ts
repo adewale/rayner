@@ -203,11 +203,10 @@ export default class TrafficPolicyExplainer extends Scene {
     await s.clear();
     const d = await s.show({ source: cluster(counts, policy) }, { box: DIAGRAM });
     const clusterView = () => s.diagramView(d, (_, shown) => shown);
-    let diagram = clusterView();
+    clusterView();
     // A route replaces the previous marks. Its notes arrive afterwards, over those marks.
     const showCluster = (picture: DiagramPicture) => {
-      this.shown = picture;
-      return diagram.sync();
+      return s.change({ shown: picture });
     };
     const mark = (ids: string[], color: string, as: string) =>
       showCluster({ marks: Object.fromEntries(ids.map(id => [id, { color, as }])) });
@@ -443,7 +442,7 @@ export default class TrafficPolicyExplainer extends Scene {
     }
     await s.clear();
     await d.reveal('rest');
-    diagram = clusterView();
+    clusterView();
     await followRequest();
     this.state.seen = seenSource(policy, ingress);
     await annotate([

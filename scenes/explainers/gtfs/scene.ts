@@ -170,7 +170,7 @@ export default class GtfsExplainer extends Scene {
 
     /** The right column as a view of the step's state: check compares its words with the state at each step's end. */
     const column = async (rows: (st: GtfsState) => readonly (string | { head: string })[]) => {
-      await s.enter(s.view((st, _shown, drawing) => drawColumn(rows(st), drawing.look)));
+      await s.enter((st, drawing) => drawColumn(rows(st), drawing.look));
     };
 
     const drawEr = (_st: GtfsState, shown: DiagramPicture) => shown;
@@ -206,11 +206,10 @@ export default class GtfsExplainer extends Scene {
       caption: `On ${shortDate(before)} ${wasServices.length === 2 ? 'both timetables run' : wasServices.length ? `only ${wasServices[0]} runs` : 'neither runs'}. In calendar.txt the ${weekday(date)} column shows ${patternForDate}. A 1 schedules service and a 0 leaves it off. ${exceptionSummary}`,
     });
     this.state.day = { date: before, running: was.map(t => t.trip_id!) };
-    const summary = s.view((st, _shown, drawing) => {
+    await s.enter((st, drawing) => {
       const day = field(st, 'day');
       return drawDaySummary(day.date, FEED.routes.length, day.running.length, FEED.trips.length, drawing);
     });
-    await s.enter(summary);
 
     // ------------------------------------------------------------------ day
     const edits = ganttEdits(FEED, before, date);
@@ -232,9 +231,9 @@ export default class GtfsExplainer extends Scene {
           : ''
       } The 8:00 departure still appears in stop_times.txt. Its trip AB1 ${running.includes('FULLW') ? 'runs' : 'cannot run'} because FULLW is ${running.includes('FULLW') ? 'active' : 'inactive'}.`,
     });
-    this.state.day = { date, running: tripsToday.map(t => t.trip_id!), edits: edits.length };
+    const selectedDay = { date, running: tripsToday.map(t => t.trip_id!), edits: edits.length };
     // Keep the same route card while only the date and active-trip count change.
-    await summary.sync({ staged: false });
+    await s.change({ state: { ...this.state, day: selectedDay }, staged: false });
 
     // The complete timetable is available in Details, after the main comparison has been read whole.
     await this.step('day-chart-before', { kind: 'detail', title: `Trip times on ${longDate(before)}`, caption: 'One bar per trip, grouped by service_id. A repeating trip spans the hours vehicles leave its first stop; a one-off trip spans its first departure to last arrival. A bar marked no service does not run on this date.' });
@@ -259,9 +258,8 @@ export default class GtfsExplainer extends Scene {
     const er = await s.show({ source: ER }, { box: LEFT });
     // The calendar the trip's service_id points to is in view too, whole, for the next step.
     await er.enlarge(['entity:ROUTE', 'entity:TRIP', 'entity:CALENDAR'], { zoom: ZOOM });
-    const erView = s.diagramView(er, drawEr);
-    this.shown.marks = { 'rel:ROUTE-TRIP#0': er.emphasis };
-    await erView.sync();
+    s.diagramView(er, drawEr);
+    await s.change({ shown: { ...this.shown, marks: { 'rel:ROUTE-TRIP#0': er.emphasis } } });
     // `ab1`: the trip the column follows, as trips.txt has it.
     this.state.tripsByRoute = Object.fromEntries(tripsByRoute);
     this.state.ab1 = { route_id: ab1Row.route_id, service_id: ab1Row.service_id };
@@ -303,12 +301,10 @@ export default class GtfsExplainer extends Scene {
         .join(', and ')}.`,
     });
     await s.clearOverlays();
-    this.shown = {};
-    await erView.sync();
+    await s.change({ shown: {} });
     await s.liveDiagram(er, () => er.enlarge(['entity:CALENDAR', 'entity:CALENDAR_DATE', 'entity:TRIP'], { zoom: ZOOM }));
     const either = { color: er.emphasis, as: 'either table' };
-    this.shown.marks = { 'rel:CALENDAR-TRIP#0': either, 'rel:CALENDAR_DATE-TRIP#0': either };
-    await erView.sync();
+    await s.change({ shown: { ...this.shown, marks: { 'rel:CALENDAR-TRIP#0': either, 'rel:CALENDAR_DATE-TRIP#0': either } } });
     this.state.services = services;
     await column((st) => field(st, 'services').flatMap((x) => [{ head: `${x.id}, ${x.trips} trips` }, `In ${where(x)}`]));
 
@@ -341,7 +337,7 @@ export default class GtfsExplainer extends Scene {
     this.shown = {};
     const calendar = SAMPLE_FEED['calendar.txt']!.split('\n');
     const rows = ['# calendar.txt', ...calendar, '# calendar_dates.txt', ...SAMPLE_FEED['calendar_dates.txt']!.split('\n')];
-    const tables = await s.code(st => {
+    await s.code(st => {
       const on = field(st, 'day').date;
       const applies = FEED.calendarDates.findIndex(r => r.date === on && st.today?.some(x => x.serviceId === r.service_id && x.exception));
       return {
@@ -351,8 +347,7 @@ export default class GtfsExplainer extends Scene {
           : { lines: calendar.length + 3 + applies, as: 'applies on this date' },
       };
     });
-    this.state.today = today;
-    await tables.sync();
+    await s.change({ state: { ...this.state, today } });
     await s.card(st => {
       const { date: on, running: trips } = field(st, 'day');
       return {
@@ -419,9 +414,8 @@ export default class GtfsExplainer extends Scene {
     await s.clear();
     await er.reveal('rest');
     await er.enlarge(['entity:TRIP', 'entity:STOP_TIME', 'entity:STOP', 'entity:FREQUENCY'], { zoom: ZOOM });
-    const stops = s.diagramView(er, drawEr);
-    this.shown.marks = { 'rel:TRIP-STOP_TIME#0': er.emphasis, 'rel:STOP-STOP_TIME#0': er.emphasis };
-    await stops.sync();
+    s.diagramView(er, drawEr);
+    await s.change({ shown: { ...this.shown, marks: { 'rel:TRIP-STOP_TIME#0': er.emphasis, 'rel:STOP-STOP_TIME#0': er.emphasis } } });
     // `bands`: the frequencies.txt rows of the two repeating trips, which the column gives as headways.
     this.state.stopTimes = {
       AB1: ab1,

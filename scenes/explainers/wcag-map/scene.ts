@@ -175,21 +175,19 @@ export default class WcagMapExplainer extends Scene {
     let topics = mapTopics(t20);
     const d = await s.show({ source: source(topics) }, { box: 'full' });
     this.state.v20 = t20;
-    const mapView = s.diagramView(d, (_st, shown) => shown);
+    s.diagramView(d, (_st, shown) => shown);
     const mark = (ids: string[], color: string, as: string) =>
       Object.fromEntries(ids.map(id => [id, { color, as }]));
     // Remove earlier annotations before moving their topics. Version maps share a root and
     // explicit edits. Opening one guideline changes the root and keeps matching topic IDs.
     const morphMap = async (next: Topic[], marks: DiagramPicture['marks']) => {
       if (Object.keys(this.shown).length) {
-        this.shown = {};
-        await mapView.sync();
+        await s.change({ shown: {} });
       }
       const options = topics[0]!.id === next[0]!.id ? { ops: edits(topics, next) } : {};
       await s.liveDiagram(d, () => d.morph({ source: source(next) }, options));
       topics = next;
-      this.shown = { marks };
-      await mapView.sync();
+      await s.change({ shown: { marks } });
     };
 
     // ------------------------------------------------------------------ 2.1
@@ -234,8 +232,7 @@ export default class WcagMapExplainer extends Scene {
         '4.1.1 asked for well-formed markup: complete start and end tags, correct nesting, no duplicate attributes, unique ids. W3C’s note says assistive technology no longer needs to parse HTML directly, so those problems are gone or covered by other criteria. Anyone held by policy to 2.0 or 2.1 may still need to test and report it.',
     });
     this.shown.dim = ['root', pid('4'), gid('4.1')];
-    this.shown.notes = [{ id: gid('4.1'), text: '4.1.1 Parsing removed', side: 'below' }];
-    await mapView.sync();
+    await s.change({ shown: { ...this.shown, notes: [{ id: gid('4.1'), text: '4.1.1 Parsing removed', side: 'below' }] } });
     this.state.removed = c22.removed;
 
     // ------------------------------------------------------------------ one guideline

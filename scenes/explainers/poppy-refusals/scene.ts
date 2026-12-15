@@ -201,8 +201,7 @@ export default class Refusals extends Scene {
       },
       caption: 'In our example the library treats 401 as a bad access token. Here the agent can keep the token and repair the signature. If the Session itself has ended, would signing again recover its cart?',
     });
-    this.shown = { whatIf: true };
-    await world.sync({ runTime: 0.8 });
+    await s.change({ shown: { whatIf: true }, runTime: 0.8 });
 
     await this.step('ended', {
       title: 'Second 400. An ended Session',

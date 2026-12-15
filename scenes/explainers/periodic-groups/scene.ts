@@ -121,12 +121,8 @@ export default class PeriodicGroupsExplainer extends Scene {
     this.table = table;
     this.notes = notes;
     await s.enter(table, notes, { runTime: 0.8, describe: () => sayPeriodic(this.state, followed) });
-    // Commit one change to the table and its explanation together, keeping all cell keys.
-    const show = async (next: PeriodicState, runTime: number) => {
-      this.state = next;
-      const motion = { runTime, match: samePlace, staged: false };
-      await this.play(table.sync(motion), notes.sync(motion));
-    };
+    const show = (state: PeriodicState, runTime: number) =>
+      s.change({ state, runTime, match: samePlace, staged: false });
 
     // ---- 2. fill: every electron in order, the runs laid side by side in rows -------------
     const own = filling.map((sub) => sub.electrons);

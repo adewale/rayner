@@ -133,13 +133,13 @@ export default class GlyphExplainer extends Scene {
     // how the step shows them (this.shown).
     this.state = { ...measuring };
     this.shown.lit = named(stems);
-    await s.enter(s.view((st, sh, drawing) =>
+    await s.enter((st, drawing, sh) =>
       card(drawing, Object.entries(field(st, 'gains')).map(([name, gain]) => [name, signed(gain)]), {
         at: [-4.6, -4.25, 4.6, -1.3],
         title: `${NAME.mono} − ${NAME.sans}: +${total.toFixed(2)} units`,
         lit: sh.lit == null ? null : { row: sh.lit },
         key: 'gains',
-      })), { runTime: 0.35 });
+      }), { runTime: 0.35 });
 
     // 3. The same letter, two outlines: the prediction.
     await s.steps([shapeFrame], { kind: 'detail' });

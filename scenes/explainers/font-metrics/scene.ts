@@ -167,14 +167,14 @@ export default class FontMetrics extends Scene {
       };
     });
     const shapes = d.snapshot.parts.flatMap(p => p.shapes);
-    this.state.stretch = Object.fromEntries(
+    const stretch = Object.fromEntries(
       WORDS.map(([, text]) => {
         const run = shapes.find((sh) => sh.textRun?.text === text)!.textRun!;
         const natural = new Text(text, { fontSize: run.size, shaping: drawing.shaping }).advance();
         return [text, (run.width ?? natural) / natural];
       }),
     );
-    await dv.sync({ runTime: 0.35 });
+    await s.change({ state: { ...this.state, stretch }, runTime: 0.35 });
     const subjects = new Set([d.link(WORDS[0][0], WORDS[1][0]).id, ...WORDS.flatMap(([id]) => [id, `note:${id}`])]);
     s.opening(...dv.current.family().filter((m) => subjects.has(m.key ?? '')));
   }

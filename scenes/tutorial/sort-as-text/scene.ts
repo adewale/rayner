@@ -38,8 +38,7 @@ export default class SortAsText extends Scene {
         ? `With no compare function, ${answerOf(this)}. Compare "1" with "10". They start alike, so the shorter string comes first. Now compare "10" with "9". The first character decides it. "1" comes before "9".`
         : `With no compare function, ${answerOf(this)}, and 10 would go before 9. (a, b) => a - b compares them as numbers: 9 minus 10 is negative, so 9 comes before 10. A positive result would put 9 after 10.`,
     });
-    this.state = { ...this.state, sorted: true };
-    await picture.sync();
+    await s.change({ state: { ...this.state, sorted: true } });
 
     // The reader's buttons: each puts a number on the end of the array. Its sorted box flies down
     // from just under where the number joins the array, along the gap between the rows and down into
@@ -48,7 +47,6 @@ export default class SortAsText extends Scene {
       events: EVENTS,
       next,
       bound,
-      views: [picture],
       transition: t => {
         const n = t.event.slice(4), c = t.choreograph(picture), [x] = c.to(`array:${n}`).center(), [to] = c.to(`sorted:${n}`).center();
         return beats(c, flight(c, `sorted:${n}`, [[x!, -0.2], [to!, -0.2]]), { fresh: [`sorted:${n}`], lead: ['array:', 'sorted:'] });

@@ -321,19 +321,18 @@ export default class LanternExplainer extends Scene {
     const flowAt: Box = [-7.35, RULER_TOP + 0.2, 7.35, 2.95];
     const flow = await s.show({ source: FLOW }, { box: bleed(flowAt, [606.6, 222.7], [40, 40, 566.6, 182.7]) });
     inside(flow, ['Author', 'Browser', 'Trace', 'PNG'], flowAt, regionBox('top', { bottom: RULER_TOP }));
-    const flowView = s.diagramView(flow, (_, shown) => shown);
+    s.diagramView(flow, (_, shown) => shown);
     const paced: [string, string][] = [
       ['Clock', 'Browser'],
       ['Clock', 'Trace'],
     ];
     await flow.walk(paced, { parallel: true });
-    this.shown.marks = flow.trail(paced);
-    await flowView.sync();
+    await s.change({ shown: { ...this.shown, marks: flow.trail(paced) } });
     // Frame times from the scene's own fps; two sinks pace the same frames differently.
     this.state.frameAtSeek = run.seekAt;
     this.state.ruler = { fps: this.fps, times: Array.from({ length: 9 }, (_, n) => (n * 1000) / this.fps) };
     // The scene time of each frame the state records, and when each sink takes it.
-    await s.enter(s.view((st) => rulerPicture(field(st, 'ruler').times, RULER_TOP, c)));
+    await s.enter((st) => rulerPicture(field(st, 'ruler').times, RULER_TOP, c));
 
     await this.step('objects', {
       title: 'A frame is the shapes on stage, as the playing animations left them',
@@ -346,12 +345,11 @@ export default class LanternExplainer extends Scene {
     const classes = await s.show({ source: CLASSES }, { box: bleed(classesAt, [397.786, 370.7], [40, 40, 358, 331]) });
     inside(classes, ['Scene', 'Mobject', 'Animation', 'Sink'], classesAt, regionBox('full', { right: classesAt[2] + 0.3 }));
     this.shown = {};
-    const classesView = s.diagramView(classes, (_, shown) => shown);
+    s.diagramView(classes, (_, shown) => shown);
     for (const to of ['Mobject', 'Animation', 'Sink']) {
       const hop = [['Scene', to]] as const;
       await classes.walk(hop);
-      this.shown.marks = { ...this.shown.marks, ...classes.trail(hop) };
-      await classesView.sync();
+      await s.change({ shown: { ...this.shown, marks: { ...this.shown.marks, ...classes.trail(hop) } } });
     }
     // What the sink does with a frame, beside it: it reads; it never changes a mobject.
     const sinkBox = classes.get('Sink').box()!;
@@ -364,10 +362,8 @@ export default class LanternExplainer extends Scene {
       caption: `begin() copies the starting object. Each frame blends that copy with a fixed end by an amount set only by how far through its run time the animation is. Here rateFunc maps half the duration to half the distance. Try asking for that frame twice. Blending from the saved start gives the same position twice. Calling dot.shift(step) twice adds two steps.`,
     });
     await s.clearOverlays();
-    this.shown = {};
-    await classesView.sync();
-    this.shown.notes = [{ id: 'Animation', text: 'endpoints fixed at begin()', side: 'below' }];
-    await classesView.sync();
+    await s.change({ shown: {} });
+    await s.change({ shown: { ...this.shown, notes: [{ id: 'Animation', text: 'endpoints fixed at begin()', side: 'below' }] } });
     const anim = classes.get('Animation').box()!,
       mob = classes.get('Mobject').box()!;
     // Beside the two boxes it is about: begin() copies a mobject, and the frames blend from that copy.
@@ -386,8 +382,7 @@ export default class LanternExplainer extends Scene {
       { at: [anim[2] + 0.25, anim[1], anim[2] + 4.2, mob[3]], size: 0.19 },
     );
     // Scene and Sink stay as dimmed context around the two classes this step explains.
-    this.shown.dim = ['Mobject', 'Animation'];
-    await classesView.sync();
+    await s.change({ shown: { ...this.shown, dim: ['Mobject', 'Animation'] } });
     // Keep all four classes whole. The framed reader removes the stage heading, so it cannot
     // conceal context cut by an authored close-up; phone tours provide the closer reading views.
     await s.focus([-8, -4.5, 8, 4.5], { exact: true });

@@ -294,9 +294,13 @@
     },
     {
       "feature": "Pictures rebuilt from state",
-      "uses": "Use `s.steps(list, { draw })` for one picture. For direct control, use `s.view(draw)` on a stage or `view(scene, draw)` on its own, then `.sync()`. Check with `assertViewFollowsState` in `rayner/testing`.",
+      "uses": "Use `s.steps(list, { draw })` for one picture. For several, use `s.enter(left, right)` and `s.change({ state })`. Keep `s.view(draw)` and `.sync()` for individual timing. Check with `assertViewFollowsState` in `rayner/testing`.",
       "guide": "[Views](VIEWS.md)",
       "items": [
+        {
+          "label": "s.change",
+          "pattern": "\\bs\\.change\\("
+        },
         {
           "label": "s.view",
           "pattern": "\\bs\\.view\\("
@@ -643,7 +647,7 @@
     },
     {
       "feature": "One line of code lit",
-      "uses": "Draw `code(drawing, lines, { lit })` in `s.view` and sync when `lit` changes",
+      "uses": "Draw `code(drawing, lines, { lit })` in `s.view` and change the shared input with `s.change`",
       "guide": "[Code spans](CODE.md)",
       "scenes": [
         "trust-proxy"
@@ -917,7 +921,7 @@
     },
     {
       "feature": "A picture that follows the model's state",
-      "uses": "For one picture use `s.steps(list, { draw })`. The ring coordinates multiple views with `s.view(draw)`.",
+      "uses": "Use `s.steps(list, { draw })` for one picture or `s.change({ state })` for several. The ring uses `s.view(draw)` to time its readouts separately.",
       "guide": "[Views](VIEWS.md)",
       "scenes": [
         "ring-buffer"

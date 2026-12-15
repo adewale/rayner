@@ -80,8 +80,7 @@ export default class OAuthExplainer extends Scene {
     const redirect = flow.find(m => m.to === 'C' && 'code' in m.carries)!;
     const present = (_state: OAuthState, shown: OAuthShown) => shown;
     const update = async (view: View, picture: DiagramPicture) => {
-      this.shown = picture;
-      await view.sync({ runTime: 0.45 });
+      await s.change({ shown: picture, runTime: 0.45 });
     };
 
     // 1. The theft, before any fix: the code alone buys a token.
@@ -143,8 +142,7 @@ export default class OAuthExplainer extends Scene {
     const trail = derive.trail(hops);
     await update(deriveView, { marks: trail });
     await update(deriveView, { marks: { ...trail, C: CHALLENGE } });
-    this.shown.lit = 'code_challenge';
-    await values.sync({ runTime: 0.4 });
+    await s.change({ shown: { ...this.shown, lit: 'code_challenge' }, runTime: 0.4 });
 
     // The same messages supply both the arrows and the answer to the prediction.
     const attack = flow.filter(m => m.from === 'X' || m.to === 'X');
@@ -283,7 +281,6 @@ export default class OAuthExplainer extends Scene {
         INTERCEPT: 'App intercepts the redirect', CLIENT_REDEEMS: 'Client redeems the code', APP_REDEEMS: 'App redeems the code',
       },
       next: (st, event) => signInNext(signIn(st), event),
-      views: [sheet],
       // A token request travels there and its answer back (2.6 s); any other message travels once (1.4 s).
       runTime: ({ event }) => (event.endsWith('REDEEMS') ? 2.7 : 1.55),
       transition: t => {

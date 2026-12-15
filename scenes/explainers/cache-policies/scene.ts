@@ -33,12 +33,6 @@ export default class CachePolicies extends Scene {
       keyed(s.view((st, _shown, drawing) => drawRequests(drawing, st)), 'cache:stream'),
     ];
     const runTime = 0.3;
-    const play = async (steps: Comparison[]) => {
-      for (const next of steps) {
-        this.state = next;
-        await this.play(...views.map(v => v.sync({ runTime })));
-      }
-    };
     const full = fill.at(-1)!, order = full.lru.order;
     await this.step('full', {
       title: 'Same requests, two independent caches',
@@ -53,7 +47,7 @@ export default class CachePolicies extends Scene {
       describe: () => policies.map(p => `${p.toUpperCase()}: ${this.state[p].order.join(', ')}, ${this.state[p].hits} hits.`).join(' ')
         + ` Requests: ${this.state.history.join(', ')}.`,
     });
-    await play(fill);
+    for (const state of fill) await s.change({ state, runTime });
     await this.step('evict', {
       title: `${incoming} evicts opposite ends`, line: `${answer}.`,
       caption: `${answerOf(this)}. Find a single request that puts LRU ahead. Undo it and find one that puts MRU ahead. Look for a key present in only one row. Reset before trying the sequence below.`,
@@ -63,10 +57,10 @@ export default class CachePolicies extends Scene {
         answer: winner,
       },
     });
-    await play([eviction]);
+    await s.change({ state: eviction, runTime });
 
     new Machine(this, {
-      events: KEYS, next: request, views, runTime,
+      events: KEYS, next: request, runTime,
       // Check every prefix of the reader's four requests, including the empty one.
       limit: 1 + 4 + 16 + 64 + 256,
       bound: st => st.history.length >= requests.length ? 'Reset to compare another four requests' : undefined,
@@ -88,10 +82,10 @@ export default class CachePolicies extends Scene {
       line: `${numberWord(requests.length, { capital: true })} requests: LRU ${lru.hits} hits, MRU ${mru.hits}.`,
       caption: `${explanation} Choose ${listed(KEYS, { or: true })} for the ${requests.length === 8 ? 'ninth' : 'next'} request, then choose two more. Use Undo or Reset to compare another sequence.`,
     });
-    await play(rest);
+    for (const state of rest) await s.change({ state, runTime });
     // Offer again after the guided run. Undo and Reset return to this comparison.
     new Machine(this, {
-      events: KEYS, next: request, views, runTime,
+      events: KEYS, next: request, runTime,
       bound: st => st.history.length >= limit ? `This comparison stops after ${numberWord(limit)} requests; Undo or Reset to try another continuation` : undefined,
     }).offer();
   }

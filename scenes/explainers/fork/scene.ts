@@ -113,16 +113,14 @@ export default class ForkExplainer extends Scene {
     this.state.runs = offered;
     this.state.pending = { rate: UNBUILT };
     // The offered rates' rows, R10's column outlined, with the header and the key: a picture of the runs the state records.
-    const answers = s.view((st) => drawOffered(sentence(st), colours));
-    // Under them, the rate the page never built: a question mark until its run is in the state, then its row.
-    const unbuiltRow = s.view((st) => drawUnbuilt(sentence(st), TIMES.length, colours));
-    await s.enter(answers, {
+    await s.enter((st) => drawOffered(sentence(st), colours), {
       describe: () => {
         const offered = sentence(this.state).runs.filter((r) => r.offered);
         return `The token bucket’s ${counted(TIMES.length, 'request', { words: true })} at ${offered.map((r) => perSecond(r.rate)).join(', ')}: ${offered.map((r) => `${r.responses.filter((c) => c !== 200).length} refused`).join(', ')}; R10, outlined, is accepted at each, finding ${offered.map((r) => r.found.toFixed(1)).join(', ')} tokens.`;
       },
     });
-    await s.enter(unbuiltRow, {
+    // Under them, the rate the page never built: a question mark until its run is in the state, then its row.
+    await s.enter((st) => drawUnbuilt(sentence(st), TIMES.length, colours), {
       describe: () => {
         const slow = sentence(this.state).runs.find((r) => !r.offered);
         return slow
@@ -142,10 +140,9 @@ export default class ForkExplainer extends Scene {
       line: 'The sentence holds at every rate the page built and fails at one it never built.',
       caption: `Five seconds at ${perSecond(UNBUILT)} means only ${slow.found.toFixed(1)} tokens have come back, so R10 gets 429. We can calculate that missing row here. Can a link make the saved page show it?`,
     });
-    this.state.unbuilt = { rate: slow.rate, r10: r10(slow), found: slow.found };
-    this.state.runs = [...offered, slow];
+    const unbuilt = { rate: slow.rate, r10: r10(slow), found: slow.found };
     // The question mark goes and the row of answers comes in under the offered rates.
-    await unbuiltRow.sync({ staged: false, runTime: 0.6 });
+    await s.change({ state: { ...this.state, unbuilt, runs: [...offered, slow] }, staged: false, runTime: 0.6 });
 
     // 3. Why no reader meets that row: a link picks one of the scenarios the build made, or gets the default.
     // A link naming a listed rate opens it; any other is refused with the message the page's settings
@@ -190,9 +187,8 @@ export default class ForkExplainer extends Scene {
     await s.clear();
     const lantern = await s.show({ source: LANTERN }, { box: regionBox(ABOVE, { right: 3 }) });
     this.shown = {};
-    const lanternView = s.diagramView(lantern, (_, shown) => shown);
-    this.shown.marks = { Worker: { color: s.look.emphasis, as: 'renders on request' } };
-    await lanternView.sync({ runTime: 0.45 });
+    s.diagramView(lantern, (_, shown) => shown);
+    await s.change({ shown: { ...this.shown, marks: { Worker: { color: s.look.emphasis, as: 'renders on request' } } }, runTime: 0.45 });
     // What the Worker did, beside it: GET /frame.svg?scene=&step= or &t=, rendered when asked.
     const worker = lantern.get('Worker').box()!;
     await s.enter(
@@ -238,10 +234,8 @@ export default class ForkExplainer extends Scene {
     const flow = await s.show({ source: LANTERN }, { box: ABOVE });
     this.shown = {};
     const flowView = s.diagramView(flow, (_, shown) => shown);
-    this.shown.marks = Object.fromEntries(GONE.map(id => [id, { color: s.look.bad, as: 'deleted' }]));
-    await flowView.sync({ runTime: 0.45 });
-    this.shown = {};
-    await flowView.sync({ runTime: 0.35 });
+    await s.change({ shown: { ...this.shown, marks: Object.fromEntries(GONE.map(id => [id, { color: s.look.bad, as: 'deleted' }])) }, runTime: 0.45 });
+    await s.change({ shown: {}, runTime: 0.35 });
     await s.liveDiagram(flow, () => flow.morph({ source: FORK }));
     const path: [string, string][] = [
       ['Settings', 'Scene'],
@@ -288,14 +282,12 @@ export default class ForkExplainer extends Scene {
     });
     const { motion, held, words } = timing;
     await s.clearOverlays();
-    this.shown = {};
-    await flowView.sync({ runTime: 0.45 });
+    await s.change({ shown: {}, runTime: 0.45 });
     await s.liveDiagram(flow, () => flow.enlarge(['Clock', 'Page', 'Frames', 'Image', 'Check'], { zoom: 0.95 }));
-    this.shown.dim = ['Clock', 'Frames', 'Image'];
-    await flowView.sync({ runTime: 0.45 });
+    await s.change({ shown: { ...this.shown, dim: ['Clock', 'Frames', 'Image'] }, runTime: 0.45 });
     this.state.timing = { motion: Number(motion.toFixed(2)), held: Number(held.toFixed(2)), words };
     // One bar per phase of the 'fork' step, to scale: the timing the state records.
-    await s.enter(s.view((st) => drawTimeline(field(st, 'timing'), colours)), {
+    await s.enter((st) => drawTimeline(field(st, 'timing'), colours), {
       describe: () => {
         const t = field(this.state, 'timing');
         return `A timeline of the fork step on the page: ${t.motion.toFixed(1)} seconds of motion, then ${t.held.toFixed(1)} seconds still under its ${t.words}-word caption`;

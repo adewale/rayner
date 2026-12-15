@@ -10,7 +10,7 @@ export default class SharedOrbit extends Scene {
     keyed(point, 'orbit:point'); keyed(radius, 'orbit:radius');
     this.add(new Circle({ radius: 3 }), radius, point);
     await this.step('start');
-    await tweenState(this, t => ({ angle: Math.PI * t }), { views: [radius, point], runTime: 1, rateFunc: linear });
+    await tweenState(this, t => ({ angle: Math.PI * t }), { rateFunc: linear });
     await this.step('end');
   }
 }
