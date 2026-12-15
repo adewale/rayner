@@ -48,8 +48,18 @@ class TypedState extends Scene {
     await s.steps([{ ...simple, stateAt: (t: number) => ({ other: t }), draw: () => new Rectangle() }]);
     // @ts-expect-error a timed step cannot also supply a still
     await s.steps([{ ...simple, stateAt: (t: number) => ({ count: t }), state: { count: 2 }, draw: picture.draw }]);
+    const doubled = s.observe(st => st.count * 2);
+    doubled(this.state).toFixed();
+    await s.steps([{ ...simple, change: { count: 4 }, runTime: 1 }], picture);
+    // @ts-expect-error changing one assumption cannot replace the model too
+    await s.steps([{ ...simple, state: { count: 3 }, change: { count: 4 } }], picture);
+    // @ts-expect-error a change belongs to the declared model
+    await s.steps([{ ...simple, change: { label: 'four' } }], picture);
     const rules = { ...picture, events: ['add'] as const, next: (st: { count: number }) => ({ count: st.count + 1 }) };
     await s.steps([{ ...simple, send: ['add'] }], rules);
+    await s.steps([{ ...simple, shown: { label: 'again' }, send: ['add'] }], rules);
+    // @ts-expect-error an event supplies its own next state
+    await s.steps([{ ...simple, change: { count: 9 } }], rules);
     await s.steps<'add'>([{ ...simple, send: ['add'] }], rules);
     await s.steps([
       { id: 'ask', words: stops => {

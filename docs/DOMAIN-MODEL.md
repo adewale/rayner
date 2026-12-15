@@ -4,6 +4,16 @@
 
 A picture projects the state. Animation lets you follow the change. Evidence tells you how far to trust the model. Try the [sorting tutorial](TUTORIAL.md), then change only the part that no longer expresses what you mean.
 
+## How will the reader work it out?
+
+| Author decision | In the cinema |
+| --- | --- |
+| **Model** · What is known, and what can change? | Ada can move between A and B. Bo can leave or return to C. |
+| **Narrative** · What should the reader notice first, then reconsider? | Move Ada and let the reader see the count stay still. Then let Bo leave. Ask for a different row with the original count. |
+| **Representations** · What does each view reveal or leave out? | The plan shows which seats are empty. The sign discards their positions. |
+
+Start with the relationship a reader could use in a new case. A single picture may be enough. A model can also be a recording or a table of observations. In [GNOME Files](https://github.com/adewale/rayner/blob/main/scenes/explainers/gnome-files/scene.ts), six people’s attempts let readers compare tasks. Deciding whether a new button would help needs a new experiment.
+
 ## What would you need to remember?
 
 The [cinema](../recipes/how-rayner-works/scene.ts) has three seats. Ada can sit in A or B. Bo takes C or stays home.

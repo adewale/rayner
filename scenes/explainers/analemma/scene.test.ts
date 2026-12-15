@@ -58,10 +58,17 @@ test('the exposure strip retains previous days when the observer revisits May', 
   const { scenarios } = await loadProject(Analemma, import.meta.dirname);
   const { Scene: Source } = scenarios[0]!;
   const records: number[][] = [];
-  await new Source({ async frame() {}, skipUntil: Infinity, async stepEnd(s) {
+  const guided: string[] = [];
+  await new Source({ async frame() {}, skipUntil: Infinity, async stepEnd(s, step) {
+    const guide = s.find('camera-level');
+    if (guide) {
+      guided.push(step.name);
+      assert.ok(Math.abs(guide.center()[1] - s.find('sky-sun')!.center()[1]) < 1e-5);
+    }
     records.push(Array.from(s.find('record')!.pointArrays()[0]!));
   } }).run();
   assert.equal(records.length, 10);
+  assert.deepEqual(guided, ['early', 'august', 'may']);
   // The last drawn sample in February is the current day, then the rest
   // of the path is still collapsed there. No future exposures leak in.
   const feb = records[1]!;

@@ -57,7 +57,9 @@ A cinema sign says **1 seat free**. Can you tell someone where to sit? Move Ada 
 
 Give `steps` the rules and pictures once with `{ events, next, draw: [seats, sign] }`. A step such as `{ id: 'move', title: 'Same sign, different empty seat', caption: 'Which action changes the sign?', send: ['Move Ada'], live: true }` can invite the reader to try another move from that very row.
 
-The author decides which facts to keep and what each picture shows. Rayner takes care of keeping the pictures together. In this example [the rule](recipes/how-rayner-works/model.ts) knows nothing about drawing, and [the drawings](recipes/how-rayner-works/picture.ts) know nothing about the order of moves.
+The **model** says who is sitting where. The **narrative** moves Ada before Bo leaves so readers can see the difference between changing seats and freeing one. The **representations** show the seating plan and the vacancy count. Rayner keeps them in sync. In this example [the rule](recipes/how-rayner-works/model.ts) knows nothing about drawing, and [the drawings](recipes/how-rayner-works/picture.ts) know nothing about the order of moves.
+
+To [change one assumption](docs/VIEWS.md#change-one-assumption), the analemma uses `change: { eccentricity: 0 }`. Earth’s orbit becomes circular. Its axis keeps the same tilt. Which part of the figure eight survives?
 
 ## Start with what you have
 

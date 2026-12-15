@@ -4,7 +4,7 @@ import type { Settings } from '../../explain/index.ts';
 import { renderElements } from '../../src/internal.ts';
 import { serializeElement, canonicalJson, zoomOf, contains, intersect, unionBoxes, nonempty, overlaps, paints, atHome, viewOf, FRAME, STAGE_BOX, UNITS, MotionSink, analyzeMotion, SnapshotSink, traceRun, KeyedMotionSink, keyedMotionLine } from '../../src/internal.ts';
 import type { LiveExplore } from '../../explain/internal.ts';
-import { liveSteps, logStart, machineSteps } from '../../explain/internal.ts';
+import { liveSteps, logStart, machineSteps, recheckObservations } from '../../explain/internal.ts';
 import { restingRouteProblems } from './explain-layout.ts';
 import { MachineMotionCheck } from './explain-motion-rules.ts';
 import { rasterize } from './explain-raster.ts';
@@ -344,6 +344,7 @@ export class ViewSink implements Sink {
   async frame(): Promise<void> {}
   async stepEnd(scene: Scene, step: Step): Promise<void> {
     const model = scene.stateJson(), shown = scene.shownJson();
+    recheckObservations(scene);
     this.states.push(model);
     for (const m of scene.familyMembers()) {
       if (!isView(m)) continue;

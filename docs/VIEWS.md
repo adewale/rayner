@@ -50,6 +50,29 @@ Start each interval at the preceding stop when the motion is continuous. If the 
 
 For a controlled comparison, let the reader change one input. The skyline event returns `{ ...night, skyline: night.skyline ? 0 : 0.5 }`. The time, date and position of the Sun stay fixed. The visible fraction and description change together. Undo and a link to the changed case come from the ordinary event history.
 
+## Change one assumption
+
+In the [analemma](https://github.com/adewale/rayner/blob/main/scenes/explainers/analemma/scene.ts) the reader has just seen a year of photographs at noon. Is the orbit’s oval shape responsible for the figure eight? Leave the camera, clock, dates and tilt alone.
+
+```ts
+await s.steps([
+  { id: 'round', title: 'Give Earth a circular orbit',
+    caption: 'The two loops become equal. Why are there still two?',
+    change: { eccentricity: 0 }, runTime: 2.6 },
+  { id: 'still', title: 'Take away the tilt too',
+    caption: 'Every noon now lands in the same place.',
+    change: { tilt: 0 }, runTime: 2.5 },
+], { draw: [camera, clock] });
+```
+
+Both pictures read the same model. A step with `change` starts from the preceding state. With a duration, Rayner interpolates the named numeric fields from that fixed start, even when the reader scrubs backwards. Omit the duration for a discrete change. Use `stateAt(t)` when the model defines the path, such as a falling ball, or `send` for a legal move in a puzzle.
+
+The Sun and the history of exposures are different readings of that model. Write `const exposure = s.observe(observations)` once and use `exposure(state)` in both pictures. The calculation reads the final exposure date, tilt and eccentricity. Moving the cursor to May changes the dot while the completed history stays put. Changing the tilt rebuilds the history. Derive it from the inputs so a reader who jumps straight to May sees the same year.
+
+Give the same subject a stable name across pictures. For instance, key the two marks `sun:camera` and `sun:clock`. A step can use `opening: ['sun:', 'date', 'reading']` to keep the two marks with their readings on a phone. Use `shown` to draw a guide when the reader needs it and remove it afterwards. The guide changes what the reader sees while the orbit remains the same.
+
+When changing representations also changes an assumption, say so at the transition. In Manhattanhenge, the ideal dome stops at the geometric horizon. The annual plot allows for the atmosphere bending sunlight. Half the Sun is still visible a little later, so the predicted peak moves. The street direction stays fixed and both models give two crossings.
+
 ## One change, several pictures
 
 In the [cinema](../recipes/how-rayner-works/scene.ts), the seating plan and the sign read the same facts. Start with Ada in A and Bo in C. Let the reader try two different actions from the same row.

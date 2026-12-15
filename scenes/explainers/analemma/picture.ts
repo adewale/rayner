@@ -25,7 +25,7 @@ function trail(samples: Observation[], project: (p: Observation) => Vec, stroke:
 
 // The same roofline in every exposure. The pinhole camera uses equal
 // scales in both directions, looking up towards the celestial equator.
-export function sky(s: State, c: DrawContext, samples: Observation[], sun: Observation) {
+export function sky(s: State, c: DrawContext, samples: Observation[], sun: Observation, level = false) {
   const g = new Group(), x = -3.45;
   const colors = ['#17487c','#1e548c','#276198','#336fa4','#437eb0','#548dba','#659cc3','#79abca',
     '#8fbad1','#a6c9d9','#bdd7de','#d3e1df','#e5e7dc','#f5e8d1','#ffe3b7','#ffd193'];
@@ -50,7 +50,9 @@ export function sky(s: State, c: DrawContext, samples: Observation[], sun: Obser
   const [u, v] = camera(sun);
   g.add(trail(samples, camera, '#a45c22', 0.078), trail(samples, camera, '#fff0ac', 0.044));
   for (const p of samples) g.add(dot(...camera(p), 0.048, '#fff4c4'));
-  g.add(dot(u, v, 0.19, amber, '#fff9da', 0.038), keyed(dot(u, v, 0.12, '#fff9da'), 'sky-sun'),
+  if (level) g.add(keyed(line([x - 3, v], [x + 3, v], '#fff9da', 0.029), 'camera-level'));
+  g.add(keyed(new Group(dot(u, v, 0.19, amber, '#fff9da', 0.038),
+    keyed(dot(u, v, 0.12, '#fff9da'), 'sky-sun')), 'sun:camera'),
     text(c, 'Clock  12:00 GMT', [x, -3.07], '#ffffff'),
     keyed(text(c, date(s.day).padStart(6, '0'), [x, 2.84]), 'date'));
   return keyed(g.shift([0, -0.36]), 'camera');
@@ -69,7 +71,7 @@ export function dial(c: DrawContext, samples: Observation[], p: Observation) {
     keyed(line([0.46, v], [6.3, v], '#98b4b5', 0.027), 'height-guide'),
     line([x,v],[u,v],coral,0.055),
     keyed(trail(samples, chart, sea, 0.072), 'record'),
-    keyed(dot(u, v, 0.155, amber, coral, 0.05), 'clock-sun'),
+    keyed(new Group(keyed(dot(u, v, 0.155, amber, coral, 0.05), 'clock-sun')), 'sun:clock'),
     text(c, 'East', [1.1,-3.05]), text(c,'South',[x,-3.05]), text(c,'West',[5.65,-3.05]),
     keyed(text(c, 'Sundial  ' + sundial(p.minutes), [x, 2.84], sea), 'reading'));
   return keyed(g.shift([0, -0.36]), 'plot');

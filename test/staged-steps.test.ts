@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene, Group, Text, keyed, renderFrame, toSvgString } from '../src/index.ts';
 import { TraceSink, assertStepState } from '../explain/testing.ts';
-import { openingOf } from '../explain/look.ts';
+import { openingOf, emphasisOf } from '../explain/look.ts';
 import { refuse, stage } from '../explain/index.ts';
 import { afterMoves, prepareInterval } from '../explain/internal.ts';
 import { liveSteps, runLive } from '../explain/live.ts';
@@ -793,4 +793,76 @@ test('conflicting wording and attempts to supply a different move fail before dr
   await assert.rejects(run({ words: () => text, ...text }), /only in words/);
   await assert.rejects(run({ words: () => ({ ...text, send: ['go'] }) }), /cannot change the model/);
   await assert.rejects(run({ words: text }), /needs a function/);
+});
+
+test('a controlled sweep keeps every other field on reverse seeks and matches one subject in both views', async () => {
+  const openings: string[][] = [], focus: string[][] = [];
+  class Tilt extends Scene {
+    override state = { tilt: 20, day: 3, place: { lat: 50 } };
+    override async construct() {
+      const s = stage(this);
+      const text = { title: 'Observe', caption: 'Keep the date fixed.' };
+      const dot = (key: string, tilt: number) => new Group(keyed(new Text('Sun').moveTo([tilt / 10, 0]), key));
+      await s.steps([
+        { id: 'day', ...text, change: { day: 8 } },
+        { id: 'level', ...text, change: { tilt: 0 }, runTime: 1, opening: ['sun:'] },
+        { id: 'again', ...text, change: { day: 10 } },
+      ], { draw: [st => dot('sun:sky', st.tilt), st => dot('sun:dial', st.tilt), st => dot('sundial', st.tilt)] });
+    }
+  }
+  const sample = await prepareInterval(Tilt, 'level');
+  const fps = sample(0).fps;
+  for (const f of [fps, fps/2, 0, fps/2, fps]) {
+    assert.deepEqual(sample(f).state, { tilt: 20 * (1 - f / fps), day: 8, place: { lat: 50 } });
+  }
+  await new Tilt({ async frame() {}, async stepEnd(scene) {
+    openings.push(openingOf(scene).map(x => x.key ?? ''));
+    focus.push([...emphasisOf(scene).keys()].map(x => x.key!));
+  } }).run();
+  assert.deepEqual(openings[1], ['sun:sky', 'sun:dial']);
+  assert.deepEqual(focus, [[], ['sun:sky', 'sun:dial'], []]);
+});
+
+test('changing an absent, conflicting or nonnumeric timed field fails before the first picture', async () => {
+  async function run(options: object) {
+    class Wrong extends Scene {
+      override state = { x: 0, name: 'here' };
+      override async construct() {
+        await stage(this).steps([{ id: 'one', title: 'One', caption: 'Read.', ...options }] as any,
+          { draw: () => assert.fail('must not draw') });
+      }
+    }
+    await new Wrong(new TraceSink()).run();
+  }
+  await assert.rejects(run({ change: { absent: 1 } }), /absent field/);
+  await assert.rejects(run({ change: { x: 1 }, state: {} }), /needs change/);
+  await assert.rejects(run({ change: { name: 'there' }, runTime: 1 }), /needs numbers/);
+  await assert.rejects(run({ change: { x: undefined } }), /defined values/);
+  await assert.rejects(run({ change: { x: 1 }, runTime: 0 }), /positive duration/);
+});
+
+test('a narrative cue follows a live step without changing the outcome or leaking to earlier links', async () => {
+  class Queue extends Scene {
+    override state = { count: 2 };
+    override shown = { label: 'People' };
+    override async construct() {
+      await stage(this).steps([
+        { id: 'start', live: true, title: 'Two waiting', caption: 'Count the people.' },
+        { id: 'add', live: true, send: ['arrive'], shown: { label: 'Tickets' }, words: ({ add }) => ({
+          title: 'One ticket each', caption: String(add.count),
+        }) },
+      ], {
+        events: ['arrive'], next: st => ({ count: st.count + 1 }),
+        draw: (st, ctx, shown) => new Group(keyed(new Text(shown.label + ' ' + st.count,
+          { color: ctx.look.ink }), 'reading')),
+      });
+    }
+  }
+  const places = liveSteps(await new Queue({ async frame() {} }).run());
+  for (const [step, label, count] of [['add', 'Tickets', 4], ['start', 'People', 3]] as const) {
+    const { scene } = await runLive(Queue, step, places.get(step)!, ['arrive']);
+    assert.deepEqual(scene.state, { count });
+    assert.deepEqual(scene.shown, { label });
+    assert.equal((scene.find('reading') as Text).text, label + ' ' + count);
+  }
 });

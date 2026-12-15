@@ -88,6 +88,14 @@ test('Henge both place scenarios expose their geometry at all sixteen resting st
   assert.deepEqual(project.scenarios.map(scenario => scenario.values.place).sort(), ['chicago', 'manhattan']);
   for (const scenario of project.scenarios) {
     checkHengeScene(scenario.trace, scenario.values);
+    const chart = String(scenario.trace.steps.find(x => x.step === 'crossings')!.meta.caption);
+    assert.match(chart, /geometric horizon.*Air bends sunlight.*later/);
+    if (scenario.values.place === 'manhattan') {
+      const fixture = oracle.places.manhattan;
+      const peak = Math.max(...fixture.half.map((row: number[]) => row[2]!)) - fixture.bearing;
+      assert.ok(chart.includes(peak.toFixed(1) + '°'));
+      assert.match(chart, /dome’s 2\.6°/);
+    }
   }
 });
 

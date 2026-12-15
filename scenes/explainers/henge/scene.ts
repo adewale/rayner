@@ -1,6 +1,5 @@
 import { Scene, smooth } from '../../../src/index.ts';
 import { depthOrder } from '../../../explain/geo.ts';
-import { sample as shareSample } from '../lib/sample.ts';
 import { checkStraight } from '../lib/straight.ts';
 import { setting, settingsOf, stage, answerOf, having, refuse } from '../../../explain/index.ts';
 import type { ExplainerMeta, DrawContext } from '../../../explain/index.ts';
@@ -115,8 +114,7 @@ export default class Henge extends Scene {
     // the last bits of trig can differ between the build and a browser.
     const instant = (utc: number) => ({ utc: Math.round(utc) });
     const between = (from: number, to: number) => (t: number) => instant(from + t * (to - from));
-    const dusk = shareSample((utc: number) => atDusk(m.place, utc));
-    const sample = (st: HengeState) => dusk(having(st, 'utc').utc);
+    const sample = s.observe((st: HengeState) => atDusk(m.place, having(st, 'utc').utc));
     const evening = between(startTime, stops.last.utc);
     const path = Array.from({ length: 13 }, (_, i) => sample(evening(i / 12)));
     const views = [
@@ -134,7 +132,7 @@ export default class Henge extends Scene {
       return `${when} ${interval}. The Sun’s centre is ${height}, ${offset}.`;
     };
     await s.steps([
-      { id: 'descent', title: 'Watch the Sun enter the gap',
+      { id: 'descent', opening: ['sun:', 'dusk-elapsed', 'dusk-scale'], title: 'Watch the Sun enter the gap',
         line: `${relativeDay(firstFull!.date)} · The dot at the foot of the map is you. Follow the Sun in all three views.`,
         caption: `Two and a half minutes pass. The Sun moves down and right. When the ray from your position points straight along the street, the dot on the graph crosses the centre line. The Sun is still ${heightAbove(centre.height)} the flat horizon. The map points along the street and exaggerates the sideways movement.`,
         stateAt: between(startTime, centre.utc), runTime: 4.5 },
@@ -159,7 +157,7 @@ export default class Henge extends Scene {
     });
 
     // The same clock now covers a year, from one December solstice to the next.
-    const dayAt: DayAt = shareSample((longitude: number) => {
+    const dayAt: DayAt = s.observe((longitude: number) => {
       const { declination: dec, hourAngle, azimuth } = sunset(m.latitude, declination(longitude));
       return { latitude: m.latitude, declination: dec, hourAngle, azimuth };
     });
@@ -201,7 +199,7 @@ export default class Henge extends Scene {
         describe: st => yearWords(st, dayAt) },
       { id: 'crossings',
         title: `Across the street in ${month(firstHalf!.date)}, back across it in ${month(secondHalf!.date)}`, line: 'Find the two places where the gold curve cuts the street line.',
-        caption: `Every evening of 2026 as a chart. ${manhattan ? `The peak clears the street by just ${(Math.max(...m.year.map(d => d.azimuth)) - m.bearing).toFixed(1)}°. That small overshoot gives us two chances.` : 'The street line runs almost through due west.'} On a flat horizon the closest half Suns are ${dayName(firstHalf!.date)} (Day 0) and ${dayName(secondHalf!.date)}. A street pointing above the peak would miss the sunset all year.`,
+        caption: `Every evening of 2026 as a chart. The dome used a geometric horizon. Air bends sunlight, so we see half the Sun a little later, farther north. ${manhattan ? `On this 2026 chart the June peak clears the street by ${(Math.max(...m.year.map(d => d.azimuth)) - m.bearing).toFixed(1)}° instead of the dome’s ${(june!.azimuth - m.bearing).toFixed(1)}°. Both curves cross twice.` : 'The 2026 curve still crosses the street twice, near the equinoxes.'} The closest half Suns are ${dayName(firstHalf!.date)} (Day 0) and ${dayName(secondHalf!.date)}. A street pointing above the peak would miss the sunset all year.`,
         state: { bearing: m.bearing, street: where.street, year: m.year, crossings: [firstHalf!, secondHalf!].map((e) => ({ date: e.date, name: dayName(e.date) })) }, draw: annual },
       { id: 'beyond', kind: 'detail', title: 'A street the sunset never reaches',
         line: 'Follow the street line back toward the peak. Where would the two dates meet?',
@@ -234,7 +232,7 @@ export default class Henge extends Scene {
     ]);
 
     // Keep the evening fixed across both views. Only the stopping rule differs.
-    const moments = shareSample((date: string) => eveningPair(m.place, date));
+    const moments = s.observe((date: string) => eveningPair(m.place, date));
     const pair = (state: HengeState) => {
       const { pass, offset, skyline } = having(state, 'offset');
       const date = shifted(m.aligned.half[pass]!.date, offset);
