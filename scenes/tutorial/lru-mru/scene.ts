@@ -49,14 +49,13 @@ export default class LruMru extends Scene {
     const lruHits = hits(lru).length, mruHits = hits(mru).length;
     // Insert one hit before the same eviction. The question and its reveal share this run.
     const again = 'B', alternate = [...FILL, again, INCOMING];
-    const replay = run('mru', FILL.length, alternate);
+    const replay = run('mru', FILL.length, alternate.slice(FILL.length), mru.slice(0, FILL.length));
     const changed = replay.at(-2)!, victim = replay.at(-1)!.evicted!;
     if (!changed.hit || victim === mruOut) throw new Error('Choose a hit that changes the MRU victim');
     // Only an item held by the trailing cache alone can narrow the gap in one request.
     const [behind, ahead] = lruHits < mruHits ? [lru, mru] : [mru, lru];
     const catchUp = behind.at(-1)!.cache.find(key => !ahead.at(-1)!.cache.includes(key))!;
-    const extended = [...requests, catchUp];
-    const lastLru = run('lru', FILL.length, extended), lastMru = run('mru', FILL.length, extended);
+    const lastLru = run('lru', FILL.length, [catchUp], lru), lastMru = run('mru', FILL.length, [catchUp], mru);
     const final = comparison(lastLru, lastMru);
     const lost = (ahead === lru ? lastLru : lastMru).at(-1)!.evicted!;
     await s.steps([

@@ -45,7 +45,20 @@ before continuing.
 
 ### Comparing two moments
 
-Keep titles and captions beside their moves when you know the words in advance. When they depend on other steps, give `steps` the moves in order and use its optional `words` function. It receives a read-only state for each step ID and returns the text for those same IDs. A step without a move keeps the preceding state. Looking ahead changes neither the current picture nor the reader's controls.
+Write a title and caption directly on a step when you know what to say. When the words depend on a move, put `words` on the step that needs the result. In [Door](../scenes/tutorial/door/scene.ts), the question comes before the key turns. The step named `rule` sends `unlock`. The earlier question reads `rule.door` to find out whether the panel opens. Editing the unlock rule changes both the answer and the picture.
+
+```ts
+await stage(this).steps([
+  { id: 'door', words: ({ rule }) => ({
+    title: 'What will unlock do?',
+    caption: 'If you turn the key once, can you walk through?',
+    predict: { options: Object.values(outcomes), answer: answer(rule.door), reveal: 'rule' },
+  }) },
+  { id: 'rule', send: ['unlock'], title: 'Turn the key', caption: 'Watch the bolt and the panel.' },
+], { events: DOOR_EVENTS, next: doorNext, draw: drawDoor });
+```
+
+Rayner prepares the moves in order, then gives `words` the read-only state after each named step. Keep `next` pure. A step without a move keeps the preceding state. Looking ahead changes neither the current picture nor the reader’s controls. If you already have a list of moves from the model, put a single `words` function in the options instead. It returns the text keyed by step ID. Use one placement per list.
 
 [Ring Buffer](https://github.com/adewale/rayner/blob/main/scenes/explainers/ring-buffer/scene.ts) puts an empty ring beside a full one. Both pointers are at zero in both rings. The fourth argument to `draw(state, context, shown, stops)` lets the opening picture put `stops.fill` beside the current state. The prediction compares `stops.slots` and `stops.fill` to ask which field gives the difference away.
 

@@ -194,15 +194,16 @@ export interface Request {
 }
 
 /** Send each request to a cache that holds `size` items and replaces them by `policy`. */
-export function run(policy: Policy, size: number, requests: string[]): Request[] {
-  let cache: string[] = [];
-  return requests.map((key) => {
+export function run(policy: Policy, size: number, requests: string[], previous: readonly Request[] = []): Request[] {
+  let cache = previous.at(-1)?.cache ?? [];
+  const added = requests.map((key) => {
     const hit = cache.includes(key);
     let evicted: string | undefined;
     if (!hit && cache.length === size) evicted = policy === 'lru' ? cache.at(-1) : cache[0];
     cache = [key, ...cache.filter((k) => k !== key && k !== evicted)];
     return { key, hit, evicted, cache };
   });
+  return [...previous, ...added];
 }
 ```
 
@@ -231,6 +232,18 @@ test('a hit on B before D changes the MRU victim from C to B', () => {
   assert.equal(replay[3]!.hit, true);
   assert.deepEqual(replay[3]!.cache, ['B', 'C', 'A']);
   assert.equal(replay[4]!.evicted, 'B');
+});
+
+test('comparing two continuations does not change the shared prefix or repeat its requests', () => {
+  const prefix = run('mru', 3, [...'ABC']);
+  const direct = run('mru', 3, ['D'], prefix);
+  const hit = run('mru', 3, ['B', 'D'], prefix);
+  assert.equal(direct.at(-1)!.evicted, 'C');
+  assert.equal(hit.at(-1)!.evicted, 'B');
+  assert.deepEqual(prefix.at(-1)!.cache, ['C', 'B', 'A']);
+  assert.equal(direct[2], prefix[2]);
+  assert.equal(hit[2], prefix[2]);
+  assert.deepEqual(hit, run('mru', 3, [...'ABCBD']));
 });
 ```
 
@@ -289,14 +302,13 @@ export default class LruMru extends Scene {
     const lruHits = hits(lru).length, mruHits = hits(mru).length;
     // Insert one hit before the same eviction. The question and its reveal share this run.
     const again = 'B', alternate = [...FILL, again, INCOMING];
-    const replay = run('mru', FILL.length, alternate);
+    const replay = run('mru', FILL.length, alternate.slice(FILL.length), mru.slice(0, FILL.length));
     const changed = replay.at(-2)!, victim = replay.at(-1)!.evicted!;
     if (!changed.hit || victim === mruOut) throw new Error('Choose a hit that changes the MRU victim');
     // Only an item held by the trailing cache alone can narrow the gap in one request.
     const [behind, ahead] = lruHits < mruHits ? [lru, mru] : [mru, lru];
     const catchUp = behind.at(-1)!.cache.find(key => !ahead.at(-1)!.cache.includes(key))!;
-    const extended = [...requests, catchUp];
-    const lastLru = run('lru', FILL.length, extended), lastMru = run('mru', FILL.length, extended);
+    const lastLru = run('lru', FILL.length, [catchUp], lru), lastMru = run('mru', FILL.length, [catchUp], mru);
     const final = comparison(lastLru, lastMru);
     const lost = (ahead === lru ? lastLru : lastMru).at(-1)!.evicted!;
     await s.steps([

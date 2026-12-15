@@ -747,3 +747,50 @@ test('results never override a different start, move order, limit, refusal or se
   await assert.rejects(run({ words: () => ({}) }), /missing words for second/);
   await assert.rejects(run({ words: () => ({ second: { ...text, send: [] } }) }), /cannot change the model/);
 });
+
+test('a step can ask about a later outcome in place, leaving ordinary steps and the current picture alone', async () => {
+  const seen: number[] = [], drawn: [number, number][] = [];
+  class Row extends Scene {
+    override state = { n: 1 };
+    override async construct() {
+      await stage(this).steps([
+        { id: 'ask', words: stops => {
+          assert.equal(this.state.n, 1);
+          assert.ok(Object.isFrozen(stops) && Object.isFrozen(stops.answer));
+          return { title: 'How many?', caption: 'Two leave.', predict: { options: ['1', '3'], answer: String(stops.answer.n) } };
+        } },
+        { id: 'answer', title: 'Empty seats', caption: 'Three.', send: ['leave', 'leave'] },
+      ], {
+        events: ['leave'],
+        next: st => { seen.push(st.n); return { n: st.n + 1 }; },
+        draw: (st, ctx, _, stops) => { drawn.push([st.n, stops.answer.n]); return words(ctx, st.n); },
+      });
+    }
+  }
+  const sink = new TraceSink();
+  await new Row(sink).run();
+  assert.deepEqual(seen, [1, 2]);
+  assert.deepEqual(drawn[0], [1, 3]);
+  assert.deepEqual(drawn.at(-1), [3, 3]);
+  assert.deepEqual(sink.steps().map(s => [s.step, s.after, s.meta.predict?.answer]), [
+    ['ask', { n: 1 }, '3'], ['answer', { n: 3 }, undefined],
+  ]);
+});
+
+test('conflicting wording and attempts to supply a different move fail before drawing', async () => {
+  const text = { title: 'Ask', caption: 'Read.' };
+  async function run(step: object, options: object = {}) {
+    class Invalid extends Scene {
+      override async construct() {
+        await stage(this).steps([{ id: 'one', ...step }] as any, {
+          events: ['go'], next: () => ({}), draw: () => assert.fail('must not draw'), ...options,
+        } as any);
+      }
+    }
+    return new Invalid(new TraceSink()).run();
+  }
+  await assert.rejects(run({ words: () => text }, { words: () => ({ one: text }) }), /on steps or on the list/);
+  await assert.rejects(run({ words: () => text, ...text }), /only in words/);
+  await assert.rejects(run({ words: () => ({ ...text, send: ['go'] }) }), /cannot change the model/);
+  await assert.rejects(run({ words: text }), /needs a function/);
+});

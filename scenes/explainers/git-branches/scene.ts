@@ -30,6 +30,7 @@ export default class GitBranches extends Scene {
       other = gitStory(!advanced).at(-1)!,
       empty = gitStory(true, null).at(-1)!;
     const was = currentFiles(before), now = currentFiles(moved);
+    const linear = advanced ? other : merged;
     const shown = (frame: GitFrame) => ({
       frame,
       files: currentFiles(frame),
@@ -96,7 +97,7 @@ export default class GitBranches extends Scene {
         title: 'Two checkouts after merging',
         line: 'Can the files tell you which merge needed a commit?',
         caption: 'One checkout came from a fast-forward. The other began with an empty commit on main. Look for evidence of that commit in the files. What would you need to know about B’s parents to decide?',
-        state: { files: [currentFiles(gitStory(false).at(-1)!), currentFiles(empty)] },
+        state: { files: [currentFiles(linear), currentFiles(empty)] },
         draw: (st: { files: ReturnType<typeof currentFiles>[] }, s: DrawContext) =>
           table(s, ['Checkout', 'colour.txt', 'title.txt'], st.files.map((files, i) => ({
             key: String(i), cells: [i + 1, files.colour, files.title ?? 'absent'],

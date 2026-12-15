@@ -304,7 +304,8 @@ export default class SendSyncExplainer extends Scene {
     await place('MutexGuard<i32>');
 
     // ------------------------------------------------------------------ the wrapper rules
-    const layers = build(wrapper, inner);
+    const original = wrapper === 'arc' && inner === 'cell';
+    const layers = original ? opening : build(wrapper, inner);
     const ctors = WRAPS[wrapper];
     await this.step('rules', {
       title: 'The fix: Mutex<T> needs only T: Send, and is Sync too',
@@ -375,7 +376,7 @@ export default class SendSyncExplainer extends Scene {
     }
 
     // ------------------------------------------------------------------ what the thread APIs accept
-    const run = threads(wrapper, inner);
+    const run = original ? openRun : threads(wrapper, inner);
     const both = run.spawnMove && run.scopeBorrow,
       none = !run.spawnMove && !run.scopeBorrow;
     await this.step('threads', {

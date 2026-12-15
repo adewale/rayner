@@ -168,12 +168,13 @@ export default class StateMachineExplainer extends Scene {
     const ran = [...checks[asked.branch], ...BRANCH_LINES[asked.branch]];
     s.opening(...ran.map((i) => codeLines()[i]!), branch.current.find(`send:box:${this.state.branch}`)!);
     if (which === 'connecting') {
+      const comparison = machine.preview(['server accepts', 'send()', 'close()', 'send()']);
       await this.step('open', {
         title: 'The server accepts: OPEN',
         predict: {
           prompt: 'One send() now and one just after close() both return normally. How many more messages reach this server?',
           options: ['0', '1', '2'],
-          answer: String(socketReplay(['server accepts', 'send()', 'close()', 'send()'], asked).delivered - asked.delivered),
+          answer: String(comparison.at(-1)!.delivered - comparison[0].delivered),
           reveal: 'send',
         },
         line: 'Check the message count when the open event fires.',

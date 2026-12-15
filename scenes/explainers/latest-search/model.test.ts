@@ -2,7 +2,7 @@ import { exploreModel } from '../../../explain/testing.ts';
 import { test } from 'node:test';
 import { isRefusal } from '../../../explain/index.ts';
 import assert from 'node:assert/strict';
-import { TYPED, createSearch, runSearch, repeatSearch, SEARCH_CODE, raceStart, raceNext, raceReplay, raceShowsStale, RACE_EVENTS } from './model.ts';
+import { TYPED, createSearch, runSearch, repeatSearch, SEARCH_CODE, raceStart, raceNext, raceReplay, racePage, raceShowsStale, RACE_EVENTS } from './model.ts';
 import type { Lifetime, Query, RaceEvent } from './model.ts';
 
 /** The page after `events`, from createSearch and real promises resolved in that order. */
@@ -161,4 +161,14 @@ test('the race refuses what cannot happen yet, or again, and says why', () => {
   assert.equal(why(['start A', 'A lands'], 'A lands'), 'search A’s response has landed already, and a response lands once');
   assert.equal(why(['start A'], 'start B'), undefined);
   assert.throws(() => raceReplay(true, ['start B']), { name: 'RangeError', message: `start B cannot happen after nothing: ${reason}` });
+});
+
+test('the guard cannot hide an actual stale write, and a later keystroke does not make an earlier write stale', () => {
+  const guarded = raceReplay(true, ['start A', 'start B', 'B lands', 'A lands']);
+  assert.deepEqual(racePage(guarded).map(p => p.shown), [null, 'B']);
+  // Deliberate defect. If the page ran the correct rules again it would conceal the bad write.
+  const broken = { ...guarded, writes: ['B', 'A'] as Query[], page: 'A' as const };
+  assert.deepEqual(racePage(broken).at(-1), { from: 3, to: null, shown: 'A', stale: true });
+  assert.ok(raceShowsStale(broken));
+  assert.equal(raceShowsStale(raceReplay(true, ['start A', 'A lands', 'start B'])), false);
 });

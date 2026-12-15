@@ -110,17 +110,22 @@ export function raceLifetimes(st: RaceState): { query: Query; start: number; lan
  * What the page shows between events, as runSearch reports it, with `stale` on a span whose result
  * was published after a newer search had started: an older search replacing the latest intent.
  */
-export function racePage(st: Pick<RaceState, 'guarded' | 'log'>): (PageSpan & { stale: boolean })[] {
+export function racePage(st: Pick<RaceState, 'guarded' | 'log'> & Partial<Pick<RaceState, 'writes'>>): (PageSpan & { stale: boolean })[] {
   const spans: (PageSpan & { stale: boolean })[] = [{ from: 0, to: null, shown: null, stale: false }];
-  let at = raceStart(st.guarded);
-  st.log.forEach((event, tick) => {
-    const before = at;
-    at = raceNext(at, event) as RaceState;
-    if (at.writes.length === before.writes.length) return;
-    const query = at.page!;
+  // Read the recorded publications. For the comparison without a guard every response publishes.
+  // A later start cannot retroactively make an earlier publication stale.
+  let latest: Query | undefined;
+  for (const [tick, event] of st.log.entries()) {
+    if (event.startsWith('start ')) {
+      latest = event.at(-1) as Query;
+      continue;
+    }
+    const query = event[0] as Query;
+    const stale = query !== latest;
+    if (st.writes ? !st.writes.includes(query) : st.guarded && stale) continue;
     spans.at(-1)!.to = tick;
-    spans.push({ from: tick, to: null, shown: query, stale: before.tickets[query] !== before.latest });
-  });
+    spans.push({ from: tick, to: null, shown: query, stale });
+  }
   return spans;
 }
 /** Whether the page now shows a result published after a newer search started. */

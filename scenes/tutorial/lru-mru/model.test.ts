@@ -20,3 +20,15 @@ test('a hit on B before D changes the MRU victim from C to B', () => {
   assert.deepEqual(replay[3]!.cache, ['B', 'C', 'A']);
   assert.equal(replay[4]!.evicted, 'B');
 });
+
+test('comparing two continuations does not change the shared prefix or repeat its requests', () => {
+  const prefix = run('mru', 3, [...'ABC']);
+  const direct = run('mru', 3, ['D'], prefix);
+  const hit = run('mru', 3, ['B', 'D'], prefix);
+  assert.equal(direct.at(-1)!.evicted, 'C');
+  assert.equal(hit.at(-1)!.evicted, 'B');
+  assert.deepEqual(prefix.at(-1)!.cache, ['C', 'B', 'A']);
+  assert.equal(direct[2], prefix[2]);
+  assert.equal(hit[2], prefix[2]);
+  assert.deepEqual(hit, run('mru', 3, [...'ABCBD']));
+});

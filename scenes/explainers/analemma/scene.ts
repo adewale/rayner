@@ -1,7 +1,8 @@
 import { Scene } from '../../../src/index.ts';
 import { answerOf, stage } from '../../../explain/index.ts';
-import { circle, date, earth, noon, sundial, TILT, YEAR } from './model.ts';
+import { circle, date, earth, noon, observations, sundial, TILT, YEAR } from './model.ts';
 import type { State } from './model.ts';
+import { sample } from '../lib/sample.ts';
 import { sky, dial } from './picture.ts';
 
 const expose = (day: number): State => ({ ...earth, day, through: day });
@@ -16,6 +17,11 @@ export default class Analemma extends Scene {
   ] };
   override async construct() {
     const s = stage(this, { style: 'github-light', headingSize: 0.6 });
+    // The clock can move over a finished exposure without retaking it.
+    const roll = sample((through: number, tilt: number, eccentricity: number) => observations({ through, tilt, eccentricity }));
+    const position = sample((day: number, tilt: number, eccentricity: number) => noon(day, { tilt, eccentricity }));
+    const exposure = (st: State) => roll(st.through, st.tilt, st.eccentricity);
+    const sun = (st: State) => st.day === st.through ? exposure(st).at(-1)! : position(st.day, st.tilt, st.eccentricity);
     await s.steps([
       { id: 'camera', title: 'One photo every day at noon',
         line: 'Face south. Keep the camera still and the clock on GMT.',
@@ -57,8 +63,11 @@ export default class Analemma extends Scene {
         line: 'Watch the tilt return first, then the change in orbital speed.',
         caption: answerOf(this) + '. Tilt changes the Sun’s height and the rhythm of solar noon. The changing speed along our slightly oval orbit adds a second timing shift. Sometimes the two shifts reinforce each other and sometimes they cancel. That’s why one loop opens wider.',
         stateAt: t => ({ day: 126, through: YEAR, tilt: TILT * Math.min(1, 2*t), eccentricity: earth.eccentricity * Math.max(0, 2*t-1) }), runTime: 5 },
-    ], { draw: [sky, dial], describe: st => {
-      const p = noon(st.day, st);
+    ], { draw: [
+      (st, c) => sky(st, c, exposure(st), sun(st)),
+      (st, c) => dial(c, exposure(st), sun(st)),
+    ], describe: st => {
+      const p = sun(st);
       const side = Math.abs(p.minutes) < 0.01 ? 'due south' : p.minutes < 0 ? 'east of south' : 'west of south';
       return `${date(st.day)}, 12:00 GMT. The Sun is ${side}. Sundial time ${sundial(p.minutes)}. Axis tilt ${st.tilt.toFixed(1)}°. ${st.eccentricity ? 'Elliptical' : 'Circular'} orbit. ${st.through === YEAR ? 'A full year of noons.' : 'Exposures through ' + date(st.through) + '.'}`;
     } });

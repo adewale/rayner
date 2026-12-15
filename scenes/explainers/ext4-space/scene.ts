@@ -139,8 +139,9 @@ export default class Ext4SpaceExplainer extends Scene {
     const answer = answerOf(this);
     const { size, label: name, reserve: m } = this.state.disk;
     const s = stage(this, { style: STYLE, headingSize: 0.6 });
-    const sp = space(SIZES[size].bytes, DEFAULT_RESERVE),
-      chosen = space(SIZES[size].bytes, m),
+    const all = (Object.keys(SIZES) as Size[]).map(k => ({ k, label: SIZES[k].label, x: space(SIZES[k].bytes, m) }));
+    const chosen = all.find(row => row.k === size)!.x,
+      sp = m === DEFAULT_RESERVE ? chosen : space(SIZES[size].bytes, DEFAULT_RESERVE),
       l = sp.layout;
     const of = (n: number) => percent(n, l.blocks);
     const ofMeta = (n: number) => percent(n, l.metadata);
@@ -387,7 +388,6 @@ export default class Ext4SpaceExplainer extends Scene {
     }
 
     // ------------------------------------------------------------------ three sizes
-    const all = (Object.keys(SIZES) as Size[]).map((k) => ({ k, label: SIZES[k].label, x: space(SIZES[k].bytes, m) }));
     const share = (x: Space, n: number) => percent(n, x.layout.blocks);
     await this.step('sizes', {
       title: `At -m ${m}, users can write ${all.map((a) => share(a.x, a.x.users)).join(', ')} of ${all.map((a) => a.label).join(', ')}`,

@@ -77,7 +77,7 @@ await stage(this).steps([
 
 Rayner draws and describes the rows and updates the card between steps. The full starter adds the comparison keys and prediction buttons. Keep both IDs so existing step links still work.
 
-Does the answer depend on a later move? [Door](scenes/tutorial/door/scene.ts) asks whether turning the key opens the door. It names the unlock step `rule` and reads `rule.door` in [`words`](docs/MACHINES.md#comparing-two-moments). Rayner uses that same result to move the door when the reader reaches the step.
+Does the answer depend on a later move? [Door](scenes/tutorial/door/scene.ts) asks whether turning the key opens the door. It names the unlock step `rule` and reads `rule.door` in the question’s [`words` function](docs/MACHINES.md#comparing-two-moments). Rayner uses that same result to move the door when the reader reaches the step.
 
 When a picture helps, give the step a `draw` function. If the reader needs to see what happens between two positions, replace `state` with `stateAt(t)`. When several steps share a drawing, give it to `steps` once. For a puzzle, supply the rules and `send` the moves. [Rayner keeps the pictures and the reader’s position together](docs/VIEWS.md).
 

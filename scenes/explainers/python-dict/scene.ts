@@ -41,8 +41,8 @@ export default class PythonDict extends Scene {
   override async construct() {
     const key = Number(settingsOf(this, PythonDict).key),
       m = dictStory(key),
-      sixteen = lookup(m.original, 16),
-      eight = lookup(m.original, 8);
+      sixteen = key === 16 ? m.before : lookup(m.original, 16),
+      eight = key === 8 ? m.before : lookup(m.original, 8);
     const value = m.before.value!,
       entry = m.original.entries.findIndex((e) => e.key === key),
       home = m.original.indices.indexOf(entry);

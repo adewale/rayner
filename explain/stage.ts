@@ -161,11 +161,12 @@ type Stops<Id extends string, S> = { readonly [K in Id]: Readonly<S> };
 type Move<Id extends string, E> = Omit<Guided<E>, keyof Story> & { id: Id } & { [K in Exclude<keyof Story, 'id'>]?: never };
 type GuidedOptions<S extends object, Sh extends object, E extends string, D = Draw<S, Sh>> =
   Picture<S, Sh, D> & Rules<S, E> & (Motion<S, E, D> | { transition?: never; motion?: never });
+type Words = Omit<Story, 'id'>;
+type Told<S, E, Id extends string> = (Guided<E> & { id: Id; words?: never }) | (Move<Id, E> & {
+  words: (stops: Stops<NoInfer<Id>, S>) => Words;
+});
 type WithStops<S extends object, Sh extends object, E extends string, Id extends string> =
-  GuidedOptions<S, Sh, E, (state: S, context: DrawContext, shown: Sh, stops: Stops<Id, S>) => Mobject> & {
-    /** The model after each named step, including future steps. The same moves play on screen. */
-    words: (stops: Stops<Id, S>) => { [K in Id]: Omit<Story, 'id'> };
-  };
+  GuidedOptions<S, Sh, E, (state: S, context: DrawContext, shown: Sh, stops: Stops<Id, S>) => Mobject>;
 type Change<S, E> = Pick<Transition<S, E>, 'event' | 'before' | 'after'>;
 type Motion<S, E, D> = {
   draw: D;
@@ -680,16 +681,20 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
 
   let lastRun: ReturnType<typeof Machine.guided<S, string>> | undefined;
 
-  /** Drawings for a sequence of model states, or events to play on a live model. */
-  function steps<const E extends string>(list: readonly Guided<NoInfer<E>>[], options: GuidedOptions<S, Sh, E>): Promise<void>;
-  /** Read the results by step id when writing predictions and comparisons. */
-  function steps<const E extends string, const Id extends string>(list: readonly Move<Id, NoInfer<E>>[], options: WithStops<S, Sh, E, NoInfer<Id>>): Promise<void>;
+  /** Read named outcomes alongside the moves they explain. */
+  function steps<const E extends string, const Id extends string = string>(list: readonly Told<S, NoInfer<E>, Id>[], options: WithStops<S, Sh, E, NoInfer<Id>>): Promise<void>;
+  /** For an existing list of moves, supply all the words together. */
+  function steps<const E extends string, const Id extends string>(list: readonly Move<Id, NoInfer<E>>[], options: WithStops<S, Sh, E, NoInfer<Id>> & {
+    words: (stops: Stops<NoInfer<Id>, S>) => { [K in NoInfer<Id>]: Words };
+  }): Promise<void>;
   function steps(list: readonly Recorded<S, Sh>[], options: Picture<S, Sh> & { events?: never; next?: never }): Promise<void>;
   /** A drawing per step. A still uses its local state. A timed drawing advances the scene model. */
   function steps<T extends readonly object[] | []>(list: { readonly [K in keyof T]: Illustrated<T[K], S> }, options?: StagedStepsOptions & { draw?: never; events?: never; next?: never }): Promise<void>;
   async function steps(list: readonly (Story | Move<string, string>)[], options: StagedStepsOptions = {}): Promise<void> {
     const { kind: listKind = 'main' } = options;
-    if ('words' in options && !('events' in options)) throw new TypeError('s.steps(): words needs model moves');
+    const inline = list.some(step => 'words' in step);
+    if (inline && 'words' in options) throw new TypeError('s.steps(): supply words on steps or on the list, once');
+    if ((inline || 'words' in options) && !('events' in options)) throw new TypeError('s.steps(): words needs model moves');
     // Framing belongs to the story beat, whether the picture is local, shared or live.
     const frame = (pictures: Mobject[], keys?: readonly string[]) => api.opening(...(keys
       ? pictures.flatMap(p => p.family().filter(m => keys.includes(m.key ?? '')))
@@ -725,24 +730,30 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
           throw new TypeError(`s.steps(): ${step.id} needs ${live ? 'moves from the model, without a state' : 'a recorded state'} and uses the shared drawing`);
       }
       let prepared: typeof lastRun;
-      if ('words' in options) {
-        if (!live || typeof options.words !== 'function')
+      if (live) {
+        const together = 'words' in options;
+        if (together && typeof options.words !== 'function')
           throw new TypeError('s.steps(): words needs model moves and a function of their results');
-        const narrated = options as WithStops<S, Sh, string, string>;
-        if (sequence.some(step => 'title' in step || 'caption' in step || 'predict' in step || 'kind' in step || 'line' in step || 'audio' in step))
-          throw new TypeError('s.steps(): with words, supply the step text only in words');
-        const plan = sequence.map(({ id, send, live, opening }) => ({ id, send, live, opening }));
+        const plan = (list as readonly Told<S, string, string>[]).map(step => {
+          const { id, send, live, opening } = step;
+          if ((together || 'words' in step) && ('title' in step || 'caption' in step || 'predict' in step || 'kind' in step || 'line' in step || 'audio' in step))
+            throw new TypeError('s.steps(): with words, supply the step text only in words');
+          if ('words' in step && typeof step.words !== 'function')
+            throw new TypeError(`s.steps(): words for ${id} needs a function of the results`);
+          return { id, send, live, opening, step };
+        });
         const ids = plan.map(step => step.id);
         if (new Set(ids).size !== ids.length) throw new Error('s.steps(): each step needs a different id');
         const run = Machine.guided({ ...spec, start: spec.start ?? scene.state }, plan.map(step => step.send ?? []), lastRun);
         prepared = lastRun = run;
         const stops = Object.freeze(Object.fromEntries(ids.map((id, i) => [id, run.after[i]!])));
-        const words = narrated.words(stops);
+        const words = together && typeof options.words === 'function' ? options.words(stops) : undefined;
         for (const [i, draw] of draws.entries())
           draws[i] = (state: S, context: DrawContext, shown: Sh) => draw(state, context, shown, stops);
-        sequence = plan.map(({ id, send, live, opening }, i) => {
-          if (!words || !Object.hasOwn(words, id)) throw new Error(`s.steps(): missing words for ${id}`);
-          const text = words[id]!;
+        sequence = plan.map(({ id, send, live, opening, step }, i) => {
+          if (!together && !step.words) return { ...step, send: send && run.moves[i] };
+          const text: Words = step.words ? step.words(stops) : words && Object.hasOwn(words, id) && words[id];
+          if (!text || typeof text !== 'object') throw new Error(`s.steps(): missing words for ${id}`);
           if ('send' in text || 'state' in text || 'live' in text || 'stateAt' in text || 'shown' in text)
             throw new TypeError(`s.steps(): words for ${id} cannot change the model or its moves`);
           const { title, line, caption, predict, audio, kind } = text;

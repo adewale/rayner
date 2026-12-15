@@ -43,7 +43,7 @@ export default class LatestSearchExplainer extends Scene {
   override async construct() {
     const order = settingsOf(this, LatestSearchExplainer).order;
     const s = stage(this, { style: 'github-dark', headingSize: 0.6 });
-    const { race, overwrite, middle, guard, events } = await story(order, answerOf(this));
+    const { race, overwrite, middle, guard, events, writes } = await story(order, answerOf(this));
     const isRace = (st: object): st is RaceState => 'log' in st && 'guarded' in st;
     /** The race a machine plays, from the scene's state: a TypeError for a staged step's state. */
     const raceOf = (st: LatestSearchState): RaceState => having(st, 'log', 'guarded');
@@ -117,6 +117,9 @@ export default class LatestSearchExplainer extends Scene {
       s.opening(timeline);
       await s.enter(timeline, { runTime: 0.24, describe: () => raceWords(raceOf(this.state)) });
       await machine.sendSequence(events);
+      // Check the path the reader actually saw against the independent promise run.
+      if (JSON.stringify(raceOf(this.state).writes) !== JSON.stringify(guarded ? writes.on : writes.off))
+        throw new Error('the race machine and the promise run disagree');
     };
 
     await s.steps([race], { kind: 'short' });

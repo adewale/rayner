@@ -76,7 +76,11 @@ export default class SeasonsExplainer extends Scene {
 
     // Compare mirror latitudes before separating the effects of day length and noon angle.
     const latitude = Math.abs(place.lat) || london.lat;
-    const north = daylightYear(latitude)[0]!, south = daylightYear(-latitude)[0]!;
+    const year = daylightYear(place.lat);
+    const january = (lat: number) => tenths(daylightOn(lat, MID_MONTH[0]!));
+    const mirror = place.lat === 0 ? year : daylightYear(-place.lat);
+    const [north, south] = place.lat === 0 ? [january(latitude), january(-latitude)]
+      : place.lat > 0 ? [year[0]!, mirror[0]!] : [mirror[0]!, year[0]!];
     await this.step('opposites', {
       title: 'One Earth on 15 January. Two very different days.',
       line: 'The two places are equally far from the equator, on opposite sides.',
@@ -350,8 +354,7 @@ export default class SeasonsExplainer extends Scene {
     // ---------------------------------------------------------------- year
     // A native chart of the model itself: `plot` samples daylightAt for this
     // latitude, and its monotone cubics hold a clamped 24 h or 0 h flat.
-    const year = daylightYear(place.lat),
-      days = daysOf(place.lat),
+    const days = daysOf(place.lat),
       polarDay = days.filter((d) => d >= 24).length,
       polarNight = days.filter((d) => d <= 0).length,
       longest = Math.max(...days),
@@ -448,7 +451,6 @@ export default class SeasonsExplainer extends Scene {
     }
 
     // ------------------------------------------------------------ distance
-    const mirror = daylightYear(-place.lat);
     // The orbit's distance through the year, in average distances: nearest in early January.
     const orbit = Array.from({ length: 365 }, (_, d) => sunDistance(d)),
       nearest = Math.min(...orbit),
@@ -469,7 +471,7 @@ export default class SeasonsExplainer extends Scene {
       caption:
         place.lat !== 0
           ? `${distanceSaid} Find the opening pair of day lengths on the curves at 15 January. ${place.name} gets ${hours(year[0]!)} and ${latitudeName(-place.lat)} gets ${hours(mirror[0]!)}. Both share the same distance from the Sun. The daylight gap comes from tilt.`
-          : `${distanceSaid} Even with tilt, the equator has ${hours(year[0]!)} of daylight and the same noon Sun height at both solstices. Compare 15 January in London (${hours(daylightYear(london.lat)[0]!)}) and Sydney (${hours(daylightYear(sydney.lat)[0]!)}).`,
+          : `${distanceSaid} Even with tilt, the equator has ${hours(year[0]!)} of daylight and the same noon Sun height at both solstices. Compare 15 January in London (${hours(north)}) and Sydney (${hours(january(sydney.lat))}).`,
     });
     // `mirror`: the same model at the mirrored latitude, month by month.
     this.state.mirror = mirror;

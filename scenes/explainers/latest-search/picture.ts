@@ -1,7 +1,7 @@
 import { Group, Code, Rectangle, Line, Circle, Arrow, keyed } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
 import type { DrawContext } from '../../../explain/index.ts';
-import { TYPED, runSearch, raceLifetimes, racePage, raceReplay } from './model.ts';
+import { TYPED, runSearch, raceLifetimes, racePage } from './model.ts';
 import type { CompletionOrder, Lifetime, Query, PageSpan, RaceState, RaceEvent, SearchSnapshot } from './model.ts';
 import { label, tile, emphasised } from '../../../explain/drawing.ts';
 import type { StagedStep } from '../../../explain/index.ts';
@@ -143,18 +143,14 @@ export type LatestSearchState = RaceIntro | RaceState | Tickets | Decision;
  * decisions (staged), and the guarded race played by its machine. `events` is the order the chosen
  * case plays: A starts, B starts, then the two landings in the completion order.
  */
-export async function story(order: CompletionOrder, answer: string): Promise<{ race: StagedStep<RaceIntro>; overwrite: RaceStep; middle: [StagedStep<Tickets>, ...StagedStep<Decision>[]]; guard: RaceStep; events: RaceEvent[] }> {
+export async function story(order: CompletionOrder, answer: string): Promise<{ race: StagedStep<RaceIntro>; overwrite: RaceStep; middle: [StagedStep<Tickets>, ...StagedStep<Decision>[]]; guard: RaceStep; events: RaceEvent[]; writes: { on: Query[]; off: Query[] } }> {
   const [off, on] = await Promise.all([runSearch(false, order), runSearch(true, order)]);
   const final = off.snapshots.at(-1)!, guarded = on.snapshots.at(-1)!;
   const done = final.completed, [first, last] = done as [Query, Query];
   const events: RaceEvent[] = ['start A', 'start B', `${first} lands`, `${last} lands`];
-  const playedOff = raceReplay(false, events), playedOn = raceReplay(true, events);
-  if (JSON.stringify(playedOff.writes) !== JSON.stringify(final.writes) || JSON.stringify(playedOn.writes) !== JSON.stringify(guarded.writes))
-    throw new Error('the race machine and the promise run disagree');
-
-  const { latest, tickets: { A, B } } = playedOn;
-  if (A === null || B === null) throw new Error('both searches must have started');
-  const tickets = { A, B };
+  const [A, B] = on.lifetimes.map(life => life.start + 1);
+  if (A === undefined || B === undefined) throw new Error('both searches must have started');
+  const tickets = { A, B }, latest = B;
   // Pair the actual pages at each reply. A matching final page can hide a stale write.
   const replies = done.map((query, i): Decision => ({
     query, ticket: tickets[query], latest, off: off.snapshots[i + 1]!, on: on.snapshots[i + 1]!,
@@ -197,7 +193,7 @@ export async function story(order: CompletionOrder, answer: string): Promise<{ r
   });
 
   return {
-    events,
+    events, writes: { off: final.writes, on: guarded.writes },
     race: {
       id: 'race',
       title: !staleWins ? 'Two final screens match. Did both pages stay current?' : `Type ${q('A')}, then ${q('B')}: two searches race`,

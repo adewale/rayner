@@ -1,5 +1,6 @@
 import { Scene, smooth } from '../../../src/index.ts';
 import { depthOrder } from '../../../explain/geo.ts';
+import { sample as shareSample } from '../lib/sample.ts';
 import { checkStraight } from '../lib/straight.ts';
 import { setting, settingsOf, stage, answerOf, having, refuse } from '../../../explain/index.ts';
 import type { ExplainerMeta, DrawContext } from '../../../explain/index.ts';
@@ -114,7 +115,8 @@ export default class Henge extends Scene {
     // the last bits of trig can differ between the build and a browser.
     const instant = (utc: number) => ({ utc: Math.round(utc) });
     const between = (from: number, to: number) => (t: number) => instant(from + t * (to - from));
-    const sample = (st: HengeState) => atDusk(m.place, having(st, 'utc').utc);
+    const dusk = shareSample((utc: number) => atDusk(m.place, utc));
+    const sample = (st: HengeState) => dusk(having(st, 'utc').utc);
     const evening = between(startTime, stops.last.utc);
     const path = Array.from({ length: 13 }, (_, i) => sample(evening(i / 12)));
     const views = [
@@ -157,7 +159,10 @@ export default class Henge extends Scene {
     });
 
     // The same clock now covers a year, from one December solstice to the next.
-    const dayAt: DayAt = (longitude) => { const d = sunset(m.latitude, declination(longitude)); return { latitude: m.latitude, declination: d.declination, hourAngle: d.hourAngle, azimuth: d.azimuth }; };
+    const dayAt: DayAt = shareSample((longitude: number) => {
+      const { declination: dec, hourAngle, azimuth } = sunset(m.latitude, declination(longitude));
+      return { latitude: m.latitude, declination: dec, hourAngle, azimuth };
+    });
     const start = this.winter;
 
     // One camera move from sky to street: the eye at the sphere's centre, in the middle of the
@@ -229,10 +234,11 @@ export default class Henge extends Scene {
     ]);
 
     // Keep the evening fixed across both views. Only the stopping rule differs.
+    const moments = shareSample((date: string) => eveningPair(m.place, date));
     const pair = (state: HengeState) => {
       const { pass, offset, skyline } = having(state, 'offset');
       const date = shifted(m.aligned.half[pass]!.date, offset);
-      const { half, centre } = eveningPair(m.place, date);
+      const { half, centre } = moments(date);
       const x = off(half);
       return { date: dayName(date), skyline, views: [
         { st: { ...street, skyline, suns: [disc('half', half)] }, title: 'Flat horizon', words: `${Math.abs(x).toFixed(2)}° ${x < 0 ? 'left' : 'right'}` },

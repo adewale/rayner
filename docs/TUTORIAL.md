@@ -83,20 +83,23 @@ export default class Sort extends Scene {
     const Keys = keys.map(k => JSON.stringify(k)).join(', ');
 
     const sample = [4, 7, 9];
-    const show = (extra: number[], byNumber: boolean) => ordered([...sample, ...extra], byNumber).result.join(', ');
-    const choices = [8, 10];
-    const test = choices.find(n => show([n], false) !== show([n], true))!;
+    const compare = (values: number[]) => ({
+      Text: ordered(values, false).result.join(', '),
+      Numbers: ordered(values, true).result.join(', '),
+    });
+    const choices = [8, 10].map(n => ({ n, ...compare([...sample, n]) }));
+    const test = choices.find(row => row.Text !== row.Numbers);
 
     await stage(this).steps([
       {
         id: 'sample', title: 'Can you tell which rule ran?',
         caption: 'Text compares digits from the left. Numbers compare by size. Think of a number that would separate the two rules.',
-        predict: { prompt: 'Which number makes the orders differ?', options: choices.map(String), answer: String(test) },
-        state: { Input: sample.join(', '), Text: show([], false), Numbers: show([], true) },
+        predict: test && { prompt: 'Which number makes the orders differ?', options: choices.map(row => String(row.n)), answer: String(test.n) },
+        state: { Input: sample.join(', '), ...compare(sample) },
       },
       {
         id: 'predict', title: `Where will ${largest} first appear?`,
-        line: `With ${test}, text gives [${show([test], false)}] and numbers give [${show([test], true)}].`,
+        line: test ? `With ${test.n}, text gives [${test.Text}] and numbers give [${test.Numbers}].` : 'Both rules gave the same order for both additions.',
         caption: `Text puts "10" before "4" because 1 precedes 4. Both rules agree on 8. Find ${largest} in the Input row. Where will its first copy land ${numeric ? 'with a - b' : 'with no comparator'}?`,
         predict: { options: places, answer: place },
         state: { Input },

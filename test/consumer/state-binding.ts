@@ -50,6 +50,19 @@ class TypedState extends Scene {
     await s.steps([{ ...simple, stateAt: (t: number) => ({ count: t }), state: { count: 2 }, draw: picture.draw }]);
     const rules = { ...picture, events: ['add'] as const, next: (st: { count: number }) => ({ count: st.count + 1 }) };
     await s.steps([{ ...simple, send: ['add'] }], rules);
+    await s.steps<'add'>([{ ...simple, send: ['add'] }], rules);
+    await s.steps([
+      { id: 'ask', words: stops => {
+        // @ts-expect-error only the two declared step names are available
+        void stops.unlisted;
+        return { title: 'Ask', caption: String(stops.result.count) };
+      } },
+      { id: 'result', title: 'After', caption: 'Read it.', send: ['add'] },
+    ], rules);
+    // @ts-expect-error words cannot introduce a move outside the model
+    await s.steps([{ id: 'ask', words: () => simple, send: ['subtract'] }], rules);
+    // @ts-expect-error a step has one source for its words
+    await s.steps([{ ...simple, words: () => simple }], rules);
     const moves = [{ id: 'ask' }, { id: 'result', send: ['add'] }] as const;
     const text = { title: 'Count', caption: 'Look at the count.' };
     await s.steps(moves, {

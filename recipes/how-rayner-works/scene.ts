@@ -1,5 +1,5 @@
 import { Scene } from 'rayner';
-import { isRefusal, stage } from 'rayner/explain';
+import { stage } from 'rayner/explain';
 import { events, next, start, vacancies } from './model.ts';
 import { seats, sign } from './picture.ts';
 
@@ -7,14 +7,15 @@ export default class HowRaynerWorks extends Scene {
   override state = start;
 
   override async construct() {
-    const moved = next(this.state, 'Move Ada');
-    if (isRefusal(moved)) throw new Error(moved.reason);
     await stage(this, { style: 'github-light' }).steps([
       {
-        id: 'row', title: 'Could you rebuild this row from the sign?',
-        line: 'Ada wants to move from A to B. Bo will stay in C.',
-        caption: 'A cinema has three seats. Someone outside can see only the sign. If Ada slides one seat to the right, what will the sign say?',
-        predict: { options: ['No seats free', '1 seat free', '2 seats free'], answer: vacancies(moved) },
+        id: 'row',
+        words: ({ move }) => ({
+          title: 'Could you rebuild this row from the sign?',
+          line: 'Ada wants to move from A to B. Bo will stay in C.',
+          caption: 'A cinema has three seats. Someone outside can see only the sign. If Ada slides one seat to the right, what will the sign say?',
+          predict: { options: ['No seats free', '1 seat free', '2 seats free'], answer: vacancies(move) },
+        }),
       },
       {
         id: 'move', title: 'Same sign, different empty seat', send: ['Move Ada'], live: true,

@@ -41,6 +41,9 @@ export function sundial(minutes: number) {
 // A strip of exposures. The cursor can move over a completed year as well
 // as make a new exposure. Revisiting a day needs no record of playback.
 export type State = Orbit & { day: number; through: number };
-export function observations(s: State) {
-  return Array.from({ length: 74 }, (_, i) => noon(Math.min(s.through, i * 5), s));
+export function observations(s: Omit<State, 'day'>) {
+  // Keep a fixed number of points for interpolation. The unexposed points
+  // all occupy the tip, so calculate that position once.
+  const tip = noon(s.through, s);
+  return Array.from({ length: 74 }, (_, i) => i * 5 < s.through ? noon(i * 5, s) : tip);
 }
