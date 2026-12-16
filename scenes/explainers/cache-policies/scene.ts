@@ -35,7 +35,7 @@ export default explain({
     await s.present({ id: 'full',
       title: 'Same requests, two independent caches',
       line: `${incoming} arrives next. Which item will each cache drop?`,
-      caption: `${listed(full.history)} filled both caches. The newest item sits on the left. A hit moves the requested item to the front. A miss needs a slot. When full, LRU drops the least recently used item and MRU drops the most recent. Which end will each clear for ${incoming}?`,
+      caption: `${listed(full.history)} filled both caches. The leftmost item was used most recently. Each hit brings an item back to that end. Now ${incoming} needs a slot. Both caches have the same contents and the same history. Their first disagreement will be over which end to sacrifice.`,
       predict: {
         options: [`LRU drops ${order.at(-1)}; MRU drops ${order[0]}`, `Both drop ${order.at(-1)}`, `Both drop ${order[0]}`],
         answer,
@@ -47,7 +47,7 @@ export default explain({
     for (const state of fill) await s.present({ state, runTime });
     await s.present({ id: 'evict',
       title: `${incoming} evicts opposite ends`, line: `${answer}.`,
-      caption: `${answerOf(this)}. Both caches still have ${eviction.lru.hits} hits. Compare the slots with the two Evicted labels. Each missing key survives in the other cache. Which single request puts LRU ahead? Undo it and find one that puts MRU ahead.`,
+      caption: `${answerOf(this)}. Both caches still have ${eviction.lru.hits} hits. The cost comes later. Each missing key survived in the other cache, so the next request can reward either decision.`,
       predict: {
         prompt: `Who gets more hits over ${repeat.join(' ')}?`,
         options: ['LRU', 'MRU', 'Tie'],
@@ -77,7 +77,7 @@ export default explain({
       title: winner === 'Tie' ? 'Both policies have the same number of hits'
         : loop ? `Repeating the loop favours ${winner}` : `Reusing ${listed(items)} favours ${winner}`,
       line: `${numberWord(requests.length, { capital: true })} requests: LRU ${lru.hits} hits, MRU ${mru.hits}.`,
-      caption: `${explanation} Choose ${listed(KEYS, { or: true })} for the ${requests.length === 8 ? 'ninth' : 'next'} request, then choose two more. Use Undo or Reset to compare another sequence.`,
+      caption: `${explanation} The two policies read the same past differently. Reuse of a recent key favours keeping it. A return to the older key can reverse the advantage.`,
     });
     for (const state of rest) await s.present({ state, runTime });
     // Offer again after the guided run. Undo and Reset return to this comparison.

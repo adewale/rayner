@@ -44,7 +44,7 @@ export default explain({
         id: 'question',
         title: `One word, three lengths: ${hi.bytes}, ${hi.points} and ${hi.characters}`,
         line: 'The form accepts this name. Why might storage reject it?',
-        caption: `A name field accepts ten characters. The database allows ten bytes. Someone enters ${hi.text}, namaste. The same input measures ${hi.bytes} bytes, ${hi.points} code points, or the ${hi.characters} characters a reader sees. ${answerOf(this)}. Which limit does the name exceed?`,
+        caption: `A name field accepts ten characters. The database allows ten bytes. Someone enters ${hi.text}, namaste. A reader sees just ${hi.characters} characters. The same name takes ${hi.points} code points and ${hi.bytes} bytes, enough to overflow the database field. ${answerOf(this)}.`,
         example: whole,
         draw: (st, s) => {
           const chart = bars(s, [
@@ -165,7 +165,7 @@ export default explain({
         },
         title: 'Why does café take more bytes in the last row?',
         line: 'Only hello has one length.',
-        caption: `A test with hello can hide a bug. All three measurements give ${rows[0]!.bytes}. Compare the last two rows. Both read café. The first uses a single é (U+00E9). The second uses e (U+0065) followed by an acute accent (U+0301). That adds one code point and one UTF-8 byte. Both still have four characters.`,
+        caption: `The mismatch hides in hello, where all three counts give ${rows[0]!.bytes}. Even two copies of café can take different amounts of space. The first uses a single é (U+00E9). The second uses e (U+0065) followed by an acute accent (U+0301). That adds one code point and one UTF-8 byte. Both still have four characters.`,
         example: { ...whole, table: rows },
         draw: (st, s) =>
           new Group(table(s, ['Example', 'Word', 'Bytes', 'Code points', 'Characters'],

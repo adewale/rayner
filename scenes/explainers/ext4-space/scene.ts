@@ -168,7 +168,7 @@ export default explain({
       line: `Predict: you haven’t added files yet. Where did ${size === '1g' ? bytesOf(gone) : gib(gone)} go?`,
       predict: { options: ['Mostly free but reserved', 'Mostly in use'], answer: held > l.metadata ? 'Mostly free but reserved' : 'Mostly in use' },
       // Linux super.c:6807-6831 ext4_statfs; measured with statfs on the mounted filesystem.
-      caption: `Your account runs out of space, yet an administrator can still write to the same disk. How? Start just after formatting with mkfs.ext4 1.47.3 defaults. Each block holds ${BLOCK} bytes. Of the ${grouped(gone)} blocks missing from your allowance, are more in use or free but reserved?`,
+      caption: `Your account runs out of space, yet an administrator can still write to the same disk. The difference begins at formatting time. With the defaults in mkfs.ext4 1.47.3, each block holds ${BLOCK} bytes. Your allowance already excludes ${grouped(gone)} blocks. Some hold the filesystem’s own records. Others are still free.`,
     });
     this.state.df = { blocks: l.blocks, users: sp.users, gone, pie: openPie };
     const disk = await s.show(answerSource(this.state), { box: PIE });
@@ -246,7 +246,7 @@ export default explain({
       title: `Inode tables are ${ofMeta(l.inodeTables)} of the metadata`,
       line: `One ${INODE_SIZE}-byte inode per ${perInode} KiB of disk: ${grouped(l.inodes)} inodes.`,
       // mke2fs.c:1433-1443 size types; mke2fs.conf.in:7, 24-29 inode_ratio; mke2fs.c:2811-2812.
-      caption: `This pie’s whole is the ${grouped(l.metadata)} metadata blocks. An inode records one file, so mke2fs sets aside a fixed number, by the disk’s size type: one inode per 16 KiB for the default type, 512 MiB to under 4 TiB; per 32 KiB for big, under 16 TiB; and per 64 KiB for huge, above that. ${name}, of the ${l.type} type, gets ${grouped(
+      caption: `This pie divides the ${grouped(l.metadata)} metadata blocks. An inode records one file, so mke2fs sets aside a fixed number, by the disk’s size type: one inode per 16 KiB for the default type, 512 MiB to under 4 TiB; per 32 KiB for big, under 16 TiB; and per 64 KiB for huge, above that. ${name}, of the ${l.type} type, gets ${grouped(
         l.inodes,
       )} inodes of ${INODE_SIZE} bytes, in tables set aside now: ${grouped(l.inodeTables)} blocks, ${of(l.inodeTables)} of the disk.`,
     });
@@ -388,8 +388,8 @@ export default explain({
       line: `Metadata falls from ${all.map((a) => share(a.x, a.x.layout.metadata)).join(' to ')} of the disk as disks grow.`,
       caption: `Metadata shrinks as a share of the disk, from ${all.map((a) => share(a.x, a.x.layout.metadata)).join(' to ')}, because the journal stops at 1 GiB and larger disks get fewer inodes per byte. ${
         m === 0
-          ? 'Now switch back to -m 5. Watch the user share fall while the metadata share stays put. The same free blocks have changed hands.'
-          : `A ${m}% reserve grows with the disk: at 20 TiB it is ${bytesOf(all[2]!.x.root)}, ${times(all[2]!.x.root, all[2]!.x.layout.metadata)} the metadata. Choose -m 0 here. Which share rises by exactly what root gives up?`
+          ? 'At -m 0 the users gain the blocks once reserved for root. The same free blocks have changed hands. The metadata stays put.'
+          : `A ${m}% reserve grows with the disk: at 20 TiB it is ${bytesOf(all[2]!.x.root)}, ${times(all[2]!.x.root, all[2]!.x.layout.metadata)} the metadata. At -m 0 those blocks go to users. The metadata stays put.`
       }`,
     });
     this.shown = {};

@@ -90,9 +90,9 @@ export default explain({
     const theirRule = ruler(compare, theirs.stops, units(other), soft);
     await s.present({ id: 'measure',
       kind: 'short',
-      title: 'Each glyph moves the pen on by its own advance',
+      title: 'How a line of type gets its width',
       line: `Boxed in both rows: Inter’s narrowest letters, ${named(stems)}, and its widest, ${sans.chars[wideAt]}.`,
-      caption: `Width is the sum of the glyphs’ advances, and each font sets its own. JetBrains Mono gives all ${mono.advances.length} characters ${mono.advances[0]!.toFixed(3)}, so its line is ${mono.advances.length} × ${mono.advances[0]!.toFixed(3)} = ${advance.mono.toFixed(2)}. Inter gives each ${stemNames} only ${narrowest.toFixed(3)}. Switching one l saves ${savings[0]!.toFixed(3)}, beating even the blank space (${savings[1]!.toFixed(3)}). Together the boxed stems save ${sum(stems).toFixed(2)}. Only the ${listed(letters(wider))} is wider in Inter. Add the signed rows below to recover the ${total.toFixed(2)} difference.`,
+      caption: `Width is the sum of the glyphs’ advances, and each font sets its own. Each advance moves the pen. JetBrains Mono gives all ${mono.advances.length} characters ${mono.advances[0]!.toFixed(3)}, so its line is ${mono.advances.length} × ${mono.advances[0]!.toFixed(3)} = ${advance.mono.toFixed(2)}. Inter gives each ${stemNames} only ${narrowest.toFixed(3)}. Switching one l saves ${savings[0]!.toFixed(3)}, beating even the blank space (${savings[1]!.toFixed(3)}). Together the boxed stems save ${sum(stems).toFixed(2)}. Only the ${listed(letters(wider))} is wider in Inter. Add the signed rows below to recover the ${total.toFixed(2)} difference.`,
       draw: measured, runTime: 0.5,
     });
     // Reading order is words, then both ruler labels. Keep them together before their staggered entrances.
@@ -149,7 +149,7 @@ export default explain({
       kind: 'detail',
       title: `Answer: across the two fonts, none of the ${measured.children.length} glyphs pair`,
       line: `Every glyph pairs with its ${SMALL * 100}% copy; with the other font, none do.`,
-      caption: `Rayner’s own shape matcher compares outlines after removing position and size. The ${SMALL * 100}% copy keeps those paths, so all ${measured.children.length} of its glyphs pair with the originals; the space has no outline to pair. In this phrase the other font changes the paths: none pairs across the fonts. A character name identifies a letter, not a particular outline.`,
+      caption: `The spacing explained the width. To compare the ink itself, Rayner sets position and size aside. The ${SMALL * 100}% copy keeps those paths, so all ${measured.children.length} of its glyphs pair with the originals; the space has no outline to pair. In this phrase the other font changes the paths: none pairs across the fonts. A character name identifies a letter, not a particular outline.`,
       draw: row, runTime: 0.5,
     });
     const { smaller, across } = letterTargets(row, font, other, SMALL, wide, ink, hot);

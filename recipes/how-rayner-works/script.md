@@ -3,7 +3,7 @@
 - **Reader:** Someone who can find the area of a square and knows the angles of a triangle add to 180°.
 - **Answer:** The same uncovered area gives a² + b² = c²
 - **Changed condition:** Arrange four copies of a right triangle into two rectangles while keeping the outer square fixed.
-- **Reader's own work:** Decide whether to add lengths or areas. Scrub the slides and find what the other answer measures.
+- **Reader's own work:** Follow the uncovered area as it changes shape. Account for the difference between adding lengths and adding areas.
 - **Checked against:** The geometry checks in model.test.ts measure pieces, gaps and intermediate positions. scene.test.ts checks the three outward squares and the return to the opening picture.
 - **Grounding:** none
 - **Leaves out:** The drawings use a few lengths. The argument works for any positive leg lengths in a Euclidean plane.

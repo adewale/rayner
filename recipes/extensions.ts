@@ -40,14 +40,14 @@ export default class ExtensionScene extends Scene {
   override async construct() {
     const s = stage(this, { heading: false });
     const row = statusRow(['queued', 'running', 'done']);
-    await this.step('badges', { caption: 'A custom path and a composite participate in the ordinary animation API.' });
+    await this.step('badges', { caption: 'Each badge pairs a diamond with a word. The middle badge says “running”.' });
     await s.present({ add: row, runTime: 0.4 });
     const middle = row.find('running') as StatusBadge;
-    await this.step('rename', { caption: 'Change one label while keeping the same badge and diamond.' });
+    await this.step('rename', { caption: '“Working” describes the same status. Only the word needs to change.' });
     const next = middle.label.copy().setText('working');
     await this.play(new Transform(middle.label, next), { runTime: 0.5 });
     this.state = { labels: row.children.map(m => (m as StatusBadge).label.text) };
-    await this.step('result');
+    await this.step('result', { caption: 'The diamond stayed in place because the label is a separate part of the badge. The other two badges kept their words.' });
     await this.wait(0.2);
   }
 }

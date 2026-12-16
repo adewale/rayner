@@ -148,7 +148,7 @@ export default explain({
       line: 'Predict: how many arrows let you turn it off from any state and back on again?',
       // The flat machine's transitions beyond the plain cycle's, from the model.
       predict: { options: ['1', '2', '4', '5'], answer: String(coffeeFlat.transitions - coffeePlain) },
-      caption: `The coffee machine is always in exactly one of four boxes. Each box is a state, each arrow a transition. Follow START, GROUND, BREWED and TAKE around the cycle. Imagine adding an off state. From how many places should POWER_OFF reach it? Where should POWER_ON go?`,
+      caption: 'The coffee machine is always in exactly one of four boxes. Each box is a state, each arrow a transition. START, GROUND, BREWED and TAKE lead back to the beginning. The power switch breaks that tidy cycle because it should work at any stage.',
       add: main, describe, runTime: 0.7,
     });
 
@@ -156,7 +156,7 @@ export default explain({
     await s.present({ id: 'copies',
       title: 'A POWER_OFF copied onto every state, and one copy missed',
       line: 'Predict: the marked arrows all do the same thing. How could one arrow do the job?',
-      caption: `Grinding has a POWER_OFF arrow. Brewing has none. A switch that works during grinding fails during brewing. The full design needs four POWER_OFF arrows and one POWER_ON, adding ${coffeeFlat.transitions - coffeePlain} to the original ${coffeePlain}. Repeated arrows are the first sign to look for. Could they share a starting point?`,
+      caption: `Grinding has a POWER_OFF arrow. Brewing has none. A switch that works during grinding fails during brewing. The full design needs four POWER_OFF arrows and one POWER_ON, adding ${coffeeFlat.transitions - coffeePlain} to the original ${coffeePlain}. All four arrows express one rule about being on.`,
     });
     await morph('copies');
 
@@ -175,7 +175,7 @@ export default explain({
       line: 'Predict: where does the frother go, and how big is the flat machine?',
       predict: { prompt: 'How many states would a flat machine need, off included?', options: ['6', '8', '9', '16'], answer: String(frotherFlat.states) },
       caption:
-        'Imagine adding frothing as a fifth stage after brewing. Could you froth milk while grinding? We need both at once. Pair each stage with still or frothing. How many pairs are possible while on?',
+        'The frother presents a different problem. Making it the next stage after brewing would force the milk to wait. In fact the frother can run while the beans grind. Each stage now comes in two versions, with the frother running or still.',
     });
     await fresh('question');
 

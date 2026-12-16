@@ -21,7 +21,7 @@ export default explain({
     await s.present([
       { id: 'camera', title: 'One photo every day at noon',
         line: 'Face south. Keep the camera still and the clock on GMT.',
-        caption: 'Start on 1 January in Greenwich, England. The large dot marks the Sun at 12:00. It’s just left of due south. The chart on the right spreads out the sideways motion so you can see it. Its middle line is south, where the Sun crosses at sundial noon.' },
+        caption: 'Imagine taking a photograph every day at noon from the same spot in Greenwich. On 1 January the Sun sits just left of due south. The chart stretches that small sideways displacement. Its centre line marks south, where the Sun crosses at sundial noon.' },
       { id: 'late', opening: ['sun:', 'date', 'reading'], title: 'Two clocks disagree',
         line: 'The pale dots mark noons five days apart.',
         caption: 'By 11 February the clock says twelve but a sundial reads 11:46. The Sun still has about 14 minutes to travel before it reaches due south. Look for the short horizontal line from the middle to the dot. Each thin vertical guide is ten minutes from the centre.',
@@ -36,7 +36,7 @@ export default explain({
         change: expose(306), runTime: 4 },
       { id: 'year', shown: { level: false }, title: 'A year makes an analemma',
         line: 'Each point is a different day at the same clock time.',
-        caption: 'An analemma is the pattern of the Sun’s positions seen from one place at the same clock time throughout a year. Follow the Sun from morning to evening and you’d see an arc. Here every dot is a noon. Why are the two loops different sizes?',
+        caption: 'An analemma is the pattern of the Sun’s positions seen from one place at the same clock time throughout a year. Follow the Sun from morning to evening and you’d see an arc. Here every dot is a noon. The unequal loops record two effects working together.',
         change: expose(YEAR), runTime: 2.2 },
       { id: 'round', title: 'Give Earth a circular orbit',
         line: 'Keep the tilt. Watch the small loop grow and the large one shrink.',

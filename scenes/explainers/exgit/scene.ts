@@ -118,7 +118,7 @@ export default explain({
     await s.present({ id: 'blob',
       title: `Git hashes ${all.length} bytes to name this blob`,
       line: 'Does a complete snapshot require another copy of the files?',
-      caption: `A blob holds a file’s contents. Count the five letters of hello and the newline. That explains the length in the header “blob ${object.bytes.length}”. A zero byte separates it from the contents. Git feeds all ${all.length} bytes to SHA-1 to get the id starting ${short(hello)}. Can you find “hello.txt” anywhere in those bytes? Would renaming the file change this id?`,
+      caption: `A blob holds a file’s contents. Count the five letters of hello and the newline. That explains the length in the header “blob ${object.bytes.length}”. A zero byte separates it from the contents. Git feeds all ${all.length} bytes to SHA-1 to get the id starting ${short(hello)}. The name hello.txt is missing. Git needs another object to connect this content to a name.`,
     });
     this.state.hello = hello;
     // The bytes Git hashes: the header's and the content's, and the id they hash to.
@@ -406,7 +406,7 @@ export default explain({
       id: 'rename',
       title: 'A rename writes a tree and a commit',
       line: 'Which column keeps the same id?',
-      caption: `Start from commit one again. This time hello.txt becomes greeting.txt with its contents intact. Compare the blob ids top to bottom. The same six bytes still give ${short(hello)}. The new tree names that blob, and the new commit records the new tree. An edit to the contents would also require a new blob here.`,
+      caption: `Renaming hello.txt to greeting.txt brings us back to the six bytes we began with. The same six bytes still give ${short(hello)}. The new tree names that blob, and the new commit records the new tree. An edit to the contents would also require a new blob here.`,
       example: {
         rows: [
           { file: 'hello.txt', blob: hello, tree: t1, commit: c1 },

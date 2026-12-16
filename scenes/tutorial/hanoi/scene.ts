@@ -20,20 +20,20 @@ export default explain({
     return [
       {
         id: 'start', title: 'Move the tower from A to C',
-        caption: `Move one top disk at a time to an empty peg or onto a larger disk. For example, ${clear[0]} moves disk 1 off A. Could you put disk 2 on top of it?`,
+        caption: 'The tower has to travel from A to C. We can lift just the top disk of a pile and set it on an empty peg or a larger disk. So the biggest disk, buried at the bottom of A, has to wait while we find a home for everything above it.',
         predict: { prompt: `Where must the smaller disks wait so disk ${n} can go straight to C?`, options: pegs, answer: spare },
       },
       {
         id: 'clear', title: 'Park the smaller tower on B', send: clear, live: true,
-        caption: `A must be clear above disk ${n}. C must be empty to receive it. That leaves B. You can borrow C on the way. Can you leave disk 1 there? Try B→C, then A→C. Undo the first move and try A→C again. What made the difference?`,
+        caption: `Disk ${n} needs a clear path from A to C. Nothing can stay on top of it, and even the smallest disk on C would block its landing. That leaves B. We can borrow C along the way, but by the time the largest disk moves, all ${n - 1} smaller disks must form a tower on B.`,
       },
       {
         id: 'largest', title: `Disk ${n} goes to C`, send: [largest], live: true,
-        caption: `Disk ${n} moves ${largest}. The tower on B stays intact. A is free, and C can take any smaller disk. Can you move that same tower from B to C in the ${transfer} it took to get it off A?`,
+        caption: `Disk ${n} moves ${largest}. Now the tower on B faces the same problem on a smaller scale. A is free to help. Every disk on B fits on the big disk, so we can treat C as an empty peg.`,
       },
       {
         id: 'solved', title: `${half} + 1 + ${half} = ${total} moves`, send: rebuild, live: true,
-        caption: `The smaller tower moves twice and the largest disk once. Disk ${n} stays on C while the smaller disks rebuild above it. A to B and B to C are the same puzzle with different peg names. Each takes ${transfer}. Start again from A. Suppose B were the goal. Where would the smaller disks have to wait? Try getting them there.`,
+        caption: `The smaller tower moves twice and the largest disk once. From A to B, then from B to C, the smaller tower takes ${transfer} each time. The same plan works inside each of those journeys. Move the pile above the bottom disk out of its way, move that disk, then put the pile back on top. Eventually the pile is just one disk.`,
       },
     ];
   },

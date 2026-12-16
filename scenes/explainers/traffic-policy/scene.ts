@@ -196,7 +196,7 @@ export default explain({
       },
       title: `${n} pods on three nodes behind one load balancer`,
       line: `With externalTrafficPolicy ${POLICY[policy]}, will the pods get equal shares?`,
-      caption: `Follow two choices. The load balancer picks a healthy node, a machine in the cluster. Its kube-proxy rules hand every request to a pod. ${placementWords(counts)}. Under Cluster, the default, a node can choose any pod of the Service. Local allows only the pods on that node. With externalTrafficPolicy set to ${POLICY[policy]}, will equal shares for healthy nodes give the pods equal shares?`,
+      caption: `A request reaches a pod in two stages. First the load balancer picks a healthy node, a machine in the cluster. Then that node’s kube-proxy rules hand every request to a pod. ${placementWords(counts)}. Cluster lets the node choose from the whole Service. Local allows only the pods on that node. That second choice decides how far one node’s share has to stretch.`,
     });
     const d = await s.show({ source: cluster(counts, policy) }, { box: DIAGRAM });
     const clusterView = () => s.diagramView(d, (_, shown) => shown);
@@ -295,7 +295,7 @@ export default explain({
         title: `Under Cluster, ${inN(hop)} requests leave the node they reach`,
         line: `Node 3 can pick pod ${target} on Node 2 because both nodes list the same ${n} pods.`,
         // source-ip.md:204-209: the node that receives the packet sends it on to the node with the endpoint.
-        caption: `Each node gets a third of the requests and picks among all ${n} pods. A request leaves its node when the pick runs elsewhere: ${counts
+        caption: `Under Cluster, each node gets a third of the requests. All three draw from the same pool of ${n} pods. A request leaves its node when the pick runs elsewhere: ${counts
           .map((_, j) => `${inN(leave[j]!)} on ${NODES[j]}`)
           .join(', ')}. Here Node 3 sends one to pod ${target} on Node 2.`,
       });

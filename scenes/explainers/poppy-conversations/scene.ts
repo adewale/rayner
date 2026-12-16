@@ -105,7 +105,7 @@ export default explain({
     const world = await s.present({ id: 'open', draw: drawWorld, describe: () => sayWorld(this.state, this.shown),
       title: `Who wrote “${LINES.cold}”?`,
       line: 'Compare two ways to open the same conversation.',
-      caption: `Here your agent opens with “${LINES.cold}” Imagine starting again and typing those exact words yourself. Both messages come from your side of the table. In Poppy, the Personal Agent Protocol, 201 means the conversation opened. The shop still owes you a reply.`,
+      caption: `Your agent opens with “${LINES.cold}” You could have typed the very same words. Both messages would come from your side of the table. In Poppy, the Personal Agent Protocol, a 201 tells us the conversation opened. To learn who spoke we need to look inside the message.`,
       predict: {
         prompt: 'Which field changes when the writer switches from your agent to you?',
         options: ['role', 'author.type', 'Both'],
@@ -173,7 +173,7 @@ export default explain({
     await s.present({ id: 'read',
       title: 'Read the two marks',
       line: `The offer has role ${roleOf(offer.speaker)} and author.type ${authorOf(offer.speaker)}.`,
-      caption: `The role names the side. For both copies it is ${roleOf('you')}. Look at author.type instead. Your copy says ${authorOf('you')} and your agent’s says ${authorOf('agent')}. The shop’s reply changes the role but keeps the agent mark. ${answerOf(this)}.`,
+      caption: `The role names the side. For both copies it is ${roleOf('you')}. The second mark, author.type, identifies the writer. Your copy says ${authorOf('you')} and your agent’s says ${authorOf('agent')}. The shop’s reply changes the role but keeps the agent mark. ${answerOf(this)}.`,
     });
     await play();
     machine.offer();
@@ -222,7 +222,7 @@ export default explain({
     await s.present({ id: 'close',
       title: 'The original conversation resumes',
       line: 'A closed chat can still have an exchange in progress.',
-      caption: 'Your agent waits for the reply before closing the small table, since a close can drop an unprocessed message. Closing the chat leaves the exchange intact. Return to “Read the two marks”. Press “Company asks for you”, then “Agent writes” to decline. Which role and author appear? How does the table differ when you agree?',
+      caption: 'Your agent waits for the reply before closing the small table, since a close can drop an unprocessed message. Closing the chat leaves the exchange intact. A person can enter or leave the discussion without changing sides. Keeping the side and the writer separate lets the shop follow who actually spoke.',
       shown: {}, runTime: 0.6,
     });
     await play();

@@ -88,7 +88,7 @@ export default explain({
       title: 'A command line and the empty shell it runs on',
       line: 'Two commands, a pipe and a redirect; the shell starts with no files.',
       caption:
-        'Read | as “pass this text to the next command” and > as “save the result in a file”. Where can that file live? This teaching shell keeps files in memory, inside a shell value. Other shell libraries can handle writes differently.',
+        'Read | as “pass this text to the next command” and > as “save the result in a file”. The text takes a short trip through the pipeline. The file has to survive it. This teaching shell keeps files in memory, inside a shell value. Other shell libraries can handle writes differently.',
       draw: line, runTime: 0.5,
     });
     await s.present({ add: roles, runTime: 0.5 });
@@ -161,7 +161,7 @@ export default explain({
       title: 'The redirect writes into a copy, and exec returns the copy',
       line: `The returned shell holds ${FILE}; the original still has no files.`,
       caption:
-        'The same two commands produce HELLO either way. Without the redirect, HELLO goes to stdout. With it, stdout is empty and shout.txt holds that text in the returned shell. Even the step count on the original stays at 0. Which shell should a second write start from to keep both files?',
+        'The same two commands produce HELLO either way. Without the redirect, HELLO goes to stdout. With it, stdout is empty and shout.txt holds that text in the returned shell. Even the step count on the original stays at 0. A second write must start from the returned shell to keep both files.',
     });
     // The code panel goes, and the diagram's notes and trail with it; the live diagram takes the edit.
     this.shown = {};
@@ -275,7 +275,7 @@ export default explain({
       title: 'Keep the returned shell: the caller holds both and can cat either',
       line: `On s1 cat ${prints(newResult)}, on s0 it ${prints(oldResult)}; s0.fs is still ${JSON.stringify(old.fs)}.`,
       caption:
-        'exec returns a new shell s1 and leaves s0 alone. Only s1 holds the file. Press “Fresh session”, then “cat on the newest shell”. Run the pipeline and press that same cat button again. Which shell did it read each time?',
+        'exec returns a new shell s1 and leaves s0 alone. Only s1 holds the file. The next cat can read HELLO because it receives s1. Giving it the original shell would take it back to the moment before the write.',
     });
     this.shown = {};
     // The caller's shells, drawn from the session: each command line is an event of a machine whose model is exec.

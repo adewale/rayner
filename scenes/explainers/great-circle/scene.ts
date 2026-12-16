@@ -80,7 +80,7 @@ export default explain({
 
     await s.present([
       { id: 'question', title: 'Why does a flight from London to Los Angeles pass over Greenland?', line: 'Predict: which line is shorter, the bent one or the ruler’s?',
-        caption: 'Los Angeles is south of London. Why does the route on the seat-back map start north-west? It turns south over Greenland and crosses Hudson Bay on its way to California. Compare it with a ruler laid across the map. Which route saves distance?',
+        caption: 'Los Angeles lies south of London. Yet our flight sets off north-west. On the seat-back map its path turns south over Greenland and crosses Hudson Bay. A ruler gives us a straighter line on the map. Distance on Earth is a different measurement.',
         example: { viewpoint: MERCATOR, route: L }, draw: (st, s) => mercator(st, s, false), opening: ['map'],
         // The shorter route by the model's distances: the great circle's against the rhumb line's.
         predict: { options: ['The bent one', 'The ruler’s line'], answer: L.km < L.rhumbKm ? 'The bent one' : 'The ruler’s line' } },
@@ -102,9 +102,9 @@ export default explain({
       { id: 'globe', title: 'On a globe, a tight string swings north', line: 'The pale sheet passes through both cities and the Earth’s centre.',
         caption: 'Now hold a globe, pin London and Los Angeles, and pull a string tight between them. A tight string takes the shortest path along the surface, and it swings north of both pins. Every point on the string lies on one flat sheet through London, Los Angeles and the centre of the globe. That sheet cuts the largest circle the sphere can hold, a great circle, and the shortest route between two places always runs along one.',
         opening: ['globe:seen'] },
-      { id: 'pause', title: 'The arc looks flatter. Is the trip shorter?',
+      { id: 'pause', title: 'The globe turns beneath our view',
         line: 'Follow the two pins and the sheet as the globe tips.',
-        caption: 'Imagine marking the string where it meets each pin. Has either pin moved along the string? Predict the distance when you look straight along the sheet.',
+        caption: 'The string is pinned to the same two cities. As we tip the globe, its two ends and every point between them turn together. The arc appears flatter because we see less of the sheet it lies in.',
         predict: { prompt: 'What will the string measure edge-on?', options: ['Less', `${tens(L.km)} km`, 'More'], answer: `${tens(L.km)} km` },
         stateAt: t => look(HELD, halfway, t), runTime: outward },
       { id: 'turn', title: `Seen edge-on, the same ${tens(L.km)} km look straight`,

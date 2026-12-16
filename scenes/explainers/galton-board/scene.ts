@@ -171,7 +171,7 @@ export default explain({
       { id: 'three',
         title: 'Three turns. Find every way to reach the second bin.',
         line: 'Trace a route with your finger. L means left and R means right.',
-        caption: 'At each peg you can turn either way. The second bin from the left takes one right and two lefts. Try LLR. How many different places can you put the R?',
+        caption: 'A ball turns left or right at each peg. Three left turns carry it to the edge. The next bin takes two left turns and one right. The path shown takes its right turn last. The bin records how many turns went right, but it forgets when they happened.',
         predict: { prompt: 'How many routes finish in that bin?', options: ['1', '2', '3', '4'], answer: String(short.length) },
         example: { ...small, routes: [short[0]!] },
         draw: (st, d) => new Group(drawBoard(d, st.rows), drawLattice(d, st.rows),
@@ -181,7 +181,7 @@ export default explain({
       { id: 'orders',
         title: `${short.length} routes, one destination`,
         line: 'Move R one place earlier each time.',
-        caption: 'Look at LRL and RLL. The paths meet again after two turns. From there the ball has the same choices. Try the same swap when we double the depth of the board.',
+        caption: 'LLR, LRL and RLL all reach the second bin. In LRL and RLL the paths meet again after two turns. From there the ball has the same choices. On a deeper board those little reunions give each bin a whole family of routes.',
         example: small,
         draw: (st, d) => new Group(drawBoard(d, st.rows),
           ...st.routes.map(route => keyed(routePath(route, { stroke: accent, strokeWidth: 0.055 }), route.join(''))),
@@ -222,7 +222,7 @@ export default explain({
       { id: 'paths',
         title: `One way to reach the edge, ${peak} ways to reach the middle`,
         line: 'Make another route to the middle. Can you do the same at the edge?',
-        caption: `Pick a middle route and swap a left and a right. With three rights it remains one of ${peak} routes to the middle bin. Now start with six lefts. Change one turn to a right. How many routes reach the next bin? Six, one for each choice.`,
+        caption: `Swapping a left and a right changes a route but leaves its destination alone. The middle bin has ${peak} such routes. At the edge there is just one, six lefts. Changing any one of those turns gives six ways into the next bin. The growing pile in the middle starts with that freedom to change the order.`,
         stateAt: t => t === 1 ? examples : { ...examples, elapsed: t * 2.6 }, runTime: 2.6, draw: comparison,
         describe: st => (st.elapsed ?? Infinity) < 1.6
           ? 'The left edge route goes left at every peg. Trace the other routes to the middle.'

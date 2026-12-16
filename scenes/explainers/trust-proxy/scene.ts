@@ -237,7 +237,7 @@ export default explain({
       line: `Predict: ${ASKED[reqKey]}. Whose address does Express report?`,
       // Whose address req.ip names, from the model Express 5.3.0 is held to; the read step says it.
       predict: { options: [`The ${req.sender.name}’s real address`, 'A proxy’s address', 'An address the sender invented'], answer: (['sender', 'proxy', 'forged'] as Outcome[]).indexOf(mine.outcome), reveal: 'read' },
-      caption: `Here every connection Express sees comes from the load balancer, ${ADDR.balancer}. Some requests arrive there through the CDN. Others take a shortcut. ${meaning} For this request the ${req.sender.name}’s real address is ${req.sender.addr}. Will req.ip agree?`,
+      caption: `Here every connection Express sees comes from the load balancer, ${ADDR.balancer}. Some requests arrive there through the CDN. Others take a shortcut. ${meaning} For this request the ${req.sender.name}’s real address is ${req.sender.addr}. Express has to work backwards from a different address to identify that sender.`,
     });
     const d = await s.show({ source: NETWORK }, { box: DIAGRAM });
     const drawNet = (_st: TrustState, sh: TrustShown) => sh.network ?? {};
@@ -263,7 +263,7 @@ export default explain({
     // ------------------------------------------------------------------ follow
     const path = hops.map(({ at }, i): [string, string] => [i ? hops[i - 1]!.at.id : req.sender.id, at.id]);
     await s.present({ id: 'follow',
-      title: 'Where will Express stop?',
+      title: 'The address trail runs backwards',
       line: `Beyond its own connection, Express sees only X-Forwarded-For: ${got.xff}.`,
       caption: `The socket tells Express who connected to it directly. To look one step further back, read the rightmost entry of X-Forwarded-For. Each proxy here appends the address it saw, so moving left takes you further from Express. The sender can supply the first entries. With trust proxy set to ${TRUST_CODE[trustKey]}, stop at the first untrusted address or the end of the list.`,
       predict: { prompt: 'Which address will become req.ip?', options: reading.map(r => r.addr), answer: mine.ip, reveal: 'read' },
@@ -313,7 +313,7 @@ export default explain({
       line: last
         ? `Express trusts ${count(trusted.length, 'address')} and reaches the end of the list.`
         : `Express trusts ${count(trusted.length, 'address')}, then stops at the next.`,
-      caption: `${why} Which address is marked as the stop? Does it belong to the sender?`,
+      caption: `${why} The walk ends where the chain of trust ends. The address at that stop becomes req.ip, even when it belongs to a proxy.`,
     });
     await d.hide();
     delete this.shown.network;

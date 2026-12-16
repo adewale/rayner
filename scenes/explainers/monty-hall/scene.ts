@@ -336,8 +336,8 @@ export default explain({
       predict: { options: ['Yes', 'No'], answer: seen.informed.switchChance !== seen.random.switchChance ? 'Yes' : 'No', reveal: 'worlds' },
       caption:
         host === 'informed'
-          ? 'Two doors are closed and you have seen a goat. Would switching win more often than staying? And would your answer change if the host had opened a door at random and happened to show a goat?'
-          : 'Two doors are closed and you have seen a goat. Would switching win more often than staying? And would your answer change if the host had known where the car was and always shown a goat?',
+          ? 'The host had to show a goat. With the car behind your door he had a choice. With the car behind the other closed door he had none. That difference changes how often we see this particular door open.'
+          : 'This host could have exposed the car. We saw a goat, so we keep only rounds that could have produced that sight. If the host had known where the car was and always shown a goat, we could have kept every round.',
     });
     // The same round, unchanged: only the question under it is new.
     await morph('predict', 0.5);
@@ -391,7 +391,7 @@ export default explain({
     await s.present({ id: 'ties',
       title: 'Both hosts know. Only one flips a coin.',
       line: 'Cover the other columns. Which half of the first column changes?',
-      caption: `Both hosts always show a goat. With the car behind ${C}, both must open ${B}. With the car behind ${X}, the bottom host opens ${B} even when the coin would have sent him to ${C}. That adds one sixth to staying. Switching wins two of the ${tie.seen.sixths} surviving sixths. What would opening ${C} tell you about your first pick under the bottom rule?`,
+      caption: `Both hosts always show a goat. With the car behind ${C}, both must open ${B}. With the car behind ${X}, the bottom host opens ${B} even when the coin would have sent him to ${C}. That adds one sixth to staying. Switching wins two of the ${tie.seen.sixths} surviving sixths. Under that rule, opening ${C} would reveal that the host had no choice. The car would be behind ${B}.`,
     });
     this.state = { ...this.state, tie };
     await morph('ties', 1.1);

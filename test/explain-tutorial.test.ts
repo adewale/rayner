@@ -132,10 +132,10 @@ const checkFolder = (dir: string, out: string) => {
 };
 /** The labels of a script's intent header, in order. */
 const labels = (script: string) => [...script.matchAll(/^- \*\*([^*:]+):\*\*/gm)].map((m) => m[1]);
-const BLANK_HEADER = ['Reader', 'Answer', 'Changed condition', "Reader's own work", 'Checked against', 'Grounding', 'Leaves out'];
+const BLANK_HEADER = ['Reader', 'Answer', 'Checked against', 'Grounding', 'Leaves out'];
 /** What `rayner check` lists to do on a fresh `rayner init --blank`, in order. */
 const BLANK_TODO = [
-  "script.md: fill in the intent header: write the # question, Reader, Answer, Changed condition, Reader's own work, Leaves out, Check yourself question 1 and Why this explainer in place of each TODO",
+  "script.md: fill in the intent header: write the # question, Reader, Answer and Leaves out in place of each TODO",
   'script.md: write Checked against and Grounding: the real system model.test.ts compares the model with, and how (live, recorded, read or none, then the system and its version)',
   'model.test.ts fails: the model agrees with the real system (TODO: replace this placeholder with the expected state from an independent source: a live reference implementation, published test vectors or a recorded run)',
   'scene.ts: step "start" still says TODO in its title and caption: draw the model\'s state and say what the picture shows',
@@ -158,13 +158,14 @@ test('`rayner init --blank` writes an explainer to write: an unfilled intent hea
     const intent = parseIntent(script)!;
     assert.match(intent.question, /^TODO: /);
     for (const label of BLANK_HEADER) assert.match(intent.fields[label]!, /^TODO: \S/, label);
-    assert.match(intent.questions[0]!.question + intent.questions[0]!.answer, /^TODO: .+TODO: /);
+    assert.deepEqual(intent.questions, [], 'a linear story needs no quiz');
+    assert.equal(script.match(/TODO:/g)?.length, 6, 'heading, reader, claim, evidence, grounding and scope');
     // The oracle test fails, saying what to do; the scene imports the package and draws the model's state.
     assert.match(read('model.test.ts'), /assert\.fail\('TODO: replace this placeholder with the expected state from an independent source/);
     assert.match(read('scene.ts'), /^import \{ explain \} from 'rayner\/explain';\nimport \{ start \} from '\.\/model\.ts';/);
     assert.match(read('scene.ts'), /id: 'start', example: start\(\)/);
     assert.doesNotMatch(read('scene.ts'), /\bline:/, 'the starter needs only a title and caption');
-    assert.match(read('scene.ts'), /caption: 'TODO: include the Answer sentence from script.md/);
+    assert.match(read('scene.ts'), /caption: 'TODO: explain what changed and why/);
     // Keep the same test for a fixed result with no input export and then for a
     // live comparison whose input changes only in model.ts.
     const template = read('model.test.ts');
@@ -221,7 +222,9 @@ test('`rayner check` fails a fresh blank explainer with what is left to write, i
     // checked live against Node's own sort.
     const filled = (file: string) => packageImports(readFileSync(join('test/fixtures/blank-filled', file), 'utf8'));
     const fill = (file: string, text = filled(file)) => writeFile(join(dir, file), text);
-    assert.deepEqual(labels(filled('script.md')), labels(blankScript), 'the fixture fills the blank header line by line');
+    assert.deepEqual(labels(filled('script.md')), ['Reader', 'Answer', 'Changed condition', "Reader's own work", 'Checked against', 'Grounding', 'Leaves out']);
+    assert.deepEqual(labels(blankScript), BLANK_HEADER);
+    assert.equal(parseIntent(filled('script.md'))!.questions.length, 1, 'a finished script can add a check');
 
     let run = checkFolder(dir, out);
     assert.equal(run.status, 1);
@@ -261,6 +264,14 @@ test('`rayner check` fails a fresh blank explainer with what is left to write, i
     const checked = JSON.parse(revised.stdout);
     assert.equal(checked.model.passed, 1);
     assert.deepEqual(checked.scenarios[0].script.answer, { step: 'start', at: 1 });
+    // Keep the evidence fields while omitting both the activity notes and the recap.
+    const linear = filled('script.md').split('## Check yourself')[0]!.split('\n')
+      .filter(line => !line.startsWith('- **') || BLANK_HEADER.includes(labels(line)[0]!)).join('\n');
+    assert.deepEqual(labels(linear), BLANK_HEADER);
+    await fill('script.md', linear);
+    const noQuiz = checkFolder(dir, out);
+    assert.equal(noQuiz.status, 0, noQuiz.stderr);
+    assert.equal(JSON.parse(noQuiz.stdout).scenarios[0].script.questions, 0);
     // The starter is also usable without project metadata.
     await rm(join(dir, 'script.md'));
     const { scenarios } = await collectProject(join(dir, 'scene.ts'), { capture: false });

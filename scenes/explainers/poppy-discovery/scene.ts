@@ -95,7 +95,7 @@ export default explain({
     const world = await s.present({ id: 'stranger', draw: drawWorld, describe: () => sayWorld(this.state),
       title: 'Anyone can copy the shop’s file',
       line: 'Which claim checks out, which fails and which is still open?',
-      caption: 'Compare three visits. The sign-in service lists example.com and leaves evil.example off its list. On a later visit to example.com, the shop’s own metadata request times out before the agent can check the service. Which visits give the agent enough evidence to proceed? Poppy, the Personal Agent Protocol, starts with the shop’s own file.',
+      caption: 'A shop can send your agent to another site to sign in. Anyone could copy that site’s address onto a page. The agent needs a reason to believe that the sign-in service actually represents this shop. Poppy, the Personal Agent Protocol, gives the agent two records to compare. The first comes from the shop itself.',
     });
 
     const machine = new Machine(this, {
@@ -183,14 +183,14 @@ export default explain({
     await s.present({ id: 'outage',
       title: 'Silence leaves the issuer unknown',
       line: 'Changing the Company identifier would change the User ID.',
-      caption: 'Both visits end at the issuer check. At corner.example a 404 confirmed the absence of an issuer. At example.com the agent already knows the issuer and a timeout says nothing about whether it changed. Falling back to example.com would silently change the Company from https://auth.example.com to https://example.com. After a timeout, an error status other than 404 or invalid metadata, the agent never falls back to the domain.',
+      caption: 'A missing file and a missing reply carry different information. At corner.example a 404 confirmed the absence of an issuer. At example.com the agent already knows the issuer and a timeout says nothing about whether it changed. Falling back to example.com would silently change the Company from https://auth.example.com to https://example.com. After a timeout, an error status other than 404 or invalid metadata, the agent never falls back to the domain.',
     });
     await play();
 
     await s.present({ id: 'one-company',
       title: 'Two domains, one Company',
       line: 'Compare example.co.uk with evil.example.',
-      caption: 'Both point to auth.example.com. Only example.co.uk appears in its register, so it shares the Company and User ID of example.com. Try each server and run the checks. At which arrow do the results diverge?',
+      caption: 'Both point to auth.example.com. Only example.co.uk appears in its register, so it shares the Company and User ID of example.com. The decisive arrow points back from the issuer to the shop. A stranger can copy the first arrow. Only the issuer can supply the return path.',
     });
     await play();
   },

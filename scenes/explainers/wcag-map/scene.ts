@@ -169,7 +169,7 @@ export default explain({
       kind: 'detail',
       title: `The same list as a tree: ${PRINCIPLES.length} principles and ${guidelinesIn('2.0').length} guidelines in WCAG 2.0`,
       line: `Each number counts the criteria level ${level} asks for under that topic.`,
-      caption: `WCAG 2.0 (${PUBLISHED['2.0']}) sorts its success criteria under ${PRINCIPLES.length} principles and ${guidelinesIn('2.0').length} guidelines. Conforming at level ${level} means meeting ${asks[level]}, and the number on each topic counts those under it. Find guideline 4.1. Its ${t20.guidelines['4.1']} criteria include Parsing, which leaves a gap in the 2.2 list.`,
+      caption: `A familiar number disappears from WCAG. To trace it, start with version 2.0 (${PUBLISHED['2.0']}). Its success criteria sit under ${PRINCIPLES.length} principles and ${guidelinesIn('2.0').length} guidelines. Conforming at level ${level} means meeting ${asks[level]}, and the number on each topic counts those under it. Guideline 4.1 has ${t20.guidelines['4.1']} criteria, including 4.1.1 Parsing.`,
     }, () => s.show({ source: source(topics) }, { box: 'full' }));
     this.state.v20 = t20;
     s.diagramView(d, (_st, shown) => shown);
@@ -211,7 +211,7 @@ export default explain({
       kind: 'detail',
       title: `WCAG 2.2 adds criteria under ${where}, and removes 4.1.1 Parsing`,
       line: `Green: guidelines that gained criteria. Red: guideline 4.1, which lost one.`,
-      caption: `WCAG 2.2 (${PUBLISHED['2.2']}) adds ${c22.addedAll} criteria${ofThem(c22.added.length, c22.addedAll, level)}, under ${where}. It also removes 4.1.1 Parsing, so guideline 4.1 drops from ${t21.guidelines['4.1']} to ${t22.guidelines['4.1']}. Since 2.0, ${most.length === 1 ? `${most[0]!.name} has gained the most at level ${level}, from ${t20.principles[most[0]!.num]} to ${t22.principles[most[0]!.num]}` : `${listed(most.map((p) => p.name))} have gained the most at level ${level}, ${top} each`}.`,
+      caption: `WCAG 2.2 (${PUBLISHED['2.2']}) adds ${c22.addedAll} criteria${ofThem(c22.added.length, c22.addedAll, level)}, under ${where}. Here the count runs the other way too. WCAG removes 4.1.1 Parsing, so guideline 4.1 drops from ${t21.guidelines['4.1']} to ${t22.guidelines['4.1']}. Since 2.0, ${most.length === 1 ? `${most[0]!.name} has gained the most at level ${level}, from ${t20.principles[most[0]!.num]} to ${t22.principles[most[0]!.num]}` : `${listed(most.map((p) => p.name))} have gained the most at level ${level}, ${top} each`}.`,
     });
     this.state.v22 = versions.v22;
     await morphMap(mapTopics(t22), {

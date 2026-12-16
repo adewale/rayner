@@ -170,7 +170,7 @@ export default explain({
         options: ['Accept', 'Accept with warnings', 'Reject'],
         answer: missing ? 'Accept with warnings' : 'Accept',
       },
-      caption: `${swapped ? 'The cache already has the answer. A hit should go straight to Reply, yet the yes arrow sends it to Database. Both arrows have labels.' : missing ? 'A cache hit means we already have the answer and can go straight to Reply. Which arrow means yes? Neither one says.' : 'A cache hit means we already have the answer. Follow yes straight to Reply. A miss follows no to Database.'} Agentic Mermaid’s verify(flow) returns a report about the source. Will it accept this diagram?`,
+      caption: `${swapped ? 'The cache already has the answer. A hit should go straight to Reply, yet the yes arrow sends it to Database. Both arrows have labels.' : missing ? 'A cache hit means we already have the answer and can go straight to Reply. Which arrow means yes? Neither one says.' : 'A cache hit means we already have the answer. Follow yes straight to Reply. A miss follows no to Database.'} We can read the diagram as a story about a cache. Agentic Mermaid’s verify(flow) reads it as a set of nodes and edges. The difference matters.`,
     });
     const d = await s.show({ source: first }, { box: 'main' });
     const main = annotate(d);
@@ -261,7 +261,7 @@ export default explain({
         kind: 'detail',
         title: 'Two set_label operations clear both warnings',
         line: 'Each operation names the edge it changes by its id.',
-        caption: 'With both destinations intact, set_label changes the label of a named edge. Here yes goes on A->B#0 and no on A->C#0, removing the missing-label warnings. That repairs the structural omission. It does not make the warning rule a test of cache behavior.',
+        caption: 'With both destinations intact, set_label changes the label of a named edge. Here yes goes on A->B#0 and no on A->C#0, removing the missing-label warnings. The warning disappears as soon as the arrows have names. Swapping those names will show how much the check understood.',
       }, () => s.show({ source: BAD }, { box: 'main' }));
       this.state.ops = OPS;
       /** The edits as code, in the side column, all in focus. */
@@ -283,7 +283,7 @@ export default explain({
     await s.present({ id: 'meaning', draw: [],
       title: 'Two clean reports. Which diagram handles a hit?',
       line: 'Follow yes. Only one path takes a hit straight to Reply.',
-      caption: `${edit === 'complete' ? NAMING + ' ' : ''}The endpoints match. The two labels trade places. Both get ok: true with no warnings. Follow yes one arrow. It ends at Database on the left and Reply on the right. Only the right passes the hit test. Would that test catch a miss that also went straight to Reply?`,
+      caption: `${edit === 'complete' ? NAMING + ' ' : ''}The endpoints match. The two labels trade places. Both get ok: true with no warnings. Follow yes one arrow. It ends at Database on the left and Reply on the right. Only the right passes the hit test. A miss could also go straight to Reply and escape this test. It needs its own check.`,
     });
     this.state = { sources: {} };
     this.shown = {};
@@ -322,7 +322,7 @@ export default explain({
       kind: 'detail',
       title: 'The saved report still says the task was not checked',
       line: 'Three commits in order, the last with the verifier’s findings.',
-      caption: `The history keeps source, edit and checked snapshot as separate commits. The snapshot records what this renderer drew and the findings it returned, including taskCorrectness: not-checked. Committing a clean report keeps that evidence. It does not widen what the verifier checked.`,
+      caption: `The history keeps source, edit and checked snapshot as separate commits. The snapshot records what this renderer drew and the findings it returned, including taskCorrectness: not-checked. To decide whether a cache hit really bypasses the database, we still have to follow the yes arrow.`,
     });
     const committed = pair.right.report;
     this.state = { sources: {}, report: committed };

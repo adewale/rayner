@@ -100,7 +100,7 @@ export default explain({
       // §2.3: "development versions of Files, specifically, versions 47.rc-7925df1ba and 47.rc-3faeec25e".
       // Page 7: the key.
       caption:
-        'Researchers for GNOME’s design team watched six first-time GNOME users, aged 21 to 47, try eleven tasks in test builds of Files 47. Their report colours each attempt from green, no difficulty, to black, could not complete; gray marks an approach the study excluded. This page also scores green 5 down to black 1 for its charts; that spacing is its choice, not a measured interval.',
+        'Six people using GNOME for the first time tried eleven tasks in test builds of Files 47. GNOME’s researchers recorded each attempt, including the ones people abandoned. Their report colours each attempt from green, no difficulty, to black, could not complete; gray marks an approach the study excluded. This page also scores green 5 down to black 1 for its charts; that spacing is its choice, not a measured interval.',
     });
     const key = keyed(colourKey(s.look.ink, SIZE), 'colour-key');
     await s.present({ add: key,
@@ -192,7 +192,7 @@ export default explain({
       kind: 'detail',
       title: `${p}’s first ${numberWord(group.length)} tasks: gave up on ${listed(quit.map(said))}`,
       line: 'Each marked task is a give-up, scored 1, the lowest.',
-      caption: `One column per task, in session order; the higher the face, the easier it went. Each marked task is a give-up: ${quit.map((n) => WHY[n]).join('; ')}.${
+      caption: `Read one person’s session from left to right. A high face marks an easy task. Each marked task is a give-up: ${quit.map((n) => WHY[n]).join('; ')}.${
         calm.length ? ` The same person had no or very little difficulty with ${listed(calm.map(said))}.` : ''
       }${gray}`,
     }, () => s.show({ source: source(j) }, { box: 'full' }));

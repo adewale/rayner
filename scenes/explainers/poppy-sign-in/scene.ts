@@ -241,7 +241,7 @@ export default explain({
       title: 'The shortcut: hand over your password',
       line: 'Can you let the agent look at your order before letting it change it?',
       caption:
-        'You ask your AI agent to exchange a jacket at example.com. If it signs in with your password, the shop sees both of you as the same customer. If the shop wants to stop that agent, it can only block it entirely. It has no separate permissions to withdraw. How could you take away the agent’s access and keep your own? Poppy, the Personal Agent Protocol, gives you that choice.',
+        'You ask your AI agent to exchange a jacket at example.com. If it signs in with your password, the shop sees both of you as the same customer. The shop has no separate permissions to withdraw. If it wants to stop the agent, it can only block it entirely. Poppy, the Personal Agent Protocol, gives the agent a separate permission that you can withdraw while keeping your account.',
     });
 
     const machine = new Machine(this, {
@@ -378,7 +378,7 @@ export default explain({
     await s.present({ id: 'replace',
       title: 'The new tag replaces the old',
       line: `Before delivery, ${allowed(prior)}. After delivery, ${allowed(replacement)}.`,
-      caption: `Approval left tag ${CARDS[prior.card]} in use. When ${device ? 'the poll returned the tokens' : 'the agent redeemed the code'}, the agent received tag ${CARDS[replacement.card]} and a key with two teeth. The second tooth lets the agent change the order. Revoking the old tag leaves the account signed in. Switch sign-in routes. What delivers the new key?`,
+      caption: `Approval left tag ${CARDS[prior.card]} in use. When ${device ? 'the poll returned the tokens' : 'the agent redeemed the code'}, the agent received tag ${CARDS[replacement.card]} and a key with two teeth. The second tooth lets the agent change the order. Revoking the old tag leaves the account signed in. The approval changes what the agent may collect. It takes a second trip to bring the key home.`,
     });
     await play();
 

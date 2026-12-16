@@ -133,7 +133,7 @@ export default explain({
     const d = await s.present({ id: 'srgb-edge',
       title: 'An sRGB screen’s edge sits at a different chroma for each colour',
       line: 'The outline is the most chroma sRGB can show on each spoke.',
-      caption: `Each spoke is one of Tailwind’s ${n} coloured families at shade ${shade}, labelled with its hue. The outline marks the most chroma an sRGB screen can show at that colour’s own lightness and hue, its sRGB edge. A single chroma cutoff would not work: the limit depends on lightness and hue together. The spokes are evenly spaced; the hues are not: ${gap.lo.from} to ${gap.lo.to} is ${gap.lo.value}°, ${gap.hi.from} to ${gap.hi.to} ${gap.hi.value}°.`,
+      caption: `Each spoke is one of Tailwind’s ${n} coloured families at shade ${shade}. The paint specified in a stylesheet can be more vivid than a screen can reproduce. The outline marks the sRGB limit at each colour’s lightness and hue. That limit changes around the wheel. The spokes are evenly spaced even though the hues differ by ${gap.lo.value}° from ${gap.lo.from} to ${gap.lo.to} and ${gap.hi.value}° from ${gap.hi.from} to ${gap.hi.to}.`,
     }, () => s.show({ source: radar(all, curves, scale) }, { box: 'main', build: 'frame', runTime: 0.55 }));
     await d.reveal(['curve:srgb']);
     await column(
@@ -238,7 +238,7 @@ export default explain({
       await s.present({ id: 'srgb-screen',
         title: `On an sRGB screen, the ${out} land on its edge`,
         line: `Chroma drops to the edge; ${lost.family}-${shade} loses most, ${lost.from.toFixed(3)} to ${lost.to.toFixed(3)}.`,
-        caption: `The authored colours stayed fixed. In this model, binary search lowers chroma at fixed lightness and hue, then clips. Hue moves by up to ${sum.hueShift.value}°. These numbers describe the mapping, not a measurement of your screen. ${lost.family}-${shade} loses most chroma: ${lost.from.toFixed(3)} to ${lost.to.toFixed(3)}.`,
+        caption: `The stylesheet stayed the same. The screen limit forced a choice about which colour to show. In this model, binary search lowers chroma at fixed lightness and hue, then clips. Hue moves by up to ${sum.hueShift.value}°. These numbers describe the mapping, not a measurement of your screen. ${lost.family}-${shade} loses most chroma: ${lost.from.toFixed(3)} to ${lost.to.toFixed(3)}.`,
       });
       await compare([srgb100, mapped, p3Curve]);
       await onDot(lost.family, `−${lost.value.toFixed(3)}`);

@@ -175,7 +175,7 @@ export default explain({
     await s.present({ id: 'text', draw: [],
       title: 'Why do the words escape their boxes?',
       line: 'How many words cross a box edge? Count the outlined words.',
-      caption: `The words stayed where the layout placed them, but ${misses.length} of ${wordCountFree} poke out of their boxes. This simulated hand chained imperfect moves, every line setting off from where the previous one stopped. A displaced endpoint became the next line’s starting point. What must be fixed before the ink begins?`,
+      caption: `The words stayed where the layout placed them, but ${misses.length} of ${wordCountFree} poke out of their boxes. This simulated hand chained imperfect moves, every line setting off from where the previous one stopped. A displaced endpoint became the next line’s starting point. To keep a shaky stroke from moving the next box, we can settle the positions before drawing a single line.`,
     });
     const source = code(s.drawing, WORLD.split('\n'), { at: [-7.55, 1.2, -2.95, 2.75], size: 0.3 });
     const opening = freeAt(-1.5);
@@ -195,7 +195,7 @@ export default explain({
       kind: 'detail',
       title: 'For the real timeline, Agentic Mermaid fixes every box first',
       line: 'Every box, marker and label has its place before any ink.',
-      caption: 'Agentic Mermaid turns the timeline text into geometry: it places every period box, marker and event box, sizing the boxes using Inter’s letter widths. The hand receives those positions rather than deciding them while it draws. rough.js uses the same separation in its rectangle API: the caller supplies the corner and size, while roughness affects the strokes.',
+      caption: 'Agentic Mermaid measures the words in Inter to size the boxes. Then it places every period box, marker and event box. The hand receives those positions rather than deciding them while it draws. rough.js uses the same separation in its rectangle API: the caller supplies the corner and size, while roughness affects the strokes.',
     });
     // The timeline's text stays in view in a corner while the layout it became arrives.
     const corner = code(s.drawing, WORLD.split('\n'), { at: [-7.55, 1.5, -2.95, 2.75], size: 0.3 });

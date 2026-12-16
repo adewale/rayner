@@ -80,7 +80,7 @@ export default explain({
         id: 'layout',
         title: `Measure the wrong face and the marker lands ${(wrong - actual).toFixed(2)} units too far`,
         line: `Same phrase, size and ${GAP}-unit gap; only the measurement changes.`,
-        caption: `Both rows draw “${SAMPLE}” in EB Garamond. Each marker adds the same ${GAP}-unit gap, but the upper row placed it using JetBrains Mono’s ${wrong.toFixed(2)}-unit measurement rather than Garamond’s ${actual.toFixed(2)}. That puts it ${(wrong - actual).toFixed(2)} units too far right. Where does the phrase’s width come from?`,
+        caption: `Both rows draw “${SAMPLE}” in EB Garamond. Each marker should leave a gap of ${GAP} units. The upper marker sits ${(wrong - actual).toFixed(2)} units too far right because it used a width of ${wrong.toFixed(2)} measured in JetBrains Mono. Garamond needs ${actual.toFixed(2)}. That extra space accumulated one letter at a time.`,
         predict: {
           prompt: 'When the pen crosses a space, does the marker move farther right?',
           options: ['Yes', 'No'],
@@ -107,7 +107,7 @@ export default explain({
         id: 'rulers',
         title: `The upper marker went ${GAP} past a JetBrains Mono ruler`,
         line: 'Upper ticks: Garamond’s advances, as drawn. Lower: JetBrains Mono’s, as measured.',
-        caption: `Follow the slanted line just after “Ink”. The rulers differ by ${inkError.toFixed(2)} there. Shifting by ${correction.toFixed(2)} would overshoot by ${(correction - inkError).toFixed(2)}. Every Garamond glyph here advances less than Mono’s ${monoRun.glyphs[0]!.ax.toFixed(2)}, so the error grows as you add letters. At the full length that same shift takes the solid dot exactly to the ring.`,
+        caption: `At the end of “Ink” only part of the error has accumulated. The rulers differ by ${inkError.toFixed(2)} there. Shifting by ${correction.toFixed(2)} would overshoot by ${(correction - inkError).toFixed(2)}. Every Garamond glyph here advances less than Mono’s ${monoRun.glyphs[0]!.ax.toFixed(2)}, so the error grows as you add letters. At the full length that same shift takes the solid dot exactly to the ring.`,
         example: rulers,
         describe: (st) => {
           const { drawn, measured, markers } = st.rulers;
@@ -145,7 +145,7 @@ export default explain({
         widths === 'natural'
           ? 'Under each box: how far its word was stretched to fit. Here, not at all.'
           : 'Under each box: how far its word was stretched to fit the width Inter would need.',
-      caption: widths === 'natural' ? 'Rayner measures Ink and Paper in EB Garamond before the layout sizes their boxes. Both words keep their natural proportions, so both stretch factors are ×1.000. Try Inter estimates. Compare the factors below Ink and Paper. Would dividing both by the factor for Ink restore Paper too?' : 'The layout used Inter estimates, then the renderer fitted the Garamond words to those recorded widths. Each factor is a word’s recorded width over its own Garamond advance, and Paper’s is larger than Ink’s, so no single scale turns Inter widths into Garamond ones. Divide both by the factor for Ink. Paper stays stretched. Switch to measured widths to see both return to ×1.000.',
+      caption: widths === 'natural' ? 'Rayner measures Ink and Paper in EB Garamond before the layout sizes their boxes. Both words keep their natural proportions, so both stretch factors are ×1.000. Inter estimates stretch Paper more than Ink. One correction cannot fix both words. Measuring each word in the typeface we actually draw avoids both errors.' : 'The layout used Inter estimates, then the renderer fitted the Garamond words to those recorded widths. Each factor is a word’s recorded width over its own Garamond advance, and Paper’s is larger than Ink’s, so no single scale turns Inter widths into Garamond ones. Divide both by the factor for Ink. Paper stays stretched. Switch to measured widths to see both return to ×1.000.',
     }, () => s.show(widths === 'natural' ? { source: DIAGRAM, lettering: 'natural' } : { source: DIAGRAM }));
     // Each word's stretch, from the width the captured layout recorded for it, goes into the state,
     // and the notes say what the state holds: the diagram is shown by a view that draws a note under

@@ -158,7 +158,7 @@ export default explain({
       line: 'Predict: isn’t Arc the thread-safe pointer? Why is x refused?',
       // functions.rs:125-129: spawn needs F: Send + 'static. The error lines are rustc's, checked in
       // model.test.ts.
-      caption: `x is an Arc, the pointer the standard library provides for sharing one value between threads; here it holds a Cell<i32>. thread::spawn runs a closure on a new thread, and move hands x to that closure. rustc refuses with error E0277, and the error names two traits: Sync, which Cell<i32> lacks, and Send, which ${arcCell.name} needed for the move.`,
+      caption: 'Two threads can own pointers to the same value through Arc. Here the value is a Cell<i32>. Moving one pointer into a new thread leaves the other owner free to use the very same Cell. That is why error E0277 mentions both Send, required for the move, and Sync, missing from Cell<i32>.',
     });
     await s.code((_, sh) => ({
       key: 'opener', lit: sh.focus, at: [-7.8, -3.6, 7.8, 2.75], size: SIZE,
@@ -181,11 +181,11 @@ export default explain({
     const QUADRANTS = [QUADRANT[1], QUADRANT[4], QUADRANT[2], QUADRANT[3]];
     const quadrant = (point: Layer) => QUADRANTS.indexOf(QUADRANT[point.quadrant]);
     await s.present({ id: 'questions', draw: [],
-      title: 'Send and Sync: the two questions in that error',
+      title: 'Moving a value can leave it shared',
       line: 'A closure takes Cell<i32> by value or by shared reference. Which works?',
       predict: { options: QUADRANTS, answer: quadrant(cellLayer) },
       caption:
-        'thread::spawn needs everything its closure owns to be Send: safe to move to another thread. Sync is the other question: can several threads hold a shared reference &T to it at once? The standard library defines T as Sync exactly when &T is Send. rustc answers both questions for a type, so the type lands in one of four quadrants.',
+        'thread::spawn needs everything its closure owns to be Send: safe to move to another thread. Sync covers shared access through &T. The standard library defines T as Sync exactly when &T is Send. rustc answers both questions for a type, so the type lands in one of four quadrants.',
     });
     const singles = SINGLES.map(layer);
     const labels = Object.keys(QUADRANT).map(q => `quadrant-label:${q}`);
@@ -382,7 +382,7 @@ export default explain({
       // functions.rs:125-129: spawn needs F: Send + 'static. scoped.rs:201-204: Scope::spawn needs
       // F: Send + 'scope. The Reference (types/closure.md:734): a closure is Send if values it captures
       // by shared reference are Sync and values it captures by move are Send (marker.rs:105, :537).
-      caption: `Match the point for ${run.name} to the two rows. Both examples need a Send closure. That means a move closure that owns x is Send only if x is Send. The scoped closure here carries &x, so its row follows Sync. rustc 1.99.1 ${run.spawnMove ? 'accepts' : 'rejects'} the move and ${run.scopeBorrow ? 'accepts' : 'rejects'} the borrow. Choose Cell as T and switch between Arc and Arc<Mutex<T>>. Which wrapper changes what the threads can do?`,
+      caption: `Match the point for ${run.name} to the two rows. Both examples need a Send closure. That means a move closure that owns x is Send only if x is Send. The scoped closure here carries &x, so its row follows Sync. rustc 1.99.1 ${run.spawnMove ? 'accepts' : 'rejects'} the move and ${run.scopeBorrow ? 'accepts' : 'rejects'} the borrow. For Cell, Arc keeps the owner count safe. A mutex also makes the threads take turns using the value.`,
     });
     await s.clearOverlays();
     await s.present({ shown: {

@@ -200,7 +200,7 @@ export default explain({
         options: ['FULLW', 'WE', 'Both', 'Neither'],
         answer: running.length === 2 ? 'Both' : running[0] ?? 'Neither',
       },
-      caption: `On ${shortDate(before)} ${wasServices.length === 2 ? 'both timetables run' : wasServices.length ? `only ${wasServices[0]} runs` : 'neither runs'}. In calendar.txt the ${weekday(date)} column shows ${patternForDate}. A 1 schedules service and a 0 leaves it off. ${exceptionSummary}`,
+      caption: `A timetable lists possible journeys. The calendar decides which ones run. On ${shortDate(before)} ${wasServices.length === 2 ? 'both timetables run' : wasServices.length ? `only ${wasServices[0]} runs` : 'neither runs'}. In calendar.txt the ${weekday(date)} column shows ${patternForDate}. A 1 schedules service and a 0 leaves it off. ${exceptionSummary}`,
     });
     const priorDay = { date: before, running: was.map(t => t.trip_id!) };
     this.state.day = priorDay;
@@ -258,7 +258,7 @@ export default explain({
       line: `Follow AB1: route ${route(ab1Row.route_id!).route_short_name}’s trip ${ab1Row.trip_headsign}, service_id ${ab1Row.service_id}.`,
       // reference.md:120 and :260.
       caption:
-        'Imagine the airport bus printed on a map. Its route can stay there even on a day when no bus runs. Find the route_id in routes.txt and look for that same value in trips.txt. Each row you find gives you one scheduled trip. Read across that row to service_id, the key to the calendar that tells you which days it runs. Follow the diagram’s lines between tables. The end marks say how many rows can match.',
+        'An airport bus can stay on a map all week and run only on weekdays. The route_id in routes.txt leads to its rows in trips.txt. Each row you find gives you one scheduled trip. Read across that row to service_id, the key to the calendar that tells you which days it runs. Follow the diagram’s lines between tables. The end marks say how many rows can match.',
     }, () => s.show({ source: ER }, { box: LEFT }));
     // The calendar the trip's service_id points to is in view too, whole, for the next step.
     await er.enlarge(['entity:ROUTE', 'entity:TRIP', 'entity:CALENDAR'], { zoom: ZOOM });
@@ -410,7 +410,7 @@ export default explain({
       title: 'What leaves a stop: rows of stop_times.txt',
       line: 'One row per stop a trip makes, in stop_sequence order.',
       // reference.md:121, :306, :309; frequencies :657, :664-667.
-      caption: `Which of the running trips leave a given stop? stop_times.txt joins trips to stops: one row for each stop a trip makes, in stop_sequence order, with its times. AB1 leaves ${stopName(ab1First.stop_id!)} at ${clock(seconds(ab1First.departure_time!))} and reaches ${stopName(ab1Last.stop_id!)} at ${clock(seconds(ab1Last.arrival_time!))}. A trip listed in frequencies.txt instead repeats on a headway between the start and end times of its rows there.`,
+      caption: `The calendar has given us the trips. To find a departure we still need the stop. stop_times.txt joins trips to stops, one row for each stop a trip makes, in stop_sequence order, with its times. AB1 leaves ${stopName(ab1First.stop_id!)} at ${clock(seconds(ab1First.departure_time!))} and reaches ${stopName(ab1Last.stop_id!)} at ${clock(seconds(ab1Last.arrival_time!))}. A trip listed in frequencies.txt instead repeats on a headway between the start and end times of its rows there.`,
     });
     await er.reveal('rest');
     await er.enlarge(['entity:TRIP', 'entity:STOP_TIME', 'entity:STOP', 'entity:FREQUENCY'], { zoom: ZOOM });

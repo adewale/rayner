@@ -135,7 +135,7 @@ export default explain({
       id: 'repeat',
       title: `Two checks for the same query, “${current.query}”`,
       line: `Tickets arrive in order ${arrivals.map(r => r.ticket).join(', ')}. Can checking the query alone keep the freshest count?`,
-      caption: `Read the queries in ticket order to see what you typed, then read down the table to see what came back. Ticket ${current.ticket} started last. ${arrivals.some(r => r.byTicket === null) ? 'A dash means nothing has been published. ' : ''}Ticket ${stale.ticket} also searched for “${current.query}”, so the text check shows its older count of ${stale.hits}. The ticket check ${stale.byTicket === null ? 'waits for the current reply' : `keeps the newer count of ${stale.byTicket}`}. The same words can name two different requests.`,
+      caption: `The tickets record typing order. The rows record arrival order. Ticket ${current.ticket} started last. ${arrivals.some(r => r.byTicket === null) ? 'A dash means nothing has been published. ' : ''}Ticket ${stale.ticket} also searched for “${current.query}”, so the text check shows its older count of ${stale.hits}. The ticket check ${stale.byTicket === null ? 'waits for the current reply' : `keeps the newer count of ${stale.byTicket}`}. The same words can name two different requests.`,
       example: { arrivals },
       draw: (st, s) => {
         const last = st.arrivals.at(-1)!;
@@ -154,7 +154,7 @@ export default explain({
     await s.present({ id: 'page-only', draw: [],
       title: 'A blank page can hide a running search',
       line: `This view shows only the published result. Can you make A land without ever showing “${TYPED.A}”?`,
-      caption: `Start A (“${TYPED.A}”), then land A. Undo that landing. Start B (“${TYPED.B}”) before landing A again. Both times you began with a blank page. What changed about the ticket that was current when A landed?`,
+      caption: 'A reply can be perfectly accurate and already out of date. When A lands before B starts, A owns the current ticket. Start B before A lands and the very same response now belongs to an older ticket. The guard checks that ticket at publication time, when the order matters.',
       kind: 'detail',
     });
     this.state = raceStart(true);

@@ -84,7 +84,7 @@ export default explain({
     await s.present({ id: 'opposites',
       title: 'One Earth on 15 January. Two very different days.',
       line: 'The two places are equally far from the equator, on opposite sides.',
-      caption: 'Both places travel around the Sun together. Read their hours of daylight. If distance alone drove the seasons, would it favour one hemisphere while the other had winter? Keep these two numbers in mind as we follow Earth round its orbit.',
+      caption: 'On the same January day, one place gets a long stretch of sunlight and the other gets a short one. Both ride around the Sun on the same Earth. Their distance from the Sun changes together, so distance alone cannot explain why their days change in opposite directions.',
       predict: { prompt: 'Could changing Earth’s distance alone reverse the two day lengths?', options: ['Yes', 'No'], answer: 'No' },
     });
     this.state.opposites = { latitude, north, south };
@@ -115,7 +115,7 @@ export default explain({
       line: `Predict: in June, does ${place.name} get more or less than 12 hours of daylight?`,
       predict: { options: ['More', 'Less', 'About 12 hours'], answer: june.daylight > 12.05 ? 'More' : june.daylight < 11.95 ? 'Less' : 'About 12 hours' },
       caption:
-        'Earth is nearest the Sun in early January, when the north has winter and the south summer. Distance cannot explain opposite seasons at once. The tilt of Earth’s axis, not its distance from the Sun, makes the seasons: the tilted axis keeps pointing the same way, so the north leans sunward in June and away in December. Sizes and distances are not to scale.',
+        'Earth is nearest the Sun in early January, when the north has winter and the south summer. Distance cannot explain opposite seasons at once. The tilt of Earth’s axis, not its distance from the Sun, makes the seasons. The axis keeps pointing the same way as Earth moves, so the north leans sunward in June and away in December. Sizes and distances are not to scale.',
     });
     // The orbit's Sun and Earths: the Sun is carried on into the next step, and June's Earth grows into its side view.
     const tilt = drawOrbit(colours);

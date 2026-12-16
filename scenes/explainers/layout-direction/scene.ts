@@ -49,7 +49,7 @@ export default explain({
         id: 'code',
         title: `One layout on a ${reading} stage: which side is Start?`,
         line: `Which side of ${INITIAL} will the Start card put Field on?`,
-        caption: `This layout never says left or right. Read it in two passes. First, look at the “at” option to place each card on the stage. Start is where reading begins. Then read “direction” to order the columns inside each card. Start inherits the stage direction. End sets its own columns to ltr (left to right).`,
+        caption: 'A card can move across a page while its own columns stay in the same order. This layout never says left or right when placing the cards. The “at” option names a position on the stage. Start is where reading begins. The “direction” inside the card orders its columns. Start inherits the stage direction. End sets its own columns to ltr, left to right.',
         predict: { prompt: 'Will both field names appear on the same side?', options: ['Same side', 'Opposite sides'], answer: direction === layout.end.direction ? 0 : 1 },
         example: layout,
         draw: (st, s) =>
@@ -104,7 +104,7 @@ export default explain({
       },
       title: 'Change the number. Does Field move?',
       line: `Follow Field as both cards change from ${INITIAL} to ${UPDATED}.`,
-      caption: `Compare the two versions of Start. Its number changes, but Field stays on the ${rtl ? 'right' : 'left'} of the number. End keeps Field on the left because it sets its own direction. Which card would swap columns if the stage changed direction?`,
+      caption: `Compare the two versions of Start. Its number changes, but Field stays on the ${rtl ? 'right' : 'left'} of the number. End keeps Field on the left because it sets its own direction. Reversing the stage would move both cards. Only Start would reverse its columns too.`,
     });
     measure();
 

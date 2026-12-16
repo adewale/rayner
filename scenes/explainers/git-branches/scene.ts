@@ -50,7 +50,7 @@ export default explain({
         line: advanced
           ? 'Predict: if the main label moved to B, which edit would main lose?'
           : 'Predict: if the main label moved to B, would main lose anything?',
-        caption: `${intro} ${advanced ? 'On main, C added title.txt with the word Home.' : 'Main still points at A.'} HEAD marks main as checked out, so the files below belong to ${before.main}. Start at B and follow parent arrows. Can you reach ${before.main}?`,
+        caption: `${intro} ${advanced ? 'On main, C added title.txt with the word Home.' : 'Main still points at A.'} HEAD marks main as checked out, so the files below belong to ${before.main}. A branch name points to just one commit. The parent arrows tell us how much history would travel with main if we moved it to B.`,
         example: shown(before),
         // Compare checkouts to answer the question about lost edits.
         predict: advanced
@@ -62,7 +62,7 @@ export default explain({
         ? [
             {
               id: 'lost',
-              title: 'Answer: the Home edit. No branch would reach C',
+              title: 'Moving main alone strands the Home edit',
               line: `B’s history is ${history(moved, 'B').join(', then ')}; C is not in it.`,
               caption: `Follow B back to A. Neither label reaches C, so title.txt disappears from the checkout. C is still stored. To preserve history, the new tip must lead back to the old tip. A merge needs a new commit when each branch has a commit the other lacks.`,
               example: { ...shown(moved), lost },
@@ -97,7 +97,7 @@ export default explain({
         id: 'files',
         title: 'Two checkouts after merging',
         line: 'Can the files tell you which merge needed a commit?',
-        caption: 'One checkout came from a fast-forward. The other began with an empty commit on main. Look for evidence of that commit in the files. What would you need to know about B’s parents to decide?',
+        caption: 'The two checkouts contain the same files. One came from a fast-forward. The other began with an empty commit on main. An empty commit leaves no trace in the files, but it still has a place in the history.',
         example: { files: [currentFiles(linear), currentFiles(empty)] },
         draw: (st: { files: ReturnType<typeof currentFiles>[] }, s: DrawContext) =>
           table(s, ['Checkout', 'colour.txt', 'title.txt'], st.files.map((files, i) => ({
@@ -108,8 +108,8 @@ export default explain({
       {
         id: 'empty',
         title: 'Even an empty C makes Git create M here',
-        line: 'Follow the arrows from B. Can you reach C?',
-        caption: 'Files alone cannot decide it. Look at the files below M. You get green and no title.txt, just as when main moved straight to B. What changed? C has A’s files but its own identity. Follow B’s arrow back to A and you miss C. M keeps C and B as parents, preserving both histories even when the checked-out files are identical.',
+        line: 'B leads back to A and misses C.',
+        caption: 'Files alone cannot decide it. Look at the files below M. You get green and no title.txt, just as when main moved straight to B. C has A’s files but its own identity. Follow B’s arrow back to A and you miss C. M keeps C and B as parents, preserving both histories even when the checked-out files are identical.',
         example: { frame: empty, files: currentFiles(empty) },
         draw: (st: Shown, s: DrawContext) => picture(s, st.frame, 'M and B have identical files.'),
       },

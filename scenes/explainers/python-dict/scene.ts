@@ -58,9 +58,9 @@ export default explain({
     await s.present([
       {
         id: 'question',
-        title: `Delete key 0. Can Python still find key ${key}?`,
+        title: 'Two keys share a starting slot',
         line: `Predict: if del d[0] just empties slot 0, what does d[${key}] give?`,
-        caption: `You delete one key. Could another value disappear from view? Find ${value} in entry ${entry}. Slot ${home} points to it. A dash means a slot has never been used. Suppose deletion replaced slot 0 with a dash. Would d[${key}] still work?`,
+        caption: `The value ${value} sits in entry ${entry}. Slot ${home} points to it. But the search for key ${key} starts at slot 0, where key 0 got there first. Deleting key 0 seems harmless until we follow the route back to ${value}.`,
         example: { dict: m.original, result: m.before, key, policy: 'prediction' },
         predict: { options: [value, 'KeyError'], answer: m.broken.found ? m.broken.value! : 'KeyError' },
         draw: ({ dict, result }, drawing) => picture(drawing, {
@@ -97,7 +97,7 @@ export default explain({
     await s.present({ id: 'broken',
       title: `Empty slot 0, and d[${key}] can no longer find ${value}`,
       line: `The search for ${key} starts at slot 0, reads never used, and stops.`,
-      caption: `Suppose deletion cleared slot 0. A dash means insertion would have stopped here. Why search farther? Yet inserting ${key} had to pass this occupied slot to store ${value} in entry ${entry}. An emptied slot would end the search early, so deletion leaves a marker that says keep looking.`,
+      caption: `Slot 0 was occupied when Python inserted ${key}. Replacing it with a dash would say it had never been used. Insertion would have stopped at that dash, so a lookup has no reason to go farther. Yet ${value} still sits in entry ${entry}. An emptied slot would end the search early, so deletion leaves a marker that says keep looking.`,
     });
     await play('incorrect-clear');
 
@@ -106,20 +106,20 @@ export default explain({
       line: 'Predict: key 24 was never stored and starts at slot 0. Where does its search stop, and why?',
       // The route's later slots and the never-used slot it flies over; the answer is where the model's search stops.
       predict: { options: [...new Set([...m.missing.slots.slice(1), ...(offRoute === undefined ? [] : [offRoute])])].sort((a, b) => a - b).map((i) => `slot ${i}`), answer: `slot ${missingStop}` },
-      caption: `Compare slot 0 after deleting key 0. With either rule, entry 0 is empty and ${value} stays in entry ${entry}. A dash stops the search. CPython leaves D, a marker whose key never matches, so d[${key}] continues to ${onward.join(', then ')} and finds ${m.repaired.value}. For 24 start at 0. After each probe multiply the slot by 5, add 1 and take the remainder after division by 8. Which slot ends the search? Try d[24] to check.`,
+      caption: `Entry 0 is empty under either rule. CPython keeps a trace of its history in slot 0. D is a marker whose key never matches, so the search for ${key} continues to ${onward.join(', then ')} and finds ${m.repaired.value}. Even an unsuccessful search has to follow this rule. For key 24, each next slot here is five times the current slot plus one, modulo eight.`,
     });
     const cpython = await play('CPython marker');
     cpython.offer();
 
     // The same dict answers the prediction: d[24] is one more event, so the route and the panel morph from d[key]'s.
     await s.present({ id: 'missing',
-      title: `Answer: at slot ${missingStop}, the first never-used slot on its route`,
+      title: `Slot ${missingStop} ends the search for 24`,
       line: 'D and taken slots send a search on; a never-used slot stops it.',
       caption: `Key 24’s search passes ${listed(missingPasses)}, and stops at slot ${missingStop}, which has never been used: 24 is not in the dict. ${
         offRoute === undefined
           ? ''
           : `Slot ${offRoute} has never been used either, but the arrow from ${m.missing.slots[overHop - 1]} to ${m.missing.slots[overHop]} skips it. `
-      }Try del d[8], then d[16]. Can the search reach plum through two deletion markers? Where would a dash have stopped it?`,
+      }Even two deletion markers in a row let a search pass. A dash would stop it at the first one.`,
     });
     await cpython.send('d[24]');
     cpython.offer();

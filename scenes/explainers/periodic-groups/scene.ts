@@ -108,7 +108,7 @@ export default explain({
       line: `Predict: what makes the jumps down the column ${list(distinct.map(String))}?`,
       // Each jump is a row length the filling rule makes, so rows lower down are longer; the next step shows the rows.
       predict: { options: ['Longer rows lower down', 'Missing elements', 'Heavier atoms'], answer: jumps.every((j) => ROW_CELLS.includes(j)) ? 'Longer rows lower down' : 'Missing elements' },
-      caption: `${Name} is element ${z}, in group ${group}. Down its column the atomic number rises by ${list(jumps.map(String))}. Compare the jumps with the shape of the table.`,
+      caption: `${Name} is element ${z} in group ${group}. The elements below one another look evenly spaced, yet the jumps in atomic number down this column are ${list(jumps.map(String))}. Each jump counts a stretch of the table that we have folded into rows.`,
     });
     this.state = { ...base, note: 'column', band: true, members: members.map((m) => m.z), gaps: jumps };
     // Both pictures are drawn from this.state, so every resting picture is the state it shows.
@@ -225,7 +225,7 @@ export default explain({
         options: ['Beryllium', 'Neon'],
         answer: counted(listed(10), 10) === CAPACITY.s + CAPACITY.p ? 'Neon' : 'Beryllium',
       },
-      caption: `Slide every run of 6 to the right edge and every run of 10 into the middle. Width puts helium over beryllium. Which dot belongs under helium if both atoms must have full outer shells? ${answer}. ${example.stack}`,
+      caption: `Slide every run of 6 to the right edge and every run of 10 into the middle. Width puts helium over beryllium. Grouping full outer shells together would put helium over neon. ${answer}. ${example.stack}`,
     });
     await show({
       ...base,
@@ -243,7 +243,7 @@ export default explain({
     await s.present({ id: 'names',
       title: 'Helium finishes a shell, just like neon',
       line: 'Run width puts He over Be. A full outer shell puts He over Ne.',
-      caption: `At He?, helium and beryllium line up because both fill a run of two. Beryllium still has six empty places in shell 2. Neon fills those too. Two electrons fill helium’s entire first shell. Each run is a subshell. In neon’s 2s² 2p⁶, the leading 2 names the shell and the raised numbers count the electrons. Which neighbour of helium would you choose to illustrate a filled s subshell with room left in the shell?`,
+      caption: `At He?, helium and beryllium line up because both fill a run of two. Beryllium still has six empty places in shell 2. Neon fills those too. Two electrons fill helium’s entire first shell. Each run is a subshell. In neon’s 2s² 2p⁶, the leading 2 names the shell and the raised numbers count the electrons. Helium resembles beryllium by subshell and neon by complete shell.`,
     });
     await show({ ...base, note: 'names', blocks: true, lit: POSITIONS.length, strip: 'named', helium: 'over-ne', ghost: true, capacity: CAPACITY }, 1.2);
 

@@ -25,7 +25,7 @@ export default explain({
       words: ({ rule }) => ({
         title: 'What will unlock do?',
         line: 'Watch the bolt on the right and the wide panel.',
-        caption: 'You have the key. If you turn it once, can you walk through without touching the panel?',
+        caption: 'A bolt holds the panel shut. Turning the key draws the bolt back. Getting through the doorway also takes a second movement, the swing of the panel. The lock mechanism decides whether the key does both jobs.',
         predict: { options: Object.values(outcomes), answer: answer(rule.door), reveal: 'rule' },
       }),
     },
@@ -33,7 +33,7 @@ export default explain({
       id: 'locked', live: true,
       title: 'Try open twice',
       line: 'Press open, then unlock, then open again.',
-      caption: 'Compare the two attempts to open the door. What does the first refusal tell you about the bolt? Which part must change before open can move the panel?',
+      caption: 'The first push meets the bolt, so the panel cannot move. Unlocking withdraws the bolt. From that moment the door is free to swing, even if it still looks shut.',
     },
     {
       id: 'rule', send: ['unlock'],
@@ -41,8 +41,8 @@ export default explain({
         title: `Unlocking ${answer(rule.door).toLowerCase()}`,
         line: 'Compare the bolt, the panel and the word below the door.',
         caption: rule.door === 'open'
-          ? 'A locked door must unlock before it opens. Here the key also swings the panel aside. How could you put the bolt back?'
-          : 'A locked door must unlock before it opens. The word changes from locked to closed. The bolt disappears, but the panel stays put. Pressing open swings it aside. How could you put the bolt back without moving the panel?',
+          ? 'A locked door must unlock before it opens. Here the key also swings the panel aside. One turn of the key did both jobs.'
+          : 'A locked door must unlock before it opens. The word changes from locked to closed. The bolt disappears, but the panel stays put. Pressing open swings it aside. Here the key releases the panel and a separate push moves it.',
       }),
     },
   ],

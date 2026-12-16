@@ -17,7 +17,7 @@ function corner([x, y]: Vec, dx: number, dy = 0) {
 function onSides(state: Board, answer: boolean) {
   const { a, b } = state, k = 7.64 / (a + b + Math.max(a, b));
   const at = ([x, y]: Vec): Vec => [-3.45 + k * (x - a / 2), k * (y - b / 2)];
-  const values = [a * a, answer ? a * a + b * b : '?', b * b];
+  const values = [a * a, answer ? a * a + b * b : 'c²', b * b];
   const result = new Group();
   squares(state).forEach((points, i) => {
     const square = new Polygon(points.map(at), { fill: red, ...rule });

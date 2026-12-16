@@ -75,7 +75,7 @@ export default explain({
           slots: {
             title: 'One ring is full. The other is empty.',
             line: 'H marks the next read. T marks the next write.',
-            caption: `${answerOf(this)}. One ring has never been used. The other took five pushes. The slots are covered. Imagine swapping the rings. What would change in the picture?`,
+            caption: 'One ring is brand new. The other has taken five pushes. With the slots covered we can see just the two markers. Head points to the next value to read. Tail points to the next place to write. Their positions tell only part of the story.',
             predict: {
               prompt: 'Using head and tail alone, which ring can pop?',
               options: ['Ring 1', 'Ring 2', 'Cannot tell from the markers'],
@@ -85,7 +85,7 @@ export default explain({
           fill: {
             title: `Both at slot ${full.head}. Only ring 2 can pop.`,
             line: 'Length distinguishes a full ring from an empty one.',
-            caption: `Ring 1 has length ${slots.length}. In ring 2, writing slot ${written} wraps tail to ${full.tail}. The markers match the empty ring exactly. Length ${full.length} tells us tail has made a full lap, so a pop can read the value at head.`,
+            caption: `Ring 1 has length ${slots.length}. In ring 2, writing slot ${written} wraps tail to ${full.tail}. That brings both markers back to their starting positions. Length ${full.length} distinguishes a full lap from an empty ring. ${answerOf(this)}.`,
           },
           next: {
             title: wrap ? 'Pop 1 and 2; the other values stay put' : 'Push 6 is refused: every slot is occupied',
@@ -98,7 +98,7 @@ export default explain({
             title: wrap ? 'Answer: reuse slots 0 and 1, with no stored value moved' : 'Push 7 is refused too; the queue is unchanged',
             line: wrap ? 'Follow 3 from head. Which value comes after 5?' : 'Follow 1 from head. Did either push replace it?',
             caption: wrap
-              ? 'The slots emptied by the pops now hold 6 and 7. Head stays on 3 in slot 2 as tail catches up. Queue order puts 6 after 5 even though 6 occupies slot 0. Use the pop button five times. Which markers return to their starting positions? Check length before pushing again. Open Details to inspect the code.'
+              ? 'The slots emptied by the pops now hold 6 and 7. Head stays on 3 in slot 2 as tail catches up. Queue order puts 6 after 5 even though 6 occupies slot 0. Five pops later the markers meet again. This time the length is zero. The same positions mean empty.'
               : 'Compare the Refused list with Queue order. The list grows from 6 to 6 and 7, but slot 0 still holds 1 and length stays at 5. Use the pop button to make room, then try push. Open Details to inspect the code.',
           },
         };

@@ -69,7 +69,7 @@ export default explain({
             title: 'Does signing out empty the cart?',
             line: 'Follow one jacket, one agent and one cart.',
             caption:
-              'Your agent puts a medium in the cart at example.com and asks to exchange your jacket. Then you sign out. Will the shop remember the medium? Will it let the same agent change your order? Watch what the shop learns at each step of Poppy, the Personal Agent Protocol.',
+              'Your agent puts a medium jacket in the cart at example.com and asks to exchange the one you bought. The shop can keep a cart for a visitor. Changing an order is different. It belongs to an account. In Poppy, the Personal Agent Protocol, the shop learns who is asking and what you have approved in separate steps.',
           },
           discover: {
             title: 'First, the shop says how to reach it',
@@ -124,7 +124,7 @@ export default explain({
           'sign-out': {
             title: 'Take the key back, keep the Session',
             line: `Same cart. Read ${beforeRead} → ${afterRead}. Exchange ${both.status} → ${retry.status}.`,
-            caption: `The key is gone. The shop still recognises the seal and keeps the medium in this Session’s cart. A fresh exchange request would get ${retry.status}, just as it did before approval. Change “You approve”. Which of the four results changes?`,
+            caption: `The key is gone. The shop still recognises the seal and keeps the medium in this Session’s cart. A fresh exchange request would get ${retry.status}, just as it did before approval. Signing out took away the authority to change your order while leaving the shopping trip intact.`,
           },
         };
       },

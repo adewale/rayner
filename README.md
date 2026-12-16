@@ -1,6 +1,6 @@
 # Rayner
 
-Rayner turns a working model into an explanation people can play with. Give readers a question they can investigate.
+Rayner turns a working model into a story people can follow, pause and explore. Each step shows what changed and explains why it matters.
 
 Test a TypeScript model against the system you’re explaining. Rayner draws its state and animates what changes. Readers can follow the story, try their own moves and share the moment that surprised them. The result is one HTML page of steps and a transcript, with no runtime network requests.
 
@@ -9,6 +9,12 @@ Test a TypeScript model against the system you’re explaining. Rayner draws its
 [![Step 3 of the Python dict explainer: slot 0 holds D, the deleted marker, so the lookup for key 8 moves on to slot 1 and finds pear. A setting switches the lookup to key 16, and the step list and caption sit beside and below the picture.](https://raw.githubusercontent.com/adewale/rayner/main/docs/images/python-dict-marker.png)](https://oshineye.dev/projects/rayner/python-dict)
 
 Drag through the story in either direction or share the moment you stopped on. Readers can use the keyboard, reduce motion or read the transcript. [Browse the explainers](https://oshineye.dev/projects/rayner/).
+
+## Start with the story
+
+In the [Pythagoras proof](recipes/how-rayner-works/scene.ts), four triangles enclose a square. Slide the same triangles inside an identical frame and two smaller squares appear. The frame and the pieces keep their areas, so the gaps must cover the same amount of space. That is the argument the reader should be able to follow even with the motion turned off.
+
+Write each step as a title and a caption beside the evidence. Add a question, a setting or a live control when it helps someone see a relationship. [Review the story](docs/EXPLAINER-RUBRIC.md) once without those extras. For a blank project, use `npm run rayner -- init --blank my-story`.
 
 ## Quick start
 

@@ -135,13 +135,13 @@ export default explain({
         : `, then ${field(this.state, 'empty').free} bytes free.`);
     const valueBytes = (x: Scenario) => COLUMNS[x.column].attrs.map(a => a.len).join(' + ');
     await s.present({ id: 'page',
-      title: `Will more rows fit if we switch to ${narrow.label}?`,
+      title: 'Storing the same numbers in fewer bytes',
       line: `Each integer shrinks by 4 bytes. Does that buy space for more rows?`,
       // The model's full pages: how many more narrow rows than wide ones, answered where the tuples are swapped.
       predict: { options: ['Same number', 'More rows'], answer: more > 0 ? 1 : 0, reveal: 'swap' },
       // bufpage.h:121-122 "pd_lower - offset to start of free space", "pd_upper - offset to end of free space";
       // bufpage.c:55-57 PageInit sets pd_lower = SizeOfPageHeaderData and pd_upper = pageSize - specialSize (0 for a table).
-      caption: `An int8 value takes 8 bytes. The same number fits in 4 as an int4${isText ? `. Both rows also contain an ${TEXT_CHARS}-character text field` : ''}. Does the whole row shrink by 4 bytes too? Our Postgres pages are ${BLCKSZ} bytes and every page starts with a ${PAGE_HEADER}-byte header, leaving ${BLCKSZ - PAGE_HEADER} bytes for rows.`,
+      caption: `An int8 value takes 8 bytes. The same number fits in 4 as an int4${isText ? `. Both rows also contain an ${TEXT_CHARS}-character text field` : ''}. A page has to make room for a whole row, including the space around that number. Our Postgres pages are ${BLCKSZ} bytes and every page starts with a ${PAGE_HEADER}-byte header, leaving ${BLCKSZ - PAGE_HEADER} bytes for rows.`,
     });
     this.state.empty = { lower: PAGE_HEADER, upper: BLCKSZ, free: BLCKSZ - PAGE_HEADER };
     // The two value sizes the question compares, narrow integer first.
@@ -174,7 +174,7 @@ export default explain({
       line: `Predict: ${w.label} ${w.tuple.data > t.data ? 'adds' : 'saves'} ${Math.abs(w.tuple.data - t.data)} bytes of data. How big is its tuple?`,
       predict: { options: [t.stored - 8, t.stored, t.stored + 8].map((n) => `${n} bytes`), answer: `${w.tuple.stored} bytes` },
       // heap_form_tuple (heaptuple.c:1151-1160); PageAddItemExtended (bufpage.c:310-316).
-      caption: `Compare the free space with the empty page. The ${LINE_POINTER}-byte line pointer raises pd_lower from ${PAGE_HEADER} to ${PAGE_HEADER + LINE_POINTER}. The tuple lowers pd_upper from ${BLCKSZ} to ${c.page.offsets[0]}. Start with a ${TUPLE_HEADER}-byte header padded to ${t.hoff}, then ${valueWords}. That makes ${t.lpLen} bytes. On this 64-bit build, round up to a multiple of 8, ${
+      caption: `One insert eats into free space from both ends. The ${LINE_POINTER}-byte line pointer raises pd_lower from ${PAGE_HEADER} to ${PAGE_HEADER + LINE_POINTER}. The tuple lowers pd_upper from ${BLCKSZ} to ${c.page.offsets[0]}. Start with a ${TUPLE_HEADER}-byte header padded to ${t.hoff}, then ${valueWords}. That makes ${t.lpLen} bytes. On this 64-bit build, round up to a multiple of 8, ${
         t.lpLen === t.stored ? `which ${t.lpLen} already is` : `here ${t.stored}`
       }, so the row costs ${t.perRow} bytes, of which ${t.data} are the value${isText ? 's' : ''}.`,
     });

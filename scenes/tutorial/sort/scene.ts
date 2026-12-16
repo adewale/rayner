@@ -28,24 +28,24 @@ export default explain({
 
     return [
       {
-        id: 'sample', title: 'Can you tell which rule ran?',
-        caption: 'Text compares digits from the left. Numbers compare by size. Think of a number that would separate the two rules.',
+        id: 'sample', title: 'Two rules give the same order',
+        caption: 'Text compares digits from the left. Numbers compare by size. For single digits the two rules agree, so this first result conceals which rule did the sorting. A second digit gives them room to disagree.',
         predict: test && { prompt: 'Which number makes the orders differ?', options: choices.map(row => String(row.n)), answer: String(test.n) },
         example: { Input: sample.join(', '), ...compare(sample) },
       },
       {
         id: 'predict', title: `Where will ${largest} first appear?`,
         line: test ? `With ${test.n}, text gives [${test.Text}] and numbers give [${test.Numbers}].` : 'Both rules gave the same order for both additions.',
-        caption: `Text puts "10" before "4" because 1 precedes 4. Both rules agree on 8. Find ${largest} in the Input row. Where will its first copy land ${numeric ? 'with a - b' : 'with no comparator'}?`,
+        caption: `Text puts "10" before "4" because 1 precedes 4. Numbers put 10 after 4 because ten is larger. Both rules agree on 8. The same distinction decides the position of ${largest} in the input below.`,
         predict: { options: places, answer: place },
         example: { Input },
       },
       {
         id: 'result', title: `Where did ${largest} first appear? ${place}.`, line: `Track ${largest} from position ${input.indexOf(largest) + 1} in Input to position ${first + 1} in Result.`,
         caption: `By default, sort() compares strings. ${copies}${numeric
-          ? 'The unquoted keys are numbers. When a - b is negative, a comes first. Equal numbers tie. Switch to None.'
-          : 'Read two quoted keys from the left. At the first difference, the earlier character goes first, even if it begins a much larger number. If one key starts with the other, the shorter key comes first. Switch to numeric comparison.'
-        } Does the first ${largest} stay in the same place?`,
+          ? 'The unquoted keys are numbers. When a - b is negative, a comes first. Equal numbers tie.'
+          : 'Read two quoted keys from the left. At the first difference, the earlier character goes first, even if it begins a much larger number. If one key starts with the other, the shorter key comes first.'
+        } The order comes from the keys used for comparison.`,
         example: { Input, Keys, Result: result.join(', ') },
       },
     ];

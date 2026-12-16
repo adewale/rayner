@@ -56,12 +56,12 @@ export default explain({
       {
         id: 'surprise',
         title: m.equal ? `${sum} == ${expected} is true, but not because the sum is exact` : `${sum} is not ${expected}`,
-        line: 'When does the first rounding happen?',
+        line: 'Rounding begins before the addition.',
         predict: {
           options: ['Before addition', 'At addition or later'],
           answer: m.stored.slice(0, 2).every(v => v.exact) ? 'At addition or later' : 'Before addition',
         },
-        caption: `JavaScript prints ${m.prints} for ${sum}. Try ${expression(other)}. It prints ${other.prints}, so comparing it with ${other.expected} gives ${other.equal}. Both use binary64 addition. Which numbers does the machine actually add?`,
+        caption: `JavaScript prints ${m.prints} for ${sum}. For ${expression(other)} it prints ${other.prints}. Both calculations use the same arithmetic, called binary64 addition. To see why they look different we need to follow a number from the moment it is typed to the moment it is printed.`,
         example: this.state,
         draw: (st, s) =>
           new Group(table(s, ['You type', 'It prints'], [
@@ -124,7 +124,7 @@ export default explain({
 
     // 4. The exact sum of the two kept numbers, and the question.
     await s.present({ id: 'predict',
-      title: 'The exact sum falls in the same gap. Which tick will it be kept as?',
+      title: 'The stored numbers add up between ticks',
       line: `Predict: the same double as ${expected}, or a different one?`,
       caption: `Now add the two numbers the machine kept for ${a} and ${b}, exactly, with no rounding. The result, the square, is not a double either: it falls ${m.rounded.where === 'tie' ? 'exactly halfway between two ticks' : `${fraction(m.rounded.along)} of the way across a gap`}. The machine has to keep one of the two. Will it be the tick ${expected} was kept as?`,
       // The reader commits before the sum is rounded; the answer is the model's.
@@ -180,7 +180,7 @@ export default explain({
     await s.present([
       {
         id: 'passing',
-        title: 'Both comparisons return true. Are both sums exact?',
+        title: 'Two ways to get a true comparison',
         line: 'Remove the rounding after addition. Keep the stored inputs.',
         caption: 'Imagine adding the stored fractions on paper. Compare that answer with the stored value on the right. If they differ even slightly, the final rounding is what made the test pass. Try writing each input in quarters.',
         predict: {

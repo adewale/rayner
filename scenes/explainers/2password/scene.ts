@@ -73,7 +73,7 @@ export default explain({
         options: ['A match and a suggestion', 'A match, and nothing for the typo', 'Two matches', 'Nothing at all'],
         answer: found.matches.length > 1 ? 'Two matches' : found.matches.length ? (suggested.length ? 'A match and a suggestion' : 'A match, and nothing for the typo') : 'Nothing at all',
       },
-      caption: `find chooses items by comparing the query with their titles, so it needs no field values to choose. Here “${hitQuery}” and “${missQuery}” search ${items.length} sample titles.`,
+      caption: `An app needs a value from the vault. The agent helping it needs to name the right item. Those are separate jobs. Here find compares “${hitQuery}” and “${missQuery}” with ${items.length} sample titles. It needs no field values to choose.`,
     }, () => s.show({ source: BOUNDARY }, { box: 'top' }));
     const handled: [string, string][] = [
       ['Agent', 'Find'],
@@ -162,7 +162,7 @@ export default explain({
     await s.present({ id: 'run', draw: [],
       title: 'op swaps the reference for the key as it starts the app',
       line: 'Switch the fictional key. Which environment changes?',
-      caption: 'The reference from the agent’s reply appears unchanged in the command and in API_KEY on the left. The app on the right receives the value that op resolves at launch. Switch the fictional key. Which side could tell two launches apart? By default op run masks secrets in terminal output. The app can still read them.',
+      caption: 'The reference from the agent’s reply appears unchanged in the command and in API_KEY on the left. The app on the right receives the value that op resolves at launch. The value can change between launches while the reference stays the same. By default op run masks secrets in terminal output. The app can still read them.',
     });
     this.state = { ...this.state, argv: launched.argv, opEnv: launched.opEnv };
     const invocation = ['2password run --env API_KEY=\\', `"${ref}" \\`, '  -- app'];

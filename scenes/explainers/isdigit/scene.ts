@@ -137,8 +137,8 @@ export default explain({
         options: ['Both', 'ASCII 2 only', 'Superscript ² only', 'Neither'],
         answer: plainParses ? (parsed ? 'Both' : 'ASCII 2 only') : (parsed ? 'Superscript ² only' : 'Neither'),
       } : { options: ['A number', 'ValueError'], answer: parsed ? 'A number' : 'ValueError' },
-      caption: pair ? `The rule is to call int() only if the check passes. The characters ${q(TWO)} and ${q(c)} have the same numeric value. Check what isdigit() returns for each, then predict what int() will do.`
-        : `The rule is to call int() only if the check passes. Would you trust ${guard}()? ${q(c)} has a Unicode numeric value of ${valueOf(c)}. The guard returns ${run.passes ? 'True, so this code calls int()' : 'False, so this code skips int()'}. Would a direct call succeed?`,
+      caption: pair ? `The rule is to call int() only if the check passes. The characters ${q(TWO)} and ${q(c)} have the same numeric value. The guard classifies a character. The parser has to recognise it as part of a number.`
+        : `The rule is to call int() only if the check passes. Here ${guard}() stands between the input and the parser. ${q(c)} has a Unicode numeric value of ${valueOf(c)}. The guard returns ${run.passes ? 'True, so this code calls int()' : 'False, so this code skips int()'}. Calling int() directly lets us check the decision.`,
     });
     // `char`: the character the guard checks.
     this.state.char = c.char;
@@ -367,7 +367,7 @@ export default explain({
       title: 'For one character, only isdecimal() matches int()',
       line: 'To test a whole string, call int() and catch ValueError.',
       // functions.rst:1078-1082: int() takes a sign, surrounding whitespace and single underscores.
-      caption: `Run both tests. "²".isdigit() passes but int("²") raises ValueError. "-7".isdigit() fails because of the sign, yet int("-7") returns -7. Switching to isdecimal() fixes the first error. The table counts single characters, so it cannot expose the second. For whole strings try int() and handle ValueError.`,
+      caption: `A whole string exposes a second mismatch. "²".isdigit() passes but int("²") raises ValueError. "-7".isdigit() fails because of the sign, yet int("-7") returns -7. Switching to isdecimal() fixes the first error. The table counts single characters, so it cannot expose the second. For whole strings try int() and handle ValueError.`,
     });
     this.state.accepts = Object.fromEntries(PREDICATES.map((k) => [k, accepts(k)]));
     // The counts, a view of the state's, with this scenario's check marked.

@@ -45,9 +45,9 @@ export default explain({
     return s.present([
       {
         id: 'room',
-        title: 'Do two of these people share a birthday?',
+        title: 'A room full of birthdays',
         line: `Imagine many rooms of ${people}. What fraction have a match?`,
-        caption: `Each card is a person. The dates show one draw. Predict how often any two cards would match if you dealt fresh birthdays. Assume independent birthdays and give every day of a 365-day year the same chance. Leave out 29 February.`,
+        caption: `Imagine a room of ${people} people. Each card shows one birthday. A match anywhere in the room counts, even between two strangers across the room from you. We’ll give every day of a 365-day year the same chance and assign birthdays independently.`,
         example: { people, sample: days, dates },
         // The model's exact chance, by band; the next step gives it.
         predict: { options: ['Under 20%', '20% to under 40%', '40% to under 60%', '60% or more'], answer: [0.2, 0.4, 0.6, Infinity].findIndex((top) => chance < top) },
@@ -78,7 +78,7 @@ export default explain({
         id: 'you',
         title: `Your own birthday: only ${others} chances to match`,
         line: 'Predict: how many comparisons does the whole room make?',
-        caption: `You’re the first card. Cover every pair that leaves you out. The column now has just ${others} comparisons. The chance that someone shares your birthday is only ${percent(one)}. Across the whole room, the chance of at least one match was ${percent(chance)}. Count the faint squares too. How many pairs does that make in all?`,
+        caption: `First narrow the search to matches with your own birthday. The column now has just ${others} comparisons. The chance that someone shares your birthday is only ${percent(one)}. Across the whole room, the chance of at least one match was ${percent(chance)}. The faint squares are all the pairs we left out.`,
         example: { people, others, one, evenOthers },
         predict: { options: [others, people, pairs, people * people].map(String), answer: String(pairs) },
         draw: (st, s) =>
@@ -117,7 +117,7 @@ export default explain({
         id: 'arrival',
         title: `One extra card adds ${people} pairs`,
         line: `Pairs rise from ${pairs} to ${pairCount(people + 1)}. The chance rises from ${percent(chance)} to ${percent(birthdayChance(people + 1, 'any'))}.`,
-        caption: `The dark row gives the newcomer one square for every card before it. Only the first pairs them with you. The new birthday is unknown, so only earlier matches are marked. If all earlier dates differ, the newcomer can miss them on ${365 - people} days out of 365. A repeated date leaves more days free, but that room already has a match. Which rooms can still finish without one?`,
+        caption: `The new birthday is still hidden. What would it take for nobody to match? All ${people} earlier birthdays must differ, leaving just ${365 - people} safe dates for the newcomer. The dark row gives the newcomer one square for every card before it. One person adds ${people} possible matches to the room, but only one possible match with you.`,
         example: { people: people + 1, pairs: pairCount(people + 1), chance: birthdayChance(people + 1, 'any'), matchedPairs },
         draw: (st, s) => pairGrid(s, {
           you: false, newcomer: true, people: st.people, count: st.pairs, chance: st.chance,
@@ -130,7 +130,7 @@ export default explain({
         kind: 'detail',
         title: `Counting exactly: person ${people} must miss ${others} dates already taken`,
         line: `If we treat all ${pairs} pairs as independent, will we get the exact answer?`,
-        caption: `Back in the room of ${people}, what would it take for nobody to match? Add people one at a time and ask each to miss every date taken so far. Provided earlier people have all missed, each new arrival has one fewer free date. Multiply those chances to get ${pct2(noMatch)} for no match, then subtract from 1: ${pct2(chance)} for a match. The picture shows the free dates facing person ${people}.`,
+        caption: `Line the people up and ask each to miss every date taken so far. Provided earlier people have all missed, each new arrival has one fewer free date. Multiply those chances to get ${pct2(noMatch)} for no match, then subtract from 1: ${pct2(chance)} for a match. The picture shows the free dates facing person ${people}.`,
         example: { people, factors, noMatch, chance, occupied: others, allowed: 365 - others },
         predict: { options: ['Yes, the same', 'Close, but not the same'], answer: Math.abs(shortcut - chance) < 1e-12 ? 0 : 1 },
         draw: (st, s) => drawDays(s, st.people, st.occupied, st.allowed),

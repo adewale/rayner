@@ -64,7 +64,7 @@ export default explain({
       title: 'Before: every request reads D1',
       line: `getUser is one D1 query, the outlined line ${edit.oldStart}.`,
       caption:
-        'Trace getUser(7, env) twice. The outlined line asks D1, the database, for user 7. The handler keeps no copy of the row, so every lookup is a database read.',
+        'Two requests for Ada arrive one after the other. The outlined line asks D1, the database, for user 7. The handler keeps no copy of the row, so every lookup is a database read.',
     }, () => s.show({ source: BEFORE }, { box: 'top' }));
     this.shown.flow = { walked: [], notes: [], dim: null };
     s.diagramView(flow, (_st, sh) => {
@@ -96,7 +96,7 @@ export default explain({
       title: `${numberWord(edit.newLines - edit.oldLines, { capital: true })} added lines and one rewritten`,
       line: 'Compare the old diagram with line 4 of the new code.',
       caption:
-        'The diagram shows the original handler. Every request goes straight to D1. In the new code, find env.DB.prepare below the outlined early return. A saved row passes if (hit), so only a miss reaches D1. A saved null fails that check even when the entry is fresh. Which arrow would let a row skip D1?',
+        'The diagram shows the original handler. Every request goes straight to D1. The new code puts a return before env.DB.prepare. A saved row passes if (hit), so only a miss reaches D1. A saved null fails that check even when the entry is fresh. The diagram needs a second way home.',
     });
     await showFlow({ walked: [], notes: [{ id: 'H', text: 'Before the change', side: 'above' }] });
     await this.play(new FadeOut(query, { runTime: 0.3 }));
@@ -161,7 +161,7 @@ export default explain({
       line: hit
           ? `${hitPath.lines} return before the D1 query on line ${db + 1}.`
           : `${missPath.lines} read D1, write KV and return.`,
-      caption: `Compare Ada’s two lookups. On the miss, getUser(7, env) reads D1 and saves Ada’s row under user:7 for 300 seconds. Once the entry is visible and fresh, the hit returns Ada at line ${db}. D1 reads drop from ${readCount('miss')} to ${readCount('hit')}. Other locations can take 60 seconds or longer to see the write.`,
+      caption: `Now Ada’s two requests take different paths. On the miss, getUser(7, env) reads D1 and saves Ada’s row under user:7 for 300 seconds. Once the entry is visible and fresh, the hit returns Ada at line ${db}. D1 reads drop from ${readCount('miss')} to ${readCount('hit')}. Other locations can take 60 seconds or longer to see the write.`,
     });
     await showFlow({ notes: [], dim: [...new Set(path.flat())] });
     await flow.walk(path);

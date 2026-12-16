@@ -107,7 +107,7 @@ export default explain({
       predict: { options: ['Yes', 'No'], answer: r10(slow) === 200 ? 'Yes' : 'No' },
       title: '“R10 is accepted at every rate”',
       line: `Would R10 pass at ${perSecond(UNBUILT)}?`,
-      caption: `You saved the token-bucket page offline. ${RATES.join(', ')} tokens a second are the only rates its reader can choose. R10 passes in all three rows. Try a slower refill on paper. Five requests empty the bucket at once. Each later request needs one whole token. R10 arrives five seconds after the burst.`,
+      caption: `An offline page lets you replay the same ten requests at ${RATES.join(', ')} tokens a second. These are the only rates its reader can choose. R10 passes at all three. Five requests empty the bucket at once. R10 arrives five seconds later and needs a whole token. A slower refill could overturn the result even if the saved page has no button for it.`,
     });
     this.state.offered = offered.map(r => ({ rate: r.rate, r10: r10(r) }));
     this.state.runs = offered;
@@ -168,7 +168,7 @@ export default explain({
         id: 'choice',
         title: `The build made ${RATES.length} scenarios, and a link opens one of them`,
         line: `?rate=${listed} opens ${perSecond(Number(listed))}. ?rate=${UNBUILT} opens ${byDefault}.`,
-        caption: `${answer}. ?rate=${UNBUILT} opens the default row, where R10 gets ${choice.scenarios.find(row => row.default)!.r10}. To offer ${UNBUILT}, add that option, rebuild and check the new row. Which caption needs changing? Even “R10 is accepted at every rate shown” would now be false.`,
+        caption: `${answer}. ?rate=${UNBUILT} opens the default row, where R10 gets ${choice.scenarios.find(row => row.default)!.r10}. To offer ${UNBUILT}, add that option, rebuild and check the new row. The caption “R10 is accepted at every rate shown” would then be false. A new setting changes the scope of that sentence.`,
         example: { choice },
         draw: ({ choice }) => drawChoice(choice, colours),
         opening: ['fork-choice-scenarios', 'fork-choice-fallback'],

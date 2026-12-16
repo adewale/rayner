@@ -31,22 +31,11 @@ export function blankStarter(question?: string): Record<(typeof BLANK_FILES)[num
   return {
     'script.md': `# ${question?.trim() ?? 'TODO: the reader\'s question, as they would ask it; it is the page\'s title'}
 
-- **Reader:** TODO: who asks the question, and what they know or wrongly assume.
+- **Reader:** TODO: who is following the story and what they already know.
 - **Answer:** TODO: the sentence the reader should remember. Include it in the step that reveals the answer.
-- **Changed condition:** TODO: the one input a second scenario changes to test the reader's guess, or "none: one scenario" and why.
-- **Reader's own work:** TODO: what the reader predicts, presses or answers along the way.
 - **Checked against:** TODO: the real system the model is compared with, and where: \`model.test.ts\`.
 - **Grounding:** TODO: live, recorded, read or none, then a colon and the system with its version (recorded: Postgres 18.6, run on 2026-10-25).
 - **Leaves out:** TODO: what the explainer does not cover, so its last step can say where the claim stops.
-
-## Check yourself
-
-1. TODO: a question a reader can answer after the last step, about a case the steps did not show.
-   TODO: its answer, worked out with the model.
-
-## Why this explainer
-
-TODO: why steps explain this better than a still picture or a paragraph. Rayner does not read this section.
 `,
     'model.ts': `export const start = () => ({ count: 0 });
 `,
@@ -67,7 +56,7 @@ export default explain({
   narrative: [{
     id: 'start', example: start(),
     title: 'TODO: what this picture shows',
-    caption: 'TODO: include the Answer sentence from script.md in the step that reveals it',
+    caption: 'TODO: explain what changed and why. Include the Answer from script.md when it follows.',
   }],
 });
 `,

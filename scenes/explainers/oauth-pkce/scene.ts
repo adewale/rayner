@@ -88,7 +88,7 @@ export default explain({
       title: 'Without PKCE, a stolen code can buy a token',
       line: 'The thief arrives first. What could the server check besides the code?',
       caption:
-        'Two apps register the same redirect scheme. The device hands the code to the wrong app (RFC 7636 §1). This public client has no client secret. The thief knows the client ID and redirect URI, so a valid unused code gets it a token. Keep the thief first and change what the server remembers.',
+        'Two apps register the same redirect scheme. The device hands the code to the wrong app (RFC 7636 §1). This public client has no client secret. The thief knows the client ID and redirect URI, so a valid unused code gets it a token. The server needs a way to recognise the app that began the exchange.',
     });
     const stolen = numbered(theftFlow());
     const theft = await s.show({ source: sequence(stolen) }, { box: 'full', build: 'frame' });
@@ -180,7 +180,7 @@ export default explain({
         ? 'Predict: the malicious app catches this code again. What happens when it redeems it?'
         : 'Predict: the client redeems this code with its original verifier. What will the server return?',
       predict: { options: ['Access token', 'invalid_grant'], answer: reply.text },
-      caption: 'The server stores the challenge with the code. Compare two possible first requests for that unused code. One supplies a guess, the other the original verifier. The verifier stayed with the client. Which comparison can the server make now?',
+      caption: 'The server stores the challenge with the unused code. The verifier stayed with the client. Only its hash took the browser route. When a verifier arrives, the server hashes it and compares the result with that record.',
     });
     await reveal([redirect], CODE, 'carries the code', 'code bound to the challenge');
 
@@ -232,7 +232,7 @@ export default explain({
       title: 'Even redeemed first, the stolen code gets invalid_grant',
       line: 'Keep the malicious app first. Change just the authorization request.',
       caption:
-        'Try “Authorize with S256”, “App intercepts the redirect”, then “App redeems the code”. Reset and repeat with “Authorize, no challenge”. Without a binding the first redemption spends the code. With S256, in every order of these messages the malicious app never gets a token. What if it could also read the verifier from memory?',
+        'Try “Authorize with S256”, “App intercepts the redirect”, then “App redeems the code”. Reset and repeat with “Authorize, no challenge”. Without a binding the first redemption spends the code. With S256, in every order of these messages the malicious app never gets a token. The protection depends on the verifier staying private.',
     });
     this.state = signInStart();
     // The sequence diagrams are gone: the machine plays under nothing shown.

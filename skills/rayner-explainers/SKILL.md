@@ -7,9 +7,11 @@ description: Author, check and publish Rayner explainers as reader-paced HTML em
 
 Rayner connects explanations to executable, testable accounts of reality. [Try the starter](../../docs/TUTORIAL.md).
 
-## Start with one question
+## Tell the story
 
-Start with what a reader can notice or decide from the first picture. Show what changes and what stays put. In Hanoi, asking for a move count rewards prior knowledge. Ask where the smaller disks can wait. To free A and leave C empty, they have to go to B. Now move the goal to B and see if the reader can work out what changes.
+Write a continuous account first. Begin with a concrete situation, let each change create a reason for the next and return to the opening with something the reader can now explain. In Hanoi the largest disk needs a clear destination. All the smaller disks must leave its peg and keep the destination free. That leaves just one place for the little tower. Now the reader knows why we build it there.
+
+Read the captions without questions or controls. Repair any missing inference. A question may focus attention, a setting may illuminate a boundary and a prediction may expose a misconception. Add them where they help. A complete linear explanation needs none of them.
 
 Keep the model, narrative and representations distinct. The model supplies the facts. Let the narrative follow what readers can infer, even when that means returning to an earlier state. Use each representation to reveal a relationship the others hide. When approximations change between views, name the assumption and show which observation it changes. Keep limitations beside the claim they qualify.
 
@@ -22,6 +24,8 @@ When readers might have two plausible rules in mind, find a case where both agre
 - **Working independently** — establish an external expectation. Check a boundary or challenge a plausible wrong rule. Record the revision, source, cases, bounds and gaps. Never report a diagram, diff or generated example as a measurement.
 
 ## Start with one picture
+
+For a linear story, use `rayner init --blank`. Keep the reader, claim, evidence and scope. Write the caption that connects one picture to the next. The extra line, prediction, settings and recap questions are optional.
 
 Choose the closest starting point. Make one change and check what the reader sees at the same link.
 
@@ -54,7 +58,7 @@ Start from something worth noticing. In [Manhattanhenge](https://github.com/adew
 
 When several pictures depend on the same facts, give `explain` their drawings together. In [Pythagoras’s theorem](../../recipes/how-rayner-works/scene.ts), `draw: [original, rearranged]` keeps the reference visible. Scrubbing moves pieces in one picture. Changing a leg affects both. Use `describe` when the labels alone miss the relationship. Check the spoken result after a reader action. Reserve explicit [view handles](../../docs/VIEWS.md) for work such as a carefully timed reveal.
 
-Use the [two judgments](../../docs/EXPLAINER-RUBRIC.md#two-judgments-before-editing) to pick the next edit. Where the cause is unclear, repair the example. Where the reader cannot test it, repair the interaction. Open the changed case from a fresh link and try to prove the wrong rule true.
+Use the [two judgments](../../docs/EXPLAINER-RUBRIC.md#two-judgments-before-editing) to pick the next edit. Where the cause is unclear, repair the example. Where a prompt hides a missing step, tell that part of the story. Open the changed case from a fresh link and try to prove the wrong rule true.
 
 Distinguish what changes in the subject from what moves in the argument. A proof can use motion without a simulation. Ask whether a reader who skips the motion can still justify the conclusion. For the triangle, check both the right angles and the absence of overlaps. Never assume the result to draw its evidence. Check the evidence on a phone and with reduced motion. [Writing guide](../../docs/WRITING.md) · [Review rubric](../../docs/EXPLAINER-RUBRIC.md)
 

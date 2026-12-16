@@ -66,9 +66,9 @@ export default explain({
     await s.present([
       {
         id: 'question',
-        title: 'Is this name taken? Can we skip the database?',
+        title: 'A shortcut for checking usernames',
         line: `cat and dog are taken. ${size} bits in memory will try to answer first.`,
-        caption: `You type a username. If it’s free, could we tell without reading the database? Start with ${size} empty bits. Watch which names change them.`,
+        caption: `A sign-up form needs to know whether a name is free. The database has the list, but reading it for every attempt costs time. A row of ${size} bits can spare us some of those trips. It starts empty.`,
         example: empty, draw: drawInsertion,
       },
       {
@@ -105,9 +105,9 @@ export default explain({
       },
       {
         id: 'predict',
-        title: `${probe.word} is not taken. What does the filter say?`,
+        title: 'An unused name follows a familiar route',
         line: `Predict: ${probe.word} hashes to ${listed(probe.locations)}. Maybe, or definitely not?`,
-        caption: `Only cat and dog are taken. Find bits ${listed(probe.locations)} in the row. Does one of them rule out ${probe.word}? Predict the verdict, then switch to ${other.size} bits and try the same name.`,
+        caption: `Only cat and dog are taken. The next name, ${probe.word}, leads to bits ${listed(probe.locations)}. The row remembers that a position was used but has forgotten who used it. That missing detail matters when different names share positions.`,
         // The reader commits before the next step answers; the answer is the model's lookup.
         predict: { options: ['Maybe', 'Definitely not'], answer: probe.maybe ? 'Maybe' : 'Definitely not' },
         example: probeState, draw: (st, s) => drawLookup(st, s, 'predict'),
@@ -148,9 +148,9 @@ export default explain({
     ]);
 
     await s.present([{
-      id: 'try', title: 'Can you fool the filter twice?', send: ['take eel'],
-      line: 'Does clearing dog’s bits also erase evidence for cat or eel?',
-      caption: `Taking eel sets bits ${listed(locations('eel', size))}. ${probe.maybe ? 'Check wolf. It still gets through.' : `Check wolf. Did eel fill the gap at bit ${listed(zeros)}?`} Now check cat and eel. Both are taken. Predict which will still pass after you clear dog’s bits. Try it and check both again. Who else needed bit 1? Repeat at ${other.size} bits. Why is a missing bit more dangerous than a false alarm?`,
+      id: 'try', title: 'One bit can belong to several names', send: ['take eel'],
+      line: 'Clearing dog’s bits also clears shared positions.',
+      caption: `Taking eel sets bits ${listed(locations('eel', size))}. ${probe.maybe ? 'Wolf still gets through.' : `Wolf depends on the gap at ${listed(zeros)}.`} An extra lookup for a free name costs time. Losing a shared bit is worse. Clearing dog’s bits can make a taken name look free, so the database never gets a chance to correct the mistake.`,
     }], {
       events: ROW_EVENTS, next: rowNext, draw: (state, context) => drawRow(context, state), describe: describeRow,
       labels: { 'take eel': 'Take eel', 'take owl': 'Take owl', 'check wolf': 'Check wolf', 'check owl': 'Check owl', 'check cat': 'Check cat', 'check eel': 'Check eel', 'clear dog': 'Clear dog’s bits' },

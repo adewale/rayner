@@ -284,7 +284,7 @@ export default explain({
         options: ['After issue but before halfway', '50% to under 75%', '75% or later', 'At issue'],
         answer: f30.due === 0 ? 3 : [0.5, 0.75, Infinity].findIndex((top) => f30.due / life.hours < top),
       },
-      caption: `Start with the 90-day example. Count back 30 days from expiry. Certbot 3.3 checks for fewer than 30 days left. Backdating by ${+(BACKDATE * 60).toFixed(1)} minutes puts the run on day ${days(ninety.renewsAt)} just inside that margin. The first check is at hour 12, then every 12 hours. ${short ? 'Now try 160 hours. The margin alone is 720 hours.' : 'Keep that schedule and apply the test to your certificate.'}`,
+      caption: `A certificate lasts 90 days. Certbot 3.3 begins trying to replace it when fewer than 30 days remain. Backdating by ${+(BACKDATE * 60).toFixed(1)} minutes puts the run on day ${days(ninety.renewsAt)} just inside that margin. The first check is at hour 12, then every 12 hours. ${short ? 'A 160-hour certificate begins its life inside that 720-hour margin.' : 'Shortening the lifetime leaves the margin unchanged.'}`,
     });
     const chart = await s.show({ source: oneRenewal }, { box: regionBox('top', { bottom: -0.25 }) });
     this.shown.code = { version: 'old', focus: [2, 3] };
@@ -644,7 +644,7 @@ export default explain({
       kind: 'detail',
       title: 'Public certificates shrink from 398 days to 47',
       line: `${BR_PHASES[0].days} days, then ${BR_PHASES[1].days} from ${BR_PHASES[1].from.slice(0, 4)}, ${BR_PHASES[2].days} from ${BR_PHASES[2].from.slice(0, 4)} and ${BR_PHASES[3].days} from ${BR_PHASES[3].from.slice(0, 4)}.`,
-      caption: `Why revisit a working renewal rule? The CA/Browser Forum is lowering the maximum lifetime for public TLS certificates. ${BR_PHASES[0].days} days until 15 March 2026, ${BR_PHASES[1].days} from then, ${BR_PHASES[2].days} from March 2027 and ${BR_PHASES[3].days} from March 2029. These are upper limits. An issuer can offer a shorter lifetime.`,
+      caption: `Shorter certificates make the choice of margin matter more. The CA/Browser Forum is lowering the maximum lifetime for public TLS certificates. ${BR_PHASES[0].days} days until 15 March 2026, ${BR_PHASES[1].days} from then, ${BR_PHASES[2].days} from March 2027 and ${BR_PHASES[3].days} from March 2029. These are upper limits. An issuer can offer a shorter lifetime.`,
     }, () => s.show({ source: BR_SOURCE }, { box: regionBox('full', { top: 3.1 }) }));
     this.state.limits = BR_PHASES.map((p) => p.days);
 

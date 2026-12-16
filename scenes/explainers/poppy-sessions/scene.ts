@@ -98,7 +98,7 @@ export default explain({
       title: 'One signed request, two clocks',
       line: 'Signed at 00:13:20. The signing key lasts until 06:00.',
       caption:
-        'Your agent signs a jacket exchange. The seal is the signed Session header in Poppy, the Personal Agent Protocol. Imagine two deliveries of those same bytes, one now and one at 00:15:20. The key is still good. Does that make both deliveries fresh?',
+        'Your agent signs a jacket exchange. The seal is the signed Session header in Poppy, the Personal Agent Protocol. The same signed exchange arrives again at 00:15:20. The signing key can still be valid even when the message it signed has grown old.',
     });
 
     const machine = new Machine(this, {
@@ -231,7 +231,7 @@ export default explain({
         title: 'If the leaked key comes first',
         line: 'The shop refuses your own request.',
         kind: 'detail',
-        caption: `Suppose the thief uses your leaked key for another User before your agent sends the exchange. This shop accepts that header as the other User, signed out, and notes, an optional check, that the key signed for ${OTHER_USER}. Then your agent's genuine exchange arrives under the same key and is refused: ${first.verdict.answer.reason}. The shop knows which request arrived first. It cannot tell which signer was legitimate.`,
+        caption: `Now the copy arrives first, under another User. This shop accepts that header as the other User, signed out, and notes, an optional check, that the key signed for ${OTHER_USER}. Then your agent's genuine exchange arrives under the same key and is refused: ${first.verdict.answer.reason}. The shop knows which request arrived first. It cannot tell which signer was legitimate.`,
       });
       await first.show();
     }

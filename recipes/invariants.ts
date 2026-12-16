@@ -29,10 +29,10 @@ function orbit(turn: 'sampled' | 'morphed'): SceneClass {
         const off = Math.abs(Math.hypot(x, y) - RADIUS);
         return off <= 1e-3 || `the dot is ${off.toFixed(3)} off its circle`;
       });
-      await this.step('turn');
+      await this.step('turn', { caption: 'The dot starts on the right and ends on the left. Both positions lie on the circle. Halfway through, the distance from the centre tells us which route it took.' });
       const turning = { runTime: 1, rateFunc: linear };
       await this.play(sampled ? sampled.tween((t) => ({ angle: Math.PI * t }), turning) : new Transform(dot, dot.copy().moveTo([-RADIUS, 0]), turning));
-      await this.step('result', { caption: turn === 'sampled' ? 'Evaluated from its angle, the dot stayed on the circle.' : 'Morphed between its ends, the dot cut across the circle.' });
+      await this.step('result', { caption: turn === 'sampled' ? 'Halfway round, the dot was at the top. Turning through an angle kept its distance from the centre fixed.' : 'Halfway across, the dot passed through the centre. Moving straight between two points on the rim leaves the circle immediately.' });
       await this.wait(0.2);
     }
   };

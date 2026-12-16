@@ -100,11 +100,11 @@ export default explain({
 
     await s.present([
       { id: 'street', title: 'Why does the Sun line up on so few evenings?', line: 'Choose one edge of the gap. Follow the Sun against it from night to night.',
-        caption: `Look west down ${where.street} from ${where.name}. The buildings make a narrow slot. Tonight half the Sun fills it at the horizon. Call this Day 0. ${manhattan ? 'The Hayden Planetarium calls this Manhattanhenge' : 'Chicago calls this Chicagohenge'}. Since yesterday, sunset has shifted ${previousShift.toFixed(2)} of a Sun’s width. Come back to this exact spot tomorrow.`,
+        caption: `Look west down ${where.street} from ${where.name}. For a few minutes the buildings frame the setting Sun. Half its disc rests above the horizon. ${manhattan ? 'This is Manhattanhenge' : 'This is Chicagohenge'}. We’ll call this Day 0. Since yesterday the sunset has shifted ${previousShift.toFixed(2)} of a Sun’s width. The street gives us a fixed ruler for that shift.`,
         example: { ...street, suns: [disc('aligned', firstHalf!, 'Day 0')], legend: 'Half Sun, true size' }, draw: streetView,
         opening: ['henge-view-window:0', 'henge-view-name:aligned', 'henge-view-legend'], describe: seenDown },
       { id: 'evenings', title: 'A week either side, the Sun sets behind the buildings', line: 'Half Sun on four evenings of 2026, true size, seen from one spot.',
-        caption: `By the next evening the Sun had moved ${Math.abs(shift).toFixed(2)}° to the ${shift > 0 ? 'right' : 'left'}, about ${(radii / 2).toFixed(2)} of its width. Part of it lies outside the ${slotWidth(where.metres).toFixed(2)}° gap. Try ${other.city} and compare Day 0 with Day +1. A week before, it set ${aside(ev.before)}. A week after, it set ${aside(ev.after)}. The dashed outlines show what the walls hide. On ${otherDay}, when ${other.street} in ${other.city} lines up, the Sun here sets ${aside(ev.other)}.`,
+        caption: `By the next evening the Sun had moved ${Math.abs(shift).toFixed(2)}° to the ${shift > 0 ? 'right' : 'left'}, about ${(radii / 2).toFixed(2)} of its width. Part of it lies outside the ${slotWidth(where.metres).toFixed(2)}° gap. The street hasn’t turned. The point where the Sun meets the horizon has moved. A week before, it set ${aside(ev.before)}. A week after, it set ${aside(ev.after)}. The dashed outlines show what the walls hide. On ${otherDay}, when ${other.street} in ${other.city} lines up, the Sun here sets ${aside(ev.other)}.`,
         example: { ...street, suns: (['before', 'aligned', 'next', 'after'] as const).map((r) => disc(r, ev[r], relativeDay(ev[r].date))),
           aside: { name: otherDay, azimuth: ev.other.azimuth }, legend: 'Half Sun, true size. Dashed: behind the buildings' }, draw: streetView,
         opening: ['henge-view-window:0', 'henge-view-name:before', 'henge-view-name:aligned', 'henge-view-name:next', 'henge-view-name:after', 'henge-view-aside', 'henge-view-legend'], describe: seenDown },
@@ -248,7 +248,7 @@ export default explain({
     };
     await s.present([{
       id: 'window', title: 'One evening, two moments', line: 'Left, stop at half Sun. Right, stop when the Sun lines up with the street.',
-      caption: 'Advance one day at a time. In the other season the nightly shift reverses. Toggle the skyline to hide the lowest half degree of sky. Both moments stay fixed. On the left the centre stays at the flat horizon. On the right the height is measured from the visible edge. Dashed outlines trace hidden parts of the Sun.',
+      caption: 'From one evening to the next the setting Sun drifts along the horizon. In the other season the drift runs the other way. The skyline changes how much of that passage we can see. On the left the centre stays at the flat horizon. On the right we measure height from the visible edge. The dashed outlines complete the hidden part of each disc.',
       opening: ['henge-pair-window:0', 'henge-pair-window:1', 'henge-pair-words:0', 'henge-pair-words:1', 'henge-pair-date'],
     }], {
       start: { pass: 0, offset: 0, skyline: 0 },

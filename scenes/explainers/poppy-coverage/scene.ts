@@ -112,7 +112,7 @@ export default explain({
     const world = await s.present({ id: 'search', draw: drawWorld, describe: () => sayWorld(this.state),
       title: 'What can a failed search tell you?',
       line: 'First check a known dead end. Does it need reporting?',
-      caption: 'You want to pay for the medium with a gift card. What if your agent finds no way to do it? Compare an earlier failed request to close your account. The agent tried the shop’s API, website and chat. In Poppy, the Personal Agent Protocol, the shop can list gaps it already knows about.',
+      caption: 'Your agent tries to pay for a jacket with a gift card. The shop’s API, website and chat all lead to dead ends. The same thing happened when you tried to close your account. In Poppy, the Personal Agent Protocol, the shop can publish a list of gaps it already knows about. That list gives the two failures different meanings.',
     });
 
     const machine = new Machine(this, {
@@ -167,7 +167,7 @@ export default explain({
         options: ['None', 'One', 'Two', 'Three'],
         answer: ['None', 'One', 'Two', 'Three'][after.filter(w => w.last?.kind === 'reported').length]!,
       },
-      caption: 'Closing the account and paying by gift card both failed on the API, website and chat. The shop lists account closure among its exclusions. The gift card is missing from that list. Which failure could teach the shop something new?',
+      caption: 'Both tasks failed in all three places. Account closure is already on the shop’s list of exclusions. Gift-card payment is missing. A report about the gift card would tell the shop something it may have missed.',
     });
     await play();
 
@@ -204,7 +204,7 @@ export default explain({
     await s.present({ id: 'skill',
       title: 'What does a matching digest prove?',
       line: 'Same guide, different job. Which steps fit now?',
-      caption: `No exchange step belongs in your gift-card payment. The guide’s fingerprint ${skill.verified ? 'matches' : 'differs from'} the shop’s published digest. That check compares bytes. Now you ask for an exchange. The pictured steps work with your existing permissions (${skill.answer.status}). ${hostile ? 'Even with a matching digest, the guide cannot grant permission or demand your token.' : 'Switch to Hostile. Does a matching digest rule out harmful advice?'}`,
+      caption: `No exchange step belongs in your gift-card payment. The guide’s fingerprint ${skill.verified ? 'matches' : 'differs from'} the shop’s published digest. That check compares bytes. Now you ask for an exchange. The pictured steps work with your existing permissions (${skill.answer.status}). ${hostile ? 'Even with a matching digest, the guide cannot grant permission or demand your token.' : 'A matching digest identifies the guide. Permission still comes from you.'}`,
     });
     await play();
     machine.offer();

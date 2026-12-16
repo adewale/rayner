@@ -109,7 +109,7 @@ export default explain({
       title: 'A weekly stand-up is stored as one VEVENT',
       line: 'DTSTART is the first meeting; RRULE with COUNT=6 makes six.',
       // RFC 5545 §3.3.10, lines 2272–2274: COUNT; DTSTART counts as the first occurrence.
-      caption: `Alice wants to invite Bob to one of six weekly meetings. Will he get all six? First look at Alice’s calendar. It shows six dates but stores one event record, called a VEVENT. DTSTART gives the first meeting, ${long(DTSTART)} 2026 at 09:00 UTC. RRULE repeats it weekly. COUNT=6 includes that first meeting.`,
+      caption: `Alice runs six weekly meetings. She invites Bob to the third meeting only. Her calendar shows six dates, but it stores a single event record called a VEVENT. DTSTART gives the first meeting, ${long(DTSTART)} 2026 at 09:00 UTC. RRULE repeats it weekly. COUNT=6 includes that first meeting. Sending the whole record would give Bob the entire series.`,
     });
     this.state.series = calendarObject(SERIES);
     const masterLength = lines(SERIES).length;
@@ -150,7 +150,7 @@ export default explain({
       title: 'Inviting Bob to one meeting stores a second VEVENT',
       line: `RECURRENCE-ID ${GUEST_MEETING} ties Bob’s invitation to an existing date.`,
       // RFC 5545 §3.8.4.4, lines 6294–6306: UID names the set, RECURRENCE-ID one instance, by its original start.
-      caption: `Alice invites Bob to the third meeting only. Her list still has six dates. Her app keeps the repeating record (the master) and adds an exception (an override). Two fields tell the app what to replace. The UID identifies the series. RECURRENCE-ID identifies one meeting by its original start, ${GUEST_MEETING}. Bob gets that override without the master, so his calendar has no rule to generate the other dates.`,
+      caption: `Bob is coming to the third meeting. Alice still needs all six dates. Her app keeps the repeating record (the master) and adds an exception (an override). Two fields tell the app what to replace. The UID identifies the series. RECURRENCE-ID identifies one meeting by its original start, ${GUEST_MEETING}. Bob gets that override without the master, so his calendar has no rule to generate the other dates.`,
     });
     await updateCalendar({ ...this.state, invite: calendarObject(INVITED) }, 0.45);
 

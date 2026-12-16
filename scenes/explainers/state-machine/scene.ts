@@ -56,8 +56,8 @@ export default explain({
       line: 'Match the ring on the diagram to the boxed branch in the code.',
       caption:
         which === 'connecting'
-          ? `${said}. The ring marks CONNECTING. The client is still asking the server to open the connection. The first check throws at the boxed line before “bye” reaches the queue. Catching the error lets your code continue. What will the server receive if you do not call send() again?`
-          : `${said}. Calling close() moves the ring to CLOSING before the server replies. Read the checks in order. The first check asks whether the socket is still CONNECTING, so it skips the throw here. The second detects CLOSING and returns before “bye” reaches the queue. The server still has just “hi”.`,
+          ? `${said}. The ring marks CONNECTING. The client is still asking the server to open the connection. The first check throws at the boxed line before “bye” reaches the queue. Catching the error lets your code continue. Opening the connection later cannot deliver a message that was never queued.`
+          : `${said}. Calling close() moves the ring to CLOSING before the server replies. This time the same call takes a different path. The first check asks whether the socket is still CONNECTING, so it skips the throw here. The second detects CLOSING and returns before “bye” reaches the queue. The server still has just “hi”.`,
     }, () => s.show({ source: SOURCE }, { box: DIAGRAM }));
     this.state = start;
     // send()'s code is drawn once; what the socket ran is boxed over it by the branch view.
@@ -183,7 +183,7 @@ export default explain({
       await s.present({ id: 'closed',
         title: 'The server answers: CLOSED',
         line: 'Try send() or close(). Watch readyState and the message count.',
-        caption: 'CLOSING and CLOSED show the same server count. Only “hi” arrived. The close event finishes the handshake without delivering “bye”. Try send() in CLOSED. The same early return that ran in CLOSING still applies.',
+        caption: 'CLOSING and CLOSED show the same server count. Only “hi” arrived. The close event finishes the handshake without delivering “bye”. Another send in CLOSED takes the same early return as in CLOSING. The call can finish quietly without sending a single byte.',
       });
       await machine.send('server answers close()');
     }

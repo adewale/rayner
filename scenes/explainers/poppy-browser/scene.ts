@@ -85,7 +85,7 @@ export default explain({
     const world = await s.present({ id: 'fetch', draw: drawWorld, describe: () => sayWorld(this.state, this.shown),
       title: 'Two browsers know the code. Which joins?',
       line: 'The agent’s own page fetch carries its seal, never its key.',
-      caption: 'Your agent can fetch a size guide, but its browser needs the cart. Imagine copying the join code into a fresh browser. Could that browser pick up the cart too? In Poppy, the Personal Agent Protocol, the seal identifies the agent and Session. A separate key grants account permissions.',
+      caption: 'Your agent has a jacket in its cart. Now it opens a browser to check the size guide. The browser arrives at the same shop as a new visitor, with an empty cart. Poppy, the Personal Agent Protocol, lets the agent introduce that particular browser to its Session.',
     });
 
     const machine = new Machine(this, {
@@ -203,7 +203,7 @@ export default explain({
     await s.present({ id: 'load',
       title: 'A ticket torn in two',
       line: 'The page shows the code. The browser keeps the cookie.',
-      caption: 'The original browser opens the join page at example.com. The agent can read a one-time code on the page. A second piece, a short-lived cookie, goes into browser storage where page scripts cannot read it. Copy the visible code into a fresh browser. Which piece stayed behind?',
+      caption: 'The original browser opens the join page at example.com. The page shows a one-time code the agent can read. The shop also sets a short-lived cookie that page scripts cannot read. Copying the visible code leaves that second piece behind.',
     });
     await play();
 
@@ -279,7 +279,7 @@ export default explain({
       title: 'A cookie without a stamp',
       line: `${shortCode(phished.code)} has a cookie but no stamp. Result ${phished.answer.status}.`,
       caption: 'The forged form lacked the cookie. Here the attacker’s browser has its own cookie. Your agent refuses to stamp a code from a message. That leaves the other half missing. '
-        + 'Open the join page, authorize the code' + (lacking ? ' twice' : '') + ' and submit the form. Now try the attacks in either order.',
+        + 'Open the join page, authorize the code' + (lacking ? ' twice' : '') + ' and submit the form. The join works because the stamp and the cookie finally belong to the same code.',
     });
     await play();
   },

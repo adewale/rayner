@@ -59,7 +59,7 @@ export default explain({
     await s.present({ id: 'patch',
       title: 'A patch names lines to remove, lines to add, and lines to find',
       line: 'Minus: remove. Plus: add. No mark: context, left alone.',
-      caption: `Find workers = 2 under [web] in ${NAME}. The patch replaces it with workers = 4 and adds backlog = 64. The unmarked port and timeout lines help Git find the edit. Together these lines form a hunk under the @@ header. Can you find [web] anywhere in the patch?`,
+      caption: `A small edit in ${NAME} doubles workers from 2 to 4 under [web] and adds backlog = 64. The patch carries along two lines that stay the same, port and timeout. Those neighbours help Git locate the change. The group under @@ is called a hunk. The section name [web] is outside it.`,
     });
     const patch = keyed(codeAt(s.drawing, patchLines, PATCH_AT), 'patch');
     const file = fileAt(s.drawing, BEFORE, FILE_AT, 'file');
@@ -71,7 +71,7 @@ export default explain({
     await s.present({ id: 'header',
       title: `-${hunk.oldStart},${hunk.oldLines} says: ${hunk.oldLines} lines, starting at line ${hunk.oldStart}`,
       line: 'The old side of a hunk is its context lines and its minus lines.',
-      caption: `Read each pair in the @@ header as start, count. To reconstruct the old side, cover the plus lines. The unchanged context and the minus line give the ${hunk.oldLines} lines inside the brace, starting at line ${hunk.oldStart}. Now cover the minus line instead. Context and plus lines give ${hunk.newLines} lines starting at line ${hunk.newStart}, the +${hunk.newStart},${hunk.newLines} in the header. Which lines appear on both sides?`,
+      caption: `Each pair in the @@ header gives a starting line and a count. To reconstruct the old side, cover the plus lines. The unchanged context and the minus line give the ${hunk.oldLines} lines inside the brace, starting at line ${hunk.oldStart}. Now cover the minus line instead. Context and plus lines give ${hunk.newLines} lines starting at line ${hunk.newStart}, the +${hunk.newStart},${hunk.newLines} in the header. Which lines appear on both sides?`,
     });
     const outline = emphasised(keyed(new SurroundingRectangle(linesBox(PATCH_AT, 3, 3, widest(patchLines)), { buff: 0.04, cornerRadius: 0.08, stroke: accent, strokeWidth: 0.05 }), 'header:outline'), 'outlined: the hunk’s header');
     const braceOn = (from: number, to: number) => new Brace(linesBox(FILE_AT, from, to, WIDE_FILE, { gutter: true }), [-1, 0], { stroke: ink, strokeWidth: 0.04 });
@@ -213,7 +213,7 @@ export default explain({
       id: 'guard',
       title: 'Including the section heading stops the wrong edit',
       line: 'Compare the first lines. Git tries the wider hunk only at the top.',
-      caption: `Compare the two patches on the same starting file. The narrow hunk leaves line 1 outside its match. With three lines of context this hunk would include ${target} itself and Git would refuse it here. The old side begins at line 1, so Git requires the top of the file to match. It finds ${section} there. Even the later ${target} cannot rescue the patch. When reviewing a clean edit, check the nearest section heading outside the changed lines.`,
+      caption: `A wider patch changes what Git can see. The narrow hunk leaves line 1 outside its match. With three lines of context this hunk would include ${target} itself and Git would refuse it here. The old side begins at line 1, so Git requires the top of the file to match. It finds ${section} there. Even the later ${target} cannot rescue the patch. When reviewing a clean edit, check the nearest section heading outside the changed lines.`,
       example: { file: LOOKALIKE, header: header(WIDE), expected: oldSide(WIDE), tried: wide.tried, applied: wide.ok },
       draw: (st, drawing) => {
         const original = fileAt(drawing, st.file, COPY_AT, 'copy');

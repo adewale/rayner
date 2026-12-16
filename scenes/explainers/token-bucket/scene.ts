@@ -228,12 +228,12 @@ export default explain({
 
     // ------------------------------------------------------------- balance
     await s.present({ id: 'balance',
-      title: 'Ten requests from one client, and a bucket of five tokens',
+      title: 'Six requests arrive together',
       line: 'Predict: R1–R6 arrive at the same instant. How many get 200?',
       // The model's answers to the burst: how many of R1–R6 it serves.
       predict: { options: ['4', '5', '6'], answer: String(plan.slice(0, 6).filter((c) => c.ok).length) },
       caption:
-        'One client sends six requests at once. Should the server accept them all? Think of the bucket as a balance for that client. It starts full at five tokens. A request with at least one token available spends one and gets 200 (OK). Below the 1 token line the server refuses it immediately with 429 (Too Many Requests). A refusal spends nothing. Count the requests at time zero.',
+        'A client has been quiet long enough to fill its bucket. Six requests arrive before the clock advances. It starts full at five tokens. A request with at least one token available spends one and gets 200 (OK). Below the 1 token line the server refuses it immediately with 429 (Too Many Requests). A refusal spends nothing. The balance must cover the entire burst.',
     });
     s.keep(readout);
     await s.present({ add: [shell, gauge, bucketLabel], describe: gaugeSays });
@@ -272,7 +272,7 @@ export default explain({
     const sendThrough = (end: number) => machine.sendSequence(requests.slice(this.state.calls.length, end));
 
     await s.present({ id: 'burst',
-      title: 'Answer: five 200s, then a 429',
+      title: 'Five requests empty the bucket',
       line: 'Predict: R7 arrives half a second later, at 0.5 s. 200 or 429?',
       caption: `R1 through R5 spend one token each. R6 arrives at the same instant and finds ${f(5)}, so it gets 429. A burst can spend only the tokens saved up, and only elapsed time adds more. No timer needs to tick. On arrival, multiply the seconds since the last spend by the refill rate, here ${perSecond(rate)}. Add that credit to the balance left then, up to five. Can half a second earn a whole token?`,
       predict: { options: ['200', '429'], answer: String(code7) },
@@ -282,7 +282,7 @@ export default explain({
     s.opening(chips.current.find('request:R5')!, chips.current.find('request:R6')!, names[4]!, names[5]!);
 
     await s.present({ id: 'refill',
-      title: `Answer: ${code7}. R7 finds ${tokens(r7.found)} after half a second`,
+      title: `R7 gets ${code7}. It finds ${tokens(r7.found)} after half a second`,
       predict: {
         prompt: `R9 leaves ${tokens(r9.after)}. After ${wait} seconds at ${perSecond(rate)}, how many tokens will R10 find?`,
         options: [...new Set([r10.after, ...found, CAPACITY, uncapped])].sort((a, b) => a - b).map(String),
@@ -326,7 +326,7 @@ export default explain({
     await s.present({ id: 'trace', draw: comparison,
       title: 'The same ten requests at 1, 2 and 4 tokens a second',
       line: `429s at 4 / s: ${listed(run(4).rejected)}; at 1 / s: ${listed(run(1).rejected)}.`,
-      caption: `Circles mean 200, crosses 429. R6 is refused at every rate because the burst leaves no time to refill. R10 is accepted at every rate shown. After waiting ${wait} seconds, it finds at least ${Math.min(...found)} tokens. Now calculate 0.1 by hand. R7 already failed at 1 per second. R8 changes first, with just ${slow.calls[7]!.found} token at 1 s. Even R10 finds only ${slow.calls[9]!.found} at ${r10.at} s. A request needs a whole token.`,
+      caption: `Circles mean 200, crosses 429. R6 is refused at every rate because the burst leaves no time to refill. R10 is accepted at every rate shown. After waiting ${wait} seconds, it finds at least ${Math.min(...found)} tokens. A slower refill changes that last result. R7 already failed at 1 per second. R8 changes first, with just ${slow.calls[7]!.found} token at 1 s. Even R10 finds only ${slow.calls[9]!.found} at ${r10.at} s. A request needs a whole token.`,
       describe: () =>
         'Requests R1 to R10, left to right. ' +
         runs.map(({ rate, rejected }) => `${rate} / s: ${listed(rejected)} ${rejected.length > 1 ? 'get' : 'gets'} 429; all other requests get 200`).join('. ') +

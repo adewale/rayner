@@ -1,38 +1,38 @@
 # Judging an explainer
 
-Start with something the reader can notice. In [Manhattanhenge](https://github.com/adewale/rayner/blob/main/docs/evidence/manhattanhenge-field-study.md) the same gap between buildings frames a different amount of Sun each evening. A reader can be curious before they have a theory to test.
+Read the explanation straight through. Take away the questions, quizzes and invitations to experiment. Keep the pictures and the ordinary sequence of pages. **Can you still tell the story of how one thing leads to another?** A linear proof can earn every mark. A reader should never have to guess the missing reason to unlock it.
 
-After the last step, change one assumption. Could someone use what they just saw to predict the result **and say why**? Try it before reading the author's notes.
-
-In Hanoi a reader might remember that disk 3 goes to C on move four. Change the destination to B. A reader who can explain why the smaller disks must now wait on C has learned something that survives the change.
-
-Use [the authoring Skill](../skills/rayner-explainers/SKILL.md#start-with-one-question) to turn the first missing inference into a concrete edit. Describe what the page gives the reader and what they still have to guess. A passing render check cannot establish understanding.
+[Byrne’s proof](evidence/pythagoras.md) gives a useful test. The red square appears in a construction, then inside an equality. A second shape has the same area because each doubles one of two congruent triangles. Lose the word “because” and the pictures are still striking, but the argument falls apart.
 
 ## Two judgments before editing
 
-Name a reader, what they are trying to notice or decide and which relationship they need to see. If a plausible rival account exists, name it. Read the published example before its author notes. Cover the ending. Could you work out a changed case from what remains? Then try to do it using the artifact. Cite the sentence, pair of states or action that earned each mark.
+Name the reader and the knowledge the opening can assume. Read the published piece before its notes. Retell it in three sentences. What was the situation? What happened that explains it? What can the reader now see that was hard to see at first? Point to the exact sentence or picture that makes each connection.
 
 | What to inspect | 0 | 1 | 2 |
 | --- | --- | --- | --- |
 | **Explanation** | | | |
-| Problem | Topic only | Goal given | A concrete choice between plausible accounts or outcomes |
-| Mechanism | Result only | Rule or recipe | A constraint or chain shows why the result follows |
-| Contrast | Single outcome | Another example | A discriminating pair with a stated difference and what stays fixed |
-| Reach | No way beyond this case | Reusable rule or a limit | Apply it to a changed case and justify the outcome or boundary |
+| Purpose | Topic alone | A goal is stated | A concrete situation gives us a reason to follow |
+| Continuity | A list of facts or questions | Steps follow in time | Each development creates a reason for the next |
+| Mechanism | Verdict alone | Rule stated | The evidence and constraints explain why the rule works |
+| Resolution | Stops or sets homework | Restates the answer | Returns to the opening with an earned insight and its scope |
 | **Explainer** | | | |
-| Orientation | Must reconstruct the setup | Starting point given | Reader knows where to look and what to track |
-| Correspondence | Evidence hidden | Can reconstruct across steps | Same entities or quantities aligned across the crucial change |
-| Agency | Observe only | Can pause to decide or vary something | A specific prediction or construction before feedback, with a way to check |
-| Recovery | Verdict only, or none | Can revisit evidence | A wrong guess can be diagnosed against a specific alternative and retried |
+| Clarity | Terms or symbols unexplained | Understandable with reconstruction | Plain language introduces names when the reader needs them |
+| Correspondence | Reader must guess what matches | Can trace references with effort | Words and pictures keep the same subjects recognisable through change |
+| Attention | Competing signals | Important fact visible | Arrangement, pacing or motion reveals the decisive relationship |
+| Economy | Repetition or distracting detours | Some redundant work | Each part earns its place without skipping a necessary inference |
 
-Use **?** for evidence you could not inspect. A printed pair of worked examples can earn full marks. A play button earns none by itself. Keep the two profiles separate. A false premise, inaccessible essential action or misleading picture blocks release regardless of marks. The [longer criteria](#the-criteria) help diagnose the weakest link.
+Keep the profiles separate. Use **?** for unavailable evidence. Cite a passage for each judgment. Historical reviews using problem, mechanism, contrast, reach and orientation, correspondence, agency, recovery retain their original scale.
+
+**Second pass, with controls.** Questions can open a mystery, focus attention or invite reflection. A comparison can rule out an alternative. A pause can give a reader time to think. For each device, name what it helps the reader understand. Where interaction is offered, check the outcome, feedback, accessibility and way back. Its presence earns no points, and its absence costs none.
+
+**Challenge the explanation.** Retell it from a direct link. Try another case, such as changing the destination peg in Hanoi. Can the reasoning explain where the smaller disks must now wait? This is a review technique. The published story need not pose that question. Use [the authoring Skill](../skills/rayner-explainers/SKILL.md#tell-the-story) to repair the first unsupported inference.
 
 For a second reading, hide the scores. Have someone reconstruct the reasoning from the same segment and identify the first unsupported inference. Resolve disagreements against what the artifact actually shows. For evidence of learning, ask newcomers for a prediction **and a reason** on a fresh case, then another without the picture after a delay. Record which misconception survives. A reviewer rating predicts where to look.
 
 ### Why these questions
 
 - [Schwartz and Bransford](https://aaalab.stanford.edu/papers/time_for_telling.pdf) had students differentiate cases before instruction, then predict outcomes on a later problem. Give the reader a difference worth explaining before naming the rule.
-- [Chi and colleagues](https://doi.org/10.1207/s15516709cog1803_3) prompted students to explain a text to themselves. Ask for the missing inference, even when the next move seems obvious.
+- [Chi and colleagues](https://doi.org/10.1207/s15516709cog1803_3) prompted students to explain a text to themselves. Use self-explanation to locate a missing inference, then supply that bridge in the story.
 - [Rozenblit and Keil](https://pmc.ncbi.nlm.nih.gov/articles/PMC3062901/) found that trying to explain a mechanism exposed gaps in what people thought they understood. Take the picture away for the transfer question.
 - [Heer and Robertson](https://idl.cs.washington.edu/files/2007-AnimatedTransitions-InfoVis.pdf) studied how people track data through animated chart changes. Keep fixed landmarks still and check whether the viewer can follow one identity throughout a move. Their task measured perception. Transfer needs a separate test.
 - The [IES practice guide](https://ies.ed.gov/ncee/wwc/PracticeGuide/1) recommends alternating worked examples with problems and connecting concrete and abstract representations. [Distill](https://distill.pub/2020/communicating-with-interactive-articles/) shows how different representations of one object can support different reasoning. Try changing one fact and ask which picture should stay still.
@@ -41,7 +41,7 @@ These anchors are editorial judgments inspired by that work. They have no valida
 
 ## How to read
 
-After the first reading, open `script.md`. It states the explainer's intent. Note the question, the reader, the answer, the changed condition, the reader's own work, what the model is checked against and what it leaves out. Then identify, in the scene, the observation being explained, the rule or mechanism that accounts for it, and the changed condition whose result the reader could now predict, and point to the steps that connect those three. A numbered sequence and a correct answer are insufficient if the causal bridge is missing. Distinguish a rule being explained from an input the lesson assumes, and ask whether the reader has been told which is which. Judge the scene against the intent: an explainer that teaches well but not what its script says it is for has a script to fix, or a scene.
+After the first reading, open `script.md`. It states the explainer's intent. Note the reader, the claim, the evidence and the scope. If the author offers a comparison or exercise, check what it contributes. Then identify, in the scene, the observation being explained, the rule or mechanism that accounts for it, and the insight the reader can carry away. Point to the steps that connect those three. A numbered sequence and a correct answer are insufficient if the causal bridge is missing. Distinguish a rule being explained from an input the lesson assumes, and ask whether the reader has been told which is which. Judge the scene against the intent: an explainer that teaches well but not what its script says it is for has a script to fix, or a scene.
 
 Then read the explanation as a newcomer: the gallery title, every resting step and caption of the declared default scenario (from `settings[].default` in `describe.json`, not the first scenario listed), at least one other scenario where there is one, the ending, and the source and test trail. Use the page itself at 1280 × 800 and on a phone, from the first step and from fresh links to later steps. Check that the page supports the script's reasoning: each new inference has visible evidence, a useful comparison or an explicit premise. Keep the guiding question in mind: how valuable is this compared with the typical explanation of the same thing a reader could find?
 
@@ -51,18 +51,18 @@ Keep each fact where it can be maintained:
 
 | Where | What belongs there |
 | --- | --- |
-| `script.md` | The intent, for the author: the intent header (question, reader, answer, changed condition, reader's own work, what the model is checked against, what it leaves out, the reader questions with their answers), then the author's own reasons. Rayner reads the header; it is the one home of the title, answer, check questions and what the model is checked against. Not the explanation, no implementation directions, revision history or verification report. |
+| `script.md` | The intent, for the author: the reader, claim, independent evidence and scope. Comparisons, questions with answers and editorial notes are optional. Rayner reads the header; it is the one home of the title, answer, check questions and what the model is checked against. Not the explanation, no implementation directions, revision history or verification report. |
 | `model.ts` | The system's constraints: what it allows, what each action does, why it refuses one, and the limits of the model beside the constraints they qualify. |
 | `scene.ts` steps, and `picture.ts` | How the system is explained: the published titles, lines and captions, scenarios, which states and events each step shows, and the live step; the picture module says how one state looks. Read or describe the scene to inspect them; do not keep a step inventory in Markdown. |
 | Tests and review receipts | Evidence for the model's correctness against what it is checked against, picture fidelity and served behaviour. They do not establish reader comprehension. |
 
 Each fact has one home, so nothing has to be kept in step by hand: the scene's words are the explanation, the script's header is the intent the scene is held to, and the model's limits sit beside its constraints. An explainer has no `notes.md`; what one held belongs in the script's reasons, the model or the picture module. Source links belong in `meta.sources`. Revision history belongs in Git.
 
-Use the script's reader questions to challenge the scene: can its reasoning answer a changed condition, or does it only reveal the quiz answer? This can expose a weak explanation before reader testing, but only a newcomer study measures what readers understand.
+If the script includes reader questions, use them to challenge the scene. Can the reasoning account for a changed condition? This can expose a weak explanation before reader testing, but only a newcomer study measures what readers understand.
 
-## The criteria
+## Diagnosing a weak passage
 
-For each, say how well it is met (strong, adequate or weak) and cite the steps that show it.
+Use the prompts that help locate the problem behind a score. These carry no extra marks. A familiar proof can be an excellent explanation.
 
 - **Motivation.** Is it clear early why the topic matters and why someone should want the answer? A problem the reader feels, or a surprising result, before the machinery.
 - **Concrete before abstract.** Does it start from a specific case and let the general idea emerge, or open on a definition, a taxonomy or an inventory of parts and fill it in later?
@@ -72,14 +72,14 @@ For each, say how well it is met (strong, adequate or weak) and cite the steps t
 - **Clarity.** Is jargon explained when it arrives, is the goal easy to follow, and does each resting picture teach on its own (opened from a direct link with the caption hidden, it still says what it shows and which values matter)? Does each step fit one screen, with its point in the caption's first sentence, on a phone too? A caption over 80 words does not, and `rayner check` fails it; move history and side facts to the script's reasons or a detail step.
 - **Novelty.** Does the presentation feel fresh: a better example, an angle the usual explanations miss, an obscure idea brought into the light? Or is it the standard treatment, redrawn?
 - **Memorability.** Is there a moment that would stick months later, an aha or shift in perspective, and does the explainer build up to it? Does motion earn its place there?
-- **The reader's own work.** Does the reader commit to a prediction, choose a scenario that changes the outcome, or answer the reader questions (`meta.questions`) afterwards? Does every setting change the conclusion? A setting whose other option only changes the numbers doubles the scenarios and teaches nothing. Where a check question is about events (press this, then that), can the reader answer it on the page with a live machine? Ask for reasoning or transfer, not recall of arbitrary details. An expert answering without the lesson does not invalidate a question; evaluate what newcomers learn.
+- **The reader’s own work.** Following an argument, seeing an invariant or recognising an analogy is real work. Where an optional activity changes only the numbers, explain what that repetition reveals or cut the activity.
 - **Grounding.** Does every claimed value, path or comparison trace to a model tested against the real thing, with a scenario that could prove a tempting generalisation wrong? Is every sentence that reaches beyond the scenarios shown ("every", "never", "only") backed by a test or narrowed, does the script say what the model leaves out, and does a claim resting only on the explainer's own model say so? `rayner check` lists the sweeping sentences nothing backs and the code names reaching the reader's words.
 
 ## Fix first
 
 These are failures, not shortcomings to weigh:
 
-- **No answer.** The explainer never makes clear what it is answering, or names the answer only after the details: the reader should know what the explainer is about within the first third of the steps. `rayner check` fails a declared `meta.answer` that no step states and reports where it first appears.
+- **Missing story.** A question, a control or a correct answer is doing the work of a missing explanation. Establish the subject early. Let the conclusion arrive when it follows. A declared `meta.answer` must appear in the story.
 - **Untrue.** A known false claim, a picture that misleads, a sentence that a setting makes false, or a claim beyond what the model and its sources support.
 - **Broken.** A failing build or check, a step or scenario that restores wrongly from a fresh link, or a continuation a keyboard or screen-reader user cannot reach.
 
@@ -89,7 +89,7 @@ These are failures, not shortcomings to weigh:
 
 End with one of these, and the one change that would help most:
 
-- **Good.** It meets most of the criteria strongly and has no fix-first failure.
+- **Good.** The story holds together without prompts, the presentation supports its reasoning and it has no fix-first failure.
 - **Improve.** The subject and the model are worth it, and a rewrite of the script, a reordering of steps or a few pictures would make it good. Say whether that is easy (the existing pictures can be reused) or a rebuild.
 - **Keep for coverage.** As a lesson it is weak or redundant, but it is the only scene exercising an engine feature, diagram family, language or check, so it stays in the collection as a test, out of the gallery.
 - **Delete.** Weak as a lesson, and anything it covers is covered elsewhere.

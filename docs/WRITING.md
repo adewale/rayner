@@ -16,7 +16,7 @@ If you only need to show named values, start with the [two-step example](../READ
 
 We want someone who expects a numeric sort to be able to predict a surprising result and explain it. The reader presses Next, the picture changes, and it then holds still while they read the caption. The page this guide builds has three steps:
 
-1. **ask.** The picture shows the array `[10, 9, 1]`. The page asks where 10 ends up after `sort()` and offers three buttons: First, Between 1 and 9, Last. The reader picks one.
+1. **ask.** The picture shows the array `[10, 9, 1]`. The page asks where 10 ends up after `sort()` and offers three buttons: First, Between 1 and 9, Last. A reader can pick one or continue straight to the explanation.
 2. **answer.** A second row appears under the array, holding what `sort()` made of it, each element in quotes: `"1"`, `"10"`, `"9"`. The page tells the reader what they predicted and what the answer is, and the caption gives the reason: `sort()` compares the elements as strings.
 3. **add.** The page puts 100 on the end of the array, and its box lands between 10 and 9. The reader can then press **add 2** and **add 25**, guess where each lands, and watch.
 
@@ -46,13 +46,11 @@ You write them in that order, top to bottom. `init --blank` creates four of them
 
 ## 1. Choose a subject
 
-Before any file, test the subject against four questions. If it fails one, pick a different subject or publish something simpler than an explainer.
+Start with something the reader can recognise. **Ten is bigger than nine, yet JavaScript can put ten first.** The input array leads to the comparison, the comparison explains the order and adding 100 gives the rule another chance to work. That is a complete story before we add buttons.
 
-**Is it one question, with an answer that fits in a sentence?** Make the question specific and leave room for a prediction. “How does `sort()` order `[10, 9, 1]`?” gives readers the input. Putting the sorted array in the title would give away the answer. Save the rule for the next step. With no compare function, `sort()` compares the elements as strings.
+**Write the missing connection.** A reader who knows how to compare numbers may never have compared strings. The first different character settles the order. In “10” and “9” that happens at the first digit. Now the result follows.
 
-**Is there one input that changes the outcome?** This is the **changed condition**: an input that, when changed, changes the result in a way the reader can predict once they understand the answer. For `sort()` it is the compare function. With none, `[10, 9, 1]` sorts to `[1, 10, 9]`. With `(a, b) => a - b`, it sorts to `[1, 9, 10]`. A reader who has understood "as strings" can say in advance what the second one does. Each option of a changed condition becomes a scenario, so it has to earn its place: a setting whose other option only changes the numbers, or recolours the picture, doubles the scenarios and teaches nothing ([FAQ](../FAQ.md#how-many-scenarios-can-one-explainer-have)).
-
-**Does the reader do something a still picture could not offer?** Rayner is worth it when the explanation depends on an input ([FAQ](../FAQ.md#when-is-rayner-worth-using-instead-of-a-diagram-or-a-screenshot)) or when the reader should act: commit to a prediction, switch the condition, press events and watch what the model does. In this repository's blind comparisons on 1 November 2026, before a Rayner page could take a prediction, a reviewer preferred plain pages that let the reader predict and drive a live machine over Rayner pages where the reader only pressed Next, in all three pairs of both rounds ([the benchmark](https://github.com/adewale/rayner/blob/main/bench/explainers/README.md)). The `sort()` answer is one comparison, so a picture of `[1, 10, 9]` with `"1" < "9"` under it would nearly do. Three things earn it a Rayner page: a prediction before the answer, the two compare functions side by side, and a last step where the reader adds numbers and tests the rule on cases they choose. If your subject has none of those, publish the picture.
+**Choose what to show.** A row of keys makes the conversion visible. A second row lets us trace the numbers into their new places. With a numeric comparator the same array gives a different order. A setting lets the reader make that comparison. A linear sequence can also show both orders. Add a prediction only when pausing to think will help.
 
 **Is there something real to check the model against?** The model is your account of the system, and it can be wrong in the same way your understanding is. An oracle catches that. For `sort()` the oracle is Node itself, which is already installed because Rayner runs on it. If you cannot name anything real, you can still write the explainer, but its page will say that nothing outside its own tests checked it, and a reader should trust it less. Section 4 covers the choice.
 
@@ -72,7 +70,7 @@ The second command is the one you will run after every change. `check` runs the 
 <!-- check: blank -->
 ```text
 rayner: This explainer still has placeholders, each marked TODO:. To do, in order:
-1. script.md: fill in the intent header: write Reader, Answer, Changed condition, Reader's own work, Leaves out, Check yourself question 1 and Why this explainer in place of each TODO
+1. script.md: fill in the intent header: write Reader, Answer and Leaves out in place of each TODO
 2. script.md: write Checked against and Grounding: the real system model.test.ts compares the model with, and how (live, recorded, read or none, then the system and its version)
 3. model.test.ts fails: the model agrees with the real system (TODO: replace this placeholder with the expected state from an independent source: a live reference implementation, published test vectors or a recorded run)
 4. scene.ts: step "start" still says TODO in its title and caption: draw the model's state and say what the picture shows
@@ -111,15 +109,15 @@ the mistake because the independent encoder counts two bytes.
 
 Open `sort-as-text/script.md`. Its header is a list of labelled lines, and this section fills in all but two of them. Leave **Checked against** and **Grounding** as they are: they are item 2 of the list, and section 4 writes them.
 
-Write the lines in this order. Section 1 has already answered most of them.
+The blank script asks for a reader, an answer, evidence, grounding and scope. Here we add optional notes about a comparison and a short exercise. You can leave out items 3, 4, 6 and 7 below for a linear story.
 
-1. **Reader.** Say who asks the question and what they wrongly assume. The wrong assumption is what the explainer corrects. Here the reader expects `sort()` to order numbers by size, and that belief becomes the wrong option, "Last", in the prediction.
+1. **Reader.** Say what the reader already understands. If a plausible mistake drives the story, name it. Here the reader expects `sort()` to order numbers by size, and that belief becomes the wrong option, "Last", in the prediction.
 2. **Answer.** Write the one sentence that answers the question. Some step must say it: `check` fails until one does, and reports which step says it first. The scene will put this sentence inside its captions, so this one is written to read in the middle of a sentence, with no capital letter and no full stop.
 3. **Changed condition.** Name the input, both of its values and the outcome under each, and say what stays the same. You write the outcomes now, before any drawing, so that the picture has to match a prediction you made in advance.
 4. **Reader's own work.** List what the page lets the reader do, and promise only what it will do. This line is also your plan for the steps: here a prediction (the first step), a setting to switch, and buttons that add numbers (the last step).
 5. **Leaves out.** Say where the claim stops. This one has two parts: what `sort()` does that the explainer does not cover, and the limit of its last step, which adds 2, 25 and 100, each once. The model will enforce that limit.
 6. **Check yourself.** Ask which example could disprove a plausible guess. Both “shorter first” and text order put 2 before 25. Only one puts 25 before 9. Ask for a reason and keep it hidden until the reader opens it.
-7. **Why this explainer.** Write your reasons, including why a still would not do. This is section 1's third question, answered for your subject. Rayner does not read this part; it is for your reviewer.
+7. **Why this explainer.** If useful, explain to a reviewer why you chose this sequence of pictures.
 
 The finished script, with the two lines that section 4 adds:
 
@@ -447,9 +445,9 @@ export default explain({
     const asText = compare === 'none';
     const picture = s.view(drawSort, 'center');
     await s.present({ id: 'ask',
-      title: 'Where does 10 go?',
+      title: 'One array, two meanings of order',
       line: 'Predict where 10 lands relative to 1 and 9.',
-      caption: `You call [${values.join(', ')}].sort(${asText ? '' : '(a, b) => a - b'}). Where does 10 land?`,
+      caption: `You call [${values.join(', ')}].sort(${asText ? '' : '(a, b) => a - b'}). The number 10 is larger than 9, but the first digit of 10 is smaller. That makes this little array a good way to see what the comparison uses.`,
       predict: { options: ['First', 'Between 1 and 9', 'Last'], answer: sorted(values, compare).indexOf(10) },
       draw: picture,
       describe: () => {
@@ -468,7 +466,7 @@ export default explain({
       },
       line: asText ? '10 stays ahead of 9. 1 passes them both.' : '10 starts ahead of 9 and finishes behind it.',
       caption: asText
-        ? `With no compare function, ${answerOf(this)}. Compare "1" with "10". They start alike, so the shorter string comes first. Now compare "10" with "9". The first different character decides it. "1" comes before "9". Length only decides when one string starts with the entire other string.`
+        ? `With no compare function, ${answerOf(this)}. The string "1" comes first because it is a prefix of "10". Comparing "10" with "9" stops at the first digit. The "1" in "10" puts it ahead of "9". A longer string can come earlier.`
         : `With no compare function, ${answerOf(this)}, and 10 would go before 9. (a, b) => a - b compares them as numbers: 9 minus 10 is negative, so 9 comes before 10. A positive result would put 9 after 10.`,
     });
 
@@ -490,7 +488,7 @@ export default explain({
       title: 'Add 100 and sort again',
       line: 'Press add: where will each number land?',
       caption: (asText ? '100 joins the end of the input. In the sorted row, "100" follows its prefix "10" but comes before "9". So 9 stays last even with a longer key in the row.' : '100 joins the end of both rows. As a number it belongs after 10, so the first three results keep their places.')
-        + ' Where does 25 belong? Try add 25, then add 2. Switch the compare function and repeat. Which pair changes order, 2 and 25 or 9 and 25?',
+        + ' Adding digits on the right can make a number ten times larger without changing its first digit. That is why the two orders can keep drifting apart.',
     });
     await machine.send('add 100');
   },
@@ -587,7 +585,7 @@ The first answer caption tried to say everything:
 <!-- draft: caption sort-as-text/scene.ts -->
 ```diff
 -        ? `With no compare function, ${answerOf(this)}: it turns each element into a string, then orders the strings by their UTF-16 code units, comparing them one character at a time from the left. "10" begins with "1", which comes before "9", so 10 goes between 1 and 9, whatever the numbers are worth. That is why [10, 9, 1].sort() gives [1, 10, 9], and why sorting numbers by size needs a compare function such as (a, b) => a - b.`
-+        ? `With no compare function, ${answerOf(this)}. Compare "1" with "10". They start alike, so the shorter string comes first. Now compare "10" with "9". The first different character decides it. "1" comes before "9". Length only decides when one string starts with the entire other string.`
++        ? `With no compare function, ${answerOf(this)}. The string "1" comes first because it is a prefix of "10". Comparing "10" with "9" stops at the first digit. The "1" in "10" puts it ahead of "9". A longer string can come earlier.`
 ```
 
 <!-- check: caption -->
@@ -751,7 +749,7 @@ These are this repository's own numbers, from its Git history and pull requests.
 
 | Explainer | Grounding | script.md | model.ts | model.test.ts | scene.ts | picture.ts | Whole folder |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| sort-as-text (this guide) | live | 21 | 40 | 24 | 63 | 31 | 179 |
+| sort-as-text (this guide) | live | 21 | 40 | 24 | 64 | 31 | 180 |
 | galton-board | live | 30 | 115 | 140 | 175 | 140 | 765 |
 | float-sum | live | 30 | 177 | 175 | 181 | 58 | 794 |
 | unified-diff | live | 28 | 152 | 196 | 191 | 46 | 745 |

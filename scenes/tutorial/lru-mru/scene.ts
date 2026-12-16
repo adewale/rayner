@@ -63,14 +63,14 @@ export default explain({
       {
         id: 'full', state: after(FILL.length),
         title: 'Same items, same order', line: `${INCOMING} needs a slot. Which item will LRU drop?`,
-        caption: `Both caches are full. Read ${full.join(', ')} from newest to oldest. A request for an item already here is a hit. ${INCOMING} is a miss, so one item must go. LRU drops the least recently used item. MRU drops the most recently used.`,
+        caption: `Both caches filled in the same order. The items are ${full.join(', ')}, from newest to oldest. An item already here would give us a hit. ${INCOMING} is missing, and there is no spare space. Keeping it means giving up something we might soon need.`,
         predict: { options: full, answer: lruOut },
       },
       {
         id: 'evict', state: after(FIRST.length), shown: { lit: 'Evicted' },
         title: `${INCOMING} evicts opposite ends`,
         line: `LRU drops ${lruOut}, the oldest; MRU drops ${mruOut}, the newest.`,
-        caption: `Both columns put ${INCOMING} first. LRU evicts the item used longest ago, ${lruOut}. MRU evicts the most recent one, ${mruOut}. Find ${NEXT[next][0]} in the two columns. Which cache can serve that next request without an eviction?`,
+        caption: `Both columns put ${INCOMING} first. LRU evicts the item used longest ago, ${lruOut}. MRU evicts the most recent one, ${mruOut}. That choice makes the two caches hold different histories. The cost appears on the next request, ${NEXT[next][0]}.`,
       },
       {
         id: 'rest', state: after(requests.length), shown: { lit: 'Hits' },
@@ -100,7 +100,7 @@ export default explain({
         id: 'next', state: final, shown: { lit: 'Hits' },
         title: `Request ${catchUp} narrows the gap`,
         line: `Only ${lruHits < mruHits ? 'LRU' : 'MRU'} still held ${catchUp} after eight requests.`,
-        caption: `Both columns now start with ${catchUp}. The trailing cache gets a hit. The leader misses and evicts ${lost}. The lead falls from ${Math.abs(lruHits - mruHits)} to ${Math.abs(lruHits - mruHits) - 1}. Imagine requesting ${catchUp} again. Would that close the gap any further? Check both columns before counting another hit.`,
+        caption: `Both columns now start with ${catchUp}. The trailing cache gets a hit. The leader misses and evicts ${lost}. The lead falls from ${Math.abs(lruHits - mruHits)} to ${Math.abs(lruHits - mruHits) - 1}. Repeating ${catchUp} would now give both caches a hit, leaving the gap unchanged.`,
       },
     ];
   },

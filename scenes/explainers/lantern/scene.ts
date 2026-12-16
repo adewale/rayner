@@ -251,7 +251,7 @@ export default explain({
         id: 'played',
         title: `Played, the dot is halfway at t = ${t} s`,
         line: `A still at t = ${SEEK_T} s skips computing frames 1–${run.seekAt - 1}. Where is its dot?`,
-        caption: `You ask Rayner for a still at the instant the dot reaches halfway. ${how} To reach frame ${run.seekAt}, Rayner counts frames 1–${run.seekAt - 1} without computing them. Will the still match playback?`,
+        caption: `You ask Rayner for a still at the instant the dot reaches halfway. ${how} To reach frame ${run.seekAt}, Rayner counts frames 1–${run.seekAt - 1} without computing them. The shortcut depends on how the dot got there. A position calculated from the clock can survive a skipped frame. A position built from the previous one may need that frame.`,
         // The played frame, and where the still will be taken; what the still shows is not yet known.
         example: { at, played },
         // Where the seeked dot lands, from the two runs: as played when they match, else short of it.
@@ -391,7 +391,7 @@ export default explain({
         id: 'check',
         title: `Seeked frame by frame: ${count('blend')} of ${total} match with blending, ${count('nudge')} with the nudge`,
         line: 'Would a three-frame sample catch a glitch that lasts one frame?',
-        caption: `The strips compare each of those ${total} stills with its played frame, the whole SVG. Blending agrees throughout; the nudge first differs at frame ${firstMiss}. rayner check samples less: in every step of every scenario it seeks three frames: one midway, then its second-last and its last. Could a one-frame glitch between samples escape? Yes. Also, in a scene with updaters, a still computes every frame before t.`,
+        caption: `The strips compare each of those ${total} stills with its played frame, the whole SVG. Blending agrees throughout. The nudge first differs at frame ${firstMiss}. Rayner checks a sample. In every step of every scenario it seeks three frames: one midway, then its second-last and its last. A glitch between samples can escape. In a scene with updaters, a still computes every frame before t, so it keeps the history.`,
         example: {
           check: { frames: total, matched: { blend: count('blend'), nudge: count('nudge') } },
           // Whether each frame's still is the played frame, for both kinds of motion: the cells.

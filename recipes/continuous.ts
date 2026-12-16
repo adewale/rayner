@@ -54,11 +54,11 @@ export default class ContinuousScene extends Scene {
     const rig = makeOrbit();
     this.add(rig.root);
     // No caption hold before the next step: [0, 1] is exactly the sweep interval.
-    await this.step('sweep');
+    await this.step('sweep', { caption: 'The number measures the turn in radians. Each radian carries the dot along an arc as long as the radius.' });
     await this.play(new FollowAngle(rig, Math.PI, sample => {
       this.state = { angle: sample.angle, x: sample.position[0], y: sample.position[1] };
     }), { runTime: 1, rateFunc: linear });
-    await this.step('result', { caption: 'The point stays on the circle while the radius and number follow the same angle.' });
+    await this.step('result', { caption: 'The dot has travelled half a circumference, or π times the radius. That is why the number ends at about 3.14.' });
     await this.wait(0.2);
   }
 }

@@ -4,7 +4,7 @@ import type { Transition } from '../../../explain/index.ts';
 import { clearRoute } from '../lib/clear-route.ts';
 import { POPPY_STAGE, storyPlayer, beats, flight, pass, seal } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
-import { REFUSAL_EVENTS, STEPS, healthy, next, respond, start, TEMPTING } from './model.ts';
+import { REFUSAL_EVENTS, STEPS, healthy, next, respond, start } from './model.ts';
 import type { RefusalEvent, Trouble, World } from './model.ts';
 import {
   DELEGATION_ROUTE, FIX_NAME, MCP_KEY_AT, RAIL,
@@ -154,7 +154,7 @@ export default explain({
     await s.present({ id: 'turned-back', draw: world, describe: () => sayWorld(this.state, this.shown),
       title: 'The shop refuses your jacket exchange',
       line: 'Keep what still works. Which repair would you try first?',
-      caption: `Your AI agent asks the shop to exchange a jacket. Poppy, the Personal Agent Protocol, separates two proofs. A signed seal identifies the agent and the Session that holds your cart. An access token is the key to your account. The key expired overnight. The seal is good and the agent still holds a valid refresh token. Before looking at the error number, decide what you can save.`,
+      caption: `Your AI agent asks the shop to exchange a jacket. Poppy, the Personal Agent Protocol, separates two proofs. A signed seal identifies the agent and the Session that holds your cart. An access token is the key to your account. The key expired overnight. The seal is good and the agent still holds a valid refresh token. That surviving proof gives the agent a way back.`,
       predict: {
         options: [FIX_NAME.refresh, FIX_NAME['sign-in'], FIX_NAME['new-session']],
         answer: FIX_NAME[expired.fix],
@@ -199,7 +199,7 @@ export default explain({
         options: [FIX_NAME.fix, FIX_NAME.refresh, FIX_NAME['new-session']],
         answer: FIX_NAME[ended.fix],
       },
-      caption: 'In our example the library treats 401 as a bad access token. Here the agent can keep the token and repair the signature. If the Session itself has ended, would signing again recover its cart?',
+      caption: 'In our example the library treats 401 as a bad access token. Here the agent can keep the token and repair the signature. A new signature can repair a message. It cannot bring back an expired Session.',
       shown: { whatIf: true }, runTime: 0.8,
     });
 
@@ -230,7 +230,7 @@ export default explain({
     await s.present({ id: 'pace',
       title: 'When the right move is to wait',
       line: 'Try each 400 from the start. Can you keep the cart?',
-      caption: `The shop answers ${pace.status}. Retry-After tells the agent to wait at least ${pace.retryAfter} seconds. Now break the exchange yourself. Predict the remedy, then press Agent answers. The rail explains why an alternative such as ${FIX_NAME[TEMPTING['too-fast']]} fails here.`,
+      caption: `The shop answers ${pace.status}. Retry-After tells the agent to wait at least ${pace.retryAfter} seconds. The credentials still work. Replacing them would leave the timing problem untouched. The remedy follows from what the shop refused.`,
     });
     await play();
   },
