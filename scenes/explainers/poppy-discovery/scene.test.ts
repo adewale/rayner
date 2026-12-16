@@ -197,7 +197,7 @@ test('the issuer arm reaches a cleared register, including a legal-duration seri
     override state: World = { server: 'shop', ran: 2 };
     override async construct() {
       const s = stage(this, POPPY_STAGE);
-      const world = s.view(drawWorld);
+      const world = await s.present({ add: drawWorld });
       const machine = new Machine<World, 'check'>(this, {
         start: this.state, events: ['check'], next, views: [world], runTime: 1.55,
         transition: { check(t) {
@@ -210,7 +210,6 @@ test('the issuer arm reaches a cleared register, including a legal-duration seri
           ]);
         } },
       });
-      await s.present({ add: world });
       await this.play(machine.send('check'));
     }
   }

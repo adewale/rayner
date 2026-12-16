@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Resvg } from '@resvg/resvg-js';
 import { Circle, Group, Rectangle, Scene, Succession, keyed, toSvgString } from '../src/index.ts';
-import { Machine, view } from '../explain/index.ts';
+import { Machine } from '../explain/index.ts';
+import { view } from '../explain/view.ts';
 import { carry, pass } from '../explain/drawing.ts';
 import { MachineMotionCheck } from '../tools/lib/explain-motion-rules.ts';
 

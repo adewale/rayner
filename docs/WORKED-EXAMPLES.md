@@ -378,7 +378,7 @@ export function drawSlots(s: DrawContext, policy: string, cache: readonly string
 
 - This drawing uses `label` for each line of text. By default it centres the line on `at` and uses `TYPE.small`. Set `align` to place the start or end there. Choose a larger kit size for emphasis. The kit rejects smaller sizes to keep the text legible on phones.
 - `tones(s)` names the stage's colours by role: `soft` for secondary words, `idle` for what is not in use, `ink` for what is.
-- `tile` with `raised: true` draws a slot as a structure's body, in use when `active`. Given a `key`, it keys its two parts, the box and its label, and `addAll` adds them under their own keys. A slot is keyed by its item, so when C moves from newest to second, `view.sync()` slides it there instead of fading one C out and another in.
+- `tile` with `raised: true` draws a slot as a structure's body, in use when `active`. Given a `key`, it keys its two parts, the box and its label, and `addAll` adds them under their own keys. A slot is keyed by its item, so when C moves from newest to second, Rayner slides it there instead of fading one C out and another in.
 - `connector` draws a line through points, with rounded corners when there are any. It is a `Line`, so `rayner check` fails one that crosses a label.
 
 To draw these rows, give `steps` one drawing that calls `drawSlots` for each policy. Use the item as its key within a row. On a cache hit you can then follow the same item to the front. For a request travelling between the rows, see [transitions in beats](REFERENCE.md#transitions-in-beats).

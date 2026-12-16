@@ -25,8 +25,7 @@ One row per idea.
 | Step kind | `kind: 'short' \| 'main' \| 'detail'` | Which path a step is on: the reader's short path, the story, or a detail players skip | `reader: true`, `detail: true` |
 | Scenario | `scenario`, `scenariosOf`, `scenarios` | One value for every setting | `variant`, `variantsOf`, `variants`, and `case`, `casesOf`, `cases` (`case` is reserved in JavaScript) |
 | Picture | a `Mobject` tree | What a frame shows | |
-| State to picture | `draw` | A pure function that makes a picture. A step’s `draw(state, context)` receives its own specimen. A drawing shared across steps can also read `shown` as its third argument. Stage drawings use the same order in `s.view`. The standalone `view` takes `(state, shown, context)`. Diagram views return a `DiagramPicture` from `(state, shown)`. A `FollowSpec` draws a single value. | `render` (views), the parameterless `draw(stage)` (steps), `build` |
-| View | `view(scene, draw)`, `view.sync()` | A picture that tracks model and presentation state. A shared drawing in `steps` manages the view for you. | `View.render`, `view(build)`, `stateView` |
+| State to picture | `draw` | A pure function that makes a picture. A step’s `draw(state, context)` receives its own specimen. A drawing shared across steps can also read `shown` as its third argument. Stage drawings use the same order in `s.present`. Diagram views return a `DiagramPicture` from `(state, shown)`. A `FollowSpec` draws a single value. | `render` (views), the parameterless `draw(stage)` (steps), `build` |
 | Staged steps | `s.present([...])` | Each step has an id, title and caption. By default its card or custom drawing uses the local `StepRecord.state`. With one shared drawing, steps update `scene.state` from recorded states or moves. | `lesson()`, `readerFirst()`, `presentFrame()` and the three `*Frame` types in the scene library |
 | The phone's opening | **`s.opening(...)`**, a step's `opening` keys | The parts a caption compares, which the first close-up holds together; set per step | `s.reading(...)` and `reading` ("reading" sat beside the reader and its reader steps) |
 | Emphasis a scene draws itself | `emphasised(mobject, as)` | A mark the scene's own draw makes, tagged with what it shows where it is drawn; the phone's tour visits new emphasis first | `emphasises(scene, now)`; `s.emphasise(now)`, a callback read from state beside the draw |
@@ -42,7 +41,7 @@ One row per idea.
 | Where a picture stands | `at` | The one placement word in the drawing kit: a point (a label's, a tile's, a legend's first entry), or the anchor a layout is shifted to (a flow's row, bars, a table's header row). What a picture measures or points at (a callout's target, a dimension's ends, a pin's point) is positional content, not placement | Positional `(x, y)`, the `y` and `xs` options |
 | Text size | `size` | The text size in the drawing kit's options, the stage's annotations and notes, a legend and a diagram's notes; the engine's `Text` keeps `fontSize`, as in Manim | A positional size in `label` |
 | A legend's layout | `stack: 'column' \| 'row'` | Entries stacked or side by side | `direction`, which means left-to-right or right-to-left on the stage and a card |
-| Matching by key | `match: 'key'`, `{ by: 'key', ... }` | Keyed parts pair with keyed parts; a view's `sync()` matches this way, staged, unless told otherwise | `match: 'keys'` |
+| Matching by key | `match: 'key'`, `{ by: 'key', ... }` | Keyed parts pair with keyed parts; Rayner matches this way, staged, unless told otherwise | `match: 'keys'` |
 | Enlarging diagram artwork | `d.enlarge(ids \| 'all')` | The diagram's parts scaled up inside its own box; the camera does not move (`s.focus` moves it) | `d.focus` |
 | Event-driven model | `Machine`, `machinesOf(scene)` | `start`, `events`, `next`, `views`; `send(event)` for one event and `sendSequence(events)` for an ordered list, freshly authored or recorded | `Session`, `sessionsOf`; a describe field `sessions`; animation verbs for model events |
 | Refused event | `next` returns `refuse(reason)`, the reason in the reader's words (`undefined` refuses with none) | Which buttons a reader cannot press in a state, and why; one function, so the buttons, their reasons and the model cannot disagree | A refused event returning the same state; `why(state, event)`, a reason in a function of its own |
@@ -59,7 +58,7 @@ One row per idea.
 | The reader's events | `sent` | The events a reader sent at a live step, in the URL beside `step` | |
 | Authored transition | `transition: { [event]: (t) => Animation }` | The motion for an event, built from `{ event, before, after, target, choreograph }` when its turn comes; the views then finish in place on the pictures of `after` | Hand animation beside the machine |
 | Authored transition parts | `t.choreograph(view)`: `morph`, `enter`, `leave`, `insert`, `own`, `follow`, `travel`, `rest`; `from`, `to`, `has` and `keys` read the two pictures | One event's motion, part by part, by key ([the calls](MACHINES.md#refused-events-bounds-and-authored-transitions)) | |
-| A sampled value | `view.tween((t) => state)`; a narrative step with `stateAt` for shared sampling; `c.follow({ from, to, draw }, { targets })` in a transition | A state, or one number, sampled between two ends and redrawn with `become` | |
+| A sampled value | `change` with `runTime`, or `stateAt(t)` | Every selected representation reads the same sample during playback and scrubbing. |
 | Taking another's data in place | `become(other)` | Keeps identity and keys; refuses to drop a keyed child | |
 | Pen animation | `s.sketch(m)` | Draw `m` stroke by stroke with a pen or pencil | `s.draw(m)` |
 | 2D camera | `scene.frame` | The box of the scene that is on screen; its class is the engine's own | |
@@ -119,8 +118,7 @@ Each name's promise is checkable:
 - `seenFrom` hides what the body hides. great-circle and henge draw with it: henge's two tilted
   Earths have a translucent body, the axis dashed inside it (`hidden: 'dashed'`) and solid where
   it stands out of each pole (`'behind'`). Henge also draws each place's sky as a sphere, from
-  outside (the dome) and from its centre (the street, gnomonic), turns the year with a view's
-  tween over the orbital longitude, and puts its places on a globe with the street carried on as
+  outside (the dome) and from its centre (the street, gnomonic), turns the year by varying the orbital longitude, and puts its places on a globe with the street carried on as
   a great circle.
 
 ## API audit decisions
@@ -189,7 +187,7 @@ implementation. Automated checks do not substitute for evidence about authoring 
 
 A scheduler replacing direct awaits, a global view registry, a public project-builder hierarchy
 and a universal choice abstraction are not a promised backlog. Ordinary TypeScript and the
-existing model, settings and prediction concepts keep those responsibilities explicit. For custom motion, use `view.tween` to draw the model at each instant.
+existing model, settings and prediction concepts keep those responsibilities explicit. For custom motion, give `stateAt(t)` to sample the model at each instant.
 
 ## Names deliberately kept
 

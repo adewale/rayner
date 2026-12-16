@@ -34,8 +34,7 @@ test('a single change gives every drawing the same inputs, leaves static objects
 
 test('a delayed change captures the supplied facts but reads the other input and attached pictures at its turn', async () => {
   const scene = room(), s = stage(scene);
-  const old = s.view(st => bar(st.count));
-  await s.present({ add: old });
+  const old = await s.present({ add: st => bar(st.count) });
   const state = { count: 3 }, later = s.present({ state });
   state.count = 9;
   await s.clear();
@@ -50,11 +49,10 @@ test('a delayed change captures the supplied facts but reads the other input and
 
 test('inferred machines use their own attached drawings, explicit selections still work', async () => {
   const scene = room(), s = stage(scene);
-  const foreign = stage(room()).view(st => bar(st.count));
-  const a = s.view(st => bar(st.count)), b = s.view(st => bar(2 * st.count));
+  const foreign = await stage(room()).present({ add: st => bar(st.count) });
   assert.throws(() => new Machine(scene, rules), /enter.*pictures/);
   assert.deepEqual(new Machine(scene, { ...rules, views: [] }).spec.views, []);
-  await s.present({ add: [a, b, foreign] });
+  const [a, b] = await s.present({ add: [(st: Room["state"]) => bar(st.count), (st: Room["state"]) => bar(2 * st.count), foreign] });
   const machine = new Machine(scene, rules);
   assert.deepEqual(machine.spec.views, [a, b]);
   await machine.send('add');

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Circle, Group, Rectangle, Scene, Succession, Text, keyed, toSvgString } from '../src/index.ts';
-import { Machine, view } from '../explain/index.ts';
+import { Machine } from '../explain/index.ts';
+import { view } from '../explain/view.ts';
 import { pass } from '../explain/drawing.ts';
 import { MachineMotionCheck } from '../tools/lib/explain-motion-rules.ts';
 import { rasterize } from '../tools/lib/explain-raster.ts';

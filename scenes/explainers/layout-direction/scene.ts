@@ -1,3 +1,4 @@
+import type { DrawContext } from '../../../explain/index.ts';
 import { explain, setting, having } from '../../../explain/index.ts';
 import { card, code } from '../../../explain/drawing.ts';
 import type { Card } from '../../../explain/drawing.ts';
@@ -80,13 +81,12 @@ export default explain({
     this.shown.lit = null;
     // Both cards enter together without a slide, then keep their own columns through updates.
     const logical = (place: typeof layout.start | typeof layout.end) =>
-      s.view((st, drawing, sh) => card(drawing, [['Field', having(st, 'field').field]], {
+      (st: LayoutState, drawing: DrawContext, sh: { lit?: string | null }) => card(drawing, [['Field', having(st, 'field').field]], {
         ...CARD, ...place, key: `${place.at}-card`,
         title: place.at === 'start' ? `Start, ${direction}` : `End, own ${place.direction}`,
         lit: sh.lit == null ? null : { row: sh.lit, as: 'updated' },
-      }));
-    const start = logical(layout.start), end = logical(layout.end);
-    await s.present({ add: [start, end] });
+      });
+    const [start, end] = await s.present({ add: [logical(layout.start), logical(layout.end)] });
     const stopMeasuringStart = this.addJson(() => ({ startLabelSide: layoutOf(start.current).name }));
     const measure = () => {
       s.opening(start, end);

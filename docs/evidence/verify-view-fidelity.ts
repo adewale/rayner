@@ -24,17 +24,17 @@ for (const [damage, change] of Object.entries(changes)) {
   const folder = join(root, damage.toLowerCase());
   await mkdir(folder);
   await writeFile(join(folder, 'scene.ts'), `import {Scene,Group,Text,Polygon,toSvgString} from 'rayner';
-import {view,stage} from 'rayner/explain';
+import { stage } from 'rayner/explain';
 export default class Example extends Scene {
   state={n:1};
   async construct(){
-    stage(this,{heading:false});
+    const s=stage(this,{heading:false});
     await this.step('one',{caption:'The count is one.'});
-    const v=view(this, st=>new Group(
+    const v=await s.present({add:st=>new Group(
       new Text('Count '+st.n,{fontSize:0.8}).shift([0,2]),
       new Polygon([[-1,-1],[1,-1],[1,1],[-1,1]],{fill:'#ff0000',stroke:'#000000',strokeWidth:0.05})
-    ),{place:false});
-    this.add(v);
+    ),runTime:0});
+
     const shape=v.current.children[1];
     const correct=toSvgString(this);
     ${change}

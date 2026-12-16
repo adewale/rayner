@@ -445,13 +445,12 @@ export default explain({
   async narrative(s) {
     const { compare, values } = this.state;
     const asText = compare === 'none';
-    const picture = s.view(drawSort, 'center');
     await s.present({ id: 'ask',
       title: 'One array, two meanings of order',
       line: 'Predict where 10 lands relative to 1 and 9.',
       caption: `You call [${values.join(', ')}].sort(${asText ? '' : '(a, b) => a - b'}). The number 10 is larger than 9, but the first digit of 10 is smaller. That makes this little array a good way to see what the comparison uses.`,
       predict: { options: ['First', 'Between 1 and 9', 'Last'], answer: sorted(values, compare).indexOf(10) },
-      draw: picture,
+      draw: drawSort,
       describe: () => {
         const { values, compare, sorted: visible } = this.state;
         const input = `Input ${values.join(', ')}.`;
@@ -480,7 +479,7 @@ export default explain({
       next,
       bound,
       transition: t => {
-        const n = t.event.slice(4), c = t.choreograph(picture), [x] = c.to(`array:${n}`).center(), [to] = c.to(`sorted:${n}`).center();
+        const n = t.event.slice(4), c = t.choreograph(), [x] = c.to(`array:${n}`).center(), [to] = c.to(`sorted:${n}`).center();
         return beats(c, flight(c, `sorted:${n}`, [[x!, -0.2], [to!, -0.2]]), { fresh: [`sorted:${n}`], lead: ['array:', 'sorted:'] });
       },
       runTime: 2.2,
@@ -503,7 +502,7 @@ Read it from the top.
 
 Why control the drawing directly here? Readers can add numbers only after the two rows appear, and each addition travels between the rows. For one drawing that follows the same rules throughout, use [the shorter Hanoi approach](WORKED-EXAMPLES.md#explore-a-puzzle).
 
-**The stage and the view.** `explain` draws the paper and a heading that follows each step's title and line. `s.view` captures the stage’s colours and lettering. Here `'center'` keeps the centre fixed when the picture changes size. Pass `drawSort` directly. It receives the current state, any presentation choices in `shown` and the stage’s drawing context. Set `change: { sorted: true }` on the answer step. Rayner moves the picture to match. `check` redraws every view from every step's state and fails one that differs, so the picture cannot drift from the state.
+**Drawing the array.** `drawSort` takes the current array and drawing context. The first step returns a handle because the later custom animation needs the positions of individual numbers. Rayner updates their positions when the model changes.
 
 **The machine.** A `Machine` is what makes the last step live. Create it once the sorted row appears. The machine uses that state as its starting point. Give it the model’s `EVENTS`, `next` and `bound` and Rayner updates the pictures on stage. One `transition` handles every press. The new number's sorted box flies down from where the number joined the array, along the gap between the rows, after the boxes it passes have made room. `beats` and `flight` are the kit's functions for that. `runTime: 2.2` is the transition's length in seconds, and section 8 shows what happens without it.
 

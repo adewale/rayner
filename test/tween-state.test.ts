@@ -5,10 +5,11 @@ import { Scene, Dot, Rectangle, VMobject, Succession, AnimationGroup, keyed, lin
 import type { Sink } from '../src/index.ts';
 import { StringSink, SnapshotSink } from '../src/svg.ts';
 import { NullSink, renderFrame } from '../src/timeline.ts';
-import { Machine, view } from '../explain/index.ts';
+import { Machine } from '../explain/index.ts';
+import { view } from '../explain/view.ts';
 import { SetState } from '../explain/state.ts';
 import { thereAndBack } from '../extras/index.ts';
-import type { ViewPlace } from '../explain/index.ts';
+import type { ViewPlace } from '../explain/view.ts';
 
 type Pair = { x: number; y: number };
 class PairScene extends Scene { override state: Pair = { x: 0, y: 0 }; }

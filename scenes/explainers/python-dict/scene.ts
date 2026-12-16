@@ -1,4 +1,4 @@
-import { FadeIn, Text } from '../../../src/index.ts';
+import { Text } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
 import { setting, explain, Machine } from '../../../explain/index.ts';
 import { dictStory, route, lookup, DICT_EVENTS, dictStart, dictNext } from './model.ts';
@@ -80,16 +80,14 @@ export default explain({
     const play = async (policy: DictPolicy) => {
       await s.clear({ runTime: 0.18 });
       this.state = dictStart(policy);
-      const pictures = s.view((st, drawing) => picture(drawing, stateView(st)));
+      const pictures = await s.present({ add: (st, drawing) => picture(drawing, stateView(st)), runTime: 0.24 });
       const machine = new Machine(this, {
         events: DICT_EVENTS,
         next: dictNext,
-        views: [pictures],
         runTime: ({ event }) => (event.startsWith('del ') ? 1 : 0.8),
       });
       s.keep(pictures, { describe: () => words(pictures.current) });
       s.opening(pictures);
-      await this.play(new FadeIn(pictures, { runTime: 0.24 }));
       await machine.sendSequence(['del d[0]', `d[${key}]` as DictEvent]);
       return machine;
     };

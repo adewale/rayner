@@ -1,5 +1,6 @@
 import { Scene, Text } from '../../../src/index.ts';
-import { stage, view } from '../../../explain/index.ts';
+import { stage } from '../../../explain/index.ts';
+import { view } from '../../../explain/view.ts';
 import { start, type State } from './model.ts';
 
 // rayner init --blank's scene, filled in: one step, the reader's array and what sort() makes of it.

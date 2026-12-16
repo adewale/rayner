@@ -29,7 +29,6 @@ import type { SvgOptions } from 'rayner';
 import type { StepRecord } from 'rayner/testing';
 import { Axes, NumberLine, Brace, Circumscribe, SurroundingRectangle, AnimationGroup, Succession } from 'rayner';
 import type { AxesOptions, NumberLineOptions, PlotOptions, BraceOptions, CircumscribeOptions } from 'rayner';
-import type { SyncOptions } from 'rayner/explain';
 const middleC: ScoreNote = {midi: 60, at: 0, duration: 1};
 const scoreClip: AudioClip = {id: 'a', label: 'Middle C', bpm: 96, beats: 4, notes: [middleC]};
 const stepScore: StepAudio = {clips: [scoreClip]};
@@ -98,10 +97,11 @@ export class Tour extends Scene {
     await this.play(this.frame.animate.fit(code, fit));
     const frame = this.frame;
     const s = stage(this, { style: 'github-dark', heading: false });
-    const readout: View<Card> = view(this, (st, _shown, drawing) => card(drawing, [['n', st.n]], { panel: false, key: 'n' }), { drawing: s.drawing, place: false });
-    const sync: SyncOptions = { runTime: 0.5 };
-    this.state = { n: 2 };
-    const syncing: Action = readout.sync(sync);
+    const readout: View<Card> = await s.present({ add: (st, drawing) => card(drawing, [['n', st.n]], { panel: false, key: 'n' }) });
+    void readout.current;
+    // @ts-expect-error presenting a change updates every visible drawing
+    void (() => readout.sync());
+    const syncing: Action = s.present({ change: { n: 2 }, runTime: 0.5 });
     await syncing;
     const axesOpts: AxesOptions = { xRange: [0, 4, 1], yRange: [0, 2, 1] };
     const axes = new Axes(axesOpts);
@@ -135,7 +135,7 @@ import type { LetteringRequest as OutlineRequest } from 'rayner';
 export const outlineRequest = { scripts: ['Arab'], math: true, faces: { sans: 'inter' } } satisfies OutlineRequest;
 export const formula = () => new MathTex('x^2');
 
-import { stage, view } from 'rayner/explain';
+import { stage } from 'rayner/explain';
 import type { View } from 'rayner/explain';
 import type {LayoutDirection, StageRegion, DiagramSpec} from 'rayner/explain';
 export async function authorLayout(scene: Scene): Promise<void> {
@@ -164,12 +164,12 @@ function authorContracts() {
     }
   }
   const counter = new Counter(new StringSink());
-  view(counter, state => new Text(String(state.count)));
-  // @ts-expect-error view callbacks retain their scene's state keys
-  view(counter, state => new Text(String(state.misspelled)));
-  view(counter, (state, shown) => new Text(`${state.count} ${shown.lit ?? false}`));
-  // @ts-expect-error view callbacks retain their scene's shown keys
-  view(counter, (_state, shown) => new Text(String(shown.misspelled)));
+  stage(counter).present({ add: state => new Text(String(state.count)) });
+  // @ts-expect-error drawing callbacks retain their scene's state keys
+  stage(counter).present({ add: state => new Text(String(state.misspelled)) });
+  stage(counter).present({ add: (state, _, shown) => new Text(`${state.count} ${shown.lit ?? false}`) });
+  // @ts-expect-error drawing callbacks retain their scene's shown keys
+  stage(counter).present({ add: (_state, _, shown) => new Text(String(shown.misspelled)) });
   const schedule = new AnimationGroup([]);
   // @ts-expect-error a group schedules animations, it owns no drawable target
   schedule.mobject;
@@ -214,9 +214,9 @@ export async function publicCollection(scene: Scene & { state: { status?: string
   const slot: Text = described(new Text('full'), (self) => ({ what: 'Slot', parts: [{ name: self.text }] }));
   s.keep(slot, emphasised(new SurroundingRectangle(slot), 'outlined: the full slot'));
   const panel = new Rectangle({ fill: s.look.raised, stroke: s.look.rule }).setFill(lerpColor(s.look.paper, s.look.emphasis, 0.36));
-  view(scene, (state, _shown, drawing) => card(drawing, [['State', String(state.status ?? 'idle')]], { width: 4, at: 'start', lit: { row: 'State', as: 'now' } }), { drawing: s.drawing, place: false });
+  await s.present({ add: (state, drawing) => card(drawing, [['State', String(state.status ?? 'idle')]], { width: 4, at: 'start', lit: { row: 'State', as: 'now' } }) });
   const lit: CodeBlockOptions['lit'] = { lines: [0, 1], as: 'run' };
-  const listing: View<CodeBlock> = view(scene, (_state, _shown, drawing) => code(drawing, ['let a = 1;', 'a += 1;'], { at: 'end', lit }), { drawing: s.drawing, place: false });
+  const listing: View<CodeBlock> = await s.present({ add: (_state, drawing) => code(drawing, ['let a = 1;', 'a += 1;'], { at: 'end', lit }) });
   const direction: LayoutDirection = s.direction;
   // The panels are built by the kit, never constructed: Card and CodeBlock are types only.
   // @ts-expect-error Card is exported as a type, so a scene cannot construct one
@@ -307,7 +307,7 @@ export class Collection extends Scene {
     await s.clear();
 
     await this.step('door', { title: 'A machine', caption: 'Open and close the door.' });
-    const door = view(this, (st) => keyed(new Text(st.door === 'open' ? 'Open' : 'Closed', { color: s.look.ink }), 'door'));
+    const door = await s.present({ add: (st) => keyed(new Text(st.door === 'open' ? 'Open' : 'Closed', { color: s.look.ink }), 'door') });
     const move = (t: Transition<CollectionModel, DoorEvent>) => {
       const c: Choreography = t.choreograph(door);
       return c.morph('door', { rateFunc: rushFrom });
@@ -348,19 +348,16 @@ export class Collection extends Scene {
     await this.step('code', { title: 'Code', caption: 'A code panel and a card, drawn from the state.' });
     const panel: CodeBlock = await s.code(['let n = 0;', 'n += 1;'], { lit: { lines: 1 } });
     const rows: CardRow[] = [['Count', 0]], opts: CardOptions = { width: 3 };
-    const count = view(this, (st, _shown, drawing) => card(drawing, [['Count', st.count]], opts), { drawing: s.drawing, place: false });
-    await s.present({ add: count });
-    this.state.count = rows.length;
-    await this.play(count.sync(), new Transform(new Text('n'), new Text('n + 1'), { match: 'shapes', runTime: 0.5 }));
+    await s.present({ add: (st, drawing) => card(drawing, [['Count', st.count]], opts) });
+    await this.play(s.present({ change: { count: rows.length } }), new Transform(new Text('n'), new Text('n + 1'), { match: 'shapes', runTime: 0.5 }));
     void panel.marks;
 
     await this.step('diagram', { title: 'A diagram', caption: 'A diagram drawn from the state.' });
     const d = await s.show({ source: mermaid.frontMatter({ theme: 'base' }) + 'graph LR\nA --> B' }, { box: 'main' });
     const side: Side = 'above';
     const notes: PictureNote[] = [{ id: 'A', text: 'start', side }];
-    const shown = s.diagramView(d, (st): DiagramPicture => ({ marks: st.status === 'moved' ? { A: s.look.emphasis } : {}, notes }));
-    this.state.status = 'moved';
-    await this.play(shown.sync());
+    s.diagramView(d, (st): DiagramPicture => ({ marks: st.status === 'moved' ? { A: s.look.emphasis } : {}, notes }));
+    await s.present({ change: { status: 'moved' } });
     const marked: Mobject = d.picture({ A: { color: s.look.emphasis, as: 'the start' } });
     void [marked, d.order, d.visible.size, d.snapshot.parts.length];
     s.liveDiagram(d);

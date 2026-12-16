@@ -133,7 +133,7 @@ export interface Transition<S, E> {
   /** `view`'s picture of `after`, placed where the view will finish. Throws for a view the machine does not have. */
   target(view: View): Mobject;
   /** `choreograph(view.current, target(view))`: the view's parts, from what it shows now to its target. */
-  choreograph(view: View): Choreography;
+  choreograph(view?: View): Choreography;
 }
 
 /** What one event does from a state: the next state, a refusal by the model (with its reason, if given), or the story's bound. */
@@ -282,13 +282,16 @@ interface GuidedRun<S extends object, E extends string> {
   readonly moves: readonly (readonly E[])[];
   matches(rules: Rules<S, E>, inputs: string): boolean;
   attach(machine: Machine<S, E>): void;
+  reframe(machine: Machine<S, E>, pictures: readonly View<Mobject, S>[]): void;
 }
 
 /** A model driven by events on one scene, typed by the scene's model type `S`. */
 export class Machine<S extends object, E extends string> {
   private readonly scene: SceneInputs<S>;
   /** The spec the machine was made with, its defaults filled in. Frozen; its `start` is a fresh copy at every read. */
-  readonly spec: MachineModel<S, E>;
+  get spec(): MachineModel<S, E> { return this.#spec; }
+  #spec: MachineModel<S, E>;
+  readonly #initialPictures: MachineModel<S, E>['views'];
   /** What the scene showed (`scene.shown`, as JSON) when the machine last played; exploration redraws under it. */
   private shownWhenPlayed: string | null = null;
   /** The step this machine last played in; exploration checks it on that step's stage. */
@@ -309,9 +312,10 @@ export class Machine<S extends object, E extends string> {
     if (!views.length && spec.views === undefined)
       throw new RangeError('new Machine(): enter the model pictures first, or pass views explicitly (use [] for a model without pictures)');
     if (views.some((view) => !view.belongsTo(scene)))
-      throw new RangeError('new Machine(): every view must belong to this scene; make it with view(scene, draw)');
+      throw new RangeError('new Machine(): every view must belong to this scene; present the drawing on the same stage');
     this.scene = scene;
-    this.spec = frozenSpec(spec, scene, views);
+    this.#spec = frozenSpec(spec, scene, views);
+    this.#initialPictures = this.spec.views;
     machinesOf(scene).push(this as unknown as Machine<object, string>);
   }
 
@@ -334,14 +338,14 @@ export class Machine<S extends object, E extends string> {
 
   /**
    * @internal What identifies this machine across runs of its scene, beside its place in
-   * `machinesOf(scene)`: its events, its start and its views' keys, as canonical JSON. Two
+   * `machinesOf(scene)`: its events, its start and its initial pictures' keys, as canonical JSON. Two
    * machines with the same events in another order, or another start, are different machines.
    */
   get identity(): string {
     return canonicalJson({
       events: this.spec.events,
       start: this.spec.start,
-      views: this.spec.views.map((v) => v.key ?? null),
+      views: this.#initialPictures.map((v) => v.key ?? null),
       ...(this.spec.liveStart ? { liveStart: this.spec.liveStart } : {}),
     });
   }
@@ -386,7 +390,10 @@ export class Machine<S extends object, E extends string> {
       : undefined;
     return {
       event, before, after, ...(result === undefined ? {} : {result}), target,
-      choreograph: view => choreograph(view.current, target(view), register && ((key, move) => register(view, key, move))),
+      choreograph: (view = views.length === 1 ? views[0] : undefined) => {
+        if (!view) throw new Error('machine.send(): choose a picture when there is more than one');
+        return choreograph(view.current, target(view), register && ((key, move) => register(view, key, move)));
+      },
     };
   }
 
@@ -442,6 +449,11 @@ export class Machine<S extends object, E extends string> {
       moves,
       matches: (model, key) => key === inputs && model.next === next && model.bound === bound && model.end === end,
       after: after.map(state => deepFreeze(state)),
+      reframe(machine, pictures) {
+        // Keep the prepared moves, original start and frozen snapshots for
+        // earlier stops. Only the current pictures participate in the next move.
+        machine.#spec = frozenSpec(machine.spec, machine.scene, pictures);
+      },
       attach(machine) {
         const spec = machine.spec;
         if (!this.matches(spec, JSON.stringify([spec.start, spec.events, moves])))

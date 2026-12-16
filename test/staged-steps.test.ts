@@ -169,7 +169,7 @@ test('threshold pictures need a valid contrasting example; equal probes do not p
 });
 
 test('a model view is probed with model states alone: a local specimen it refuses is no proof that it reads the model', async () => {
-  const { view, keyed } = { ...(await import('../explain/index.ts')), ...(await import('../src/index.ts')) };
+  const { view, keyed } = { ...(await import('../explain/view.ts')), ...(await import('../src/index.ts')) };
   const { View } = await import('../explain/view.ts');
   class Mixed extends Scene {
     override state = { count: 1 };
@@ -980,4 +980,61 @@ test('a raw stage also advances a snapshot and keeps a local example separate', 
   }
   const scene = await new Counter(new TraceSink()).run();
   assert.deepEqual(scene.state, { count: 1 });
+});
+
+test('a timed step selects its drawings before sampling, retains the reference and scopes attention to that step', async () => {
+  const mark = (key: string) => ({ n }: { n: number }) => new Group(keyed(new Line([0, 0], [n, 0]), key));
+  const reference = mark('ref'), detail = mark('detail:line');
+  const old = ({ n }: { n: number }) => {
+    assert.equal(n, 1, 'the outgoing drawing must never see the new state');
+    return mark('old')({ n });
+  };
+  const Example = explain({
+    model: () => ({ n: 1 }), draw: [reference, old],
+    narrative: [
+      { id: 'start', title: 'Reference', caption: 'Two lines.' },
+      { id: 'stretch', title: 'Stretch', caption: 'Double the length.', draw: [reference, detail], change: { n: 2 }, runTime: 1, opening: ['detail:'] },
+      { id: 'hold', title: 'Both', caption: 'Return to the pair.' },
+    ],
+  });
+  const sample = await prepareInterval(Example, 'stretch');
+  const fps = sample(0).fps;
+  for (const f of [fps, 0, fps / 2]) {
+    const at = sample(f);
+    assert.equal(at.find('old'), undefined);
+    for (const key of ['ref', 'detail:line']) assert.equal(at.find(key)!.width(), 1 + f / fps);
+    assert.deepEqual([...emphasisOf(at).keys()], [at.find('detail:line')]);
+  }
+  const refs: object[] = [];
+  const result = await new Example({ async frame() {}, async stepEnd(scene) {
+    refs.push(scene.mobjects.find(m => m.family().some(p => p.key === 'ref'))!);
+  } }).run();
+  assert.equal(refs.length, 3);
+  assert.ok(refs[0] && refs.every(r => r === refs[0]));
+  assert.equal(emphasisOf(result).size, 0);
+  assert.equal(result.find('detail:line')!.width(), 2);
+});
+
+test('changing the pictures keeps one forecast and earlier live links replay with their own selection', async () => {
+  let calls = 0;
+  const count = ({ n }: { n: number }) => keyed(new Text(String(n)), 'reading');
+  const Example = explain({
+    model: () => ({ n: 1 }), draw: count,
+    events: ['up'], next: ({ n }) => { calls++; return { n: n + 1 }; },
+    narrative: [
+      { id: 'first', title: 'One', caption: 'Add one.', live: true },
+      { id: 'pair', draw: [count, (st, _, _shown, stops) => keyed(new Text(String(st.n - stops.first.n)), 'difference')],
+        words: stops => ({ title: 'Difference', caption: String(stops.pair.n) }), send: ['up'], live: true },
+      { id: 'again', title: 'Again', caption: 'Add one again.', send: ['up'] },
+    ],
+  });
+  const finished = await new Example(new TraceSink()).run();
+  assert.equal(calls, 2);
+  assert.equal((finished.find('difference') as Text).text, '2');
+  const places = liveSteps(finished);
+  for (const step of ['pair', 'first']) {
+    const { scene } = await runLive(Example, step, places.get(step)!, ['up']);
+    assert.equal((scene.find('reading') as Text).text, step === 'pair' ? '3' : '2');
+    assert.equal((scene.find('difference') as Text | undefined)?.text, step === 'pair' ? '2' : undefined);
+  }
 });

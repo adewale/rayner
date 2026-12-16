@@ -164,8 +164,8 @@ export default explain({
         'The same two commands produce HELLO either way. Without the redirect, HELLO goes to stdout. With it, stdout is empty and shout.txt holds that text in the returned shell. Even the step count on the original stays at 0. A second write must start from the returned shell to keep both files.',
     });
     // The code panel goes, and the diagram's notes and trail with it; the live diagram takes the edit.
-    this.shown = {};
-    await this.play(flowRoute.view.sync({ runTime: 0.3 }), s.clearOverlays());
+    await s.clearOverlays();
+    await s.present({ shown: {}, runTime: 0.3 });
     await s.liveDiagram(flow, () => flow.morph({
       source: pipeline + `File[${FILE}]`,
     }));
@@ -280,7 +280,6 @@ export default explain({
     this.shown = {};
     // The caller's shells, drawn from the session: each command line is an event of a machine whose model is exec.
     this.state = sessionOfShells();
-    const chain = s.view((st, drawing) => shellsPicture(having(st, 'shells', 'cats'), drawing));
     const session = () => having(this.state, 'shells', 'cats');
     // Checked on every frame, and through every transition from every state rayner check reaches: whatever ran, s0
     // is the empty shell the caller started with, in the model and in the picture.
@@ -288,11 +287,11 @@ export default explain({
       const st: BashState = scene.state;
       if (!Array.isArray(st.shells)) return false;
       if (JSON.stringify(st.shells[0]) !== JSON.stringify(old)) return `s0 is ${JSON.stringify(st.shells[0])}`;
-      const said = chain.current.find('shell:0:files')?.family().filter((m): m is Text => m instanceof Text).map((t) => t.text) ?? [];
+      const said = scene.find('shell:0:files')?.family().filter((m): m is Text => m instanceof Text).map((t) => t.text) ?? [];
       if (said.length && said.join(' ') !== `files: ${files(old)}`) return `the picture says s0 holds ${said.join(' ')}`;
       return true;
     });
-    await s.present({ add: chain, describe: () => shellsWords(session()), runTime: 0.4 });
+    await s.present({ add: (st, drawing) => shellsPicture(having(st, 'shells', 'cats'), drawing), describe: () => shellsWords(session()), runTime: 0.4 });
     // The script's code, its focus bar on the line the lesson runs next: shown, set between replays. The cat
     // command is named once, so each line fits one of the live step's phone close-ups whole and reads there.
     const script: { line: string; event?: BashEvent }[] = [
@@ -308,9 +307,8 @@ export default explain({
       labels: { FRESH: 'Fresh session', RUN_PIPELINE: 'Run the pipeline', CAT_NEWEST: 'cat on the newest shell', CAT_S0: 'cat on s0', LS: 'ls' },
       next: (st, event) => sessionNextShell(having(st, 'shells', 'cats'), event),
       bound: (st, event) => scriptBound(having(st, 'shells', 'cats'), event),
-      views: [chain],
       runTime: ({ event }) => (event === 'RUN_PIPELINE' ? 2.15 : 1.3),
-      transition: t => commandRuns(t.choreograph(chain)),
+      transition: t => commandRuns(t.choreograph()),
     });
     this.shown.focus = { lines: script.findIndex(x => x.event) };
     await s.code((_, sh) => ({

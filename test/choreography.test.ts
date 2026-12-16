@@ -1,5 +1,6 @@
 import { test } from 'node:test';
-import { view, stage } from '../explain/index.ts';
+import { stage } from '../explain/index.ts';
+import { view } from '../explain/view.ts';
 import { SetState } from '../explain/state.ts';
 import { card } from '../explain/drawing.ts';
 import { isFurniture } from '../explain/stage.ts';

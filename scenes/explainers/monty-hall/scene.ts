@@ -236,7 +236,7 @@ export default explain({
     // What the round marks is emphasis the phone's close-ups visit first and review holds to the
     // caption: your door, and the door the host opened, while the round plays (the prediction asks
     // about the same doors; its caption is the question, so it marks nothing new).
-    const main = s.view((st, _, sh) => {
+    const draw = (st: MontyState, _: unknown, sh: { chapter?: Chapter }) => {
       const chapter = sh.chapter ?? 'choice';
       const drawn = keyed(picture(chapter, st), 'monty-picture');
       if (chapter === 'choice') {
@@ -247,7 +247,7 @@ export default explain({
         if (opened) emphasised(opened, `opened: ${door(r.opened!)}, ${r.shows}`);
       }
       return drawn;
-    });
+    };
     // A redraw or a preview of another state cannot overwrite the current description.
     const describe = () => {
       const chapter = this.shown.chapter ?? 'choice';
@@ -283,21 +283,28 @@ export default explain({
     const sayResult = (c: Choreography) => together([...crossfade(c, LINES, 0.45), c.rest({ runTime: 0.45 })]);
     // The host opens one door. The final reveal opens both remaining doors at once.
     const reveal = (t: Transition<MontyState, RoundEvent>) => {
-      const c = t.choreograph(main), r = round(t.after);
+      const c = t.choreograph(), r = round(t.after);
       const doors = t.event.startsWith('open') ? swing(c, r.opened!) : together(closedDoors(r).map(i => swing(c, i)));
       return new Succession([doors, sayResult(c)]);
     };
     const reveals = ROUND_EVENTS.filter(event => event.startsWith('open') || event.startsWith('car'));
+    await s.present({ id: 'choice', draw, describe, runTime: 0.6, shown: { chapter: 'choice' },
+      title: `You pick ${X}; the host opens ${B}: a goat`,
+      line: 'Two closed doors. Should you switch? Try the same reveal under both host rules.',
+      caption:
+        host === 'informed'
+          ? `Each door is equally likely to hide the car. The other two hide goats. You pick ${X}. The host knows where the car is and must show a goat behind a door you didn’t pick. If both qualify, he flips a fair coin. He opens ${B} and offers you ${C}.`
+          : `Each door is equally likely to hide the car. The other two hide goats. You pick ${X}. The host doesn’t know where the car is. He flipped a fair coin between the two doors you didn’t pick. He opened ${B} and happened to reveal a goat. Showing the car would have ended the round. He offers you ${C}.`,
+    });
     const machine = new Machine(this, {
       events: ROUND_EVENTS,
       next: (st, event) => roundNext(round(st), event),
-      views: [main],
       runTime: ({ event }) => reveals.includes(event) ? 1.22 : event === 'switch' ? 1.66 : 0.6,
       transition: {
         ...Object.fromEntries(reveals.map(event => [event, reveal])),
         // The outline lifts off the first door, passes over the open one and settles on the offered door.
         switch: t => {
-          const { before, after } = t, c = t.choreograph(main);
+          const { before, after } = t, c = t.choreograph();
           const from = roundDoor(round(before))!,
             to = roundDoor(round(after))!;
           // The outline alone, unfilled: a filled copy of the door's box would hide the doors' words it passes over.
@@ -316,16 +323,6 @@ export default explain({
       },
     });
 
-    await s.present({ id: 'choice',
-      title: `You pick ${X}; the host opens ${B}: a goat`,
-      line: 'Two closed doors. Should you switch? Try the same reveal under both host rules.',
-      caption:
-        host === 'informed'
-          ? `Each door is equally likely to hide the car. The other two hide goats. You pick ${X}. The host knows where the car is and must show a goat behind a door you didn’t pick. If both qualify, he flips a fair coin. He opens ${B} and offers you ${C}.`
-          : `Each door is equally likely to hide the car. The other two hide goats. You pick ${X}. The host doesn’t know where the car is. He flipped a fair coin between the two doors you didn’t pick. He opened ${B} and happened to reveal a goat. Showing the car would have ended the round. He offers you ${C}.`,
-    });
-    this.shown = { chapter: 'choice' };
-    await s.present({ add: main, describe, runTime: 0.6 });
     // The round is played: you pick, and the host opens a door.
     await machine.sendSequence([`pick ${X}`, `open ${B}: goat`] as RoundEvent[]);
 
@@ -355,8 +352,7 @@ export default explain({
     await s.clear({ runTime: 0.3 });
     this.state = { odds, cells: cells[host] };
     this.shown = { chapter: 'rounds' };
-    main.rebuild();
-    await s.present({ add: main, describe, runTime: 0.5 });
+    await s.present({ add: draw, describe, runTime: 0.5 });
 
     await s.present({ id: 'odds',
       title: host === 'informed' ? `When the host who knows opens ${B}, switching wins ${wins(host)}` : `When a random host opens ${B} to a goat, switching wins ${wins(host)}`,

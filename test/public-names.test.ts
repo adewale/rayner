@@ -160,7 +160,9 @@ const docs = docsReport();
 
 test('every public value, type and member is documented in docs/, or listed as having no author purpose', () => {
   assert.ok(docs.rows.filter((r) => r.kind === 'member' && r.name.startsWith('Stage.')).length > 15, 'the stage’s members are part of the surface');
-  assert.ok(docs.rows.some((r) => r.name === 'View.sync') && docs.rows.some((r) => r.name === 'Card.describe'), 'class members, type-only classes included');
+  assert.ok(docs.rows.some((r) => r.name === 'View.current') && docs.rows.some((r) => r.name === 'Card.describe'), 'class members, type-only classes included');
+  for (const name of ['view', 'Stage.view', 'View.sync', 'View.tween', 'View.rebuild', 'SyncOptions', 'TweenOptions', 'ViewPlace', 'ViewOptions'])
+    assert.ok(!docs.rows.some(r => r.name === name), name + ' would put drawing management back in the public API');
   assert.ok(!docs.rows.some((r) => r.name === 'View.placed' || r.name === 'Mobject.id'), '@internal and hidden members are not public');
   assert.ok(docs.rows.some((r) => r.name === 'Sink.frame') && !docs.rows.some((r) => r.name === 'StringSink.frame'), 'a member that implements an exported interfaceâs is the interfaceâs');
   assert.ok(docs.rows.some((r) => r.name === 'Animation.evidence') && !docs.rows.some((r) => r.name === 'TransformDiff.evidence'), 'an override is its ancestorâs name, not its own');

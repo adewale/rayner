@@ -1,6 +1,7 @@
 import { AnimationGroup, Scene, Succession, Text } from '../../../src/index.ts';
 import type { Animation, Mobject } from '../../../src/index.ts';
-import { isRefusal, stage, Machine, view } from '../../../explain/index.ts';
+import { isRefusal, stage, Machine } from '../../../explain/index.ts';
+import { view } from '../../../explain/view.ts';
 import type { Choreography, ExplainerMeta, Transition } from '../../../explain/index.ts';
 import { beats, pass, sheet } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';

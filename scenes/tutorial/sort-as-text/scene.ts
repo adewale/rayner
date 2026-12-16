@@ -12,13 +12,12 @@ export default explain({
   async narrative(s) {
     const { compare, values } = this.state;
     const asText = compare === 'none';
-    const picture = s.view(drawSort, 'center');
     await s.present({ id: 'ask',
       title: 'One array, two meanings of order',
       line: 'Predict where 10 lands relative to 1 and 9.',
       caption: `You call [${values.join(', ')}].sort(${asText ? '' : '(a, b) => a - b'}). The number 10 is larger than 9, but the first digit of 10 is smaller. That makes this little array a good way to see what the comparison uses.`,
       predict: { options: ['First', 'Between 1 and 9', 'Last'], answer: sorted(values, compare).indexOf(10) },
-      draw: picture,
+      draw: drawSort,
       describe: () => {
         const { values, compare, sorted: visible } = this.state;
         const input = `Input ${values.join(', ')}.`;
@@ -47,7 +46,7 @@ export default explain({
       next,
       bound,
       transition: t => {
-        const n = t.event.slice(4), c = t.choreograph(picture), [x] = c.to(`array:${n}`).center(), [to] = c.to(`sorted:${n}`).center();
+        const n = t.event.slice(4), c = t.choreograph(), [x] = c.to(`array:${n}`).center(), [to] = c.to(`sorted:${n}`).center();
         return beats(c, flight(c, `sorted:${n}`, [[x!, -0.2], [to!, -0.2]]), { fresh: [`sorted:${n}`], lead: ['array:', 'sorted:'] });
       },
       runTime: 2.2,

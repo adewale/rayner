@@ -2,7 +2,7 @@ import { settingsOf, type Settings, type Setting, type ExplainerMeta } from './s
 import { Scene, StopScene, type SceneClass, type SceneInputs } from '../src/scene.ts';
 import { Mobject, VMobject, Group, Rectangle, Circle, Text, FadeIn, FadeOut, Transform, keyed } from '../src/index.ts';
 import { linear } from '../src/rate.ts';
-import { StateTween, tweenState, modelViews, turnAction, view, View, ViewSync, type SyncOptions, type ViewPlace } from './view.ts';
+import { StateTween, tweenState, modelViews, turnAction, view, View, ViewSync, type SyncOptions } from './view.ts';
 import { sampleAnimation, Animation, AnimationGroup, Succession } from '../src/animation.ts';
 import { stateTarget } from './state.ts';
 import { Machine, type MachineSpec, type MotionRule, type Transition } from './machine.ts';
@@ -134,7 +134,7 @@ function stateCard(state: object, context: DrawContext, layout?: { width: number
 
 /** Options for `stage.present`: `kind` puts every step on that path (default 'main'). */
 export interface StagedStepsOptions { kind?: StepKind }
-// Drawings belong to the whole sequence. Their inputs come either from
+// Steps inherit their drawings until the narrative selects others. Inputs come from
 // recorded states or from running the model. An event cannot also supply its result.
 type Story = Pick<StepInput<object>, 'id' | 'title' | 'line' | 'caption' | 'audio' | 'kind' | 'predict'>;
 type Draw<S, Sh, M extends Mobject = Mobject> = (state: S, context: DrawContext, shown: Sh) => M;
@@ -147,7 +147,7 @@ type Update<S, Sh> = Timing & { add?: never; draw?: never } & (
   | { shown: Sh; state?: never; change?: never }
 );
 type Moment<S, Sh, Part = Draw<S, Sh>> = Story & Describe & Timing & {
-  shown?: Sh; stateAt?: never; example?: never; send?: never; live?: never;
+  opening?: readonly string[]; shown?: Sh; stateAt?: never; example?: never; send?: never; live?: never;
 } & ({ state?: S; change?: never } | { change: Partial<S>; state?: never }) & (
   | { draw?: Part | readonly Part[]; add?: never }
   | { add: Part | readonly Part[]; draw?: never }
@@ -177,19 +177,19 @@ function variation<S extends object>(state: S, id: string, change: unknown, dura
     return result as S;
   } };
 }
-type Shared = Story & { draw?: never; opening?: readonly string[]; describe?: never };
+type Shared<D> = Story & { draw?: D | readonly [D, ...D[]]; opening?: readonly string[]; describe?: never };
 // Only an existing field can vary. A duration asks for a linear sweep.
 type Vary<S> = { state?: never; stateAt?: never } & (
   | { change: Partial<S>; runTime?: never }
   | { change: { [K in keyof S]?: S[K] extends number ? S[K] : never }; runTime: number }
 );
-type Recorded<S, Sh> = Shared & { shown?: Sh; send?: never; live?: never } & (
+type Recorded<S, Sh> = Shared<Draw<S, Sh>> & { shown?: Sh; send?: never; live?: never } & (
   | Vary<S>
   | { state?: S; stateAt?: never; runTime?: never; change?: never }
   /** Physical time runs linearly from 0 to 1. The last sample is the resting state. */
   | (Interval<S> & { change?: never })
 );
-type Guided<E, Sh = never> = Shared & {
+type Guided<E, Sh, D> = Shared<D> & {
   send?: readonly E[]; state?: never; shown?: Sh; change?: never;
   /** Let readers try the rules here. Mark every such step, or omit for the last move. */
   live?: true; stateAt?: never; runTime?: never;
@@ -199,15 +199,16 @@ type Rules<S extends object, E extends string> = Pick<MachineSpec<S, E>, 'events
   start?: S;
 };
 type Stops<Id extends string, S> = { readonly [K in Id]: Readonly<S> };
-type Move<Id extends string, E, Sh = never> = Omit<Guided<E, Sh>, keyof Story> & { id: Id } & { [K in Exclude<keyof Story, 'id'>]?: never };
+type GuidedDraw<S, Sh, Id extends string> = (state: S, context: DrawContext, shown: Sh, stops: Stops<Id, S>) => Mobject;
+type Move<Id extends string, E, Sh, D> = Omit<Guided<E, Sh, D>, keyof Story> & { id: Id } & { [K in Exclude<keyof Story, 'id'>]?: never };
 type GuidedOptions<S extends object, Sh extends object, E extends string, D = Draw<S, Sh>> =
   Picture<S, Sh, D> & Rules<S, E> & (Motion<S, E, D> | { transition?: never; motion?: never });
 type Words = Omit<Story, 'id'>;
-type Told<S, E, Id extends string, Sh> = (Guided<E, Sh> & { id: Id; words?: never }) | (Move<Id, E, Sh> & {
+type Told<S, E, Id extends string, Sh> = (Guided<E, Sh, GuidedDraw<S, Sh, NoInfer<Id>>> & { id: Id; words?: never }) | (Move<Id, E, Sh, GuidedDraw<S, Sh, NoInfer<Id>>> & {
   words: (stops: Stops<NoInfer<Id>, S>) => Words;
 });
 type WithStops<S extends object, Sh extends object, E extends string, Id extends string> =
-  GuidedOptions<S, Sh, E, (state: S, context: DrawContext, shown: Sh, stops: Stops<Id, S>) => Mobject>;
+  GuidedOptions<S, Sh, E, GuidedDraw<S, Sh, Id>>;
 type Change<S, E> = Pick<Transition<S, E>, 'event' | 'before' | 'after'>;
 type Motion<S, E, D> = {
   draw: D;
@@ -741,6 +742,18 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     return subject ? [[m, subject] as const] : [];
   }) : []);
 
+  // Framing belongs to the story beat, whether the picture is local, shared or live.
+  const frame = (pictures: readonly Mobject[], keys?: readonly string[]) => {
+    if (!keys) return api.opening(...pictures);
+    const parts = pictures.flatMap(p => p.family());
+    subjects = keys.filter(key => key.endsWith(':') && !parts.some(m => m.key === key));
+    for (const key of subjects) {
+      if (!parts.some(m => m.key?.startsWith(key))) throw new Error(`s.present(): no part matches ${key}`);
+    }
+    api.opening(...parts.filter(m => m.key !== undefined &&
+      (keys.includes(m.key) || subjects.some(key => m.key!.startsWith(key)))));
+  };
+
   let lastRun: ReturnType<typeof Machine.guided<S, string>> | undefined;
 
   type Entry = Mobject | Draw<S, Sh>;
@@ -771,8 +784,14 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
       return new Succession([commit, new AnimationGroup(views.map(v => new ViewSync(v, { runTime, match, staged })))]);
     }, [stateTarget(scene)]);
   }
+  function pictureForDraw<M extends Mobject>(draw: Draw<S, Sh, M>) {
+    return view(scene, (state, shown, ctx) => draw(state, ctx, shown), { drawing, place: false });
+  }
+  const presented = new WeakSet<Mobject>();
   function pictureFor(entry: Entry) {
-    return typeof entry === 'function' ? api.view(entry) : entry;
+    if (typeof entry === 'function') return pictureForDraw(entry);
+    if (entry instanceof View && presented.has(entry) && entry.belongsTo(scene) && !scene.mobjects.includes(entry)) entry.rebuild();
+    return entry;
   }
 
   // A reveal can be scheduled before an earlier move has played. Bind its
@@ -784,24 +803,29 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
       let mobs: Mobject[];
       return {
         get value() {
-          if (typeof add !== 'function') return;
+          if (add instanceof Mobject) return;
           if (!mobs) throw new Error('s.present(): await the drawing before using its handle');
-          return mobs[0];
+          return typeof add === 'function' ? mobs[0] : mobs;
         },
         start: () => {
           if (entries.some(e => typeof e === 'function' && active.has(e) && scene.mobjects.includes(active.get(e)!)))
             throw new TypeError('s.present(): drawing already shown. Use draw to retain it');
           mobs = entries.map(pictureFor);
           entries.forEach((e, i) => active.set(e, mobs[i]!));
+          for (const m of mobs) presented.add(m);
           keepAll(mobs, { describe });
+          if (fade.runTime === 0) scene.add(...mobs);
         },
-        beats: entries.length ? [{ runTime: fade.runTime ?? 1, play: () => mobs.map(m => new FadeIn(m, fade)) }] : [],
+        beats: entries.length && fade.runTime !== 0 ? [{ runTime: fade.runTime ?? 1, play: () => mobs.map(m => new FadeIn(m, fade)) }] : [],
       };
     });
   }
 
   /** Continue the current step without adding a new stop or caption. */
   function present<M extends Mobject>(moment: WithinStep & Reveal<Entry> & { add: Draw<S, Sh, M> }): Action<View<M, S, Sh>>;
+  function present<const T extends readonly Entry[]>(moment: WithinStep & Reveal<Entry> & { add: T }): Action<{
+    [K in keyof T]: T[K] extends Draw<S, Sh, infer M> ? View<M, S, Sh> : T[K]
+  }>;
   function present(moment: WithinStep & (Reveal<Entry> | Update<S, Sh>)): Action;
   /** Select pictures by identity. A retained drawing keeps its place and reads the new model. */
   function present<M extends Mobject>(step: Selection & { draw: Draw<S, Sh, M> }): Promise<View<M, S, Sh>>;
@@ -811,7 +835,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
   /** Read named outcomes alongside the moves they explain. */
   function present<const E extends string, const Id extends string = string>(list: readonly Told<S, NoInfer<E>, Id, Sh>[], options: WithStops<S, Sh, E, NoInfer<Id>>): Promise<void>;
   /** For an existing list of moves, supply all the words together. */
-  function present<const E extends string, const Id extends string>(list: readonly Move<Id, NoInfer<E>, Sh>[], options: WithStops<S, Sh, E, NoInfer<Id>> & {
+  function present<const E extends string, const Id extends string>(list: readonly Move<Id, NoInfer<E>, Sh, GuidedDraw<S, Sh, NoInfer<Id>>>[], options: WithStops<S, Sh, E, NoInfer<Id>> & {
     words: (stops: Stops<NoInfer<Id>, S>) => { [K in NoInfer<Id>]: Words };
   }): Promise<void>;
   function present(list: readonly Recorded<S, Sh>[], options: Picture<S, Sh> & { events?: never; next?: never }): Promise<void>;
@@ -821,7 +845,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
   function present<T extends readonly object[] | []>(list: { readonly [K in keyof T]: Illustration<T[K], S> }, options?: StagedStepsOptions & { draw?: never; events?: never; next?: never }): Promise<void>;
   /** A snapshot advances the model even if the drawing is supplied inline. */
   function present<T extends readonly object[] | []>(list: { readonly [K in keyof T]: Illustrated<T[K], S> & (T[K] extends S ? unknown : never) }, options?: StagedStepsOptions & { draw?: never; events?: never; next?: never }): Promise<void>;
-  function present(list: readonly (Story | Move<string, string, Sh>)[] | Selection | Reveal<Entry> | Update<S, Sh>,
+  function present(list: readonly (Story | Move<string, string, Sh, unknown>)[] | Selection | Reveal<Entry> | Update<S, Sh>,
     input: StagedStepsOptions | (() => Action<unknown>) = {}): Promise<unknown> | Action<unknown> {
     if ('id' in list) return select(list, typeof input === 'function' ? input : undefined);
     if ('title' in list || 'caption' in list || 'line' in list || 'predict' in list)
@@ -842,7 +866,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
   async function select(step: Selection, build?: () => Action<unknown>) {
     if ('example' in step || 'stateAt' in step || 'send' in step || 'live' in step)
       throw new TypeError('s.present(): Use a list for examples, timed states or model events');
-    const { id, draw, add, describe, state: snapshot, change, shown, runTime, match, staged, ...words } = step;
+    const { id, draw, add, describe, opening, state: snapshot, change, shown, runTime, match, staged, ...words } = step;
     if ((draw !== undefined && add !== undefined) || (build && (draw !== undefined || add !== undefined)))
       throw new TypeError('s.present(): Choose one drawing for ' + id);
     if (snapshot !== undefined && change !== undefined) throw new TypeError('s.present(): Choose state or change for ' + id);
@@ -869,7 +893,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         if (shown !== undefined) scene.shown = cloneJson(shown, 's.present()', 'shown') as Sh;
       }
     }
-    if (build) return await build();
+    const built = build ? await build() : undefined;
     if (entries) {
       const added = entries.filter(e => !active.has(e));
       if (added.length) await reveal({ add: added, describe, runTime });
@@ -878,10 +902,11 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
       if (retained.size && (describe !== undefined || added.length || retained.size !== previous)) keepAll(entries.map(e => active.get(e)!), { describe });
     }
     if (add !== undefined) await reveal({ add, describe, runTime });
-    if (typeof draw === 'function') return active.get(draw);
+    if (opening) frame(scene.mobjects, opening);
+    return typeof draw === 'function' ? active.get(draw) : built;
   }
 
-  async function sequence(list: readonly (Story | Move<string, string, Sh>)[], input: StagedStepsOptions) {
+  async function sequence(list: readonly (Story | Move<string, string, Sh, unknown>)[], input: StagedStepsOptions) {
     let selected = input;
     // A separate example never advances the model. Moving its drawing has no effect on history.
     const local = list.some(step => 'example' in step);
@@ -908,17 +933,6 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     const inline = list.some(step => 'words' in step);
     if (inline && 'words' in options) throw new TypeError('s.present(): supply words on steps or on the list, once');
     if ((inline || 'words' in options) && !('events' in options)) throw new TypeError('s.present(): words needs model moves');
-    // Framing belongs to the story beat, whether the picture is local, shared or live.
-    const frame = (pictures: Mobject[], keys?: readonly string[]) => {
-      if (!keys) return api.opening(...pictures);
-      const parts = pictures.flatMap(p => p.family());
-      subjects = keys.filter(key => key.endsWith(':') && !parts.some(m => m.key === key));
-      for (const key of subjects) {
-        if (!parts.some(m => m.key?.startsWith(key))) throw new Error(`s.present(): no part matches ${key}`);
-      }
-      api.opening(...parts.filter(m => m.key !== undefined &&
-        (keys.includes(m.key) || subjects.some(key => m.key!.startsWith(key)))));
-    };
     for (const step of list) {
       if ('change' in step) {
         if (!('draw' in options) || 'events' in options || 'state' in step || 'stateAt' in step ||
@@ -940,19 +954,30 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     if ('draw' in options || 'events' in options || 'next' in options) {
       const spec = options as Picture<S, Sh> | GuidedOptions<S, Sh, string>;
       const live = 'events' in spec;
-      const draws = typeof spec.draw === 'function' ? [spec.draw] : Array.isArray(spec.draw) ? [...spec.draw] : [];
-      if (!draws.length || draws.some(draw => typeof draw !== 'function') || live !== ('next' in spec) || (live && typeof spec.next !== 'function'))
+      if (live !== ('next' in spec) || (live && typeof spec.next !== 'function'))
         throw new TypeError('s.present(): supply a drawing and either recorded states or both events and next');
       if (live && spec.motion !== undefined && typeof spec.motion !== 'function')
         throw new TypeError('s.present(): motion must be a function of the event and its states');
-      if (live && (spec.transition !== undefined || spec.motion !== undefined) && typeof spec.draw !== 'function')
-        throw new TypeError('s.present(): a custom transition needs a single drawing');
-      let sequence = list as readonly (Recorded<S, Sh> | Guided<string, Sh>)[];
-      for (const step of sequence) {
-        if ('draw' in step || 'describe' in step ||
-            (live ? 'state' in step || (step.send !== undefined && !Array.isArray(step.send)) : 'send' in step))
-          throw new TypeError(`s.present(): ${step.id} needs ${live ? 'moves from the model, without a state' : 'a recorded state'} and uses the shared drawing`);
+      let sequence = list as readonly (Recorded<S, Sh> | Guided<string, Sh, GuidedDraw<S, Sh, string>>)[];
+      type Drawing = GuidedDraw<S, Sh, string>;
+      function selection(id: string, draw: Drawing | readonly Drawing[]) {
+        const chosen = typeof draw === 'function' ? [draw] : Array.isArray(draw) ? [...draw] : [];
+        if (!chosen.length || chosen.some(f => typeof f !== 'function'))
+          throw new TypeError('s.present(): supply a drawing or a nonempty list of drawings in ' + id);
+        if (live && (spec.motion || spec.transition) && typeof draw !== 'function')
+          throw new TypeError('s.present(): a custom transition needs a single drawing');
+        if (new Set(chosen).size !== chosen.length) throw new TypeError('s.present(): Repeated drawing in ' + id);
+        return chosen as readonly Drawing[];
       }
+      let selectedDrawings = selection('draw', spec.draw);
+      let stops: Stops<string, S> = {};
+      const selections = sequence.map(step => {
+        if (step.draw !== undefined) selectedDrawings = selection(step.id, step.draw);
+        if ('describe' in step ||
+            (live ? 'state' in step || (step.send !== undefined && !Array.isArray(step.send)) : 'send' in step))
+          throw new TypeError(`s.present(): ${step.id} needs ${live ? 'moves from the model, without a state' : 'a recorded state'}`);
+        return selectedDrawings;
+      });
       let prepared: typeof lastRun;
       if (live) {
         const together = 'words' in options;
@@ -970,10 +995,8 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         if (new Set(ids).size !== ids.length) throw new Error('s.present(): each step needs a different id');
         const run = Machine.guided({ ...spec, start: spec.start ?? scene.state }, plan.map(step => step.send ?? []), lastRun);
         prepared = lastRun = run;
-        const stops = Object.freeze(Object.fromEntries(ids.map((id, i) => [id, run.after[i]!])));
+        stops = Object.freeze(Object.fromEntries(ids.map((id, i) => [id, run.after[i]!])));
         const words = together && typeof options.words === 'function' ? options.words(stops) : undefined;
-        for (const [i, draw] of draws.entries())
-          draws[i] = (state: S, context: DrawContext, shown: Sh) => draw(state, context, shown, stops);
         sequence = plan.map(({ id, send, live, opening, step }, i) => {
           if (!together && !step.words) return { ...step, send: send && run.moves[i] };
           const text: Words = step.words ? step.words(stops) : words && Object.hasOwn(words, id) && words[id];
@@ -981,46 +1004,54 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
           if ('send' in text || 'state' in text || 'live' in text || 'stateAt' in text || 'shown' in text)
             throw new TypeError(`s.present(): words for ${id} cannot change the model or its moves`);
           const { title, line, caption, predict, audio, kind } = text;
-          return { id, title, line, caption, predict, audio, kind, live, opening, shown: step.shown, send: send && run.moves[i] };
+          return { id, title, line, caption, predict, audio, kind, live, opening, draw: step.draw, shown: step.shown, send: send && run.moves[i] };
         });
       }
-      let pictures: View<Mobject, S, Sh>[] | undefined;
+      const visible = new Map<Drawing, View<Mobject, S, Sh>>();
       let machine: Machine<S, string> | undefined;
-      for (const item of sequence) {
+      for (const [index, item] of sequence.entries()) {
         const step = 'change' in item ? { ...item, ...variation(scene.state, item.id, item.change, item.runTime) } : item;
         await begin(step, step.kind ?? listKind);
-        if (!pictures) await api.clear({ runTime: 0.18 });
-        if (live && !pictures && spec.start !== undefined) scene.state = cloneJson(spec.start, 's.present()', 'start') as S;
-        if (live && step.shown !== undefined) {
-          if (pictures) await update({ shown: step.shown });
-          else scene.shown = cloneJson(step.shown, 's.present()', 'shown') as Sh;
+        const first = !visible.size;
+        const chosen = selections[index]!;
+        if (first || step.draw !== undefined) {
+          for (const f of visible.keys()) if (!chosen.includes(f)) visible.delete(f);
+          await clearExcept(new Set(visible.values()), 0.18);
         }
-        if (!live) {
-          const state = step.stateAt ? cloneJson(step.stateAt(0), 's.present()', 'stateAt(0)') as S
-            : step.state === undefined ? scene.state : cloneJson(step.state, 's.present()', 'state') as S;
-          const shown = step.shown === undefined ? scene.shown : cloneJson(step.shown, 's.present()', 'shown') as Sh;
-          const changed = JSON.stringify(state) !== JSON.stringify(scene.state) || JSON.stringify(shown) !== JSON.stringify(scene.shown);
-          if (!pictures) {
-            scene.state = state;
-            scene.shown = shown;
-          } else if (changed) {
-            await update({ state, shown });
-          }
+        // Retire old drawings before changing the inputs. A drawing that first
+        // appears here only needs to understand this part of the story.
+        const state = step.stateAt ? cloneJson(step.stateAt(0), 's.present()', 'stateAt(0)') as S
+          : step.state !== undefined ? cloneJson(step.state, 's.present()', 'state') as S
+          : first && live && spec.start !== undefined ? cloneJson(spec.start, 's.present()', 'start') as S : scene.state;
+        const shown = step.shown === undefined ? scene.shown : cloneJson(step.shown, 's.present()', 'shown') as Sh;
+        if (!visible.size) {
+          scene.state = state;
+          scene.shown = shown;
+        } else if (JSON.stringify(state) !== JSON.stringify(scene.state) || JSON.stringify(shown) !== JSON.stringify(scene.shown)) {
+          await update(state === scene.state ? { shown } : { state, shown });
         }
-        if (!pictures) {
-          pictures = draws.map(draw => api.view(draw));
+        const added = chosen.filter(f => !visible.has(f)).map(f => {
+          const picture = pictureForDraw((state, ctx, shown) => f(state, ctx, shown, stops));
+          visible.set(f, picture);
+          return picture;
+        });
+        const pictures = chosen.map(f => visible.get(f)!);
+        if (added.length) await reveal({ add: added, runTime: 0.35 });
+        if (first || step.draw !== undefined) {
           const { describe } = spec;
-          await reveal({ add: pictures, describe: describe && (() => describe(scene.state, scene.shown)), runTime: 0.35 });
-          if (live) {
+          keepAll(pictures, { describe: describe && (() => describe(scene.state, scene.shown)) });
+          if (live && !machine) {
             const { events, next, labels, end, bound, liveStart, runTime, transition, motion } = spec;
-            const primary = pictures[0]!;
             machine = new Machine(scene, { events, next, labels, end, bound, liveStart, runTime, views: pictures,
-              motion: motion && (t => motion(t).map(rule => ({ ...rule, view: primary }))),
-              transition: transition && (t => transition(t.choreograph(primary), t)) });
+              motion: motion && (t => motion(t).map(rule => ({ ...rule, view: visible.values().next().value! }))),
+              transition: transition && (t => transition(t.choreograph(), t)) });
             prepared?.attach(machine);
-          }
+          } else if (machine) prepared!.reframe(machine, pictures);
         }
-        if (step.stateAt) await animate(step.id, pictures, step.stateAt, step.runTime);
+        if (step.stateAt) {
+          frame(pictures, step.opening);
+          await animate(step.id, pictures, step.stateAt, step.runTime);
+        }
         if (machine && step.send !== undefined) {
           const prefix = prefixes.get(scene);
           const count = prefix?.step === step.id && Number.isInteger(prefix.count) && prefix.count > 0 && prefix.count < step.send.length
@@ -1144,10 +1175,6 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     },
     /** The stage's current detached drawing context. An adopted palette creates a new snapshot. */
     get drawing(): DrawContext { return drawing; },
-    /** Draw in stage coordinates with this stage's current palette and lettering. Pass an anchor to keep that point fixed on redraw. */
-    view<M extends Mobject>(draw: Draw<S, Sh, M>, place: ViewPlace | false = false): View<M, S, Sh> {
-      return view(scene, (state, shown, ctx) => draw(state, ctx, shown), { drawing, place });
-    },
     get heading() {
       return heading;
     },
@@ -1194,7 +1221,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     },
     /**
      * Resolve a finite set of sources before drawing. The returned synchronous function makes a
-     * fresh, complete picture for a declared source, suitable for view(state => draw(sourceOf(state))).
+     * fresh, complete picture for a declared source, suitable for draw: state => draw(sourceOf(state)).
      */
     async prepareDiagrams(specs: readonly DiagramSpec[], opts: { box?: Box | StageRegion } = {}):
       Promise<(spec: DiagramSpec, picture?: DiagramPicture) => Group> {
@@ -1218,8 +1245,8 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     /**
      * Show diagram `d` by a view: `draw(state, shown)` gives what it marks, its notes and what stays
      * undimmed, as `d.picture` takes them, usually from `shown` (how the model is shown), and the view
-     * takes the live diagram's place. Change them in `this.shown` and play
-     * `view.sync()`; `rayner check` redraws the view at every step. A walk
+     * takes the live diagram's place. Use `s.present({ shown })` to change the marks.
+     * `rayner check` redraws the view at every step. A walk
      * runs over the view as it is. A morph, a reveal or an enlargement refuses a diagram a view shows: hand
      * the stage back with `liveDiagram(d)` first, then call this again to show the diagram by its view once
      * more. Called again while its view shows `d`, or after `liveDiagram(d)`, it gives that view, redrawn
@@ -1260,7 +1287,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     get direction(): LayoutDirection {
       return direction;
     },
-    /** Enter a card. A projection returns rows and options together and gives a view for later syncs. */
+    /** Enter a card. A projection returns rows and options together and follows later changes. */
     card: showCard,
     /** Keep these subjects together in the reader's opening when they fit legibly.
      * Other artwork remains available in the close-up tour. Call after step().
@@ -1275,7 +1302,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
       if (keep) { kept = [...subjects]; keptZoom = zoom; }
       opening(scene, ...subjects, {zoom});
     },
-    /** Enter code. A projection returns lines and options together and gives a view for later syncs. */
+    /** Enter code. A projection returns lines and options together and follows later changes. */
     code: showCode,
     /** A plain line of supporting text in the stage's secondary colour. */
     note(text: string, { at = [0, -3.9], size = 0.24 }: { at?: Vec; size?: number } = {}): Action<Text> {

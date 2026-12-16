@@ -172,10 +172,9 @@ export default explain({
     });
     this.state.df = { blocks: l.blocks, users: sp.users, gone, pie: openPie };
     const disk = await s.show(answerSource(this.state), { box: PIE });
-    const answerView = s.view((state, _, shown) => drawAnswer(answerSource(state), shown));
+    const answerView = await s.present({ add: (state, _, shown) => drawAnswer(answerSource(state), shown), runTime: 0 });
     // Compare the picture the animation landed on with a fresh source selected from state.
     answerView.current.become(disk.picture());
-    this.add(answerView);
     disk.showBy(answerView);
     const side = { at: CARD, size: SIZE };
     await s.card(state => {
@@ -222,9 +221,8 @@ export default explain({
         ],
       },
     );
-    answerView.rebuild();
+    await s.present({ add: answerView, runTime: 0 });
     answerView.current.become(disk.picture());
-    this.add(answerView);
     disk.showBy(answerView);
     await mark(answerView, 'Root reserve', 'the answer');
     await s.card(state => {

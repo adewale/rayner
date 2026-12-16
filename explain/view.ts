@@ -136,7 +136,7 @@ export class View<M extends Mobject = Mobject, S extends object = any, Sh extend
   [viewInput](state: S): S { return this.localState ?? state; }
 
   /**
-   * An action (see Action) that rebuilds the picture when its turn comes (so after any state
+   * @internal An action (see Action) that rebuilds the picture when its turn comes (so after any state
    * change before it, or the Succession members before it) and morphs the current one into it:
    * await it, or hand it to play(), a Succession or a group. It always takes its run time; a
    * picture that comes out the same moves nothing and keeps the current child.
@@ -146,7 +146,7 @@ export class View<M extends Mobject = Mobject, S extends object = any, Sh extend
   }
 
   /**
-   * An action that sets the scene's state to `stateAt(t)` at each frame and redraws the view.
+   * @internal An action that sets the scene's state to `stateAt(t)` at each frame and redraws the view.
    * The eased progress t is clamped to [0, 1], and the play keeps its last sample
    * (`stateAt(0)` with thereAndBack). For a seek to draw the same frame as a full play,
    * `stateAt` must depend only on t, return JSON, and preserve the family shape the view draws.
@@ -164,7 +164,7 @@ export class View<M extends Mobject = Mobject, S extends object = any, Sh extend
     return this.measure(fresh(paintedFor(this.host, this.draw(state, shown)), this.current)).picture;
   }
 
-  /** Rebuild now, without animating: for a View not on screen yet (on screen it would jump). */
+  /** @internal Rebuild now, without animating: for a View not on screen yet (on screen it would jump). */
   rebuild(): this {
     const { picture, fit } = this.measure(fresh(this.build(), this.current));
     this.swap(picture);

@@ -15,7 +15,7 @@ import { REGIONS, emphasis, good, bad } from '../explain/look.ts';
 import type { Region } from '../explain/look.ts';
 import { fc, params } from './lib/pbt.ts';
 import { hexColor } from './lib/random-snapshot.ts';
-import { view } from '../explain/index.ts';
+import { view } from '../explain/view.ts';
 import { ViewSync } from '../explain/view.ts';
 import type { View } from '../explain/index.ts';
 

@@ -147,12 +147,11 @@ export default explain({
     // The two value sizes the question compares, narrow integer first.
     this.state.pair = [narrow, wide].map((x) => ({ label: x.label, valueBytes: valueBytes(x) }));
     // The free space the empty page records, said in it.
-    const freeLabel = s.view((state) => drawEmptyFree(field(state, 'empty').free, colours));
-    await s.present({ add: [outline, header, headerLabel, freeLabel, pageSize], describe: pageWords });
+    const [, , , freeLabel] = await s.present({ add: [outline, header, headerLabel,
+      (state: PgState) => drawEmptyFree(field(state, 'empty').free, colours), pageSize], describe: pageWords });
     /** A callout drawn from the state, drawn in and kept. */
     const calloutOf = async (draw: (st: PgState) => Group) => {
-      const v = s.view(draw);
-      s.keep(v);
+      const v = await s.present({ add: draw, runTime: 0 });
       await this.play(new Create(v, { runTime: 0.6, lagRatio: 0.15 }));
       return v;
     };
@@ -200,10 +199,11 @@ export default explain({
       RX = 1.7,
       TOP = 2.35;
     const rowAt = (shown: PgShown): [number, number] => (shown.grid === 'left' ? [LX, TOP] : [GX, GY]);
-    const mine = s.view((state, _, shown) => drawTupleGrid(field(state, 'tuple'), ...rowAt(shown), colours));
-    const keys = s.view((state) => drawKeyGroup(field(state, 'tuple'), GX + 8 * CELL + 0.45, GY - 0.25, colours));
     const row = await s.present({ add: (state) => drawFirstRow(field(state, 'row'), colours), describe: pageWords });
-    await s.present({ add: [mine, keys], describe: () => gridWords(field(this.state, 'tuple')) });
+    const [mine, keys] = await s.present({ add: [
+      (state, _, shown) => drawTupleGrid(field(state, 'tuple'), ...rowAt(shown), colours),
+      (state) => drawKeyGroup(field(state, 'tuple'), GX + 8 * CELL + 0.45, GY - 0.25, colours),
+    ], describe: () => gridWords(field(this.state, 'tuple')) });
     // pageinspect on Postgres 18.6 (heap_page_items and page_header of block 0 after one insert),
     // each value said where it points: the new free-space edges, the pointer's target and the data's start.
     const byte = (v: View, x: TupleState, i: number) => v.current.family().find((m) => m.key === `pg-byte:${x.column}:${i}`)!;

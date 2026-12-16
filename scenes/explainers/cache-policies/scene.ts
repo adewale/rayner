@@ -1,5 +1,5 @@
 import { keyed } from '../../../src/index.ts';
-import { Machine, setting, explain } from '../../../explain/index.ts';
+import { Machine, setting, explain, type DrawContext } from '../../../explain/index.ts';
 import { initial, request, KEYS, REQUESTS, SLOTS } from './model.ts';
 import type { Comparison, Policy } from './model.ts';
 import { listed, numberWord } from '../lib/format.ts';
@@ -26,10 +26,6 @@ export default explain({
     const answer = eviction.lru.evicted === eviction.mru.evicted
       ? `Both drop ${eviction.lru.evicted}` : `LRU drops ${eviction.lru.evicted}; MRU drops ${eviction.mru.evicted}`;
     const policies = ['lru', 'mru'] as const;
-    const views = [
-      ...policies.map(p => keyed(s.view((st, drawing) => drawCache(drawing, p, st[p])), `cache:${p}`)),
-      keyed(s.view((st, drawing) => drawRequests(drawing, st)), 'cache:stream'),
-    ];
     const runTime = 0.3;
     const full = fill.at(-1)!, order = full.lru.order;
     await s.present({ id: 'full',
@@ -40,10 +36,16 @@ export default explain({
         options: [`LRU drops ${order.at(-1)}; MRU drops ${order[0]}`, `Both drop ${order.at(-1)}`, `Both drop ${order[0]}`],
         answer,
       },
-      draw: views,
+    });
+    const pictures = await s.present({ add: [
+      (st: Comparison, drawing: DrawContext) => drawCache(drawing, 'lru', st.lru),
+      (st: Comparison, drawing: DrawContext) => drawCache(drawing, 'mru', st.mru),
+      (st: Comparison, drawing: DrawContext) => drawRequests(drawing, st),
+    ],
       describe: () => policies.map(p => `${p.toUpperCase()}: ${this.state[p].order.join(', ')}, ${this.state[p].hits} hits.`).join(' ')
         + ` Requests: ${this.state.history.join(', ')}.`,
     });
+    pictures.forEach((picture, i) => keyed(picture, 'cache:' + [...policies, 'stream'][i]));
     for (const state of fill) await s.present({ state, runTime });
     await s.present({ id: 'evict',
       title: `${incoming} evicts opposite ends`, line: `${answer}.`,

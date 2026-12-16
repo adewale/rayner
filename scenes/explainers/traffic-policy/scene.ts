@@ -1,3 +1,4 @@
+import type { DrawContext } from '../../../explain/index.ts';
 import { Group, keyed } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
 import { explain, setting, regionBox, mermaid, having } from '../../../explain/index.ts';
@@ -461,7 +462,7 @@ export default explain({
     this.state.hops = { cluster: hop, local: secondHop(counts, 'local') };
     // Each policy's card is a view of its recorded shares and second hop.
     const half = (p: Policy, box: Box) =>
-      s.view((state, drawing) => {
+      (state: TrafficState, drawing: DrawContext) => {
         const { flow, hops } = having(state, 'flow', 'hops');
         const panel = card(drawing, [
           ...shareRows(flow[p].shares),
@@ -477,7 +478,7 @@ export default explain({
             keyed(value, `${panel.key}:share:${label}`);
           }
         return panel;
-      });
+      };
     const left = half('cluster', regionBox(BELOW, { right: -0.15 })),
       right = half('local', regionBox(BELOW, { left: 0.15 }));
     await s.present({ add: [left, right] });

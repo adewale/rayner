@@ -75,10 +75,9 @@ export default explain({
     // Three pictures of the socket's state, each its own view so each change is its own region. The
     // drawn diagram takes the live one's place: the live diagram stays the source of geometry and of
     // the diagram's description, and the reader sees the state's picture.
-    const diagram = s.view((st) => drawTrails(d, st));
-    const ring = s.view((st) => drawRing(d, st));
-    const branch = s.view((st) => drawBranch(st, spans));
-    s.keep(diagram);
+    const [diagram, branch, ring] = await s.present({ add: [
+      st => drawTrails(d, st), st => drawBranch(st, spans), st => drawRing(d, st),
+    ], runTime: 0 });
     s.keep(ring, { describe: () => `A ring around ${this.state.ready}, the readyState the socket is in` });
     s.keep(branch, {
       describe: () => {
@@ -89,7 +88,6 @@ export default explain({
         return '';
       },
     });
-    this.add(diagram, branch, ring);
     d.showBy(diagram);
     await this.play(new Create(ring.current.find(`socket:ring:${start.ready}`)!, { runTime: RING.runTime }));
 

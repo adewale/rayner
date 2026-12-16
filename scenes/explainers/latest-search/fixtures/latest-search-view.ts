@@ -1,6 +1,7 @@
 // Retained chart/state oracle; the public lesson uses one ticket-based story.
 import { Group, Text, Axes, FadeIn } from '../../../../src/index.ts';
-import { explain, view, having } from '../../../../explain/index.ts';
+import { explain, having } from '../../../../explain/index.ts';
+import { view } from '../../../../explain/view.ts';
 import { code } from '../../../../explain/drawing.ts';
 import { runSearch, SEARCH_CODE } from '../model.ts';
 import type { CompletionOrder, Query, SearchSnapshot } from '../model.ts';

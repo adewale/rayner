@@ -107,15 +107,14 @@ export default explain({
       await this.step(id, { ...words, kind: 'short' });
       await s.clear({ runTime: 0.18 });
       this.state = raceStart(guarded);
-      const timeline = s.view((st, drawing) => raceTimeline(drawing, raceOf(st)));
+      const timeline = await s.present({ add: (st, drawing) => raceTimeline(drawing, raceOf(st)),
+        runTime: 0.24, describe: () => raceWords(raceOf(this.state)) });
       const machine = new Machine(this, {
         ...rules,
-        views: [timeline],
-        transition: t => (t.event.startsWith('start') ? start : land)(t, t.choreograph(timeline)),
+        transition: t => (t.event.startsWith('start') ? start : land)(t, t.choreograph()),
         runTime: ({ event }) => (event.startsWith('start') ? 0.8 : 1.86),
       });
       s.opening(timeline);
-      await s.present({ add: timeline, runTime: 0.24, describe: () => raceWords(raceOf(this.state)) });
       await machine.sendSequence(events);
       // Check the path the reader actually saw against the independent promise run.
       if (JSON.stringify(raceOf(this.state).writes) !== JSON.stringify(guarded ? writes.on : writes.off))
@@ -159,16 +158,15 @@ export default explain({
     });
     this.state = raceStart(true);
     const drawing = s.drawing;
-    const page = s.view(st => {
+    const page = await s.present({ add: st => {
       const result = raceOf(st).page;
       return card(drawing, [['Result', result ? TYPED[result] : 'Nothing published yet']],
         { title: 'Published page', at: 'full', width: 12, size: 0.65 });
-    });
+    } });
     const pageMachine = new Machine(this, {
       ...rules,
-      observe: st => raceOf(st).page, views: [page],
+      observe: st => raceOf(st).page,
     });
-    await s.present({ add: page });
     s.opening(page);
     pageMachine.offer();
   },

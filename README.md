@@ -65,7 +65,7 @@ In that project, start with `npx rayner init sort`. Use `npx rayner` wherever th
 
 The **model** gives the [positions of the triangles](recipes/how-rayner-works/model.ts). The **narrative** lets readers see the two gaps before naming their areas. The **representations** show [the original and rearranged squares](recipes/how-rayner-works/picture.ts) side by side. Sliding the pieces changes the shape of the gap while preserving its area.
 
-Give `explain` the two drawings once with `draw: [original, rearranged]`. For the first slide, write `change: { slide: 1 }, runTime: 2`. Rayner samples the intermediate positions for playback and scrubbing. The author chooses what stays fixed and why.
+The author directs attention. At the corner of the gap, the story pairs the original square with one enlarged triangle using `draw: [original, angles]`. Then `draw: [original, rearranged]` replaces the enlargement with a copy of the square. The next step says only `change: { slide: 1 }, runTime: 2` alongside its words. Rayner keeps the reference on screen and samples both drawings together, even when the reader scrubs backwards. The new areas get labels only when the story reaches `shown: { focus: 'areas' }`.
 
 To [change one assumption](docs/VIEWS.md#change-one-assumption), the analemma uses `change: { eccentricity: 0 }`. Earth’s orbit becomes circular. Its axis keeps the same tilt. Which part of the figure eight survives?
 

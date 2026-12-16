@@ -1,4 +1,4 @@
-import { FadeIn, Create, Transform, AnimationGroup, Succession, keyed } from '../../../src/index.ts';
+import { Create, Transform, AnimationGroup, Succession, keyed } from '../../../src/index.ts';
 import { rushFrom, thereAndBack } from '../../../extras/index.ts';
 import type { ScheduledAnimation, VMobject } from '../../../src/index.ts';
 import { explain, Machine } from '../../../explain/index.ts';
@@ -109,19 +109,29 @@ export default explain({
     });
     const bucketLabel = drawBucketLabel(colours);
 
-    const gauge = s.view(st => drawGauge(st, colours));
-    const chart = s.view(st => drawChart(st, axes, TIMES.length - 1, colours));
-    const chips = s.view(st => drawChips(st, TIMES.length, colours));
-    // The balance card describes itself, its values as the readout writes them.
-    const readout = s.view((state, drawing) => drawReadout(drawing, state));
-    Object.assign(this, { readout });
     // The code panel is a view of the state: its bar is on the refill lines before any request,
     // then on the lines that answered the last one, spend or refuse.
     const litOf = (st: BucketState) => {
       const last = st.calls.at(-1);
       return !last ? { lines: REFILL, as: 'refill' } : last.ok ? { lines: SPEND, as: 'spend' } : { lines: REFUSE, as: 'refuse' };
     };
-    const codeView = s.view((st, drawing) => {
+    // ------------------------------------------------------------- balance
+    await s.present({ id: 'balance',
+      title: 'Six requests arrive together',
+      line: 'Predict: R1–R6 arrive at the same instant. How many get 200?',
+      // No time elapses during the burst. Only the initial tokens can be spent.
+      predict: { options: ['4', '5', '6'], answer: String(Math.min(this.state.tokens, 6)) },
+      caption:
+        'A client has been quiet long enough to fill its bucket. Six requests arrive before the clock advances. It starts full at five tokens. A request with at least one token available spends one and gets 200 (OK). Below the 1 token line the server refuses it immediately with 429 (Too Many Requests). A refusal spends nothing. The balance must cover the entire burst.',
+    });
+    const [, gauge] = await s.present({ add: [shell, (st: BucketState) => drawGauge(st, colours), bucketLabel], describe: gaugeSays });
+    s.keep(axes, { describe: chartSays });
+    await this.play(new Create(axes), { runTime: 2 });
+    await s.present({ add: [need, needLabel], describe: chartSays });
+    // The chart's balance line, dots and tags, drawn from the calls (none yet).
+    const chart = await s.present({ add: st => drawChart(st, axes, TIMES.length - 1, colours), runTime: 0, describe: chartSays });
+    const [chips] = await s.present({ add: [(st: BucketState) => drawChips(st, TIMES.length, colours), ...times, ...names], describe: chipsSay });
+    const codeView = await s.present({ add: (st, drawing) => {
         const panel = code(drawing, CODE, {
           at: [2.15, -2.25, 7.75, 1.55],
           title: `bucket.allow(now), rate = ${rate}`,
@@ -133,7 +143,10 @@ export default explain({
         // scene.review.json and the embed tests target it.
         keyed(panel.code.lines[1]!, 'balance:cap');
         return panel;
-      });
+      }, runTime: 0.4 });
+    const readout = await s.present({ add: (state, drawing) => drawReadout(drawing, state) });
+    Object.assign(this, { readout });
+
     // ---------------------------------------- the machine: one request at a time
     // Each request is one call of allow() on the model, at the time the schedule gives it. The
     // client sends ten, so an eleventh is refused; every balance stays within 0 and the capacity.
@@ -148,7 +161,6 @@ export default explain({
       // request at the last request's time shows the model would go on, and the bound stops the story.
       next: (st) => bucketRequest(st, TIMES[st.calls.length] ?? TIMES.at(-1)!),
       bound: (st) => (st.calls.length >= TIMES.length ? `The client sends ${TIMES.length} requests` : undefined),
-      views: [gauge, chart, chips, readout, codeView],
       runTime: ({ before, after }) => refillSeconds(before, after) + ANSWER_S,
       transition: (t) => {
         const { before, after } = t;
@@ -184,7 +196,7 @@ export default explain({
           new Transform(level, g.to('bucket:level'), { runTime: ANSWER_S }),
           chipOut,
           ...(call.ok ? [] : [chipIn]),
-          readout.sync({ match: 'index', runTime: ANSWER_S }),
+          new Transform(readout.current, t.target(readout), { match: 'index', runTime: ANSWER_S }),
         ];
         if (call.ok) {
           const token = g.insert('bucket:token', coin([SHELL_X, top - 0.14], colours));
@@ -225,28 +237,6 @@ export default explain({
     const runs = RATES.map(r => machine.preview(requests, bucketStart(r)).at(-1)!);
     const run = (r: number) => runs.find(st => st.rate === r)!;
     const { calls: plan, responses } = run(rate);
-
-    // ------------------------------------------------------------- balance
-    await s.present({ id: 'balance',
-      title: 'Six requests arrive together',
-      line: 'Predict: R1–R6 arrive at the same instant. How many get 200?',
-      // The model's answers to the burst: how many of R1–R6 it serves.
-      predict: { options: ['4', '5', '6'], answer: String(plan.slice(0, 6).filter((c) => c.ok).length) },
-      caption:
-        'A client has been quiet long enough to fill its bucket. Six requests arrive before the clock advances. It starts full at five tokens. A request with at least one token available spends one and gets 200 (OK). Below the 1 token line the server refuses it immediately with 429 (Too Many Requests). A refusal spends nothing. The balance must cover the entire burst.',
-    });
-    s.keep(readout);
-    await s.present({ add: [shell, gauge, bucketLabel], describe: gaugeSays });
-    s.keep(axes, { describe: chartSays });
-    await this.play(new Create(axes), { runTime: 2 });
-    await s.present({ add: [need, needLabel], describe: chartSays });
-    // The chart's balance line, dots and tags, drawn from the calls (none yet).
-    this.add(chart);
-    s.keep(chart, { describe: chartSays });
-    s.keep(chips, ...times, ...names, { describe: chipsSay });
-    await this.play(new FadeIn(chips, { runTime: 0.4 }), ...[...times, ...names].map((t) => new FadeIn(t)));
-    await s.present({ add: codeView, runTime: 0.4 });
-    await this.play(new FadeIn(readout));
 
     // ---------------------------------------- burst, refill, later: the calls
     const f = (i: number) => fmt(plan[i]!.found);
@@ -322,8 +312,7 @@ export default explain({
     // A slower refill cannot earn even one token between the burst and R10.
     // The curves explain refill in earlier steps. End on a large comparison of
     // their outcomes, so a phone reader sees all three rates together.
-    const comparison = s.view(state => drawComparison(runs, state, colours), 'center');
-    await s.present({ id: 'trace', draw: comparison,
+    const comparison = await s.present({ id: 'trace', draw: state => drawComparison(runs, state, colours),
       title: 'The same ten requests at 1, 2 and 4 tokens a second',
       line: `429s at 4 / s: ${listed(run(4).rejected)}; at 1 / s: ${listed(run(1).rejected)}.`,
       caption: `Circles mean 200, crosses 429. R6 is refused at every rate because the burst leaves no time to refill. R10 is accepted at every rate shown. After waiting ${wait} seconds, it finds at least ${Math.min(...found)} tokens. A slower refill changes that last result. R7 already failed at 1 per second. R8 changes first, with just ${slow.calls[7]!.found} token at 1 s. Even R10 finds only ${slow.calls[9]!.found} at ${r10.at} s. A request needs a whole token.`,

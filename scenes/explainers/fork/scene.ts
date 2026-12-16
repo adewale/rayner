@@ -226,7 +226,7 @@ export default explain({
       caption: 'The build captures Agentic Mermaid’s diagrams and saves their geometry. The finished page draws those snapshots without a diagram renderer. Chromium is needed for capture, while stored snapshots can be used to build a page without recapturing them.',
     }, () => s.show({ source: LANTERN }, { box: ABOVE }));
     this.shown = {};
-    const flowView = s.diagramView(flow, (_, shown) => shown);
+    s.diagramView(flow, (_, shown) => shown);
     await s.present({ shown: { ...this.shown, marks: Object.fromEntries(GONE.map(id => [id, { color: s.look.bad, as: 'deleted' }])) }, runTime: 0.45 });
     await s.present({ shown: {}, runTime: 0.35 });
     await s.liveDiagram(flow, () => flow.morph({ source: FORK }));
@@ -238,19 +238,16 @@ export default explain({
       ['Clock', 'Page'],
     ];
     await flow.walk(path);
-    this.state.families = FAMILIES;
     // The count of families, said in a note below Capture: drawn from the state. The note describes itself
     // and says what it emphasises.
-    this.shown = { marks: flow.trail(path), notes: [{ id: 'Page', text: 'no diagram renderer', side: 'above' }] };
-    await this.play(
-      s.present({ add: (st, drawing) =>
+    const shown = { marks: flow.trail(path), notes: [{ id: 'Page', text: 'no diagram renderer', side: 'above' as const }] };
+    await s.present({ state: { ...this.state, families: FAMILIES }, shown, runTime: 0.35 });
+    await s.present({ add: (st, drawing) =>
         flow.notePicture('Capture', `${field(st, 'families')} diagram families, Chromium at build`, {
           side: 'below',
           color: drawing.look.emphasis,
           key: 'fork-families-note',
-        }), runTime: 0.35, shift: [0, -0.06] }),
-      flowView.sync({ runTime: 0.35 }),
-    );
+        }), runTime: 0.35, shift: [0, -0.06] });
 
     // A detail after the ending: the page holds each resting picture for its caption. Its words read
     // the timing of the 'fork' step, so they are a function of that step, closed with its hold.

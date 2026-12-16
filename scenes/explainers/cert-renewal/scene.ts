@@ -461,9 +461,10 @@ export default explain({
       lifetime: key,
       window,
     };
-    const axisView = s.view((st) => drawAxis(yearRun(st), colours)),
-      upperStrip = s.view((st) => drawStrip(yearRun(st), 1.2, RULES[yearRun(st).rule].name, colours));
-    await s.present({ add: [axisView, upperStrip],
+    const [, upperStrip] = await s.present({ add: [
+      (st: CertState) => drawAxis(yearRun(st), colours),
+      (st: CertState) => drawStrip(yearRun(st), 1.2, RULES[yearRun(st).rule].name, colours),
+    ],
       describe: () =>
         `A ${yearRun(this.state).lifetime === '160h' ? 'two weeks' : 'a year'} axis from 1 March 2028 with one strip of ticks. ${words(yearRun(this.state))}`,
     });

@@ -47,7 +47,7 @@ function arcs({ a, b }: Board, single: Vec, double?: Vec) {
       startAngle: double ? -Math.PI / 2 : 0, angle: Math.PI / 2 - angle, ...rule }))];
 }
 
-function angles(state: Board) {
+export function angles(state: Board) {
   const { a, b } = state, k = 6.6 / Math.max(a, b), w = a * k, h = b * k;
   const points = triangle({ a: w, b: h });
   return new Group(tile(points), corner(points[0], 0.48), ...arcs(state, points[1], points[2]),
@@ -87,11 +87,7 @@ function frame(state: Board, side: 'original' | 'copy', focus: Focus['focus']) {
   return board;
 }
 
-export function original(state: Board, _: DrawContext, { focus }: Focus) {
-  return focus === 'question' || focus === 'answer' ? onSides(state, focus === 'answer') : frame(state, 'original', focus);
-}
-
-export function rearranged(state: Board, _: DrawContext, { focus }: Focus) {
-  if (focus === 'question' || focus === 'answer') return choice(state, focus === 'answer');
-  return focus === 'angles' ? angles(state) : frame(state, 'copy', focus);
-}
+export const triangleSquares = (state: Board, _: DrawContext, { focus }: Focus) => onSides(state, focus === 'answer');
+export const calculation = (state: Board, _: DrawContext, { focus }: Focus) => choice(state, focus === 'answer');
+export const original = (state: Board, _: DrawContext, { focus }: Focus) => frame(state, 'original', focus);
+export const rearranged = (state: Board, _: DrawContext, { focus }: Focus) => frame(state, 'copy', focus);

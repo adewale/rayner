@@ -35,9 +35,6 @@
       },
       "refuse": {
         "check": "Machines: a bound that stops an event the model refuses anyway fails"
-      },
-      "view": {
-        "check": "Views: at the end of every step, a view whose words, parts, boxes or opacity differ from a fresh draw of the state, placed where a sync would put it, fails"
       }
     },
     "rayner/drawing": {
@@ -297,7 +294,7 @@
     },
     {
       "feature": "Pictures rebuilt from state",
-      "uses": "Use `s.present(list, { draw })` for one picture. For several, use `draw: [left, right]`. Keep `s.view(draw)` and `.sync()` for individual timing. Check with `assertViewFollowsState` in `rayner/testing`.",
+      "uses": "Select drawings with `draw: [left, right]`. Use `change` for the model, `shown` for emphasis and `opening` to frame details. Check with `assertViewFollowsState` in `rayner/testing`.",
       "guide": "[Views](VIEWS.md)",
       "items": [
         {
@@ -305,15 +302,8 @@
           "pattern": "\\bs\\.present\\(\\{\\s*(?:state|shown|change)\\b"
         },
         {
-          "label": "s.view",
-          "pattern": "\\bs\\.view\\("
-        },
-        {
-          "name": "view"
-        },
-        {
-          "label": "view.sync()",
-          "pattern": "\\.sync\\("
+          "label": "drawings together",
+          "pattern": "\\bdraw:\\s*\\["
         },
         {
           "label": "stateAt",
@@ -376,8 +366,13 @@
       "explaining": "A function on example inputs",
       "start": "`scenes/tutorial/sort` (what `rayner init` writes)",
       "shows": "A prediction and a result drawn from the values the function returns",
-      "scenes": ["tutorial/sort"],
-      "names": ["explain", "setting"]
+      "scenes": [
+        "tutorial/sort"
+      ],
+      "names": [
+        "explain",
+        "setting"
+      ]
     },
     {
       "explaining": "Two algorithms or policies on the same input",
@@ -459,7 +454,7 @@
     {
       "explaining": "Nested or parallel states",
       "start": "A Mermaid `stateDiagram-v2` with composites and regions ([recipe](../../docs/REFERENCE.md#state-machines-and-graphs)); `statecharts` when position carries meaning",
-      "shows": "In `statecharts`, `s.view` draws boxes and arrows from model state. Keys preserve identity as a grid becomes regions. Compare the flat and structured drawings side by side.",
+      "shows": "In `statecharts`, `s.present` draws boxes and arrows from model state. Keys preserve identity as a grid becomes regions. Compare the flat and structured drawings side by side.",
       "scenes": [
         "statecharts"
       ],
@@ -467,7 +462,7 @@
         "explain"
       ],
       "patterns": {
-        "s.view": "\\bs\\.view\\("
+        "s.present with a drawing": "\\bs\\.present\\(\\{\\s*add:"
       }
     },
     {
@@ -497,7 +492,7 @@
     {
       "explaining": "Identity, hashing or text that changes",
       "start": "`exgit`, `glyph`",
-      "shows": "In `exgit`, `s.view` draws the repository after each command and a `BraceLabel` marks the abbreviated ID. In `glyph`, a `Transform` with `match: 'shapes'` pairs letters by outline.",
+      "shows": "In `exgit`, `s.present` draws the repository after each command and a `BraceLabel` marks the abbreviated ID. In `glyph`, a `Transform` with `match: 'shapes'` pairs letters by outline.",
       "scenes": [
         "exgit",
         "glyph"
@@ -509,13 +504,13 @@
       ],
       "patterns": {
         "match: 'shapes'": "match: 'shapes'",
-        "s.view": "\\bs\\.view\\("
+        "s.present with a drawing": "\\bs\\.present\\(\\{\\s*add:"
       }
     },
     {
       "explaining": "Keyed cells or nodes rearranged between pictures of the same state",
       "start": "`periodic-groups`",
-      "shows": "Draw with `s.view(draw)` and sync with `match: { by: 'key', fallback }` to keep unkeyed parts in place. Use `find(key)` to address a part.",
+      "shows": "Draw with `s.present({ add: draw })` and use `match: { by: 'key', fallback }` to keep unkeyed parts in place. Use `find(key)` to address a part.",
       "scenes": [
         "periodic-groups"
       ],
@@ -524,7 +519,7 @@
       ],
       "patterns": {
         "by: 'key'": "by: 'key'",
-        "s.view": "\\bs\\.view\\("
+        "s.present with a drawing": "\\bs\\.present\\(\\{\\s*add:"
       }
     },
     {
@@ -620,7 +615,7 @@
       "names": [],
       "patterns": {
         "s.present": "\\bs\\.present\\(",
-        "draw": "draw: comparison"
+        "draw": "draw: state => drawComparison"
       }
     },
     {
@@ -667,7 +662,7 @@
       "patterns": {
         "lit": "\\blit:",
         "s.present": "\\bs\\.present\\(\\{\\s*shown:",
-        "s.view": "\\bs\\.view\\("
+        "s.present with a drawing": "\\bs\\.present\\(\\{\\s*add:"
       }
     },
     {
@@ -921,7 +916,7 @@
     },
     {
       "feature": "A number counting up to its new value",
-      "uses": "For a continuous readout, draw a `DecimalNumber` and use `sync({ match: 'index' })`.",
+      "uses": "For a continuous readout, draw a `DecimalNumber` and give `change` a duration.",
       "guide": "[Readouts](VIEWS.md#other-readouts), [orbit recipe](https://github.com/adewale/rayner/blob/main/recipes/continuous.ts)",
       "scenes": [],
       "names": [

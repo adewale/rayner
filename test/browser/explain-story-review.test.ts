@@ -1499,12 +1499,12 @@ test('live subject review uses the same composited label proof in standalone and
   const browser = await launch();
   let server: Awaited<ReturnType<typeof serve>> | undefined;
   try {
-    await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Circle,Group,keyed}from'rayner';import { Machine, view, stage } from 'rayner/explain';import { settingsOf } from 'rayner/testing';
+    await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Circle,Group,keyed}from'rayner';import { Machine, stage } from 'rayner/explain';import { settingsOf } from 'rayner/testing';
 export default class LiveReading extends Scene{static meta={id:'live-paint',title:'Read the response'};state={done:false};
 static settings=[{id:'order',label:'Paint',default:'exposed',options:['exposed','hidden'].map(value=>({value,label:value}))}];
 async construct(){const s=stage(this),hidden=settingsOf(this).order==='hidden';
-const picture=view(this,st=>{const label=new Text(st.done?'SIX':'ONE',{fontSize:.8,color:'#f53a47'}),card=new Circle({radius:1.5,fill:'#1f3261',stroke:'none'});return keyed(new Group(...(hidden?[label,card]:[card,label])),'response');});
-s.keep(picture,{describe:()=>picture.texts.join(' ')});this.add(picture);
+const picture=await s.present({add:st=>{const label=new Text(st.done?'SIX':'ONE',{fontSize:.8,color:'#f53a47'}),card=new Circle({radius:1.5,fill:'#1f3261',stroke:'none'});return keyed(new Group(...(hidden?[label,card]:[card,label])),'response');},runTime:0});
+s.keep(picture,{describe:()=>picture.texts.join(' ')});
 const machine=new Machine(this,{start:this.state,views:[picture],events:['read'],next:st=>st.done?undefined:{done:true},runTime:.2});
 await this.step('offer',{caption:'Read the response.'});machine.offer();await this.wait(.1);}}`);
     const {liveSubjects, reviewLiveStates} = await import('../../tools/lib/explain-live-review.ts');
@@ -1947,10 +1947,10 @@ test('live changed-label size uses its actually painted stop rather than a large
   const dir=await mkdtemp(join(tmpdir(),'rayner-live-painted-size-')),browser=await launch();
   let server:Awaited<ReturnType<typeof serve>>|undefined;
   try{
-    await writeFile(join(dir,'scene.ts'),`import{Scene,Text,Rectangle,Group,keyed}from'rayner';import{stage,view,Machine}from'rayner/explain';
+    await writeFile(join(dir,'scene.ts'),`import{Scene,Text,Rectangle,Group,keyed}from'rayner';import { stage, Machine } from 'rayner/explain';
 export default class Sizes extends Scene{static meta={id:'painted-size',title:'Read the result'};state={done:false};async construct(){const s=stage(this);
-const picture=view(this,st=>keyed(new Group(new Text(st.done?'Result 1':'Result 0',{fontSize:.2}).moveTo([-4,0]),new Text(st.done?'Result 1':'Result 0',{fontSize:.2}).moveTo([-4,0]),new Text('Context',{fontSize:.8}).moveTo([4,0]),new Rectangle({width:2.2,height:.7,fill:'#0000ff',stroke:'none'}).setOpacity(.2).moveTo([-4,0])),'picture'));
-s.keep(picture,{describe:()=>picture.texts.join(' ')});this.add(picture);const machine=new Machine(this,{start:this.state,views:[picture],events:['read'],next:st=>st.done?undefined:{done:true},runTime:.2});
+const picture=await s.present({add:st=>keyed(new Group(new Text(st.done?'Result 1':'Result 0',{fontSize:.2}).moveTo([-4,0]),new Text(st.done?'Result 1':'Result 0',{fontSize:.2}).moveTo([-4,0]),new Text('Context',{fontSize:.8}).moveTo([4,0]),new Rectangle({width:2.2,height:.7,fill:'#0000ff',stroke:'none'}).setOpacity(.2).moveTo([-4,0])),'picture'),runTime:0});
+s.keep(picture,{describe:()=>picture.texts.join(' ')});const machine=new Machine(this,{start:this.state,views:[picture],events:['read'],next:st=>st.done?undefined:{done:true},runTime:.2});
 await this.step('offer',{caption:'Read the result.'});machine.offer();await this.wait(.1);}}`);
     const {liveSubjects,reviewLiveStates}=await import('../../tools/lib/explain-live-review.ts');
     const project=await collectProject(dir,{write:false}),scenario=project.scenarios[0]!;

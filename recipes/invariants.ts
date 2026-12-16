@@ -3,7 +3,7 @@
 // goes half way round a circle twice: sampled from its angle it stays on the circle; morphed between
 // its two ends it cuts across, and the invariant names the frames where it does.
 import { Scene, Circle, Dot, Transform, linear, keyed } from 'rayner';
-import { view } from 'rayner/explain';
+import { stage } from 'rayner/explain';
 import type { SceneClass, Sink } from 'rayner';
 
 const RADIUS = 2;
@@ -15,11 +15,6 @@ function orbit(turn: 'sampled' | 'morphed'): SceneClass {
 
     override async construct() {
       const dotAt = (angle: number) => keyed(new Dot({ radius: 0.12 }).moveTo([RADIUS * Math.cos(angle), RADIUS * Math.sin(angle)]), 'orbit:dot');
-      // Sampled, the dot is a view of the angle in the state; morphed, a dot moved from end to end.
-      this.state = { angle: 0 };
-      const sampled = turn === 'sampled' ? view(this, (st) => dotAt(st.angle), { place: false }) : null;
-      const dot = sampled ?? dotAt(0);
-      this.add(new Circle({ radius: RADIUS }), dot);
       // Read by key, changing nothing: a message when it fails, true when it held, nothing
       // when the part is not there to check. An invariant that never holds is reported as vacuous.
       this.addInvariant('the dot stays on its circle', (scene) => {
@@ -29,9 +24,17 @@ function orbit(turn: 'sampled' | 'morphed'): SceneClass {
         const off = Math.abs(Math.hypot(x, y) - RADIUS);
         return off <= 1e-3 || `the dot is ${off.toFixed(3)} off its circle`;
       });
-      await this.step('turn', { caption: 'The dot starts on the right and ends on the left. Both positions lie on the circle. Halfway through, the distance from the centre tells us which route it took.' });
-      const turning = { runTime: 1, rateFunc: linear };
-      await this.play(sampled ? sampled.tween((t) => ({ angle: Math.PI * t }), turning) : new Transform(dot, dot.copy().moveTo([-RADIUS, 0]), turning));
+      const caption = 'The dot starts on the right and ends on the left. Both positions lie on the circle. Halfway through, the distance from the centre tells us which route it took.';
+      if (turn === 'sampled') {
+        await stage(this, { heading: false }).present([
+          { id: 'turn', title: 'Half a turn', caption, change: { angle: Math.PI }, runTime: 1 },
+        ], { draw: [() => new Circle({ radius: RADIUS }), st => dotAt(st.angle)] });
+      } else {
+        const dot = dotAt(0);
+        this.add(new Circle({ radius: RADIUS }), dot);
+        await this.step('turn', { caption });
+        await this.play(new Transform(dot, dot.copy().moveTo([-RADIUS, 0]), { runTime: 1, rateFunc: linear }));
+      }
       await this.step('result', { caption: turn === 'sampled' ? 'Halfway round, the dot was at the top. Turning through an angle kept its distance from the centre fixed.' : 'Halfway across, the dot passed through the centre. Moving straight between two points on the rim leaves the circle immediately.' });
       await this.wait(0.2);
     }

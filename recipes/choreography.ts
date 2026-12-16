@@ -11,16 +11,12 @@ export default class ChoreographyScene extends Scene {
     const route = new Line([0, 0], [4, 0]);
     const token = new Dot().moveTo([0, 0]);
     const s = stage(this, { style: 'github-dark', heading: false });
-    const readout = s.view((st, drawing) => card(drawing, [['count', st.count]], { at: [1.6, -2], panel: false, key: 'readout' }));
-    this.add(route, readout);
+    await s.present({ add: [route, (st, drawing) => card(drawing, [['count', st.count]], { at: [1.6, -2], panel: false, key: 'readout' })], runTime: 0 });
     await this.step('grow-and-travel', { caption: 'A bar grows from its base as a dot travels along a line. They start and finish together. The count stays at zero.' });
     await this.play(new GrowFromEdge(bar, [0, -1]), new PulseAlongPath(token, route), { runTime: 1 });
 
     await this.step('model-samples', { caption: 'The count changes twice, first to 3 and then to 9. The bar and dot have finished moving.' });
-    for (const count of [3, 9]) {
-      this.state = { count };
-      await readout.sync({ runTime: 0.4 });
-    }
+    for (const count of [3, 9]) await s.present({ change: { count }, runTime: 0.4 });
     await this.step('result', { caption: 'Sharing a clock made the two movements coincide. The count followed a different rule. It changed only when we gave it a new value.' });
     await this.wait(0.2);
   }

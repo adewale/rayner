@@ -170,9 +170,9 @@ export default explain({
     const morph = async (next: string) => {
       const going = notes.splice(0);
       if (going.length || Object.keys(field(this.shown, 'diagram').marks).length) {
-        this.shown.diagram = { ...field(this.shown, 'diagram'), marks: {} };
-        this.shown.notes = [];
-        await this.play(diagramView.sync({ match: 'index', runTime: 0.4 }), ...going.map((v) => new FadeOut(v, { runTime: 0.4 })));
+        if (going.length) await this.play(...going.map(v => new FadeOut(v, { runTime: 0.4 })));
+        await s.present({ shown: { ...this.shown, diagram: { ...field(this.shown, 'diagram'), marks: {} }, notes: [] },
+          match: 'index', runTime: 0.4 });
       }
       await s.liveDiagram(d, async () => {
         await d.morph({ source: next });
@@ -308,9 +308,8 @@ export default explain({
       // Tree two names the very object tree one names: the same box moves across, id and all.
       // Drawn first over commit one's box, then in tree two's row: a copy of the box, moved across.
       this.shown.copied = false;
-      same = s.view((state, _, shown) => sharedBlob(field(state, 'rows'), shown.copied ? 1 : 0, colours));
-      s.keep(same, { describe: rowsInWords });
-      this.add(same);
+      same = await s.present({ add: (state, _, shown) => sharedBlob(field(state, 'rows'), shown.copied ? 1 : 0, colours),
+        describe: rowsInWords, runTime: 0 });
       await s.present({ shown: { ...this.shown, copied: true }, match: 'index', runTime: 0.9 });
     }
 
@@ -372,21 +371,20 @@ export default explain({
     const idLabels = [label('Ids that changed, old above new', -1.35), label('tree one', -1.8), label('tree two', -2.1), label('commit one', -2.6), label('commit two', -2.9)];
     /** One id of the state, old or new, coloured where it agrees with the other place for place. */
     const idView2 = (kind: 'tree' | 'commit', age: 'old' | 'new') =>
-      s.view((state, _, shown) => {
+      (state: GitState, _: DrawContext, shown: GitShown) => {
         const g = having(state, 't1', 't2', 'c1', 'c2');
         const [old, now] = kind === 'tree' ? [g.t1, g.t2] : [g.c1, g.c2];
         return changedId({ old, now }, kind, age, !!shown.idsChanged, idX, colours);
-      });
+      };
     this.shown.idsChanged = false;
     const ids = { treeOld: idView2('tree', 'old'), commitOld: idView2('commit', 'old'), treeNew: idView2('tree', 'new'), commitNew: idView2('commit', 'new') };
     await s.present({ add: [...idLabels, ids.treeOld, ids.commitOld],
       runTime: 0.4,
       describe: () => `Tree one’s id ${this.state.t1} and commit one’s id ${this.state.c1}, each with a line left under it for the id that replaced it`,
     });
-    s.keep(ids.treeNew, ids.commitNew, {
+    await s.present({ add: [ids.treeNew, ids.commitNew], runTime: 0,
       describe: () => `Tree two’s id ${this.state.t2} under tree one’s, and commit two’s id ${this.state.c2} under commit one’s; each digit equal to the old id’s in the same place is coloured`,
     });
-    this.add(ids.treeNew, ids.commitNew);
     await s.present({ shown: { ...this.shown, idsChanged: true }, match: 'text', staged: false, runTime: 1.5 });
     const [treeMatch, commitMatch] = lastMatches(this, 2);
     // What the two morphs paired, recorded with what the coloured digits show.

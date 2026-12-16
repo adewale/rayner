@@ -160,8 +160,8 @@ export default explain({
     };
     /** A solstice's globe and its noon ray, each a view of the state, described from it. */
     const solstice = (month: 'June' | 'December') => {
-      const globe = s.view((st) => sideOf(st, month, colours).drawing);
-      const ray = s.view((st) => sideOf(st, month, colours).ray);
+      const globe = (st: SeasonState) => sideOf(st, month, colours).drawing;
+      const ray = (st: SeasonState) => sideOf(st, month, colours).ray;
       return {
         globe,
         ray,
@@ -189,11 +189,10 @@ export default explain({
     s.keep(sun, { describe: 'The Sun, not to scale' });
     await s.carry(sun, [0, CY]);
     const J = solstice('June');
-    s.keep(J.globe, { describe: J.describe.drawn });
     const small = tilt.june.find('orbit-earth:June')!.center();
     await this.play(
       new FadeOut(tilt.june, { shift: [JUNE_C[0] - small[0], JUNE_C[1] - small[1]], scale: 2, runTime: 0.8 }),
-      new FadeIn(J.globe, { scale: 0.25, runTime: 0.8 }),
+      s.present({ add: J.globe, describe: J.describe.drawn, scale: 0.25, runTime: 0.8 }),
     );
     await s.present({ add: J.ray, describe: J.describe.noon });
     const juneSaid = await daylightCallout('June');
@@ -400,13 +399,12 @@ export default explain({
     // Solstices and equinoxes: a guide and a name at each, fixed by the calendar, and the model's day
     // length there, a view of the state's events.
     const guides = drawGuides(axes, EVENTS, colours);
-    const marks = s.view((st) => drawEventMarks(axes, field(st, 'events'), EVENTS, colours));
     s.keep(guides, {
       describe: 'Dashed lines at the March and September equinoxes and the June and December solstices',
     });
-    s.keep(marks, { describe: () => `The curve’s value on those days: ${now().events!.map((e) => `${e.name} ${hours(e.hours)}`).join(', ')}` });
     await this.play(new FadeIn(guides));
-    await this.play(new FadeIn(marks));
+    const marks = await s.present({ add: st => drawEventMarks(axes, field(st, 'events'), EVENTS, colours),
+      describe: () => `The curve’s value on those days: ${now().events!.map((e) => `${e.name} ${hours(e.hours)}`).join(', ')}` });
     // The year's counts, said on the curve: how long it stays at 24 h and at 0 h, or how far
     // its longest day stands above its shortest.
     const said: Mobject[] = [];

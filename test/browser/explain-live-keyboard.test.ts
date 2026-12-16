@@ -25,9 +25,9 @@ test('native Enter and Space retain live-event focus, outcomes and order at both
   const browser = await launch();
   try {
     await writeFile(join(dir, 'scene.ts'), `import {Scene,Text,Group,keyed} from 'rayner';
-import {Machine,stage,view,refuse} from 'rayner/explain';
+import { Machine, stage, refuse } from 'rayner/explain';
 export default class Repeat extends Scene {static meta={id:'keyboard-repeat'};state={n:0};
-async construct(){const s=stage(this);const p=view(this,st=>new Group(keyed(new Text('count '+st.n,{fontSize:.6}),'count')));
+async construct(){const s=stage(this);const p=await s.present({add:st=>new Group(keyed(new Text('count '+st.n,{fontSize:.6}),'count')),runTime:0});
 s.keep(p,{describe:()=>p.texts.join(' ')});const m=new Machine(this,{start:{n:0},events:['repeat','refuse','beyond'],labels:{repeat:'Again',refuse:'Refuse',beyond:'Stop'},views:[p],runTime:.05,
 next:(st,e)=>e==='refuse'?refuse('a deliberate refusal'):{n:st.n+1},bound:(_st,e)=>e==='beyond'?'the story ends here':undefined});
 await this.step('read');m.offer();await this.wait(.05);}}`);

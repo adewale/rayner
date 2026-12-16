@@ -306,17 +306,16 @@ export default explain({
     await follow(right, rightView, pair.right.hit);
     // Align the reports across the centre gutter so both fit in the phone opening at reading size.
     const reportBelow = (slot: 'wrong' | 'right') =>
-      s.view((state) => {
+      (state: MermaidState) => {
         const { report, hit: { node } } = having(state, 'comparison').comparison[slot];
         const panel = block([`yes to ${node}`, `ok: ${report.ok}`, `warnings: ${report.warnings.length}`, `Hit test: ${node === 'Reply' ? 'pass' : 'fail'}`], 0.42);
         panel.moveTo([slot === 'wrong' ? leftBox[2] : rightBox[0], regionBox('bottom')[3]], [slot === 'wrong' ? 1 : -1, 1]);
         return keyed(panel, `mermaid-report-${slot}`);
-      });
-    const reports = { wrong: reportBelow('wrong'), right: reportBelow('right') };
-    await s.present({ add: [reports.wrong, reports.right], runTime: 0.35 });
+      };
+    const reports = await s.present({ add: [reportBelow('wrong'), reportBelow('right')], runTime: 0.35 });
     // On a phone the step opens on the two reports, whose first lines name where each yes path ends;
     // the diagrams and their coloured paths follow in the close-up tour.
-    s.opening(reports.wrong, reports.right);
+    s.opening(...reports);
 
     await s.present({ id: 'history', draw: [],
       kind: 'detail',

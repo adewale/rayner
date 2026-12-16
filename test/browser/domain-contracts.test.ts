@@ -24,9 +24,9 @@ before(async () => {
     await buildExplainer(project, join(folder, id + '.html'));
   }
   const file = join(folder, 'readout-live.ts');
-  await writeFile(file, `import {Scene} from 'rayner';import {stage,view,Machine,refuse} from 'rayner/explain';import {card} from 'rayner/drawing';
+  await writeFile(file, `import {Scene} from 'rayner';import { stage, Machine, refuse } from 'rayner/explain';import {card} from 'rayner/drawing';
 export default class Readouts extends Scene{state={n:0};shown={enabled:false};static meta={id:'readout-live',watch:[{source:'model',key:'n',label:'Count'},{source:'shown',key:'enabled',label:'Enabled'},{source:'derived',key:'doubled',label:'Double'}]};
-async construct(){const s=stage(this,{heading:false}),ctx=s.drawing;this.addJson(()=>({doubled:this.state.n*2}));await this.step('try',{title:'A counter',caption:'Each press adds one.'});const v=view(this,st=>card(ctx,[['Count',st.n]],{width:8,size:.65}));const m=new Machine(this,{start:{n:0},events:['up'],next:st=>st.n<2?{n:st.n+1}:refuse('At two'),views:[v],runTime:.08});await s.present({ add: v });m.offer();}}`);
+async construct(){const s=stage(this,{heading:false}),ctx=s.drawing;this.addJson(()=>({doubled:this.state.n*2}));await this.step('try',{title:'A counter',caption:'Each press adds one.'});const v=await s.present({add:st=>card(ctx,[['Count',st.n]],{width:8,size:.65}),runTime:0});const m=new Machine(this,{start:{n:0},events:['up'],next:st=>st.n<2?{n:st.n+1}:refuse('At two'),views:[v],runTime:.08});m.offer();}}`);
   await buildExplainer(await collectProject(file, { capture: false, write: false }), join(folder, 'readout-live.html'));
   server = await serve(folder, 0, 'latest-search.html');
   browser = await launch();

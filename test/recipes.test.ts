@@ -156,20 +156,19 @@ test('invariant recipe: the sampled orbit holds its claim on every frame, the mo
 });
 
 test('a claim that reads a misspelt key finds nothing on every frame: it is reported as vacuous, not as held', async () => {
-  const { Scene, Dot, linear } = await import('rayner');
-  const { view } = await import('rayner/explain');
+  const { Scene, Dot } = await import('rayner');
+  const { stage } = await import('rayner/explain');
   class Misspelt extends Scene {
     override state = { angle: 0 };
     override async construct() {
-      const dot = view(this, (st) => keyed(new Dot().moveTo([2 * Math.cos(st.angle as number), 2 * Math.sin(st.angle as number)]), 'orbit:dot'), { place: false });
-      this.add(dot);
       this.addInvariant('the dot stays on its circle', (scene) => {
         const found = scene.find('orbit:dto');
         if (!found) return;
         return Math.abs(Math.hypot(...found.center()) - 2) <= 1e-3 || 'off its circle';
       });
-      await this.step('turn');
-      await dot.tween((t) => ({ angle: t }), { runTime: 0.3, rateFunc: linear });
+      await stage(this).present([{ id: 'turn', title: 'Turn', caption: 'Follow the dot.', change: { angle: 1 }, runTime: 0.3 }], {
+        draw: st => keyed(new Dot().moveTo([2 * Math.cos(st.angle), 2 * Math.sin(st.angle)]), 'orbit:dot'),
+      });
     }
   }
   const result = await invariantFailures(Misspelt);

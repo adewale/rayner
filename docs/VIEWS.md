@@ -27,7 +27,7 @@ const narrative = [
 ];
 ```
 
-Omitting `draw` keeps the current selection. To remove the reference, select `draw: rearranged`. In the actual proof both drawings stay on screen, so they appear once at the top level.
+Omitting `draw` keeps the current selection. To remove the reference, select `draw: rearranged`. The proof starts with the three squares and the two competing calculations. It later pairs the original with an enlarged triangle, then with the rearrangement. The same selection works in a timed passage or alongside reader controls.
 
 In the [Pythagoras construction](../recipes/how-rayner-works/picture.ts), follow the bottom corner of the gap as the angle arcs disappear. The two strokes marking the right angle stay put. When a shared drawing updates through a discrete `shown`, `state` or `change` step, Rayner keeps identical unkeyed vector marks at the same coordinates by default. You can leave those strokes anonymous. Give the moving triangle a key so the reader can follow it to a different place. Text and explicit `match` policies keep their own matching rules.
 
@@ -117,78 +117,35 @@ Without an `id`, each call continues the same step. Supply a complete `state`, a
 
 Rayner copies the supplied inputs when you call `present`. When it plays, it applies them together and redraws the scene's attached model pictures, including cards, code and diagrams drawn from state. An unchanged picture stays still. Give a moving part a stable key so the reader can follow it. Static objects, removed pictures and a step’s local example stay independent. Enter at least one model drawing first.
 
-## Direct control of a view
-
-Keep a handle only if you need to inspect a picture or choreograph a particular part. With a single drawing function, `const v = await s.present({ add: draw })` gives you the view that Rayner already made. A named step with `draw` also returns its view for a single drawing function. Use `s.view(draw, 'left')` when you need an anchor or need the view before the first frame. If you directly assign state to animate one view separately, play `v.sync()` yourself.
-
-```ts
-import { Scene, Text } from 'rayner';
-import { stage, type View } from 'rayner/explain';
-
-class Ring extends Scene {
-  override state = { len: 0, head: 0 };
-  readout!: View<Text>;
-
-  override async construct() {
-    const s = stage(this);
-    await this.step('empty');
-    this.readout = s.view(st => new Text(`len ${st.len}  head ${st.head}`, { font: 'mono' }), 'left');
-    await s.present({ add: this.readout });
-
-    await this.step('push-a');
-    this.state.len = 1;
-    await this.readout.sync({ match: 'text' });
-  }
-}
-```
-
-Only the length changes. The left edge stays fixed, so the reader can follow
-the new value. The scene’s [typed fields](REFERENCE.md#typed-state-and-shown)
-give the drawing function its state and presentation inputs. The stage supplies
-a snapshot of its drawing context second and the current presentation state third.
-
-## How a sync plays
-
-`always_redraw` rebuilds the picture every frame with an updater, and an active
-updater makes a seek replay frame by frame ([fundamentals](ENGINE-FUNDAMENTALS.md#updaters-derived-pictures-and-seeking)).
-A view needs no updater. When a sync begins, it calls `draw` with the current
-state and presentation, applies any [anchor](#placement) and matches the two
-pictures. At the end of an ordinary sync the view holds the new drawing.
-If the pictures look identical, the view keeps its child and updates its data.
-
-A play with a sync in it therefore skips like any other during a seek, and reaches
-the byte-identical frame a full run renders, mid-sync included
-(`test/view.test.ts`). A sync morphs between two endpoint pictures; it does not
-evaluate the model between them. For a value that should be sampled along the
-way, `view.tween(stateAt, opts)` sets the scene's model to `stateAt(t)` and draws
-it at each frame. The value of `t` is the eased progress clamped to [0, 1]. The
-last sample supplies the final model and picture. With `linear` the final state
-is `stateAt(1)`. With `thereAndBack` it is `stateAt(0)`. A tween takes the picture
-on screen when it begins, so in `new Succession([view.sync(), view.tween(f)])` it
-draws into the picture the sync swapped in. [Following one number](CHOREOGRAPHY.md#following-one-number)
-
 ## Changing what is shown
 
-Decide where the next state comes from.
+A reader has just seen four triangles fit inside a square. Before moving anything, the story needs to establish why the gap itself is square. [Pythagoras](../recipes/how-rayner-works/scene.ts) keeps the original on the left while it changes the evidence on the right.
 
-| The change | What to write | What the reader sees |
-| --- | --- | --- |
-| A sequence of examples | `await s.present([...])` | Each step has its own state, leaving `this.state` alone. In one list, consecutive default cards of the same kind update in place. A custom `draw(state, context)` starts on a clear stage. |
-| One drawing follows the model | `await s.present(list, { draw })` | Changing `state` or `shown` updates the picture. A caption alone leaves it still. |
-| Several pictures share the same state | `s.present(list, { draw: [left, right] })` | Each drawing reads the same facts. |
-| A manually placed view changes | Assign `this.state` or one field, then `await v.sync()` | The same readout follows successive values, as in the [choreography recipe](../recipes/choreography.ts). |
-| A reader chooses an event | Use a [`Machine`](MACHINES.md). In the scene, use `await machine.send(event)` or `await machine.sendSequence(events)`. | Each event takes its turn and shows the state that `next` computes. `rayner check` explores events within the declared limit. |
-| A value changes continuously | `await v.tween(stateAt)`, or a narrative step with `stateAt` for several pictures | A fresh drawing at each sample keeps a dot [on its circle](CHOREOGRAPHY.md#following-one-number). |
-| An event needs a particular order of motion | In the [transition](MACHINES.md#refused-events-bounds-and-authored-transitions), use `const c = t.choreograph(v)`. | Use `c.follow` to move keyed parts with a sampled value. `c.rest()` brings the remaining parts to their final positions. |
+```ts
+{ id: 'square', title: 'Four copies frame the tilted square',
+  draw: [original, angles], shown: { focus: 'angles' },
+  caption: 'The two acute angles together make a right angle.' },
+{ id: 'frame', title: 'Two copies of the same square',
+  draw: [original, rearranged], shown: { focus: 'pieces' },
+  caption: 'Keep the left copy still. Watch the triangles on the right.' },
+{ id: 'slide', title: 'One pair makes a rectangle',
+  change: { slide: 1 }, runTime: 2,
+  caption: 'The moving triangle uncovers exactly as much as it covers.' },
+```
 
-In `s.present([...])`, TypeScript infers each `draw` input from that step’s `example`.
-To check the [empty bucket](DOMAIN-MODEL.md#a-local-example-does-not-replace-the-model)
-against `Model`, write `example: { tokens: 0 } satisfies Model`. The draw can use
-`state.tokens` directly. Other steps can supply different fields.
+The author chooses which pictures belong together. Reuse a function to keep its picture. A new drawing sees the current inputs. A departing drawing never has to handle a later state. Omit `draw` to continue with the same selection.
 
-Await one [action](REFERENCE.md#actions) directly. To show two changes together,
-use `await this.play(v.sync(), d.walk(hops))`. Stage and diagram actions take
-their inputs when called. A sync reads state when it plays.
+- `shown` is your own JSON for lighting a row, labelling a gap or highlighting a route. Each drawing reads it as its third argument. A new value replaces it. Omitting it carries the last cue forward.
+- `opening: ['copy:2']` frames the keyed triangle for one step. A prefix such as `opening: ['sun:']` follows the same subject across several drawings. The next step returns to the whole selection unless it names another opening.
+- `change`, `stateAt` and `send` change the system. Showing a comparison or revisiting a diagram costs no extra model move.
+
+## How a change plays
+
+Rayner closes the preceding step, retires pictures that leave, applies the inputs together and draws any newcomers. For a timed change it samples all the selected drawings from one clock. In an event story the current selection also responds to the reader's moves. Replaying a link restores the selection at that stop.
+
+Inside a custom sequence, `await s.present({ add: draw })` gives you a handle for an intentional close-up or custom movement. A list returns the handles in the same order. Use `runTime: 0` to place the drawing immediately, for example before tracing a line with `Create`. Update all visible drawings together with `await s.present({ change: { count: 3 } })`. This action can play alongside `d.walk(hops)`.
+
+For inspection, the returned `View` handle gives you `view.current` for the current artwork and `view.texts` for the words in drawing order. When a model changes shape between chapters, `having(state, 'count')` verifies the field exists and returns the narrowed type `Having<S, 'count'>`. Prefer selecting the drawing only for the chapter in which the field exists.
 
 ## Comparing independent models
 
@@ -220,127 +177,13 @@ complete next state, so no registry or automatic merging of partial writes is ne
 of the two policy calculations does not imply independent clocks: this comparison intentionally
 advances both on each request.
 
-## API
+## Match
 
-```ts
-s.view(draw, place?)       // draw(state, context, shown), using the drawing’s coordinates
-view(scene, draw, opts?)   // draw(state, shown), anchored at the centre by default
-view(scene, (st, sh, ctx) => draw(st, ctx, sh), { drawing: s.drawing, place: false })
-having(state, ...keys)  // the state as the shapes that hold these keys, or a TypeError: for a draw of one chapter (below)
-
-view.current            // the current picture (the View’s one child)
-view.texts              // the strings it shows, in family order
-view.sync({ runTime, rateFunc, lagRatio, match, staged }?)   // an Action: await it or compose it; by key and staged unless told otherwise (SyncOptions: PlayOptions with match and staged)
-view.rebuild()          // rebuild now, unanimated: for a View not on screen yet
-view.tween((t) => state, { runTime, rateFunc }?)   // an Action: the state at t, drawn at every frame (above); TweenOptions, which has no lagRatio: one state is drawn whole
-```
-
-Use `await v.sync()` to update just that view after a direct assignment. If the state changed after construction
-but before the view appears, call `v.rebuild()` to replace its child immediately.
-Both respect the view’s [placement](#placement).
-
-For several pictures of one continuously changing model, give `explain` a list of
-drawings. On a narrative step, use `change` with `runTime` for a linear sweep,
-or `stateAt(t)` for a curved path. Each drawing receives the same sample.
-See the [orbit](../recipes/shared-orbit.ts). Two simultaneous `view.tween`
-calls would both replace the whole state, so the scheduler refuses them.
-
-For a model field present only in one chapter, use
-`s.view(st => year(having(st, 'longitude')))`. `having` returns the same object
-narrowed to `Having<S, K>`. It throws if a named field is missing, inherited or
-`undefined`. Rejecting a different chapter’s state helps Rayner
-[check that the drawing reads its input](#the-fidelity-check-the-picture-side).
-
-In `s.view((st, _, sh) => …)`, `sh` holds the presentation state.
-Suppose `this.shown` has two optional fields, `flow` and `map`.
-If a drawing needs both fields, write `having(sh, 'flow', 'map')`.
-If `key` is `'flow' | 'map'`, read only `having(sh, key)[key]`.
-TypeScript can treat both fields as present even though the call checks only
-the selected one.
-
-- **Identity.** Hold the View, which stays in its parent through every sync.
-  Read `v.current` again after a sync because its child may have changed.
-- **Composable.** `sync()` is an action, so
-  `await this.play(readout.sync({ match: 'text' }), token.animate.shift([1, 0]))` works, and so does a
-  `Succession`, `AnimationGroup` or `LaggedStart` that contains it. Its run time, easing and lag
-  are the sync's own options; a run time given to `play()` stretches it, as it stretches any action.
-- **Built at its turn.** Because `draw` runs when its turn comes, a sync created
-  before a state change still shows the state at play time, and a sync inside a
-  `Succession` builds after the members before it have run, as `.animate`
-  members do.
-- **Picture contract.** `draw` must return a new mobject each call, not a cached
-  one or one inside another mobject, because the old picture morphs into the new
-  one. Put style in `draw` too: `setOpacity` on the View lasts only until the
-  next sync.
-
-### `match`
-
-`match` takes a `Match`, the option a `Transform` takes ([matching](MATCHING.md)), and the sync
-morphs with `new Transform(old, next, { match })`:
-
-| `match` | pairs | good for |
-|---|---|---|
-| `'key'` (default) | parts by the keys their containers carry | pictures whose containers carry `key`s: a keyed card, panel, cell or node keeps its identity wherever it moves, its parts morph inside it, changed keyed words are replaced whole and unkeyed parts fade ([matching](MATCHING.md#keyed-components)) |
-| `{ by: 'key', fallback?, unkeyed?, text? }` | as `'key'`, saying what unkeyed parts and relabelled words do | `fallback` to keep unkeyed parts too, `text: 'whole'` when a keyed word's change is a new identity |
-| `'text'` | glyphs by character | a bare `Text` readout, code without keys: unchanged characters stay where they are |
-| `'index'` | family position by position | geometry whose structure persists (bars, a gauge); `DecimalNumber` counting |
-| `'shapes'` | parts by outline (`shapeKey()`) | pictures whose parts come and go |
-| a `MatchKey` function | parts by the key it gives each | identity you know: a node id, a colour |
-
-A key sync whose two pictures carry no keys below their roots would pair nothing, so its play
-throws and names the fix: key the draw's parts (a card's or panel's `key` option, or `keyed(part, key)`),
-or say `match: 'text'`, `'shapes'` or `'index'`. A bare `Text` is such a picture: the key of a
-picture's root is not read, and its glyphs carry none.
-
-`staged` (default `true`, for every `match`) takes the parts that go and the parts that come in
-turn: the old ones fade out over the first half and the new ones fade in over the second, so a
-word and its replacement never overlap. `staged: false` fades both at once, while the matched parts
-morph. A sync by `'index'` has no parts that go or come, so `staged` changes nothing for it.
-
-A sync records what its matching transform paired as evidence, `{ kind: 'match', matched,
-morphed, removed, added }`, with the View's key as `view` when it has one; a sync by `'index'`
-and one whose picture did not change record none.
-
-### A picture that did not change
-
-Use `view.sync({how:'fade'})` to exchange whole pictures without shrinking unmatched parts.
-The old picture fades out in the first half and the new one fades in in the second, retaining
-their geometry and each child's authored opacity. It needs no keys. `how:'morph'` is the usual
-matching sync; its keyed default replaces changed words whole.
-
-When the rebuilt, placed picture has the same family shape and point counts,
-points within 1e-5, equal styles and equal strings, the sync keeps the current
-child and skips the morph. At alpha 1 the child takes the new drawing's data,
-including keys, clips and descriptions. A rounded readout can keep the same
-visible digits while its description reports a new exact value.
-The sync **still takes its run time**, so step timing, frame numbers and
-`Succession` timings follow from the program. If you don't want the hold,
-don't play the sync.
-
-A sync whose rate function ends halfway leaves the current child halfway through
-the morph. With `thereAndBack` from `rayner/extras`, it returns to the starting
-picture. The View adopts the completed drawing when the eased progress ends at 1.
+Rayner pairs parts by key, keeps stationary geometry in place and treats changed words as whole words. Give a moving part a stable key. Give different projections distinct keys such as `sun:street` and `sun:map` so each can move independently. For a custom sequence, `match` and `staged` on `s.present` control how parts enter and leave. See [Matching](MATCHING.md).
 
 ## Placement
 
-`s.view(draw)` puts each picture where `draw` places it. Use this for a dot
-whose position comes from the model. A manual move or scale lasts until the
-next redraw. This is `place: false` in the standalone `view(scene, draw, opts)`.
-
-To pin a readout while its text changes, choose a `ViewPlace` such as
-`s.view(draw, 'left')`. The standalone constructor defaults to `'center'`.
-Anchors affect redraws. The first picture still starts at its drawn position.
-
-- `'left'`, `'center'` and `'right'` pin the left edge, centre or right edge
-  at the vertical middle of the layout box. Text uses its advance box so
-  the anchor stays stable as letters change.
-- With an anchor, moving or uniformly scaling the view carries over to the
-  next drawing. Rotation does not. A tween takes its anchor and scale at the
-  start and keeps them even if a path temporarily disappears.
-
-`await s.present({ add: v })` fades the view in and tracks it for clearing. `s.keep(v)`
-only tracks it. To supply your own entrance, use `this.add(v)` for an immediate
-appearance or include `new FadeIn(v)` in a play, as in the [document recipe](../recipes/document.ts).
+Return the coordinates you want readers to see. Put each representation in its own region and calculate positions from the model. To keep a changing number on the right edge of a column, align its right edge to the same point each time. To show displacement, draw the new position directly.
 
 ## The fidelity check: the picture side
 
@@ -358,7 +201,7 @@ await assertViewFollowsState(Ring, (scene) => (scene as Ring).readout);
 ```
 
 This compares the visible text with a fresh draw at the end of each step.
-It catches a forgotten sync when the text should have changed. A draw that reads
+It catches stale text when the model changes. A draw that reads
 the wrong field every time can still agree with itself. To check the choice of
 field, supply an independent drawing function as the third argument.
 
@@ -377,132 +220,30 @@ can reach, which can reveal dependencies outside the recorded state.
 
 ## Cards, code, annotations and notes from state
 
-For a card or a code panel that stays on stage, describe the picture once. Return
-`rows` for a card or `lines` for code, plus any panel options. Rayner enters the
-panel, assigns keys and includes its values and highlights in the description.
-Change the model or highlight and call `sync()` on the same view.
+For a readout, describe the rows and their emphasis together. This example assumes `model` starts with a count and `shown` has a boolean `highlight`.
 
 ```ts
-const counts = await s.card(st => ({
-  rows: [['Available', st.available], ['Sold', st.sold]],
-  lit: { row: st.chosen, as: 'this check' },
+await s.card((state, shown) => ({
+  rows: [['Count', state.count]],
+  lit: shown.highlight ? { row: 'Count', as: 'updated' } : null,
 }));
-this.state = next(this.state);
-await counts.sync();
+await s.present({ change: { count: 3 }, shown: { highlight: true } });
 ```
 
-A panel can also read a presentation choice. For example,
-`await s.code((st, sh) => ({ lines: st.source, lit: { lines: sh.line } }))`
-marks the line the reader is following. A view keeps the colours, lettering,
-direction and language the stage had when you created it. A fixed panel can take
-its rows or lines directly.
-
-To enter two panels together, keep their actions and play them together.
-The action’s `value` is the same view that awaiting a single panel returns.
-
-```ts
-const left = s.card(st => ({ rows: [['Available', st.available]], at: 'left' }));
-const right = s.code(st => ({ lines: st.source, at: 'right' }));
-await this.play(left, right);
-this.state = next(this.state);
-await this.play(left.value.sync(), right.value.sync());
-```
-
-For a larger drawing that includes a panel, build the pieces together.
-
-```ts
-import { Group } from 'rayner';
-import { having } from 'rayner/explain';
-import { code, callout } from 'rayner/drawing';
-
-// A code panel with lit lines, and a callout beside the lit line, from the same state.
-const program = s.view((st, drawing) => {
-  const panel = code(drawing, lines(st), { at: box, lit: { lines: st.passes ? [1, 2] : 1, as: 'run' } });
-  const line = panel.code.lines[1]!.box()!;
-  return new Group(panel, callout(drawing, line, `returns ${st.passes}`, { side: 'right', color: st.passes ? drawing.look.good : drawing.look.bad }));
-});
-
-// A diagram note, placed as a diagram picture places one, from the state's words.
-const note = s.view((st) => d.notePicture('Capture', `${st.families} families`, { side: 'below' }));
-
-// The whole diagram with its marks and notes, keyed apart from a second picture of the same diagram.
-const wrong = s.view((st) => d.picture(marksOf(st), { notes: notesOf(st), prefix: 'wrong:' }));
-
-// The usual form: the stage shows the diagram by a view of what `shown` marks
-// (the scene's shown type: { flow?: { marked: string[]; walked: [string, string][] } }).
-this.shown.flow = { marked: [], walked: [] };
-const flow = s.diagramView(d, (_st, sh) => {
-  const f = having(sh, 'flow').flow;
-  return { marks: { ...d.trail(f.walked), ...Object.fromEntries(f.marked.map((id) => [id, { color: s.look.bad, as: 'rejected' }])) } };
-});
-this.shown.flow = { marked: ['Reject'], walked: [] };
-await flow.sync();
-```
-
-A diagram shown by a view keeps its live parts off the stage (its `d.presentation` is
-`{ kind: 'viewed', view }`). A `reveal`, `morph` or `enlarge` moves the live parts, so it refuses a
-viewed diagram. Give the stage a live edit to run, for example
-`await s.liveDiagram(d, () => d.morph({ source: next }))`. The stage hands the diagram
-to the edit and redraws the same view afterwards. Clear any marks whose parts disappear
-before the edit, or update `shown` inside the callback before it returns.
-
-The callback form needs a view created by this stage with `s.diagramView`. A rejected edit
-restores that view too. If both the edit and redraw fail, an `AggregateError` reports both
-and the live diagram stays on stage. Hiding, clearing or replacing the picture ends the handoff.
-To leave the diagram live, call `s.liveDiagram(d)` on its own. A walk runs over a view as it is.
-
-- **Marks are part of the picture.** `lit` puts the bar on a card row
-  (`{ row, as }`) or code lines (`{ lines, as }`). `as` names it in the
-  description. An unlit bar stays hidden in the same drawing, ready to move.
-  `rayner check` can catch a bar on the wrong row even when the words agree.
-- **Parts describe themselves.** A card, a code panel, a note, a dimension line and a pin say
-  what they are wherever they sit: kept, inside a view, inside a group, inside a staged step's
-  picture. A `describe` on `s.keep`, `s.present` or a staged step speaks for the rest of the
-  picture, not for those parts, so it never repeats a card.
-- **A diagram picture is described as the diagram.** While a view shows a picture (after
-  `s.diagramView`, or `d.showBy(view)` for a view of the scene's own), the stage describes the diagram as the picture shows it, in the live
-  diagram's words: each note drawn with `notePicture` or `notes`, each mark given as
-  `{ color, as }` by its word, and dimmed parts said so.
-- **They say what they emphasise** to the phone's close-ups, by key, so a redrawn mark at the
-  same place with the same words is not new emphasis. [The reference says what counts as
-  emphasis](REFERENCE.md#the-phones-opening-emphasis-and-review-subjects), and how a scene
-  marks its own drawing with `emphasised(mobject, as)`.
-- **Two pictures of one diagram.** Every part of a diagram picture is keyed by its id, so two
-  on the stage at once would give one key to two parts. `prefix` puts a word before every key in
-  the picture, the frame's too; marks, notes and dimming still
-  name parts by their ids in the diagram.
-- **Annotations without the camera.** `callout`, `dimension` and `pin` build at the draw's own
-  coordinates and size, so a camera moved closer shows them larger, as it shows the rest of the
-  picture.
+A code panel works the same way. Project the lines and their highlights with `s.code((state, shown) => …)`. To add a note derived from the model, use `await s.present({ add: st => d.notePicture('Capture', String(st.families)) })`. See [the drawing kit](REFERENCE.md#drawing-kit) for cards, labelled parts and annotations in a larger drawing.
 
 ## Other readouts
 
-- **A readout of state is a card.** `card(drawing, rows, { key, panel: false })`
-  in a view writes values inside a drawing without a panel (`ring-buffer`, `token-bucket`);
-  synced with the default keyed, staged sync, a changed value fades across and an unchanged one
-  stays. Give it `width` so its labels keep their places as values grow.
-- **`DecimalNumber`** in a view with `match: 'text'` morphs digit by digit:
-  unchanged digits stay and changed digits fade across. With
-  `sync({ match: 'index' })` its own interpolation runs, and the number counts
-  through the values in between (`0 -> 5 -> 10`).
+Use a timed change for a continuous counter. Derive a rounded label from the current sample when it represents whole items. Use `send` for a count that changes only when an event happens.
 
 ### Diagram sources selected from state
 
-Resolve the finite source set before making a view. Each draw then selects the full captured
-picture synchronously, including its geometry and description.
+Prepare the finite set of sources once. Then choose the source from the model in the drawing function.
 
 ```ts
-const sources = [{ source: 'graph LR\nA --> B' }, { source: 'graph LR\nA --> C' }];
 const draw = await s.prepareDiagrams(sources);
-const diagram = s.view(st => draw(sources[st.branch]!));
-await s.present({ add: diagram });
-this.state.branch = 1;
-await diagram.sync();
+await s.present({ add: state => draw(sources[state.branch]!) });
+await s.present({ change: { branch: 1 } });
 ```
 
-The returned function also takes a second argument with `marks`, `notes`, `dim` and `prefix`,
-as `diagramView` does. A source absent from the declared set fails immediately. Preparation
-captures or resolves snapshots without playing animations or adding pictures to the stage.
-A stale source picture fails the usual view redraw comparison. The scene's model test still
-owns the correctness of the source-building function. Existing imperative diagrams retain
-their pinned-snapshot checks.
+The sources are pinned at build time. The offline player only needs the prepared pictures.

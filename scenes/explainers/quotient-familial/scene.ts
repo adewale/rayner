@@ -163,8 +163,7 @@ export default explain({
     const flow = await s.show({ source: FLOW }, { box: TOP });
     /** A callout drawn from the state, drawn in and kept. */
     const calloutOf = async (draw: (st: QfState) => Group) => {
-      const v = s.view(draw);
-      s.keep(v);
+      const v = await s.present({ add: draw, runTime: 0 });
       await this.play(new Create(v, { runTime: 0.6, lagRatio: 0.15 }));
       return v;
     };

@@ -1,3 +1,4 @@
+import type { DrawContext } from '../../../explain/index.ts';
 import { Text, Group, keyed } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
 import { explain, regionBox, having } from '../../../explain/index.ts';
@@ -627,7 +628,7 @@ export default explain({
     await s.present({ shown: { ...this.shown, network: { marks: proxies } } });
     this.state.table = { ...this.state.table, [other]: TABLE[other] };
     const side = (t: TrustKey, box: Box, key: string) =>
-      s.view((st, drawing) => {
+      (st: TrustState, drawing: DrawContext) => {
           const answers = field(st.table, t);
           return keyed(
             card(drawing, REQUEST_KEYS.map((q) => [REQUEST_LABEL[q], `${answers[q].ip}  ${answers[q].outcome === 'sender' ? 'right' : 'wrong'}`] as const),
@@ -635,12 +636,13 @@ export default explain({
             ),
             key,
           );
-        });
+        };
     // The comparison's six answers are the ranges step's evidence. The
     // network panel behind the preceding quote is context when it is revealed.
-    const a = side(trustKey, regionBox(BELOW, { right: -0.1 }), 'ranges-current'),
-      b = side(other, regionBox(BELOW, { left: 0.1 }), 'ranges-alternative');
-    await s.present({ add: [a, b] });
+    const [a, b] = await s.present({ add: [
+      side(trustKey, regionBox(BELOW, { right: -0.1 }), 'ranges-current'),
+      side(other, regionBox(BELOW, { left: 0.1 }), 'ranges-alternative'),
+    ] });
     // The network's view draws its parts under the diagram's keys.
     s.opening(a.current, b.current, this.find('service:edge')!, this.find('service:balancer')!);
 

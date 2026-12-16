@@ -84,14 +84,13 @@ export default explain({
           return coffeePicture(s.drawing, liveBig(coffeeLayout('frother').bounds), 'frother', { follow: st.current ?? [], lit: [] });
       }
     };
-    const main = s.view((st, _, sh) => (drawn = picture(st, sh)).group);
+    const draw = (st: Model, _: unknown, sh: Shown) => (drawn = picture(st, sh)).group;
     const describe = () => drawn.words.join('; ');
     const fresh = async (chapter: Chapter) => {
       await s.clear({ runTime: 0.35 });
       this.state = { current: null };
       this.shown = { chapter };
-      main.rebuild();
-      await s.present({ add: main, describe, runTime: 0.6 });
+      await s.present({ add: draw, describe, runTime: 0.6 });
     };
     const morph = async (chapter: Chapter) => {
       await s.present({ shown: { chapter }, match: byKey, staged: chapter === 'frother', runTime: 1.2 });
@@ -122,7 +121,7 @@ export default explain({
         // 0.35 s to leave, 0.8 s along the arrow, 0.5 s to arrive.
         runTime: 1.65,
         transition: t => {
-          const before = having(t.before, 'config'), after = having(t.after, 'config'), c = t.choreograph(main);
+          const before = having(t.before, 'config'), after = having(t.after, 'config'), c = t.choreograph();
           const was = followed(before), now = followed(after);
           const leaving = was.filter((id) => !now.includes(id)), entering = now.filter((id) => !was.includes(id));
           // One token per state that handled the event, travelling its arrow.
@@ -149,7 +148,7 @@ export default explain({
       // The flat machine's transitions beyond the plain cycle's, from the model.
       predict: { options: ['1', '2', '4', '5'], answer: String(coffeeFlat.transitions - coffeePlain) },
       caption: 'The coffee machine is always in exactly one of four boxes. Each box is a state, each arrow a transition. START, GROUND, BREWED and TAKE lead back to the beginning. The power switch breaks that tidy cycle because it should work at any stage.',
-      add: main, describe, runTime: 0.7,
+      draw, describe, runTime: 0.7,
     });
 
     // 2. Shared behaviour is copied.

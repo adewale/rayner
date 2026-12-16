@@ -199,12 +199,14 @@ When every event follows the same motion rule, pass one function to the machine.
 For instance, every command in [Just Bash](https://github.com/adewale/rayner/blob/main/scenes/explainers/just-bash/scene.ts) runs on the same chain.
 
 ```ts
-transition: t => commandRuns(t.choreograph(chain)),
+transition: t => commandRuns(t.choreograph()),
 ```
 
 Rayner supplies `t.event`, `t.before` and `t.after` when that event plays. The model's
 event list determines which events receive the rule. A refused event never plays it.
 For a few exceptions, supply a map instead. Other events keep the default keyed morph.
+
+With one drawing, `t.choreograph()` uses it automatically. With several, pass the picture you want to animate. The model still supplies a single outcome for them all.
 
 The transition's `t.choreograph(view)`
 names the keyed parts of a view's picture and of its target, and each call animates some of

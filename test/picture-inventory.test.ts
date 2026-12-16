@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Scene, Rectangle, Group, keyed } from '../src/index.ts';
 import { NullSink } from '../src/timeline.ts';
-import { Machine, stage, view } from '../explain/index.ts';
+import { Machine, stage } from '../explain/index.ts';
+import { view } from '../explain/view.ts';
 import { pictureInventory, picturePath } from '../tools/lib/explain-picture-inventory.ts';
 import { exploreMachines } from '../tools/lib/explain-check.ts';
 import { collectProject } from '../tools/lib/explain-project.ts';
@@ -59,9 +60,9 @@ test('public checker enumerates bounded pictures without replaying result histor
   assert.equal(calls, 255);
 });
 
-const responseScene = (fails: boolean) => `import{Scene,Group,Rectangle,keyed}from'rayner';import{Machine,view,stage}from'rayner/explain';
+const responseScene = (fails: boolean) => `import{Scene,Group,Rectangle,keyed}from'rayner';import { Machine, stage } from 'rayner/explain';
 export default class Responses extends Scene{static meta={id:'responses'};state={ready:true};shown={result:{color:'#00ff00'}};
-async construct(){const s=stage(this,{heading:false});const picture=view(this,(_st,sh)=>new Group(keyed(new Rectangle({width:2,height:2,fill:sh.result?.color??'#00ff00',stroke:'none'}),'mark')));
+async construct(){const s=stage(this,{heading:false});const picture=await s.present({add:(_st,_,sh)=>new Group(keyed(new Rectangle({width:2,height:2,fill:sh.result?.color??'#00ff00',stroke:'none'}),'mark')),runTime:0});
 s.keep(picture,{describe:()=> 'response'});const machine=new Machine(this,{start:this.state,views:[picture],events:['red','blue'],next:st=>({...st}),runTime:.2,
 result:({event})=>({color:event==='red'?'#ff0000':'#0000ff'}),${fails ? "transition:{blue:()=>{throw new Error('interrupted reader event')}}," : ''}});
 await this.step('offer');machine.offer();await this.wait(.1);}}`;

@@ -112,9 +112,12 @@ export default explain({
     });
     this.state = { ...base, note: 'column', band: true, members: members.map((m) => m.z), gaps: jumps };
     // Both pictures are drawn from this.state, so every resting picture is the state it shows.
-    const table = keyed(s.view(state => drawTable(state, followed)), 'periodic:table');
-    const notes = keyed(s.view(state => drawNotes(state, followed)), 'periodic:notes');
-    await s.present({ add: [table, notes], runTime: 0.8, describe: () => sayPeriodic(this.state, followed) });
+    const [table, notes] = await s.present({ add: [
+      (state: PeriodicState) => drawTable(state, followed),
+      (state: PeriodicState) => drawNotes(state, followed),
+    ], runTime: 0.8, describe: () => sayPeriodic(this.state, followed) });
+    keyed(table, 'periodic:table');
+    keyed(notes, 'periodic:notes');
     const show = (state: PeriodicState, runTime: number) =>
       s.present({ state, runTime, match: samePlace, staged: false });
 

@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene, Transform } from '../src/index.ts';
-import { Machine, stage, view } from '../explain/index.ts';
+import { Machine, stage } from '../explain/index.ts';
+import { view } from '../explain/view.ts';
 import { card } from '../explain/drawing.ts';
 import { traceRun } from '../src/trace.ts';
 import { observedValue } from '../explain/internal.ts';

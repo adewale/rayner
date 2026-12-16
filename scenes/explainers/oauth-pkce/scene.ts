@@ -1,4 +1,4 @@
-import { Text, Arrow, Dot, AnimationGroup, Succession, FadeIn } from '../../../src/index.ts';
+import { Text, Arrow, Dot, AnimationGroup, Succession } from '../../../src/index.ts';
 import type { Choreography, DiagramPicture, View } from '../../../explain/index.ts';
 import type { ScheduledAnimation } from '../../../src/index.ts';
 import { explain, setting, regionBox, Machine, having } from '../../../explain/index.ts';
@@ -239,19 +239,18 @@ export default explain({
     this.shown = {};
     /** The sign-in the machine plays: the state from here on. */
     const signIn = (st: OAuthState) => having(st, 'requested');
-    const sheet = s.view((st, drawing) => signInPicture(signIn(st), drawing));
-    s.keep(sheet, { describe: () => signInWords(signIn(this.state)) });
     // Checked on every frame, and through every transition from every state rayner check reaches: a code bound to a
     // challenge never gives the malicious app a token, in the model or in the picture.
     this.addInvariant('a code bound to a challenge gives the malicious app no token', (scene) => {
       if (scene !== this) return false;
       const st = this.state;
       if (!('requested' in st) || typeof st.requested !== 'boolean') return false;
-      const said = sheet.current.find('sign-in:label:app-answer')?.family().some((m) => m instanceof Text && m.text === 'Access token') ?? false;
+      const said = scene.find('sign-in:label:app-answer')?.family().some((m) => m instanceof Text && m.text === 'Access token') ?? false;
       if (st.challenge !== null && (st.app.answer === 'Access token' || said)) return 'the malicious app holds a token for a code bound to a challenge';
       return true;
     });
-    await this.play(new FadeIn(sheet, { runTime: 0.4 }));
+    const sheet = await s.present({ add: (st, drawing) => signInPicture(signIn(st), drawing),
+      describe: () => signInWords(signIn(this.state)), runTime: 0.4 });
 
     const travel = (c: Choreography, id: MessageId, color: string): ScheduledAnimation[] => {
       const message = c.travel(`sign-in:token:${id}`, new Dot({ radius: 0.1, color }), (c.to(`sign-in:msg:${id}`) as Arrow).line, { appear: 0.15, move: 0.7, leave: 0.2 });
@@ -272,7 +271,7 @@ export default explain({
       // A token request travels there and its answer back (2.6 s); any other message travels once (1.4 s).
       runTime: ({ event }) => (event.endsWith('REDEEMS') ? 2.7 : 1.55),
       transition: t => {
-        const after = signIn(t.after), c = t.choreograph(sheet);
+        const after = signIn(t.after), c = t.choreograph();
         // Each message travels from its sender to its receiver as a dot in the colour of what it carries, drawing
         // its arrow; then its label comes in, and the notes under the parties follow.
         const moves = SENDS[t.event].flatMap((id) => travel(c, id, tokenColor(id, after, s.drawing)));

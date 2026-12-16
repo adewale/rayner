@@ -10,7 +10,7 @@ shows the same idea written by hand as an ordinary `Animation`.
 One model quantity should decide several drawings at once: a day decides the orbit,
 chart cursor and readout; an elapsed time decides the bucket's level and the chart's
 climb. Animated separately, the pictures can disagree between endpoints, and a
-`View.sync` morphs between two endpoint pictures without evaluating the model in
+morph interpolates between endpoint pictures without evaluating the model in
 between.
 
 The engine already gives the guarantee this needs. A frame is

@@ -3,9 +3,11 @@
 // anchor, registers no updater (so seeks skip its frames), and the picture at
 // every step is what the state renders (the fidelity helper).
 import { test } from 'node:test';
-import type { Stage, SyncOptions } from '../explain/index.ts';
+import type { Stage } from '../explain/index.ts';
+import type { SyncOptions } from '../explain/view.ts';
 import { ViewSync } from '../explain/view.ts';
-import { view, having, stage } from '../explain/index.ts';
+import { having, stage } from '../explain/index.ts';
+import { view } from '../explain/view.ts';
 import type { View } from '../explain/index.ts';
 import { card, described, emphasised } from '../explain/drawing.ts';
 import { emphasisOf, partsSeen } from '../explain/look.ts';
@@ -677,12 +679,12 @@ test('stage views draw in stage coordinates unless the author fixes an anchor', 
     override shown = { y: -2 };
     override async construct() {
       const s = stage(this, { style: 'github-light', direction: 'rtl' });
-      const free = s.view((state, drawing, shown) => {
+      const free = await s.present({ add: (state, drawing, shown) => {
         assert.equal(drawing.look.ink, s.look.ink);
         assert.equal(drawing.direction, 'rtl');
         return new Text(String(state.x)).moveTo([state.x, shown.y]);
-      });
-      const held = s.view(st => new Text(String(st.x)).moveTo([st.x, 0]), 'center');
+      } });
+      const held = view(this, st => new Text(String(st.x)).moveTo([st.x, 0]), { place: 'center' });
       this.state.x = 3;
       this.shown.y = -1;
       free.rebuild();

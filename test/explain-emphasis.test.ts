@@ -9,7 +9,8 @@ import { NullSink, renderFrame } from '../src/timeline.ts';
 import { toSvgString } from '../src/svg.ts';
 import { SnapshotSink } from '../src/svg.ts';
 import { traceScene, loadFonts } from '../explain/testing.ts';
-import { stage, view } from '../explain/index.ts';
+import { stage } from '../explain/index.ts';
+import { view } from '../explain/view.ts';
 import { described } from '../explain/drawing.ts';
 import { bindSnapshots } from '../explain/internal.ts';
 import { Diagram } from '../explain/diagrams.ts';
@@ -421,7 +422,7 @@ test('a card drawn lit and code drawn lit carry their bar on the row or lines, a
 test('a view of a card or code is described as that card or code, and a describe speaks for the rest', async () => {
   const { card: cardPicture, code } = await import('../explain/drawing.ts');
   const { Group } = await import('../src/index.ts');
-  const { view } = await import('../explain/index.ts');
+  const { view } = await import('../explain/view.ts');
   class Described extends Scene {
     override async construct() {
       const s = stage(this);

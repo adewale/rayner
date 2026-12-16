@@ -271,12 +271,12 @@ test('prepared real Mermaid captures follow model state in the built browser rea
   let server: Awaited<ReturnType<typeof serve>> | undefined;
   try {
     const file = join(directory, 'scene.ts');
-    await writeFile(file, `import {Scene} from 'rayner'; import {stage,view} from 'rayner/explain';
+    await writeFile(file, `import {Scene} from 'rayner'; import { stage } from 'rayner/explain';
       export default class Captures extends Scene { static meta={id:'prepared-reader',title:'Prepared captures'}; state={source:0}; async construct(){
         const s=stage(this,{heading:false}); const sources=${JSON.stringify(specs)};
-        const draw=await s.prepareDiagrams(sources); const v=view(this,st=>draw(sources[st.source]),{place:false});
-        this.add(v); await this.step('before',{caption:'The first disk.'});
-        this.state.source=1; await this.play(v.sync()); await this.step('after',{caption:'The second disk.'});
+        const draw=await s.prepareDiagrams(sources); const v=await s.present({add:st=>draw(sources[st.source]),runTime:0});
+         await this.step('before',{caption:'The first disk.'});
+        await s.present({change:{source:1}}); await this.step('after',{caption:'The second disk.'});
       }}
     `);
     await writeSnapshots(join(directory, 'scene'), Object.fromEntries(entries));

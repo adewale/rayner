@@ -26,7 +26,7 @@ import { reviewScene } from '../../tools/lib/explain-review-scene.ts';
  * bright, and another adds a note when bright, readable at a 1280 px stage but small and far from
  * the lamp, so on a phone neither the whole picture nor the step's close-up reads it.
  */
-const lamp = (defect: boolean) => `import{Scene,Text,Group,Rectangle,keyed}from'rayner';import{Machine,refuse,view}from'rayner/explain';import { stage } from 'rayner/explain';import { settingsOf } from 'rayner/testing';
+const lamp = (defect: boolean) => `import{Scene,Text,Group,Rectangle,keyed}from'rayner';import { Machine, refuse } from 'rayner/explain';import { stage } from 'rayner/explain';import { settingsOf } from 'rayner/testing';
 const LEVELS=['off','dim','bright'];
 export default class Lamp extends Scene{
   static meta={id:'lamp',title:'A lamp a reader can switch'};
@@ -34,14 +34,14 @@ export default class Lamp extends Scene{
   state={level:0};
   async construct(){
     const s=stage(this),tiny=${defect ? "settingsOf(this).label==='tiny'" : 'false'},far=${defect ? "settingsOf(this).label==='far'" : 'false'};
-    const picture=view(this,(st)=>{
+    const picture=await s.present({add:(st)=>{
       const word=new Text('lamp '+LEVELS[st.level],{fontSize:tiny&&st.level===2?0.1:0.6});keyed(word,'lamp:word');
       const parts=[new Rectangle({width:4,height:1.2}),word];
       if(far&&st.level===2)parts.push(keyed(new Text('bright, its brightest',{fontSize:0.18}).moveTo([-5.6,-3.6]), 'lamp:note'));
       return keyed(new Group(...parts), 'lamp');
-    });
+    },runTime:0});
     s.keep(picture,{describe:()=>picture.texts.join(' ')});
-    this.add(picture);
+
     const machine=new Machine(this,{start:{level:0},events:['UP','DOWN'],labels:{UP:'Brighter'},
       next:(st,e)=>e==='UP'?(st.level<2?{level:st.level+1}:refuse('It is as bright as it goes')):(st.level>0?{level:st.level-1}:refuse('It is off')),
       views:[picture],runTime:0.3});
@@ -108,9 +108,9 @@ test(distinctState ? 'both immediate responses beyond a tiny model limit are rev
   const browser = await launch();
   let server: Awaited<ReturnType<typeof serve>> | undefined;
   try {
-    await writeFile(join(dir, 'scene.ts'), `import{Scene,Group,Rectangle,keyed}from'rayner';import{Machine,view,stage}from'rayner/explain';
+    await writeFile(join(dir, 'scene.ts'), `import{Scene,Group,Rectangle,keyed}from'rayner';import { Machine, stage } from 'rayner/explain';
 export default class Responses extends Scene{static meta={id:'responses'};state={ready:true};shown={result:{color:'#00ff00'}};
-async construct(){const s=stage(this,{heading:false});const picture=view(this,(_st,sh)=>new Group(keyed(new Rectangle({width:2,height:2,fill:sh.result?.color??'#00ff00',stroke:'none'}),'response')));
+async construct(){const s=stage(this,{heading:false});const picture=await s.present({add:(_st,_,sh)=>new Group(keyed(new Rectangle({width:2,height:2,fill:sh.result?.color??'#00ff00',stroke:'none'}),'response')),runTime:0});
 s.keep(picture,{describe:()=> 'response'});const machine=new Machine(this,{start:this.state,views:[picture],events:['red','blue'],limit:1,next:${distinctState ? "(_st,event)=>({ready:event==='red'})" : 'st=>({...st})'},runTime:.2,result:({event})=>({color:event==='red'?'#ff0000':'#0000ff'})});
 await this.step('offer');machine.offer();await this.wait(.1);}}`);
     const project = await collectProject(dir, {write: false});

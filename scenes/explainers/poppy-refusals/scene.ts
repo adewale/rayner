@@ -70,7 +70,7 @@ export default explain({
 
     /** A request sets off: its lane lights, the ticket leaves the agent's seal along the lane, and a refused one meets the barrier. */
     const request = (t: Transition<World, RefusalEvent>) => {
-      const c = t.choreograph(world), { y, mcpShown } = laneOfWorld(t.after);
+      const c = t.choreograph(), { y, mcpShown } = laneOfWorld(t.after);
       // When the MCP lane comes or goes, the lanes are re-laid: cross-fade them rather than slide them.
       const relaid = mcpShown !== laneOfWorld(t.before).mcpShown;
       const relay = (): Beat[] => relaid ? [new AnimationGroup([
@@ -82,7 +82,7 @@ export default explain({
     };
     /** The agent answers: the remedy lights on the rail, its product travels from where it comes from, then the request goes again and docks. */
     const answer = (t: Transition<World, RefusalEvent>) => {
-      const c = t.choreograph(world), last = t.after.last!, { route, y } = laneOfWorld(t.after);
+      const c = t.choreograph(), last = t.after.last!, { route, y } = laneOfWorld(t.after);
       const sendAgain = flight(c, 'ticket', [launchAt(y)], { move: 0.8 });
       const apiKey = () => flight(c, 'agent:key', keyRoute(y, c.to('lane:api:name'), c.to('agent:key')).slice(0, -1), { move: 0.9 })();
       const product = (): Beat[] => {
@@ -114,7 +114,15 @@ export default explain({
       };
       return beats(c, () => [...product(), ...sendAgain()], { fresh: ['ticket', 'barrier', 'outcome', 'panel', 'slip:leader', 'slip:ring'], lead: RAIL_PARTS });
     };
-    const world = s.view(drawWorld);
+    const world = await s.present({ id: 'turned-back', draw: drawWorld, describe: () => sayWorld(this.state, this.shown),
+      title: 'The shop refuses your jacket exchange',
+      line: 'Keep what still works. Which repair would you try first?',
+      caption: `Your AI agent asks the shop to exchange a jacket. Poppy, the Personal Agent Protocol, separates two proofs. A signed seal identifies the agent and the Session that holds your cart. An access token is the key to your account. The key expired overnight. The seal is good and the agent still holds a valid refresh token. That surviving proof gives the agent a way back.`,
+      predict: {
+        options: [FIX_NAME.refresh, FIX_NAME['sign-in'], FIX_NAME['new-session']],
+        answer: FIX_NAME.refresh,
+      },
+    });
     const machine = new Machine(this, {
       events: REFUSAL_EVENTS,
       labels: {
@@ -122,7 +130,6 @@ export default explain({
         'old-copy': 'Old poppy.json', 'too-fast': 'Send too fast', mcp: 'Ask the MCP server', answer: 'Agent answers',
       },
       next,
-      views: [world],
       motion: ({event, before, after}) => {
         const lane = laneOfWorld(after).mcpShown ? 'mcp-mcp' : 'api';
         const context = [`lane:${lane}:line`, `lane:${lane}:name`, 'agent:station', 'agent:name'];
@@ -150,16 +157,8 @@ export default explain({
       return { cart: result.cart, reply: last.reply, fix: last.fix, again: last.again };
     };
     const expired = answered('expire');
+    if (expired.fix !== 'refresh') throw new Error('The expired token must be repaired by refreshing it');
 
-    await s.present({ id: 'turned-back', draw: world, describe: () => sayWorld(this.state, this.shown),
-      title: 'The shop refuses your jacket exchange',
-      line: 'Keep what still works. Which repair would you try first?',
-      caption: `Your AI agent asks the shop to exchange a jacket. Poppy, the Personal Agent Protocol, separates two proofs. A signed seal identifies the agent and the Session that holds your cart. An access token is the key to your account. The key expired overnight. The seal is good and the agent still holds a valid refresh token. That surviving proof gives the agent a way back.`,
-      predict: {
-        options: [FIX_NAME.refresh, FIX_NAME['sign-in'], FIX_NAME['new-session']],
-        answer: FIX_NAME[expired.fix],
-      },
-    });
     await play();
 
     const bare = healthy('exchange', { token: false });

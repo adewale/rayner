@@ -271,7 +271,6 @@ export default explain({
     // And back: the table fades out, and the map, with the attacker's browser now on it, fades in.
     await s.clear({ runTime: 0.6 });
     this.shown = { attacker: true };
-    world.rebuild();
     await s.present({ add: world, describe: () => sayWorld(this.state, this.shown), runTime: 0.7 });
     await play();
 

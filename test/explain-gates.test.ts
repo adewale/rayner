@@ -73,11 +73,11 @@ test('view fidelity compares rendered paint, paths and clips, with clean and pos
   };
   for (const [name, alter] of Object.entries(alterations)) await t.test(name, async () => {
     const source = scene(`await this.step('one',{caption:'The count is one.'});
-      const picture=view(this,st=>new Group(new Text('Count '+st.n,{fontSize:0.8}).shift([0,2]),
+      const picture=await s.present({add:st=>new Group(new Text('Count '+st.n,{fontSize:0.8}).shift([0,2]),
         new Polygon([[-1,-1],[1,-1],[1,1],[-1,1]],{fill:'#ff0000',stroke:'#000000',strokeWidth:0.05})
-        ${name === 'paint-order' ? ",new Polygon([[-1,-1],[1,-1],[1,1],[-1,1]],{fill:'#0000ff',stroke:'#000000',strokeWidth:0.05})" : ''}),{place:false});
-      this.add(picture);const shape=picture.current.children[1];${alter}await this.wait(0.1);`,
-      `import{Group,Polygon}from'rayner';import{view}from'rayner/explain';`, 'state={n:1};');
+        ${name === 'paint-order' ? ",new Polygon([[-1,-1],[1,-1],[1,1],[-1,1]],{fill:'#0000ff',stroke:'#000000',strokeWidth:0.05})" : ''}),runTime:0});
+      const shape=picture.current.children[1];${alter}await this.wait(0.1);`,
+      `import{Group,Polygon}from'rayner';`, 'state={n:1};');
     const dir = await write(source);
     if (name === 'clean' || name === 'equivalent') await checked(dir);
     else await assert.rejects(checked(dir), /Views in the scene/, name);
@@ -314,7 +314,7 @@ const gates: { gate: string; source: string; message: RegExp; snapshots?: () => 
     // The authored run never draws the diagram (the box grows to 2 wide); a reader's second press does,
     // so the page, built without diagram code since no scenario made a diagram, could not draw it.
     gate: "a diagram only a reader's event draws",
-    source: `import{Scene,Rectangle,keyed}from'rayner';import{stage,Machine,view,Diagram}from'rayner/explain';const snap=${JSON.stringify(smallLabel())};export default class Reader extends Scene{async construct(){const s=stage(this);this.state={n:0};const v=view(this,(st)=>st.n>1?new Diagram(this,snap.spec,snap).root:keyed(new Rectangle({width:1+st.n,height:1}), 'box'));const m=new Machine(this,{start:{n:0},events:['UP'],next:(st)=>({n:Math.min(2,st.n+1)}),views:[v]});await this.step('one',{caption:'Press up.'});await s.present({ add: v, describe:'box' });await this.play(m.sendSequence(['UP']));}}`,
+    source: `import{Scene,Rectangle,keyed}from'rayner';import { stage, Machine, Diagram } from 'rayner/explain';const snap=${JSON.stringify(smallLabel())};export default class Reader extends Scene{async construct(){const s=stage(this);this.state={n:0};const v=await s.present({add:(st)=>st.n>1?new Diagram(this,snap.spec,snap).root:keyed(new Rectangle({width:1+st.n,height:1}), 'box'),runTime:0});const m=new Machine(this,{start:{n:0},events:['UP'],next:(st)=>({n:Math.min(2,st.n+1)}),views:[v]});await this.step('one',{caption:'Press up.'});s.keep(v,{describe:'box'});await this.play(m.sendSequence(['UP']));}}`,
     message: /Diagrams .*: a reader's event draws a diagram no scenario draws, so the page, built without diagram code, cannot draw it; draw the diagram in a scenario too/,
   },
   {

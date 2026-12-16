@@ -19,7 +19,7 @@ await this.play(new Transform(before, after, { match: (part) => part.style.fill 
 
 A matched transform's other options are `ordered`, `staged` and `fadeMismatches`
 ([below](#what-unmatched-parts-do)), and its `replace` is on unless you say
-otherwise ([the options](ANIMATIONS.md#transform-and-its-options)). `View.sync()`
+otherwise ([the options](ANIMATIONS.md#transform-and-its-options)). `s.present`
 and a machine's views take the same `match` ([views](VIEWS.md#match)).
 
 ## Which key
@@ -62,9 +62,9 @@ the identity. `statecharts` uses `text: 'whole'`.
 import { Transform } from 'rayner';
 await this.play(new Transform(before, after, { match: 'key' }));
 // A relabelled node's old name fades and the new one fades in at full size
-diagram.sync({ match: { by: 'key', text: 'whole' } });
+await s.present({ shown, match: { by: 'key', text: 'whole' } });
 // Keyed cells keep their identity; the same word elsewhere stays put instead of fading
-table.sync({ match: { by: 'key', fallback: (part) => part.parent instanceof Text ? `${part.parent.text}@${where(part.parent)}` : undefined } });
+await s.present({ state, match: { by: 'key', fallback: (part) => part.parent instanceof Text ? `${part.parent.text}@${where(part.parent)}` : undefined } });
 ```
 
 `mobject.find(key)` and `scene.find(key)` return the first part with a key,
@@ -80,8 +80,8 @@ picture works this way). Pass a
 fallback to keep unkeyed parts that are the same thing in the same place
 (`periodic-groups` keys them by their words or size and position). The root's
 own key, and keys above it, are never read: they would make every part one
-component and reduce the morph to matching by index. `View.sync()` matches by
-`'key'` unless told otherwise ([views](VIEWS.md#match)), and a
+component and reduce the morph to matching by index. `s.present` matches by
+`{ by: 'key', text: 'whole' }` unless told otherwise ([views](VIEWS.md#match)), and a
 [machine](MACHINES.md)'s views morph by `{ by: 'key', text: 'whole' }` unless the
 machine says otherwise, so the parts that stay through an event keep their identity.
 
