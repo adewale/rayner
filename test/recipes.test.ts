@@ -8,7 +8,8 @@ import ContinuousScene, { orbit, makeOrbit, FollowAngle } from '../recipes/conti
 import { outputs, recipes } from '../recipes/render.ts';
 import { SampledOrbit, MorphedOrbit, invariantFailures } from '../recipes/invariants.ts';
 import SharedOrbit from '../recipes/shared-orbit.ts';
-import HowRaynerWorks from '../recipes/how-rayner-works/scene.ts';
+import '../recipes/how-rayner-works/model.test.ts';
+import '../recipes/how-rayner-works/scene.test.ts';
 
 test('document recipe accepts data, computes both routes, and exposes the model result in picture text and trace', async () => {
   for (const cached of [false, true]) {
@@ -169,46 +170,4 @@ test('a claim that reads a misspelt key finds nothing on every frame: it is repo
   assert.deepEqual(result.failures, []);
   assert.deepEqual(result.vacuous, ['the dot stays on its circle']);
   assert.equal(result.held['the dot stays on its circle'], undefined);
-});
-
-test('a move preserves the vacancy count and a departure changes it in the accessible picture', async () => {
-  const trace = await traceScene(HowRaynerWorks);
-  assert.deepEqual(trace.steps.map(stop => stop.after), [
-    { ada: 'A', bo: true }, { ada: 'B', bo: true }, { ada: 'B', bo: false },
-  ]);
-  assert.deepEqual(['row', 'move', 'leave'].map(step => pictureWordsAt(trace, step).full), [
-    'Ada in A. Bo in C. One seat free.',
-    'Ada in B. Bo in C. One seat free.',
-    'Ada in B. Bo is away. Two seats free.',
-  ]);
-});
-
-test('Ada crosses the gap while the seats, Bo and the vacancy sign stay put', async () => {
-  const trace = await traceScene(HowRaynerWorks);
-  const move = trace.steps.find(step => step.step === 'move')!;
-  const before = await renderFrame(HowRaynerWorks, move.frame0 - 1);
-  const center = (scene: Scene, key: string) => {
-    const found = scene.familyMembers().filter(m => m.key === key);
-    assert.equal(found.length, 1, key);
-    return found[0]!.center();
-  };
-  const [a] = center(before, 'seat:A'), [b] = center(before, 'seat:B');
-  assert.ok(Math.abs(center(before, 'Ada')[0] - a) < 1e-6);
-  let sawTravel = false, last = a;
-  const scene = new HowRaynerWorks({
-    async frame(at) {
-      assert.ok(at instanceof HowRaynerWorks);
-      if (at.state.ada !== 'B' || !at.state.bo) return;
-      for (const key of ['seat:A', 'seat:B', 'seat:C', 'Bo', 'vacancies']) {
-        assert.deepEqual(center(at, key), center(before, key), key);
-      }
-      const [x] = center(at, 'Ada');
-      assert.ok(last <= x && x <= b);
-      if (a + 0.1 < x && x < b - 0.1) sawTravel = true;
-      last = x;
-    },
-  });
-  await scene.run();
-  assert.ok(sawTravel);
-  assert.equal(last, b);
 });

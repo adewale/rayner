@@ -25,7 +25,7 @@ export default explain({
 
 Start with the [narrative](DOMAIN-MODEL.md). A list of examples needs no model setup or drawing code. Rayner turns named text, number and boolean fields into labelled rows.
 
-When an earlier decision affects the next one, supply a `model` function that returns the initial facts and a `draw` function or list of functions that reads them. With these shared drawings, a narrative step can keep the facts, replace the whole `state`, or `change` just the named fields. For live controls, supply `events` and `next` and use `send` for guided moves. The [cinema](../recipes/how-rayner-works/scene.ts) uses the same rules for both.
+When an earlier decision affects the next one, supply a `model` function that returns the initial facts and a `draw` function or list of functions that reads them. With these shared drawings, a narrative step can keep the facts, replace the whole `state`, or `change` just the named fields. For live controls, supply `events` and `next` and use `send` for guided moves. [Hanoi](../scenes/tutorial/hanoi/scene.ts) uses the same rules for both. For a [geometric proof](../recipes/how-rayner-works/scene.ts), a timed `change` can slide the pieces without defining any events.
 
 Give `narrative` a list, or return the list from `narrative(s, options)` when the story depends on settings. [Hanoi](../scenes/tutorial/hanoi/scene.ts) uses the number of disks to plan its moves. For custom choreography, use an async narrative and `await s.present(step)` or `await s.present(list, options)`.
 

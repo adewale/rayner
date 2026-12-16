@@ -1,22 +1,22 @@
-# How does Rayner keep two pictures in agreement?
+# Why does Pythagoras’s theorem work?
 
-- **Reader:** Someone about to make a first interactive explanation.
-- **Answer:** Rayner draws both pictures from the same state and animates the differences
-- **Changed condition:** First move Ada between two seats. Then have Bo leave the row.
-- **Reader's own work:** Predict the sign, then find two arrangements with the same sign.
-- **Checked against:** The four arrangements and every allowed and refused action in model.test.ts.
+- **Reader:** Someone who can find the area of a square and knows the angles of a triangle add to 180°.
+- **Answer:** The same uncovered area gives a² + b² = c²
+- **Changed condition:** Arrange four copies of a right triangle into two rectangles while keeping the outer square fixed.
+- **Reader's own work:** Scrub the slides, count the gaps and vary one leg. Find the step where the right angle matters.
+- **Checked against:** The geometry checks in model.test.ts measure the pieces, gaps and intermediate positions independently.
 - **Grounding:** none
-- **Leaves out:** A real cinema has more seats. Ada stays in A or B and Bo can only use C.
+- **Leaves out:** The drawings use a few lengths. The argument works for any positive leg lengths in a Euclidean plane.
 
 ## Check yourself
 
-1. Ada is in B and Bo is out. Can you restore the opening sign without restoring the opening row?
-   Bring Bo back to C. The sign reads one seat free, but A is empty instead of B.
-2. Now suppose Ada can leave too. Could the same two facts still describe every row?
-   No. A choice between A and B has no way to say Ada is away. Give her an away option and count everyone still here when drawing the sign.
-3. A shopping basket shows a total price and a list of items. What would you keep to reconstruct both?
-   Keep each item, quantity and price. Swapping one book for another of the same price changes the list but leaves the total alone.
+1. Why would four equal edges alone be insufficient?
+   A rhombus can lean. Here the two acute angles alongside each gold corner add to 90°, leaving a right angle.
+2. What if one triangle overlapped another?
+   Together they would cover less of the frame. We could no longer subtract four whole triangles in that arrangement.
+3. A ladder reaches 4 metres up a wall from a point 3 metres away on level ground. How long is it?
+   The wall and ground meet at a right angle. The square on the ladder has area 9 + 16 = 25 square metres, so the ladder is 5 metres long.
 
 ## Why this explainer
 
-Two arrangements can give the same count. Moving Ada makes the information the sign discards visible. Bo's departure tests whether the two pictures still agree.
+Keep the original gap visible so a reader can compare areas without remembering a vanished shape. Sliding each piece preserves its size. The two final arrangements alone suffice to check the proof.

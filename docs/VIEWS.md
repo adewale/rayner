@@ -16,18 +16,18 @@ A fade, a moving label or a cut can help someone follow a change. It does not by
 
 ## Selecting pictures
 
-What does the sign by a cinema door leave out? Start with the sign. Then let readers see the seats. Keep the sign in place so they can see whether it changes when someone moves.
+Suppose you want to show the original square in [Pythagoras’s theorem](../recipes/how-rayner-works/scene.ts) before bringing in a second frame. Start with four copies and `slide: 0`. Reuse the first drawing so the reader keeps a fixed reference.
 
 ```ts
 const narrative = [
-  { id: 'sign', title: 'One seat free', caption: 'Which seat?', draw: sign },
-  { id: 'row', title: 'Look inside', caption: 'The gap is on the left.', draw: [sign, seats] },
-  { id: 'move', title: 'A different gap', caption: 'Ada moved. The sign still says one.',
-    change: { row: ['Ada', null, 'Bo'] } },
+  { id: 'gap', title: 'One square', caption: 'Each edge has length c.', draw: original },
+  { id: 'copy', title: 'Two equal frames', caption: 'Compare the gaps.', draw: [original, rearranged] },
+  { id: 'slide', title: 'The first rectangle', caption: 'The gap changes shape.',
+    change: { slide: 1 } },
 ];
 ```
 
-Here the starting row is `[null, 'Ada', 'Bo']`. Give `explain` that model and the list. Reuse the same drawing function wherever the same picture should stay. Omitting `draw` keeps the current selection. To remove only the sign, select `draw: seats`. Keep a shared drawing at the top level when the selection never changes.
+Omitting `draw` keeps the current selection. To remove the reference, select `draw: rearranged`. In the actual proof both drawings stay on screen, so they appear once at the top level.
 
 ## Stills and motion in the same story
 
@@ -90,28 +90,28 @@ When changing representations also changes an assumption, say so at the transiti
 
 ## One change, several pictures
 
-In the [cinema](../recipes/how-rayner-works/scene.ts), the seating plan and the sign read the same facts. Start with Ada in A and Bo in C. Let the reader try two different actions from the same row.
+In the [proof](../recipes/how-rayner-works/scene.ts), change the length of a to resize the triangles in both pictures. Now scrub through the first slide. Only the right arrangement moves. Both drawings receive the same facts, but the reference always draws the starting positions.
 
 ```ts
 await s.present([
-  { id: 'row', title: 'One free seat', caption: 'What will the sign say if Ada moves?' },
-  { id: 'move', title: 'A different seat is free', send: ['Move Ada'], live: true,
-    caption: 'Move Ada back, then undo. Now let Bo leave. Which action changes the count?' },
-], { draw: [seats, sign], events, next });
+  { id: 'square', title: 'Equal frames', caption: 'Each frame contains four triangles.' },
+  { id: 'slide', title: 'One rectangle', change: { slide: 1 }, runTime: 2,
+    caption: 'Compare the area covered with the area revealed.' },
+], { draw: [original, rearranged] });
 ```
 
-Each drawing takes `(state, context, shown)`. For a recording, keep `draw: [seats, sign]`, omit `events`, `next` and `live`, and replace `send` with `state: { ada: 'B', bo: true }`. For a custom transition that controls the paths of several independent pictures, use [Machine](MACHINES.md).
+Each drawing takes `(state, context, shown)`. For [a puzzle with legal moves](WORKED-EXAMPLES.md#explore-a-puzzle), supply `events` and `next`, give a step its `send` list and set `live: true` where readers can try their own move. For a custom transition that controls the paths of several independent pictures, use [Machine](MACHINES.md).
 
 ### Between other animations
 
 When the story needs to mix a recorded change with other actions, enter the drawings once and supply the next facts.
 
 ```ts
-await s.present({ add: [seats, sign] });
-await s.present({ state: { ada: 'B', bo: true } });
+await s.present({ add: [original, rearranged] });
+await s.present({ state: { a: 3, b: 4, copies: 4, slide: 0 } });
 ```
 
-Without an `id`, each call continues the same step. Supply a complete `state`, a complete `shown`, or both. An omitted input keeps its value. For example, `await s.present({ shown: {} })` clears optional emphasis. To retain other fields when changing one, use `await s.present({ change: { ada: 'B' } })`.
+Without an `id`, each call continues the same step. Supply a complete `state`, a complete `shown`, or both. An omitted input keeps its value. For example, `await s.present({ shown: {} })` clears optional emphasis. To retain other fields when changing one, use `await s.present({ change: { a: 2 } })`.
 
 Rayner copies the supplied inputs when you call `present`. When it plays, it applies them together and redraws the scene's attached model pictures, including cards, code and diagrams drawn from state. An unchanged picture stays still. Give a moving part a stable key so the reader can follow it. Static objects, removed pictures and a step’s local example stay independent. Enter at least one model drawing first.
 

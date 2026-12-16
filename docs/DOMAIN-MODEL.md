@@ -1,34 +1,33 @@
 # Rayner's domain model
 
-**State → operation → new state → observable difference.**
+**What can change? What stays true? How could a reader see why?**
 
-A picture projects the state. Animation lets you follow the change. Evidence tells you how far to trust the model. Try the [sorting tutorial](TUTORIAL.md), then change only the part that no longer expresses what you mean.
+In [Pythagoras’s theorem](../recipes/how-rayner-works/scene.ts), a right triangle has legs a and b and hypotenuse c. The theorem relates three areas. Time enters the story only because sliding pieces helps us compare those areas.
 
 ## How will the reader work it out?
 
-| Author decision | In the cinema |
+| Author decision | In the proof |
 | --- | --- |
-| **Model** · What is known, and what can change? | Ada can move between A and B. Bo can leave or return to C. |
-| **Narrative** · What should the reader notice first, then reconsider? | Move Ada and let the reader see the count stay still. Then let Bo leave. Ask for a different row with the original count. |
-| **Representations** · What does each view reveal or leave out? | The plan shows which seats are empty. The sign discards their positions. |
+| **Model** · What is known, and what can change? | Four identical triangles can slide inside a fixed frame. Their legs determine their shapes. |
+| **Narrative** · What should the reader notice first, then reconsider? | Establish why the middle gap is square. Change its shape. Recover its area from two simpler squares. |
+| **Representations** · What does each view reveal or leave out? | Keep the first arrangement on the left. Move the pieces on the right so the reader can still compare the gaps. |
 
 Start with the relationship a reader could use in a new case. A single picture may be enough. A model can also be a recording or a table of observations. In [GNOME Files](https://github.com/adewale/rayner/blob/main/scenes/explainers/gnome-files/scene.ts), six people’s attempts let readers compare tasks. Deciding whether a new button would help needs a new experiment.
 
 ## What would you need to remember?
 
-The [cinema](../recipes/how-rayner-works/scene.ts) has three seats. Ada can sit in A or B. Bo takes C or stays home.
+The two leg lengths determine the triangle. Knowing them alone cannot tell us where the pieces are in the proof. The [geometry](../recipes/how-rayner-works/model.ts) uses the progress of the slides to place them.
 
-| Facts | Seating plan | Sign |
+| What changes | What follows | What stays put |
 | --- | --- | --- |
-| Ada in A, Bo here | Ada · empty · Bo | 1 seat free |
-| Ada in B, Bo here | empty · Ada · Bo | 1 seat free |
-| Ada in B, Bo away | empty · Ada · empty | 2 seats free |
+| Show all four copies | The right frame matches the reference | The first triangle |
+| Move the top right piece | A rectangle forms at bottom left | The frame and three other triangles |
+| Bring the other pair together | Two square gaps appear | The first rectangle |
+| Name the two areas | The reader sees a² and b² | Every triangle |
 
-Cover the first two columns. Could you recover the opening row from the sign? The first two rows show why that fails. Now cover the last column. You can always reconstruct it from the facts. That makes the count a good thing to **derive**.
+Derive the corners from the legs and slide progress. Keep the decision to label the gaps in `shown`. A reader can hide those labels without changing the geometry. The value of c is a conclusion, so assuming it to draw the first square would undermine the proof.
 
-The letters belong to seats. Ada's name belongs to her ticket. Giving those parts separate keys lets the reader follow her across a row that stays put. A highlight belongs in `shown` if changing it cannot change what anyone can do next.
-
-Try the same test on a basket and its total. What can you swap without changing the total? Which fact would be lost if the app saved only the price?
+For a system with rules, try **state → operation → new state → observable difference**. For instance, swap one book for another of the same price. A basket total can stay the same while its contents change. Keep enough information to reconstruct both pictures.
 
 ## Choose the smallest useful picture
 
@@ -37,10 +36,10 @@ Try the same test on a basket and its total. What can you swap without changing 
 | A few values | Give each step in `explain({ narrative: [...] })` an `example` such as `{ Requests: 4, Hits: 1 }`. Rayner draws and describes the rows. | [Sorting](../scenes/tutorial/sort) |
 | One special picture | Give that step its own `draw(state, context)`. | [An empty bucket](#a-local-example-does-not-replace-the-model) |
 | One picture across several states | Give `steps` one `draw`. Each step supplies just the state or emphasis that changes. | [Comparing policies](WORKED-EXAMPLES.md#compare-two-policies) |
-| Several pictures share facts | Pass `draw: [seats, sign]` once to `explain`. A recorded state or a move updates both. | [Cinema](../recipes/how-rayner-works/scene.ts) |
+| Several pictures share facts | Pass `draw: [original, rearranged]` once to `explain`. A change of leg length updates both. | [Pythagoras](../recipes/how-rayner-works/scene.ts) |
 | Readers choose the next move | Give the drawing the same `events` and `next` used by the model. Put the moves to play in a step’s `send` list. | [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle) |
 
-For the cinema, add a new reading of the row by adding its drawing to the list. Each function receives the same state, drawing context and presentation. Rayner handles entry, updates, reader moves and replay. When a name like `clear dog` needs a clearer button, supply `labels` as in the [Bloom filter](https://github.com/adewale/rayner/blob/main/scenes/explainers/bloom-filter/scene.ts). For a custom `transition` in `steps`, give one drawing, as in Hanoi. A [Machine](MACHINES.md) can choreograph several drawings individually.
+Each function receives the same state, drawing context and presentation. Rayner handles entry, updates, reader moves and replay. When a name like `clear dog` needs a clearer button, supply `labels` as in the [Bloom filter](https://github.com/adewale/rayner/blob/main/scenes/explainers/bloom-filter/scene.ts). For a custom `transition` in `steps`, give one drawing, as in Hanoi. A [Machine](MACHINES.md) can choreograph several drawings individually.
 
 Keep an unchanged object still unless moving it helps explain the change. Follow a disk as it moves or hold a landmark steady as the camera turns. Show events together when their timing matters. For readers using reduced motion, preserve identities, order and outcomes in the resting picture and words.
 

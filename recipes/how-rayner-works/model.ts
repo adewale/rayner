@@ -1,17 +1,18 @@
-import { refuse } from 'rayner/explain';
+type Point = [number, number];
+type Triangle = [Point, Point, Point];
+export type Board = { a: number; b: number; copies: 1 | 4; slide: number };
 
-// Ada can switch between A and B. Bo always takes C.
-export type Row = { ada: 'A' | 'B'; bo: boolean };
-export const events = ['Move Ada', 'Bo leaves', 'Bo returns'] as const;
-export const start: Row = { ada: 'A', bo: true };
-
-// Ada always has one of the first two seats. Only Bo can change the count.
-export const vacancies = ({ bo }: Row) => bo ? 1 : 2;
-
-export function next(row: Row, event: typeof events[number]) {
-  switch (event) {
-    case 'Move Ada': return { ...row, ada: row.ada === 'A' ? 'B' : 'A' } satisfies Row;
-    case 'Bo leaves': return row.bo ? { ...row, bo: false } : refuse('Bo has already left.');
-    case 'Bo returns': return row.bo ? refuse('Bo is already in C.') : { ...row, bo: true };
-  }
+// Each piece starts at its right angle. Its two legs stay parallel to the frame.
+// First slide the far corner into the near one, then bring the other two together.
+export function pieces({ a, b, slide }: Pick<Board, 'a' | 'b' | 'slide'>): Triangle[] {
+  const side = a + b;
+  const first = Math.min(1, slide), second = Math.max(0, slide - 1);
+  const x = side - b * first, y = side - a * first;
+  const up = b * second, across = a * second;
+  return [
+    [[0, 0], [a, 0], [0, b]],
+    [[side, up], [side, a + up], [a, up]],
+    [[x, y], [x - a, y], [x, y - b]],
+    [[across, side], [across, b], [b + across, side]],
+  ];
 }

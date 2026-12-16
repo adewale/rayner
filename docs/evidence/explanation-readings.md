@@ -32,13 +32,13 @@ At the cleared board, send B→C. Try A→C. A refusal names disk 1. Undo B→C 
 
 **Transfer.** Change the goal to B without moving anything. Where must the smaller tower wait, and why? C. The largest disk must be exposed on A and able to land on B. A different destination is a thought experiment. The built-in win condition remains C.
 
-### The cinema · `move`
+### Pythagoras’s theorem · `pair`
 
-If I know how many seats are free, do I know where I can sit? The guided move already preserved the sign. To compare actions from Ada in B with Bo present, a reader had to reach the departure and bring Bo back first.
+Why should the areas match? Four equal sides alone could enclose a rhombus. At each vertex of the middle gap, the two acute angles of the original triangle leave a right angle. That licenses calling the area c².
 
-From the same row, try Move Ada, Undo, then Bo leaves. The first action preserves the count, the second changes it. A reader can now run the pair at the point of doubt.
+Keep the first square visible. Drag through both slides in the second frame. The triangles fit without overlapping. Equal frames minus equal pieces leave equal areas, even if the reader jumps straight to the final arrangement.
 
-**Transfer.** A basket with one book shows £12. A second basket also shows £12. Which facts would let you reconstruct the receipts? Keep each item, quantity and price. Equal totals can hide different books. The sign and the total both discard information.
+**Transfer.** Set a to 4 so the legs are equal. The two gaps are now identical. Each gap has area 16. The original gap has area 32 and side √32. Which quantity doubled?
 
 ### Sorting as text · `add`
 

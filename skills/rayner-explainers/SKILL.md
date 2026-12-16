@@ -52,11 +52,11 @@ For [continuous changes](../../docs/VIEWS.md#one-clock-several-pictures), replac
 
 Start from something worth noticing. In [Manhattanhenge](https://github.com/adewale/rayner/blob/main/docs/evidence/manhattanhenge-field-study.md), stop one evening twice. Hold height fixed in one view and direction fixed in the other. Keep both visible while the reader changes the date. A prediction needs a clue, such as yesterday’s movement. Curiosity alone can carry the opening.
 
-When several pictures depend on the same facts, give `steps` their drawings together, as in the [cinema](../../recipes/how-rayner-works/scene.ts) with `draw: [seats, sign]`. Try one event that changes both and one that leaves a picture still. Use the same step `opening` keys to frame the comparison when it becomes live. Use `describe` if reading the labels misses the relationship. Verify the spoken result after a reader action. Reserve explicit [view handles](../../docs/VIEWS.md) for work such as a carefully timed reveal.
+When several pictures depend on the same facts, give `explain` their drawings together. In [Pythagoras’s theorem](../../recipes/how-rayner-works/scene.ts), `draw: [original, rearranged]` keeps the reference visible. Scrubbing moves pieces in one picture. Changing a leg affects both. Use `describe` when the labels alone miss the relationship. Check the spoken result after a reader action. Reserve explicit [view handles](../../docs/VIEWS.md) for work such as a carefully timed reveal.
 
 Use the [two judgments](../../docs/EXPLAINER-RUBRIC.md#two-judgments-before-editing) to pick the next edit. Where the cause is unclear, repair the example. Where the reader cannot test it, repair the interaction. Open the changed case from a fresh link and try to prove the wrong rule true.
 
-Try to make two different states look identical in one picture. In the [cinema](../../recipes/how-rayner-works/scene.ts) the same vacancy count hides which seat is empty. Show what distinguishes the two cases, then change one fact that should affect both pictures. Check the evidence on a phone and with reduced motion. [Writing guide](../../docs/WRITING.md) · [Review rubric](../../docs/EXPLAINER-RUBRIC.md)
+Distinguish what changes in the subject from what moves in the argument. A proof can use motion without a simulation. Ask whether a reader who skips the motion can still justify the conclusion. For the triangle, check both the right angles and the absence of overlaps. Never assume the result to draw its evidence. Check the evidence on a phone and with reduced motion. [Writing guide](../../docs/WRITING.md) · [Review rubric](../../docs/EXPLAINER-RUBRIC.md)
 
 ## Iterate at the scale of the edit
 

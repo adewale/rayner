@@ -51,19 +51,17 @@ In that project, start with `npx rayner init sort`. Use `npx rayner` wherever th
 
 ## How Rayner works
 
-A cinema sign says **1 seat free**. Can you tell someone where to sit? Move Ada one seat to the right. The sign stays still. Now let Bo leave. Both the row and the sign change.
+**Why does a² + b² = c²?** Put four copies of a right triangle inside a square. Each hypotenuse forms one edge of a square gap of area c². Can you turn that gap into two squares without changing its area?
 
-[Run the example](recipes/how-rayner-works/scene.ts) with `npm run rayner -- preview recipes/how-rayner-works`. Try to produce the same sign with a different empty seat. Undo a move to compare.
+[Try the proof](recipes/how-rayner-works/scene.ts) with `npm run rayner -- preview recipes/how-rayner-works`. Scrub the slides on the right. The original arrangement stays on the left so you can compare the gaps. Equal frames minus the same four triangles leave equal areas. The two new squares have areas a² and b². Try changing a.
 
-Give `explain` the rules and pictures once with `{ events, next, draw: [seats, sign] }`. A step such as `{ id: 'move', title: 'Same sign, different empty seat', caption: 'Which action changes the sign?', send: ['Move Ada'], live: true }` can invite the reader to try another move from that very row.
+The **model** gives the [positions of the triangles](recipes/how-rayner-works/model.ts). The **narrative** lets readers see the two gaps before naming their areas. The **representations** show [the original and rearranged squares](recipes/how-rayner-works/picture.ts) side by side. Sliding the pieces changes the shape of the gap while preserving its area.
 
-The **model** says who is sitting where. The **narrative** moves Ada before Bo leaves so readers can see the difference between changing seats and freeing one. The **representations** show the seating plan and the vacancy count. Rayner keeps them in sync. In this example [the rule](recipes/how-rayner-works/model.ts) knows nothing about drawing, and [the drawings](recipes/how-rayner-works/picture.ts) know nothing about the order of moves.
+Give `explain` the two drawings once with `draw: [original, rearranged]`. For the first slide, write `change: { slide: 1 }, runTime: 2`. Rayner samples the intermediate positions for playback and scrubbing. The author chooses what stays fixed and why.
 
 To [change one assumption](docs/VIEWS.md#change-one-assumption), the analemma uses `change: { eccentricity: 0 }`. Earth’s orbit becomes circular. Its axis keeps the same tilt. Which part of the figure eight survives?
 
-When the reader needs a second picture, [select it alongside the first](docs/VIEWS.md#selecting-pictures). Go from `draw: sign` to `draw: [sign, seats]`. Keep the same function for the sign and Rayner keeps it on screen. Omit `draw` on the next move and both pictures follow it.
-
-For a [reveal within a single step](docs/VIEWS.md#between-other-animations), use `await s.present({ add: seats })` in a custom narrative. The seats appear beside the sign. Both follow the next move, with no extra stop for the reader.
+To [introduce a second picture later](docs/VIEWS.md#selecting-pictures), go from `draw: original` to `draw: [original, rearranged]`. Reuse the original function to keep its picture on screen. For a [reveal within a single step](docs/VIEWS.md#between-other-animations), use `await s.present({ add: rearranged })` in a custom narrative.
 
 ## Start with what you have
 

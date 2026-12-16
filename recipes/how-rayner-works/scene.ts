@@ -1,32 +1,50 @@
-import { explain } from 'rayner/explain';
-import { events, next, start, vacancies } from './model.ts';
-import { seats, sign } from './picture.ts';
+import { explain, setting } from 'rayner/explain';
+import type { Board } from './model.ts';
+import { original, rearranged } from './picture.ts';
 
 export default explain({
   style: 'github-light',
-  model: () => start,
-  shown: { follow: 'Ada' },
-  events, next, draw: [seats, sign],
-  describe: row => `Ada in ${row.ada}. ${row.bo ? 'Bo in C.' : 'Bo is away.'} ${vacancies(row) === 1 ? 'One seat free.' : 'Two seats free.'}`,
-  narrative: [
-    {
-      id: 'row',
-      words: ({ move }) => ({
-        title: 'Could you rebuild this row from the sign?',
-        line: 'Ada wants to move from A to B. Bo will stay in C.',
-        caption: 'A cinema has three seats. Someone outside can see only the sign. If Ada slides one seat to the right, what will the sign say?',
-        predict: { options: ['No seats free', '1 seat free', '2 seats free'], answer: vacancies(move) },
-      }),
-    },
-    {
-      id: 'move', title: 'Same sign, different empty seat', send: ['Move Ada'], live: true,
-      line: 'Which seat is free when Ada sits in B?',
-      caption: 'B fills as A empties. The sign still says one seat free. Could someone outside tell that Ada moved? Try Move Ada, then Undo. Now try Bo leaves. Why does only one action change the count?',
-    },
-    {
-      id: 'leave', shown: { follow: 'Bo' }, title: 'One departure changes both pictures', send: ['Bo leaves'], live: true,
-      line: 'Can you restore the opening sign without restoring the opening row?',
-      caption: 'Ada stays in B. When Bo leaves C, both A and C are free. Try Bo returns. Which seat is empty compared with the opening? Rayner draws both pictures from the same state and animates the differences. The sign can tell you whether there’s room. Can it tell you where to sit?',
-    },
-  ],
+  settings: [setting('leg', 'Leg a (b = 4)', [['3', '3'], ['2', '2'], ['4', '4']])],
+  model: ({ leg }): Board => ({ a: Number(leg), b: 4, copies: 1, slide: 0 }),
+  shown: { areas: false },
+  draw: [original, rearranged],
+  describe: ({ a, b, copies, slide }) =>
+    `Left, four right triangles around a gold square of area c². Each triangle has legs a = ${a} and b = ${b}. ` +
+    (copies === 1 ? 'Right, one matching triangle. The side opposite the right angle is c.'
+      : slide === 0 ? 'Right, the same four triangles around the same square.'
+      : slide < 1 ? 'Right, the top right triangle is sliding toward the bottom left triangle.'
+      : slide === 1 ? 'Right, two triangles form a rectangle at bottom left. The gold area wraps around it.'
+      : slide < 2 ? 'Right, the two remaining triangles are sliding toward the top right corner.'
+      : `Right, two rectangles leave a square of area a² = ${a * a} at top left and one of area b² = ${b * b} at bottom right.`),
+  narrative() {
+    const { a, b } = this.state;
+    const area = a * a + b * b, c = Math.sqrt(area);
+    return [
+      {
+        id: 'triangle', title: 'Why does a² + b² = c²?',
+        line: 'A square on a side of length c has area c².',
+        caption: 'On the right, sides a and b meet at a right angle. The opposite side, c, is the hypotenuse. On the left, four copies of the triangle surround a gap. Each copy contributes one side of length c.',
+      },
+      {
+        id: 'square', title: 'Is the gap really a square?', change: { copies: 4 },
+        line: 'Each outer frame has side a + b.',
+        caption: 'Four equal sides alone could make a slanted diamond. Look at the lowest corner of the gap. The angles beside it are the two acute angles of our triangle. They add to 180° − 90° = 90°. That leaves 90° on the straight edge. All four corners work this way.',
+      },
+      {
+        id: 'slide', title: 'How much space is left?', change: { slide: 1 }, runTime: 2,
+        line: 'Slide the top right triangle down to the bottom left.',
+        caption: 'Drag back through the slide on the right. The moving triangle uncovers exactly as much as it covers. The gap changes shape, but its area stays the same.',
+      },
+      {
+        id: 'pair', title: 'One gap becomes two', change: { slide: 2 }, runTime: 2,
+        line: 'The last two pieces fit together at the top right.',
+        caption: 'The gap above the bottom left triangle has width a. Its height is the frame height minus b, so (a + b) − b = a. The other gap has height b and width (a + b) − a = b. Both are squares.',
+      },
+      {
+        id: 'equal', title: 'Why the areas add up', shown: { areas: true },
+        line: 'The same uncovered area gives a² + b² = c².',
+        caption: `Take the same four triangles out of equal frames and the areas left over must match. Here ${a}² + ${b}² = ${a * a} + ${b * b} = ${area}, so c = ${Number.isInteger(c) ? c : '√' + area}. Try another length for a. The proof works for any right triangle.`,
+      },
+    ] as const;
+  },
 });
