@@ -64,7 +64,7 @@ export default explain({
   ],
   style: 'github-light', headingSize: 0.6,
   model: (): GlobeState => ({ viewpoint: { ...HELD }, route: london() }),
-  async narrative(s, options) {
+  async *narrative(s, options) {
     const answer = s.answer;
 
     const second = options.second;
@@ -78,7 +78,7 @@ export default explain({
     this.addInvariant('nothing behind the globe is drawn in front', depthOrder);
     this.addInvariant('a great circle seen edge-on is drawn straight', straight);
 
-    await s.present([
+    yield s.steps([
       { id: 'question', title: 'Why does a flight from London to Los Angeles pass over Greenland?', line: 'Predict: which line is shorter, the bent one or the ruler’s?',
         caption: 'Los Angeles lies south of London. Yet our flight sets off north-west. On the seat-back map its path turns south over Greenland and crosses Hudson Bay. A ruler gives us a straighter line on the map. Distance on Earth is a different measurement.',
         example: { viewpoint: MERCATOR, route: L }, draw: (st, s) => mercator(st, s, false), opening: ['map'],
@@ -98,7 +98,7 @@ export default explain({
     const halfway = between(HELD, PAST, 0.5);
     const look = (from: Viewpoint, to: Viewpoint, t: number) =>
       ({ route, viewpoint: between(from, to, smooth(t)) });
-    await s.present([
+    yield s.steps([
       { id: 'globe', title: 'On a globe, a tight string swings north', line: 'The pale sheet passes through both cities and the Earth’s centre.',
         caption: 'Now hold a globe, pin London and Los Angeles, and pull a string tight between them. A tight string takes the shortest path along the surface, and it swings north of both pins. Every point on the string lies on one flat sheet through London, Los Angeles and the centre of the globe. That sheet cuts the largest circle the sphere can hold, a great circle, and the shortest route between two places always runs along one.',
         opening: ['globe:seen'] },
@@ -114,7 +114,7 @@ export default explain({
         runTime: outward + back },
     ], { draw: (st, drawing) => globe(st, drawing), describe: st => turnWords(st.viewpoint, st.route) });
 
-    await s.present([
+    yield s.steps([
       { id: 'north', title: `The sheet tips north, so the route peaks at ${Math.round(L.top.lat)}° N`, line: 'Grey: the equator, the one line of latitude that is a great circle.',
         predict: {
           prompt: `${second === 'madrid' ? 'Madrid to New York' : 'Between two cities on the equator'}: does the string still save distance?`,

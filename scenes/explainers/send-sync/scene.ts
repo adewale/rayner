@@ -81,7 +81,7 @@ export default explain({
   style: 'hand-drawn', headingSize: 0.6,
   model: (): SendSyncState => ({}),
   shown: {} as SendSyncShown,
-  async narrative(s, options) {
+  async *narrative(s, options) {
     const answer = s.answer;
     const values = options;
     const wrapper = values.wrapper,
@@ -95,7 +95,7 @@ export default explain({
      */
     const locator = async (here: Quadrant) => {
       this.state.here = here;
-      await s.present({ add: (state, drawing) => quadrantMap(field(state, 'here'), drawing.look),
+      await s.action({ add: (state, drawing) => quadrantMap(field(state, 'here'), drawing.look),
         describe: () => `Map of the four quadrants, “${QUADRANT[field(this.state, 'here')]}” filled`
       });
     };
@@ -115,7 +115,7 @@ export default explain({
     const wrap = async (inside: Layer, outside: Layer, previous?: MapView) => {
       const d = previous ?? await start([inside]);
       if (previous) {
-        await s.present({ shown: {} });
+        await s.action({ shown: {} });
       }
       const from = previous ? valueName(inside.name) : inside.name;
       const to = valueName(outside.name);
@@ -136,10 +136,10 @@ export default explain({
       // Words drawn from the state are a view of it; fixed words are just words.
       words: readonly string[] | ((st: SendSyncState) => readonly string[]),
     ) => {
-      await s.present({ shown: { ...this.shown, notes: [{
+      await s.action({ shown: { ...this.shown, notes: [{
         id: `point:${point.name}:label`, text: `Send: ${yesNo(point.send)}, Sync: ${yesNo(point.sync)}`, side: 'below', size: SIZE,
       }] } });
-      await s.present({ add: typeof words === 'function'
+      await s.action({ add: typeof words === 'function'
         ? (state) => new Group(...lines(words(state), RIGHT[3]))
         : new Group(...lines(words, RIGHT[3])) });
       await locator(point.quadrant);
@@ -153,13 +153,13 @@ export default explain({
     const [cellLayer, arcCell] = opening as [Layer, Layer];
     if (openRun.spawnMove || nameOf(OPENING_TYPE) !== arcCell.name)
       throw new Error('The opening program must be one the model says rustc refuses');
-    await s.present({ id: 'spawn',
+    yield { id: 'spawn',
       title: 'rustc refuses to send this Arc to another thread',
       line: 'Predict: isn’t Arc the thread-safe pointer? Why is x refused?',
       // functions.rs:125-129: spawn needs F: Send + 'static. The error lines are rustc's, checked in
       // model.test.ts.
       caption: 'Two threads can own pointers to the same value through Arc. Here the value is a Cell<i32>. Moving one pointer into a new thread leaves the other owner free to use the very same Cell. That is why error E0277 mentions both Send, required for the move, and Sync, missing from Cell<i32>.',
-    });
+    };
     await s.code((_, sh) => ({
       key: 'opener', lit: sh.focus, at: [-7.8, -3.6, 7.8, 2.75], size: SIZE,
       lines: [
@@ -173,25 +173,25 @@ export default explain({
         '        implement `Send`',
       ],
     }));
-    await s.present({ shown: { ...this.shown, focus: { lines: [OPENING.length + 2, OPENING.length + 5], as: 'the two traits' } } });
+    yield { shown: { ...this.shown, focus: { lines: [OPENING.length + 2, OPENING.length + 5] as [number, number], as: 'the two traits' } } };
     this.state.opening = openRun;
 
     // ------------------------------------------------------------------ the two questions
     // A type's quadrant as a prediction's options, answered by the model's Send and Sync.
     const QUADRANTS = [QUADRANT[1], QUADRANT[4], QUADRANT[2], QUADRANT[3]];
     const quadrant = (point: Layer) => QUADRANTS.indexOf(QUADRANT[point.quadrant]);
-    await s.present({ id: 'questions', draw: [],
+    yield { id: 'questions', draw: [],
       title: 'Moving a value can leave it shared',
       line: 'A closure takes Cell<i32> by value or by shared reference. Which works?',
       predict: { options: QUADRANTS, answer: quadrant(cellLayer) },
       caption:
         'thread::spawn needs everything its closure owns to be Send: safe to move to another thread. Sync covers shared access through &T. The standard library defines T as Sync exactly when &T is Send. rustc answers both questions for a type, so the type lands in one of four quadrants.',
-    });
+    };
     const singles = SINGLES.map(layer);
     const labels = Object.keys(QUADRANT).map(q => `quadrant-label:${q}`);
     const parts = (point: Layer) => [`point:${point.name}`, `point:${point.name}:label`];
     let map = await start(singles, labels);
-    await s.present({ add: lines(
+    yield { add: lines(
         [
           { text: 'Send', head: true },
           'Can a value move to another thread?',
@@ -199,7 +199,7 @@ export default explain({
           'Can two threads share a &T to it at once?',
         ],
         RIGHT[3],
-      ) });
+      ) };
     this.state.singles = Object.fromEntries(singles.map((p) => [p.name, { send: p.send, sync: p.sync }]));
 
     // ------------------------------------------------------------------ the culprit, then the aha
@@ -255,7 +255,7 @@ export default explain({
         map = await start(singles, [...labels, ...parts(cellLayer)]);
       } else {
         await s.clearOverlays();
-        if (this.shown.notes) await s.present({ shown: {} });
+        if (this.shown.notes) await s.action({ shown: {} });
       }
       const d = map;
       await s.liveDiagram(d, async () => {
@@ -276,13 +276,13 @@ export default explain({
     await place(cellLayer.name);
 
     // Arc<Cell<i32>>: the point leaves "Send only" for "Neither".
-    await s.present({ id: 'arc-cell', draw: [],
+    yield { id: 'arc-cell', draw: [],
       title: `Answer: ${arcCell.name} is ${traits(arcCell)}`,
       line: 'Arc protects the owner count. Can a mutex protect the Cell?',
       // sync.rs:135-147: Arc gives shared ownership of the data but adds no thread safety to it.
       // sync.rs:284, 286: Send and Sync for Arc<T> both need T: Send + Sync.
       caption: `${answer}, and the same holds for Sync. Imagine keeping a clone before moving x. Both threads can now reach the same Cell and call set. Arc locks neither write. Follow the point from “${QUADRANT[cellLayer.quadrant]}” to “${QUADRANT[arcCell.quadrant]}”.`,
-    });
+    };
     await wrap(cellLayer, arcCell);
     await tell({ ...arcCell, name: valueName(arcCell.name) }, [
       'Arc needs T: Send + Sync',
@@ -301,7 +301,7 @@ export default explain({
     const original = wrapper === 'arc' && inner === 'cell';
     const layers = original ? opening : build(wrapper, inner);
     const ctors = WRAPS[wrapper];
-    await s.present({ id: 'rules', shown: {},
+    yield { draw: [], id: 'rules', shown: {},
       title: 'The fix: Mutex<T> needs only T: Send, and is Sync too',
       line:
         wrapper === 'arc'
@@ -313,7 +313,8 @@ export default explain({
       // mutex.rs:240-256: Mutex gives one thread at a time access to T, so T need not be Sync.
       caption:
         'Why does a lock require Send? One thread can put a T into a Mutex and another can take it out. That transfers ownership. Only one thread at a time can access the contents, so Mutex<T> needs only T: Send to be both Send and Sync. The lines omit ?Sized and the allocator. Build your type from the inside out.',
-    }, () => s.code((_, sh) => ({
+    };
+    await s.code((_, sh) => ({
       key: 'rules', lit: sh.focus, at: [-7.8, -2.6, 7.8, 3.05], size: SIZE,
       lines: [
         '// alloc/src/sync.rs:284, 286',
@@ -323,11 +324,11 @@ export default explain({
         'unsafe impl<T: Send> Send for Mutex<T> {}',
         'unsafe impl<T: Send> Sync for Mutex<T> {}',
       ],
-    })));
-    await s.present({ shown: { ...this.shown, focus: {
-      lines: [ctors.includes('Arc') ? 1 : 4, ctors.includes('Mutex') ? 5 : 2],
+    }));
+    yield { shown: { ...this.shown, focus: {
+      lines: [ctors.includes('Arc') ? 1 : 4, ctors.includes('Mutex') ? 5 : 2] as [number, number],
       as: ctors.length > 1 ? 'both wrappers' : 'this wrapper',
-    } } });
+    } } };
     await s.note(`Highlighted: the rules for ${wrapperLabel(wrapper)}`, { at: [0, -3.4], size: SIZE });
     this.state.layers = layers;
 
@@ -370,7 +371,7 @@ export default explain({
     const run = original ? openRun : threads(wrapper, inner);
     const both = run.spawnMove && run.scopeBorrow,
       none = !run.spawnMove && !run.scopeBorrow;
-    await s.present({ id: 'threads',
+    yield { id: 'threads',
       title: both
         ? 'Both thread APIs accept x'
         : none
@@ -383,21 +384,21 @@ export default explain({
       // F: Send + 'scope. The Reference (types/closure.md:734): a closure is Send if values it captures
       // by shared reference are Sync and values it captures by move are Send (marker.rs:105, :537).
       caption: `Match the point for ${run.name} to the two rows. Both examples need a Send closure. That means a move closure that owns x is Send only if x is Send. The scoped closure here carries &x, so its row follows Sync. rustc 1.99.1 ${run.spawnMove ? 'accepts' : 'rejects'} the move and ${run.scopeBorrow ? 'accepts' : 'rejects'} the borrow. For Cell, Arc keeps the owner count safe. A mutex also makes the threads take turns using the value.`,
-    });
+    };
     await s.clearOverlays();
-    await s.present({ shown: {
+    yield { shown: {
       marks: { [`point:${valueName(run.name)}`]: { color: both ? s.look.good : s.look.bad, as: both ? 'accepted' : 'rejected' } },
-    } });
+    } };
     this.state.threads = run;
     // Match the lines' left edge rather than centring this narrow card in the column.
-    await s.present({ add: (st, drawing) => {
+    yield { add: (st, drawing) => {
       const { spawnMove, scopeBorrow } = field(st, 'threads');
       const result = card(drawing, [
         ['move x, needs Send', yesNo(spawnMove)],
         ['share &x, needs Sync', yesNo(scopeBorrow)],
       ], { at: RIGHT, align: 'top', size: SIZE, title: 'Compiles?' });
       return result.shift([RIGHT[0] + 0.1 - result.box()![0], 0]);
-    } });
+    } };
     await locator(layers.at(-1)!.quadrant);
   },
 });

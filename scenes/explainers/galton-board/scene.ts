@@ -167,7 +167,7 @@ export default explain({
         new Group(brace, held, ...shares).setOpacity(smooth(elapsed - 1.7)));
     };
 
-    return s.present([
+    return s.steps([
       { id: 'three',
         title: 'Three turns. Find every way to reach the second bin.',
         line: 'Trace a route with your finger. L means left and R means right.',

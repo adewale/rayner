@@ -2,6 +2,8 @@
 
 Give `explain({ model, narrative, draw })` one drawing or a list of drawings for the same model. [The bucket](DOMAIN-MODEL.md#state-presentation-and-a-picture) shows how an author can change the count or the label independently. [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle) sends moves and lets the model compute the new state.
 
+A list is enough for most stories. When you need to inspect the result of a change or mix it with other animations, let `async *narrative(s)` yield the steps one by one. Rayner finishes each change before the next line runs. The fragments with `yield` below belong inside that method.
+
 ## What should a reader be able to stop on?
 
 Try dragging backwards to the instant before something changes. What can the reader compare? Make the difference visible from both directions.
@@ -49,7 +51,7 @@ In [Manhattanhenge](https://github.com/adewale/rayner/blob/main/scenes/explainer
 const interval = (from: number, to: number) =>
   (t: number) => ({ utc: Math.round(from + t * (to - from)) });
 
-await s.present([
+yield s.steps([
   { id: 'descent', title: 'In the gap', caption: 'The Sun lines up while still above the horizon.',
     stateAt: interval(start, aligned), runTime: 4.5 },
   { id: 'horizon', title: 'At the horizon', caption: 'The Sun has kept moving to the right.',
@@ -72,7 +74,7 @@ For a controlled comparison, let the reader change one input. The skyline event 
 In the [analemma](https://github.com/adewale/rayner/blob/main/scenes/explainers/analemma/scene.ts) the reader has just seen a year of photographs at noon. Is the orbit’s oval shape responsible for the figure eight? Leave the camera, clock, dates and tilt alone.
 
 ```ts
-await s.present([
+yield s.steps([
   { id: 'round', title: 'Give Earth a circular orbit',
     caption: 'The two loops become equal. Why are there still two?',
     change: { eccentricity: 0 }, runTime: 2.6 },
@@ -95,7 +97,7 @@ When changing representations also changes an assumption, say so at the transiti
 In the [proof](../recipes/how-rayner-works/scene.ts), change the length of a to resize the triangles in both pictures. Now scrub through the first slide. Only the right arrangement moves. Both drawings receive the same facts, but the reference always draws the starting positions.
 
 ```ts
-await s.present([
+yield s.steps([
   { id: 'square', title: 'Equal frames', caption: 'Each frame contains four triangles.' },
   { id: 'slide', title: 'One rectangle', change: { slide: 1 }, runTime: 2,
     caption: 'Compare the area covered with the area revealed.' },
@@ -106,16 +108,20 @@ Each drawing takes `(state, context, shown)`. In a shared drawing list, `describ
 
 ### Between other animations
 
-When the story needs to mix a recorded change with other actions, enter the drawings once and supply the next facts.
+Keep the first frame fixed. Let the second appear beside it. Move just one pair of triangles, then give the reader a chance to account for the space it uncovered.
 
 ```ts
-await s.present({ add: [original, rearranged] });
-await s.present({ state: { a: 3, b: 4, slide: 0 } });
+yield { id: 'frame', title: 'Two equal frames', draw: original,
+  caption: 'Both copies start with the same tilted square.' };
+yield { add: rearranged };
+yield { id: 'slide', title: 'One pair makes a rectangle',
+  caption: 'The triangle uncovers exactly as much as it covers.' };
+yield { change: { slide: 1 }, runTime: 2 };
 ```
 
-Without an `id`, each call continues the same step. Supply a complete `state`, a complete `shown`, or both. An omitted input keeps its value. For example, `await s.present({ shown: {} })` clears optional emphasis. To retain other fields when changing one, use `await s.present({ change: { a: 2 } })`.
+Without an `id`, each change continues the same step. Supply a complete `state`, a complete `shown`, or both. An omitted input keeps its value. For example, `yield { shown: {} }` clears optional emphasis. To retain other fields when changing one, use `yield { change: { a: 2 } }`.
 
-Rayner copies the supplied inputs when you call `present`. When it plays, it applies them together and redraws the scene's attached model pictures, including cards, code and diagrams drawn from state. An unchanged picture stays still. Give a moving part a stable key so the reader can follow it. Static objects, removed pictures and a step’s local example stay independent. Enter at least one model drawing first.
+Rayner copies the supplied inputs before playing each change. When it plays, it applies them together and redraws the scene's attached model pictures, including cards, code and diagrams drawn from state. An unchanged picture stays still. Give a moving part a stable key so the reader can follow it. Static objects, removed pictures and a step’s local example stay independent. Enter at least one model drawing first.
 
 ## Changing what is shown
 
@@ -141,9 +147,11 @@ The author chooses which pictures belong together. Reuse a function to keep its 
 
 ## How a change plays
 
+When [Manhattanhenge](../scenes/explainers/henge/scene.ts) hands the same street, map and graph to the reader at sunset, the Sun stays visible. Reuse the drawings in order and carry forward the current state and emphasis to keep that continuity.
+
 Rayner closes the preceding step, retires pictures that leave, applies the inputs together and draws any newcomers. For a timed change it samples all the selected drawings from one clock. In an event story the current selection also responds to the reader's moves. Replaying a link restores the selection at that stop.
 
-Inside a custom sequence, `await s.present({ add: draw })` gives you a handle for an intentional close-up or custom movement. A list returns the handles in the same order. Use `runTime: 0` to place the drawing immediately, for example before tracing a line with `Create`. Update all visible drawings together with `await s.present({ change: { count: 3 } })`. This action can play alongside `d.walk(hops)`.
+Inside a custom sequence, `await s.action({ add: draw })` gives you a handle for an intentional close-up or custom movement. A list returns the handles in the same order. Use `runTime: 0` to place the drawing immediately, for example before tracing a line with `Create`. Update all visible drawings together with `yield { change: { count: 3 } }`. For simultaneous movement, use `await this.play(s.action({ change: { count: 3 } }), d.walk(hops))`.
 
 For inspection, the returned `View` handle gives you `view.current` for the current artwork and `view.texts` for the words in drawing order. When a model changes shape between chapters, `having(state, 'count')` verifies the field exists and returns the narrowed type `Having<S, 'count'>`. Prefer selecting the drawing only for the chapter in which the field exists.
 
@@ -162,7 +170,7 @@ function request(before: Comparison, key: Key): Comparison {
   };
 }
 
-await s.present({ state: request(this.state, 'D') });
+yield { state: request(this.state, 'D') };
 ```
 
 The three named views (`cache:lru`, `cache:mru`, `cache:stream`) project the same committed input.
@@ -179,7 +187,7 @@ advances both on each request.
 
 ## Match
 
-Rayner pairs parts by key, keeps stationary geometry in place and treats changed words as whole words. Give a moving part a stable key. Give different projections distinct keys such as `sun:street` and `sun:map` so each can move independently. For a custom sequence, `match` and `staged` on `s.present` control how parts enter and leave. See [Matching](MATCHING.md).
+Rayner pairs parts by key, keeps stationary geometry in place and treats changed words as whole words. Give a moving part a stable key. Give different projections distinct keys such as `sun:street` and `sun:map` so each can move independently. For a custom sequence, `match` and `staged` on a change control how parts enter and leave. See [Matching](MATCHING.md).
 
 ## Placement
 
@@ -227,10 +235,10 @@ await s.card((state, shown) => ({
   rows: [['Count', state.count]],
   lit: shown.highlight ? { row: 'Count', as: 'updated' } : null,
 }));
-await s.present({ change: { count: 3 }, shown: { highlight: true } });
+yield { change: { count: 3 }, shown: { highlight: true } };
 ```
 
-A code panel works the same way. Project the lines and their highlights with `s.code((state, shown) => …)`. To add a note derived from the model, use `await s.present({ add: st => d.notePicture('Capture', String(st.families)) })`. See [the drawing kit](REFERENCE.md#drawing-kit) for cards, labelled parts and annotations in a larger drawing.
+A code panel works the same way. Project the lines and their highlights with `s.code((state, shown) => …)`. To add a note derived from the model, use `yield { add: st => d.notePicture('Capture', String(st.families)) }`. See [the drawing kit](REFERENCE.md#drawing-kit) for cards, labelled parts and annotations in a larger drawing.
 
 ## Other readouts
 
@@ -242,8 +250,8 @@ Prepare the finite set of sources once. Then choose the source from the model in
 
 ```ts
 const draw = await s.prepareDiagrams(sources);
-await s.present({ add: state => draw(sources[state.branch]!) });
-await s.present({ change: { branch: 1 } });
+yield { add: state => draw(sources[state.branch]!) };
+yield { change: { branch: 1 } };
 ```
 
 The sources are pinned at build time. The offline player only needs the prepared pictures.

@@ -442,10 +442,10 @@ export default explain({
   },
   settings: [setting('compare', 'Compare function', [['none', 'none'], ['numbers', '(a, b) => a - b']])],
   model: (options): State => start(options.compare),
-  async narrative(s) {
+  async *narrative(s) {
     const { compare, values } = this.state;
     const asText = compare === 'none';
-    await s.present({ id: 'ask',
+    yield { id: 'ask',
       title: 'One array, two meanings of order',
       line: 'Predict where 10 lands relative to 1 and 9.',
       caption: `You call [${values.join(', ')}].sort(${asText ? '' : '(a, b) => a - b'}). The number 10 is larger than 9, but the first digit of 10 is smaller. That makes this little array a good way to see what the comparison uses.`,
@@ -456,9 +456,9 @@ export default explain({
         const input = `Input ${values.join(', ')}.`;
         return visible ? `${input} As ${compare === 'none' ? 'text' : 'numbers'}: ${sorted(values, compare).join(', ')}.` : input;
       },
-    });
+    };
 
-    await s.present({ id: 'answer', change: { sorted: true },
+    yield { id: 'answer', change: { sorted: true },
       title: 'How 10 and 9 compare',
       predict: {
         prompt: 'Now add 100. Where will it land?',
@@ -469,7 +469,7 @@ export default explain({
       caption: asText
         ? `With no compare function, ${s.answer}. The string "1" comes first because it is a prefix of "10". Comparing "10" with "9" stops at the first digit. The "1" in "10" puts it ahead of "9". A longer string can come earlier.`
         : `With no compare function, ${s.answer}, and 10 would go before 9. (a, b) => a - b compares them as numbers: 9 minus 10 is negative, so 9 comes before 10. A positive result would put 9 after 10.`,
-    });
+    };
 
     // The reader's buttons: each puts a number on the end of the array. Its sorted box flies down
     // from just under where the number joins the array, along the gap between the rows and down into
@@ -485,12 +485,12 @@ export default explain({
       runTime: 2.2,
     });
 
-    await s.present({ id: 'add',
+    yield { id: 'add',
       title: 'Add 100 and sort again',
       line: 'Press add: where will each number land?',
       caption: (asText ? '100 joins the end of the input. In the sorted row, "100" follows its prefix "10" but comes before "9". So 9 stays last even with a longer key in the row.' : '100 joins the end of both rows. As a number it belongs after 10, so the first three results keep their places.')
         + ' Adding digits on the right can make a number ten times larger without changing its first digit. That is why the two orders can keep drifting apart.',
-    });
+    };
     await machine.send('add 100');
   },
 });
@@ -506,9 +506,9 @@ Why control the drawing directly here? Readers can add numbers only after the tw
 
 **The machine.** A `Machine` is what makes the last step live. Create it once the sorted row appears. The machine uses that state as its starting point. Give it the model’s `EVENTS`, `next` and `bound` and Rayner updates the pictures on stage. One `transition` handles every press. The new number's sorted box flies down from where the number joined the array, along the gap between the rows, after the boxes it passes have made room. `beats` and `flight` are the kit's functions for that. `runTime: 2.2` is the transition's length in seconds, and section 8 shows what happens without it.
 
-**A step.** Use `await s.present({ id, title, line, caption })` to begin each step. It continues until the next call.
+**A step.** In `async *narrative(s)`, `yield { id, title, line, caption }` begins a step. Rayner plays it before the next line runs. Only a new id creates a new reader stop.
 
-- **`ask`** brings the picture in with `s.present`. Its `predict` gives the reader the three buttons. The `answer` is computed from the model, the zero-based position `sorted(values, compare).indexOf(10)`, and never typed, so it changes with the setting: "Between 1 and 9" with no compare function, "Last" with `a - b`. The next step reveals it. `check` fails a prediction whose answer is not one of its options, or that no later step reveals.
+- **`ask`** introduces the picture with `draw`. Its `predict` gives the reader the three buttons. The `answer` is computed from the model, the zero-based position `sorted(values, compare).indexOf(10)`, and never typed, so it changes with the setting: "Between 1 and 9" with no compare function, "Last" with `a - b`. The next step reveals it. `check` fails a prediction whose answer is not one of its options, or that no later step reveals.
 - **`answer`** sets `change: { sorted: true }`, and the sorted row appears. Its caption takes the script's Answer through `s.answer`, so the sentence is written in one place. Both scenarios' captions say it, which is what `check` looks for.
 - **`add`** plays `machine.send('add 100')`: the scene presses the first button itself, so the reader sees one number land before they try. A machine is live at the step where it last plays, so this is the step where the page shows a button for each event. `check` explores every state those buttons can reach, 16 here, and draws and tests each one.
 

@@ -18,7 +18,7 @@ export function arrayQueue(values: readonly number[]) {
   return { before: [...values], after, popped, moved: after.length };
 }
 
-export function frames(stage: Stage, opts?: StagedStepsOptions): Promise<void> {
+export function frames(stage: Stage, opts?: StagedStepsOptions) {
   const q = arrayQueue([1, 2, 3, 4, 5]),
     big = arrayQueue(Array.from({ length: 1000 }, (_, i) => i + 1));
   const x = (i: number) => (i - 2) * 2.3,
@@ -26,7 +26,7 @@ export function frames(stage: Stage, opts?: StagedStepsOptions): Promise<void> {
     BOTTOM = -1.0,
     W = 2.0,
     H = 1.05;
-  return stage.present([
+  return stage.steps([
     {
       id: 'shift',
       title: 'A queue in an array: each pop moves every value left',

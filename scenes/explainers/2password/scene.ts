@@ -53,7 +53,7 @@ export default explain({
   headingSize: 0.6, style: STYLE,
   model: (): PasswordState => ({}),
   shown: {} as DiagramPicture,
-  async narrative(s, options) {
+  async *narrative(s, options) {
     const hot = s.look.emphasis;
     const items = options.credential === 'rotated' ? ROTATED : ITEMS;
     const found = find(QUERIES, items),
@@ -63,8 +63,8 @@ export default explain({
 
     const ref = match.ref;
     const launched = run('desktop', { API_KEY: ref }, ['app'], items);
-    await readerFrames(s, s.answer, launched);
-    const boundary = await s.present({ id: 'boundary',
+    yield readerFrames(s, s.answer, launched);
+    yield { draw: [], id: 'boundary',
       title: 'To pick a key, the agent searches titles, never values',
       kind: 'detail',
       line: `Predict: it asks for “${hitQuery}” and the typo “${missQuery}”. What comes back?`,
@@ -74,14 +74,15 @@ export default explain({
         answer: found.matches.length > 1 ? 'Two matches' : found.matches.length ? (suggested.length ? 'A match and a suggestion' : 'A match, and nothing for the typo') : 'Nothing at all',
       },
       caption: `An app needs a value from the vault. The agent helping it needs to name the right item. Those are separate jobs. Here find compares “${hitQuery}” and “${missQuery}” with ${items.length} sample titles. It needs no field values to choose.`,
-    }, () => s.show({ source: BOUNDARY }, { box: 'top' }));
+    };
+    const boundary = await s.show({ source: BOUNDARY }, { box: 'top' });
     const handled: [string, string][] = [
       ['Agent', 'Find'],
       ['Find', 'Op'],
     ];
     await boundary.walk(handled);
     s.diagramView(boundary, (_state, shown) => shown);
-    await s.present({ shown: { ...this.shown, marks: boundary.trail(handled) } });
+    yield { shown: { ...this.shown, marks: boundary.trail(handled) } };
     // The listing changes when find returns. Match membership and suggestion rows come from its reply.
     await s.code(({ found }) => {
       const W = 14;
@@ -108,13 +109,13 @@ export default explain({
 
     const near = suggested[0]!, word = near.toLowerCase();
     const editWords = counted(distance(missQuery, word), 'edit');
-    await s.present({ id: 'match', shown: { ...this.shown, dim: ['Agent', 'Find'] },
+    yield { id: 'match', shown: { ...this.shown, dim: ['Agent', 'Find'] },
       kind: 'detail',
       title: `Answer: a match for “${hitQuery}”, a suggestion for “${missQuery}”`,
       line: `${match.title} contains every word of “${hitQuery}”; ${near} is ${editWords} from “${missQuery}”.`,
       caption: `${match.title} contains every word of “${hitQuery}”, so it matches. No title contains “${missQuery}”, so find compares spellings instead: “${missQuery}” is ${editWords} from “${word}”, close enough that ${near} comes back as a suggestion. Both answers compare the query with titles; neither looks at a secret.`,
-    });
-    await s.present({ state: { ...this.state, found } });
+    };
+    yield { state: { ...this.state, found } };
 
     // What reached the agent: every sample value, searched for in find's printed result.
     const values = items.flatMap((i) => i.fields.map((f) => f.value));
@@ -122,7 +123,7 @@ export default explain({
       leaked = values.filter((v) => printed.includes(v)).length;
     const approvals = PROMPTS_PER_COMMAND.desktop;
     const rotated = run('desktop', { API_KEY: ref }, ['app'], items === ITEMS ? ROTATED : ITEMS);
-    const sequence = await s.present({ id: 'references', shown: {},
+    yield { draw: [], id: 'references', shown: {},
       title: 'Which reply contains the key?',
       line: `${found.opCalls.length} op calls; every sample value is searched for in the output.`,
       predict: {
@@ -132,7 +133,8 @@ export default explain({
           : launched.childEnv.API_KEY !== rotated.childEnv.API_KEY ? 'App only' : 'Neither',
       },
       caption: `Follow the two return arrows. The op CLI sends item details for ${found.fetched.join(' and ')} to 2password. That reply contains the values. The wrapper strips them out. The agent gets references and matching metadata. Could it detect a rotation from that reply alone?`,
-    }, () => s.show(
+    };
+    const sequence = await s.show(
       {
         source: [
           'sequenceDiagram',
@@ -148,7 +150,7 @@ export default explain({
         ].join('\n'),
       },
       { box: 'full' },
-    ));
+    );
     const reply = 'message:T->A#0';
     s.diagramView(sequence, state => state.leaked === undefined ? {} : {
       marks: { [reply]: sequence.emphasis },
@@ -157,13 +159,13 @@ export default explain({
         { id: reply, text: `secret values: ${state.leaked || 'none'}`, side: 'below' },
       ],
     });
-    await s.present({ state: { ...this.state, leaked } });
+    yield { state: { ...this.state, leaked } };
 
-    await s.present({ id: 'run', draw: [],
+    yield { id: 'run', draw: [],
       title: 'op swaps the reference for the key as it starts the app',
       line: 'Switch the fictional key. Which environment changes?',
       caption: 'The reference from the agent’s reply appears unchanged in the command and in API_KEY on the left. The app on the right receives the value that op resolves at launch. The value can change between launches while the reference stays the same. By default op run masks secrets in terminal output. The app can still read them.',
-    });
+    };
     this.state = { ...this.state, argv: launched.argv, opEnv: launched.opEnv };
     const invocation = ['2password run --env API_KEY=\\', `"${ref}" \\`, '  -- app'];
     await s.code(state => ({
@@ -180,7 +182,7 @@ export default explain({
       title: "op's environment",
       size: 0.26,
     });
-    await s.present({ add: before });
+    yield { add: before };
     const resolved = { ...this.state, childEnv: launched.childEnv };
     const child = code(s.drawing, entries(resolved.childEnv), {
       at: regionBox('full', { left: 0.75, top: 0.7 }),
@@ -196,8 +198,8 @@ export default explain({
     });
     await this.play(
       new Create(s.keep(pass, { describe: 'An arrow from op’s environment to the app’s' })),
-      s.present({ add: child }),
-      s.present({ state: resolved }),
+      s.action({ add: child }),
+      s.action({ state: resolved }),
     );
   },
 });

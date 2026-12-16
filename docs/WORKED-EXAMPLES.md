@@ -58,11 +58,11 @@ import { explain } from 'rayner/explain';
 
 export default explain({
   style: 'hand-drawn',
-  async narrative(s) {
-    await s.present({ id: 'lookup',
+  async *narrative(s) {
+    yield { id: 'lookup',
       title: 'What happens at the cache?',
       caption: 'Which link would let a request skip the database?',
-    });
+    };
     const d = await s.show({ source: `graph LR
 Request[Request] --> H[Handler]
 H --> KV[KV cache]
@@ -70,10 +70,10 @@ KV -->|miss| D1[(D1)]
 KV -->|hit| Reply[Reply]
 D1 --> Reply` });
     await d.walk([['Request', 'H'], ['H', 'KV']]);
-    await s.present({ id: 'next',
+    yield { id: 'next',
       title: 'Follow the next hop',
       caption: 'A cache hit goes straight to Reply. A miss goes to D1 first. Which link did the token take?',
-    });
+    };
     const hop = [['KV', 'Reply']] as const;
     await d.walk(hop);
     s.diagramView(d, () => ({ marks: d.trail(hop) }));
@@ -106,21 +106,21 @@ import { Code, TransformDiff } from 'rayner';
 import { explain } from 'rayner/explain';
 
 export default explain({
-  async narrative(s) {
+  async *narrative() {
     const n = 5;
     const limit = 5;
     const code = (bound: number) => new Code([
       `const n = ${n}`, `n < ${bound}  // ${n < bound}`,
     ], { fontSize: 0.6 });
     const before = code(limit), after = code(limit + 1).alignTo(before, [-1, 0]);
-    await s.present({ id: 'before', draw: before,
+    yield { id: 'before', draw: before,
       title: 'Does the input pass?',
       caption: 'Would raising the limit by one change the answer?',
-    });
-    await s.present({ id: 'after',
+    };
+    yield { id: 'after',
       title: 'Raise the limit by one',
       caption: 'Which inputs now pass? Try one just below the old limit and one just below the new limit.',
-    });
+    };
     await this.play(new TransformDiff(before, after));
   },
 });

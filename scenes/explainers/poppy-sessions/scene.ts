@@ -40,11 +40,11 @@ export default explain({
   ...POPPY_STAGE,
   model: (options): SealWorld => start(options.company),
   shown: { links: 0 } as Shown,
-  async narrative(s) {
+  async *narrative(s) {
     const { policy } = this.state, remembers = policy === 'remembers';
 
     const showTicket = (shown: Shown) => {
-      return s.present({ shown });
+      return s.action({ shown });
     };
     // The wax meets the stamp's foot. The rest of the stamp is a protected graphic:
     // a sheet may rise from below or come level from the side, never through its body.
@@ -94,12 +94,13 @@ export default explain({
         return [...moved, ...arrived, ...(punches.length ? [new AnimationGroup(punches, { lagRatio: 0.3 })] : [])];
       }, { fresh: ['verdict:', 'ticket', 'hole', 'tear', 'link'], lead: ['chain:'] });
     };
-    const world = await s.present({ id: 'stranger', draw: drawWorld, describe: () => sayWorld(this.state, this.shown),
+    yield { draw: [], id: 'stranger',
       title: 'One signed request, two clocks',
       line: 'Signed at 00:13:20. The signing key lasts until 06:00.',
       caption:
         'Your agent signs a jacket exchange. The seal is the signed Session header in Poppy, the Personal Agent Protocol. The same signed exchange arrives again at 00:15:20. The signing key can still be valid even when the message it signed has grown old.',
-    });
+    };
+    const world = await s.action({ add: drawWorld, describe: () => sayWorld(this.state, this.shown) });
 
     const machine = new Machine(this, {
       events: TAMPERS,
@@ -158,16 +159,16 @@ export default explain({
     const late = alternate('late'), lateVerdict = late.verdict;
 
 
-    await s.present({ id: 'address',
+    yield { id: 'address',
       title: 'The sender’s name is an address',
       kind: 'detail',
       line: 'The iss URL leads to the agent’s public keys.',
       caption:
         'The iss field gives the agent’s address, https://agent.example/agent.json. The shop fetches that document, checks that its client_id matches the address and finds the agent’s public keys on the same domain. Anyone can use a public key to check a signature. Creating the signature requires the matching private key.',
-    });
+    };
     await showTicket({ links: 1 });
 
-    await s.present({ id: 'delegation',
+    yield { id: 'delegation',
       title: 'The published key never touches a request',
       line: 'The shop allows 60 seconds for a signed request.',
       predict: {
@@ -176,75 +177,75 @@ export default explain({
         answer: lateVerdict.failed === 'time' ? 'Request age' : lateVerdict.failed === 'delegation' ? 'Key expiry' : 'Neither',
       },
       caption: `${s.answer}. The agent uses its long-term private key to sign a pass called a delegation. It names a temporary key and expires within 24 hours, here at 06:00. The agent signs each request with that temporary key. The shop checks the pass first and the request second. The pass itself names neither you nor the shop.`,
-    });
+    };
     await showTicket(ALL_SHOWN);
 
-    await s.present({ id: 'send',
+    yield { id: 'send',
       title: 'The original arrives in time',
       line: remembers ? `All ${sent.passed.length} checks hold, two of them optional.` : `All ${sent.passed.length} required checks hold.`,
       caption: `The original gets ${sent.answer.status}. Compare a copy arriving at 00:15:20. The request is 120 seconds old, twice the limit. The shop rejects its signing time (iat) with ${lateVerdict.answer.status} even though the delegation lasts until 06:00. Inspect “An exact copy, two minutes later” to see where the ticket tears. ${
         remembers ? 'For a fresh request this shop also remembers its ID (jti) and which User the key signed for.' : 'This shop skips the two optional checks, so the once and who rows stay unpunched.'
       }`,
-    });
+    };
     await play();
 
-    await s.present({ id: 'moved',
+    yield { id: 'moved',
       title: 'Copied to another address',
       kind: 'detail',
       line: 'Another URL, or another shop: refused.',
       caption: `A thief copies the whole request, seal and token, to read the order instead: the seal says POST /exchanges, so ${url.answer.status} ${url.answer.error}. Next, shoes.example. Its own poppy.json named example.com’s cart URL, which nobody checks, so the agent signed for that URL with aud shoes.example. Replayed here, every signature is genuine, and aud refuses it. Look at who: you are usr_m4Tz9P there, under another key.`,
-    });
+    };
     await play();
 
-    await s.present({ id: 'signer',
+    yield { id: 'signer',
       title: 'Can a fresh copy still fail?',
       line: 'What if the original request arrives again ten seconds after signing?',
       predict: { options: ['Accepted', 'Refused'], answer: replay.answer.status === 200 ? 'Accepted' : 'Refused' },
       caption:
         'A thief’s key fails the token check. The ticket here shows a different failure. The agent signed directly with its published key, so the delegation is missing. An exact copy of the original has a valid delegation. What could give that copy away after just ten seconds?',
-    });
+    };
     await play();
 
     const fresh = renewedExchange();
     const checked = receive(fresh.request, fresh.now, policy, expired.memory);
-    await s.present({ id: 'clock',
+    yield { id: 'clock',
       title: 'Age and reuse are separate checks',
       line: `Quick copy ${replay.answer.status}. Fresh request with expired delegation ${expired.last!.verdict.answer.status}.`,
       caption: `After ten seconds ${remembers ? 'the shop recognises the request ID (jti) and refuses the copy.' : 'the shop skips the jti check and answers ' + replay.answer.status + '.'} At 07:00 a thief signs a new request with the leaked key. The timestamp is fresh. The pictured request gets ${expired.last!.verdict.answer.status} because the delegation expired at 06:00. Must the Session ID change? Assume the Session is still open. Imagine a different request signed with newly delegated key ${fresh.request.session.signedBy}, keeping ID ${fresh.request.session.sid}. The header ${checked.failed ? 'fails' : 'passes'}. Without a token the exchange gets ${checked.answer.status}.`,
-    });
+    };
     await play();
 
-    await s.present({ id: 'one-user',
+    yield { id: 'one-user',
       title: 'One key, one User',
       line: 'Change the memory setting. Which copy changes verdict?',
       caption: remembers
         ? 'The agent gives every User ID its own delegated key, so a leaked key exposes one User at one shop. A thief signs with your key for another User; this shop remembers, an optional check, that the key signed for usr_Q7c1vK, and refuses. Press the tampers and predict each check. The details show the leaked key used first, and an exact copy arriving too late.'
         : `The agent gives every User ID its own delegated key, so a leaked key exposes one User at one shop. A thief signs with your key for another User. This shop skips the optional check, so it accepts the header as that User, signed out: ${leaked.answer.status}, naming ${leaked.answer.needs}. No account opens. Press the tampers and predict each check. The detail compares an exact copy's signing and arrival times.`,
-    });
+    };
     await play();
 
     // A detail, where the shop remembers: the other history, in which the leaked key is used before
     // the agent sends. The picture is the model's state after those two tampers, from the start.
     if (remembers) {
       const first = alternate('other-user');
-      await s.present({ id: 'first-use',
+      yield { id: 'first-use',
         title: 'If the leaked key comes first',
         line: 'The shop refuses your own request.',
         kind: 'detail',
         caption: `Now the copy arrives first, under another User. This shop accepts that header as the other User, signed out, and notes, an optional check, that the key signed for ${OTHER_USER}. Then your agent's genuine exchange arrives under the same key and is refused: ${first.verdict.answer.reason}. The shop knows which request arrived first. It cannot tell which signer was legitimate.`,
-      });
+      };
       await first.show();
     }
 
     // The minute-old limit is independent of optional replay memory and the
     // delegation's lifetime. Keep the eight tamper controls, and show this other
     // history as a separately keyed detail, as with the leaked key used first.
-    await s.present({ id: 'late-copy',
+    yield { id: 'late-copy',
       title: 'An exact copy, two minutes later',
       line: 'The delegation is valid. The request is too old.',
       kind: 'detail',
       caption: `The same sealed exchange arrives two minutes after it was signed. The delegation still lasts until 06:00, and every signature holds, but the when row tears at iat: ${lateVerdict.answer.reason}. Both kinds of Company refuse it with ${lateVerdict.answer.status} ${lateVerdict.answer.error}, before the optional jti check. A fresh delegation alone would not make this old header fresh.`,
-    });
+    };
     await late.show();
   },
 });

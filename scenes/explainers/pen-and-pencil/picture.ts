@@ -89,7 +89,7 @@ const path = (points: readonly Pt[], color: string, width: number, opacity = 1, 
   return vm;
 };
 
-export function frames(stage: Stage, seed: number, opts?: StagedStepsOptions): Promise<void> {
+export function frames(stage: Stage, seed: number, opts?: StagedStepsOptions) {
   // The failure: both drawings place their own boxes, and the boxes drift apart.
   const free = { first: freeBoxes(SEEDS.first), second: freeBoxes(SEEDS.second) };
   const apart = NAMES.map((_, i) => offset(free.first[i]!, free.second[i]!));
@@ -111,7 +111,7 @@ export function frames(stage: Stage, seed: number, opts?: StagedStepsOptions): P
   // The picture shows the dark line inside the wide grey one everywhere; refuse to draw it otherwise.
   if (between > 0.06 - 0.0175) throw new Error(`The two drawings are ${between} apart, wider than the grey line shows`);
   const worst = Math.max(...apart);
-  return stage.present([
+  return stage.steps([
     {
       id: 'reader-drift',
       title: 'If the hand places the boxes, a second drawing moves them',

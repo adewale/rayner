@@ -40,7 +40,7 @@ export default explain({
   settings: [setting('company', 'The Company is', [['hostile', 'Hostile'], ['honest', 'Honest']])],
   ...POPPY_STAGE,
   model: (options): World => start(options.company),
-  async narrative(s) {
+  async *narrative(s) {
     const { company } = this.state, hostile = company === 'hostile';
 
 
@@ -109,11 +109,12 @@ export default explain({
           return beats(c, () => [], { fresh: FRESH });
       }
     };
-    const world = await s.present({ id: 'search', draw: drawWorld, describe: () => sayWorld(this.state),
+    yield { draw: [], id: 'search',
       title: 'What can a failed search tell you?',
       line: 'First check a known dead end. Does it need reporting?',
       caption: 'Your agent tries to pay for a jacket with a gift card. The shop’s API, website and chat all lead to dead ends. The same thing happened when you tried to close your account. In Poppy, the Personal Agent Protocol, the shop can publish a list of gaps it already knows about. That list gives the two failures different meanings.',
-    });
+    };
+    const world = await s.action({ add: drawWorld, describe: () => sayWorld(this.state) });
 
     const machine = new Machine(this, {
       events: COVERAGE_EVENTS,
@@ -153,14 +154,14 @@ export default explain({
     await play();
     machine.offer();
 
-    await s.present({ id: 'board',
+    yield { id: 'board',
       title: 'The shop already knew about this gap',
       line: 'An excluded task needs no report.',
       caption: `The shop lists “Close an account” as unavailable everywhere. This exclusion applies to everyone. Your agent signs the request to identify itself, shown by the seal. It needs no access to your account to read the list. A restriction on your account alone would come back as an error. ${s.answer}.`,
-    });
+    };
     await play();
 
-    await s.present({ id: 'stuck',
+    yield { id: 'stuck',
       title: 'The gift card is missing from checkout',
       line: 'Three failed routes. How many reports?',
       predict: {
@@ -168,10 +169,10 @@ export default explain({
         answer: ['None', 'One', 'Two', 'Three'][after.filter(w => w.last?.kind === 'reported').length]!,
       },
       caption: 'Both tasks failed in all three places. Account closure is already on the shop’s list of exclusions. Gift-card payment is missing. A report about the gift card would tell the shop something it may have missed.',
-    });
+    };
     await play();
 
-    await s.present({ id: 'report',
+    yield { id: 'report',
       title: 'One report, no names',
       line: 'One missing payment option explains all three failures.',
       caption: 'Three failed attempts at the same task tell the shop about one gap. The agent sends one report describing the task and what it tried, leaving out names, IDs and order numbers. The shop suggests how to pay. For each line ask two questions. Does it help pay for the medium? Did you authorize it?',
@@ -179,7 +180,7 @@ export default explain({
         prompt: 'Can the agent follow every suggestion in this reply?',
         options: ['Yes', 'No'], answer: alternative.verdicts.every(v => v.use.use) ? 'Yes' : 'No',
       },
-    });
+    };
     await play();
 
     // Keep the gift-card task fixed while inspecting the shop's actual published bytes.
@@ -187,7 +188,7 @@ export default explain({
     const skillForGift = asksOf('skill', this.state.company).filter(ask => weigh(ask, {
       task: gift, from: gift.company, doc: POPPY_JSON_WITH_TASKS, allowScripts: false,
     }).use);
-    await s.present({ id: 'sort',
+    yield { id: 'sort',
       title: 'Keep the useful advice',
       line: hostile ? `${count[followed]} ways followed. ${count[aside]} requests left behind.` : `${count[followed]} lines followed. ${alternative.answer.status}, card applied.`,
       predict: {
@@ -198,14 +199,14 @@ export default explain({
       caption: 'The listed applyGiftCard operation serves your goal. The checkout page can open without credentials. ' + (hostile
         ? 'An unlisted API is ignored. Your address book is irrelevant, a shop’s claim is never your consent, and this task requires no second shop.'
         : 'Both suggestions help with the payment you requested. Which ones would still help if the shop also asked for your address book?'),
-    });
+    };
     await play();
 
-    await s.present({ id: 'skill',
+    yield { id: 'skill',
       title: 'What does a matching digest prove?',
       line: 'Same guide, different job. Which steps fit now?',
       caption: `No exchange step belongs in your gift-card payment. The guide’s fingerprint ${skill.verified ? 'matches' : 'differs from'} the shop’s published digest. That check compares bytes. Now you ask for an exchange. The pictured steps work with your existing permissions (${skill.answer.status}). ${hostile ? 'Even with a matching digest, the guide cannot grant permission or demand your token.' : 'A matching digest identifies the guide. Permission still comes from you.'}`,
-    });
+    };
     await play();
     machine.offer();
   },

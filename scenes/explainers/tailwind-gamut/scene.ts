@@ -59,7 +59,7 @@ export default explain({
   style: STYLE, headingSize: 0.6,
   model: (): GamutState => ({}),
   shown: {} as DiagramPicture,
-  async narrative(s, options) {
+  async *narrative(s, options) {
     const { shade, screen } = options;
     const sum = summarize(shade), all = sum.rows;
 
@@ -70,9 +70,9 @@ export default explain({
 
     const column = async (texts: readonly string[], legend = curves) => {
       const { made } = sideLines(texts, SIDE[3], ink);
-      await s.present({ add: made });
+      await s.action({ add: made });
       const key = radarKey(d, legend, ink);
-      await s.present({ add: new Group(...key.mobs), describe: key.describe });
+      await s.action({ add: new Group(...key.mobs), describe: key.describe });
     };
 
     // Prefer notes across the spoke. Measure the actual note, including the frame clamp.
@@ -113,7 +113,7 @@ export default explain({
         const box = d.notePicture(id, text, { side }).box()!;
         return { side, cost: taken.reduce((sum, b) => sum + overlap(box, b), 0) };
       }).reduce((a, b) => b.cost < a.cost ? b : a);
-      await s.present({ shown: { ...this.shown, notes: [...notes, { id, text, side: best.side }] }, runTime: 0.35 });
+      await s.action({ shown: { ...this.shown, notes: [...notes, { id, text, side: best.side }] }, runTime: 0.35 });
     };
 
     // ------------------------------------------------------------------ the opening
@@ -121,7 +121,7 @@ export default explain({
     // (l.322–323) are hex. The 17 coloured families come first (l.10–212), then nine greys. Blog l.358–360: "We've upgraded the entire default
     // color palette from rgb to oklch, taking advantage of the wider gamut to make the colors more vivid in
     // places where we were previously limited by the sRGB color space."
-    await readerFrames(s, sum, screen, { kind: 'short' });
+    yield readerFrames(s, sum, screen, { kind: 'short' });
     // Colours that round to the leader's share: the radar draws them at the same radius.
     const level = all.filter((r) => r.family !== sum.mostOfSrgb.family && r.ofSrgb === sum.mostOfSrgb.value).map((r) => r.family);
 
@@ -130,11 +130,12 @@ export default explain({
     const twCurve: Curve = { id: 'tw', label: tw, values: all.map((r) => r.C) };
     const gap = sum.hueGap;
     let curves: Curve[] = [srgbCurve, twCurve], scale = CHROMA;
-    const d = await s.present({ id: 'srgb-edge',
+    yield { draw: [], id: 'srgb-edge',
       title: 'An sRGB screen’s edge sits at a different chroma for each colour',
       line: 'The outline is the most chroma sRGB can show on each spoke.',
       caption: `Each spoke is one of Tailwind’s ${n} coloured families at shade ${shade}. The paint specified in a stylesheet can be more vivid than a screen can reproduce. The outline marks the sRGB limit at each colour’s lightness and hue. That limit changes around the wheel. The spokes are evenly spaced even though the hues differ by ${gap.lo.value}° from ${gap.lo.from} to ${gap.lo.to} and ${gap.hi.value}° from ${gap.hi.from} to ${gap.hi.to}.`,
-    }, () => s.show({ source: radar(all, curves, scale) }, { box: 'main', build: 'frame', runTime: 0.55 }));
+    };
+    const d = await s.show({ source: radar(all, curves, scale) }, { box: 'main', build: 'frame', runTime: 0.55 });
     await d.reveal(['curve:srgb']);
     await column(
       [
@@ -149,7 +150,7 @@ export default explain({
 
     // ------------------------------------------------------------------ palette
     const stillLeads = sum.mostOfSrgb.family === sum.furthest.family;
-    await s.present({ id: 'palette',
+    yield { id: 'palette',
       title: `${out} of the ${n} ${shade} shades lie outside sRGB`,
       line: 'Keep the palette fixed. Change how you measure the overshoot.',
       predict: {
@@ -158,13 +159,13 @@ export default explain({
         answer: stillLeads ? 'Yes' : 'No',
       },
       caption: `Most of these colours lie outside sRGB, so an sRGB screen shows them less vivid than written. Tailwind’s own chroma for each colour is drawn over the edge: ${out} of ${n} lie outside, and only ${listed(sum.insideSrgb)} fit. In raw chroma, ${sum.furthest.family}-${shade} overshoots most, by ${sum.furthest.value.toFixed(3)}. Each spoke has its own limit, so a smaller overshoot can take up a larger share.`,
-    });
+    };
     await s.clearOverlays();
     await d.reveal(['curve:tw']);
     s.diagramView(d, (_st, shown) => shown);
     // Each comparison states the new curves once. The same IDs drive the edit and legend.
     const compare = async (next: Curve[]) => {
-      await s.present({ shown: {}, runTime: 0.35 });
+      await s.action({ shown: {}, runTime: 0.35 });
       await s.clearOverlays();
       const ops: Record<string, unknown>[] = [];
       if (scale !== SHARE) ops.push({ kind: 'set_config', ...SHARE });
@@ -191,13 +192,13 @@ export default explain({
     const srgb100 = { ...srgbCurve, values: edge100 };
     const twOfSrgb = { ...twCurve, values: all.map((r) => r.ofSrgb) };
     const shareCurves = [srgb100, twOfSrgb];
-    await s.present({ id: 'share',
+    yield { id: 'share',
       title: `${stillLeads ? 'Yes' : 'No'}. As a share of its edge, ${sum.mostOfSrgb.family}-${shade} reaches ${pct(sum.mostOfSrgb.value)}`,
       line: `The edge is now the 100 ring; ${sum.leastOfSrgb.family} has most room, at ${pct(sum.leastOfSrgb.value)}.`,
       caption: `Divide each colour’s chroma by its own sRGB limit. At 100% it just fits. The same ${out} colours cross that ring. Every colour past it shows an overshoot. ${sum.mostOfSrgb.family} goes furthest, to ${pct(sum.mostOfSrgb.value)}${
         stillLeads ? '' : `. Its smaller overshoot takes a larger share because its limit is lower than ${sum.furthest.family}’s`
       }.${level.length ? ` ${listed(level)} ${level.length === 1 ? 'is' : 'are'} level with it to one decimal.` : ''} ${sum.leastOfSrgb.family} has the most room, at ${pct(sum.leastOfSrgb.value)}. The centre is 50%, and the rings are 25 points apart.`,
-    });
+    };
     await compare(shareCurves);
     await onDot(sum.mostOfSrgb.family, pct(sum.mostOfSrgb.value));
     await onDot(sum.leastOfSrgb.family, pct(sum.leastOfSrgb.value));
@@ -208,11 +209,11 @@ export default explain({
     const p3Curve = { id: 'p3', label: 'Display P3 edge', values: all.map((r) => r.p3OfSrgb) } satisfies Curve;
     const near = sum.nearestP3;
     const nearOnSrgb = twOfSrgb.values[all.findIndex(r => r.family === near.family)]!;
-    await s.present({ id: 'p3-edge',
+    yield { id: 'p3-edge',
       title: `None of the ${n} lie outside Display P3`,
       line: `${near.family}-${shade} uses ${pct(nearOnSrgb)} of sRGB’s limit and ${pct(near.value)} of P3’s.`,
       caption: `Ring 100 still marks sRGB. The Display P3 edge lies beyond sRGB’s on every spoke, from ${pct(sum.p3OfSrgb.lo.value)} at ${sum.p3OfSrgb.lo.family} to ${pct(sum.p3OfSrgb.hi.value)} at ${sum.p3OfSrgb.hi.family}. All ${n} colours fit inside it. The closest is ${near.family}-${shade}, at ${pct(near.value)} of the P3 edge, ${near.spare.toFixed(3)} chroma short of it.`,
-    });
+    };
     await compare([...shareCurves, p3Curve]);
     await onDot(near.family, pct(nearOnSrgb));
     await column(
@@ -235,11 +236,11 @@ export default explain({
       // lightness move a little. The numbers here are binary search's, as color.js 0.7.1 also computes them.
       const mapped: Curve = { id: 'tw', label: `${tw} on sRGB`, values: all.map((r) => r.shownOfSrgb) };
       const lost = sum.lost;
-      await s.present({ id: 'srgb-screen',
+      yield { id: 'srgb-screen',
         title: `On an sRGB screen, the ${out} land on its edge`,
         line: `Chroma drops to the edge; ${lost.family}-${shade} loses most, ${lost.from.toFixed(3)} to ${lost.to.toFixed(3)}.`,
         caption: `The stylesheet stayed the same. The screen limit forced a choice about which colour to show. In this model, binary search lowers chroma at fixed lightness and hue, then clips. Hue moves by up to ${sum.hueShift.value}°. These numbers describe the mapping, not a measurement of your screen. ${lost.family}-${shade} loses most chroma: ${lost.from.toFixed(3)} to ${lost.to.toFixed(3)}.`,
-      });
+      };
       await compare([srgb100, mapped, p3Curve]);
       await onDot(lost.family, `−${lost.value.toFixed(3)}`);
       await column(
@@ -254,11 +255,11 @@ export default explain({
     } else {
       // Overview.bs l.6439–6440: the CSS gamut mapping algorithms "implement a relative colorimetric intent,
       // thus colors inside the destination gamut are unchanged".
-      await s.present({ id: 'p3-screen',
+      yield { id: 'p3-screen',
         title: `On a Display P3 screen, all ${n} show as written`,
         line: `Ring 100 is now the P3 edge; sRGB’s falls to ${pct(sum.srgbOfP3.lo.value)}–${pct(sum.srgbOfP3.hi.value)} of it.`,
         caption: `Ring 100 marks Display P3. The dot for ${near.family} moves from ${pct(nearOnSrgb)} of sRGB to ${pct(near.value)} of P3 because the scale changes. All ${n} colours fit without changing any Tailwind value. This models the P3 gamut and cannot establish how your display is calibrated. The sRGB edge falls to ${pct(sum.srgbOfP3.lo.value)}–${pct(sum.srgbOfP3.hi.value)} of P3’s.`,
-      });
+      };
       this.state.srgbOfP3 = all.map((r) => r.srgbOfP3);
       this.state.ofP3 = all.map((r) => r.ofP3);
       await compare([

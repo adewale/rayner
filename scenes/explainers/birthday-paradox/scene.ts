@@ -42,7 +42,7 @@ export default explain({
     const doubling = m.growth.filter(r => r.people === 5 || r.people === 10);
     const [five, ten] = doubling;
     if (!five || !ten) throw new Error('The comparison needs both rooms');
-    return s.present([
+    return s.steps([
       {
         id: 'room',
         title: 'A room full of birthdays',

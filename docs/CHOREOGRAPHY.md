@@ -119,7 +119,7 @@ authored transition.
 For a uniform half turn, change the angle and give the motion a duration. For a nonuniform turn, use `stateAt(t)` to give the angle at each fraction of the motion. All visible drawings sample the same model.
 
 ```ts
-await s.present([
+yield s.steps([
   { id: 'turn', title: 'Half a turn', change: { angle: Math.PI }, runTime: 1,
     caption: 'The dot stays the same distance from the centre.' },
 ], { draw: st => drawOrbit(st.angle) });
@@ -186,7 +186,7 @@ plays in the `play`, `AnimationGroup`, `LaggedStart` or `Succession` it is hande
 
 ```ts
 await this.play(s.focus(d.get('cache')), d.walk([['client', 'cache']]));
-await this.play(new Succession([d.reveal(['cache']), s.present({ add: callout(s.drawing, d.get('cache'), 'warm') }), s.present({ change: { cached: true } })]));
+await this.play(new Succession([d.reveal(['cache']), s.action({ add: callout(s.drawing, d.get('cache'), 'warm') }), s.action({ change: { cached: true } })]));
 ```
 
 An action is decided when it is called and does its side effects (keeping a panel,
@@ -195,7 +195,7 @@ beats run in turn inside the play, as a `Succession`'s members do. It plays once
 a step that ends with an action made in it and never played fails. `s.show` is decided
 once the diagram's layout is read: `play()` waits for that, through any `Succession` or
 group, and each group lays out its members' times when the play begins, so
-`new Succession([s.present({ add: title }), s.show(spec)])` builds the diagram after the title.
+`new Succession([s.action({ add: title }), s.show(spec)])` builds the diagram after the title.
 
 ## Composition and verification
 

@@ -43,7 +43,7 @@ so a caller cannot change a later replay by changing the original input object.
 | `edges` and labels | `Arrow`/`CurvedArrow` with `Labeled`, or captured Agentic Mermaid diagrams |
 | `at`, relative placement | `moveTo`, `nextTo`, `alignTo`, `arrange` |
 | `code`, `focus` | `Code`, spans and emphasis animations |
-| `state`, `readout`, `set` | Give `s.present(list, { draw })` one drawing. Each step supplies the state it shows. For precise timing across multiple readouts, use [views](VIEWS.md). |
+| `state`, `readout`, `set` | Give `explain` one drawing and a narrative. Each step supplies the state it shows. For precise timing across multiple readouts, use [views](VIEWS.md). |
 | Named `steps` and metadata | `await this.step(name, metadata)` |
 | Sequential ops / arrays of simultaneous ops | Await one action at a time or use `await this.play(a, b)` for both |
 | Add/remove/move/style/indicate | `FadeIn`, `FadeOut`, `.animate`, `Circumscribe` and the [emphasis shapes](EMPHASIS.md) |

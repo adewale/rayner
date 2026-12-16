@@ -156,21 +156,22 @@ export default explain({
   style: STYLE, headingSize: 0.6,
   model: (): WcagState => ({}),
   shown: {} as DiagramPicture,
-  async narrative(s, options) {
+  async *narrative(s, options) {
     const { level, guideline: open } = options;
 
     const versions = compareVersions(level);
     const { v20: t20, v21: { tally: t21, change: c21 }, v22: { tally: t22, change: c22 } } = versions;
 
     // ------------------------------------------------------------------ 2.0
-    await readerFrames(s, versions, open, s.answer, { kind: 'short' });
+    yield readerFrames(s, versions, open, s.answer, { kind: 'short' });
     let topics = mapTopics(t20);
-    const d = await s.present({ id: 'v20',
-      kind: 'detail',
+    yield { draw: [], id: 'v20',
+      kind: 'detail' as const,
       title: `The same list as a tree: ${PRINCIPLES.length} principles and ${guidelinesIn('2.0').length} guidelines in WCAG 2.0`,
       line: `Each number counts the criteria level ${level} asks for under that topic.`,
       caption: `A familiar number disappears from WCAG. To trace it, start with version 2.0 (${PUBLISHED['2.0']}). Its success criteria sit under ${PRINCIPLES.length} principles and ${guidelinesIn('2.0').length} guidelines. Conforming at level ${level} means meeting ${asks[level]}, and the number on each topic counts those under it. Guideline 4.1 has ${t20.guidelines['4.1']} criteria, including 4.1.1 Parsing.`,
-    }, () => s.show({ source: source(topics) }, { box: 'full' }));
+    };
+    const d = await s.show({ source: source(topics) }, { box: 'full' });
     this.state.v20 = t20;
     s.diagramView(d, (_st, shown) => shown);
     const mark = (ids: string[], color: string, as: string) =>
@@ -179,24 +180,24 @@ export default explain({
     // explicit edits. Opening one guideline changes the root and keeps matching topic IDs.
     const morphMap = async (next: Topic[], marks: DiagramPicture['marks']) => {
       if (Object.keys(this.shown).length) {
-        await s.present({ shown: {} });
+        await s.action({ shown: {} });
       }
       const options = topics[0]!.id === next[0]!.id ? { ops: edits(topics, next) } : {};
       await s.liveDiagram(d, () => d.morph({ source: source(next) }, options));
       topics = next;
-      await s.present({ shown: { marks } });
+      await s.action({ shown: { marks } });
     };
 
     // ------------------------------------------------------------------ 2.1
     const gained21 = guidelinesIn('2.1').filter((g) => t21.guidelines[g.num] !== (t20.guidelines[g.num] ?? 0));
     // One new guideline, 2.5 (wcag.json gives it versions 2.1 and 2.2); the tests hold the model to that.
     const fresh = guideline(c21.newGuidelines[0]!);
-    await s.present({ id: 'v21',
-      kind: 'detail',
+    yield { id: 'v21',
+      kind: 'detail' as const,
       title: `WCAG 2.1’s additions land in ${gained21.length} guidelines, one of them new`,
       line: `Marked guidelines gained criteria; ${fresh.num} ${fresh.name} is new.`,
       caption: `WCAG 2.1 (${PUBLISHED['2.1']}) keeps all of 2.0 and adds ${c21.addedAll} criteria${ofThem(c21.added.length, c21.addedAll, level)}. They land in the ${gained21.length} marked guidelines; ${fresh.num} ${fresh.name}, new under ${nameOfPrinciple(principleOf(fresh.num))}, holds ${t21.guidelines[fresh.num]} of them.`,
-    });
+    };
     this.state.v21 = versions.v21;
     await morphMap(mapTopics(t21), mark(gained21.map(g => gid(g.num)), d.emphasis, 'gained criteria in 2.1'));
 
@@ -207,12 +208,12 @@ export default explain({
     const gain = (num: string) => t22.principles[num]! - t20.principles[num]!;
     const top = Math.max(...PRINCIPLES.map((p) => gain(p.num)));
     const most = PRINCIPLES.filter((p) => gain(p.num) === top);
-    await s.present({ id: 'v22',
-      kind: 'detail',
+    yield { id: 'v22',
+      kind: 'detail' as const,
       title: `WCAG 2.2 adds criteria under ${where}, and removes 4.1.1 Parsing`,
       line: `Green: guidelines that gained criteria. Red: guideline 4.1, which lost one.`,
       caption: `WCAG 2.2 (${PUBLISHED['2.2']}) adds ${c22.addedAll} criteria${ofThem(c22.added.length, c22.addedAll, level)}, under ${where}. Here the count runs the other way too. WCAG removes 4.1.1 Parsing, so guideline 4.1 drops from ${t21.guidelines['4.1']} to ${t22.guidelines['4.1']}. Since 2.0, ${most.length === 1 ? `${most[0]!.name} has gained the most at level ${level}, from ${t20.principles[most[0]!.num]} to ${t22.principles[most[0]!.num]}` : `${listed(most.map((p) => p.name))} have gained the most at level ${level}, ${top} each`}.`,
-    });
+    };
     this.state.v22 = versions.v22;
     await morphMap(mapTopics(t22), {
       ...mark(gained22.map(g => gid(g.num)), s.look.good, 'gained criteria in 2.2'),
@@ -220,16 +221,16 @@ export default explain({
     });
 
     // ------------------------------------------------------------------ Parsing
-    await s.present({ id: 'parsing',
-      kind: 'detail',
+    yield { id: 'parsing',
+      kind: 'detail' as const,
       title: '4.1.1 Parsing is obsolete, so WCAG 2.2 drops it',
       line: 'Its markup problems are gone or covered by other criteria.',
       // 2.0 Recommendation, 4.1.1; guidelines/sc/20/parsing.html:5; guidelines/index.html:93.
       caption:
         '4.1.1 asked for well-formed markup: complete start and end tags, correct nesting, no duplicate attributes, unique ids. W3C’s note says assistive technology no longer needs to parse HTML directly, so those problems are gone or covered by other criteria. Anyone held by policy to 2.0 or 2.1 may still need to test and report it.',
-    });
+    };
     this.shown.dim = ['root', pid('4'), gid('4.1')];
-    await s.present({ shown: { ...this.shown, notes: [{ id: gid('4.1'), text: '4.1.1 Parsing removed', side: 'below' }] } });
+    yield { shown: { ...this.shown, notes: [{ id: gid('4.1'), text: '4.1.1 Parsing removed', side: 'below' as const }] } };
     this.state.removed = c22.removed;
 
     // ------------------------------------------------------------------ one guideline
@@ -247,8 +248,8 @@ export default explain({
         : listed(xs);
     const added = (['2.1', '2.2'] as const).filter((v) => by(v).length).map((v) => `${range(by(v))} in ${v}`);
     const forLevel = `for level ${level}`;
-    await s.present({ id: 'open',
-      kind: 'detail',
+    yield { id: 'open',
+      kind: 'detail' as const,
       title: gone.length
         ? `Guideline ${open} ${later.length ? `gained ${later.length} and ` : ''}lost 4.1.1 Parsing ${forLevel}`
         : later.length === now
@@ -262,7 +263,7 @@ export default explain({
           ? `${later.length === 1 ? 'The marked one was' : 'The marked ones were'} added later: ${added.join('; ')}.`
           : 'Every one dates from 2.0.'
       }${gone.length ? ` 4.1.1 Parsing is marked as removed, and not counted.` : ''}`,
-    });
+    };
     this.state.opened = shown;
     await morphMap(openTopics(open, now, shown), {
       ...mark(by('2.1').map(cid), d.emphasis, 'added in 2.1'),

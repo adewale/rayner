@@ -9,10 +9,10 @@ export default explain({
   },
   settings: [setting('compare', 'Compare function', [['none', 'none'], ['numbers', '(a, b) => a - b']])],
   model: (options): State => start(options.compare),
-  async narrative(s) {
+  async *narrative(s) {
     const { compare, values } = this.state;
     const asText = compare === 'none';
-    await s.present({ id: 'ask',
+    yield { id: 'ask',
       title: 'One array, two meanings of order',
       line: 'Predict where 10 lands relative to 1 and 9.',
       caption: `You call [${values.join(', ')}].sort(${asText ? '' : '(a, b) => a - b'}). The number 10 is larger than 9, but the first digit of 10 is smaller. That makes this little array a good way to see what the comparison uses.`,
@@ -23,9 +23,9 @@ export default explain({
         const input = `Input ${values.join(', ')}.`;
         return visible ? `${input} As ${compare === 'none' ? 'text' : 'numbers'}: ${sorted(values, compare).join(', ')}.` : input;
       },
-    });
+    };
 
-    await s.present({ id: 'answer', change: { sorted: true },
+    yield { id: 'answer', change: { sorted: true },
       title: 'How 10 and 9 compare',
       predict: {
         prompt: 'Now add 100. Where will it land?',
@@ -36,7 +36,7 @@ export default explain({
       caption: asText
         ? `With no compare function, ${s.answer}. The string "1" comes first because it is a prefix of "10". Comparing "10" with "9" stops at the first digit. The "1" in "10" puts it ahead of "9". A longer string can come earlier.`
         : `With no compare function, ${s.answer}, and 10 would go before 9. (a, b) => a - b compares them as numbers: 9 minus 10 is negative, so 9 comes before 10. A positive result would put 9 after 10.`,
-    });
+    };
 
     // The reader's buttons: each puts a number on the end of the array. Its sorted box flies down
     // from just under where the number joins the array, along the gap between the rows and down into
@@ -52,12 +52,12 @@ export default explain({
       runTime: 2.2,
     });
 
-    await s.present({ id: 'add',
+    yield { id: 'add',
       title: 'Add 100 and sort again',
       line: 'Press add: where will each number land?',
       caption: (asText ? '100 joins the end of the input. In the sorted row, "100" follows its prefix "10" but comes before "9". So 9 stays last even with a longer key in the row.' : '100 joins the end of both rows. As a number it belongs after 10, so the first three results keep their places.')
         + ' Adding digits on the right can make a number ten times larger without changing its first digit. That is why the two orders can keep drifting apart.',
-    });
+    };
     await machine.send('add 100');
   },
 });

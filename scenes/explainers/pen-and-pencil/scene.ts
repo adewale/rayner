@@ -83,7 +83,7 @@ export default explain({
   style: STYLE, headingSize: 0.6,
   model: (): PenState => ({}),
   shown: {} as DiagramPicture,
-  async narrative(s, options) {
+  async *narrative(s, options) {
     const which = options.hand,
       seed = SEEDS[which];
     const facts = timelineFacts(WORLD);
@@ -172,49 +172,49 @@ export default explain({
 
 
     // 1. The failure on the real timeline: a hand that places its own strokes pushes words out of their boxes.
-    await s.present({ id: 'text', draw: [],
+    yield { id: 'text', draw: [],
       title: 'Why do the words escape their boxes?',
       line: 'How many words cross a box edge? Count the outlined words.',
       caption: `The words stayed where the layout placed them, but ${misses.length} of ${wordCountFree} poke out of their boxes. This simulated hand chained imperfect moves, every line setting off from where the previous one stopped. A displaced endpoint became the next line’s starting point. To keep a shaky stroke from moving the next box, we can settle the positions before drawing a single line.`,
-    });
+    };
     const source = code(s.drawing, WORLD.split('\n'), { at: [-7.55, 1.2, -2.95, 2.75], size: 0.3 });
     const opening = freeAt(-1.5);
     const tally0 = tallyLine(misses.length, wordCountFree, s.look.ink);
-    await s.present({ add: [source, opening, tally0],
+    yield { add: [source, opening, tally0],
       describe: `The timeline’s four lines of text, and below them the timeline drawn by a hand that sets off each line from where the last stopped: its boxes, rings and strings wander from left to right, and ${misses.length} of the ${wordCountFree} words, outlined in red, stick out of their boxes.`,
-    });
+    };
     s.opening(opening);
     this.state.periods = facts.length;
 
     // 2. Why the boxes wander, and the fix in miniature: the route is fixed first, and the hand only follows it.
-    await readerFrames(s, seed, { kind: 'short' });
+    yield readerFrames(s, seed, { kind: 'short' });
 
     // 3. For the real timeline, the layout comes first.
 
-    await s.present({ id: 'layout', draw: [],
+    yield { id: 'layout', draw: [],
       kind: 'detail',
       title: 'For the real timeline, Agentic Mermaid fixes every box first',
       line: 'Every box, marker and label has its place before any ink.',
       caption: 'Agentic Mermaid measures the words in Inter to size the boxes. Then it places every period box, marker and event box. The hand receives those positions rather than deciding them while it draws. rough.js uses the same separation in its rectangle API: the caller supplies the corner and size, while roughness affects the strokes.',
-    });
+    };
     // The timeline's text stays in view in a corner while the layout it became arrives.
     const corner = code(s.drawing, WORLD.split('\n'), { at: [-7.55, 1.5, -2.95, 2.75], size: 0.3 });
-    await s.present({ add: corner });
+    yield { add: corner };
     const d = await s.show({ source: WORLD }, { box: CHART_BOX });
     s.diagramView(d, (_, shown) => shown);
-    await s.present({ shown: { ...this.shown, marks: { [`period:period-${FOCUS}`]: { color: d.emphasis, as: 'measured' } } }, runTime: 0.45 });
+    yield { shown: { ...this.shown, marks: { [`period:period-${FOCUS}`]: { color: d.emphasis, as: 'measured' } } }, runTime: 0.45 };
     const [ex0, ey0, ex1] = focus.event.box;
     const width = s.keep(dimension(s.drawing, [ex0, ey0], [ex1, ey0], `${fmt(ex1 - ex0, 2)} units`, { offset: -0.3 }));
     await this.play(new Create(width, { runTime: 0.6, lagRatio: 0.1 }));
 
-    await s.present({ id: 'marks',
+    yield { id: 'marks',
       title: 'The hand is given the layout’s marks and nothing else',
       line: 'Blue pencil: the route the chart’s ink follows.',
       caption: `Match Midnight’s marker on the timeline to the blue ring. The words have gone, but their ${wordCount} boxes and the ring keep their positions. They are the same in both drawings.`,
-    });
+    };
     await drop(width);
     // The mark goes first, then the diagram fades; hide fades the view that shows it.
-    await s.present({ shown: {}, runTime: 0.3 });
+    yield { shown: {}, runTime: 0.3 };
     await d.hide();
     const traced = await s.sketch(construction, {
       tool: 'pencil',
@@ -231,7 +231,7 @@ export default explain({
     s.opening(traced, tally);
     this.state.marks = { outlines: outlineCount, filled: filledCount, words: wordCount };
 
-    await s.present({ id: 'hand',
+    yield { id: 'hand',
       predict: {
         prompt: 'Only the rail ends off target. Chain exact moves from there. How far does Dawn shift compared with Dusk?',
         options: ['Less', 'The same distance', 'More'],
@@ -240,15 +240,15 @@ export default explain({
       title: 'Close on Midnight’s marker, the ink lies on the blue ring',
       line: 'Pale blue band: the ring as laid out. Dark line: the spring hand’s ink.',
       caption: `Imagine a trembling point travelling round the pale ring. A spring pulls the pen towards it. The pen lags behind and wobbles as the point changes direction, but the next stroke starts at its own fixed mark. The dark ink strays at most ${fmt(ringStray)} units here and ${fmt(chartStray)} across the chart.`,
-    });
+    };
     await drop(corner, tally);
     // Midnight's marker stays in blue; the rest of the construction is set aside so no line crosses the heading.
     // The ring as a pale band several ink widths wide, so the blue still shows either side of the ink.
     const ring = ringBand(focus);
-    await s.present({ add: [ring, markerMarks(focus)],
+    yield { add: [ring, markerMarks(focus)],
       runTime: 0.2,
       describe: 'Midnight’s marker in blue construction pencil: its ring as a pale band, the dot inside and the string below',
-    });
+    };
     await this.play(traced.animate.setOpacity(0), { runTime: 0.3 });
     await s.focus(ring, { margin: 0.55 });
     await s.sketch(ringInkLine(ringInk), {
@@ -258,7 +258,7 @@ export default explain({
     });
     this.state.hand = { stray: Number(fmt(ringStray)) };
 
-    await s.present({ id: 'plate',
+    yield { id: 'plate',
       kind: 'detail',
       title:
         which === 'first'
@@ -269,7 +269,7 @@ export default explain({
           ? `Objects, then words; no ink strays over ${fmt(chartStray)} from its mark.`
           : 'Grey: the first drawing’s sea and gulls. Dashed red: the shared boxes.',
       caption: which === 'first' ? `The planks, hanging tags and rope follow the fixed marks; the words fit the boxes those marks define. The drawing seed also places sea strokes and gulls, which can move without changing the chart’s geometry. This visual treatment follows the credited pele-art-diagrams examples. Which of these marks would a second drawing move?` : `The sea strokes and gulls move with the seed, and the ink wobbles differently. The construction stays fixed, so every plank, tag and word lands in the dashed boxes the first drawing used. The decorative strokes can change without deciding where a label belongs. The planks, tags and rope follow the credited pele-art-diagrams examples.`,
-    });
+    };
     await s.focus('all');
     await this.play(traced.animate.setOpacity(1), { runTime: 0.3 });
     s.keep(sceneGroups[0]!, ...sceneGroups.slice(1), {
@@ -316,13 +316,13 @@ export default explain({
     const freePanel = freeAt(1.15);
     const tracedPanel = tracedChart(tints, inked, ringInk, chartWords, chart, -2.6);
     const heads = panelHeads(s.look.ink);
-    await s.present({ id: 'freehand',
+    yield { id: 'freehand',
       title: `Traced on fixed marks, all ${wordCountFree} words stay in their boxes`,
       line: 'Top: the opening’s drawing. Bottom: the same chart traced on its marks.',
       caption: `Above, every error rode along into the lines after it. Keep just the rail error and each later box shifts ${fmt(offsets[0]!)} units. Exact moves preserve the offset without multiplying it. That leaves ${escaped} of ${wordCountFree} labels outside. Below, each stroke starts at a fixed mark. The ink still wobbles, but the rail can no longer drag Dawn along with it.`,
       draw: [heads, freePanel, tracedPanel],
       describe: `Two drawings of the timeline. Above, drawn by a hand that sets off each line from where the last stopped: the boxes, rings and strings wander from left to right, and ${misses.length} of the ${wordCountFree} words, outlined in red, stick out of their boxes. Below, the same chart traced on the layout’s marks, every word inside its box.`,
-    });
+    };
     s.opening(freePanel, tracedPanel);
     this.state.freehand = { singleMisses: escaped, singleOffsets: offsets, misses: misses.length, words: wordCountFree, maxOff: Number(fmt(maxOff)) };
   },

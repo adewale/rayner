@@ -66,7 +66,7 @@ export default explain({
   ],
   style: 'github-light', headingSize: 0.6,
   model: ({ place }): HengeState => winter(PLACES[place]),
-  async narrative(s, { place }) {
+  async *narrative(s, { place }) {
     const start = this.state as YearState;
     const answer = s.answer;
     const m = henge(place), where = m.where, manhattan = m.place === 'manhattan';
@@ -98,7 +98,7 @@ export default explain({
     this.addInvariant('from the centre, the street and the horizon are straight', straight);
 
 
-    await s.present([
+    yield s.steps([
       { id: 'street', title: 'Why does the Sun line up on so few evenings?', line: 'Choose one edge of the gap. Follow the Sun against it from night to night.',
         caption: `Look west down ${where.street} from ${where.name}. For a few minutes the buildings frame the setting Sun. Half its disc rests above the horizon. ${manhattan ? 'This is Manhattanhenge' : 'This is Chicagohenge'}. We’ll call this Day 0. Since yesterday the sunset has shifted ${previousShift.toFixed(2)} of a Sun’s width. The street gives us a fixed ruler for that shift.`,
         example: { ...street, suns: [disc('aligned', firstHalf!, 'Day 0')], legend: 'Half Sun, true size' }, draw: streetView,
@@ -135,7 +135,7 @@ export default explain({
       const offset = `${Math.abs(d.horizontal).toFixed(2)}° to the ${d.horizontal < 0 ? 'left' : 'right'}`;
       return `${when} ${interval}. The Sun’s centre is ${height}, ${offset}.`;
     };
-    await s.present([
+    yield s.steps([
       { id: 'descent', opening: ['sun:', 'dusk-elapsed', 'dusk-scale'], title: 'Watch the Sun enter the gap',
         line: `${relativeDay(firstFull!.date)} · The dot at the foot of the map is you. Follow the Sun in all three views.`,
         caption: `Two and a half minutes pass. The Sun moves down and right. When the ray from your position points straight along the street, the dot on the graph crosses the centre line. The Sun is still ${heightAbove(centre.height)} the flat horizon. The map points along the street and exaggerates the sideways movement.`,
@@ -146,7 +146,7 @@ export default explain({
         stateAt: between(centre.utc, half.utc), runTime: 4 },
     ], { draw: views, describe });
 
-    await s.present([{
+    yield s.steps([{
       id: 'sunset', kind: 'detail', title: 'When is sunset?',
       line: 'Same evening, same street. Change only when you stop the clock.',
       caption: 'Watch the ray as you change the stopping rule. Anyhenge uses SunCalc’s start of sunset, close to when the bottom of the Sun meets a flat horizon. Half Sun puts the centre there. Wikipedia describes the last edge disappearing. All three happen after the Sun lines up here. We use the same local model for each rule, ignoring distant terrain.',
@@ -176,7 +176,7 @@ export default explain({
 
     const raisedDate = manhattan ? '2026-05-28' : '2026-03-19';
     const raised = eveningPair(m.place, raisedDate).centre;
-    await s.present([
+    yield s.steps([
       { id: 'overhead',
         title: `From above: sunset lines up with ${where.street}${manhattan ? ', sunrise does not' : ', and so does sunrise'}`,
         line: 'North is up; the grid is schematic. Gold arrows: the Sun at sunset and sunrise on an alignment day.',
@@ -246,7 +246,7 @@ export default explain({
         { st: { ...street, skyline, suns: [disc('centre', centre)] }, title: 'Street centre', words: heightAbove(centre.altitude + REFRACTION - skyline) },
       ] };
     };
-    await s.present([{
+    yield s.steps([{
       id: 'window', title: 'One evening, two moments', line: 'Left, stop at half Sun. Right, stop when the Sun lines up with the street.',
       caption: 'From one evening to the next the setting Sun drifts along the horizon. In the other season the drift runs the other way. The skyline changes how much of that passage we can see. On the left the centre stays at the flat horizon. On the right we measure height from the visible edge. The dashed outlines complete the hidden part of each disc.',
       opening: ['henge-pair-window:0', 'henge-pair-window:1', 'henge-pair-words:0', 'henge-pair-words:1', 'henge-pair-date'],

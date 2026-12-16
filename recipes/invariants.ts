@@ -2,18 +2,18 @@
 // true while things move, and a sink of your own that checks it, as `rayner check` does. The same dot
 // goes half way round a circle twice: sampled from its angle it stays on the circle; morphed between
 // its two ends it cuts across, and the invariant names the frames where it does.
-import { Scene, Circle, Dot, Transform, linear, keyed } from 'rayner';
-import { stage } from 'rayner/explain';
+import { Circle, Dot, Transform, linear, keyed } from 'rayner';
+import { explain } from 'rayner/explain';
 import type { SceneClass, Sink } from 'rayner';
 
 const RADIUS = 2;
 
 /** The dot half way round the circle, one way or the other, holding on every frame that it stays on it. */
 function orbit(turn: 'sampled' | 'morphed'): SceneClass {
-  return class Orbit extends Scene {
-    override state = { angle: 0 };
-
-    override async construct() {
+  return explain({
+    heading: false,
+    model: () => ({ angle: 0 }),
+    async *narrative(s) {
       const dotAt = (angle: number) => keyed(new Dot({ radius: 0.12 }).moveTo([RADIUS * Math.cos(angle), RADIUS * Math.sin(angle)]), 'orbit:dot');
       // Read by key, changing nothing: a message when it fails, true when it held, nothing
       // when the part is not there to check. An invariant that never holds is reported as vacuous.
@@ -26,7 +26,7 @@ function orbit(turn: 'sampled' | 'morphed'): SceneClass {
       });
       const caption = 'The dot starts on the right and ends on the left. Both positions lie on the circle. Halfway through, the distance from the centre tells us which route it took.';
       if (turn === 'sampled') {
-        await stage(this, { heading: false }).present([
+        yield s.steps([
           { id: 'turn', title: 'Half a turn', caption, change: { angle: Math.PI }, runTime: 1 },
         ], { draw: [() => new Circle({ radius: RADIUS }), st => dotAt(st.angle)] });
       } else {
@@ -37,8 +37,8 @@ function orbit(turn: 'sampled' | 'morphed'): SceneClass {
       }
       await this.step('result', { caption: turn === 'sampled' ? 'Halfway round, the dot was at the top. Turning through an angle kept its distance from the centre fixed.' : 'Halfway across, the dot passed through the centre. Moving straight between two points on the rim leaves the circle immediately.' });
       await this.wait(0.2);
-    }
-  };
+    },
+  });
 }
 export const SampledOrbit = orbit('sampled');
 export const MorphedOrbit = orbit('morphed');

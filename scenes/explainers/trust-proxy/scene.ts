@@ -211,7 +211,7 @@ export default explain({
   style: STYLE, headingSize: 0.6,
   model: (options): TrustState => ({ table: {}, addresses: { ...ADDR }, setting: { ...options } }),
   shown: {} as TrustShown,
-  async narrative(s) {
+  async *narrative(s) {
     const scriptAnswer = s.answer;
     const values = this.state.setting,
       trustKey = values.trust,
@@ -233,13 +233,13 @@ export default explain({
         : trustKey === 'list'
           ? `Set to the address list ${TRUST_CODE.list}, trust proxy tells Express to trust the load balancer’s network and the CDN edge’s range.`
           : `Setting trust proxy to ${trustKey} tells Express that ${trustKey === '1' ? 'one proxy stands' : 'two proxies stand'} in front of it; the path through the CDN has two.`;
-    await s.present({ id: 'paths',
+    yield { id: 'paths',
       title: trustKey === 'list' ? 'With trust proxy set to an address list, what is req.ip?' : `With trust proxy ${trustKey}, what is req.ip?`,
       line: `Predict: ${ASKED[reqKey]}. Whose address does Express report?`,
       // Whose address req.ip names, from the model Express 5.3.0 is held to; the read step says it.
       predict: { options: [`The ${req.sender.name}’s real address`, 'A proxy’s address', 'An address the sender invented'], answer: (['sender', 'proxy', 'forged'] as Outcome[]).indexOf(mine.outcome), reveal: 'read' },
       caption: `Here every connection Express sees comes from the load balancer, ${ADDR.balancer}. Some requests arrive there through the CDN. Others take a shortcut. ${meaning} For this request the ${req.sender.name}’s real address is ${req.sender.addr}. Express has to work backwards from a different address to identify that sender.`,
-    });
+    };
     const d = await s.show({ source: NETWORK }, { box: DIAGRAM });
     const drawNet = (_st: TrustState, sh: TrustShown) => sh.network ?? {};
     await this.play(
@@ -263,16 +263,16 @@ export default explain({
 
     // ------------------------------------------------------------------ follow
     const path = hops.map(({ at }, i): [string, string] => [i ? hops[i - 1]!.at.id : req.sender.id, at.id]);
-    await s.present({ id: 'follow',
+    yield { id: 'follow',
       title: 'The address trail runs backwards',
       line: `Beyond its own connection, Express sees only X-Forwarded-For: ${got.xff}.`,
       caption: `The socket tells Express who connected to it directly. To look one step further back, read the rightmost entry of X-Forwarded-For. Each proxy here appends the address it saw, so moving left takes you further from Express. The sender can supply the first entries. With trust proxy set to ${TRUST_CODE[trustKey]}, stop at the first untrusted address or the end of the list.`,
       predict: { prompt: 'Which address will become req.ip?', options: reading.map(r => r.addr), answer: mine.ip, reveal: 'read' },
-    });
+    };
     await s.clearOverlays();
     await d.walk(path);
     s.diagramView(d, drawNet);
-    await s.present({ shown: { ...this.shown, network: { marks: d.trail(path) } } });
+    yield { shown: { ...this.shown, network: { marks: d.trail(path) } } };
     this.state.arrivals = hops;
     // Each machine on the path with the header it receives; the last is Express, whose socket address closes the card.
     await s.card(st => {
@@ -309,13 +309,13 @@ export default explain({
         : mine.outcome === 'proxy'
           ? `That is the CDN edge, so the ${req.sender.name}’s address is lost.`
           : `The attacker wrote that address; Express trusted its real one, ${ADDR.attacker}, as a proxy.`;
-    await s.present({ id: 'stop',
+    yield { id: 'stop',
       title: 'Trace the walk from the socket',
       line: last
         ? `Express trusts ${count(trusted.length, 'address')} and reaches the end of the list.`
         : `Express trusts ${count(trusted.length, 'address')}, then stops at the next.`,
       caption: `${why} The walk ends where the chain of trust ends. The address at that stop becomes req.ip, even when it belongs to a proxy.`,
-    });
+    };
     await d.hide();
     delete this.shown.network;
     await s.clearOverlays();
@@ -332,7 +332,7 @@ export default explain({
       };
     });
 
-    await s.present({ id: 'read',
+    yield { id: 'read',
       title:
         trustKey === 'true'
           ? `req.ip is ${mine.ip}, because true trusts every address before it`
@@ -346,11 +346,11 @@ export default explain({
         answer: TABLE[trustKey].forged.ip === TABLE[trustKey].direct.ip ? 0 : 1,
       },
       caption: `Compare the stop on row ${trusted.length + 1} with Sent by (${req.sender.addr}). ${stop} ${scriptAnswer}.${forgedUnread ? ` The trust check stops before ${ADDR.forged}.` : ''}`,
-    });
+    };
     this.state.ip = mine.ip;
     this.state.sender = { name: req.sender.name, addr: req.sender.addr };
     this.state.outcome = mine.outcome;
-    await s.present({ add: (st, drawing) => {
+    yield { add: (st, drawing) => {
         const { sender, outcome } = having(st, 'sender', 'outcome');
         const drawn = card(
           drawing,
@@ -365,7 +365,7 @@ export default explain({
         );
         const b = drawn.box()!;
         return new Group(drawn, ...wrap(outcomeWords(outcome, sender.name), [b[0] + 0.1, b[1] - 0.2], b[2] - b[0] - 0.2, BIG, outcome === 'sender' ? drawing.look.good : drawing.look.bad));
-      }, describe: () => outcomeWords(field(this.state, 'outcome'), field(this.state, 'sender').name) });
+      }, describe: () => outcomeWords(field(this.state, 'outcome'), field(this.state, 'sender').name) };
 
     // ------------------------------------------------------------------ routes
     // The same attacker on both routes, each address tied to its source by the route (positions() in the
@@ -382,7 +382,7 @@ export default explain({
     if (answerOf(byList.forged).who !== 'attacker' || answerOf(byList.direct).who !== 'attacker')
       throw new Error('The address list must stop at the attacker on both routes');
     const listSays = `The address list trusts ${TRUSTED_RANGES.join(' and ')}, not the attacker’s address, so on both routes req.ip is ${WHO_ANSWER.attacker}.`;
-    await s.present({ id: 'routes',
+    yield { id: 'routes',
       title:
         trustKey === 'list'
           ? 'By address, the list stops at the attacker on both routes; 2 does not'
@@ -393,7 +393,7 @@ export default explain({
             : 'Position 2 is the CDN edge on one route and the attacker on the other',
       line: `Left: trust proxy ${counted} ${counted === 'true' ? 'trusts every position' : 'counts positions from Express'}. Right: the address list checks each address.`,
       caption: `With ${setting(trustKey)}, removing the CDN ${TABLE[trustKey].forged.ip === TABLE[trustKey].direct.ip ? "keeps req.ip at " + TABLE[trustKey].direct.ip : "changes req.ip from " + TABLE[trustKey].forged.ip + " to " + TABLE[trustKey].direct.ip}. Count from Express to find who moved into the vacated position. ${countSays} ${listSays}`,
-    });
+    };
     await s.clearOverlays();
     /** The colours the routes panels and the table are drawn in. */
     const colours = s.look;
@@ -403,7 +403,7 @@ export default explain({
         (q) =>
           `${q === 'forged' ? 'through the CDN' : 'skipping the CDN'}, ${routes[q].map((p) => `${p.index + 1} ${WHO_BOX[p.who]} ${VERDICT_WORD[p.verdict]}`).join(', ')}`,
       ).join('; ') + ` (${t === 'list' ? 'the address list' : `trust proxy ${t}`})`;
-    await s.present({ add: [(st) => {
+    yield { add: [(st) => {
       const r = field(st, 'routes');
       return drawRoutesPanel(r.count, r.byCount, -7.55, 'routes-positions', colours).panel;
     }, (st) => drawRoutesPanel('list', field(st, 'routes').byList, 0.15, 'routes-addresses', colours).panel],
@@ -411,7 +411,7 @@ export default explain({
         const r = field(this.state, 'routes');
         return `Two panels of the addresses Express reads, counted from Express, for the attacker through the CDN and skipping it. Left, trust proxy ${r.count}: ${tell(r.count, r.byCount)}. Right, the address list: ${tell('list', r.byList)}.`;
       },
-    });
+    };
     // The key to the boxes, which the caption reads: trusted, req.ip, skipped, and the band a count trusts.
     const key = legend(
       s.drawing,
@@ -423,13 +423,13 @@ export default explain({
       ],
       { at: [-7.4, -3.72], size: 0.26, stack: 'row', gap: 0.5, key: 'routes-legend' },
     );
-    await s.present({ add: key, runTime: 0.4 });
+    yield { add: key, runTime: 0.4 };
     s.opening(this.find('routes-positions')!);
 
     // ------------------------------------------------------------------ code
     // utils.js:197-213 compileTrust; proxy-addr index.js:57, 68-74 (alladdrs) and 231-232 (proxyaddr).
     // forwarded index.js:30-32: addrs is the socket address, then the header's entries right to left.
-    await s.present({ id: 'code',
+    yield { id: 'code',
       title:
         trustKey === 'true'
           ? 'In the source, true becomes a function that trusts every address'
@@ -450,11 +450,11 @@ export default explain({
             ? 'A string is split on commas and compiled into ranges; an address is trusted when it falls in one. '
             : 'A number returns function(a, i){ return i < val }, which never looks at the address a, only at its index. ') +
         'proxy-addr’s loop tests every address but the last and cuts the list after the first one the function rejects; req.ip is the last address left.',
-    });
+    };
     await s.clearOverlays();
     const left = regionBox(FULL, { right: -0.1 }),
       right = regionBox(FULL, { left: 0.1 });
-    await s.present({ add: [(st, drawing) =>
+    yield { add: [(st, drawing) =>
         code(drawing, COMPILE[trustKey === 'true' || trustKey === 'list' ? trustKey : 'number'], {
           at: left,
           align: 'top',
@@ -485,13 +485,13 @@ export default explain({
             lit: st.trust ? { lines: [2, 5], as: 'stops at the first untrusted address' } : null,
             key: 'loop',
           },
-        )] });
-    await s.present({ state: { ...this.state, trust: TRUST_CODE[trustKey] } });
+        )] };
+    yield { state: { ...this.state, trust: TRUST_CODE[trustKey] } };
 
     // ------------------------------------------------------------------ requests
     const row = TABLE[trustKey];
     const wrong = REQUEST_KEYS.filter((q) => row[q].outcome !== 'sender');
-    await s.present({ id: 'requests',
+    yield { id: 'requests',
       title:
         wrong.length === 0
           ? `With ${setting(trustKey)}, req.ip is the real sender on every path`
@@ -512,7 +512,7 @@ export default explain({
         } ` +
         REQUEST_KEYS.map((q) => `${REQUEST_LABEL[q]}: ${row[q].ip}, ${OUTCOME[row[q].outcome]}`).join('. ') +
         '.',
-    });
+    };
     await s.clearOverlays();
     // One row of the final table supplies all three verdicts under this setting.
     this.state.table = { [trustKey]: row };
@@ -528,7 +528,7 @@ export default explain({
         outcome: field(st.table, st.setting.trust)[q].outcome,
       }));
     /** A card per request, each with whether its req.ip is right under it. */
-    await s.present({ add: (st, drawing, shown) => {
+    yield { add: (st, drawing, shown) => {
         const all = requestsOf(st);
         const columns = all.map(
           ({ q, readings }, k) =>
@@ -547,9 +547,9 @@ export default explain({
         return new Group(...columns, ...verdicts);
       }, describe: () =>
       requestsOf(this.state).map(({ q, outcome }) => outcomeWords(outcome, REQUESTS[q].sender.name)).join('. '),
-    });
+    };
     for (const k of REQUEST_KEYS.keys()) {
-      await s.present({ shown: { ...this.shown, columnsMarked: k + 1 }, match: 'text', staged: false, runTime: 0.4 });
+      yield { shown: { ...this.shown, columnsMarked: k + 1 }, match: 'text', staged: false, runTime: 0.4 };
     }
 
     // ------------------------------------------------------------------ why
@@ -560,7 +560,7 @@ export default explain({
       2: '“ensure there are not multiple, different-length paths to the Express application such that the client can be less than the configured number of hops away, otherwise it may be possible for the client to provide any value.”',
       list: '“the untrusted IP address nearest to the application server is determined as the client’s IP address.”',
     };
-    await s.present({ id: 'why',
+    yield { id: 'why',
       title:
         trustKey === 'true'
           ? 'true trusts whatever the sender wrote first'
@@ -583,7 +583,7 @@ export default explain({
             : trustKey === '1'
               ? `The path through the CDN has two proxies and the setting trusts one, so the answer is the CDN edge. The path that skips the CDN has one, so it gives the attacker’s real address. Express’s guide warns about paths of different lengths.`
               : `The path through the CDN has two proxies; the path that skips it has one. Counting two trusted addresses on the short path trusts the attacker’s own address, and the next address is the one the attacker wrote. Express’s guide warns about this, quoted below.`,
-    });
+    };
     await s.clearOverlays();
     // Hidden since the read step, the diagram is detached: the reveal brings its live parts back.
     await d.reveal('rest');
@@ -598,18 +598,18 @@ export default explain({
         : trustKey === '1'
           ? { marks: { 'service:edge': { color: bad, as: 'req.ip for every request through the CDN' } } }
           : { dim: ['attacker', 'balancer', 'express'], marks: { 'edge:attacker->balancer#0': { color: bad, as: 'one proxy fewer' } } };
-    await s.present({ shown: { ...this.shown, network } });
+    yield { shown: { ...this.shown, network } };
     const quote = wrap(QUOTE[trustKey], [BELOW[0] + 0.3, BELOW[3] - 0.1], BELOW[2] - BELOW[0] - 0.6, 0.28, ink);
     const cite = new Text(
       `Express guide, “Express behind proxies”, the ${trustKey === 'true' ? 'Boolean' : trustKey === 'list' ? 'IP addresses' : 'Number'} setting`,
       { fontSize: 0.2, color: s.look.soft, anchor: 'start' },
     ).moveTo([BELOW[0] + 0.3, quote.at(-1)!.box()![1] - 0.3], [-1, 0]);
-    await s.present({ add: [...quote, cite] });
+    yield { add: [...quote, cite] };
     this.state.why = trustKey;
 
     // ------------------------------------------------------------------ ranges
     const other: TrustKey = trustKey === 'list' ? '2' : 'list';
-    await s.present({ id: 'ranges',
+    yield { id: 'ranges',
       title:
         trustKey === 'list'
           ? 'Counting two hops instead gives the attacker the short path'
@@ -623,9 +623,9 @@ export default explain({
         (trustKey === 'list'
           ? `With 2 instead, the request that skips the CDN gives ${TABLE['2'].direct.ip}, an address the attacker wrote. The list is safe as long as each trusted range holds your proxies and no other machine.`
           : `It gives the real sender for all three requests, where ${setting(trustKey)} gets ${numberWord(wrong.length)} wrong. The list is safe as long as each trusted range holds your proxies and no other machine.`),
-    });
+    };
     await s.clearOverlays();
-    await s.present({ shown: { ...this.shown, network: { marks: proxies } } });
+    yield { shown: { ...this.shown, network: { marks: proxies } } };
     this.state.table = { ...this.state.table, [other]: TABLE[other] };
     const side = (t: TrustKey, box: Box, key: string) =>
       (st: TrustState, drawing: DrawContext) => {
@@ -639,7 +639,7 @@ export default explain({
         };
     // The comparison's six answers are the ranges step's evidence. The
     // network panel behind the preceding quote is context when it is revealed.
-    const [a, b] = await s.present({ add: [
+    const [a, b] = await s.action({ add: [
       side(trustKey, regionBox(BELOW, { right: -0.1 }), 'ranges-current'),
       side(other, regionBox(BELOW, { left: 0.1 }), 'ranges-alternative'),
     ] });
@@ -651,16 +651,16 @@ export default explain({
     const allRight = TRUST_KEYS.filter((_, i) => rights[i] === REQUEST_KEYS.length).map((t) =>
       t === 'list' ? 'the address list' : `trust proxy ${t}`,
     );
-    await s.present({ id: 'table',
+    yield { id: 'table',
       title: 'Twelve answers from real Express 5.3.0',
       line: `Green: the real sender; ${allRight.length ? `only ${allRight.join(' and ')} ${allRight.length === 1 ? 'gets' : 'get'} all three` : 'no setting gets all three'}.`,
       caption: `Each row is a setting and each column a request; green marks the real sender’s address. Out of three requests, true gets ${rights[0]} right, 1 gets ${rights[1]}, 2 gets ${rights[2]} and the address list gets ${rights[3]}. This scenario, ${TRUST_LABEL[trustKey]} with ${lowerFirst(REQUEST_LABEL[reqKey])}, is outlined.`,
-    });
+    };
     await s.clearOverlays();
     await d.hide();
     delete this.shown.network;
     this.state.table = TABLE;
-    await s.present({ add: ({ table, setting }) => drawAnswerTable(table, setting, REQUEST_LABEL, { head: SIZE, body: BIG }, colours),
+    yield { add: ({ table, setting }) => drawAnswerTable(table, setting, REQUEST_LABEL, { head: SIZE, body: BIG }, colours),
       describe: () => {
         const { table, setting } = this.state;
         return (
@@ -676,6 +676,6 @@ export default explain({
           `. This scenario, ${TRUST_LABEL[setting.trust]} with ${REQUEST_LABEL[setting.request].toLowerCase()}, is outlined.`
         );
       },
-    });
+    };
   },
 });

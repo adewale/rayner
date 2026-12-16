@@ -7,7 +7,7 @@
 // table of kept names and the feature index (docs/FEATURE-TOUR.md) are rendered from the same file.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import ts from 'typescript';
 import { ROOT, classOf, entryPoints, problems, publicNames, readLedger, rendered, usage } from '../tools/repo/lib/public-names.ts';
@@ -218,4 +218,11 @@ test('no name is deprecated: one that loses its users is removed, and the change
   const changelog = readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8');
   const unreleased = changelog.slice(0, changelog.indexOf('\n## ', changelog.indexOf('## ') + 1));
   assert.ok(!unreleased.split(/^### /m).some((section) => section.startsWith('Deprecated\n')), 'the unreleased changelog lists removed names, not deprecated ones');
+});
+
+test('examples leave presentation to the narrative driver', () => {
+  for (const file of globSync(['scenes/**/*.ts', 'recipes/**/*.ts'], { cwd: ROOT })) {
+    if (file.endsWith('.test.ts')) continue;
+    assert.doesNotMatch(readFileSync(join(ROOT, file), 'utf8'), /\.present\s*\(/, file);
+  }
 });

@@ -43,12 +43,12 @@ export default explain({
   ],
   headingSize: 0.6, style: 'dusk',
   model: (): RingState => ringStart(SLOTS),
-  async narrative(s, options) {
+  async *narrative(s, options) {
     const which = options.operations,
       look = s.look;
 
     // The queue the ring replaces: an array whose pop moves every value left.
-    await readerFrames(s, { kind: 'short' });
+    yield readerFrames(s, { kind: 'short' });
     // The reading path keeps the ring and its order together. The implementation below is optional.
     const wrap = which === 'wrap';
     const fill = Array<RingEvent>(SLOTS).fill('push');
@@ -63,7 +63,7 @@ export default explain({
     const steps = [
       { id: 'slots' }, { id: 'fill', send: fill }, { id: 'next', send: change }, { id: 'result', send: finish },
     ] as const;
-    await s.present(steps, {
+    yield s.steps(steps, {
       ...rules, describe: sayOverview, runTime: 0.4,
       draw: (st, drawing, _shown, stops) => drawOverview(st, drawing, stops.fill),
       words: ({ slots, fill: full }) => {
@@ -155,7 +155,7 @@ export default explain({
     ]);
 
     const detail = steps.map(step => ({ ...step, id: `implementation-${step.id}` as const }));
-    await s.present(detail, {
+    yield s.steps(detail, {
       ...rules, kind: 'detail',
       words: ({ 'implementation-slots': start, 'implementation-fill': full, 'implementation-next': next, 'implementation-result': result }) => {
         const first = arrayQueue(queueOrder(full)), second = arrayQueue(first.after);

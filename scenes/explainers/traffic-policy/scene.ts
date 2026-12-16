@@ -168,7 +168,7 @@ export default explain({
   style: STYLE, headingSize: 0.6,
   model: (options): TrafficState => ({ policy: options.policy, placement: [...PLACEMENTS[options.pods]], client: CLIENT_IP }),
   shown: {} as DiagramPicture,
-  async narrative(s) {
+  async *narrative(s) {
     const answer = s.answer;
     const { policy, placement: counts } = this.state;
     const pods = podsOf(counts), n = pods.length;
@@ -189,7 +189,7 @@ export default explain({
     const localShare = shares(counts, 'local'), clusterShare = shares(counts, 'cluster');
     const share = policy === 'local' ? localShare : clusterShare;
     const ranked = byShare(share), even = ranked.length === 1;
-    await s.present({ id: 'topology',
+    yield { id: 'topology',
       predict: {
         options: ['Yes', 'No'],
         answer: even ? 'Yes' : 'No',
@@ -198,13 +198,13 @@ export default explain({
       title: `${n} pods on three nodes behind one load balancer`,
       line: `With externalTrafficPolicy ${POLICY[policy]}, will the pods get equal shares?`,
       caption: `A request reaches a pod in two stages. First the load balancer picks a healthy node, a machine in the cluster. Then that node’s kube-proxy rules hand every request to a pod. ${placementWords(counts)}. Cluster lets the node choose from the whole Service. Local allows only the pods on that node. That second choice decides how far one node’s share has to stretch.`,
-    });
+    };
     const d = await s.show({ source: cluster(counts, policy) }, { box: DIAGRAM });
     const clusterView = () => s.diagramView(d, (_, shown) => shown);
     clusterView();
     // A route replaces the previous marks. Its notes arrive afterwards, over those marks.
     const showCluster = (picture: DiagramPicture) => {
-      return s.present({ shown: picture });
+      return s.action({ shown: picture });
     };
     const mark = (ids: string[], color: string, as: string) =>
       showCluster({ marks: Object.fromEntries(ids.map(id => [id, { color, as }])) });
@@ -231,7 +231,7 @@ export default explain({
     const spelled = chain
       .map((r) => (r.probability ? `1/${Math.round(1 / Number(r.probability))}` : 'always'))
       .join(', ');
-    await s.present({ id: 'rules',
+    yield { id: 'rules',
       title:
         policy === 'cluster'
           ? `Each node’s rules pick one of all ${n} pods`
@@ -250,7 +250,7 @@ export default explain({
           : chainPods.length === 1
             ? `Under Local Node 1 lists only its one pod, in a single rule that always matches.`
             : `Under Local Node 1 lists only its ${chainPods.length} pods: ${spelled}, so each gets ${frac(each[0]!)} of what Node 1 receives.`),
-    });
+    };
     await s.clearOverlays();
     // The whole cluster stays in view, so Node 2 and Node 3 are never cut off at the edge.
     const nodes = policy === 'cluster' ? ['k1', 'k2', 'k3'] : ['k1'];
@@ -292,14 +292,14 @@ export default explain({
     if (policy === 'cluster') {
       // ---------------------------------------------------------------- second hop
       const leave = counts.map((c) => q(n - c, n));
-      await s.present({ id: 'second-hop',
+      yield { id: 'second-hop',
         title: `Under Cluster, ${inN(hop)} requests leave the node they reach`,
         line: `Node 3 can pick pod ${target} on Node 2 because both nodes list the same ${n} pods.`,
         // source-ip.md:204-209: the node that receives the packet sends it on to the node with the endpoint.
         caption: `Under Cluster, each node gets a third of the requests. All three draw from the same pool of ${n} pods. A request leaves its node when the pick runs elsewhere: ${counts
           .map((_, j) => `${inN(leave[j]!)} on ${NODES[j]}`)
           .join(', ')}. Here Node 3 sends one to pod ${target} on Node 2.`,
-      });
+      };
       await clearNotes();
       await followRequest();
       // Nodes 2 and 3 say how many of the requests they get they send on (Node 1's share is in the caption).
@@ -308,7 +308,7 @@ export default explain({
     } else {
       // ---------------------------------------------------------------- health check
       const failing = health.flatMap((ok, j) => ok ? [] : [j]);
-      await s.present({ id: 'health',
+      yield { id: 'health',
         title: failing.length
           ? `${nodeList(failing)} runs no pod, so it fails the health check`
           : 'Every node runs a pod, so every node passes the health check',
@@ -318,7 +318,7 @@ export default explain({
         caption: `Under Local, kube-proxy answers the load balancer’s health check on each node: 200 when the node runs a pod of the Service, 503 when it runs none. ${
           failing.length ? `The load balancer stops sending to ${nodeList(failing)}. It divides requests equally among healthy nodes, regardless of their pod counts, so ` : 'So '
         }${nodeList(healthy)} each get ${frac(node[healthy[0]!]!)} of the requests. Node 1 has ${counted(counts[0]!, 'pod')}. What fraction of the total reaches pod a?`,
-      });
+      };
       await clearNotes();
       this.state.passes = health;
       if (failing.length) {
@@ -332,7 +332,7 @@ export default explain({
     const top = ranked[0]!,
       low = ranked.at(-1)!;
     const ratio = value(top[0]) / value(low[0]);
-    await s.present({ id: 'shares',
+    yield { id: 'shares',
       title: even
         ? `Yes. Each pod gets ${frac(top[0])} of the requests`
         : `No. ${podList(top[1])} ${top[1].length > 1 ? 'get' : 'gets'} ${frac(top[0])} of the requests. ${podList(low[1])} ${low[1].length > 1 ? `get ${frac(low[0])} each` : `gets ${frac(low[0])}`}`,
@@ -360,7 +360,7 @@ export default explain({
             (even
               ? ', so every pod gets the same.'
               : `, so pod ${top[1][0]} gets ${ratio} times as many requests as pod ${low[1][0]}.`),
-    });
+    };
     await clearNotes();
     this.state.shares = share;
     await annotate(Object.entries(share).map(([id, fraction]) => above(id, percent(fraction))));
@@ -379,7 +379,7 @@ export default explain({
           : [`${NODES[j]} cuts its ${frac(localNode[j]!)} into ${numberWord(c)} bands of ${frac(localShare[pods.find((p) => p.node === j)!.id]!)}`],
     );
     const cutWords = listed(localCuts);
-    await s.present({ id: 'flow', draw: [],
+    yield { id: 'flow', draw: [],
       predict: {
         prompt: 'With two pods on each of two healthy nodes and none on the third, which policy gives each pod a quarter?',
         options: ['Cluster alone', 'Local alone', 'Both'],
@@ -397,14 +397,14 @@ export default explain({
         (lUneven
           ? `, so pod ${lHigh[1][0]}’s bar ends ${value(lHigh[0]) / value(lLowest[0])} times as wide as pod ${lLowest[1][0]}’s.`
           : `, so every pod ends at ${frac(lHigh[0])}, as under Cluster, but no band crosses nodes.`),
-    });
+    };
     this.shown = {};
     this.state.flow = {
       cluster: { nodes: clusterNode, bands: flows(counts, 'cluster'), shares: clusterShare },
       local: { nodes: localNode, bands: flows(counts, 'local'), shares: localShare },
     };
     // Both panels are one view of the recorded flows.
-    const panels = await s.present({ add: (state) => {
+    const panels = await s.action({ add: (state) => {
       const both = flowPictures(having(state, 'flow'));
       return new Group(both.cluster.group, both.local.group);
     },
@@ -419,22 +419,22 @@ export default explain({
     // ------------------------------------------------------------------ the client's address
     if (policy === 'cluster') {
       // ---------------------------------------------------------------- snat
-      await s.present({ id: 'snat',
+      yield { id: 'snat',
         title: 'The pod sees the node’s address, not the client’s',
         line: `Node 3 swaps ${CLIENT_IP} for its own address, ${nodeIp(2)}.`,
         // proxier.go:1104-1110: under Cluster every packet in the external chain is marked for masquerade,
         // "in case we cross nodes"; source-ip.md:205 "node2 replaces the source IP address (SNAT)".
         caption: `Under Cluster, kube-proxy marks every outside request for source NAT, in case it crosses nodes. Node 3 replaces the client’s address, ${CLIENT_IP}, with its own, ${nodeIp(2)}, and pod ${target} sees that. Requests that stay on their node are rewritten too.`,
-      });
+      };
     } else {
       // ---------------------------------------------------------------- local path
-      await s.present({ id: 'local-path',
+      yield { id: 'local-path',
         title: 'The request stays on its node and keeps the client’s address',
         line: `Pod a sees ${CLIENT_IP}: no source NAT and no second hop.`,
         // proxier.go:1104-1146: under Local no masquerade rule applies to outside traffic, which goes to
         // the local chain; source-ip.md:219-222 "kube-proxy only proxies proxy requests to local endpoints".
         caption: `Node 1’s rules list only its own pods, so the request never leaves Node 1, and kube-proxy adds no source NAT for it. Pod a sees the client’s address, ${CLIENT_IP}. Under Local no outside request takes a second hop.`,
-      });
+      };
     }
     await s.clear();
     await d.reveal('rest');
@@ -447,7 +447,7 @@ export default explain({
     ]);
 
     // ------------------------------------------------------------------ compare
-    await s.present({ id: 'compare',
+    yield { id: 'compare',
       title: lUneven
         ? `With ${counts.join(', ')} pods, Local trades even load for the client’s address`
         : `With ${counts.join(', ')} pods, Local keeps both even load and the client’s address`,
@@ -457,7 +457,7 @@ export default explain({
         (lUneven
           ? `With ${counts.join(', ')}, pod ${lHigh[1][0]} takes ${value(lHigh[0]) / value(lLowest[0])} times the load of pod ${lLowest[1][0]}.`
           : `Here each node with pods runs the same number, so splitting by node splits evenly by pod.`),
-    });
+    };
     await clearNotes();
     this.state.hops = { cluster: hop, local: secondHop(counts, 'local') };
     // Each policy's card is a view of its recorded shares and second hop.
@@ -481,17 +481,17 @@ export default explain({
       };
     const left = half('cluster', regionBox(BELOW, { right: -0.15 })),
       right = half('local', regionBox(BELOW, { left: 0.15 }));
-    await s.present({ add: [left, right] });
+    yield { add: [left, right] };
 
     // ------------------------------------------------------------------ caveats
-    await s.present({ id: 'caveats',
+    yield { id: 'caveats',
       title: 'What these shares leave out',
       line: 'Shares are iptables-mode averages; IPVS defaults to round robin.',
       // ipvs/proxier.go:91-92 defaultScheduler "rr"; service_health.go:255 the weight header;
       // create-external-load-balancer.md:161 "some cloud providers do not let you configure different weights".
       caption:
         'The shares are long-run averages for kube-proxy’s iptables mode; IPVS mode defaults to round robin. kube-proxy’s health check reports each node’s pod count in a header, but the docs warn that some cloud load balancers cannot weight nodes. Topology-aware routing and session affinity are left out.',
-    });
+    };
     await s.clearOverlays();
     await s.card(
       [

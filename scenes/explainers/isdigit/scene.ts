@@ -112,7 +112,7 @@ export default explain({
   ] as const,
   style: STYLE, headingSize: 0.6,
   model: (): DigitState => ({}),
-  async narrative(s, options) {
+  async *narrative(s, options) {
     const scriptAnswer = s.answer;
     const { char: id, guard } = options;
     const c = CHARS[id];
@@ -129,7 +129,7 @@ export default explain({
 
     // ------------------------------------------------------------------ the guard
     // The code panel is a view of the step's state, with its focus bar and the callout of what the check returns.
-    await s.present({ id: 'guard',
+    yield { id: 'guard',
       title: pair ? 'Two ways to write 2' : `A guard: ${guard}() checks ${q(c)} before int()`,
       line: pair ? 'Compare ASCII 2 with superscript ².' : `Predict: what happens if you call int(${q(c)}) directly?`,
       predict: pair ? {
@@ -139,7 +139,7 @@ export default explain({
       } : { options: ['A number', 'ValueError'], answer: parsed ? 'A number' : 'ValueError' },
       caption: pair ? `The rule is to call int() only if the check passes. The characters ${q(TWO)} and ${q(c)} have the same numeric value. The guard classifies a character. The parser has to recognise it as part of a number.`
         : `The rule is to call int() only if the check passes. Here ${guard}() stands between the input and the parser. ${q(c)} has a Unicode numeric value of ${valueOf(c)}. The guard returns ${run.passes ? 'True, so this code calls int()' : 'False, so this code skips int()'}. Calling int() directly lets us check the decision.`,
-    });
+    };
     // `char`: the character the guard checks.
     this.state.char = c.char;
     if (pair) this.state.control = { char: TWO.char, passes };
@@ -149,7 +149,7 @@ export default explain({
     const GUARD_SIZE = SIZE * 1.5,
       CALLOUT_GAP = 0.35,
       returnsOf = (st: DigitState) => `returns ${TF(field(st, 'guard').passes)}`;
-    await s.present({ add: (st, drawing) => {
+    yield { add: (st, drawing) => {
         const { predicate, passes } = field(st, 'guard');
         if (st.control) return card(drawing, [
           [`'${st.control.char}'.${predicate}()`, TF(st.control.passes)],
@@ -173,11 +173,11 @@ export default explain({
           size: GUARD_SIZE,
         });
         return new Group(block, returns);
-      }, runTime: 0.4 });
+      }, runTime: 0.4 };
 
     // ------------------------------------------------------------------ int()
     const resultTitle = `int(${q(c)}) ${parsed ? `returns ${int.value}` : 'raises ValueError'}`;
-    await s.present({ id: 'int', draw: [],
+    yield { id: 'int', draw: [],
       title: pair && plainParses ? `int(${q(TWO)}) returns ${plain.value}. ${resultTitle}` : resultTitle,
       line: pair ? `ASCII ${q(TWO)} stays '${asciiFor(TWO)}'. Superscript ${q(c)} becomes '${asciiFor(c)}'.`
         : `${q(c)} becomes '${asciiFor(c)}' before parsing${parsed ? '' : `, and no number contains '?'`}.`,
@@ -186,7 +186,7 @@ export default explain({
       caption: `${pair ? 'Both characters pass isdigit(). The rewrite leaves the plain 2 alone.' : `${q(c)}.${guard}() returns ${TF(run.passes)}. ${run.passes ? 'The code reaches int().' : 'The code skips int(). This is a separate, direct call.'}`} For a single numeral, CPython’s int() converts a decimal digit to its ASCII equivalent. Other non-ASCII numerals become '?'. ${c.char} ${
         f.decimal ? `has the decimal digit value ${f.decimal}` : 'has no decimal digit value'
       }, so it becomes '${asciiFor(c)}' and a direct call to int(${q(c)}) ${parsed ? `returns ${int.value}` : 'raises ValueError'}.`,
-    });
+    };
     this.state.int = int;
     const answer = (st: DigitState) => {
       const result = field(st, 'int');
@@ -208,11 +208,11 @@ export default explain({
       key: 'transform',
     }));
     // What int() does with it: a view of the state's answer, where the stage's note went.
-    await s.present({ add: (st, drawing) => {
+    yield { add: (st, drawing) => {
       const { predicate, passes } = field(st, 'guard');
       const result = `${predicate}() ${TF(passes)}    ${passes ? '' : 'Direct call: '}${answer(st).said}`;
       return new Text(result, { fontSize: SIZE, color: drawing.look.soft, shaping: drawing.shaping }).moveTo([0, -3.55]);
-    }, runTime: 0.3 });
+    }, runTime: 0.3 };
 
     // ------------------------------------------------------------------ the lineup
     // One row in lineup order; a bracket spans the characters each call accepts, which the model
@@ -243,7 +243,7 @@ export default explain({
       // Where each of the lineup sits among the sets, by its numeric type.
       lineup: lineup.lineup.map(({ char, type }) => ({ char, type })),
     };
-    await s.present([
+    yield s.steps([
       {
         id: 'lineup',
         title: 'Eight numerals; int() accepts only the first four',
@@ -261,7 +261,7 @@ export default explain({
     ]);
 
     // ------------------------------------------------------------------ its row in the database
-    await s.present({ id: 'ucd', draw: [],
+    yield { id: 'ucd', draw: [],
       title:
         id === 'han'
           ? '三 gets its value, 3, from Unihan'
@@ -285,7 +285,7 @@ export default explain({
           : `UnicodeData.txt separates decimal digit value (field 6), digit value (7) and numeric value (8). CPython builds the tables used by int()/isdecimal(), isdigit() and isnumeric() from those fields. ${c.char} fills ${
               type === 'Decimal' ? 'all three' : type === 'Digit' ? 'only 7 and 8' : 'only 8'
             }, so its numeric type in Unicode is ${type}${type === 'Digit' ? ', and isdigit() and int() disagree on it' : ''}.`,
-    });
+    };
     this.state.fields = f;
     this.state.numericType = type;
     // The flags step is gone: what each check returns follows from the fields it reads, said in this step.
@@ -322,7 +322,7 @@ export default explain({
     });
 
     // ------------------------------------------------------------------ the nested sets
-    await s.present([
+    yield s.steps([
       {
         id: 'outcome',
         predict: {
@@ -363,12 +363,12 @@ export default explain({
     ]);
 
     // ------------------------------------------------------------------ the check that matches int()
-    await s.present({ id: 'match', draw: [],
+    yield { id: 'match', draw: [],
       title: 'For one character, only isdecimal() matches int()',
       line: 'To test a whole string, call int() and catch ValueError.',
       // functions.rst:1078-1082: int() takes a sign, surrounding whitespace and single underscores.
       caption: `A whole string exposes a second mismatch. "²".isdigit() passes but int("²") raises ValueError. "-7".isdigit() fails because of the sign, yet int("-7") returns -7. Switching to isdecimal() fixes the first error. The table counts single characters, so it cannot expose the second. For whole strings try int() and handle ValueError.`,
-    });
+    };
     this.state.accepts = Object.fromEntries(PREDICATES.map((k) => [k, accepts(k)]));
     // The counts, a view of the state's, with this scenario's check marked.
     const counts = await s.card(st => {

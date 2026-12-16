@@ -52,7 +52,7 @@ export default explain({
       ],
     },
   ] as const,
-  async narrative(s, values) {
+  async *narrative(s, values) {
     const guarded = values.guard === 'on';
     const order = values.order;
     // The displayed states come from resolving real JavaScript promises in an
@@ -115,7 +115,7 @@ export default explain({
         'B is the latest request. Chart of the displayed result after zero, one and two completions: zero means none, one means A, two means B.',
     });
     await this.play(new FadeIn(axes), new FadeIn(key), new FadeIn(latest));
-    const chart = await s.present({
+    const chart = await s.action({
       add: (model, drawing) => {
         const state = having(model, 'history');
         const picture = new Group();
@@ -162,10 +162,10 @@ export default explain({
     });
     // The lit lines are how the code is shown (this.shown); the panel is a view of them.
     this.shown.codeFocus = { lines: [2, 2], as: 'ticket' };
-    await s.present({
+    yield {
       add: (_st, drawing, sh) => code(drawing, SEARCH_CODE, { at: [0.7, -3.35, 7.55, 2.6], size: 0.34, lit: having(sh, 'codeFocus').codeFocus, key: 'code' }),
       runTime: 0.4,
-    });
+    };
 
     const firstResult = run.snapshots[1]!;
     await this.step('first', {
@@ -182,8 +182,8 @@ export default explain({
             ? 'The older A resolves first, but B has already started. A has the old ticket, so the guarded callback does not publish it; the page stays empty until B arrives.'
             : 'The older A resolves first. Without a guard its callback publishes A, while B remains pending.',
     });
-    await s.present({ state: snapshot(1), match: 'index', runTime: 0.55 });
-    await s.present({ shown: { codeFocus: { lines: [4, 5], as: 'guard' } }, runTime: 0.4 });
+    yield { state: snapshot(1), match: 'index' as const, runTime: 0.55 };
+    yield { shown: { codeFocus: { lines: [4, 5] as [number, number], as: 'guard' } }, runTime: 0.4 };
 
     const last = run.snapshots[2]!;
     await this.step('second', {
@@ -196,7 +196,7 @@ export default explain({
             : 'A resolves after B. Without the ticket check A publishes over B, although the user’s latest search was B.'
           : 'B resolves after A. It is the latest request, so B is displayed in either policy. The order of completion matters to the unguarded result.',
     });
-    await s.present({ state: snapshot(2), match: 'index', runTime: 0.55 });
+    yield { state: snapshot(2), match: 'index' as const, runTime: 0.55 };
 
     await this.step('compare', {
       kind: 'detail',
@@ -209,6 +209,6 @@ export default explain({
           ? 'The same two promises resolve B, then older A. Without a guard, older A overwrites the latest B. The ticket check ignores A, so B remains displayed. This models one page’s result update; it does not cancel either request or measure network speed.'
           : 'The same two promises resolve older A, then latest B. Both policies end on B. The guard still ignores A while B is pending, rather than briefly showing the older result. This models a page update, not request cancellation.',
     });
-    await s.present({ state: snapshot(2, true), match: 'text', staged: false, runTime: 0.55 });
+    yield { state: snapshot(2, true), match: 'text' as const, staged: false, runTime: 0.55 };
   }
 });

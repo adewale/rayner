@@ -40,7 +40,7 @@ export default explain({
   ],
   headingSize: 0.6, style: 'dracula',
   model: (): SocketState => socketStart(),
-  async narrative(s, options) {
+  async *narrative(s, options) {
     const which = options.when;
     // Where the page's machine starts: a new socket, or one whose open handler has sent "hi".
     const start: SocketState = which === 'connecting' ? socketStart() : { ...socketReplay(['server accepts', 'send()']), event: null, result: null, branch: null };
@@ -48,34 +48,35 @@ export default explain({
     const calls: SocketEvent[] = which === 'connecting' ? ['send()'] : ['close()', 'send()'];
     const asked = socketReplay(calls, start);
     if (!asked.branch) throw new Error('The reader’s program must end in send()');
-    await frames(s, which, { options: Object.values(OPTIONS), answer: OPTIONS[asked.branch] });
+    yield frames(s, which, { options: Object.values(OPTIONS), answer: OPTIONS[asked.branch] });
 
     const said = s.answer;
-    const d = await s.present({ id: 'answer',
+    yield { draw: [], id: 'answer',
       title: `send() in ${asked.ready}`,
       line: 'Match the ring on the diagram to the boxed branch in the code.',
       caption:
         which === 'connecting'
           ? `${said}. The ring marks CONNECTING. The client is still asking the server to open the connection. The first check throws at the boxed line before “bye” reaches the queue. Catching the error lets your code continue. Opening the connection later cannot deliver a message that was never queued.`
           : `${said}. Calling close() moves the ring to CLOSING before the server replies. This time the same call takes a different path. The first check asks whether the socket is still CONNECTING, so it skips the throw here. The second detects CLOSING and returns before “bye” reaches the queue. The server still has just “hi”.`,
-    }, () => s.show({ source: SOURCE }, { box: DIAGRAM }));
+    };
+    const d = await s.show({ source: SOURCE }, { box: DIAGRAM });
     this.state = start;
     // send()'s code is drawn once; what the socket ran is boxed over it by the branch view.
     // Its lit bar is on the branch the last event ran, so the panel is a view of the state too.
-    const codeView = await s.present({ add: (st, drawing) => {
+    const codeView = await s.action({ add: (st, drawing) => {
         const lines = st.branch && BRANCH_LINES[st.branch];
         return code(drawing, SEND_LINES, { at: CODE, size: 0.19, key: 'code', lit: lines ? { lines: [lines[0]!, lines.at(-1)!], as: 'run' } : null });
       }, runTime: 0.4 });
     const codeLines = () => codeView.current.code.lines;
     // The card shows the state, not a copy of it: each sync rebuilds it from scene.state.
-    const readout = await s.present({ add: (st, drawing) => drawSocketCard(drawing, st, CARD), runTime: 0.35, shift: [0, -0.08] });
+    const readout = await s.action({ add: (st, drawing) => drawSocketCard(drawing, st, CARD), runTime: 0.35, shift: [0, -0.08] });
 
     Object.assign(this, { readout });
     const spans = branchSpans(codeView.current.code);
     // Three pictures of the socket's state, each its own view so each change is its own region. The
     // drawn diagram takes the live one's place: the live diagram stays the source of geometry and of
     // the diagram's description, and the reader sees the state's picture.
-    const [diagram, ring, branch] = await s.present({ add: [
+    const [diagram, ring, branch] = await s.action({ add: [
       st => drawTrails(d, st), st => drawRing(d, st), st => drawBranch(st, spans),
     ], runTime: 0 });
     s.keep(ring, { describe: () => `A ring around ${this.state.ready}, the readyState the socket is in` });
@@ -159,7 +160,7 @@ export default explain({
     s.opening(...ran.map((i) => codeLines()[i]!), branch.current.find(`send:box:${this.state.branch}`)!);
     if (which === 'connecting') {
       const comparison = machine.preview(['server accepts', 'send()', 'close()', 'send()']);
-      await s.present({ id: 'open',
+      yield { id: 'open',
         title: 'The server accepts: OPEN',
         predict: {
           prompt: 'One send() now and one just after close() both return normally. How many more messages reach this server?',
@@ -169,20 +170,20 @@ export default explain({
         },
         line: 'Check the message count when the open event fires.',
         caption: 'The ring moves from CONNECTING to OPEN, but Server got stays at zero. The throw left nothing queued for the open event to release. Which event could change the count without moving the ring?',
-      });
+      };
       await machine.send('server accepts');
-      await s.present({ id: 'send',
+      yield { id: 'send',
         title: 'Only the OPEN call adds a message',
         line: 'Press close(), then send(): what happens now?',
         caption: 'The ring stays on OPEN while Server got rises from zero to one. The boxed line queues the message. Press close(), then send() again. Which line is boxed when the count stays at one? A normal return alone cannot confirm delivery.',
-      });
+      };
       await machine.send('send()');
     } else {
-      await s.present({ id: 'closed',
+      yield { id: 'closed',
         title: 'The server answers: CLOSED',
         line: 'Try send() or close(). Watch readyState and the message count.',
         caption: 'CLOSING and CLOSED show the same server count. Only “hi” arrived. The close event finishes the handshake without delivering “bye”. Another send in CLOSED takes the same early return as in CLOSING. The call can finish quietly without sending a single byte.',
-      });
+      };
       await machine.send('server answers close()');
     }
     s.opening(...codeLines(), diagram.current.find('diagram')!, ring.current.find(`socket:ring:${this.state.ready}`)!, readout.current);

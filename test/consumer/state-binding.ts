@@ -204,8 +204,10 @@ explain({
   async narrative(s) {
     // @ts-expect-error the old single-step verb is gone
     await s.step({ id: 'one', title: 'One', caption: 'One.' });
-    // @ts-expect-error a list uses the same verb as an individual step
-    await s.steps([]);
+    // A prepared list is data for the narrative. Constructing it cannot start playback.
+    // @ts-expect-error a group of steps is not an imperative playback promise
+    const playing: Promise<void> = s.steps([]);
+    void playing;
   },
 });
 const illustration: import('rayner/explain').StagedStep<{ count: number }> = {

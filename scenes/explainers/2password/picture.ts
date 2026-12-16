@@ -5,9 +5,9 @@ import type { Stage } from '../../../explain/index.ts';
 
 
 /** Desktop approvals authenticate op, as the scene's run step assumes. */
-export function frames(stage: Stage, answer: string, launched: ReturnType<typeof run>): Promise<void> {
+export function frames(stage: Stage, answer: string, launched: ReturnType<typeof run>) {
   const ref = launched.opEnv.API_KEY!, value = launched.childEnv.API_KEY!;
-  return stage.present([
+  return stage.steps([
     {
       id: 'ask',
       title: 'An agent must start an app without reading its key',

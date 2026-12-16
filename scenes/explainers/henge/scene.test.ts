@@ -269,6 +269,10 @@ test('one sunset runs down and right through all three projections, even between
     const samples = new Map<number, [number, number]>();
     const elapsed = new Map<number, string>();
     await new Run({ async frame(scene) {
+      if (scene.currentStep?.name === 'sunset') {
+        for (const key of ['dusk-street-sun', 'dusk-plan-sun', 'dusk-plot-sun'])
+          assert.equal(scene.find(key)?.style.opacity, 1, `${key} stays visible when the reader takes control`);
+      }
       if (!['descent', 'horizon'].includes(scene.currentStep?.name ?? '')) return;
       const t = 'utc' in scene.state ? scene.state.utc : undefined;
       if (typeof t !== 'number' || samples.has(t)) return;

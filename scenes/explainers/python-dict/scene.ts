@@ -37,7 +37,7 @@ export default explain({
   settings: [setting('key', 'Look up key', [['8', '8: pear'], ['16', '16: plum']])],
   style: 'github-light', headingSize: 0.6,
   model: (): DictState => dictStart('incorrect-clear'),
-  async narrative(s, options) {
+  async *narrative(s, options) {
     const key = Number(options.key),
       m = dictStory(key),
       sixteen = key === 16 ? m.before : lookup(m.original, 16),
@@ -55,7 +55,7 @@ export default explain({
       overHop = offRoute === undefined ? -1 : m.missing.slots.findIndex((b, i) => i > 0 && Math.min(b, m.missing.slots[i - 1]!) < offRoute && offRoute < Math.max(b, m.missing.slots[i - 1]!));
 
 
-    await s.present([
+    yield s.steps([
       {
         id: 'question',
         title: 'Two keys share a starting slot',
@@ -80,7 +80,7 @@ export default explain({
     const play = async (policy: DictPolicy) => {
       await s.clear({ runTime: 0.18 });
       this.state = dictStart(policy);
-      const pictures = await s.present({ add: (st, drawing) => picture(drawing, stateView(st)), runTime: 0.24 });
+      const pictures = await s.action({ add: (st, drawing) => picture(drawing, stateView(st)), runTime: 0.24 });
       const machine = new Machine(this, {
         events: DICT_EVENTS,
         next: dictNext,
@@ -92,25 +92,25 @@ export default explain({
       return machine;
     };
 
-    await s.present({ id: 'broken',
+    yield { id: 'broken',
       title: `Empty slot 0, and d[${key}] can no longer find ${value}`,
       line: `The search for ${key} starts at slot 0, reads never used, and stops.`,
       caption: `Slot 0 was occupied when Python inserted ${key}. Suppose deletion replaces it with a dash. That tells the next search the slot was never used. Insertion would have stopped at that dash, so a lookup has no reason to go farther. Yet ${value} still sits in entry ${entry}. An emptied slot would end the search early, so deletion leaves a marker that says keep looking.`,
-    });
+    };
     await play('incorrect-clear');
 
-    await s.present({ id: 'marker',
+    yield { id: 'marker',
       title: 'CPython leaves D in slot 0, and the search goes on',
       line: 'Predict: key 24 was never stored and starts at slot 0. Where does its search stop, and why?',
       // The route's later slots and the never-used slot it flies over; the answer is where the model's search stops.
       predict: { options: [...new Set([...m.missing.slots.slice(1), ...(offRoute === undefined ? [] : [offRoute])])].sort((a, b) => a - b).map((i) => `slot ${i}`), answer: `slot ${missingStop}` },
       caption: `Entry 0 is empty under either rule. CPython keeps a trace of its history in slot 0. D is a marker whose key never matches, so the search for ${key} continues to ${onward.join(', then ')} and finds ${m.repaired.value}. Even an unsuccessful search has to follow this rule. For key 24, each next slot here is five times the current slot plus one, modulo eight.`,
-    });
+    };
     const cpython = await play('CPython marker');
     cpython.offer();
 
     // The same dict answers the prediction: d[24] is one more event, so the route and the panel morph from d[key]'s.
-    await s.present({ id: 'missing',
+    yield { id: 'missing',
       title: `Slot ${missingStop} ends the search for 24`,
       line: 'D and taken slots send a search on; a never-used slot stops it.',
       caption: `Key 24’s search passes ${listed(missingPasses)}, and stops at slot ${missingStop}, which has never been used: 24 is not in the dict. ${
@@ -118,11 +118,11 @@ export default explain({
           ? ''
           : `Slot ${offRoute} has never been used either, but the arrow from ${m.missing.slots[overHop - 1]} to ${m.missing.slots[overHop]} skips it. `
       }Even two deletion markers in a row let a search pass. A dash would stop it at the first one.`,
-    });
+    };
     await cpython.send('d[24]');
     cpython.offer();
 
-    await s.present([
+    yield s.steps([
       {
         id: 'hash',
         kind: 'detail',

@@ -1038,3 +1038,49 @@ test('changing the pictures keeps one forecast and earlier live links replay wit
     assert.equal((scene.find('difference') as Text | undefined)?.text, step === 'pair' ? '2' : undefined);
   }
 });
+
+test('the narrative resumes after each change, with one stop per idea and a steady reference', async () => {
+  const left = (st: { count: number }, ctx: DrawContext) => keyed(words(ctx, st.count).shift([-3, 0]), 'fixed');
+  const right = (st: { count: number }, ctx: DrawContext) => keyed(words(ctx, st.count).shift([3, 0]), 'copy');
+  const Counter = explain({
+    model: () => ({ count: 1 }),
+    async *narrative() {
+      yield { id: 'start', title: 'One', caption: 'Watch the left number.', draw: left };
+      const fixed = this.find('fixed');
+      yield { add: right };
+      assert.ok(fixed);
+      assert.equal(this.find('fixed'), fixed);
+      yield { change: { count: 2 }, runTime: 0.4 };
+      assert.equal(this.state.count, 2);
+      yield { id: 'both', title: String(this.state.count), caption: 'Both numbers changed.' };
+      for (const key of ['fixed', 'copy'])
+        assert.ok(this.find(key)?.family().some(m => m instanceof Text && m.text === 'count 2'));
+    },
+  });
+  const sink = new TraceSink();
+  await new Counter(sink).run();
+  assert.deepEqual(sink.steps().map(step => step.step), ['start', 'both']);
+});
+
+test('handing the same drawing to the reader keeps it visible and binds the new forecast', async () => {
+  const draw = (st: { x: number }, _ctx: DrawContext, _shown: object, stops?: { inspect?: { x: number } }) =>
+    keyed(new Line([0, 0], [st.x, stops?.inspect?.x ?? 0]), 'line');
+  const Story = explain({
+    model: () => ({ x: 1 }),
+    async *narrative(s) {
+      yield s.steps([{ id: 'move', title: 'Move', caption: 'Extend the line.', change: { x: 2 }, runTime: 1 }], { draw });
+      yield s.steps([{ id: 'inspect', title: 'Inspect', caption: 'Try another length.' }], {
+        draw, events: ['extend'], next: st => ({ x: st.x + 1 }),
+      });
+      assert.equal(this.find('line')!.center()[1], 1);
+      await this.wait(0.2);
+    },
+  });
+  let frames = 0;
+  await new Story({ async frame(scene) {
+    if (scene.currentStep?.name !== 'inspect') return;
+    frames++;
+    assert.equal(scene.find('line')?.style.opacity, 1);
+  } }).run();
+  assert.ok(frames > 0);
+});

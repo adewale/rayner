@@ -70,7 +70,7 @@ export default explain({
     const answer = 'The shifted B sounds off the beat because its G starts halfway through beat 4 and holds across the bar line, so the 1 of bar 2 brings no new note.';
 
     const edit = boundaryClips(bpm);
-    return s.present([
+    return s.steps([
       {
         id: 'listen',
         title: 'Same eight notes. Do they land on the same beats?',

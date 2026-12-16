@@ -133,7 +133,7 @@ export default explain({
   style: STYLE, headingSize: 0.6,
   model: (options): Ext4State => ({ disk: { size: options.size, label: SIZES[options.size].label, reserve: Number(options.reserve) } }),
   shown: {} as Ext4Shown,
-  async narrative(s) {
+  async *narrative(s) {
     const answer = s.answer;
     const { size, label: name, reserve: m } = this.state.disk;
 
@@ -144,7 +144,7 @@ export default explain({
     const of = (n: number) => percent(n, l.blocks);
     const ofMeta = (n: number) => percent(n, l.metadata);
     const mark = (view: View, slice: string, as = 'this step') => {
-      return s.present({ shown: { ...this.shown, marks: { [`slice:${slice}`]: { color: s.look.emphasis, as } } }, runTime: 0.45 });
+      return s.action({ shown: { ...this.shown, marks: { [`slice:${slice}`]: { color: s.look.emphasis, as } } }, runTime: 0.45 });
     };
     // Reducing the reserve can only shrink or remove its slice. The default
     // breakdown gives every whole-disk pie the same ordered palette.
@@ -163,16 +163,16 @@ export default explain({
     ];
     const drawAnswer = await s.prepareDiagrams([whole(openPie), whole(breakdown)], { box: PIE });
     const answerSource = (state: Ext4State) => whole(state.reserve?.pie ?? field(state, 'df').pie, state.disk.label);
-    await s.present({ id: 'df',
+    yield { id: 'df',
       title: `A new ${name} disk: users can write only ${of(sp.users)} of it`,
       line: `Predict: you haven’t added files yet. Where did ${size === '1g' ? bytesOf(gone) : gib(gone)} go?`,
       predict: { options: ['Mostly free but reserved', 'Mostly in use'], answer: held > l.metadata ? 'Mostly free but reserved' : 'Mostly in use' },
       // Linux super.c:6807-6831 ext4_statfs; measured with statfs on the mounted filesystem.
       caption: `Your account runs out of space, yet an administrator can still write to the same disk. The difference begins at formatting time. With the defaults in mkfs.ext4 1.47.3, each block holds ${BLOCK} bytes. Your allowance already excludes ${grouped(gone)} blocks. Some hold the filesystem’s own records. Others are still free.`,
-    });
+    };
     this.state.df = { blocks: l.blocks, users: sp.users, gone, pie: openPie };
     const disk = await s.show(answerSource(this.state), { box: PIE });
-    const answerView = await s.present({ add: (state, _, shown) => drawAnswer(answerSource(state), shown), runTime: 0 });
+    const answerView = await s.action({ add: (state, _, shown) => drawAnswer(answerSource(state), shown), runTime: 0 });
     // Compare the picture the animation landed on with a fresh source selected from state.
     answerView.current.become(disk.picture());
     disk.showBy(answerView);
@@ -190,7 +190,7 @@ export default explain({
     // ------------------------------------------------------------------ the answer: the reserve
     const kernelDrawn = names.includes('Kernel reserve');
     const ratio = times(sp.root, l.metadata);
-    await s.present({ id: 'reserve',
+    yield { id: 'reserve',
       title: `Answer: ${sp.percent}% is held back for root, ${ratio} all the metadata`,
       line: `Which needs more space, file records (inode tables) or the recovery log (journal)?`,
       predict: { options: ['Inode tables', 'Journal'], answer: l.inodeTables > l.journal ? 0 : 1, reveal: 'journal' },
@@ -198,7 +198,7 @@ export default explain({
       caption: `${answer}. The user allowance stays at ${grouped(sp.users)} blocks. Metadata occupies ${grouped(l.metadata)} (${of(l.metadata)}). mke2fs reserves ${grouped(sp.root)} for root and the kernel holds back ${grouped(sp.kernel)}${
         kernelDrawn ? '' : `, ${of(sp.kernel)}, too thin to draw`
       }. Of the ${grouped(gone)} unavailable blocks, ${grouped(held)} are still free. Would lowering the reserve shrink metadata?`,
-    });
+    };
     await s.clearOverlays();
     this.state.reserve = {
       root: sp.root,
@@ -221,7 +221,7 @@ export default explain({
         ],
       },
     );
-    await s.present({ add: answerView, runTime: 0 });
+    yield { add: answerView, runTime: 0 };
     answerView.current.become(disk.picture());
     disk.showBy(answerView);
     await mark(answerView, 'Root reserve', 'the answer');
@@ -240,14 +240,14 @@ export default explain({
 
     // ------------------------------------------------------------------ inode tables
     const perInode = l.inodeRatio / 1024;
-    await s.present({ id: 'inodes', draw: [],
+    yield { id: 'inodes', draw: [],
       title: `Inode tables are ${ofMeta(l.inodeTables)} of the metadata`,
       line: `One ${INODE_SIZE}-byte inode per ${perInode} KiB of disk: ${grouped(l.inodes)} inodes.`,
       // mke2fs.c:1433-1443 size types; mke2fs.conf.in:7, 24-29 inode_ratio; mke2fs.c:2811-2812.
       caption: `This pie divides the ${grouped(l.metadata)} metadata blocks. An inode records one file, so mke2fs sets aside a fixed number, by the disk’s size type: one inode per 16 KiB for the default type, 512 MiB to under 4 TiB; per 32 KiB for big, under 16 TiB; and per 64 KiB for huge, above that. ${name}, of the ${l.type} type, gets ${grouped(
         l.inodes,
       )} inodes of ${INODE_SIZE} bytes, in tables set aside now: ${grouped(l.inodeTables)} blocks, ${of(l.inodeTables)} of the disk.`,
-    });
+    };
     this.state.inodes = {
       type: l.type,
       inodeRatio: l.inodeRatio,
@@ -275,7 +275,7 @@ export default explain({
     });
 
     // ------------------------------------------------------------------ journal
-    await s.present({ id: 'journal',
+    yield { id: 'journal',
       title:
         l.journal === 262144
           ? `The journal stops growing at 1 GiB`
@@ -285,7 +285,7 @@ export default explain({
       caption: `The journal records updates so ext4 can recover after a crash. It needs room even before you write a file. As disk size rises, mke2fs doubles the journal in steps from 16 MiB at 128 MiB to 1 GiB at 128 GiB, then stops. ${name} gets ${grouped(
         l.journal,
       )} blocks, ${bytesOf(l.journal)}: ${ofMeta(l.journal)} of the metadata and ${of(l.journal)} of the disk.`,
-    });
+    };
     // The last card goes (the pie, shown by its view, stays), and the pie marks this step's slice.
     await this.play(new FadeOut(inodeCard, { runTime: 0.3 }));
     await mark(parts, 'Journal');
@@ -297,10 +297,10 @@ export default explain({
       ...side, title: 'Journal by disk size', rows: steps, key: 'journal',
       lit: shown.journalRow ? { row: shown.journalRow, as: state.disk.label } : null,
     }));
-    await s.present({ shown: { ...this.shown, journalRow: steps[JOURNAL_STEPS.findLastIndex(b => b <= l.blocks)]![0] }, runTime: 0.4 });
+    yield { shown: { ...this.shown, journalRow: steps[JOURNAL_STEPS.findLastIndex(b => b <= l.blocks)]![0] }, runTime: 0.4 };
 
     // ------------------------------------------------------------------ the rest
-    await s.present({ id: 'other',
+    yield { id: 'other',
       kind: 'detail',
       title: `The other ${grouped(l.other)} blocks: copies, bitmaps and the first files`,
       line: `Superblock copies in ${l.superGroups} of ${grouped(l.groups)} groups; two bitmaps in every group.`,
@@ -310,7 +310,7 @@ export default explain({
       )} groups${l.reservedGdt ? `, each with ${l.reservedGdt} spare descriptor blocks for growing the filesystem` : ''}. Every group has two bitmaps. The root directory, lost+found, the orphan file and ${
         l.files.resize + l.files.journalTree > 1 ? 'two index blocks' : 'an index block'
       } take ${l.filesTotal} blocks.`,
-    });
+    };
     await this.play(new FadeOut(journalCard, { runTime: 0.3 }));
     await mark(parts, 'Other metadata');
     // The descriptor blocks in each copy, which the card's "Blocks a copy" row adds up.
@@ -340,7 +340,7 @@ export default explain({
     // ------------------------------------------------------------------ the chosen reserve
     if (m !== DEFAULT_RESERVE) {
       const gained = chosen.users - sp.users;
-      const adjusted = await s.present({ id: 'chosen', shown: {},
+      yield { draw: [], id: 'chosen', shown: {},
         title: `With -m ${m}, users can write ${of(chosen.users)}`,
         line:
           m === 0
@@ -350,7 +350,8 @@ export default explain({
         caption: `Compare the user counts before and after lowering the root reserve from ${DEFAULT_RESERVE}% to ${m}%. Users gain ${grouped(gained)} blocks, exactly what root gives up. The ${grouped(l.metadata)} metadata blocks and the kernel reserve stay put. ${
           m === 0 ? 'Root now has the same space as any other user.' : 'You can also change the reserve later with tune2fs -m.'
         }`,
-      }, () => s.show(whole(breakdown), { box: PIE }));
+      };
+      const adjusted = await s.show(whole(breakdown), { box: PIE });
       this.state.chosen = {
         percent: m,
         root: chosen.root,
@@ -381,7 +382,7 @@ export default explain({
 
     // ------------------------------------------------------------------ three sizes
     const share = (x: Space, n: number) => percent(n, x.layout.blocks);
-    await s.present({ id: 'sizes', draw: [],
+    yield { id: 'sizes', draw: [],
       title: `At -m ${m}, users can write ${all.map((a) => share(a.x, a.x.users)).join(', ')} of ${all.map((a) => a.label).join(', ')}`,
       line: `Metadata falls from ${all.map((a) => share(a.x, a.x.layout.metadata)).join(' to ')} of the disk as disks grow.`,
       caption: `Metadata shrinks as a share of the disk, from ${all.map((a) => share(a.x, a.x.layout.metadata)).join(' to ')}, because the journal stops at 1 GiB and larger disks get fewer inodes per byte. ${
@@ -389,7 +390,7 @@ export default explain({
           ? 'At -m 0 the users gain the blocks once reserved for root. The same free blocks have changed hands. The metadata stays put.'
           : `A ${m}% reserve grows with the disk: at 20 TiB it is ${bytesOf(all[2]!.x.root)}, ${times(all[2]!.x.root, all[2]!.x.layout.metadata)} the metadata. At -m 0 those blocks go to users. The metadata stays put.`
       }`,
-    });
+    };
     this.shown = {};
     this.state.sizes = Object.fromEntries(
       all.map((a) => [a.k, { metadata: a.x.layout.metadata, root: a.x.root, users: a.x.users }]),

@@ -81,7 +81,7 @@ export default explain({
   headingSize: 0.6, style: STYLE,
   model: (): ForkState => ({}),
   shown: {} as DiagramPicture,
-  async narrative(s, options) {
+  async *narrative(s, options) {
     const answer = s.answer;
 
     /** The colours the pictures are drawn in. */
@@ -103,34 +103,34 @@ export default explain({
 
     // 1. A sentence that is true of every scenario the page offers.
     const sentence = (state: ForkState) => having(state, 'offered', 'runs', 'pending');
-    await s.present({ id: 'sentence',
+    yield { id: 'sentence',
       predict: { options: ['Yes', 'No'], answer: r10(slow) === 200 ? 'Yes' : 'No' },
       title: '“R10 is accepted at every rate”',
       line: `Would R10 pass at ${perSecond(UNBUILT)}?`,
       caption: `An offline page lets you replay the same ten requests at ${RATES.join(', ')} tokens a second. These are the only rates its reader can choose. R10 passes at all three. Five requests empty the bucket at once. R10 arrives five seconds later and needs a whole token. A slower refill could overturn the result even if the saved page has no button for it.`,
-    });
+    };
     this.state.offered = offered.map(r => ({ rate: r.rate, r10: r10(r) }));
     this.state.runs = offered;
     this.state.pending = { rate: UNBUILT };
     // The offered rates' rows, R10's column outlined, with the header and the key: a picture of the runs the state records.
-    await s.present({ add: (st) => drawOffered(sentence(st), colours),
+    yield { add: (st) => drawOffered(sentence(st), colours),
       describe: () => {
         const offered = sentence(this.state).runs.filter((r) => r.offered);
         return `The token bucket’s ${counted(TIMES.length, 'request', { words: true })} at ${offered.map((r) => perSecond(r.rate)).join(', ')}: ${offered.map((r) => `${r.responses.filter((c) => c !== 200).length} refused`).join(', ')}; R10, outlined, is accepted at each, finding ${offered.map((r) => r.found.toFixed(1)).join(', ')} tokens.`;
       },
-    });
+    };
     // Under them, the rate the page never built: a question mark until its run is in the state, then its row.
-    await s.present({ add: (st) => drawUnbuilt(sentence(st), TIMES.length, colours),
+    yield { add: (st) => drawUnbuilt(sentence(st), TIMES.length, colours),
       describe: () => {
         const slow = sentence(this.state).runs.find((r) => !r.offered);
         return slow
           ? `Added below the ${numberWord(sentence(this.state).offered.length)} offered rates: the ${counted(slow.responses.length, 'request', { words: true })} at ${perSecond(slow.rate)}, not offered, where only ${slow.responses.filter((c) => c === 200).length} are accepted and R10 finds ${slow.found.toFixed(1)} tokens and is refused.`
           : `Below, a row for ${perSecond(sentence(this.state).pending.rate)} with a question mark where R10’s answer goes.`;
       },
-    });
+    };
 
     // 2. The answer, from the same model at a rate the page never built.
-    await s.present({ id: 'untested',
+    yield { id: 'untested',
       predict: {
         prompt: `Open the saved page with ?rate=${UNBUILT}. Which rate runs?`,
         options: [perSecond(UNBUILT), `The default, ${perSecond(Number(RATE_SETTING.default))}`],
@@ -139,10 +139,10 @@ export default explain({
       title: `At ${perSecond(UNBUILT)}, R10 finds ${slow.found.toFixed(1)} tokens and is refused`,
       line: 'The sentence holds at every rate the page built. The bottom row breaks it.',
       caption: `Five seconds at ${perSecond(UNBUILT)} means only ${slow.found.toFixed(1)} tokens have come back, so R10 gets 429. The rows above all show 200 for R10. The word “shown” limits the claim to those three rows. Can a link make the saved page show the fourth?`,
-    });
+    };
     const unbuilt = { rate: slow.rate, r10: r10(slow), found: slow.found };
     // The question mark goes and the row of answers comes in under the offered rates.
-    await s.present({ state: { ...this.state, unbuilt, runs: [...offered, slow] }, staged: false, runTime: 0.6 });
+    yield { state: { ...this.state, unbuilt, runs: [...offered, slow] }, staged: false, runTime: 0.6 };
 
     // 3. Why no reader meets that row: a link picks one of the scenarios the build made, or gets the default.
     // A link naming a listed rate opens it; any other is refused with the message the page's settings
@@ -163,7 +163,7 @@ export default explain({
       links,
     };
     // The scenarios the setting makes, the slot a 0.1 scenario would fill, and where each link lands: all from the choice the state records.
-    await s.present([
+    yield s.steps([
       {
         id: 'choice',
         title: `The build made ${RATES.length} scenarios, and a link opens one of them`,
@@ -178,25 +178,26 @@ export default explain({
     // 4. Where the live page went: Lantern rendered whatever was asked; Rayner offers what it built.
     // The diagram, its mark and the settings listing are the same in every scenario: Lantern's
     // architecture at the fork base and the token bucket's source, not values a model computes.
-    const lantern = await s.present({ id: 'live',
+    yield { draw: [], id: 'live',
       kind: 'detail',
       title: 'Lantern, the engine Rayner was forked from, rendered frames on request',
       line: 'A reader can choose only a rate the scene lists, and each listed rate is a scenario the build runs.',
       caption: `Lantern’s Worker rendered requested scene times on demand. Rayner prepares the page and diagrams ahead of reading instead. A reader can choose only a rate the scene lists. That gives an author a finite set of outcomes to inspect, but publishing a prepared page still does not make an unchecked caption true for arbitrary inputs.`,
-    }, () => s.show({ source: LANTERN }, { box: regionBox(ABOVE, { right: 3 }) }));
+    };
+    const lantern = await s.show({ source: LANTERN }, { box: regionBox(ABOVE, { right: 3 }) });
     this.shown = {};
     s.diagramView(lantern, (_, shown) => shown);
-    await s.present({ shown: { ...this.shown, marks: { Worker: { color: s.look.emphasis, as: 'renders on request' } } }, runTime: 0.45 });
+    yield { shown: { ...this.shown, marks: { Worker: { color: s.look.emphasis, as: 'renders on request' } } }, runTime: 0.45 };
     // What the Worker did, beside it: GET /frame.svg?scene=&step= or &t=, rendered when asked.
     const worker = lantern.get('Worker').box()!;
-    await s.present({ add: new Text('any step or time, on request', { fontSize: 0.24, color: s.look.emphasis, anchor: 'start' }).moveTo(
+    yield { add: new Text('any step or time, on request', { fontSize: 0.24, color: s.look.emphasis, anchor: 'start' }).moveTo(
         [worker[2] + 0.25, (worker[1] + worker[3]) / 2],
         [-1, 0],
-      ), describe: 'Beside Worker: any step or time, rendered on request.' });
+      ), describe: 'Beside Worker: any step or time, rendered on request.' };
     await s.code(SETTINGS, { at: BELOW, size: 0.24 });
 
     // 5. An example of the cost: every combination of settings is a scenario to build and check.
-    await s.present([
+    yield s.steps([
       {
         id: 'scenarios',
         kind: 'detail',
@@ -219,16 +220,17 @@ export default explain({
     // Details after the ending: what the build does for each scenario, and what replaced Lantern's live parts.
     // The two architectures, what the fork deleted and the path a page takes are fixed facts of the
     // two code bases, the same in every scenario; the count of diagram families is the describer's own.
-    const flow = await s.present({ id: 'fork',
+    yield { draw: [], id: 'fork',
       kind: 'detail',
       title: 'The build draws the diagrams ahead of the page',
       line: 'Diagrams are captured at build time, so the page runs no diagram renderer.',
       caption: 'The build captures Agentic Mermaid’s diagrams and saves their geometry. The finished page draws those snapshots without a diagram renderer. Chromium is needed for capture, while stored snapshots can be used to build a page without recapturing them.',
-    }, () => s.show({ source: LANTERN }, { box: ABOVE }));
+    };
+    const flow = await s.show({ source: LANTERN }, { box: ABOVE });
     this.shown = {};
     s.diagramView(flow, (_, shown) => shown);
-    await s.present({ shown: { ...this.shown, marks: Object.fromEntries(GONE.map(id => [id, { color: s.look.bad, as: 'deleted' }])) }, runTime: 0.45 });
-    await s.present({ shown: {}, runTime: 0.35 });
+    yield { shown: { ...this.shown, marks: Object.fromEntries(GONE.map(id => [id, { color: s.look.bad, as: 'deleted' }])) }, runTime: 0.45 };
+    yield { shown: {}, runTime: 0.35 };
     await s.liveDiagram(flow, () => flow.morph({ source: FORK }));
     const path: [string, string][] = [
       ['Settings', 'Scene'],
@@ -241,13 +243,13 @@ export default explain({
     // The count of families, said in a note below Capture: drawn from the state. The note describes itself
     // and says what it emphasises.
     const shown = { marks: flow.trail(path), notes: [{ id: 'Page', text: 'no diagram renderer', side: 'above' as const }] };
-    await s.present({ state: { ...this.state, families: FAMILIES }, shown, runTime: 0.35 });
-    await s.present({ add: (st, drawing) =>
+    yield { state: { ...this.state, families: FAMILIES }, shown, runTime: 0.35 };
+    yield { add: (st, drawing) =>
         flow.notePicture('Capture', `${field(st, 'families')} diagram families, Chromium at build`, {
           side: 'below',
           color: drawing.look.emphasis,
           key: 'fork-families-note',
-        }), runTime: 0.35, shift: [0, -0.06] });
+        }), runTime: 0.35, shift: [0, -0.06] };
 
     // A detail after the ending: the page holds each resting picture for its caption. Its words read
     // the timing of the 'fork' step, so they are a function of that step, closed with its hold.
@@ -271,16 +273,16 @@ export default explain({
     });
     const { motion, held, words } = timing;
     await s.clearOverlays();
-    await s.present({ shown: {}, runTime: 0.45 });
+    yield { shown: {}, runTime: 0.45 };
     await s.liveDiagram(flow, () => flow.enlarge(['Clock', 'Page', 'Frames', 'Image', 'Check'], { zoom: 0.95 }));
-    await s.present({ shown: { ...this.shown, dim: ['Clock', 'Frames', 'Image'] }, runTime: 0.45 });
+    yield { shown: { ...this.shown, dim: ['Clock', 'Frames', 'Image'] }, runTime: 0.45 };
     this.state.timing = { motion: Number(motion.toFixed(2)), held: Number(held.toFixed(2)), words };
     // One bar per phase of the 'fork' step, to scale: the timing the state records.
-    await s.present({ add: (st) => drawTimeline(field(st, 'timing'), colours),
+    yield { add: (st) => drawTimeline(field(st, 'timing'), colours),
       describe: () => {
         const t = field(this.state, 'timing');
         return `A timeline of the fork step on the page: ${t.motion.toFixed(1)} seconds of motion, then ${t.held.toFixed(1)} seconds still under its ${t.words}-word caption`;
       },
-    });
+    };
   },
 });

@@ -62,9 +62,9 @@ the identity. `statecharts` uses `text: 'whole'`.
 import { Transform } from 'rayner';
 await this.play(new Transform(before, after, { match: 'key' }));
 // A relabelled node's old name fades and the new one fades in at full size
-await s.present({ shown, match: { by: 'key', text: 'whole' } });
+await s.action({ shown, match: { by: 'key', text: 'whole' } });
 // Keyed cells keep their identity; the same word elsewhere stays put instead of fading
-await s.present({ state, match: { by: 'key', fallback: (part) => part.parent instanceof Text ? `${part.parent.text}@${where(part.parent)}` : undefined } });
+await s.action({ state, match: { by: 'key', fallback: (part) => part.parent instanceof Text ? `${part.parent.text}@${where(part.parent)}` : undefined } });
 ```
 
 `mobject.find(key)` and `scene.find(key)` return the first part with a key,
@@ -200,7 +200,7 @@ await this.play(new TransformDiff(before, after));                       // hunk
 await this.play(new TransformDiff(before, after, { hunks: parseUnifiedDiff(patch) }));   // the author's diff
 ```
 
-If you use a stage, `await s.present({ add: before })` is enough for a plain code block.
+If you use a stage, `await s.action({ add: before })` is enough for a plain code block.
 After a replacing diff, the stage describes the new lines and `s.clearOverlays()`
 removes the new block. If you wrote a custom description, keep the new block
 with `s.keep(after, { describe })` to choose its words. Captions and diagrams in

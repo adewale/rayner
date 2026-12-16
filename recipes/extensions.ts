@@ -41,7 +41,7 @@ export default class ExtensionScene extends Scene {
     const s = stage(this, { heading: false });
     const row = statusRow(['queued', 'running', 'done']);
     await this.step('badges', { caption: 'Each badge pairs a diamond with a word. The middle badge says “running”.' });
-    await s.present({ add: row, runTime: 0.4 });
+    await s.action({ add: row, runTime: 0.4 });
     const middle = row.find('running') as StatusBadge;
     await this.step('rename', { caption: '“Working” describes the same status. Only the word needs to change.' });
     const next = middle.label.copy().setText('working');

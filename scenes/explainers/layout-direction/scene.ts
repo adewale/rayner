@@ -35,7 +35,7 @@ export default explain({
   style: 'nord', direction: options => options.direction, headingSize: 0.6,
   model: (): LayoutState => ({}),
   shown: {} as { lit?: string | null },
-  async narrative(s, options) {
+  async *narrative(s, options) {
     const answer = s.answer;
     const direction = options.direction,
       rtl = direction === 'rtl';
@@ -45,7 +45,7 @@ export default explain({
     // 1. The author's input: a layout that names logical places, and a prediction. The code panel is
     // drawn from the layout the step's state records: the stage's direction and each card's options.
     const layout = { direction, start: { at: 'start' }, end: { at: 'end', direction: 'ltr' } } as const;
-    await s.present([
+    yield s.steps([
       {
         id: 'code',
         title: `One layout on a ${reading} stage: which side is Start?`,
@@ -68,7 +68,7 @@ export default explain({
     ]);
 
     // 2. The output: placement from the stage, columns from the stage unless the card overrides them.
-    await s.present({ id: 'columns', draw: [],
+    yield { id: 'columns', draw: [],
       title: rtl ? `Start lands on the right, its Field name right of ${INITIAL}` : 'Start lands on the left, and both cards put Field first',
       line: rtl
         ? 'Find End on the left. Its own ltr puts Field to the left of the number.'
@@ -76,7 +76,7 @@ export default explain({
       caption: `${answer}. Both cards read ${INITIAL}. The digits keep their order. ${rtl
         ? 'Switch to ltr. Which card moves across the stage but keeps Field on the left?'
         : 'Switch to rtl. Both cards move. Which one also swaps the positions of Field and its number?'}`,
-    });
+    };
     this.state.field = INITIAL;
     this.shown.lit = null;
     // Both cards enter together without a slide, then keep their own columns through updates.
@@ -86,7 +86,7 @@ export default explain({
         title: place.at === 'start' ? `Start, ${direction}` : `End, own ${place.direction}`,
         lit: sh.lit == null ? null : { row: sh.lit, as: 'updated' },
       });
-    const [start, end] = await s.present({ add: [logical(layout.start), logical(layout.end)] });
+    const [start, end] = await s.action({ add: [logical(layout.start), logical(layout.end)] });
     const stopMeasuringStart = this.addJson(() => ({ startLabelSide: layoutOf(start.current).name }));
     const measure = () => {
       s.opening(start, end);
@@ -95,7 +95,7 @@ export default explain({
     measure();
 
     // 3. An update keeps each card's columns.
-    await s.present({ id: 'updates', change: { field: UPDATED }, shown: { lit: 'Field' },
+    yield { id: 'updates', change: { field: UPDATED }, shown: { lit: 'Field' },
       predict: {
         prompt: 'A map compass must stay on the left. Which placement survives both reading directions?',
         options: ['start', 'left', 'end'],
@@ -105,17 +105,17 @@ export default explain({
       title: 'Change the number. Does Field move?',
       line: `Follow Field as both cards change from ${INITIAL} to ${UPDATED}.`,
       caption: `Compare the two versions of Start. Its number changes, but Field stays on the ${rtl ? 'right' : 'left'} of the number. End keeps Field on the left because it sets its own direction. Reversing the stage would move both cards. Only Start would reverse its columns too.`,
-    });
+    };
     measure();
 
     // 4. The countercase: physical regions do not follow the stage.
-    await s.present({ id: 'physical',
+    yield { id: 'physical',
       title: rtl ? 'A card placed at left stays on the left' : 'At left and at start name the same half here',
       line: `Compare Left with Start at the same value, ${INITIAL}.`,
       caption: rtl
         ? 'Use left for the compass. Compare Left here with Start on the right in the first pair. Their Field names still sit to the right of the digits. Where would you put a chapter heading that should follow reading order? These Latin labels and digits show placement only. Arabic or Hebrew shaping is a separate question.'
         : 'Here Left and Start look alike. Try rtl to test your compass. Left stays put while Start crosses the stage. A chapter heading that follows reading order needs start. These Latin labels and digits show placement only. Arabic or Hebrew shaping is a separate question.',
-    });
+    };
     stopMeasuringStart();
     await s.clear();
     this.state.field = INITIAL;
@@ -123,7 +123,7 @@ export default explain({
     const rows = [['Field', this.state.field]] as const;
     const left = card(s.drawing, rows, { at: 'left', key: 'left-card', ...CARD, title: `Left, ${direction}` });
     const right = card(s.drawing, rows, { at: 'right', key: 'right-card', ...CARD, title: `Right, ${direction}` });
-    await s.present({ add: [left, right] });
+    yield { add: [left, right] };
     s.opening(left, right);
     this.state.cards = { left: layoutOf(left), right: layoutOf(right) };
   },

@@ -46,12 +46,12 @@ export default explain({
   ],
   ...POPPY_STAGE,
   model: (options): World => start(APPROVALS[options.approve]!),
-  async narrative(s) {
+  narrative(s) {
     const scopes = this.state.approves.join(' and ');
     // No heading on the stage: the picture takes the stage's full height, so its words read on a
     // phone; the page prints each step's title and line under the picture.
 
-    await s.present(STEPS, {
+    return s.steps(STEPS, {
       words: (stops) => {
         const reply = (world: World) => {
           if (world.last?.kind !== 'request') throw new Error('Expected a request');

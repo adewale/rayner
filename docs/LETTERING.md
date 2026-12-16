@@ -17,10 +17,10 @@ export default class Example extends Scene {
   override async construct() {
     const s = stage(this, { heading: false });
     await this.step('joining', { caption: 'Arabic joining and vowel marks.' });
-    await s.present({ add: new Text('السَّلَامُ عَلَيْكُمْ', { color: s.look.ink, shaping: this.textShaping }) });
+    await s.action({ add: new Text('السَّلَامُ عَلَيْكُمْ', { color: s.look.ink, shaping: this.textShaping }) });
     await this.step('fraction', { caption: 'A fraction and a superscript.' });
     await s.clear();
-    await s.present({ add: new MathTex('\\frac{1}{2}+x^2', {color: s.look.ink, shaping: this.textShaping}) });
+    await s.action({ add: new MathTex('\\frac{1}{2}+x^2', {color: s.look.ink, shaping: this.textShaping}) });
   }
 }
 ```

@@ -47,7 +47,7 @@ export default explain({
   ...POPPY_STAGE,
   model: (): World => start(),
   shown: {} as Shown,
-  async narrative(s) {
+  async *narrative(s) {
     this.shown = {};
 
     const fresh = ['slip', 'ticket', 'barrier', 'outcome', 'panel', ...RAIL_MARKS];
@@ -114,7 +114,7 @@ export default explain({
       };
       return beats(c, () => [...product(), ...sendAgain()], { fresh: ['ticket', 'barrier', 'outcome', 'panel', 'slip:leader', 'slip:ring'], lead: RAIL_PARTS });
     };
-    const world = await s.present({ id: 'turned-back', draw: drawWorld, describe: () => sayWorld(this.state, this.shown),
+    yield { draw: [], id: 'turned-back',
       title: 'The shop refuses your jacket exchange',
       line: 'Keep what still works. Which repair would you try first?',
       caption: `Your AI agent asks the shop to exchange a jacket. Poppy, the Personal Agent Protocol, separates two proofs. A signed seal identifies the agent and the Session that holds your cart. An access token is the key to your account. The key expired overnight. The seal is good and the agent still holds a valid refresh token. That surviving proof gives the agent a way back.`,
@@ -122,7 +122,8 @@ export default explain({
         options: [FIX_NAME.refresh, FIX_NAME['sign-in'], FIX_NAME['new-session']],
         answer: FIX_NAME.refresh,
       },
-    });
+    };
+    const world = await s.action({ add: drawWorld, describe: () => sayWorld(this.state, this.shown) });
     const machine = new Machine(this, {
       events: REFUSAL_EVENTS,
       labels: {
@@ -163,7 +164,7 @@ export default explain({
 
     const bare = healthy('exchange', { token: false });
     const noToken = respond(bare.request, bare.company);
-    await s.present({ id: 'slip',
+    yield { id: 'slip',
       title: 'Replace the key, keep the Session',
       line: `${expired.reply.status} ${expired.reply.error} lets this agent refresh.`,
       predict: {
@@ -171,26 +172,26 @@ export default explain({
         options: ['orders:read', 'orders:write'], answer: noToken.needs!,
       },
       caption: `A refresh token lets the agent get a new key for permissions you already approved. The agent retries in the same Session. The cart stays put and the shop answers ${expired.again.status}. ${s.answer}. If you had disconnected the agent, the refresh would fail and the agent would continue signed out.`,
-    });
+    };
     await play();
 
     const scope = answered('read-only').reply;
-    await s.present({ id: 'scope',
+    yield { id: 'scope',
       title: 'What if you approved reading alone?',
       line: `${scope.status} asks for ${scope.needs}.`,
       caption: `Without a token, the shop answers ${noToken.status} and asks for ${noToken.needs}. This ${noToken.status} has no error code. The expired token got ${expired.reply.error}. Now send a valid read-only token. The shop still needs ${scope.needs} and answers ${scope.status} ${scope.error}. Refreshing cannot add permission you withheld. To keep reading and start writing, the agent must ask you for both orders:read and orders:write.`,
-    });
+    };
     await play();
 
     const delegation = answered('delegation'), ended = answered('end');
-    await s.present({ id: 'seal',
+    yield { id: 'seal',
       title: 'First 400. An expired delegation',
       line: `${delegation.reply.error} → ${delegation.again.status}. Cart ${delegation.cart ? 'kept' : 'lost'}.`,
       caption: 'A delegation is the agent’s signed promise that a temporary key can sign requests for it. That promise expired. Changing the Session ID would leave the signature problem untouched. The agent renews the delegation and signs again in the same Session, keeping the cart.',
-    });
+    };
     await play();
 
-    await s.present({ id: 'why-400',
+    yield { id: 'why-400',
       title: 'What would a 401 cost?',
       line: 'This OAuth library would discard a good token.',
       predict: {
@@ -200,37 +201,37 @@ export default explain({
       },
       caption: 'In our example the library treats 401 as a bad access token. Here the agent can keep the token and repair the signature. A new signature can repair a message. It cannot bring back an expired Session.',
       shown: { whatIf: true }, runTime: 0.8,
-    });
+    };
 
-    await s.present({ id: 'ended',
+    yield { id: 'ended',
       title: 'Second 400. An ended Session',
       line: `${ended.reply.error} → ${ended.again.status}. Cart ${ended.cart ? 'kept' : 'lost'}.`,
       caption: 'Both retries succeed. Repairing a signature keeps the cart. Here the seal is fine, but the old Session ended, taking its cart with it. The agent starts another Session and tries once more. A second session_ended stops the retry, so the two sides cannot loop forever.',
-    });
+    };
     this.shown = {};
     await play();
 
-    await s.present({ id: 'version',
+    yield { id: 'version',
       title: 'Third 400. An old copy of poppy.json',
       line: `${answered('old-copy').reply.error} means check the advertised versions.`,
       caption: 'The agent sent version 0.4. It fetches poppy.json uncached and chooses 1.0. A Session keeps its version, so this change requires a new Session. Three 400s, three different first moves.',
-    });
+    };
     await play();
 
     const door = answered('mcp').reply;
-    await s.present({ id: 'one-door',
+    yield { id: 'one-door',
       title: 'The right key for one service',
       line: 'An invalid token can still work elsewhere.',
       caption: `The shop’s sizing tool runs on a separate service, an MCP server. The token for the orders API has the right permission but the wrong destination. The server replies ${door.status} ${door.error} with a link to its metadata. Your approval covers both services, so the agent requests a token for this URL and keeps the old one for the orders API.`,
-    });
+    };
     await play();
 
     const pace = answered('too-fast').reply;
-    await s.present({ id: 'pace',
+    yield { id: 'pace',
       title: 'When the right move is to wait',
       line: 'Try each 400 from the start. Can you keep the cart?',
       caption: `The shop answers ${pace.status}. Retry-After tells the agent to wait at least ${pace.retryAfter} seconds. The credentials still work. Replacing them would leave the timing problem untouched. The remedy follows from what the shop refused.`,
-    });
+    };
     await play();
   },
 });

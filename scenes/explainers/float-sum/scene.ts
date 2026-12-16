@@ -42,7 +42,7 @@ export default explain({
     const { a, b, expected, equal, prints, expectedPrints } = sums.find(s => s.choice === sum)!.result;
     return { a, b, expected, equal, prints, expectedPrints, stored: [], ticks: [] };
   },
-  async narrative(s, { sum: choice }) {
+  async *narrative(s, { sum: choice }) {
     const m = sums.find(s => s.choice === choice)!.result;
     const { a, b, expected } = m, sum = expression(m);
     const other = sums.find(s => s.choice !== choice)!.result;
@@ -52,7 +52,7 @@ export default explain({
     const upper = m.rounded.chosen === m.rounded.above;
 
     // 1. The result that needs explaining, as a language prints it.
-    await s.present([
+    yield s.steps([
       {
         id: 'surprise',
         title: m.equal ? `${sum} == ${expected} is true, but not because the sum is exact` : `${sum} is not ${expected}`,
@@ -73,35 +73,35 @@ export default explain({
     ]);
 
     // 2. What is kept for a typed decimal: the digits grow out of the ones typed.
-    await s.present({ id: 'stored',
+    yield { id: 'stored',
       title: `${a} is kept as a nearby fraction, ${sides[0]}`,
       line: 'A double is a whole number over a power of two.',
       caption: `A double, the machine’s number, holds a whole number divided by a power of two. One tenth is not such a fraction, just as one third has no finite decimal, so the machine keeps the nearest one it can: ${first.fraction.num} over 2 to the power ${first.fraction.power}, ${sides[0]}. ${b} is kept ${sides[1]} and ${expected} ${sides[2]}. ${s.answer}.`,
-    });
+    };
     await s.clear({ runTime: 0.2 });
     this.state = { ...this.state, stored: m.stored.map(({ typed, double }) => ({ typed, double })) };
     const rowY = [1.9, 1.05, 0.2] as const, left = -7.1;
     const typedFirst = startAt(s.drawing, a, [left, rowY[0]], { size: DIGITS, mono: true });
     const head = startAt(s.drawing, 'Typed, then what is kept, digit for digit', [left, 2.7], { soft: true });
-    await s.present({ add: [typedFirst, head] });
+    yield { add: [typedFirst, head] };
     // The typed digits stay where they are and the digits the machine keeps grow out of them.
     const keptFirst = keyed(digitsAt(s.drawing, first.digits, [left, rowY[0]]), 'kept:0');
     await this.play(new Transform(typedFirst, keptFirst, { match: 'text', runTime: 1.4 }));
     s.keep(keptFirst);
     const rest = m.stored.slice(1).map((v, i) => keyed(digitsAt(s.drawing, v.digits, [left, rowY[i + 1]!]), `kept:${i + 1}`));
     const notes = m.stored.map((v, i) => startAt(s.drawing, v.high ? 'high' : 'low', [5.2, rowY[i]!], { soft: true }));
-    await s.present({ add: [...rest, ...notes], runTime: 0.5 });
+    yield { add: [...rest, ...notes], runTime: 0.5 };
     const said = startAt(s.drawing, `${a} is kept as exactly`, [left, -1.7]);
     const kept0 = keyed(new MathTex(`\\frac{${first.fraction.num}}{2^{${first.fraction.power}}}`, { display: true, fontSize: 0.95, color: s.look.ink, shaping: this.textShaping }), 'fraction');
     kept0.moveTo([said.box()![2] + 0.4, -1.7], [-1, 0]);
-    await s.present({ add: [said, kept0], describe: `${a} is kept as exactly ${first.fraction.num} over 2 to the power ${first.fraction.power}` });
+    yield { add: [said, kept0], describe: `${a} is kept as exactly ${first.fraction.num} over 2 to the power ${first.fraction.power}` };
 
     // 3. The doubles as points on a line, with the typed decimal between two of them.
-    await s.present({ id: 'line',
+    yield { id: 'line',
       title: `${expected} falls in a gap between two doubles`,
       line: 'Ticks are doubles; between two ticks there is nothing to keep.',
       caption: `Three neighbouring doubles near ${expected}, drawn as ticks. Between ticks there is no number the machine can hold, and the gap here is 2 to the power minus ${m.gap.power}, about ${m.gapDigits.slice(0, 20)}. The ring marks ${expected} exactly as typed: it falls ${fraction(m.expectedAt % 1)} of the way across a gap, so it is kept as the nearer tick, the dot.`,
-    });
+    };
     await s.clear({ runTime: 0.2 });
     const comparison = { ...this.state, ticks };
     this.state = { ...comparison, expectedAt: m.expectedAt, expectedTick: m.expectedTick };
@@ -112,37 +112,37 @@ export default explain({
     const brace = keyed(new Brace([...gapBox], [0, 1], { stroke: s.look.soft, strokeWidth: 0.04 }), 'gap:brace');
     const width = keyed(new MathTex(`2^{-${m.gap.power}}`, { fontSize: 0.9, color: s.look.ink, shaping: this.textShaping }), 'gap:width');
     brace.putAtTip(width, 0.16);
-    await s.present({ add: [line, marks, labels], describe: `A number line with ${m.ticks.length} ticks, each a double; the first two are named by what they print as, ${prints[0]} and ${prints[1]}` });
-    await s.present({ add: [brace, width], describe: `A brace over one gap between ticks: 2 to the power minus ${m.gap.power}` });
+    yield { add: [line, marks, labels], describe: `A number line with ${m.ticks.length} ticks, each a double; the first two are named by what they print as, ${prints[0]} and ${prints[1]}` };
+    yield { add: [brace, width], describe: `A brace over one gap between ticks: 2 to the power minus ${m.gap.power}` };
     const typedMark = keyed(ring(s.drawing, at(m.expectedAt)), 'mark:typed');
     const typedFlag = flag(s.drawing, `${expected}, as typed`, typedMark, m.expectedAt <= m.sumAt ? 'left' : 'right');
-    await s.present({ add: [typedMark, typedFlag], describe: `A ring at ${expected} exactly as typed, ${fraction(m.expectedAt % 1)} of the way across a gap` });
+    yield { add: [typedMark, typedFlag], describe: `A ring at ${expected} exactly as typed, ${fraction(m.expectedAt % 1)} of the way across a gap` };
     // The typed value stays where it is; a copy of its mark settles on the nearer double.
     const keptMark = keyed(stored(s.drawing, at(m.expectedTick)), 'mark:kept');
     await this.play(new Transform(typedMark, keptMark, { fromCopy: true, runTime: 0.9 }));
     s.keep(keptMark, { describe: `A dot on the tick ${expected} is kept as, the one that prints as ${prints[m.expectedTick]}` });
 
     // 4. The exact sum of the two kept numbers, and the question.
-    await s.present({ id: 'predict',
+    yield { id: 'predict',
       title: 'The stored numbers add up between ticks',
       line: `Predict: the same double as ${expected}, or a different one?`,
       caption: `Now add the two numbers the machine kept for ${a} and ${b}, exactly, with no rounding. The result, the square, is not a double either: it falls ${m.rounded.where === 'tie' ? 'exactly halfway between two ticks' : `${fraction(m.rounded.along)} of the way across a gap`}. The machine has to keep one of the two. Will it be the tick ${expected} was kept as?`,
       // The reader commits before the sum is rounded; the answer is the model's.
       predict: { options: [`The same double as ${expected}`, 'A different double'], answer: m.equal ? `The same double as ${expected}` : 'A different double' },
-    });
+    };
     this.state = { ...this.state, sumAt: m.sumAt, sumTick: null };
     const sumMark = keyed(square(s.drawing, at(m.sumAt)), 'mark:sum');
     const sumFlag = flag(s.drawing, `${sum}, exactly`, sumMark, m.expectedAt <= m.sumAt ? 'right' : 'left');
-    await s.present({ add: [sumMark, sumFlag], describe: () => `A square for the exact sum of the two kept numbers, ${this.state.sumTick == null ? (m.rounded.where === 'tie' ? 'exactly halfway between two ticks' : 'between two ticks') : `rounded to the tick that prints as ${prints[this.state.sumTick]}`}` });
+    yield { add: [sumMark, sumFlag], describe: () => `A square for the exact sum of the two kept numbers, ${this.state.sumTick == null ? (m.rounded.where === 'tie' ? 'exactly halfway between two ticks' : 'between two ticks') : `rounded to the tick that prints as ${prints[this.state.sumTick]}`}` };
 
     // 5. The rounding: the sum hops to the tick it is kept as.
-    await s.present({ id: 'round',
+    yield { id: 'round',
       title: m.equal ? `The sum is rounded ${upper ? 'up' : 'down'}, onto the double ${expected} is kept as` : `The sum is rounded ${upper ? 'up' : 'down'}, one double past ${expected}’s`,
       line: `${sum} == ${expected} is ${m.equal}. The dot stays put. The square rounds ${m.equal ? 'onto it' : 'to its neighbour'}.`,
       caption: m.equal
         ? `A tie always goes to the tick whose last binary digit is 0, here the ${upper ? 'upper' : 'lower'} one. That is the tick ${expected} was kept as, so the machine holds one and the same double for both, and == compares doubles: true. Neither ${a}, ${b}, ${expected} nor the sum is exactly what was typed; the two roundings met.`
         : `A tie always goes to the tick whose last binary digit is 0, here the ${upper ? 'upper' : 'lower'} one. ${expected} was kept as the ${upper ? 'lower' : 'upper'} tick. So the machine holds two different doubles, one gap apart, and == compares doubles: false. Typing ${expected} rounded one way, and adding rounded the other.`,
-    });
+    };
     this.state.sumTick = m.sumTick;
     // A hop along an arc over the line, from where the exact sum lies to the tick it is kept as.
     const hop = new ArcBetweenPoints(at(m.sumAt), at(m.sumTick), { angle: upper ? -2.2 : 2.2, stroke: s.look.soft, strokeWidth: 0.04 });
@@ -151,20 +151,20 @@ export default explain({
     await this.play(new MoveAlongPath(sumMark, hop, { runTime: 0.9 }));
 
     // 6. Why it prints what it prints: the shortest decimal that names the double.
-    await s.present({ id: 'print',
+    yield { id: 'print',
       title: `The sum prints as ${m.prints}, the shortest name of its double`,
       line: 'Printing shows the fewest digits that tell a double from its neighbours.',
       caption: m.equal
         ? `Printing does not show every digit a double holds. It shows the shortest decimal that reads back as the same double and no other. The sum’s double is the one ${expected} is kept as, so both print as ${m.prints}, and the digits after it stay hidden.`
         : `Printing does not show every digit a double holds. It shows the shortest decimal that reads back as the same double and no other. For the double ${expected} is kept as, that is ${m.expectedPrints}. The sum’s double is its neighbour, and nothing shorter than ${m.prints} names it without naming another. The extra digits were there all along; they show when two neighbours must be told apart.`,
-    });
+    };
     await s.clear({ runTime: 0.2 });
     const digitsX = -2.9, rows = [2.2, 1.3, -0.3, -1.2] as const;
     const sumDigits = m.ticks[m.sumTick]!.digits, expectedDigits = third.digits;
     const longSum = keyed(digitsAt(s.drawing, sumDigits, [digitsX, rows[0]]), 'sum:kept');
     const longExpected = keyed(digitsAt(s.drawing, expectedDigits, [digitsX, rows[2]]), 'expected:kept');
     const names = ['Sum, kept', 'Sum, printed', `${expected}, kept`, `${expected}, printed`].map((t, i) => startAt(s.drawing, t, [left, rows[i]!], { soft: true }));
-    await s.present({ add: [longSum, longExpected, names[0]!, names[2]!] });
+    yield { add: [longSum, longExpected, names[0]!, names[2]!] };
     // A copy of the kept digits travels down a row: the digits the print keeps move, the rest fade.
     const shorten = (long: typeof longSum, short: string, y: number, key: string) => {
       const from = long.copy(), to = keyed(startAt(s.drawing, short, [digitsX, y], { size: DIGITS, mono: true, bold: true }), key);
@@ -177,7 +177,7 @@ export default explain({
 
     // 7. Other sums: which way the last rounding goes decides what a reader sees.
     const list = others();
-    await s.present([
+    yield s.steps([
       {
         id: 'passing',
         title: 'Two ways to get a true comparison',

@@ -50,7 +50,7 @@ export default explain({
   headingSize: 0.6, style: 'hand-drawn',
   model: (): CacheState => ({}),
   shown: {} as { flow?: FlowState },
-  async narrative(s, options) {
+  async *narrative(s, options) {
     const which = options.request;
 
     const path = PATH[which], reads = readCount(which);
@@ -58,21 +58,22 @@ export default explain({
     const hunks = diffLines(BEFORE_CODE, AFTER_CODE), edit = hunks[0];
     if (hunks.length !== 1 || edit?.oldLines !== 1) throw new Error('Expected a single edit replacing the D1 query');
     const first = edit.newStart - 1, last = first + edit.newLines - 1;
-    await readerFrames(s, which, s.answer);
-    const flow = await s.present({ id: 'before',
+    yield readerFrames(s, which, s.answer);
+    yield { draw: [], id: 'before',
       kind: 'detail',
       title: 'Before: every request reads D1',
       line: `getUser is one D1 query, the outlined line ${edit.oldStart}.`,
       caption:
         'Two requests for Ada arrive one after the other. The outlined line asks D1, the database, for user 7. The handler keeps no copy of the row, so every lookup is a database read.',
-    }, () => s.show({ source: BEFORE }, { box: 'top' }));
+    };
+    const flow = await s.show({ source: BEFORE }, { box: 'top' });
     this.shown.flow = { walked: [], notes: [], dim: null };
     s.diagramView(flow, (_st, sh) => {
       const { walked, notes, dim } = field(sh, 'flow');
       return { marks: flow.trail(walked), notes, dim };
     });
     const showFlow = (change: Partial<FlowState>) => {
-      return s.present({ shown: { ...this.shown, flow: { ...field(this.shown, 'flow'), ...change } }, runTime: 0.45 });
+      return s.action({ shown: { ...this.shown, flow: { ...field(this.shown, 'flow'), ...change } }, runTime: 0.45 });
     };
     const codeStyle = { fontSize: 0.21, color: s.look.ink };
     const before = new Code(BEFORE_CODE, { ...codeStyle, spans: BEFORE_SPANS }),
@@ -80,7 +81,7 @@ export default explain({
     const title = 'users.ts', { shown, merged, label } = panel(s.drawing, before, after, CODE_BOX, title);
     const right = merged.box()![2];
     const panelWords = () => inWords(title, this.mobjects.includes(after) ? after : before);
-    await s.present({ add: [shown, label, before], describe: panelWords, runTime: 0.4 });
+    yield { add: [shown, label, before], describe: panelWords, runTime: 0.4 };
     const handled = [['Request', 'H'], ['H', 'D1']] as const;
     await flow.walk(handled);
     await showFlow({ walked: handled });
@@ -91,13 +92,13 @@ export default explain({
     await this.play(new Create(query, { runTime: 0.5 }));
     this.state.databaseReads = 'every request';
 
-    await s.present({ id: 'diff',
+    yield { id: 'diff',
       kind: 'detail',
       title: `${numberWord(edit.newLines - edit.oldLines, { capital: true })} added lines and one rewritten`,
       line: 'Compare the old diagram with line 4 of the new code.',
       caption:
         'The diagram shows the original handler. Every request goes straight to D1. The new code puts a return before env.DB.prepare. A saved row passes if (hit), so only a miss reaches D1. A saved null fails that check even when the entry is fresh. The diagram needs a second way home.',
-    });
+    };
     await showFlow({ walked: [], notes: [{ id: 'H', text: 'Before the change', side: 'above' }] });
     await this.play(new FadeOut(query, { runTime: 0.3 }));
     s.keep(merged, after, { describe: panelWords });
@@ -141,13 +142,13 @@ export default explain({
     s.keep(lookup.outline, { describe: `${hitPath.lines}, the KV lookup and early return, outlined` });
     await this.play(lookup);
 
-    await s.present({ id: 'after',
+    yield { id: 'after',
       kind: 'detail',
       title: 'Replayed on the diagram, the diff adds KV and a hit path',
       line: 'Follow null. Does the handler take the hit or miss path?',
       caption:
         'The handler asks KV first. A row takes the shortcut to Reply. A saved null takes the same path as an empty cache. Select Cache miss to follow that path through D1, then compare the shortcut under Cache hit.',
-    });
+    };
     // The diff's bars and what they said go; the diagram takes the same edit.
     await this.play(...[bars, lookup.outline, ...said].map((m) => new FadeOut(m, { runTime: 0.4 })));
     await showFlow({ notes: [] });
@@ -155,14 +156,14 @@ export default explain({
     await showFlow({ notes: [{ id: 'KV', text: 'TTL 300 s', side: 'above' }] });
 
     const hit = which === 'hit';
-    await s.present({ id: 'request',
+    yield { id: 'request',
       kind: 'detail',
       title: hit ? `In the merged code, a hit stops at line ${db}` : `In the merged code, a miss runs on to line ${last + 1}`,
       line: hit
           ? `${hitPath.lines} return before the D1 query on line ${db + 1}.`
           : `${missPath.lines} read D1, write KV and return.`,
       caption: `Now Ada’s two requests take different paths. On the miss, getUser(7, env) reads D1 and saves Ada’s row under user:7 for 300 seconds. Once the entry is visible and fresh, the hit returns Ada at line ${db}. D1 reads drop from ${readCount('miss')} to ${readCount('hit')}. Other locations can take 60 seconds or longer to see the write.`,
-    });
+    };
     await showFlow({ notes: [], dim: [...new Set(path.flat())] });
     await flow.walk(path);
     await showFlow({ walked: path });
@@ -179,8 +180,8 @@ export default explain({
     // program path; its result now replaces the detailed diagram/code view.
     await s.clear();
     const result = drawRequestPaths(which, s.look);
-    await s.present({ add: result,
+    yield { add: result,
       describe: `Two request paths, ${which} highlighted: hit goes from KV to Reply with 0 D1 reads; miss goes from KV through D1 to Reply with 1 D1 read and caches the row for 300 seconds.`,
-    });
+    };
   },
 });

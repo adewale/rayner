@@ -40,7 +40,7 @@ export default explain({
   ],
   style: 'github-dark', headingSize: 0.6,
   model: (): LatestSearchState => raceStart(false),
-  async narrative(s, options) {
+  async *narrative(s, options) {
     const order = options.order;
 
     const { race, overwrite, middle, guard, events, writes } = await story(order, s.answer);
@@ -107,7 +107,7 @@ export default explain({
       await this.step(id, { ...words, kind: 'short' });
       await s.clear({ runTime: 0.18 });
       this.state = raceStart(guarded);
-      const timeline = await s.present({ add: (st, drawing) => raceTimeline(drawing, raceOf(st)),
+      const timeline = await s.action({ add: (st, drawing) => raceTimeline(drawing, raceOf(st)),
         runTime: 0.24, describe: () => raceWords(raceOf(this.state)) });
       const machine = new Machine(this, {
         ...rules,
@@ -121,16 +121,16 @@ export default explain({
         throw new Error('the race machine and the promise run disagree');
     };
 
-    await s.present([race], { kind: 'short' });
+    yield s.steps([race], { kind: 'short' });
     await played(overwrite, false);
-    await s.present(middle, { kind: 'short' });
+    yield s.steps(middle, { kind: 'short' });
     await played(guard, true);
 
     const arrivals = await repeatSearch();
     const current = arrivals.find(r => r.ticket === arrivals.length)!;
     const stale = arrivals.find(r => r.byText !== r.byTicket);
     if (!stale) throw new Error('Repeat the latest query with different hit counts so the two checks visibly disagree');
-    await s.present([{
+    yield s.steps([{
       id: 'repeat',
       title: `Two checks for the same query, “${current.query}”`,
       line: `Tickets arrive in order ${arrivals.map(r => r.ticket).join(', ')}. Can checking the query alone keep the freshest count?`,
@@ -150,15 +150,15 @@ export default explain({
       },
     }], { kind: 'short' });
 
-    await s.present({ id: 'page-only', draw: [],
+    yield { id: 'page-only', draw: [],
       title: 'A blank page can hide a running search',
       line: `This view shows only the published result. Can you make A land without ever showing “${TYPED.A}”?`,
       caption: `A reply can be accurate and already out of date. If A (“${TYPED.A}”) lands before B (“${TYPED.B}”) starts, A owns the current ticket. Start B before A lands and that same reply now carries an older ticket. The guard checks the ticket just before publishing.`,
       kind: 'detail',
-    });
+    };
     this.state = raceStart(true);
     const drawing = s.drawing;
-    const page = await s.present({ add: st => {
+    const page = await s.action({ add: st => {
       const result = raceOf(st).page;
       return card(drawing, [['Result', result ? TYPED[result] : 'Nothing published yet']],
         { title: 'Published page', at: 'full', width: 12, size: 0.65 });

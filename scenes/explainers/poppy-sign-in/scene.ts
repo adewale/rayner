@@ -58,7 +58,7 @@ export default explain({
   ...POPPY_STAGE,
   model: (options): World => start(options.flow),
   shown: { password: true } as Shown,
-  async narrative(s) {
+  async *narrative(s) {
     const { flow } = this.state, device = flow === 'device', story = stepsOf(flow);
 
 
@@ -237,12 +237,13 @@ export default explain({
     };
 
     const collectLabel = device ? 'Agent polls' : 'Code comes back';
-    const world = await s.present({ id: 'password', draw: drawWorld, describe: () => sayWorld(this.state, this.shown),
+    yield { draw: [], id: 'password',
       title: 'The shortcut: hand over your password',
       line: 'Can you let the agent look at your order before letting it change it?',
       caption:
         'You ask your AI agent to exchange a jacket at example.com. If it signs in with your password, the shop sees both of you as the same customer. The shop has no separate permissions to withdraw. If it wants to stop the agent, it can only block it entirely. Poppy, the Personal Agent Protocol, gives the agent a separate permission that you can withdraw while keeping your account.',
-    });
+    };
+    const world = await s.action({ add: drawWorld, describe: () => sayWorld(this.state, this.shown) });
 
     const machine = new Machine(this, {
       events: SIGN_IN_EVENTS,
@@ -315,11 +316,11 @@ export default explain({
     this.shown = { password: false };
     await play();
 
-    await s.present({ id: 'approve',
+    yield { id: 'approve',
       title: 'You sign in there, and approve less',
       line: 'Your password goes to the Company, and no further.',
       caption: `You sign in on the Company’s page, with your password or however example.com allows${device ? ', on your phone; opening the link approves nothing by itself' : ''}. You tick orders:read, to look first, and leave orders:write. You may approve fewer scopes than the agent asked for. That is the whole idea: ${s.answer}.`,
-    });
+    };
     await play();
 
     const trickStep = async () => {
@@ -366,35 +367,35 @@ export default explain({
     const replacement = after.find(w => w.last?.kind === 'tokens' && w.last.replaced)?.holds;
     if (!replacement) throw new Error('the second response should replace the grant');
     const allowed = (grant: typeof prior) => grant.scopes.includes('orders:write') ? 'read and exchange' : 'read only';
-    await s.present({ id: 'reask',
+    yield { id: 'reask',
       title: 'Two boxes ticked, one tooth on the key',
       line: 'You tick both boxes. Which tag works before the new tokens arrive?',
       predict: { options: ['Old tag', 'New tag'], answer: prior.card === 0 ? 'Old tag' : 'New tag' },
       caption:
         'Compare the two checks on the shop’s page with the single tooth on the agent’s key. You approved reading and writing. The shop has yet to deliver the replacement. Which request can the agent make with the key it holds?',
-    });
+    };
     await play();
 
-    await s.present({ id: 'replace',
+    yield { id: 'replace',
       title: 'The new tag replaces the old',
       line: `Before delivery, ${allowed(prior)}. After delivery, ${allowed(replacement)}.`,
       caption: `Approval left tag ${CARDS[prior.card]} in use. When ${device ? 'the poll returned the tokens' : 'the agent redeemed the code'}, the agent received tag ${CARDS[replacement.card]} and a key with two teeth. The second tooth lets the agent change the order. Revoking the old tag leaves the account signed in. The approval changes what the agent may collect. It takes a second trip to bring the key home.`,
-    });
+    };
     await play();
 
-    await s.present({ id: 'thief',
+    yield { id: 'thief',
       title: 'A copied tag opens nothing',
       kind: 'detail',
       line: `${thief.error}: the tag was issued to agent.example.`,
       caption: `A refresh token isn’t tied to a Session: any of your Sessions can use the keys it brings. That makes a copy worth stealing, so the Company accepts a refresh token with a client assertion from the agent it was issued to, and refuses it otherwise. A thief can sign only as itself, and gets ${thief.error}.`,
-    });
+    };
     await play();
 
-    await s.present({ id: 'sign-out',
+    yield { id: 'sign-out',
       title: 'Take the access back, keep your password',
       line: 'Who revokes the tag? Either way, it can’t get another key.',
       caption: `To sign out, the agent revokes every refresh token it holds for your account. The Session continues signed out. A second account gets its own Session. To revoke the tag yourself, press “Agent asks to sign in”, “Approve both”, “${collectLabel}”, then “Disconnect in settings”. The agent discovers that revocation when its next refresh fails. An agent with your password could only have been blocked.`,
-    });
+    };
     await play();
   },
 });

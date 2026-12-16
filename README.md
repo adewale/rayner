@@ -69,7 +69,7 @@ The author directs attention. At the corner of the gap, the story pairs the orig
 
 To [change one assumption](docs/VIEWS.md#change-one-assumption), the analemma uses `change: { eccentricity: 0 }`. Earth’s orbit becomes circular. Its axis keeps the same tilt. Which part of the figure eight survives?
 
-To [introduce a second picture later](docs/VIEWS.md#selecting-pictures), go from `draw: original` to `draw: [original, rearranged]`. Reuse the original function to keep its picture on screen. For a [reveal within a single step](docs/VIEWS.md#between-other-animations), use `await s.present({ add: rearranged })` in a custom narrative.
+To [introduce a second picture later](docs/VIEWS.md#selecting-pictures), go from `draw: original` to `draw: [original, rearranged]`. Reuse the original function to keep its picture on screen. For a [reveal within a single step](docs/VIEWS.md#between-other-animations), use `yield { add: rearranged }` inside `async *narrative()`. Rayner finishes the reveal before asking for the next part. Give a change its own `id` when a reader will want to pause, compare or link to it.
 
 ## Start with what you have
 

@@ -298,8 +298,8 @@
       "guide": "[Views](VIEWS.md)",
       "items": [
         {
-          "label": "s.present with model or presentation inputs",
-          "pattern": "\\bs\\.present\\(\\{\\s*(?:state|shown|change)\\b"
+          "label": "narrative with model or presentation inputs",
+          "pattern": "\\b(?:yield\\s+|s\\.action\\()\\{\\s*(?:state|shown|change)\\b"
         },
         {
           "label": "drawings together",
@@ -406,7 +406,7 @@
     {
       "explaining": "A sequence of separate pictures, one per step",
       "start": "`bloom-filter`, `git-branches`",
-      "shows": "`s.present([...])`: each step carries its `example` and a `draw(example, s)` for its picture; `rayner check` redraws every step after the run and fails one that comes out different",
+      "shows": "`narrative: […]`: each step carries its `example` and a `draw(example, s)` for its picture; `rayner check` redraws every step after the run and fails one that comes out different",
       "scenes": [
         "bloom-filter",
         "git-branches"
@@ -454,7 +454,7 @@
     {
       "explaining": "Nested or parallel states",
       "start": "A Mermaid `stateDiagram-v2` with composites and regions ([recipe](../../docs/REFERENCE.md#state-machines-and-graphs)); `statecharts` when position carries meaning",
-      "shows": "In `statecharts`, `s.present` draws boxes and arrows from model state. Keys preserve identity as a grid becomes regions. Compare the flat and structured drawings side by side.",
+      "shows": "In `statecharts`, Rayner draws boxes and arrows from model state. Keys preserve identity as a grid becomes regions. Compare the flat and structured drawings side by side.",
       "scenes": [
         "statecharts"
       ],
@@ -462,7 +462,7 @@
         "explain"
       ],
       "patterns": {
-        "s.present with a drawing": "\\bs\\.present\\(\\{\\s*add:"
+        "narrative with a drawing": "\\b(?:yield\\s+|s\\.action\\()\\{\\s*add:"
       }
     },
     {
@@ -492,7 +492,7 @@
     {
       "explaining": "Identity, hashing or text that changes",
       "start": "`exgit`, `glyph`",
-      "shows": "In `exgit`, `s.present` draws the repository after each command and a `BraceLabel` marks the abbreviated ID. In `glyph`, a `Transform` with `match: 'shapes'` pairs letters by outline.",
+      "shows": "In `exgit`, Rayner draws the repository after each command and a `BraceLabel` marks the abbreviated ID. In `glyph`, a `Transform` with `match: 'shapes'` pairs letters by outline.",
       "scenes": [
         "exgit",
         "glyph"
@@ -504,13 +504,13 @@
       ],
       "patterns": {
         "match: 'shapes'": "match: 'shapes'",
-        "s.present with a drawing": "\\bs\\.present\\(\\{\\s*add:"
+        "narrative with a drawing": "\\b(?:yield\\s+|s\\.action\\()\\{\\s*add:"
       }
     },
     {
       "explaining": "Keyed cells or nodes rearranged between pictures of the same state",
       "start": "`periodic-groups`",
-      "shows": "Draw with `s.present({ add: draw })` and use `match: { by: 'key', fallback }` to keep unkeyed parts in place. Use `find(key)` to address a part.",
+      "shows": "Draw with `yield { add: draw }` and use `match: { by: 'key', fallback }` to keep unkeyed parts in place. Use `find(key)` to address a part.",
       "scenes": [
         "periodic-groups"
       ],
@@ -519,7 +519,7 @@
       ],
       "patterns": {
         "by: 'key'": "by: 'key'",
-        "s.present with a drawing": "\\bs\\.present\\(\\{\\s*add:"
+        "narrative with a drawing": "\\b(?:yield\\s+|s\\.action\\()\\{\\s*add:"
       }
     },
     {
@@ -607,15 +607,15 @@
   "lookup": [
     {
       "feature": "A step with its own link and resting picture",
-      "uses": "`s.present({ id, title, caption, draw })`",
+      "uses": "`yield { id, title, caption, draw }`",
       "guide": "[Scene](REFERENCE.md#scene)",
       "scenes": [
-        "token-bucket"
+        "gnome-files"
       ],
       "names": [],
       "patterns": {
-        "s.present": "\\bs\\.present\\(",
-        "draw": "draw: state => drawComparison"
+        "named step": "\\byield\\s+\\{\\s*id:",
+        "draw": "draw: \\[grid, outline\\]"
       }
     },
     {
@@ -650,7 +650,7 @@
     },
     {
       "feature": "One line of code lit",
-      "uses": "Draw `code(drawing, lines, { lit })` and change the shared input with `s.present({ shown })`",
+      "uses": "Draw `code(drawing, lines, { lit })` and change the shared input with `yield { shown }`",
       "guide": "[Code spans](CODE.md)",
       "scenes": [
         "trust-proxy"
@@ -661,13 +661,13 @@
       ],
       "patterns": {
         "lit": "\\blit:",
-        "s.present": "\\bs\\.present\\(\\{\\s*shown:",
-        "s.present with a drawing": "\\bs\\.present\\(\\{\\s*add:"
+        "narrative": "\\b(?:yield\\s+|s\\.action\\()\\{\\s*shown:",
+        "narrative with a drawing": "\\b(?:yield\\s+|s\\.action\\()\\{\\s*add:"
       }
     },
     {
       "feature": "Edited code, the new lines marked",
-      "uses": "Compute added lines with `diffLines`. Return `{ lines, added }` from `s.code` and use `s.present({ state })` to update the code and calendar together.",
+      "uses": "Compute added lines with `diffLines`. Return `{ lines, added }` from `s.code` and use `s.action({ state })` to update the code and calendar together.",
       "guide": "[Stage](REFERENCE.md#stage), [native diff](MATCHING.md#diff-driven)",
       "scenes": [
         "ical-recurrence"
@@ -679,7 +679,7 @@
       "patterns": {
         "projected code view": "\\bs\\.code\\(\\w+\\s*=>",
         "added": "\\badded,",
-        "s.present": "\\bs\\.present\\(\\{\\s*state,"
+        "narrative": "\\b(?:yield\\s+|s\\.action\\()\\{\\s*state,"
       }
     },
     {
@@ -840,7 +840,7 @@
     },
     {
       "feature": "A point named in the picture",
-      "uses": "`s.present({ add: pin(s.drawing, point, { label }) })`",
+      "uses": "`yield { add: pin(s.drawing, point, { label }) }`",
       "guide": "[Drawing kit](REFERENCE.md#drawing-kit)",
       "scenes": [
         "great-circle"
@@ -940,7 +940,7 @@
     },
     {
       "feature": "A picture that follows the model's state",
-      "uses": "Pass `draw` once to `s.present`. Use `send` to play the moves and `start` to show the same run from a different perspective.",
+      "uses": "Pass `draw` once to `s.steps`. Use `send` to play the moves and `start` to show the same run from a different perspective.",
       "guide": "[Views](VIEWS.md)",
       "scenes": [
         "ring-buffer"
@@ -949,7 +949,7 @@
         "explain"
       ],
       "patterns": {
-        "guided steps": "\\bs\\.present\\(",
+        "guided steps": "\\bs\\.steps\\(",
         "moves": "\\bsend:",
         "transition": "\\btransition\\("
       }

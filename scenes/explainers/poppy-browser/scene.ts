@@ -72,7 +72,7 @@ export default explain({
   ...POPPY_STAGE,
   model: (options): World => start(SIGN_INS[options.signin]!),
   shown: { ...SHOWN_START } as Shown,
-  async narrative(s) {
+  async *narrative(s) {
     const { signIn } = this.state;
 
 
@@ -82,11 +82,12 @@ export default explain({
       return shortCode(last.code);
     };
 
-    const world = await s.present({ id: 'fetch', draw: drawWorld, describe: () => sayWorld(this.state, this.shown),
+    yield { draw: [], id: 'fetch',
       title: 'Two browsers know the code. Which joins?',
       line: 'The agent’s own page fetch carries its seal, never its key.',
       caption: 'Your agent has a jacket in its cart. Now it opens a browser to check the size guide. The browser arrives at the same shop as a new visitor, with an empty cart. Poppy, the Personal Agent Protocol, lets the agent introduce that particular browser to its Session.',
-    });
+    };
+    const world = await s.action({ add: drawWorld, describe: () => sayWorld(this.state, this.shown) });
 
     const machine = new Machine(this, {
       events: JOIN_EVENTS,
@@ -200,11 +201,11 @@ export default explain({
 
     await play();
 
-    await s.present({ id: 'load',
+    yield { id: 'load',
       title: 'A ticket torn in two',
       line: 'The page shows the code. The browser keeps the cookie.',
       caption: 'The original browser opens the join page at example.com. The page shows a one-time code the agent can read. The shop also sets a short-lived cookie that page scripts cannot read. Copying the visible code leaves that second piece behind.',
-    });
+    };
     await play();
 
     // Give both browsers the same unspent code. The first trial is the story's own submission.
@@ -215,7 +216,7 @@ export default explain({
     const other = submit(stamped.company, newBrowser('fresh browser'), joined.code).answer;
     const code = shortCode(joined.code);
     const lacking = stamped.dropped;
-    await s.present({ id: 'authorize',
+    yield { id: 'authorize',
       title: 'Only the agent can stamp the code',
       line: lacking ? '403 with the key. The retry stamps the code for the Session alone.' : signIn === 'signed in' ? 'The browser never sees the key.' : 'The agent sends its seal alone.',
       predict: {
@@ -226,10 +227,10 @@ export default explain({
         ? 'The shop refuses the key because the browser scope is missing. The agent tries again without the key. The shop stamps the code for the Session alone.'
         : signedIn ? 'The key includes poppy:browser-sign-in. The shop stamps the code for this Session and your account.'
           : 'The shop stamps the code for the Session alone.'),
-    });
+    };
     await play();
 
-    await s.present({ id: 'submit',
+    yield { id: 'submit',
       title: 'The halves meet in one browser',
       line: `Same unused code. Original ${joined.answer.status}, fresh ${other.status}.`,
       caption: `${s.answer}. The original browser joins with ${code} (${joined.answer.status}). Only this browser held that half, and only the agent could stamp the code. Start again with ${code} unused. A fresh browser gets ${other.status} because ${other.status === 400 ? other.failed.join(' and ') : 'it joined'}. Each submission spends the code. The original browser had no earlier login.`,
@@ -237,49 +238,49 @@ export default explain({
         prompt: 'Can the original browser now see the account’s orders?',
         options: ['Yes', 'No'], answer: websiteAllows(browsed.visit, 'orders:read', 'applies scopes').allowed ? 'Yes' : 'No',
       },
-    });
+    };
     await play();
 
-    await s.present({ id: 'browse',
+    yield { id: 'browse',
       title: signedIn ? 'The browser joins your account' : 'The browser joins signed out',
       line: 'Change the sign-in setting. Does the join result change too?',
       caption: (signedIn
         ? 'Here the cookie links the browser to account A within its approved scopes.'
         : 'The shop recognises the Session but sees no account. Signing in the browser requires poppy:browser-sign-in.') +
         ' On a site that cannot enforce scopes, this permission gives full website access. The shop must disclose that at approval and set web.unscoped.',
-    });
+    };
     await play();
 
-    await s.present({ id: 'logins',
+    yield { id: 'logins',
       title: 'What if the browser was already signed in?',
       kind: 'detail',
       line: 'Watch what happens to the older login.',
       caption: 'Joining without a key leaves an independent login alone. Joining with a key replaces it. When that Session’s account access ends, the browser signs out. The earlier login stays gone.',
-    });
+    };
     // The map fades out whole, then the table fades in whole: no part shrinks, since the two pictures share nothing.
     await s.clear({ runTime: 0.6 });
-    await s.present({ add: drawLogins(s.drawing), describe: sayLogins(), runTime: 0.7 });
+    yield { add: drawLogins(s.drawing), describe: sayLogins(), runTime: 0.7 };
 
     const forged = after.find(w => w.last?.event === 'forge')?.last;
     const phished = after.find(w => w.last?.event === 'phish')?.last;
     if (forged?.event !== 'forge' || phished?.event !== 'phish') throw new Error('the story needs both join attempts');
-    await s.present({ id: 'forge',
+    yield { id: 'forge',
       title: 'A stamped code without its cookie',
       line: `${shortCode(forged.code)} has a stamp but no matching cookie. Result ${forged.answer.status}.`,
       caption: `A form from another site submits a different stamped code, ${shortCode(forged.code)}. The join cookie stays behind. Without that matching cookie, the shop refuses the join.`,
-    });
+    };
     // And back: the table fades out, and the map, with the attacker's browser now on it, fades in.
     await s.clear({ runTime: 0.6 });
     this.shown = { attacker: true };
-    await s.present({ add: world, describe: () => sayWorld(this.state, this.shown), runTime: 0.7 });
+    yield { add: world, describe: () => sayWorld(this.state, this.shown), runTime: 0.7 };
     await play();
 
-    await s.present({ id: 'phish',
+    yield { id: 'phish',
       title: 'A cookie without a stamp',
       line: `${shortCode(phished.code)} has a cookie but no stamp. Result ${phished.answer.status}.`,
       caption: 'The forged form lacked the cookie. Here the attacker’s browser has its own cookie. Your agent refuses to stamp a code from a message. That leaves the other half missing. '
         + 'Open the join page, authorize the code' + (lacking ? ' twice' : '') + ' and submit the form. The join works because the stamp and the cookie finally belong to the same code.',
-    });
+    };
     await play();
   },
 });

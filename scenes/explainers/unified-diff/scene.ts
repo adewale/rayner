@@ -46,7 +46,7 @@ export default explain({
   ],
   style: 'github-light', headingSize: 0.6,
   model: (): PatchState => ({ file: [...BEFORE], header: header(hunk) }),
-  async narrative(s, options) {
+  async *narrative(s, options) {
     const which = options.copy;
     const made = attempt(BEFORE).final;
     if (!made.applied) throw new Error('the patch applies to the file it was made from');
@@ -56,23 +56,23 @@ export default explain({
     const ink = s.look.ink, soft = s.look.soft, accent = s.look.emphasis;
 
     // 1. The patch, and the file it was made from.
-    await s.present({ id: 'patch',
+    yield { id: 'patch',
       title: 'A patch names lines to remove, lines to add, and lines to find',
       line: 'Minus: remove. Plus: add. No mark: context, left alone.',
       caption: `A small edit in ${NAME} doubles workers from 2 to 4 under [web] and adds backlog = 64. The patch carries along two lines that stay the same, port and timeout. Those neighbours help Git locate the change. The group under @@ is called a hunk. The section name [web] is outside it.`,
-    });
+    };
     const patch = keyed(codeAt(s.drawing, patchLines, PATCH_AT), 'patch');
     const file = fileAt(s.drawing, BEFORE, FILE_AT, 'file');
     const titles = [wordsAt(s.drawing, 'The patch', [PATCH_AT[0], LABEL_Y], { soft: true }), wordsAt(s.drawing, `${NAME}, as its author had it`, [FILE_AT[0], LABEL_Y], { soft: true })];
-    await s.present({ add: [patch, ...titles], describe: `The patch: ${patchLines.join(' / ')}` });
-    await s.present({ add: [file.code, ...file.numbers], describe: () => `${NAME}, numbered from 1: ${(this.state.result ?? this.state.file).join(' / ')}` });
+    yield { add: [patch, ...titles], describe: `The patch: ${patchLines.join(' / ')}` };
+    yield { add: [file.code, ...file.numbers], describe: () => `${NAME}, numbered from 1: ${(this.state.result ?? this.state.file).join(' / ')}` };
 
     // 2. The header's numbers: a brace on the file's lines the old side names, joined to the header at its tip.
-    await s.present({ id: 'header',
+    yield { id: 'header',
       title: `-${hunk.oldStart},${hunk.oldLines} says: ${hunk.oldLines} lines, starting at line ${hunk.oldStart}`,
       line: 'The old side of a hunk is its context lines and its minus lines.',
       caption: `Each pair in the @@ header gives a starting line and a count. To reconstruct the old side, cover the plus lines. The unchanged context and the minus line give the ${hunk.oldLines} lines inside the brace, starting at line ${hunk.oldStart}. Now cover the minus line instead. Context and plus lines give ${hunk.newLines} lines starting at line ${hunk.newStart}, the +${hunk.newStart},${hunk.newLines} in the header. Which lines appear on both sides?`,
-    });
+    };
     const outline = emphasised(keyed(new SurroundingRectangle(linesBox(PATCH_AT, 3, 3, widest(patchLines)), { buff: 0.04, cornerRadius: 0.08, stroke: accent, strokeWidth: 0.05 }), 'header:outline'), 'outlined: the hunk’s header');
     const braceOn = (from: number, to: number) => new Brace(linesBox(FILE_AT, from, to, WIDE_FILE, { gutter: true }), [-1, 0], { stroke: ink, strokeWidth: 0.04 });
     const brace = keyed(braceOn(hunk.oldStart, oldEnd), 'brace');
@@ -84,11 +84,11 @@ export default explain({
     await this.play(new Create(link, { runTime: 0.4 }), new Create(brace, { runTime: 0.6 }));
 
     // 3. Applied to the author's own file: the patch's own hunk moves the lines.
-    await s.present({ id: 'apply',
+    yield { id: 'apply',
       title: 'In the author’s file the hunk is where its header says',
       line: `Lines ${hunk.oldStart} to ${oldEnd} become lines ${hunk.newStart} to ${newEnd}: +${hunk.newStart},${hunk.newLines}.`,
       caption: `Compare the ends of the brace. The port at line ${made.at} stays put. Replacing one workers line with two lines moves the timeout from line ${oldEnd} to line ${newEnd}. The header gives both ranges for the author’s file. What if your copy differs? ${s.answer}.`,
-    });
+    };
     this.state = made;
     const author = file.edit(made);
     const brace2 = braceOn(hunk.newStart, newEnd);
@@ -99,7 +99,7 @@ export default explain({
     // 4. The reader's copy, with the three lines the hunk expects laid beside the lines its header names.
     const drift = diffLines(BEFORE, copy)[0]!;
     const moved = drift.oldLines === 0, changed = drift.newStart, through = changed + drift.newLines - 1;
-    await s.present({ id: 'yours',
+    yield { id: 'yours',
       title: moved ? 'Your copy has two new lines at the top' : 'In your copy the port has changed',
       line: 'Predict: will the patch still apply, and where?',
       caption: moved
@@ -107,7 +107,7 @@ export default explain({
         : `The patch reaches you later, and in your copy someone has changed the port from 8080 to 8081. Nothing has moved: workers = 2, the line the patch removes, is still line 3. Beside the file are the three lines the hunk expects, starting at line ${hunk.oldStart}. Will Git apply the patch at line ${hunk.oldStart}, apply it at another line, or refuse it?`,
       // The reader commits before the search; the answer is the model's, which model.test.ts holds to Git.
       predict: { options: [`At line ${hunk.oldStart}`, 'At another line', 'Not at all'], answer: !yours.applied ? 'Not at all' : yours.offset ? 'At another line' : `At line ${hunk.oldStart}` },
-    });
+    };
     await s.clear({ runTime: 0.2 });
     this.state = before;
     const mine = fileAt(s.drawing, copy, COPY_AT, 'copy');
@@ -120,18 +120,18 @@ export default explain({
     // The card and, from the next step, the frame around it and the file's lines move as one.
     const probe = keyed(new Group(card), 'probe');
     const expects = wordsAt(s.drawing, 'The hunk expects:', [CARD_X, rowY(TOP, hunk.oldStart - 2)], { soft: true });
-    await s.present({ add: [mine.code, ...mine.numbers, note, noted], describe: () => `Your copy of ${NAME}, numbered from 1: ${(this.state.result ?? this.state.file).join(' / ')}. ${moved ? 'Lines 1 and 2 are marked added' : 'Line 2 is marked changed'}` });
-    await s.present({ add: [probe, expects], describe: () => `Beside the file, the three lines the hunk expects: ${old.join(' / ')}${this.state.tried ? `, framed with the file’s lines from line ${this.state.at ?? hunk.oldStart}` : `, level with line ${hunk.oldStart}`}` });
+    yield { add: [mine.code, ...mine.numbers, note, noted], describe: () => `Your copy of ${NAME}, numbered from 1: ${(this.state.result ?? this.state.file).join(' / ')}. ${moved ? 'Lines 1 and 2 are marked added' : 'Line 2 is marked changed'}` };
+    yield { add: [probe, expects], describe: () => `Beside the file, the three lines the hunk expects: ${old.join(' / ')}${this.state.tried ? `, framed with the file’s lines from line ${this.state.at ?? hunk.oldStart}` : `, level with line ${hunk.oldStart}`}` };
 
     // 5. The search: a frame over three lines of the file and the hunk beside them, tried place by place.
     const { tried } = search;
-    await s.present({ id: 'search',
+    yield { id: 'search',
       title: yours.applied ? `Git tries lines ${listed(tried)} and finds the hunk at line ${yours.at}` : `Git tries lines ${listed(tried)}: the hunk fits nowhere`,
       line: 'From the line the header names: one down, one up, two down.',
       caption: yours.applied
         ? `Git compares the hunk’s three old lines with the file at the line the header names, then one line down, one up, two down, working outward. At line ${yours.at} all three match, so that is where the hunk goes: an offset of ${yours.offset} from where it was sent. The line numbers were only a first guess. What placed the hunk was its context.`
         : `Git compares the hunk’s three old lines with the file at the line the header names, then one line down, one up, two down: every place three lines could go. Nowhere do all three match, because the context line port = 8080 is gone. The frame returns to line ${hunk.oldStart}, the line Git will name. One changed context line refuses the hunk, though the line to remove is right there.`,
-    });
+    };
     this.state = search;
     const frameBox = linesBox(COPY_AT, hunk.oldStart, oldEnd, WIDE_FILE, { gutter: true });
     const frame = keyed(new SurroundingRectangle([frameBox[0], frameBox[1], CARD_X + WIDE_FILE * CHAR + 0.1, frameBox[3]], { buff: 0.03, cornerRadius: 0.1, stroke: accent, strokeWidth: 0.06 }), 'frame');
@@ -148,7 +148,7 @@ export default explain({
     const landed = attempt(LOOKALIKE).final;
     if (!landed.applied) throw new Error('the hunk fits the lookalike file');
     const section = sectionAt(LOOKALIKE, landed.at), target = sectionAt(BEFORE, hunk.oldStart);
-    await s.present({ id: 'result',
+    yield { id: 'result',
       predict: {
         prompt: 'In another copy, both sections match. [admin] starts the match at line 2, [web] at line 6. The author edited [web]. Which section will Git change?',
         options: ['[web]', '[admin]', 'Neither'],
@@ -159,7 +159,7 @@ export default explain({
       caption: yours.applied
         ? `The match starts at line ${yours.at}. Read the next two lines. You now have four workers and a backlog of 64, just as in the author’s file. The offset tells you how far the match moved. Git shows it with -v and stays silent otherwise.`
         : `Compare the outlined ports. Your file says 8081 and the hunk expects 8080. The workers line still matches, but one changed neighbour blocks the edit. Git reports the hunk’s own line, ${hunk.oldStart}, and writes nothing, even if other hunks fit.`,
-    });
+    };
     this.state = yours;
     if (yours.applied) {
       const { diff, after, extra } = mine.edit(yours);
@@ -167,7 +167,7 @@ export default explain({
       await this.play(new FadeOut(probe, { runTime: 0.3 }));
       await this.play(diff, ...extra.map(n => new FadeIn(n, { runTime: 0.4 })));
       s.keep(after, ...extra);
-      await s.present({ add: says });
+      yield { add: says };
     } else {
       const row = changed - hunk.oldStart + 1;
       const differ = [
@@ -177,12 +177,12 @@ export default explain({
       const says = stack(s.drawing, said, [COPY_AT[0] - 1.2, rowY(TOP, copy.length + 0.6)], { mono: false });
       s.keep(differ[0]!, differ[1]!, { describe: `Outlined: ${copy[changed - 1]} in the file and ${old[row - 1]} in the hunk, the lines that differ` });
       await this.play(...differ.map((m) => new Create(m, { runTime: 0.5 })));
-      await s.present({ add: says });
+      yield { add: says };
     }
 
     const wide = apply(LOOKALIKE, [WIDE]);
     // 7. The practical boundary: a copy where the hunk's lines occur in another section, nearer its line.
-    await s.present([
+    yield s.steps([
       {
         id: 'wrong',
         predict: {
@@ -209,7 +209,7 @@ export default explain({
 
     // 8. Replay the wider patch on the original lookalike. It now claims the top of the file.
     if (wide.ok) throw new Error('The wider hunk must refuse this copy');
-    await s.present([{
+    yield s.steps([{
       id: 'guard',
       title: 'Including the section heading stops the wrong edit',
       line: 'Compare the first lines. Git tries the wider hunk only at the top.',

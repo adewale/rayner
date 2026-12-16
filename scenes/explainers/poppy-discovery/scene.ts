@@ -46,7 +46,7 @@ export default explain({
   },
   ...POPPY_STAGE,
   model: (): World => start(),
-  async narrative(s) {
+  async *narrative(s) {
 
     /** Parts only the new picture has, brought in one after another in this order, where present. */
     const bring = (c: Choreography, keys: readonly string[], create: readonly string[] = []): Beat[] =>
@@ -92,11 +92,12 @@ export default explain({
       ]);
     };
 
-    const world = await s.present({ id: 'stranger', draw: drawWorld, describe: () => sayWorld(this.state),
+    yield { draw: [], id: 'stranger',
       title: 'Anyone can copy the shop’s file',
       line: 'Which claim checks out, which fails and which is still open?',
       caption: 'A shop can send your agent to another site to sign in. Anyone could copy that site’s address onto a page. The agent needs a reason to believe that the sign-in service actually represents this shop. Poppy, the Personal Agent Protocol, gives the agent two records to compare. The first comes from the shop itself.',
-    });
+    };
+    const world = await s.action({ add: drawWorld, describe: () => sayWorld(this.state) });
 
     const machine = new Machine(this, {
       events: EVENTS,
@@ -128,14 +129,14 @@ export default explain({
     };
 
 
-    await s.present({ id: 'read',
+    yield { id: 'read',
       title: 'Who served the file?',
       line: 'Compare the final address with the letterhead.',
       caption: 'Your agent asks www.example.com for /.well-known/poppy.json over HTTPS. A redirect takes it to the same path on example.com. The file lists ways into the shop and names example.com in organization.domain. That matches the final host.',
-    });
+    };
     await play();
 
-    await s.present({ id: 'handshake',
+    yield { id: 'handshake',
       title: 'Ask the issuer too',
       line: 'The return arrow confirms example.com.',
       predict: {
@@ -143,33 +144,33 @@ export default explain({
         options: ['Yes', 'No'], answer: verdict('claim').accepted ? 'Yes' : 'No', reveal: 'claim',
       },
       caption: `The shop publishes a second document naming auth.example.com as its issuer, the service that issues access tokens. Any site could name that issuer. So the agent asks the issuer which sites it serves. Its list includes example.com. ${s.answer}. A matching host establishes who served the file. The issuer’s reply establishes who can use its sign-in service.`,
-    });
+    };
     await play();
 
     const copy = verdict('copy');
     if (copy.accepted) throw new Error('A copied file passed discovery');
-    await s.present({ id: 'copy',
+    yield { id: 'copy',
       title: 'A copy on a lookalike domain',
       line: 'Compare the letter l with the digit 1.',
       caption: `The copy still says example.com, but examp1e.com served it. It fails the ${GATE_NAME[copy.gate]} check. A lookalike naming itself could pass under the same logo. It would speak for examp1e.com alone. A familiar logo proves nothing about the domain.`,
-    });
+    };
     await play();
 
-    await s.present({ id: 'claim',
+    yield { id: 'claim',
       title: 'A claim with no return arrow',
       line: 'Does the issuer list evil.example?',
       caption: 'evil.example names itself and points at the real shop’s issuer. Poppy gives you a separate nickname, called a User ID, at each Company. If the agent trusted that first arrow alone, it could send your shop nickname and tokens to the wrong site. The returned list omits evil.example. The agent stops. A new entry from the issuer could change that verdict. Editing the shop’s own file cannot supply it.',
-    });
+    };
     await play();
 
-    await s.present({ id: 'upload',
+    yield { id: 'upload',
       title: 'Right host, wrong path',
       line: 'Could an uploaded file speak for the whole shop?',
       caption: 'deals.example redirects the agent to example.com/uploads/poppy.json. The host, letterhead and register all agree. Here every other check would pass. The exact path rule catches it. The final path must be exactly /.well-known/poppy.json with no query. Control of an uploads folder does not imply control of the shop’s configuration.',
-    });
+    };
     await play();
 
-    await s.present({ id: 'no-issuer',
+    yield { id: 'no-issuer',
       title: 'A shop with no issuer',
       line: 'No known issuer and a 404 let this shop use its domain.',
       caption: 'At corner.example, the metadata request returns 404. This shop offers signed-out Sessions only. The agent uses the domain itself as the Company identifier. Suppose the metadata request at example.com times out instead.',
@@ -177,21 +178,21 @@ export default explain({
         prompt: 'May the agent use the domain alone after a timeout?',
         options: ['Yes', 'No'], answer: verdict('outage').accepted ? 'Yes' : 'No',
       },
-    });
+    };
     await play();
 
-    await s.present({ id: 'outage',
+    yield { id: 'outage',
       title: 'Silence leaves the issuer unknown',
       line: 'Changing the Company identifier would change the User ID.',
       caption: 'A missing file and a missing reply carry different information. At corner.example a 404 confirmed the absence of an issuer. At example.com the agent already knows the issuer and a timeout says nothing about whether it changed. Falling back to example.com would silently change the Company from https://auth.example.com to https://example.com. After a timeout, an error status other than 404 or invalid metadata, the agent never falls back to the domain.',
-    });
+    };
     await play();
 
-    await s.present({ id: 'one-company',
+    yield { id: 'one-company',
       title: 'Two domains, one Company',
       line: 'Compare example.co.uk with evil.example.',
       caption: 'Both point to auth.example.com. Only example.co.uk appears in its register, so it shares the Company and User ID of example.com. The decisive arrow points back from the issuer to the shop. A stranger can copy the first arrow. Only the issuer can supply the return path.',
-    });
+    };
     await play();
   },
 });

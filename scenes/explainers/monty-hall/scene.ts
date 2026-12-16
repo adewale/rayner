@@ -64,7 +64,7 @@ export default explain({
   style: 'github-light', headingSize: 0.6,
   model: ({ host }): MontyState => roundStart(host),
   shown: {} as { chapter?: Chapter },
-  async narrative(s, options) {
+  async *narrative(s, options) {
     const host = options.host,
       // The first pick is A: picking B or C only relabels the doors.
       choice = 0,
@@ -259,7 +259,7 @@ export default explain({
     const morph = async (chapter: Chapter, runTime: number) => {
       // In worlds the random host’s strip crosses its new readout on the way down.
       // Land the moving strip before revealing the comparison labels.
-      await s.present({ shown: { chapter }, match: byKey, staged: chapter === 'worlds', runTime });
+      await s.action({ shown: { chapter }, match: byKey, staged: chapter === 'worlds', runTime });
     };
 
     // One round a reader could play: each event is one move, refused when the rules forbid it, so
@@ -288,14 +288,14 @@ export default explain({
       return new Succession([doors, sayResult(c)]);
     };
     const reveals = ROUND_EVENTS.filter(event => event.startsWith('open') || event.startsWith('car'));
-    await s.present({ id: 'choice', draw, describe, runTime: 0.6, shown: { chapter: 'choice' },
+    yield { id: 'choice', draw, describe, runTime: 0.6, shown: { chapter: 'choice' as const },
       title: `You pick ${X}; the host opens ${B}: a goat`,
       line: 'Two closed doors. Should you switch? Try the same reveal under both host rules.',
       caption:
         host === 'informed'
           ? `Each door is equally likely to hide the car. The other two hide goats. You pick ${X}. The host knows where the car is and must show a goat behind a door you didn’t pick. If both qualify, he flips a fair coin. He opens ${B} and offers you ${C}.`
           : `Each door is equally likely to hide the car. The other two hide goats. You pick ${X}. The host doesn’t know where the car is. He flipped a fair coin between the two doors you didn’t pick. He opened ${B} and happened to reveal a goat. Showing the car would have ended the round. He offers you ${C}.`,
-    });
+    };
     const machine = new Machine(this, {
       events: ROUND_EVENTS,
       next: (st, event) => roundNext(round(st), event),
@@ -326,7 +326,7 @@ export default explain({
     // The round is played: you pick, and the host opens a door.
     await machine.sendSequence([`pick ${X}`, `open ${B}: goat`] as RoundEvent[]);
 
-    await s.present({ id: 'predict',
+    yield { id: 'predict',
       title: `Stay with ${X}, or switch to ${C}?`,
       line: 'Would changing the host’s rule change your odds?',
       // It matters when the two hosts' switching chances differ, as the last step shows.
@@ -335,11 +335,11 @@ export default explain({
         host === 'informed'
           ? 'The host had to show a goat. With the car behind your door he had a choice. With the car behind the other closed door he had none. That difference changes how often we see this particular door open.'
           : 'This host could have exposed the car. We saw a goat, so we keep only rounds that could have produced that sight. If the host had known where the car was and always shown a goat, we could have kept every round.',
-    });
+    };
     // The same round, unchanged: only the question under it is new.
     await morph('predict', 0.5);
 
-    await s.present({ id: 'rounds',
+    yield { id: 'rounds',
       title: `Which of these rounds could open ${B} to a goat?`,
       line: `Keep only rounds showing a goat at ${B}. Compare their widths. Does counting cells give the same odds?`,
       caption:
@@ -348,13 +348,13 @@ export default explain({
           : `The strip lays out every round for a pick of ${X}, each as wide as its chance. The car is behind each door a third of the time, and wherever it is he tosses a coin between ${others.join(' and ')}, so each round is a sixth. In two of those rounds the door he opens hides the car and the game is over. You saw ${B} open to a goat: add up the matching cells’ widths.`,
       // Switching's chance once the goat is seen, from the model's cells.
       predict: { prompt: `Once ${B} shows a goat, how often does switching win?`, options: chances.map(([label]) => label), answer: wins(host) },
-    });
+    };
     await s.clear({ runTime: 0.3 });
     this.state = { odds, cells: cells[host] };
     this.shown = { chapter: 'rounds' };
-    await s.present({ add: draw, describe, runTime: 0.5 });
+    yield { add: draw, describe, runTime: 0.5 };
 
-    await s.present({ id: 'odds',
+    yield { id: 'odds',
       title: host === 'informed' ? `When the host who knows opens ${B}, switching wins ${wins(host)}` : `When a random host opens ${B} to a goat, switching wins ${wins(host)}`,
       line:
         host === 'informed'
@@ -364,11 +364,11 @@ export default explain({
         host === 'informed'
           ? `Two cells open ${B} to a goat. Counting them equally gives the wrong answer. With the car at ${X}, a coin decided which goat to show. With the car at ${C}, the host had no choice. That cell is twice as wide. Switching wins ${seen.informed.swapSixths} of the ${seen.informed.sixths} surviving sixths (${percent(seen.informed.switchChance)}).`
           : `Two cells open ${B} to a goat. The cell where ${B} hid the car cannot count. This host tossed a coin wherever the car was. The two surviving cells are equally wide, one sixth each. Switching wins ${seen.random.swapSixths} of the ${seen.random.sixths} surviving sixths (${percent(seen.random.switchChance)}).`,
-    });
+    };
     this.state = { ...this.state, opened: B, seen: seen[host] };
     await morph('odds', 0.9);
 
-    await s.present({ id: 'worlds',
+    yield { id: 'worlds',
       predict: {
         prompt: 'Keep the top host’s rule, but have him choose B whenever both goats are available. After seeing B, how often does switching win?',
         options: chances.map(([label]) => label),
@@ -377,18 +377,18 @@ export default explain({
       title: `One goat behind ${B}, two hosts: switching wins ${wins('informed')} or ${wins('random')}`,
       line: `With the car behind ${C}, the host who knows always opens ${B}; the random host opens it half the time.`,
       caption: `Switching wins ${wins('informed')} if the host knows where the car is and picks at random between two goats, but ${wins('random')} if he opened a random door and showed a goat. Behind ${C}, the host who knows opens ${B} in both sixths; the random host opens ${B} in only one of them and opens the car in the other, so the host who knows shows that goat twice as often.`,
-    });
+    };
     this.state = {
       choice, host, worlds, odds, informedWorlds, randomWorlds, cells, opened: B, seen, informed, random,
     };
     // A host’s name and its own distribution appear together.
     await morph('worlds', 1.3);
 
-    await s.present({ id: 'ties',
+    yield { id: 'ties',
       title: 'Both hosts know. Only one flips a coin.',
       line: 'Cover the other columns. Which half of the first column changes?',
       caption: `Both hosts always show a goat. With the car behind ${C}, both must open ${B}. With the car behind ${X}, the bottom host opens ${B} even when the coin would have sent him to ${C}. That adds one sixth to staying. Switching wins two of the ${tie.seen.sixths} surviving sixths. Under that rule, opening ${C} would reveal that the host had no choice. The car would be behind ${B}.`,
-    });
+    };
     this.state = { ...this.state, tie };
     await morph('ties', 1.1);
   },

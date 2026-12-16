@@ -88,7 +88,7 @@ function lists(st: Lists, s: DrawContext) {
 }
 
 /** The script's one-sentence answer (script.md), stated by the version step. */
-export function frames(stage: Stage, versions: ReturnType<typeof compareVersions>, guideline: string, answer: string, opts?: StagedStepsOptions): Promise<void> {
+export function frames(stage: Stage, versions: ReturnType<typeof compareVersions>, guideline: string, answer: string, opts?: StagedStepsOptions) {
   const { v20: t20, v21: { tally: t21, change: c21 }, v22: { tally: total, change: c22 } } = versions;
   const { level } = total;
   const cols = columns(level);
@@ -102,7 +102,7 @@ export function frames(stage: Stage, versions: ReturnType<typeof compareVersions
   const focused = 'Pay';
   const buttons = ['Cancel', focused],
     at = (button: string, row: readonly string[]) => -3.5 + 7 * row.indexOf(button);
-  return stage.present([
+  return stage.steps([
     {
       id: 'checkout',
       title: 'You want to pay. Is it safe to press Enter?',

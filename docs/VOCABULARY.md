@@ -25,8 +25,8 @@ One row per idea.
 | Step kind | `kind: 'short' \| 'main' \| 'detail'` | Which path a step is on: the reader's short path, the story, or a detail players skip | `reader: true`, `detail: true` |
 | Scenario | `scenario`, `scenariosOf`, `scenarios` | One value for every setting | `variant`, `variantsOf`, `variants`, and `case`, `casesOf`, `cases` (`case` is reserved in JavaScript) |
 | Picture | a `Mobject` tree | What a frame shows | |
-| State to picture | `draw` | A pure function that makes a picture. A step’s `draw(state, context)` receives its own specimen. A drawing shared across steps can also read `shown` as its third argument. Stage drawings use the same order in `s.present`. Diagram views return a `DiagramPicture` from `(state, shown)`. A `FollowSpec` draws a single value. | `render` (views), the parameterless `draw(stage)` (steps), `build` |
-| Staged steps | `s.present([...])` | Each step has an id, title and caption. By default its card or custom drawing uses the local `StepRecord.state`. With one shared drawing, steps update `scene.state` from recorded states or moves. | `lesson()`, `readerFirst()`, `presentFrame()` and the three `*Frame` types in the scene library |
+| State to picture | `draw` | A pure function that makes a picture. A step’s `draw(state, context)` receives its own specimen. A drawing shared across steps can also read `shown` as its third argument. Stage drawings use the same order in a narrative. Diagram views return a `DiagramPicture` from `(state, shown)`. A `FollowSpec` draws a single value. | `render` (views), the parameterless `draw(stage)` (steps), `build` |
+| Staged steps | `narrative: […]` | Each step has an id, title and caption. By default its card or custom drawing uses the local `StepRecord.state`. With one shared drawing, steps update `scene.state` from recorded states or moves. | `lesson()`, `readerFirst()`, `presentFrame()` and the three `*Frame` types in the scene library |
 | The phone's opening | **`s.opening(...)`**, a step's `opening` keys | The parts a caption compares, which the first close-up holds together; set per step | `s.reading(...)` and `reading` ("reading" sat beside the reader and its reader steps) |
 | Emphasis a scene draws itself | `emphasised(mobject, as)` | A mark the scene's own draw makes, tagged with what it shows where it is drawn; the phone's tour visits new emphasis first | `emphasises(scene, now)`; `s.emphasise(now)`, a callback read from state beside the draw |
 | What a mark says | `as` | The word a mark's description gives it, the same everywhere: a card's `lit: { row, as }`, a code panel's `lit: { lines, as }`, a diagram mark's `{ color, as }`, `emphasised(m, as)`. A code panel's highlighted lines are lit; `focus` means only the camera (`s.focus`) | `litAs` on a card; `focus` and `focusAs` on a code panel; `emphasised(m, what)` |
@@ -68,7 +68,7 @@ One row per idea.
 | Review subjects | `scene.review.json`'s `subjects` | What a caption names, for the reader review to find on screen | that file's `claims` |
 | Records | trace, evidence, receipt | What each step showed, what an animation decided, what a build produced ([defined in the engine map](ENGINE.md#correctness-by-construction)) | |
 | Diagram traversal | `diagram-walk` evidence | What `d.walk` traversed: `from`, `to`, `edge` and optional `step`; recorded where it played | Helper-generated `state.walks` |
-| Words for a picture | `describe` | The same word on the stage (`describe` on `s.keep` and `s.present`), on a card, code panel and `Diagram` (`describe()` returns a `Description`), on a staged step (`describe(state)`), in `describeExplainer` and `rayner describe` | `Scene.describe()` for the state's JSON: it is `stateJson()` |
+| Words for a picture | `describe` | The same word on the stage (`describe` on `s.keep` and `s.action`), on a card, code panel and `Diagram` (`describe()` returns a `Description`), on a staged step (`describe(state)`), in `describeExplainer` and `rayner describe` | `Scene.describe()` for the state's JSON: it is `stateJson()` |
 | Tables | `table(s, headers, rows, { key })`, rows `{ key, cells }` | The drawing kit's `table()`, with keyed cells: `key:row:column`, each row `key:row`, the header row `key:head`. A row's own `key` (or its index) is its identity, so a moved row is the same part; a duplicated row key or header is refused. Adopted by python-dict (entries keyed `e0`, `e1`, ...) and bloom-filter (lookups keyed by name, sample rows by row length) | A second table primitive |
 | Graphs | `Diagram` | Captured from Mermaid; `walk`, `morph` and `picture` (its marks, notes and dimming, drawn from state) | A separate `Graph` type |
 
@@ -102,7 +102,7 @@ pictures, which is why it has one name everywhere. These decisions keep them apa
 
 Each name's promise is checkable:
 
-- Staged steps are views of state. `s.present` draws each step's picture as a view of its
+- Staged steps are views of state. Rayner draws each step's picture as a view of its
   state, and `rayner check` holds it to its draw as it holds every view: it fails one whose
   picture differs from a fresh draw at its step's end, or whose sampled alternative inputs never demonstrate a different picture. The latter is a bounded diagnostic, not proof about all possible states; a threshold picture needs a valid contrasting example. Constants computed once
   per scenario, such as henge's model, pass: they are the same in both runs.

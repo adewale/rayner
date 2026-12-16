@@ -71,7 +71,7 @@ export default explain({
   headingSize: 0.6, style: STYLE,
   model: (): OAuthState => signInStart(),
   shown: {} as OAuthShown,
-  async narrative(s, options) {
+  async *narrative(s, options) {
     const attacker = options.attacker === 'yes';
 
     const flow = numbered(pkceFlow(attacker));
@@ -80,16 +80,16 @@ export default explain({
     const redirect = flow.find(m => m.to === 'C' && 'code' in m.carries)!;
     const present = (_state: OAuthState, shown: OAuthShown) => shown;
     const update = async (view: View, picture: DiagramPicture) => {
-      await s.present({ shown: picture, runTime: 0.45 });
+      await s.action({ shown: picture, runTime: 0.45 });
     };
 
     // 1. The theft, before any fix: the code alone buys a token.
-    await s.present({ id: 'stolen',
+    yield { id: 'stolen',
       title: 'Without PKCE, a stolen code can buy a token',
       line: 'The thief arrives first. What could the server check besides the code?',
       caption:
         'Two apps register the same redirect scheme. The device hands the code to the wrong app (RFC 7636 §1). This public client has no client secret. The thief knows the client ID and redirect URI, so a valid unused code gets it a token. The server needs a way to recognise the app that began the exchange.',
-    });
+    };
     const stolen = numbered(theftFlow());
     const theft = await s.show({ source: sequence(stolen) }, { box: 'full', build: 'frame' });
     const thief = stolen.filter(m => m.from === 'M' || m.to === 'M').map(m => m.id);
@@ -105,21 +105,22 @@ export default explain({
     this.state = { stolenAccepted: stolen.at(-1)!.text === 'Access token' };
 
     // 2. The fix: a secret the code is bound to, sent ahead only as its hash.
-    const derive = await s.present({ id: 'secret',
+    yield { draw: [], id: 'secret',
       title: 'Answer: bind the code to a secret the real client keeps',
       line: 'The challenge is the base64url SHA-256 of the verifier.',
       caption:
         `Anyone could extract a fixed secret from a copy of the app. For each sign-in, the client generates a fresh random code_verifier. It sends the server a code_challenge computed by hashing the verifier with SHA-256 and encoding the result in base64url. The server stores that challenge. Redeeming the code also needs the verifier, which never passes through the redirect. This is PKCE (Proof Key for Code Exchange). The card uses RFC 7636’s example verifier.`,
-    }, () => s.show(
+    };
+    const derive = await s.show(
       {
         source: 'graph LR\nV[code_verifier] -->|SHA-256| H[32-byte digest]\nH -->|base64url| C[code_challenge]',
       },
       { box: regionBox('full', { bottom: 0, top: 3.15 }) },
-    ));
+    );
     this.state = { verifier: VERIFIER, challenge };
     this.shown = {};
     const deriveView = s.diagramView(derive, present);
-    await s.present({ add: (state, drawing, { lit }) => {
+    yield { add: (state, drawing, { lit }) => {
       const { verifier, challenge } = having(state, 'verifier', 'challenge');
       return card(
         drawing,
@@ -130,7 +131,7 @@ export default explain({
         ],
         { at: regionBox('full', { bottom: -3.9, top: -0.4 }), size: 0.27, lit: lit ? { row: lit } : null, key: 'values' },
       );
-    }, runTime: 0.35, shift: [0, -0.08] });
+    }, runTime: 0.35, shift: [0, -0.08] };
     const hops: [string, string][] = [
       ['V', 'H'],
       ['H', 'C'],
@@ -139,7 +140,7 @@ export default explain({
     const trail = derive.trail(hops);
     await update(deriveView, { marks: trail });
     await update(deriveView, { marks: { ...trail, C: CHALLENGE } });
-    await s.present({ shown: { ...this.shown, lit: 'code_challenge' }, runTime: 0.4 });
+    yield { shown: { ...this.shown, lit: 'code_challenge' }, runTime: 0.4 };
 
     // The same messages supply both the arrows and the answer to the prediction.
     const attack = flow.filter(m => m.from === 'X' || m.to === 'X');
@@ -153,12 +154,13 @@ export default explain({
       return { digest, result, accepted: result === 'Access token', comparison: `${prefix(digest)} ${digest === challenge ? '=' : '≠'}` };
     };
 
-    const seq = await s.present({ id: 'authorize',
+    yield { draw: [], id: 'authorize',
       title: 'The authorization request carries the challenge and S256',
       line: 'It goes through the browser, so treat the challenge as public.',
       caption:
         'The browser takes the public challenge and method (S256) to the server for sign-in and consent. Why send a hash? The server can check a verifier later by hashing it, without exposing the verifier in the browser.',
-    }, () => s.show({ source: sequence(flow) }, { box: 'full', build: 'frame' }));
+    };
+    const seq = await s.show({ source: sequence(flow) }, { box: 'full', build: 'frame' });
     this.shown = {};
     const seqView = s.diagramView(seq, present);
     // Reveal the messages in order. Keep earlier colours and label only the latest reply.
@@ -174,66 +176,66 @@ export default explain({
     };
     await reveal([authorize], CHALLENGE, 'carries the challenge', 'challenge + S256; verifier not sent');
 
-    await s.present({ id: 'code',
+    yield { id: 'code',
       title: 'The redirect carries a short-lived code bound to the challenge',
       line: attacker
         ? 'Predict: the malicious app catches this code again. What happens when it redeems it?'
         : 'Predict: the client redeems this code with its original verifier. What will the server return?',
       predict: { options: ['Access token', 'invalid_grant'], answer: reply.text },
       caption: 'The server stores the challenge with the unused code. The verifier stayed with the client. Only its hash took the browser route. When a verifier arrives, the server hashes it and compares the result with that record.',
-    });
+    };
     await reveal([redirect], CODE, 'carries the code', 'code bound to the challenge');
 
     if (attacker) {
       const guess = redemption(attack);
-      await s.present({ id: 'attack',
+      yield { id: 'attack',
         title: 'Answer: invalid_grant. The stolen code fails without the verifier',
         line: `S256(guess) = ${guess.comparison} ${prefix(challenge)}. The code stays unused.`,
         caption:
           'The malicious app catches the redirect and its code as before, but the token request now needs a verifier. Lacking it, the app sends a guess. The server computes S256 of the guess, compares it with the challenge stored with the code, finds they differ and answers invalid_grant. The note shows six characters of each value. The server compares every character.',
-      });
+      };
       this.state.attackerChallenge = guess.digest;
       this.state.attackerAccepted = guess.accepted;
       await reveal(attack, s.look.bad, 'attack', `S256(guess) = ${guess.comparison} ${prefix(challenge)}`);
     }
 
     const client = redemption(exchange);
-    await s.present({ id: 'exchange',
+    yield { id: 'exchange',
       title: 'The real client redeems the code: S256 of its verifier matches',
       line: `S256(verifier) = ${client.comparison} ${prefix(challenge)}. The code is spent.`,
       caption: (attacker
         ? `The app’s guess got ${reply.text}. In this model that refusal leaves the code unused. The client sends the same code with the original verifier. `
         : 'The client sends the code and its original verifier together over TLS. ') +
         `The server compares the full hash with the same challenge it stored at authorization. They match, so the reply is “${client.result}”. The usual code and client checks are assumed to pass.`,
-    });
+    };
     this.state.accepted = client.accepted;
     await reveal(exchange, client.accepted ? s.look.good : s.look.bad, client.accepted ? 'accepted' : 'rejected',
       `S256(verifier) = ${client.comparison} bound challenge`);
 
     // The same sign-in redrawn by channel instead of by time: one lane another app can read, one it cannot.
-    await s.present({ id: 'channels',
+    yield { id: 'channels',
       title: 'The code crosses the browser; the verifier does not',
       line: 'Trace the verifier. Which lane does it use?',
       caption:
         'Follow the code through both lanes. Another app can read the challenge and the code on the browser and redirect route. The verifier goes only in the client’s own TLS request with the code. Finding a verifier whose S256 matches the challenge is infeasible. The protection depends on keeping the verifier secret. An attacker who can read the app’s memory gets both.',
-    });
+    };
     const map = lanes(flow);
     this.state.lanes = map;
     this.state.readable = Object.keys(readable(flow));
     await s.clear();
-    await s.present({ add: channelMap(map, s.drawing),
+    yield { add: channelMap(map, s.drawing),
       runTime: 0.5,
       describe: `Two lanes between the client on the left and the auth server on the right. The red, dashed lane is the browser and the redirect, which another app can read: ${laneWords(map.browser)}. The green lane is the client’s own TLS connection to the token endpoint: ${laneWords(map.tls)}. Another app can read ${listed(this.state.readable)}, and not the code_verifier.`,
-    });
+    };
     if (!attacker) return;
 
     // Replay the theft in any legal order, starting with the malicious app's head start.
-    await s.present({ id: 'any-order', draw: [],
+    yield { id: 'any-order', draw: [],
       title: 'Even redeemed first, the stolen code gets invalid_grant',
       line: 'Keep the malicious app first. Change just the authorization request.',
       caption:
         'Try “Authorize with S256”, “App intercepts the redirect”, then “App redeems the code”. Reset and repeat with “Authorize, no challenge”. Without a binding the first redemption spends the code. With S256, in every order of these messages the malicious app never gets a token. The protection depends on the verifier staying private.',
-    });
+    };
     this.state = signInStart();
     // The sequence diagrams are gone: the machine plays under nothing shown.
     this.shown = {};
@@ -249,7 +251,7 @@ export default explain({
       if (st.challenge !== null && (st.app.answer === 'Access token' || said)) return 'the malicious app holds a token for a code bound to a challenge';
       return true;
     });
-    const sheet = await s.present({ add: (st, drawing) => signInPicture(signIn(st), drawing),
+    const sheet = await s.action({ add: (st, drawing) => signInPicture(signIn(st), drawing),
       describe: () => signInWords(signIn(this.state)), runTime: 0.4 });
 
     const travel = (c: Choreography, id: MessageId, color: string): ScheduledAnimation[] => {

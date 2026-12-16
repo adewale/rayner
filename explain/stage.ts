@@ -821,35 +821,35 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     });
   }
 
-  /** Continue the current step without adding a new stop or caption. */
-  function present<M extends Mobject>(moment: WithinStep & Reveal<Entry> & { add: Draw<S, Sh, M> }): Action<View<M, S, Sh>>;
-  function present<const T extends readonly Entry[]>(moment: WithinStep & Reveal<Entry> & { add: T }): Action<{
-    [K in keyof T]: T[K] extends Draw<S, Sh, infer M> ? View<M, S, Sh> : T[K]
-  }>;
-  function present(moment: WithinStep & (Reveal<Entry> | Update<S, Sh>)): Action;
-  /** Select pictures by identity. A retained drawing keeps its place and reads the new model. */
-  function present<M extends Mobject>(step: Selection & { draw: Draw<S, Sh, M> }): Promise<View<M, S, Sh>>;
-  function present(step: Selection): Promise<void>;
-  /** Build a replacement diagram or panel after closing the previous step. */
-  function present<T>(step: Selection & { draw?: never; add?: never }, picture: () => Action<T>): Promise<T>;
-  /** Read named outcomes alongside the moves they explain. */
-  function present<const E extends string, const Id extends string = string>(list: readonly Told<S, NoInfer<E>, Id, Sh>[], options: WithStops<S, Sh, E, NoInfer<Id>>): Promise<void>;
-  /** For an existing list of moves, supply all the words together. */
-  function present<const E extends string, const Id extends string>(list: readonly Move<Id, NoInfer<E>, Sh, GuidedDraw<S, Sh, NoInfer<Id>>>[], options: WithStops<S, Sh, E, NoInfer<Id>> & {
-    words: (stops: Stops<NoInfer<Id>, S>) => { [K in NoInfer<Id>]: Words };
-  }): Promise<void>;
-  function present(list: readonly Recorded<S, Sh>[], options: Picture<S, Sh> & { events?: never; next?: never }): Promise<void>;
-  function present<T extends object>(list: readonly (Story & { example: T; opening?: readonly string[] })[], options: StagedStepsOptions & {
-    draw: (example: T, context: DrawContext) => Mobject; describe?: (example: T) => string;
-  }): Promise<void>;
-  function present<T extends readonly object[] | []>(list: { readonly [K in keyof T]: Illustration<T[K], S> }, options?: StagedStepsOptions & { draw?: never; events?: never; next?: never }): Promise<void>;
-  /** A snapshot advances the model even if the drawing is supplied inline. */
-  function present<T extends readonly object[] | []>(list: { readonly [K in keyof T]: Illustrated<T[K], S> & (T[K] extends S ? unknown : never) }, options?: StagedStepsOptions & { draw?: never; events?: never; next?: never }): Promise<void>;
-  function present(list: readonly (Story | Move<string, string, Sh, unknown>)[] | Selection | Reveal<Entry> | Update<S, Sh>,
+  type Select = {
+    /** Select pictures by identity. A retained drawing keeps its place and reads the new model. */
+    <M extends Mobject>(step: Selection & { draw: Draw<S, Sh, M> }): Promise<View<M, S, Sh>>;
+    (step: Selection): Promise<void>;
+    /** Build a replacement diagram or panel after closing the previous step. */
+    <T>(step: Selection & { draw?: never; add?: never }, picture: () => Action<T>): Promise<T>;
+  }
+  const present = dispatch as Select & typeof inline & Lists<S, Sh, Promise<void>>;
+  // Keep each group lazy. A later group reads the state left by its predecessor.
+  const steps: Lists<S, Sh, Section> = (list: readonly (Story | Move<string, string, Sh, unknown>)[], input: StagedStepsOptions = {}) =>
+    () => sequence(list, input);
+
+  function dispatch(list: readonly (Story | Move<string, string, Sh, unknown>)[] | Selection | Reveal<Entry> | Update<S, Sh>,
     input: StagedStepsOptions | (() => Action<unknown>) = {}): Promise<unknown> | Action<unknown> {
     if ('id' in list) return select(list, typeof input === 'function' ? input : undefined);
     if ('title' in list || 'caption' in list || 'line' in list || 'predict' in list)
       throw new TypeError('s.present(): give a named step an id');
+    if (!Array.isArray(list)) return inline(list as WithinStep & (Reveal<Entry> | Update<S, Sh>));
+    if (typeof input === 'function') throw new TypeError('s.present(): expected list options');
+    return sequence(list, input);
+  }
+
+  /** Continue the current step without adding a new stop or caption. */
+  function inline<M extends Mobject>(moment: WithinStep & Reveal<Entry> & { add: Draw<S, Sh, M> }): Action<View<M, S, Sh>>;
+  function inline<const T extends readonly Entry[]>(moment: WithinStep & Reveal<Entry> & { add: T }): Action<{
+    [K in keyof T]: T[K] extends Draw<S, Sh, infer M> ? View<M, S, Sh> : T[K]
+  }>;
+  function inline(moment: WithinStep & (Reveal<Entry> | Update<S, Sh>)): Action;
+  function inline(list: WithinStep & (Reveal<Entry> | Update<S, Sh>)): Action<unknown> {
     if ('add' in list && list.add !== undefined) {
       if ('shown' in list || 'state' in list || 'change' in list || 'draw' in list)
         throw new TypeError('s.present(): give a reveal its own moment after a change');
@@ -859,8 +859,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
       if ('draw' in list) throw new TypeError('s.present(): select drawings in a named step');
       return update(list);
     }
-    if (!Array.isArray(list) || typeof input === 'function') throw new TypeError('s.present(): expected a step, a list, a drawing, a change, state or shown');
-    return sequence(list, input);
+    throw new TypeError('s.present(): expected a step, a list, a drawing, a change, state or shown');
   }
 
   async function select(step: Selection, build?: () => Action<unknown>) {
@@ -905,6 +904,12 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     if (opening) frame(scene.mobjects, opening);
     return typeof draw === 'function' ? active.get(draw) : built;
   }
+
+  // A reader taking over the same pictures should never see them fade out
+  // and back in. Live drawings close over their own forecast, so rebind them
+  // without a frame between the old and new bindings.
+  type Drawing = GuidedDraw<S, Sh, string>;
+  let previousGroup = new Map<Drawing, View<Mobject, S, Sh>>();
 
   async function sequence(list: readonly (Story | Move<string, string, Sh, unknown>)[], input: StagedStepsOptions) {
     let selected = input;
@@ -959,7 +964,6 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
       if (live && spec.motion !== undefined && typeof spec.motion !== 'function')
         throw new TypeError('s.present(): motion must be a function of the event and its states');
       let sequence = list as readonly (Recorded<S, Sh> | Guided<string, Sh, GuidedDraw<S, Sh, string>>)[];
-      type Drawing = GuidedDraw<S, Sh, string>;
       function selection(id: string, draw: Drawing | readonly Drawing[]) {
         const chosen = typeof draw === 'function' ? [draw] : Array.isArray(draw) ? [...draw] : [];
         if (!chosen.length || chosen.some(f => typeof f !== 'function'))
@@ -1014,7 +1018,17 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         await begin(step, step.kind ?? listKind);
         const first = !visible.size;
         const chosen = selections[index]!;
-        if (first || step.draw !== undefined) {
+        const continuing = first && live && spec.start === undefined && step.shown === undefined &&
+          chosen.length === previousGroup.size && [...previousGroup].every(([draw, picture], i) =>
+            draw === chosen[i] && scene.mobjects.includes(picture));
+        if (continuing) {
+          await clearExcept(new Set(previousGroup.values()), 0.18);
+          for (const picture of previousGroup.values()) {
+            scene.remove(picture);
+            forgetOverlay(picture);
+            active.delete(picture);
+          }
+        } else if (first || step.draw !== undefined) {
           for (const f of visible.keys()) if (!chosen.includes(f)) visible.delete(f);
           await clearExcept(new Set(visible.values()), 0.18);
         }
@@ -1036,7 +1050,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
           return picture;
         });
         const pictures = chosen.map(f => visible.get(f)!);
-        if (added.length) await reveal({ add: added, runTime: 0.35 });
+        if (added.length) await reveal({ add: added, runTime: continuing ? 0 : 0.35 });
         if (first || step.draw !== undefined) {
           const { describe } = spec;
           keepAll(pictures, { describe: describe && (() => describe(scene.state, scene.shown)) });
@@ -1065,6 +1079,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         if (step.live) machine!.offer();
         frame(pictures, step.opening);
       }
+      previousGroup = live ? new Map() : visible;
       // A reader can still try the model if the story leaves every move to them.
       if (machine && machine.lastPlayedIn === null && !sequence.some(step => step.live)) machine.offer();
       return;
@@ -1415,7 +1430,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         };
       });
     },
-    present,
+    steps, action: inline, present,
 
   };
   return api;
@@ -1430,12 +1445,32 @@ type Example<T> = T extends object
   : never;
 type Illustration<T, S> = (Example<T> & { stateAt?: never; runTime?: never }) | ([T] extends [S & object] ? Timed<T> : never);
 type Rows<T extends readonly object[], S> = { readonly [K in keyof T]: Illustration<T[K], S> };
+type Section = () => Promise<void>;
+interface Lists<S extends object, Sh extends object, Result> {
+  /** Read named outcomes alongside the moves they explain. */
+  <const E extends string, const Id extends string = string>(list: readonly Told<S, NoInfer<E>, Id, Sh>[], options: WithStops<S, Sh, E, NoInfer<Id>>): Result;
+  /** For an existing list of moves, supply all the words together. */
+  <const E extends string, const Id extends string>(list: readonly Move<Id, NoInfer<E>, Sh, GuidedDraw<S, Sh, NoInfer<Id>>>[], options: WithStops<S, Sh, E, NoInfer<Id>> & {
+    words: (stops: Stops<NoInfer<Id>, S>) => { [K in NoInfer<Id>]: Words };
+  }): Result;
+  (list: readonly Recorded<S, Sh>[], options: Picture<S, Sh> & { events?: never; next?: never }): Result;
+  <T extends object>(list: readonly (Story & { example: T; opening?: readonly string[] })[], options: StagedStepsOptions & {
+    draw: (example: T, context: DrawContext) => Mobject; describe?: (example: T) => string;
+  }): Result;
+  <T extends readonly object[] | []>(list: { readonly [K in keyof T]: Illustration<T[K], S> }, options?: StagedStepsOptions & { draw?: never; events?: never; next?: never }): Result;
+  /** A snapshot advances the model even if the drawing is supplied inline. */
+  <T extends readonly object[] | []>(list: { readonly [K in keyof T]: Illustrated<T[K], S> & (T[K] extends S ? unknown : never) }, options?: StagedStepsOptions & { draw?: never; events?: never; next?: never }): Result;
+}
+type Cue<S, Sh, Part = Mobject | Draw<S, Sh>> =
+  | Moment<S, Sh, Part>
+  | (WithinStep & (Reveal<Part> | Update<S, Sh>))
+  | Section;
 type Narrative<S extends object, Sh extends object, D extends readonly Setting[], T, Extra = never> =
   T | ((this: SceneInputs<S, Sh>, s: Stage<S, Sh>, settings: Settings<D>) => T | Extra);
 type Content<S extends object, Sh extends object, D extends readonly Setting[], E extends string, Id extends string, T extends readonly object[]> =
-  | { narrative: Narrative<S, Sh, D, Rows<T, S> | readonly Moment<S, Sh>[], Promise<void>>; draw?: never; events?: never; next?: never }
   | (Picture<S, Sh> & { narrative: Narrative<S, Sh, D, readonly Recorded<S, Sh>[]>; events?: never; next?: never })
-  | (WithStops<S, Sh, E, NoInfer<Id>> & { narrative: Narrative<S, Sh, D, readonly Told<S, NoInfer<E>, Id, Sh>[]> });
+  | (WithStops<S, Sh, E, NoInfer<Id>> & { narrative: Narrative<S, Sh, D, readonly Told<S, NoInfer<E>, Id, Sh>[]> })
+  | { narrative: Narrative<S, Sh, D, Rows<T, S> | readonly Moment<S, Sh>[], Promise<void> | Section | AsyncGenerator<Cue<S, Sh>, void, void>>; draw?: never; events?: never; next?: never };
 
 /** Give a reader a sequence of observations or moves. Each run gets its own model. */
 export function explain<const D extends readonly Setting[] = [], S extends object = object, Sh extends object = object,
@@ -1463,6 +1498,16 @@ export function explain<const D extends readonly Setting[] = [], S extends objec
       if (spec.draw !== undefined) return story.present(read(spec.narrative), spec);
       const rows = typeof spec.narrative === 'function' ? await spec.narrative.call(this, story, settings) : spec.narrative;
       if (!rows) return;
+      if (typeof rows === 'function') return rows();
+      if (Symbol.asyncIterator in rows) {
+        // Pull only after the previous animation and model update have settled.
+        for await (const cue of rows) {
+          if (typeof cue === 'function') await cue();
+          else if (cue.id !== undefined) await story.present(cue);
+          else await story.action(cue);
+        }
+        return;
+      }
       if (rows.some(row => 'example' in row || 'stateAt' in row)) return story.present<T>(rows as Rows<T, S>);
       for (const row of rows as readonly Moment<S, Sh>[]) await story.present(row);
     }

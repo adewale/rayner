@@ -111,7 +111,7 @@ export default explain({
   style: STYLE, headingSize: 0.6,
   model: (options): PgState => ({ column: options.column }),
   shown: {} as PgShown,
-  async narrative(s) {
+  async *narrative(s) {
     const answer = s.answer;
     const { column } = this.state;
 
@@ -134,7 +134,7 @@ export default explain({
         ? `, a ${LINE_POINTER}-byte line pointer, ${this.state.row.upper - this.state.row.lower} bytes free, then a ${this.state.row.stored}-byte tuple at the end of the page.`
         : `, then ${field(this.state, 'empty').free} bytes free.`);
     const valueBytes = (x: Scenario) => COLUMNS[x.column].attrs.map(a => a.len).join(' + ');
-    await s.present({ id: 'page',
+    yield { id: 'page',
       title: 'Storing the same numbers in fewer bytes',
       line: `Each integer shrinks by 4 bytes. Does that buy space for more rows?`,
       // The model's full pages: how many more narrow rows than wide ones, answered where the tuples are swapped.
@@ -142,16 +142,16 @@ export default explain({
       // bufpage.h:121-122 "pd_lower - offset to start of free space", "pd_upper - offset to end of free space";
       // bufpage.c:55-57 PageInit sets pd_lower = SizeOfPageHeaderData and pd_upper = pageSize - specialSize (0 for a table).
       caption: `An int8 value takes 8 bytes. The same number fits in 4 as an int4${isText ? `. Both rows also contain an ${TEXT_CHARS}-character text field` : ''}. A page has to make room for a whole row, including the space around that number. Our Postgres pages are ${BLCKSZ} bytes and every page starts with a ${PAGE_HEADER}-byte header, leaving ${BLCKSZ - PAGE_HEADER} bytes for rows.`,
-    });
+    };
     this.state.empty = { lower: PAGE_HEADER, upper: BLCKSZ, free: BLCKSZ - PAGE_HEADER };
     // The two value sizes the question compares, narrow integer first.
     this.state.pair = [narrow, wide].map((x) => ({ label: x.label, valueBytes: valueBytes(x) }));
     // The free space the empty page records, said in it.
-    const [, , , freeLabel] = await s.present({ add: [outline, header, headerLabel,
+    const [, , , freeLabel] = await s.action({ add: [outline, header, headerLabel,
       (state: PgState) => drawEmptyFree(field(state, 'empty').free, colours), pageSize], describe: pageWords });
     /** A callout drawn from the state, drawn in and kept. */
     const calloutOf = async (draw: (st: PgState) => Group) => {
-      const v = await s.present({ add: draw, runTime: 0 });
+      const v = await s.action({ add: draw, runTime: 0 });
       await this.play(new Create(v, { runTime: 0.6, lagRatio: 0.15 }));
       return v;
     };
@@ -168,7 +168,7 @@ export default explain({
 
     // ------------------------------------------------------------------ one row
     const valueWords = isText ? `the ${COLUMNS[column].attrs[0]!.name}, then ${TEXT_CHARS} characters after a 1-byte length` : `the ${c.label}`;
-    await s.present({ id: 'row',
+    yield { id: 'row',
       title: `One ${c.label} row takes ${t.perRow} bytes of the page`,
       line: `Predict: ${w.label} ${w.tuple.data > t.data ? 'adds' : 'saves'} ${Math.abs(w.tuple.data - t.data)} bytes of data. How big is its tuple?`,
       predict: { options: [t.stored - 8, t.stored, t.stored + 8].map((n) => `${n} bytes`), answer: `${w.tuple.stored} bytes` },
@@ -176,7 +176,7 @@ export default explain({
       caption: `One insert eats into free space from both ends. The ${LINE_POINTER}-byte line pointer raises pd_lower from ${PAGE_HEADER} to ${PAGE_HEADER + LINE_POINTER}. The tuple lowers pd_upper from ${BLCKSZ} to ${c.page.offsets[0]}. Start with a ${TUPLE_HEADER}-byte header padded to ${t.hoff}, then ${valueWords}. That makes ${t.lpLen} bytes. On this 64-bit build, round up to a multiple of 8, ${
         t.lpLen === t.stored ? `which ${t.lpLen} already is` : `here ${t.stored}`
       }, so the row costs ${t.perRow} bytes, of which ${t.data} are the value${isText ? 's' : ''}.`,
-    });
+    };
     // The same page carries on: only the free-space label, the two offsets and the question give way.
     await this.play(...[freeLabel, ...emptyMarks, question].map((m) => new FadeOut(m, { runTime: 0.3 })));
     this.state.row = {
@@ -199,8 +199,8 @@ export default explain({
       RX = 1.7,
       TOP = 2.35;
     const rowAt = (shown: PgShown): [number, number] => (shown.grid === 'left' ? [LX, TOP] : [GX, GY]);
-    const row = await s.present({ add: (state) => drawFirstRow(field(state, 'row'), colours), describe: pageWords });
-    const [mine, keys] = await s.present({ add: [
+    const row = await s.action({ add: (state) => drawFirstRow(field(state, 'row'), colours), describe: pageWords });
+    const [mine, keys] = await s.action({ add: [
       (state, _, shown) => drawTupleGrid(field(state, 'tuple'), ...rowAt(shown), colours),
       (state) => drawKeyGroup(field(state, 'tuple'), GX + 8 * CELL + 0.45, GY - 0.25, colours),
     ], describe: () => gridWords(field(this.state, 'tuple')) });
@@ -236,7 +236,7 @@ export default explain({
         : column === 'int8'
           ? `Without int8’s last 4 bytes the tuple is ${w.tuple.lpLen} bytes, and the page still rounds it up to ${w.tuple.stored}: the 4 bytes saved become padding.`
           : `This short text needs no alignment, so after an int4 it starts at byte ${narrow.tuple.hoff + 4}, in what would be padding, and the tuple ${narrow.tuple.lpLen === narrow.tuple.stored ? `ends at ${narrow.tuple.stored}, a multiple of 8 already` : `rounds up from ${narrow.tuple.lpLen} to ${narrow.tuple.stored}`}; after an int8 it starts at ${wide.tuple.hoff + 8}, and the tuple ${wide.tuple.lpLen === wide.tuple.stored ? `ends at ${wide.tuple.stored}` : `rounds up from ${wide.tuple.lpLen} to ${wide.tuple.stored}`}.`;
-    await s.present({ id: 'swap',
+    yield { id: 'swap',
       title: same
         ? `Answer: none. Both tuples are ${t.stored} bytes`
         : `Answer: ${more} more. The tuples are ${narrow.tuple.stored} and ${wide.tuple.stored} bytes`,
@@ -249,7 +249,7 @@ export default explain({
           ? `So an ${c.label} row and an ${w.label} row both cost ${t.perRow} bytes, and a full page holds ${c.page.rows} of either: none more.`
           : `So a full page holds ${narrow.page.rows} ${narrow.label} rows and ${wide.page.rows} ${wide.label} rows: ${more} more.`
       }`,
-    });
+    };
     // The page gives way; this row's grid moves left and the other type's grid appears beside it.
     await this.play(
       ...[outline, header, headerLabel, pageSize, row, keys, ...rowMarks, hoffMark].map((m) => new FadeOut(m, { runTime: 0.3 })),
@@ -265,7 +265,7 @@ export default explain({
     await this.play(mine.animate.shift([LX - GX, TOP - GY]), { runTime: 0.6 });
     this.shown.grid = 'left';
     /** The titles and keys of both tuples, with the other type's grid on the right. */
-    const pair = await s.present({ add: (state) => drawPair(field(state, 'tuples'), LX, RX, TOP, colours), describe: () => gridWords(field(this.state, 'tuples')[1]) });
+    const pair = await s.action({ add: (state) => drawPair(field(state, 'tuples'), LX, RX, TOP, colours), describe: () => gridWords(field(this.state, 'tuples')[1]) });
     // Where the two differ: the bytes one type uses for its value and the other leaves as padding.
     const [ours, other] = field(this.state, 'tuples');
     // Compare through the longer allocation. With text, one tuple ends
@@ -286,7 +286,7 @@ export default explain({
     // ------------------------------------------------------------------ a full page
     const sh = c.share,
       p = c.page;
-    await s.present({ id: 'full', draw: [],
+    yield { id: 'full', draw: [],
       title: `A full page holds ${p.rows} ${c.label} rows; ${percent(sh.data)} of it is data`,
       line: `Tuple headers take ${percent(sh.headers)} of the page${sh.headers > sh.data ? ', more than the data' : ''}.`,
       predict: {
@@ -297,7 +297,7 @@ export default explain({
       caption: `Inserts fill the page until the next row no longer fits: ${p.rows} rows. The pie splits the ${BLCKSZ} bytes, with each part’s bytes in brackets. The ${p.rows} tuple headers take ${percent(sh.headers)}, ${
         sh.headers > sh.data ? 'more than' : 'next to'
       } the ${percent(sh.data)} that is the values${isText ? ', counting the text’s length byte' : ''}: of each row’s ${t.perRow} bytes, ${t.data} are data. ${same ? `Each of these rows pays ${TUPLE_HEADER} header bytes for ${t.data} bytes of value, so the integer’s width is a small part of the page whichever type is chosen.` : `Here the 4 bytes did matter: they pushed the ${wide.label} tuple past a multiple of 8.`}`,
-    });
+    };
     this.state.full = { rows: p.rows, share: sh };
     /** The full page's pie, from the share the full step records. */
     const source = pie({ label: c.label, share: this.state.full.share });
@@ -306,7 +306,7 @@ export default explain({
 
     // ------------------------------------------------------------------ why that many
     const used = p.rows * t.perRow;
-    await s.present({ id: 'why', draw: [],
+    yield { id: 'why', draw: [],
       title: `Row ${p.rows + 1} would need ${t.stored} bytes and a pointer; ${p.free} are left`,
       line: `Free space less a ${LINE_POINTER}-byte pointer is ${p.heapFree} bytes, too few.`,
       // hio.c:520, 553, 703 and bufpage.c:906-921 (PageGetFreeSpace subtracts one ItemIdData).
@@ -315,7 +315,7 @@ export default explain({
           ? `The tuple’s own ${t.lpLen} bytes would fit; rounding them up to ${t.stored} is what keeps row ${p.rows + 1} out.`
           : `Even unrounded, its ${t.lpLen} bytes would not fit.`
       }`,
-    });
+    };
     this.state.why = { used, free: p.free, lower: p.lower, upper: p.upper, heapFree: p.heapFree, needs: t.stored, unrounded: t.lpLen };
     const whyPie = await s.show({ source }, { box: PIE_BOX });
     // How the pie is shown, apart from its source: the slices it marks. That is `shown`, not the
@@ -324,7 +324,7 @@ export default explain({
     s.diagramView(whyPie, (_state, sh) => ({
       marks: Object.fromEntries(field(sh, 'pie').marked.map((id) => [id, { color: whyPie.emphasis, as: 'too small for another row' }])),
     }));
-    await s.present({ shown: { ...this.shown, pie: { marked: ['slice:Free space'] } }, runTime: 0.45 });
+    yield { shown: { ...this.shown, pie: { marked: ['slice:Free space'] } }, runTime: 0.45 };
     // The arithmetic, from the full page's row count, the row's cost and what the why step records.
     await s.card(state => {
       const { empty, full, row, why } = having(state, 'empty', 'full', 'row', 'why');
@@ -344,11 +344,11 @@ export default explain({
 
     // ------------------------------------------------------------------ compare
     const i4 = scenario('int4'), i4t = scenario('int4-text'), i8t = scenario('int8-text');
-    await s.present({ id: 'compare', draw: [],
+    yield { id: 'compare', draw: [],
       title: `int4 and int8 fill ${i4.pagesFor10000} pages alike; with text after them, ${i4t.pagesFor10000} and ${i8t.pagesFor10000}`,
       line: `Both integer rows take ${i4.tuple.perRow} bytes; with text, ${i4t.tuple.perRow} and ${i8t.tuple.perRow}.`,
       caption: `Each line is a table of 10 000 rows, as measured on Postgres 18.6. int4 and int8 rows both take ${i4.tuple.perRow} bytes, so both tables take ${i4.pagesFor10000} pages. Put an ${TEXT_CHARS}-character text column after the integer and the padding is used up differently: the int8 table takes ${i8t.pagesFor10000} pages to the int4 table’s ${i4t.pagesFor10000}. Whether a narrower type saves space depends on where the 8-byte boundaries fall.`,
-    });
+    };
     // The pie has gone, and the slice it marked with it.
     delete this.shown.pie;
     this.state.compare = Object.fromEntries(

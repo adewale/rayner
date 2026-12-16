@@ -24,13 +24,13 @@ export function requestScene(input: RequestInput) {
       const code = new Code(['if (cached) return cache;', 'return database;'], { fontSize: 0.28 }).moveTo([-2, -1]);
       const s = stage(this, { style: 'github-dark', heading: false });
       await this.step('intro', { caption: 'A database read takes time. If we saved an earlier result in a cache, the first line can return it immediately.' });
-      const readout = s.present({ add: (st, drawing) => card(drawing, [['cached', st.cached], ['destination', st.destination]], { at: [3.6, -1.8], panel: false, key: 'readout' }) });
+      const readout = s.action({ add: (st, drawing) => card(drawing, [['cached', st.cached], ['destination', st.destination]], { at: [3.6, -1.8], panel: false, key: 'readout' }) });
       await this.play(new FadeIn(request), new FadeIn(destination), new Create(edge), new FadeIn(code), readout, { runTime: 0.4 });
 
       await this.step('route', { caption: cached ? 'Here cached is true. The first return ends the search.' : 'Here cached is false. The first return is skipped, so the second line runs.' });
       const result = route({ cached });
       const next = new Text(result, { fontSize: 0.3 }).moveTo(destination.label!);
-      await this.play(new Transform(destination.label!, next), s.present({ change: { destination: result } }),
+      await this.play(new Transform(destination.label!, next), s.action({ change: { destination: result } }),
         new Circumscribe(code.lines[cached ? 0 : 1]!, { keep: true }), { runTime: 0.5 });
       this.record('route', { cached, destination: this.state.destination });
       await this.step('result', { caption: `The request uses the ${this.state.destination}. ${cached ? 'The database never sees this request.' : 'This time the database has to do the work.'}` });

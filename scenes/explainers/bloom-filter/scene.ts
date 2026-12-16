@@ -37,7 +37,7 @@ export default explain({
   settings: [setting('bits', 'Filter memory', [['16', '16 bits'], ['32', '32 bits']])],
   style: 'github-light', headingSize: 0.6,
   model: (options): Row => rowStart(Number(options.bits) as 16 | 32),
-  async narrative(s) {
+  async *narrative(s) {
     const { size } = this.state;
     const m = bloomStory(size),
       other = bloomStory(size === 16 ? 32 : 16),
@@ -63,7 +63,7 @@ export default explain({
     const skipped = m.queries.filter((q) => !q.maybe).length,
       wasted = m.queries.filter((q) => q.maybe && !q.stored).length;
 
-    await s.present([
+    yield s.steps([
       {
         id: 'question',
         title: 'A shortcut for checking usernames',
@@ -147,7 +147,7 @@ export default explain({
       },
     ]);
 
-    await s.present([{
+    yield s.steps([{
       id: 'try', title: 'One bit can belong to several names', send: ['take eel'],
       line: 'Clearing dog’s bits also clears shared positions.',
       caption: `Taking eel sets bits ${listed(locations('eel', size))}. ${probe.maybe ? 'Wolf still gets through.' : `Wolf depends on the gap at ${listed(zeros)}.`} An extra lookup for a free name costs time. Losing a shared bit is worse. Clearing dog’s bits can make a taken name look free, so the database never gets a chance to correct the mistake.`,

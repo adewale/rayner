@@ -85,7 +85,7 @@ export default explain({
   headingSize: 0.6, style: STYLE,
   model: (): GitState => ({}),
   shown: {} as GitShown,
-  async narrative(s, options) {
+  async *narrative(s, options) {
     const answer = s.answer;
     const which = options.change,
       add = which === 'add',
@@ -99,7 +99,7 @@ export default explain({
       });
       const focus = (first: number, last = first) => {
         const focus = { ...this.shown.focus, [name]: [first, last] as [number, number] };
-        return s.present({ shown: { ...this.shown, focus }, match: 'index', runTime: 0.4 });
+        return s.action({ shown: { ...this.shown, focus }, match: 'index', runTime: 0.4 });
       };
       return { enter, focus };
     };
@@ -115,28 +115,28 @@ export default explain({
     const object = repo.objects[hello]!,
       header = new TextEncoder().encode(`${object.type} ${object.bytes.length}\0`),
       all = [...header, ...object.bytes];
-    await s.present({ id: 'blob',
+    yield { id: 'blob',
       title: `Git hashes ${all.length} bytes to name this blob`,
       line: 'Does a complete snapshot require another copy of the files?',
       caption: `A blob holds a file’s contents. Count the five letters of hello and the newline. That explains the length in the header “blob ${object.bytes.length}”. A zero byte separates it from the contents. Git feeds all ${all.length} bytes to SHA-1 to get the id starting ${short(hello)}. The name hello.txt is missing. Git needs another object to connect this content to a name.`,
-    });
+    };
     this.state.hello = hello;
     // The bytes Git hashes: the header's and the content's, and the id they hash to.
     this.state.blob = { id: hello, bytes: all, header: header.length };
-    const body = await s.present({ add: (state) => blobCells(field(state, 'blob'), 'content', colours),
+    const body = await s.action({ add: (state) => blobCells(field(state, 'blob'), 'content', colours),
       runTime: 0.5,
       describe: `The content bytes ${JSON.stringify(repo.text(hello))}, one cell each with its hex value`,
     });
-    const head = await s.present({ add: (state) => blobCells(field(state, 'blob'), 'header', colours),
+    const head = await s.action({ add: (state) => blobCells(field(state, 'blob'), 'header', colours),
       runTime: 0.6,
       shift: [0.6, 0],
       describe: `The header bytes “${new TextDecoder().decode(header.slice(0, -1))}” and a zero byte, in front of the content`,
     });
     const { arrow, how } = hashArrow(s.look.soft);
-    await s.present({ add: [arrow, how], runTime: 0.4, describe: 'An arrow labelled SHA-1 from the bytes to their id' });
-    const idView = await s.present({ add: (state) => blobIdRow(field(state, 'blob').id, colours), runTime: 0.6, describe: `The blob id ${hello}, its first seven digits highlighted` });
+    yield { add: [arrow, how], runTime: 0.4, describe: 'An arrow labelled SHA-1 from the bytes to their id' };
+    const idView = await s.action({ add: (state) => blobIdRow(field(state, 'blob').id, colours), runTime: 0.6, describe: `The blob id ${hello}, its first seven digits highlighted` });
     // The short name every later picture uses is this prefix of the real id.
-    const abbrev = await s.present({ add: (state) => abbrevBrace(field(state, 'blob').id, colours),
+    const abbrev = await s.action({ add: (state) => abbrevBrace(field(state, 'blob').id, colours),
       runTime: 0.4,
       describe: `A brace under the first seven digits, ${short(hello)}: the name later pictures give the blob`,
     });
@@ -151,7 +151,7 @@ export default explain({
     };
     const mark = async (marks: NonNullable<DiagramPicture['marks']>) => {
       const diagram = { ...field(this.shown, 'diagram'), marks };
-      await s.present({ shown: { ...this.shown, diagram }, match: 'index', runTime: 0.45 });
+      await s.action({ shown: { ...this.shown, diagram }, match: 'index', runTime: 0.45 });
     };
     const highlighted = (...parts: string[]) => Object.fromEntries(parts.map(part => [part, { color: emphasis, as: 'marked' }]));
     // Notes beside the diagram's parts, each its own view of the state, as Diagram.note draws and places one;
@@ -163,7 +163,7 @@ export default explain({
     };
     const note = async (id: string, part: string, text: string, side: Side) => {
       this.shown.notes = [...(this.shown.notes ?? []), { id, part, text, side }];
-      const v = await s.present({ add: notePicture(id), runTime: 0.35, shift: [0, -0.06] });
+      const v = await s.action({ add: notePicture(id), runTime: 0.35, shift: [0, -0.06] });
       notes.push(v);
     };
     /** The marks go and the notes fade, then the live diagram, back in the view's place, morphs to `next`. */
@@ -171,7 +171,7 @@ export default explain({
       const going = notes.splice(0);
       if (going.length || Object.keys(field(this.shown, 'diagram').marks).length) {
         if (going.length) await this.play(...going.map(v => new FadeOut(v, { runTime: 0.4 })));
-        await s.present({ shown: { ...this.shown, diagram: { ...field(this.shown, 'diagram'), marks: {} }, notes: [] },
+        await s.action({ shown: { ...this.shown, diagram: { ...field(this.shown, 'diagram'), marks: {} }, notes: [] },
           match: 'index', runTime: 0.4 });
       }
       await s.liveDiagram(d, async () => {
@@ -185,11 +185,11 @@ export default explain({
     };
 
     // ── tree: names live in the tree ────────────────────────────────────
-    await s.present({ id: 'tree',
+    yield { id: 'tree',
       title: 'A tree gives those bytes a name',
       line: 'The name hello.txt is in the tree entry, not in the blob.',
       caption: 'Git stores mode 100644, the name hello.txt, a zero byte and the blob’s 20-byte id. Different trees can name the same blob without copying it. The labels “blob” and “sha1” identify the blob’s id and the tree’s own hash. Read each as seven hex digits followed by 33 on the next line.',
-    });
+    };
     // The bytes go; their id is carried into the tree entry that names it, where the tree's bytes take it up.
     await this.play(...[head, body, arrow, how, abbrev].map((m) => new FadeOut(m, { runTime: 0.4 })));
     this.state.t1 = t1;
@@ -214,7 +214,7 @@ export default explain({
     await treeCode.focus(1, 3);
 
     // ── commit: a commit names a tree; a branch names a commit ─────────
-    await s.present({ id: 'commit',
+    yield { id: 'commit',
       title: 'A commit names a tree; a branch names a commit',
       line: 'main → commit → tree → blob: each holds the next one’s id.',
       predict: {
@@ -223,7 +223,7 @@ export default explain({
         answer: reused ? 'Yes' : 'No',
       },
       caption: 'The branch main holds a commit’s id, and that commit names a tree. Following the references reaches the snapshot’s file names and contents. The commit describes the whole snapshot by naming objects that other commits can name too, without holding any file’s bytes itself.',
-    });
+    };
     repo.refs['refs/heads/main'] = c1;
     const C1 = `C1["commit<br/>${short(c1)}"]`;
     const COMMIT = `graph LR\nMain([main])\n${C1}\n${T1}\n${B1}\nMain --> C1\nC1 --> T1\nT1 --> Hello`;
@@ -243,7 +243,7 @@ export default explain({
 
     // ── change: a second commit writes only what is new ────────────────
     const mainMove = `${short(c1)} → ${short(c2)}`;
-    await s.present({ id: 'change',
+    yield { id: 'change',
       title: reused
         ? `Answer: yes. Tree two names blob ${short(hello)} again`
         : `Answer: no. A new blob, a new tree and a new commit`,
@@ -253,7 +253,7 @@ export default explain({
       caption: reused
         ? `${answer}. Compare hello.txt in the two rows. Both point to ${short(hello)}. The new tree adds world.txt, so Git writes its blob, the new tree and the new commit. Both snapshots share the original hello blob. The arrow from main still points to ${short(c1)}.`
         : `${answer}. Compare hello.txt in the two rows. The name stays the same, but the blob changes from ${short(hello)} to ${short(nextBlob)}. The new blob id changes the tree, and its id changes the commit. The arrow from main still points to ${short(c1)}.`,
-    });
+    };
     const B2 = `New["blob<br/>${short(nextBlob)}"]`,
       T2 = `T2["tree ${short(t2)}<br/>${second.entries.map(e => e.name).join(', ')}"]`,
       C2 = `C2["commit<br/>${short(c2)}"]`;
@@ -290,9 +290,9 @@ export default explain({
         : `Two rows, ${rowWords(r.commits[0]!)}; under it, ${rowWords(r.commits[1]!)}` +
             (r.shared ? `. The ${r.shared} blob ${short(r.commits[0]!.entries.find((e) => e.file === r.shared)!.blob)} is outlined in both trees: one object, named twice` : '');
     };
-    const rows = await s.present({ add: (state) => commitRows(field(state, 'rows'), colours), runTime: 0.5, describe: rowsInWords });
+    const rows = await s.action({ add: (state) => commitRows(field(state, 'rows'), colours), runTime: 0.5, describe: rowsInWords });
     // Redrawn with commit two's row under it, morphed by shape: what is the same stays, the rest grows in.
-    await s.present({ change: { rows: { commits: [original, rowOf('commit two', c2)], shared } }, match: 'shapes', staged: false, runTime: 1.2 });
+    yield { change: { rows: { commits: [original, rowOf('commit two', c2)], shared } }, match: 'shapes', staged: false, runTime: 1.2 };
     const [grown] = lastMatches(this, 1);
     if (grown!.removed !== 0 || grown!.morphed !== 0) throw new Error('The morph did not keep commit one’s row whole');
     // The diagram's marks come first, so commit one's redrawn row has settled before anything copies from it.
@@ -308,14 +308,14 @@ export default explain({
       // Tree two names the very object tree one names: the same box moves across, id and all.
       // Drawn first over commit one's box, then in tree two's row: a copy of the box, moved across.
       this.shown.copied = false;
-      same = await s.present({ add: (state, _, shown) => sharedBlob(field(state, 'rows'), shown.copied ? 1 : 0, colours),
+      same = await s.action({ add: (state, _, shown) => sharedBlob(field(state, 'rows'), shown.copied ? 1 : 0, colours),
         describe: rowsInWords, runTime: 0 });
-      await s.present({ shown: { ...this.shown, copied: true }, match: 'index', runTime: 0.9 });
+      yield { shown: { ...this.shown, copied: true }, match: 'index', runTime: 0.9 };
     }
 
     // ── head: the branch moves; HEAD follows it ─────────────────────────
     const renamed = secondCommit('rename');
-    await s.present({ id: 'head',
+    yield { id: 'head',
       predict: {
         prompt: 'Start from commit one. Rename hello.txt to greeting.txt. How many new objects does that commit need?',
         options: ['1', '2', '3'], answer: String(renamed.written.length), reveal: 'rename',
@@ -323,7 +323,7 @@ export default explain({
       title: 'Moving main to commit two changes one reference',
       line: `main moves ${mainMove}. Both commit rows stay the same.`,
       caption: `Commit two already existed while main named commit one. Follow HEAD through main to ${short(c2)}. The branch now selects the second snapshot without copying a file. Its parent link still reaches ${short(c1)}. Compression on disk is a separate question.`,
-    });
+    };
     repo.refs['refs/heads/main'] = c2;
     repo.refs.HEAD = { symbolic: 'refs/heads/main' };
     this.state.head = repo.resolve('HEAD');
@@ -344,12 +344,12 @@ export default explain({
     // Positions where the new id holds the old id's digit: the coloured digits, counted place for place.
     const inPlace = { tree: samePlace(t1, t2), commit: samePlace(c1, c2) },
       kept = inPlace.tree + inPlace.commit;
-    await s.present({ id: 'hashes',
+    yield { id: 'hashes',
       kind: 'detail',
       title: 'Commit two’s bytes hold its tree’s and parent’s ids',
       line: `${kept} of 80 digits match in place, about the ${80 / 16} chance gives.`,
       caption: `The tree and parent ids are part of the commit’s bytes, and a tree’s bytes hold its blobs’ ids in turn, so a change to any file below changes the commit’s id even when most of its text stays the same. The new ids share digits with the old ones about as often as random digits would, so the matches say nothing about how similar the files are.`,
-    });
+    };
     this.record('samePlace', inPlace);
     this.state.samePlace = inPlace;
     // Everything but the diagram goes: the rows, the shared blob and the notes.
@@ -378,21 +378,21 @@ export default explain({
       };
     this.shown.idsChanged = false;
     const ids = { treeOld: idView2('tree', 'old'), commitOld: idView2('commit', 'old'), treeNew: idView2('tree', 'new'), commitNew: idView2('commit', 'new') };
-    await s.present({ add: [...idLabels, ids.treeOld, ids.commitOld],
+    yield { add: [...idLabels, ids.treeOld, ids.commitOld],
       runTime: 0.4,
       describe: () => `Tree one’s id ${this.state.t1} and commit one’s id ${this.state.c1}, each with a line left under it for the id that replaced it`,
-    });
-    await s.present({ add: [ids.treeNew, ids.commitNew], runTime: 0,
+    };
+    yield { add: [ids.treeNew, ids.commitNew], runTime: 0,
       describe: () => `Tree two’s id ${this.state.t2} under tree one’s, and commit two’s id ${this.state.c2} under commit one’s; each digit equal to the old id’s in the same place is coloured`,
-    });
-    await s.present({ shown: { ...this.shown, idsChanged: true }, match: 'text', staged: false, runTime: 1.5 });
+    };
+    yield { shown: { ...this.shown, idsChanged: true }, match: 'text', staged: false, runTime: 1.5 };
     const [treeMatch, commitMatch] = lastMatches(this, 2);
     // What the two morphs paired, recorded with what the coloured digits show.
     this.state.paired = { tree: treeMatch!.matched as number, commit: commitMatch!.matched as number };
-    await s.present({ add: (state, drawing) => {
+    yield { add: (state, drawing) => {
       const g = having(state, 'paired', 'samePlace');
       return pairCounts(g.paired, g.samePlace, idX, drawing.look.soft);
-    }, runTime: 0.4 });
+    }, runTime: 0.4 };
     await mark({});
     await mark(highlighted('C2', 'T2', 'C1', 'edge:C2->T2#0', 'edge:C2->C1#0'));
     await note('parent', 'edge:C2->C1#0', 'parent', 'below');
@@ -400,7 +400,7 @@ export default explain({
     Object.assign(this.state, { shared: reused });
 
     const entry = treeOf(renamed.repo, renamed.t2).entries[0]!;
-    await s.present([{
+    yield s.steps([{
       id: 'rename',
       title: 'A rename writes a tree and a commit',
       line: 'Which column keeps the same id?',

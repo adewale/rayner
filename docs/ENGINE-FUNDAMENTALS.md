@@ -268,7 +268,7 @@ member it has reached, given to it, set on it or given to `play()`, and throws, 
 (`new Succession()`, or an action's own, `s.card()`), if a group around it runs its time back past
 that start. Within its running member its time may run back, so a rate function that dips and
 recovers inside one member is accepted, a Succession of one member can run there and back, and a
-there-and-back group can hold a one-beat action such as `s.present({ shown })`. `play()` waits for what any animation it is given reads, a group's
+there-and-back group can hold a one-beat action such as `s.action({ shown })`. `play()` waits for what any animation it is given reads, a group's
 members included, before it begins, and lays out its members' times as the play
 begins. What is made only when its turn comes, a machine's transition or an action's beat, may
 read something not ready yet: the play waits for it there, before drawing its next frame, so the
@@ -371,7 +371,7 @@ can still fade in, the fade writing its opacity and the updater its place. An up
 that writes what an animation writes overrides it silently, so give a moving part one
 of the two.
 
-`s.present({ state })` registers no updater: it rebuilds a target from state
+`s.action({ state })` registers no updater: it rebuilds a target from state
 when its play begins and morphs to it. That suits discrete updates; it does not
 evaluate a relationship between the two endpoints, which a [view's tween](CHOREOGRAPHY.md#following-one-number) does.
 

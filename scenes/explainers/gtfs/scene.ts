@@ -160,14 +160,14 @@ export default explain({
   style: STYLE, headingSize: 0.6,
   model: (): GtfsState => ({}),
   shown: {} as DiagramPicture,
-  async narrative(s, options) {
+  async *narrative(s, options) {
     const answer = s.answer;
     const { date: selected, stop } = options;
     const date = selected.replace(/-/g, ''), before = addDays(date, -1), stopId = STOPS[stop];
 
     /** The right column as a view of the step's state: check compares its words with the state at each step's end. */
     const column = async (rows: (st: GtfsState) => readonly (string | { head: string })[]) => {
-      await s.present({ add: (st, drawing) => drawColumn(rows(st), drawing.look) });
+      await s.action({ add: (st, drawing) => drawColumn(rows(st), drawing.look) });
     };
 
     const drawEr = (_st: GtfsState, shown: DiagramPicture) => shown;
@@ -192,7 +192,7 @@ export default explain({
         : n
           ? `${n} of the ${FEED.trips.length} trips`
           : `none of the ${FEED.trips.length} trips`;
-    await s.present({ id: 'day-before',
+    yield { id: 'day-before',
       title: `On ${longDate(before)}, the sample feed runs ${of(was.length)}`,
       line: 'Will AB1 leave Beatty Airport at 8 tomorrow? Its trip uses FULLW.',
       predict: {
@@ -201,13 +201,13 @@ export default explain({
         answer: running.length === 2 ? 'Both' : running[0] ?? 'Neither',
       },
       caption: `A timetable lists possible journeys. The calendar decides which ones run. On ${shortDate(before)} ${wasServices.length === 2 ? 'both timetables run' : wasServices.length ? `only ${wasServices[0]} runs` : 'neither runs'}. In calendar.txt the ${weekday(date)} column shows ${patternForDate}. A 1 schedules service and a 0 leaves it off. ${exceptionSummary}`,
-    });
+    };
     const priorDay = { date: before, running: was.map(t => t.trip_id!) };
     this.state.day = priorDay;
-    await s.present({ add: (st, drawing) => {
+    yield { add: (st, drawing) => {
       const day = field(st, 'day');
       return drawDaySummary(day.date, FEED.routes.length, day.running.length, FEED.trips.length, drawing);
-    } });
+    } };
 
     // ------------------------------------------------------------------ day
     const edits = ganttEdits(FEED, before, date);
@@ -216,7 +216,7 @@ export default explain({
     const routesOf = (trips: readonly Row[]) =>
       FEED.routes.filter((r) => trips.some((t) => t.route_id === r.route_id)).map((r) => r.route_short_name!);
     const services2 = (trips: readonly Row[]) => [...new Set(trips.map((t) => t.service_id!))];
-    await s.present({ id: 'day',
+    yield { id: 'day',
       title: `${longDate(date)} runs ${of(tripsToday.length)}`,
       line: `${running.length ? listed(running) + (running.length === 1 ? ' runs' : ' run') : 'Neither service runs'}. The same ${FEED.routes.length} routes remain in routes.txt.`,
       caption: `On ${shortDate(date)}, ${
@@ -228,23 +228,23 @@ export default explain({
           ? `${started.length ? ' ' + numberWord(stopped.length, { capital: true }) : numberWord(stopped.length)} trips under ${listed(services2(stopped))} stop.${tripsToday.length ? '' : ` A rider asking for today’s departures gets nothing.`}`
           : ''
       } The 8:00 departure still appears in stop_times.txt. Its trip AB1 ${running.includes('FULLW') ? 'runs' : 'cannot run'} because FULLW is ${running.includes('FULLW') ? 'active' : 'inactive'}.`,
-    });
+    };
     const selectedDay = { date, running: tripsToday.map(t => t.trip_id!), edits: edits.length };
     // Keep the same route card while only the date and active-trip count change.
-    await s.present({ change: { day: selectedDay }, staged: false });
+    yield { change: { day: selectedDay }, staged: false };
 
     // The complete timetable is available in Details, after the main comparison has been read whole.
-    await s.present({ id: 'day-chart-before', draw: [], kind: 'detail', title: `Trip times on ${longDate(before)}`, caption: 'One bar per trip, grouped by service_id. A repeating trip spans the hours vehicles leave its first stop; a one-off trip spans its first departure to last arrival. A bar marked no service does not run on this date.' });
+    yield { id: 'day-chart-before', draw: [], kind: 'detail' as const, title: `Trip times on ${longDate(before)}`, caption: 'One bar per trip, grouped by service_id. A repeating trip spans the hours vehicles leave its first stop; a one-off trip spans its first departure to last arrival. A bar marked no service does not run on this date.' };
     this.state.day = priorDay;
     const chart = await s.show({ source: ganttSource(FEED, priorDay.date) }, { box: FULL });
     const ab1Change = wasServices.includes('FULLW') === running.includes('FULLW')
       ? 'AB1 runs on both days. The extra trips belong to WE.'
       : 'AB1 changes with every other FULLW trip.';
-    await s.present({ id: 'day-chart',
-      kind: 'detail',
+    yield { id: 'day-chart',
+      kind: 'detail' as const,
       title: `Trip times on ${longDate(date)}`,
       caption: `Compare the FULLW bars on ${shortDate(before)} and ${shortDate(date)}. ${ab1Change} The route rows stay fixed while the active trip count changes from ${was.length} to ${tripsToday.length}.`,
-    });
+    };
     await chart.morph({ source: ganttSource(FEED, selectedDay.date) }, { ops: edits });
     this.state.day = selectedDay;
 
@@ -253,17 +253,18 @@ export default explain({
       (r) => [r.route_id!, FEED.trips.filter((t) => t.route_id === r.route_id).map((t) => t.trip_id!)] as const,
     );
     const ab1Row = FEED.trips.find((t) => t.trip_id === 'AB1')!;
-    const er = await s.present({ id: 'route-trip',
+    yield { draw: [], id: 'route-trip',
       title: 'A route has no times; its trips do',
       line: `Follow AB1: route ${route(ab1Row.route_id!).route_short_name}’s trip ${ab1Row.trip_headsign}, service_id ${ab1Row.service_id}.`,
       // reference.md:120 and :260.
       caption:
         'An airport bus can stay on a map all week and run only on weekdays. The route_id in routes.txt leads to its rows in trips.txt. Each row you find gives you one scheduled trip. Read across that row to service_id, the key to the calendar that tells you which days it runs. Follow the diagram’s lines between tables. The end marks say how many rows can match.',
-    }, () => s.show({ source: ER }, { box: LEFT }));
+    };
+    const er = await s.show({ source: ER }, { box: LEFT });
     // The calendar the trip's service_id points to is in view too, whole, for the next step.
     await er.enlarge(['entity:ROUTE', 'entity:TRIP', 'entity:CALENDAR'], { zoom: ZOOM });
     s.diagramView(er, drawEr);
-    await s.present({ shown: { ...this.shown, marks: { 'rel:ROUTE-TRIP#0': er.emphasis } } });
+    yield { shown: { ...this.shown, marks: { 'rel:ROUTE-TRIP#0': er.emphasis } } as DiagramPicture };
     // `ab1`: the trip the column follows, as trips.txt has it.
     this.state.tripsByRoute = Object.fromEntries(tripsByRoute);
     this.state.ab1 = { route_id: ab1Row.route_id, service_id: ab1Row.service_id };
@@ -296,19 +297,19 @@ export default explain({
           ? 'calendar.txt only'
           : 'calendar_dates.txt only';
     const removedBy = today.filter((x) => x.exception === 2).map((x) => x.serviceId);
-    await s.present({ id: 'service',
+    yield { id: 'service',
       title: `AB1 runs only on the dates its service, ${ab1Row.service_id}, runs`,
       line: `Which rows of the two tables decide ${longDate(date)}?`,
       // reference.md:261, :356-357, :361, :363.
       caption: `A trip’s service_id must match a row of calendar.txt, of calendar_dates.txt, or both. calendar.txt gives a weekday pattern within a date range; calendar_dates.txt adds or removes a date. Several trips can share a service_id, so one exception stops them together without deleting their route. ${answer}: a route row promises nothing by itself. Here ${services
         .map((x) => `${x.id} (${x.trips} trips) is in ${where(x).replace(' only', ' alone')}`)
         .join(', and ')}.`,
-    });
+    };
     await s.clearOverlays();
-    await s.present({ shown: {} });
+    yield { shown: {} };
     await s.liveDiagram(er, () => er.enlarge(['entity:CALENDAR', 'entity:CALENDAR_DATE', 'entity:TRIP'], { zoom: ZOOM }));
     const either = { color: er.emphasis, as: 'either table' };
-    await s.present({ shown: { ...this.shown, marks: { 'rel:CALENDAR-TRIP#0': either, 'rel:CALENDAR_DATE-TRIP#0': either } } });
+    yield { shown: { ...this.shown, marks: { 'rel:CALENDAR-TRIP#0': either, 'rel:CALENDAR_DATE-TRIP#0': either } } as DiagramPicture };
     this.state.services = services;
     await column((st) => field(st, 'services').flatMap((x) => [{ head: `${x.id}, ${x.trips} trips` }, `In ${where(x)}`]));
 
@@ -316,7 +317,7 @@ export default explain({
     const day = weekday(date);
     const calendar = SAMPLE_FEED['calendar.txt']!.split('\n');
     const rows = ['# calendar.txt', ...calendar, '# calendar_dates.txt', ...SAMPLE_FEED['calendar_dates.txt']!.split('\n')];
-    await s.present({ id: 'evaluate', shown: {},
+    yield { draw: [], id: 'evaluate', shown: {},
       predict: {
         prompt: 'Delete only the FULLW removal on Monday 4 June. How many trips return that day?',
         options: ['Only AB1', 'Seven', 'All eleven'],
@@ -338,7 +339,8 @@ export default explain({
         .join(
           '; ',
         )}. So ${tripsToday.length === 0 ? `none of the ${FEED.trips.length} trips runs` : tripsToday.length === FEED.trips.length ? `all ${FEED.trips.length} trips run` : `${numberWord(tripsToday.length)} of the ${FEED.trips.length} trips run`}.`,
-    }, () => s.code(st => {
+    };
+    await s.code(st => {
       const on = field(st, 'day').date;
       const applies = FEED.calendarDates.findIndex(r => r.date === on && st.today?.some(x => x.serviceId === r.service_id && x.exception));
       return {
@@ -347,8 +349,8 @@ export default explain({
           ? { lines: [2, calendar.length], as: 'decides this date' }
           : { lines: calendar.length + 3 + applies, as: 'applies on this date' },
       };
-    }));
-    await s.present({ state: { ...this.state, today } });
+    });
+    yield { state: { ...this.state, today } };
     await s.card(st => {
       const { date: on, running: trips } = field(st, 'day');
       return {
@@ -375,7 +377,7 @@ export default explain({
     const emptyWords = empties.length === 1 ? `${longDate(empties[0]!)} is the week’s one empty column` : empties.length ? `the week has ${numberWord(empties.length)} empty columns` : 'no column of the week is empty';
     // A staged step: the stage is cleared and the grid drawn from `week` and `date`, the date it frames.
     // A phone opens on the date asked about, with its neighbours either side as room allows.
-    await s.present([
+    yield s.steps([
       {
         id: 'week',
       title:
@@ -406,16 +408,16 @@ export default explain({
       ab1Last = ab1.at(-1)!;
     const city1Bands = bandsOf(FEED, 'CITY1'),
       stbaBands = bandsOf(FEED, 'STBA');
-    await s.present({ id: 'trip-stops', draw: [],
+    yield { id: 'trip-stops', draw: [],
       title: 'What leaves a stop: rows of stop_times.txt',
       line: 'One row per stop a trip makes, in stop_sequence order.',
       // reference.md:121, :306, :309; frequencies :657, :664-667.
       caption: `The calendar has given us the trips. To find a departure we still need the stop. stop_times.txt joins trips to stops, one row for each stop a trip makes, in stop_sequence order, with its times. AB1 leaves ${stopName(ab1First.stop_id!)} at ${clock(seconds(ab1First.departure_time!))} and reaches ${stopName(ab1Last.stop_id!)} at ${clock(seconds(ab1Last.arrival_time!))}. A trip listed in frequencies.txt instead repeats on a headway between the start and end times of its rows there.`,
-    });
+    };
     await er.reveal('rest');
     await er.enlarge(['entity:TRIP', 'entity:STOP_TIME', 'entity:STOP', 'entity:FREQUENCY'], { zoom: ZOOM });
     s.diagramView(er, drawEr);
-    await s.present({ shown: { ...this.shown, marks: { 'rel:TRIP-STOP_TIME#0': er.emphasis, 'rel:STOP-STOP_TIME#0': er.emphasis } } });
+    yield { shown: { ...this.shown, marks: { 'rel:TRIP-STOP_TIME#0': er.emphasis, 'rel:STOP-STOP_TIME#0': er.emphasis } } as DiagramPicture };
     // `bands`: the frequencies.txt rows of the two repeating trips, which the column gives as headways.
     this.state.stopTimes = {
       AB1: ab1,
@@ -447,7 +449,7 @@ export default explain({
     const usual = leaving.length ? null : stopDay(FEED, stopId, date, { byCalendar: true });
     // A staged step: the stage is cleared and the card drawn from the stop's day, the calendar-only day when that
     // is empty, and the date the card is titled with.
-    await s.present([
+    yield s.steps([
       {
         id: 'departures',
       title: !leaving.length

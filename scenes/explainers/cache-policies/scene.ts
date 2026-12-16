@@ -13,7 +13,7 @@ export default explain({
   ])],
   style: 'github-light', headingSize: 0.55,
   model: (): Comparison => initial(),
-  async narrative(s, options) {
+  async *narrative(s, options) {
     const pattern = options.pattern;
     const requests = REQUESTS[pattern], incoming = requests[SLOTS]!;
     // One run gives both predictions and every picture before the reader takes control.
@@ -28,7 +28,7 @@ export default explain({
     const policies = ['lru', 'mru'] as const;
     const runTime = 0.3;
     const full = fill.at(-1)!, order = full.lru.order;
-    await s.present({ id: 'full',
+    yield { id: 'full',
       title: 'Same requests, two independent caches',
       line: `${incoming} arrives next. Which item will each cache drop?`,
       caption: `${listed(full.history)} filled both caches. The leftmost item was used most recently. Each hit brings an item back to that end. Now ${incoming} needs a slot. Both caches have the same contents and the same history. Their first disagreement will be over which end to sacrifice.`,
@@ -36,8 +36,8 @@ export default explain({
         options: [`LRU drops ${order.at(-1)}; MRU drops ${order[0]}`, `Both drop ${order.at(-1)}`, `Both drop ${order[0]}`],
         answer,
       },
-    });
-    const pictures = await s.present({ add: [
+    };
+    const pictures = await s.action({ add: [
       (st: Comparison, drawing: DrawContext) => drawCache(drawing, 'lru', st.lru),
       (st: Comparison, drawing: DrawContext) => drawCache(drawing, 'mru', st.mru),
       (st: Comparison, drawing: DrawContext) => drawRequests(drawing, st),
@@ -46,8 +46,8 @@ export default explain({
         + ` Requests: ${this.state.history.join(', ')}.`,
     });
     pictures.forEach((picture, i) => keyed(picture, 'cache:' + [...policies, 'stream'][i]));
-    for (const state of fill) await s.present({ state, runTime });
-    await s.present({ id: 'evict',
+    for (const state of fill) yield { state, runTime };
+    yield { id: 'evict',
       title: `${incoming} evicts opposite ends`, line: `${answer}.`,
       caption: `${s.answer}. Both caches still have ${eviction.lru.hits} hits. The cost comes later. Each missing key survived in the other cache, so the next request can reward either decision.`,
       predict: {
@@ -56,7 +56,7 @@ export default explain({
         answer: winner,
       },
       state: eviction, runTime,
-    });
+    };
 
     new Machine(this, {
       events: KEYS, next: request, runTime,
@@ -75,13 +75,13 @@ export default explain({
         ? `${incoming} displaced ${eviction.mru.evicted} in MRU. On ${repeat.join(' ')}, LRU keeps both items and hits ${numberWord(repeat.length)} times. MRU evicts the one it needs next and misses each time.`
         : `On ${repeat.join(' ')}, ${policies.map(p => `${p.toUpperCase()} hits on ${listed(hits(p)) || 'no requests'}`).join('. ')}.`;
     const limit = requests.length + 3;
-    await s.present({ id: 'try',
+    yield { id: 'try',
       title: winner === 'Tie' ? 'Both policies have the same number of hits'
         : loop ? `Repeating the loop favours ${winner}` : `Reusing ${listed(items)} favours ${winner}`,
       line: `${numberWord(requests.length, { capital: true })} requests: LRU ${lru.hits} hits, MRU ${mru.hits}.`,
       caption: `${explanation} The two policies read the same past differently. Reuse of a recent key favours keeping it. A return to the older key can reverse the advantage.`,
-    });
-    for (const state of rest) await s.present({ state, runTime });
+    };
+    for (const state of rest) yield { state, runTime };
     // Offer again after the guided run. Undo and Reset return to this comparison.
     new Machine(this, {
       events: KEYS, next: request, runTime,

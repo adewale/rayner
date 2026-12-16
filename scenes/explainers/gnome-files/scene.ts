@@ -86,12 +86,12 @@ export default explain({
   settings: [setting('participant', 'Participant', PARTICIPANTS, 'P1')],
   style: STYLE, headingSize: 0.6,
   model: (): FilesState => ({}),
-  async narrative(s, options) {
+  async *narrative(s, options) {
     const answer = s.answer;
     const p = options.participant;
 
     // ------------------------------------------------------------------ who was studied, and how it was scored
-    await s.present({ id: 'test',
+    yield { id: 'test',
       kind: 'short',
       title: 'Six first-time users, eleven tasks, one colour per attempt',
       line: 'The report’s colours, and this page’s scores from green 5 to black 1.',
@@ -101,11 +101,11 @@ export default explain({
       // Page 7: the key.
       caption:
         'Six people using GNOME for the first time tried eleven tasks in test builds of Files 47. GNOME’s researchers recorded each attempt, including the ones people abandoned. Their report colours each attempt from green, no difficulty, to black, could not complete; gray marks an approach the study excluded. This page also scores green 5 down to black 1 for its charts; that spacing is its choice, not a measured interval.',
-    });
+    };
     const key = keyed(colourKey(s.look.ink, SIZE), 'colour-key');
-    await s.present({ add: key,
+    yield { add: key,
       describe: `The report’s colour key with this page’s scores: ${COLOURS.map((c) => `${c}, ${SCORE[c] ?? 'no score'}, ${MEANING[c]}`).join('; ')}`,
-    });
+    };
     s.opening(key);
     await s.note('Colours and meanings: the report, page 7.', {
       at: [0, KEY_TOP - COLOURS.length * KEY_PITCH - 0.1],
@@ -118,7 +118,7 @@ export default explain({
     this.state.key = { ...SCORE };
 
     // ------------------------------------------------------------------ one task, then all six people
-    await s.present(readerFrames(p), { kind: 'short' });
+    yield s.steps(readerFrames(p), { kind: 'short' });
     // ------------------------------------------------------------------ every give-up, every person
     const mine = gaveUp(p),
       all = giveUps();
@@ -130,7 +130,7 @@ export default explain({
       once = PARTICIPANTS.filter((q) => gaveUp(q).length === 1);
     {
       const { table, rest, outline } = giveUpTable(p, lost, all.length, s.look);
-      await s.present({ id: 'give-ups', draw: [table, rest, outline],
+      yield { id: 'give-ups', draw: [table, rest, outline],
         title: answer,
         line: `Black cells are give-ups: ${all.length}, in ${lost.length} tasks and ${people === 6 ? 'all six' : people} columns.`,
         predict: {
@@ -143,17 +143,17 @@ export default explain({
         describe: `Give-ups by task and participant, ${p} outlined: ${lost
           .map((n) => `${n} ${name(n)}: ${listed(quitters(n))} gave up`)
           .join('; ')}. Give-ups per participant: ${PARTICIPANTS.map((q) => `${q} ${gaveUp(q).length}`).join(', ')}; ${all.length} in all. No one gave up on the other ${SESSION.length - lost.length} tasks.`,
-      });
+      };
       s.opening(table, rest);
     }
     this.state.giveUps = { mine, others: Object.fromEntries(mine.map((n) => [n, others(n)])), total: all.length };
 
-    await s.present([trial()], { kind: 'short' });
+    yield s.steps([trial()], { kind: 'short' });
 
     // ------------------------------------------------------------------ the whole heat map
     {
       const { grid, outline, rowBox } = heatMap(p, s.look);
-      await s.present({ id: 'heat-map', draw: [grid, outline],
+      yield { id: 'heat-map', draw: [grid, outline],
         kind: 'detail',
         title: 'The report’s heat map: eleven tasks by six people',
         line: 'Numbers are this page’s scores; the note on a row names who gave up.',
@@ -163,7 +163,7 @@ export default explain({
         describe: `The whole heat map as scores, rows in session order, ${p} outlined: ${SESSION.map(
           (n) => `${n} ${name(n)}: ${PARTICIPANTS.map((q) => `${q} ${scoreOf(n, q) ?? 'gray'}`).join(', ')}`,
         ).join('; ')}`,
-      });
+      };
       // Who gave up, said at the end of each task's row; rows where this participant gave up in the outline's colour.
       for (const [r, n] of SESSION.entries()) {
         const q = quitters(n);
@@ -188,14 +188,15 @@ export default explain({
       quit = shown.filter((t) => t.score === SCORE.black).map((t) => t.n),
       calm = shown.filter((t) => t.score >= 4).map((t) => t.n);
     const gray = shown.length < group.length ? ` ${p}’s Select All is outside the study’s scope, the report’s gray: no column.` : '';
-    const d = await s.present({ id: 'journey',
+    yield { draw: [], id: 'journey',
       kind: 'detail',
       title: `${p}’s first ${numberWord(group.length)} tasks: gave up on ${listed(quit.map(said))}`,
       line: 'Each marked task is a give-up, scored 1, the lowest.',
       caption: `Read one person’s session from left to right. A high face marks an easy task. Each marked task is a give-up: ${quit.map((n) => WHY[n]).join('; ')}.${
         calm.length ? ` The same person had no or very little difficulty with ${listed(calm.map(said))}.` : ''
       }${gray}`,
-    }, () => s.show({ source: source(j) }, { box: 'full' }));
+    };
+    const d = await s.show({ source: source(j) }, { box: 'full' });
     // The journey's view marks each task the state scores as a give-up, the report's black.
     s.diagramView(d, (st) => ({
       marks: Object.fromEntries(
@@ -204,6 +205,6 @@ export default explain({
         ),
       ),
     }));
-    await s.present({ state: { ...this.state, journey: shown.map(({ n, score }): [number, number] => [n, score]) }, runTime: 0.45 });
+    yield { state: { ...this.state, journey: shown.map(({ n, score }): [number, number] => [n, score]) }, runTime: 0.45 };
   },
 });

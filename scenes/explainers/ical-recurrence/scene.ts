@@ -96,7 +96,7 @@ export default explain({
   style: STYLE, headingSize: 0.6,
   model: (): IcalState => ({}),
   shown: {} as DiagramPicture,
-  async narrative(s, options) {
+  async *narrative(s, options) {
     const answer = s.answer;
     const { change, copy } = options;
 
@@ -105,12 +105,12 @@ export default explain({
     const sent = delivery.messages.map(m => m.method);
 
     // ------------------------------------------------------------------ series
-    await s.present({ id: 'series',
+    yield { id: 'series',
       title: 'A weekly stand-up is stored as one VEVENT',
       line: 'DTSTART is the first meeting; RRULE with COUNT=6 makes six.',
       // RFC 5545 §3.3.10, lines 2272–2274: COUNT; DTSTART counts as the first occurrence.
       caption: `Alice runs six weekly meetings. She invites Bob to the third meeting only. Her calendar shows six dates, but it stores a single event record called a VEVENT. DTSTART gives the first meeting, ${long(DTSTART)} 2026 at 09:00 UTC. RRULE repeats it weekly. COUNT=6 includes that first meeting. Sending the whole record would give Bob the entire series.`,
-    });
+    };
     this.state.series = calendarObject(SERIES);
     const masterLength = lines(SERIES).length;
     // Only the latest edit contributes added lines.
@@ -143,20 +143,20 @@ export default explain({
     });
     // A single edit changes both the stored object and the six-week projection.
     const updateCalendar = (state: IcalState, runTime: number) =>
-      s.present({ state, runTime, match: sameWords, staged: false });
+      s.action({ state, runTime, match: sameWords, staged: false });
 
     // ------------------------------------------------------------------ invite
-    await s.present({ id: 'invite',
+    yield { id: 'invite',
       title: 'Inviting Bob to one meeting stores a second VEVENT',
       line: `RECURRENCE-ID ${GUEST_MEETING} ties Bob’s invitation to an existing date.`,
       // RFC 5545 §3.8.4.4, lines 6294–6306: UID names the set, RECURRENCE-ID one instance, by its original start.
       caption: `Bob is coming to the third meeting. Alice still needs all six dates. Her app keeps the repeating record (the master) and adds an exception (an override). Two fields tell the app what to replace. The UID identifies the series. RECURRENCE-ID identifies one meeting by its original start, ${GUEST_MEETING}. Bob gets that override without the master, so his calendar has no rule to generate the other dates.`,
-    });
+    };
     await updateCalendar({ ...this.state, invite: calendarObject(INVITED) }, 0.45);
 
     // ------------------------------------------------------------------ change
     const guestMeeting = bob.meetings.find(m => m.slot === GUEST_MEETING);
-    await s.present({ id: 'change',
+    yield { id: 'change',
       predict: {
         prompt: 'Rebuild week three using only what Bob received. What remains on this server?',
         options: ['Meeting', 'Cancelled meeting', 'No entry'],
@@ -183,7 +183,7 @@ export default explain({
             ? // RFC 5545 §3.8.5.1, lines 6630–6634: the set is the rule's starts with the EXDATEs taken out.
               `Alice cancels the third meeting. Her app adds EXDATE:${GUEST_MEETING} to the first VEVENT and deletes the override that invited Bob. COUNT=6 still counts the excluded start, because RFC 5545 generates the rule’s starts first and then removes EXDATEs, so ${numberWord(alice.meetings.length)} meetings remain.`
             : 'Alice changes nothing else, so the object keeps two VEVENTs. A calendar takes all six starts from the rule, then puts the override in place of the start that equals its RECURRENCE-ID. Five meetings come from the first VEVENT and one from the second.',
-    });
+    };
     await updateCalendar({ ...this.state, change: { ...alice, change } }, change === 'none' ? 0.3 : 0.45);
     if (change === 'none') s.opening(...codeView.current.code.lines.slice(0, masterLength));
 
@@ -224,19 +224,20 @@ export default explain({
         opening: ['copies-weeks'],
       };
     };
-    if (copy === 'organiser') await s.present([copiesStep()]);
+    if (copy === 'organiser') yield s.steps([copiesStep()]);
 
     // ------------------------------------------------------------------ schema
     // A detail step: before Alice's copy, which counts its parts on the schema, or after Bob's.
-    const schemaStep = async () => {
-      const drawn = await s.present({ id: 'schema',
-        kind: 'detail',
+    const schemaStep = async function* (this: typeof s.scene) {
+      yield { draw: [], id: 'schema',
+        kind: 'detail' as const,
         title: 'One UID: at most one master, any number of overrides',
         line: 'At a line’s end, a bar is one, a circle zero, a crow’s foot many.',
         // RFC 4791 §4.1, lines 479–487.
         caption:
           'The storage rules explain why Bob can keep one occurrence without Alice’s master rule. Marks at a line’s ends say how many: a bar is one, a circle zero, a crow’s foot many. RFC 4791 puts every VEVENT with one UID in one calendar object: the master, which it defines as the one without RECURRENCE-ID, and the overrides, which may be stored without it, as Bob’s is.',
-      }, () => s.show({ source: erSource('rfc') }, { box: FULL }));
+      };
+      const drawn = await s.show({ source: erSource('rfc') }, { box: FULL });
       this.state.schema = { relations: schema('rfc') };
       s.diagramView(drawn, (_st, shown) => shown);
       return drawn;
@@ -248,24 +249,24 @@ export default explain({
     const parts = `${n.masters ? `one master with ${counted(n.rrules, 'RRULE', { words: true })} and ${counted(n.exdates, 'EXDATE', { words: true })}` : 'no master'}, and ${counted(n.overrides, 'override', { words: true })}`;
     // `components`: the VEVENTs the copy holds, which Bob's stored object lists.
     const copyState = { copy, ...mine };
-    const schemaView = copy === 'organiser' ? await schemaStep() : undefined;
+    const schemaView = copy === 'organiser' ? yield* schemaStep.call(this) : undefined;
     if (schemaView) {
-      await s.present({ id: 'copy',
+      yield { id: 'copy',
         title: `Alice’s copy: ${counted(n.vevents, 'VEVENT', { words: true })}, one UID`,
         line: `${n.masters ? 'One master' : 'No master'} and ${counted(n.overrides, 'override', { words: true })}; her calendar shows ${numberWord(copyState.meetings.length)} meetings.`,
         caption: `The server stores Alice’s object as her app saved it: ${parts}, ${n.vevents > 1 ? 'all ' : ''}with UID standup. The notes on the schema count each part, and parts her copy lacks are dimmed. Bob’s copy is different: ${answer}.`,
-      });
+      };
       this.state.copy = copyState;
       const entities = [
         ['MASTER', n.masters, 'master'], ['OVERRIDE', n.overrides, 'override'],
         ['RRULE', n.rrules, 'RRULE'], ['EXDATE', n.exdates, 'EXDATE'],
       ] as const;
-      await s.present({ shown: {
+      yield { shown: {
         dim: ['entity:CALENDAR_OBJECT', ...entities.flatMap(([id, k]) => k ? ['entity:' + id] : [])],
         notes: entities.map(([id, k, word]) => ({
           id: 'entity:' + id, text: k ? counted(k, word) : `no ${word}`, side: 'above' as const,
         })),
-      } });
+      } };
     } else {
       /** Bob's stored object and the meetings his calendar shows, drawn from the step's state alone. */
       const bobsCopy = (st: { copy: typeof copyState }, s: DrawContext) =>
@@ -309,11 +310,11 @@ export default explain({
         example: { copy: copyState, messages: sent },
         draw: bobsCopy,
       };
-      await s.present([copyStep]);
+      yield s.steps([copyStep]);
     }
     // Bob's copy comes first, then the two copies side by side, then the schema as a detail; Alice's copy was drawn on it.
-    if (copy === 'guest') await s.present([copiesStep()]);
-    const er = schemaView ?? await schemaStep();
+    if (copy === 'guest') yield s.steps([copiesStep()]);
+    const er = schemaView ?? (yield* schemaStep.call(this));
 
     // ------------------------------------------------------------------ server
     const refused = Object.fromEntries(
@@ -322,15 +323,15 @@ export default explain({
         validate(SERVER_CASES[k]).map((r) => r.message),
       ]),
     );
-    await s.present({ id: 'server',
-      kind: 'detail',
+    yield { id: 'server',
+      kind: 'detail' as const,
       title: 'The server refuses a second master or a second RRULE',
       line: 'It answers 415, though RFC 5545 says just that RRULE SHOULD NOT repeat.',
       // sabre/dav Plugin.php:843–874; sabre/vobject VCalendar.php:448–455, Component.php:626–647.
       // RFC 5545 §3.8.5.3, lines 6808–6812: RRULE SHOULD NOT repeat; the set is then undefined.
       caption:
         'Baïkal, running sabre/dav, checks each object saved to it and answers 415 to two VEVENTs without RECURRENCE-ID or to two RRULEs in one VEVENT. RFC 5545 recommends against a repeated RRULE, saying it SHOULD NOT occur, but does not forbid it; sabre is stricter, so the RRULE line now allows at most one. Bob’s copy, with no master, is accepted.',
-    });
+    };
     // The edit, replayed on the schema: the RRULE relationship is removed and added back as zero or one.
     const relations = schema('sabre');
     const rule = relations.find(r => r.to === 'RRULE')!;
@@ -340,14 +341,14 @@ export default explain({
       { kind: 'add_relation', from: rule.from, to: rule.to, leftCard: rule.left, rightCard: rule.right, label: rule.label },
     ] as const;
     // The notes and dimming go first, since the live schema the morph moves shows neither; it takes the edit, then its view shows it again.
-    if (schemaView) await s.present({ shown: {} });
+    if (schemaView) yield { shown: {} };
     await s.liveDiagram(er, () => er.morph({ source: erSource('sabre') }, { ops }));
-    await s.present({ shown: {
+    yield { shown: {
       notes: [
-        { id: 'entity:MASTER', text: 'a second one: 415', side: 'above' },
-        { id: 'entity:RRULE', text: 'a second one: 415', side: 'above' },
+        { id: 'entity:MASTER', text: 'a second one: 415', side: 'above' as const },
+        { id: 'entity:RRULE', text: 'a second one: 415', side: 'above' as const },
       ],
-    } });
+    } };
     this.state.server = { relations, refused };
   },
 });

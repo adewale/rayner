@@ -19,7 +19,7 @@ function painted(L: number, C: number, h: number): string {
  * The opening: the shade's colour that goes furthest past sRGB, as written and as an sRGB screen paints
  * it. The comparison is the same whichever screen the reader picks; the screen decides the last step.
  */
-export function frames(stage: Stage, sum: Summary, screen: Space, opts?: StagedStepsOptions): Promise<void> {
+export function frames(stage: Stage, sum: Summary, screen: Space, opts?: StagedStepsOptions) {
   const { shade, rows } = sum;
   const most = rows.find((r) => r.family === sum.mostOfSrgb.family)!;
   const preview = painted(most.L, most.C, most.h);
@@ -27,7 +27,7 @@ export function frames(stage: Stage, sum: Summary, screen: Space, opts?: StagedS
   const name = `${most.family}-${shade}`;
   const pair = rows.filter(r => r.family === 'lime' || r.family === 'cyan');
   const leader = pair.reduce((a, b) => a.ofSrgb > b.ofSrgb ? a : b);
-  return stage.present([
+  return stage.steps([
     {
       id: 'two-colours',
       title: `Lime or cyan at shade ${shade}?`,

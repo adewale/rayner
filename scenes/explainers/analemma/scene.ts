@@ -14,11 +14,11 @@ export default explain({
   style: 'github-light', headingSize: 0.6,
   model: (): State => ({ ...earth, ...expose(0) }),
   shown: { level: false },
-  async narrative(s) {
+  narrative(s) {
     // The clock can move over a finished exposure without retaking it.
     const exposure = s.observe(observations);
     const sun = s.observe((st: State) => st.day === st.through ? exposure(st).at(-1)! : noon(st.day, st));
-    await s.present([
+    return s.steps([
       { id: 'camera', title: 'One photo every day at noon',
         line: 'Face south. Keep the camera still and the clock on GMT.',
         caption: 'Imagine taking a photograph every day at noon from the same spot in Greenwich. On 1 January the Sun sits just left of due south. The chart stretches that small sideways displacement. Its centre line marks south, where the Sun crosses at sundial noon.' },

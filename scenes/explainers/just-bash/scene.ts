@@ -52,28 +52,28 @@ export default explain({
   headingSize: 0.6, style: STYLE,
   model: (): BashState => ({}),
   shown: {} as BashShown,
-  async narrative(s) {
+  async *narrative(s) {
     const ink = s.look.ink,
       accent = s.look.emphasis;
     const old: Shell = { fs: {}, steps: 0 };
     const focus = (lines: number | [number, number]) =>
-      s.present({ shown: { ...this.shown, focus: { lines } }, runTime: 0.4 });
+      s.action({ shown: { ...this.shown, focus: { lines } }, runTime: 0.4 });
     // As the command runs, keep the route already taken and each result beside its command.
     const route = (d: Diagram) => {
       const view = s.diagramView(d, (_, shown) => shown);
       const note = (next: PictureNote) => {
         const notes = [...(this.shown.notes ?? []), next];
-        return s.present({ shown: { ...this.shown, notes }, runTime: 0.45 });
+        return s.action({ shown: { ...this.shown, notes }, runTime: 0.45 });
       };
       const walk = async (hops: [string, string][], color?: string) => {
         await d.walk(hops);
         const marks = { ...this.shown.marks, ...d.trail(hops, color) };
-        await s.present({ shown: { ...this.shown, marks }, runTime: 0.45 });
+        await s.action({ shown: { ...this.shown, marks }, runTime: 0.45 });
       };
       return { view, note, walk };
     };
     // ── command: a line of text and a shell value ──────────────────────
-    await readerFrames(s, s.answer, { kind: 'short' });
+    yield readerFrames(s, s.answer, { kind: 'short' });
     const echo = PIPELINE[0].join(' '), tr = PIPELINE[1].join(' ');
     const parts: [string, string][] = [
       [echo, 'command'],
@@ -83,15 +83,15 @@ export default explain({
       [FILE, 'file'],
     ];
     const { line, roles } = commandLine(parts, ink, accent, s.look.soft);
-    await s.present({ id: 'command',
-      kind: 'detail',
+    yield { id: 'command',
+      kind: 'detail' as const,
       title: 'A command line and the empty shell it runs on',
       line: 'Two commands, a pipe and a redirect; the shell starts with no files.',
       caption:
         'Read | as “pass this text to the next command” and > as “save the result in a file”. The text takes a short trip through the pipeline. The file has to survive it. This teaching shell keeps files in memory, inside a shell value. Other shell libraries can handle writes differently.',
       draw: line, runTime: 0.5,
-    });
-    await s.present({ add: roles, runTime: 0.5 });
+    };
+    yield { add: roles, runTime: 0.5 };
     await s.code((_, shown) => ({
       key: 'api', at: BOTTOM, size: 0.3, lit: shown.focus,
       lines: [
@@ -102,19 +102,20 @@ export default explain({
     }));
     await focus(0);
     // ── parse: the command is a tree ────────────────────────────────────
-    const ast = await s.present({ id: 'parse', shown: {},
-      kind: 'detail',
+    yield { draw: [], id: 'parse', shown: {},
+      kind: 'detail' as const,
       title: 'Which command gets the redirect?',
       line: 'Echo and tr sit under the pipeline; the redirect is not a command.',
       caption:
         'A script holds a pipeline of two commands, echo and tr; the redirect records where the final output goes. The tree becomes the arguments the executor receives.',
-    }, () => s.show(
+    };
+    const ast = await s.show(
       {
         source:
           `graph TD\nScript[Script] --> Pipeline[Pipeline]\nPipeline --> Echo[${echo}]\nPipeline --> Tr[${tr}]\nScript --> Redirect[redirect to ${FILE}]`,
       },
       { box: 'main' },
-    ));
+    );
     const astRoute = route(ast);
     await s.code((_, shown) => ({
       key: 'call', at: 'side', size: 0.3, lit: shown.focus,
@@ -122,7 +123,7 @@ export default explain({
         `  ${i ? ' ' : '['}[${args.map(q).join(', ')}]${i === PIPELINE.length - 1 ? ']' : ''},`), `  "${FILE}")`],
     }));
     const builtin = { color: ast.emphasis, as: 'marked' };
-    await s.present({ shown: { ...this.shown, marks: { Echo: builtin, Tr: builtin } }, runTime: 0.45 });
+    yield { shown: { ...this.shown, marks: { Echo: builtin, Tr: builtin } }, runTime: 0.45 };
     await focus([1, PIPELINE.length]);
     await astRoute.note({ id: 'Redirect', text: 'not a command', side: 'below' });
     // ── reduce: stdout threads through the builtins ─────────────────────
@@ -130,13 +131,14 @@ export default explain({
       pipelineResult = exec(old, PIPELINE),
       afterTr = pipelineResult.stdout;
     const pipeline = `graph LR\nInput[empty stdin] --> Echo[${echo}]\nEcho --> Tr[${tr}]\nTr --> `;
-    const flow = await s.present({ id: 'reduce', shown: {},
-      kind: 'detail',
+    yield { draw: [], id: 'reduce', shown: {},
+      kind: 'detail' as const,
       title: 'Where does HELLO come from?',
       line: `Echo sets stdout to ${q(afterEcho)}; tr turns it into ${q(afterTr)}.`,
       caption:
         'Read stdout as the text a command produces. Start with an empty string. Echo replaces it with hello and a newline. The loop hands that string to tr, which uppercases it. That is what “reduce” means here. Each command takes the previous result and supplies the next one.',
-    }, () => s.show({ source: pipeline + 'Output[stdout]' }, { box: TOP }));
+    };
+    const flow = await s.show({ source: pipeline + 'Output[stdout]' }, { box: TOP });
     const flowRoute = route(flow);
     await s.code((_, shown) => ({
       key: 'loop', at: BOTTOM, size: 0.3, lit: shown.focus,
@@ -157,15 +159,15 @@ export default explain({
     await flowRoute.walk([['Tr', 'Output']]);
     this.state = { oldShell: old, newShell: pipelineResult.shell, stdout: afterTr };
     // ── redirect: the write lands in a new value ────────────────────────
-    await s.present({ id: 'redirect',
+    yield { id: 'redirect',
       title: 'The redirect writes into a copy, and exec returns the copy',
       line: `The returned shell holds ${FILE}; the original still has no files.`,
       caption:
         'The same two commands produce HELLO either way. Without the redirect, HELLO goes to stdout. With it, stdout is empty and shout.txt holds that text in the returned shell. Even the step count on the original stays at 0. A second write must start from the returned shell to keep both files.',
-    });
+    };
     // The code panel goes, and the diagram's notes and trail with it; the live diagram takes the edit.
     await s.clearOverlays();
-    await s.present({ shown: {}, runTime: 0.3 });
+    yield { shown: {}, runTime: 0.3 };
     await s.liveDiagram(flow, () => flow.morph({
       source: pipeline + `File[${FILE}]`,
     }));
@@ -191,30 +193,31 @@ export default explain({
         ],
       };
     });
-    await s.present({
+    yield {
       state: { oldShell: old, newShell: run.shell, stdout: run.stdout },
-      shown: { ...this.shown, notes: [{ id: 'File', text: q(run.shell.fs[FILE]!), side: 'below' }] },
+      shown: { ...this.shown, notes: [{ id: 'File', text: q(run.shell.fs[FILE]!), side: 'below' as const }] },
       runTime: 0.45,
-    });
-    await s.present({ shown: { ...this.shown, returned: { row: FILE } }, runTime: 0.4 });
-    await s.present({ shown: { ...this.shown, original: { row: 'files' } }, runTime: 0.4 });
+    };
+    yield { shown: { ...this.shown, returned: { row: FILE } }, runTime: 0.4 };
+    yield { shown: { ...this.shown, original: { row: 'files' } }, runTime: 0.4 };
     // ── lookup: names resolve through a policy ──────────────────────────
     const names = [...PIPELINE.map(([name]) => name), 'cat', 'ls'];
     const builtins = names.filter(n => lookup(n) === 'builtin');
     const unsupported = names.filter(n => !builtins.includes(n));
-    const policy = await s.present({ id: 'lookup', shown: {},
-      kind: 'detail',
+    yield { draw: [], id: 'lookup', shown: {},
+      kind: 'detail' as const,
       title: 'The model runs echo, tr and cat and refuses ls',
       line: 'A name with no branch falls to the last line and throws.',
       caption:
         'Exec dispatches on the command name: echo, tr and cat each have a branch, and any other name, such as ls, falls through to the last line and throws “Unknown model command”.',
-    }, () => s.show(
+    };
+    const policy = await s.show(
       {
         source:
           'graph LR\nName[command name] --> Builtin[look up the builtin]\nBuiltin --> Run[found: run on values]\nBuiltin --> Error[missing: refuse]',
       },
       { box: TOP },
-    ));
+    );
     const policyRoute = route(policy);
     await s.code((_, shown) => ({
       key: 'dispatch', at: BOTTOM, size: 0.3, lit: shown.focus,
@@ -243,16 +246,17 @@ export default explain({
     const chosen = run.shell,
       result = exec(chosen, [['cat', FILE]]),
       other = exec(old, [['cat', FILE]]);
-    await s.present({ id: 'cat', shown: {},
-      kind: 'detail',
+    yield { draw: [], id: 'cat', shown: {},
+      kind: 'detail' as const,
       title: 'cat reads the returned shell',
       line: `The returned shell has ${FILE}, so cat ${prints(result.stdout)}.`,
       caption:
         'cat looks up shout.txt in the shell you pass it. In the returned shell it finds HELLO. In the original the file is missing, and this model prints nothing. An empty file would look the same, so check the file list too.',
-    }, () => s.code([`exec(${'returned'}, [["cat", "${FILE}"]])`], {
+    };
+    await s.code([`exec(${'returned'}, [["cat", "${FILE}"]])`], {
       at: regionBox('top', { bottom: 1.6 }),
       size: 0.4,
-    }));
+    });
     const shellRows = (sh: Shell, out: string): CardRow[] => [
       ['files', files(sh)],
       [FILE, sh.fs[FILE] == null ? 'missing' : q(sh.fs[FILE]!)],
@@ -267,16 +271,16 @@ export default explain({
       rows: shellRows(field(st, 'newShell'), newResult),
     }));
     await this.play(new Transform(oldCard, faded(oldCard), { runTime: 0.4 }));
-    await s.present({ shown: { ...this.shown, returned: { row: 'cat stdout' } }, runTime: 0.4 });
+    yield { shown: { ...this.shown, returned: { row: 'cat stdout' } }, runTime: 0.4 };
     this.state.cat = result.stdout;
     // ── lesson: the shell as a chain of values ──────────────────────────
 
-    await s.present({ id: 'lesson', draw: [],
+    yield { id: 'lesson', draw: [],
       title: 'Keep the returned shell: the caller holds both and can cat either',
       line: `On s1 cat ${prints(newResult)}, on s0 it ${prints(oldResult)}; s0.fs is still ${JSON.stringify(old.fs)}.`,
       caption:
         'exec returns a new shell s1 and leaves s0 alone. Only s1 holds the file. The next cat can read HELLO because it receives s1. Giving it the original shell would take it back to the moment before the write.',
-    });
+    };
     this.shown = {};
     // The caller's shells, drawn from the session: each command line is an event of a machine whose model is exec.
     this.state = sessionOfShells();
@@ -291,7 +295,7 @@ export default explain({
       if (said.length && said.join(' ') !== `files: ${files(old)}`) return `the picture says s0 holds ${said.join(' ')}`;
       return true;
     });
-    await s.present({ add: (st, drawing) => shellsPicture(having(st, 'shells', 'cats'), drawing), describe: () => shellsWords(session()), runTime: 0.4 });
+    yield { add: (st, drawing) => shellsPicture(having(st, 'shells', 'cats'), drawing), describe: () => shellsWords(session()), runTime: 0.4 };
     // The script's code, its focus bar on the line the lesson runs next: shown, set between replays. The cat
     // command is named once, so each line fits one of the live step's phone close-ups whole and reads there.
     const script: { line: string; event?: BashEvent }[] = [
