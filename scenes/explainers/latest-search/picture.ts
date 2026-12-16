@@ -69,7 +69,7 @@ export function timeline(s: DrawContext, lifetimes: readonly Life[], tracks: rea
   );
   // Share event numbers between the request bars, the page tracks and their spoken description.
   for (let tick = 0; tick <= now; tick++)
-    parts.push(keyed(label(s, String(tick + 1), { at: [tickX(tick) - 0.3, axisY - 0.4], color: s.look.soft, size: 0.56 }), `event:${tick}`));
+    parts.push(keyed(label(s, String(tick + 1), { at: [tickX(tick) - 0.3, axisY - 0.4], color: s.look.soft, size: 0.62 }), `event:${tick}`));
   const landings = lifetimes.flatMap((l) => (l.land === null ? [] : [l.land]));
   if (tracks.length) {
     for (const { query, land } of lifetimes) {
