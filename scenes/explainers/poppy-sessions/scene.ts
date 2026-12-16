@@ -1,6 +1,6 @@
 import { AnimationGroup } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import { answerOf, setting, explain, Machine } from '../../../explain/index.ts';
+import { setting, explain, Machine } from '../../../explain/index.ts';
 import type { Transition } from '../../../explain/index.ts';
 import { POPPY_STAGE, beats, flight, storyPlayer, storyStates } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
@@ -175,7 +175,7 @@ export default explain({
         options: ['Key expiry', 'Request age', 'Neither'],
         answer: lateVerdict.failed === 'time' ? 'Request age' : lateVerdict.failed === 'delegation' ? 'Key expiry' : 'Neither',
       },
-      caption: `${answerOf(this)}. The agent uses its long-term private key to sign a pass called a delegation. It names a temporary key and expires within 24 hours, here at 06:00. The agent signs each request with that temporary key. The shop checks the pass first and the request second. The pass itself names neither you nor the shop.`,
+      caption: `${s.answer}. The agent uses its long-term private key to sign a pass called a delegation. It names a temporary key and expires within 24 hours, here at 06:00. The agent signs each request with that temporary key. The shop checks the pass first and the request second. The pass itself names neither you nor the shop.`,
     });
     await showTicket(ALL_SHOWN);
 

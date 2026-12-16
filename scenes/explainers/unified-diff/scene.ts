@@ -1,6 +1,6 @@
 import { Group, Line, Brace, Create, FadeIn, FadeOut, Succession, SurroundingRectangle, Text, Transform, diffLines, keyed } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import { explain, setting, answerOf } from '../../../explain/index.ts';
+import { explain, setting } from '../../../explain/index.ts';
 import { emphasised } from '../../../explain/drawing.ts';
 import { BEFORE, COPIES, HUNK as hunk, LOOKALIKE, NAME, PATCH, WIDE, apply, attempt, header, oldSide, sectionAt } from './model.ts';
 import type { PatchState } from './model.ts';
@@ -87,7 +87,7 @@ export default explain({
     await s.present({ id: 'apply',
       title: 'In the author’s file the hunk is where its header says',
       line: `Lines ${hunk.oldStart} to ${oldEnd} become lines ${hunk.newStart} to ${newEnd}: +${hunk.newStart},${hunk.newLines}.`,
-      caption: `Compare the ends of the brace. The port at line ${made.at} stays put. Replacing one workers line with two lines moves the timeout from line ${oldEnd} to line ${newEnd}. The header gives both ranges for the author’s file. What if your copy differs? ${answerOf(this)}.`,
+      caption: `Compare the ends of the brace. The port at line ${made.at} stays put. Replacing one workers line with two lines moves the timeout from line ${oldEnd} to line ${newEnd}. The header gives both ranges for the author’s file. What if your copy differs? ${s.answer}.`,
     });
     this.state = made;
     const author = file.edit(made);

@@ -1,4 +1,4 @@
-import { answerOf, explain } from '../../../explain/index.ts';
+import { explain } from '../../../explain/index.ts';
 import { date, earth, noon, observations, sundial, TILT, YEAR } from './model.ts';
 import type { State } from './model.ts';
 import { sky, dial } from './picture.ts';
@@ -56,7 +56,7 @@ export default explain({
         change: { tilt: 0 }, runTime: 2.5 },
       { id: 'return', title: 'Our uneven eight',
         line: 'Watch the tilt return first, then the change in orbital speed.',
-        caption: answerOf(this) + '. Tilt changes the Sun’s height and the rhythm of solar noon. The changing speed along our slightly oval orbit adds a second timing shift. Sometimes the two shifts reinforce each other and sometimes they cancel. That’s why one loop opens wider.',
+        caption: s.answer + '. Tilt changes the Sun’s height and the rhythm of solar noon. The changing speed along our slightly oval orbit adds a second timing shift. Sometimes the two shifts reinforce each other and sometimes they cancel. That’s why one loop opens wider.',
         stateAt: t => ({ day: 126, through: YEAR, tilt: TILT * Math.min(1, 2*t), eccentricity: earth.eccentricity * Math.max(0, 2*t-1) }), runTime: 5 },
     ], { draw: [
       (st, c, shown) => sky(st, c, exposure(st), sun(st), shown.level),

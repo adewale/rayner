@@ -53,7 +53,7 @@ export interface ExplainerMeta {
   title?: string;
   /** The BCP 47 language of titles, captions and on-stage text (default `en`). */
   lang?: string;
-  /** Listed under the transcript. */
+  /** Listed under Sources. */
   sources?: readonly string[];
   /** Scripts, faces, styles or maths the build cuts lettering for. */
   lettering?: LetteringRequest;
@@ -75,7 +75,7 @@ export interface ExplainerMeta {
   /**
    * Questions a reader should be able to answer afterwards, each with its answer (at most six): the
    * script's `## Check yourself` list. The player asks them after the last step, with each answer
-   * behind a disclosure; the transcript and `describeExplainer` carry them too.
+   * behind a disclosure; `describeExplainer` carries them too.
    */
   questions?: readonly { question: string; answer: string }[];
   /** What the model is checked against, shown under the sources; each file it names in backticks must be in the explainer's folder. */
@@ -296,8 +296,7 @@ export function withSettings<C extends ExplainerClass>(Source: C, values: Settin
 
 /**
  * A scenario as readers see it, "Label: option · Label: option"; empty for a scene without
- * settings. `setting` names one setting, in English unless given a language's (embed-strings.ts
- * scenarioNameIn).
+ * settings. `setting` names one setting, in English unless given the player’s formatter.
  */
 export function scenarioName(Scene: ExplainerClass, values: Settings,
   setting: (label: string, option: string) => string = (label, option) => `${label}: ${option}`): string {

@@ -2,7 +2,7 @@ import type { Scene } from '../../../src/index.ts';
 import type { Evidence, Box } from '../../../src/index.ts';
 import { table } from '../../../explain/drawing.ts';
 import { FadeOut } from '../../../src/index.ts';
-import { explain, setting, regionBox, answerOf, having } from '../../../explain/index.ts';
+import { explain, setting, regionBox, having } from '../../../explain/index.ts';
 import type { DiagramPicture, DrawContext, Side, View } from '../../../explain/index.ts';
 import { type Repo, parseTree } from './model.ts';
 import { objectLines, secondCommit } from './objects.ts';
@@ -86,7 +86,7 @@ export default explain({
   model: (): GitState => ({}),
   shown: {} as GitShown,
   async narrative(s, options) {
-    const answer = answerOf(this);
+    const answer = s.answer;
     const which = options.change,
       add = which === 'add',
       emphasis = s.look.emphasis,

@@ -4,7 +4,7 @@
 - **Answer:** Earth’s tilt makes the eight and its oval orbit makes the loops unequal
 - **Changed condition:** keep the same year of clock noons and make the orbit circular. The eight survives with equal loops. Stand the axis upright as well and all the dots coincide.
 - **Reader's own work:** compare February with November, return to the same height in May and August on a circular orbit, then go back one step from the single dot to see what tilt alone contributes.
-- **Checked against:** a separate 2026 solar ephemeris calculation (Meeus, Astronomical Algorithms, 2nd ed., chapter 25, implemented in ../henge/model.ts), the circular orbit’s symmetries and the zero-tilt limit.
+- **Checked against:** `model.test.ts` checks a separate 2026 solar ephemeris calculation (Meeus, Astronomical Algorithms, 2nd ed., chapter 25, implemented in ../henge/model.ts), the circular orbit’s symmetries and the zero-tilt limit.
 - **Grounding:** live: the separate Meeus solar ephemeris in the Manhattanhenge example for all 365 Greenwich noons of 2026
 - **Leaves out:** a level of precision needed for timekeeping. The model repeats a 365-day year, fixes perihelion on 3 January, approximates the orientation and shape of the orbit and ignores atmospheric refraction, parallax, precession and short-term changes of rotation. The left view uses a fixed camera aimed at the celestial equator and enlarged Sun markers over a schematic roofline. The chart plots declination against the difference between apparent and mean solar time. Its horizontal scale is enlarged. Dates on the circular orbit identify corresponding days in the experiment.
 

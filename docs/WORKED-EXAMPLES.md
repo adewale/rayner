@@ -427,12 +427,12 @@ export default explain({
     return [
       {
         id: 'start', title: 'Move the tower from A to C',
-        caption: 'The tower has to travel from A to C. We can lift just the top disk of a pile and set it on an empty peg or a larger disk. So the biggest disk, buried at the bottom of A, has to wait while we find a home for everything above it.',
+        caption: 'Move one top disk at a time, onto an empty peg or onto a larger disk. The biggest disk sits at the bottom of A. Before it can move, every smaller disk needs somewhere else to go.',
         predict: { prompt: `Where must the smaller disks wait so disk ${n} can go straight to C?`, options: pegs, answer: spare },
       },
       {
         id: 'clear', title: 'Park the smaller tower on B', send: clear, live: true,
-        caption: `Disk ${n} needs a clear path from A to C. Nothing can stay on top of it, and even the smallest disk on C would block its landing. That leaves B. We can borrow C along the way, but by the time the largest disk moves, all ${n - 1} smaller disks must form a tower on B.`,
+        caption: `Disk ${n} needs a clear path from A to C. Nothing can stay on top of it. C must be empty because even the smallest disk would block the landing. That leaves B for all ${n - 1} smaller disks. We can borrow C along the way.`,
       },
       {
         id: 'largest', title: `Disk ${n} goes to C`, send: [largest], live: true,

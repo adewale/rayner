@@ -993,7 +993,7 @@ test('the regions meant to sit side by side never overlap', () => {
 
 test('the explain entry point exports exactly its documented names', async () => {
   assert.deepEqual(Object.keys(await import('../explain/index.ts')).sort(), [
-    'Diagram', 'Machine', 'answerOf', 'explain', 'having', 'isRefusal', 'mermaid', 'refuse', 'regionBox', 'setting', 'stage', 'tweenState', 'view',
+    'Diagram', 'Machine', 'explain', 'having', 'isRefusal', 'mermaid', 'refuse', 'regionBox', 'setting', 'stage', 'view',
   ]);
   // The tooling went to rayner/testing.
   assert.deepEqual(Object.keys(await import('../explain/testing.ts')).sort(), [
@@ -1024,7 +1024,7 @@ test('assertSteps passes when the named steps appear in order with others betwee
 test('the testing helpers name a missing step, and find no snapshots where none are pinned', async () => {
   const trace = { steps: [{ step: 'first' }, { step: 'second' }] };
   assert.throws(() => pictureWordsAt(trace, 'third'), /pictureWordsAt\(\): the trace has no step "third"/);
-  assert.deepEqual(pictureWordsAt(trace, 'second'), { summary: '', full: '', transcript: '' });
+  assert.deepEqual(pictureWordsAt(trace, 'second'), { summary: '', full: '' });
   assert.deepEqual(await loadSnapshots('test/fixtures/no-such-explainer'), {});
 });
 

@@ -318,9 +318,6 @@
         {
           "label": "stateAt",
           "pattern": "\\bstateAt:"
-        },
-        {
-          "name": "tweenState"
         }
       ]
     },

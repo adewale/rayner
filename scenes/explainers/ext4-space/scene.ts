@@ -1,6 +1,6 @@
 import { FadeOut } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
-import { explain, regionBox, mermaid, answerOf, having } from '../../../explain/index.ts';
+import { explain, regionBox, mermaid, having } from '../../../explain/index.ts';
 import type { DiagramPicture, View } from '../../../explain/index.ts';
 import {
   BLOCK,
@@ -134,7 +134,7 @@ export default explain({
   model: (options): Ext4State => ({ disk: { size: options.size, label: SIZES[options.size].label, reserve: Number(options.reserve) } }),
   shown: {} as Ext4Shown,
   async narrative(s) {
-    const answer = answerOf(this);
+    const answer = s.answer;
     const { size, label: name, reserve: m } = this.state.disk;
 
     const all = (Object.keys(SIZES) as Size[]).map(k => ({ k, label: SIZES[k].label, x: space(SIZES[k].bytes, m) }));

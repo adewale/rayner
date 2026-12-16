@@ -4,7 +4,7 @@
 
 Before writing code, try the explanation in two sentences. “As text, 10 starts with 1, so it comes before 9. Compare the numbers instead and 9 comes first.” This tells you what to draw. Keep the input fixed and show what the comparison sees. Then try 25 and 4. Can the reader use the same rule again?
 
-Try reading the same step three ways. Watch 10 move ahead of 9. Open **Transcript** and check that someone reading without the picture can tell which digits were compared. Then print the page. The order before and after should be clear from the still pictures, and the caption should explain why it changed. Repair the original step whenever one of these readings fails.
+Watch 10 move ahead of 9. Pause there. Can you tell which digits were compared, and why that put the larger number first? Check that the caption and the picture description still give you the reason when you skip the animation.
 
 You can follow it without having read the tutorial. Do each step in a terminal as you read: the guide is ordered so that every command's output matches what is printed here.
 
@@ -65,7 +65,7 @@ npx rayner init --blank sort-as-text --question "How does sort() order [10, 9, 1
 npx rayner check sort-as-text/scene.ts --json
 ```
 
-The first command makes a folder, `sort-as-text`, holding `script.md`, `model.ts`, `model.test.ts` and `scene.ts`. The question is the script's heading. Each `TODO:` says what to write. Start with a single function that returns the values to show. The starter draws one row for each field. In the step that reveals the answer, include the script’s Answer sentence. The script-backed example in section 7 uses `answerOf(this)` to read that sentence.
+The first command makes a folder, `sort-as-text`, holding `script.md`, `model.ts`, `model.test.ts` and `scene.ts`. The question is the script's heading. Each `TODO:` says what to write. Start with a single function that returns the values to show. The starter draws one row for each field. In the step that reveals the answer, include the script’s Answer sentence. The script-backed example in section 7 uses `s.answer` to read that sentence.
 
 The second command is the one you will run after every change. `check` runs the model's test, then plays every step of every scenario and tests the result. While placeholders remain it fails, and lists them in the order to write them:
 
@@ -431,7 +431,7 @@ Replace `sort-as-text/scene.ts` with this:
 
 <!-- sort-as-text/scene.ts -->
 ```ts
-import { Machine, answerOf, setting, explain } from 'rayner/explain';
+import { Machine, setting, explain } from 'rayner/explain';
 import { beats, flight } from 'rayner/drawing';
 import { EVENTS, bound, next, sorted, start, type State } from './model.ts';
 import { drawSort } from './picture.ts';
@@ -468,8 +468,8 @@ export default explain({
       },
       line: asText ? '10 stays ahead of 9. 1 passes them both.' : '10 starts ahead of 9 and finishes behind it.',
       caption: asText
-        ? `With no compare function, ${answerOf(this)}. The string "1" comes first because it is a prefix of "10". Comparing "10" with "9" stops at the first digit. The "1" in "10" puts it ahead of "9". A longer string can come earlier.`
-        : `With no compare function, ${answerOf(this)}, and 10 would go before 9. (a, b) => a - b compares them as numbers: 9 minus 10 is negative, so 9 comes before 10. A positive result would put 9 after 10.`,
+        ? `With no compare function, ${s.answer}. The string "1" comes first because it is a prefix of "10". Comparing "10" with "9" stops at the first digit. The "1" in "10" puts it ahead of "9". A longer string can come earlier.`
+        : `With no compare function, ${s.answer}, and 10 would go before 9. (a, b) => a - b compares them as numbers: 9 minus 10 is negative, so 9 comes before 10. A positive result would put 9 after 10.`,
     });
 
     // The reader's buttons: each puts a number on the end of the array. Its sorted box flies down
@@ -510,7 +510,7 @@ Why control the drawing directly here? Readers can add numbers only after the tw
 **A step.** Use `await s.present({ id, title, line, caption })` to begin each step. It continues until the next call.
 
 - **`ask`** brings the picture in with `s.present`. Its `predict` gives the reader the three buttons. The `answer` is computed from the model, the zero-based position `sorted(values, compare).indexOf(10)`, and never typed, so it changes with the setting: "Between 1 and 9" with no compare function, "Last" with `a - b`. The next step reveals it. `check` fails a prediction whose answer is not one of its options, or that no later step reveals.
-- **`answer`** sets `change: { sorted: true }`, and the sorted row appears. Its caption takes the script's Answer through `answerOf(this)`, so the sentence is written in one place. Both scenarios' captions say it, which is what `check` looks for.
+- **`answer`** sets `change: { sorted: true }`, and the sorted row appears. Its caption takes the script's Answer through `s.answer`, so the sentence is written in one place. Both scenarios' captions say it, which is what `check` looks for.
 - **`add`** plays `machine.send('add 100')`: the scene presses the first button itself, so the reader sees one number land before they try. A machine is live at the step where it last plays, so this is the step where the page shows a button for each event. `check` explores every state those buttons can reach, 16 here, and draws and tests each one.
 
 Save the file. To watch the page while you work on it, run `npx rayner preview sort-as-text/scene.ts --watch` in a second terminal and open http://127.0.0.1:5174/. It rebuilds when you save.
@@ -586,8 +586,8 @@ The first answer caption tried to say everything:
 
 <!-- draft: caption sort-as-text/scene.ts -->
 ```diff
--        ? `With no compare function, ${answerOf(this)}: it turns each element into a string, then orders the strings by their UTF-16 code units, comparing them one character at a time from the left. "10" begins with "1", which comes before "9", so 10 goes between 1 and 9, whatever the numbers are worth. That is why [10, 9, 1].sort() gives [1, 10, 9], and why sorting numbers by size needs a compare function such as (a, b) => a - b.`
-+        ? `With no compare function, ${answerOf(this)}. The string "1" comes first because it is a prefix of "10". Comparing "10" with "9" stops at the first digit. The "1" in "10" puts it ahead of "9". A longer string can come earlier.`
+-        ? `With no compare function, ${s.answer}: it turns each element into a string, then orders the strings by their UTF-16 code units, comparing them one character at a time from the left. "10" begins with "1", which comes before "9", so 10 goes between 1 and 9, whatever the numbers are worth. That is why [10, 9, 1].sort() gives [1, 10, 9], and why sorting numbers by size needs a compare function such as (a, b) => a - b.`
++        ? `With no compare function, ${s.answer}. The string "1" comes first because it is a prefix of "10". Comparing "10" with "9" stops at the first digit. The "1" in "10" puts it ahead of "9". A longer string can come earlier.`
 ```
 
 <!-- check: caption -->

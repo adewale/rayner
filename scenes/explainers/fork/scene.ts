@@ -1,6 +1,6 @@
 import { Scene } from '../../../src/index.ts';
 import { table } from '../../../explain/drawing.ts';
-import { answerOf, having } from '../../../explain/index.ts';
+import { having } from '../../../explain/index.ts';
 import { Text } from '../../../src/index.ts';
 import type { EndedStep } from '../../../src/index.ts';
 import { explain, regionBox } from '../../../explain/index.ts';
@@ -82,7 +82,7 @@ export default explain({
   model: (): ForkState => ({}),
   shown: {} as DiagramPicture,
   async narrative(s, options) {
-    const answer = answerOf(this);
+    const answer = s.answer;
 
     /** The colours the pictures are drawn in. */
     const colours = s.look;

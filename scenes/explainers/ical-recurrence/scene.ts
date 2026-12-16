@@ -1,6 +1,6 @@
 import { Group, Text, diffLines } from '../../../src/index.ts';
 import type { Box, MatchKey, Mobject } from '../../../src/index.ts';
-import { explain, setting, answerOf } from '../../../explain/index.ts';
+import { explain, setting } from '../../../explain/index.ts';
 import { card, code } from '../../../explain/drawing.ts';
 import type { DrawContext, DiagramPicture } from '../../../explain/index.ts';
 import {
@@ -97,7 +97,7 @@ export default explain({
   model: (): IcalState => ({}),
   shown: {} as DiagramPicture,
   async narrative(s, options) {
-    const answer = answerOf(this);
+    const answer = s.answer;
     const { change, copy } = options;
 
     const delivery = guestCopy(change);

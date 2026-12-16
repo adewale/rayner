@@ -95,7 +95,7 @@ Reader settings serve the stepper. A setting offers another *scenario* of the sa
 - **Declared by the scene.** `settings: [{ id, label, options, default }]`. The scene receives the values in `model(options)` and `narrative(s, options)` and may change its diagrams, captions, numbers and even which steps exist.
 - **Finite and built ahead.** The build runs every combination. Authors run `check` or `review` before publishing; `build` does not repeat validation.
 - **Under the title.** Scenarios are a segmented choice next to what they change. Switching keeps the reader's step, matched by name.
-- **The page is the tile.** The title, the scenarios, the picture, the stepper, the words, the steps, the transcript, the maker's mark and the way out are one bounded object; outside it the page has only background, and in a frame the host's.
+- **The page is the tile.** The title, the scenarios, the picture, the stepper, the words, the steps, the sources, the maker's mark and the way out are one bounded object; outside it the page has only background, and in a frame the host's.
 - **Optional.** The Lantern self-explainer has none, because nothing in it has a scenario worth choosing.
 
 A good setting changes what the reader learns. In OAuth with PKCE, "Show an attacker" adds a step in which a stolen code fails. In the seasons explainer, "Observe from" Tromsø, London, Quito or Sydney shows polar day, Sydney's winter in June and the equator's flat year. In the merge-request explainer, "Follow a request" shows a cache hit or a miss after the change. An earlier prototype let readers switch a diagram's style; that was dropped, because a palette change teaches nothing, and each explainer now has one style chosen for it.
@@ -133,7 +133,7 @@ The command line is the contract: `init`, `preview`, `snapshots`, `check`, `buil
 
 The lessons from [embed.oshineye.dev](https://embed.oshineye.dev/) and its [implementation notes](https://github.com/adewale/embed.oshineye.dev/blob/main/docs/LESSONS_LEARNED.md) are release requirements. An embed is a portable artifact with a stable interface:
 
-- One self-contained HTML file per explainer, readable without JavaScript (poster and transcript), with no runtime network, fonts, storage or cookies.
+- One self-contained HTML file per explainer, with the poster, opening caption and sources available without JavaScript, with no runtime network, fonts, storage or cookies.
 - A raw iframe is the baseline; an optional self-hostable loader sizes it to its content.
 - Step and settings live in the URL, so a link opens one picture, and history restores it.
 - The resize message carries only a height, and the step message only the step, its place and the settings; the parent accepts them only from the expected origin **and** window, and the page accepts a goto message only from its parent at `parentOrigin`, so two embeds on one page cannot resize, hear or move each other.

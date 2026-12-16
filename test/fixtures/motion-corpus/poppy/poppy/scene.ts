@@ -1,5 +1,5 @@
 import { AnimationGroup, Scene } from '../../../src/index.ts';
-import { answerOf, isRefusal, stage, Machine, view } from '../../../explain/index.ts';
+import { isRefusal, stage, Machine, view } from '../../../explain/index.ts';
 import { settingsOf } from '../../../explain/testing.ts';
 import type { ExplainerMeta, Setting, Transition } from '../../../explain/index.ts';
 import { beats, carry, flight, pass } from '../lib/poppy-kit.ts';
@@ -162,7 +162,7 @@ export default class Poppy extends Scene {
     await this.step('seal', {
       title: 'The agent seals what it sends',
       line: 'The seal says which agent is asking, and for which User.',
-      caption: `The agent adds a medium to the cart. The request carries a Session header, drawn as the wax seal, signed with the agent’s published keys. The Company now knows the agent, a User ID and a Session for the cart. The User ID is a pseudonym made for this Company, so the shop still does not know you. ${answerOf(this)}.`,
+      caption: `The agent adds a medium to the cart. The request carries a Session header, drawn as the wax seal, signed with the agent’s published keys. The Company now knows the agent, a User ID and a Session for the cart. The User ID is a pseudonym made for this Company, so the shop still does not know you. ${s.answer}.`,
     });
     await this.play(machine.sendSequence(STORY.slice(1, 2)));
 

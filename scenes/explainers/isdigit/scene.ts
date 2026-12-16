@@ -1,5 +1,5 @@
 import { Text, Group } from '../../../src/index.ts';
-import { explain, setting, answerOf } from '../../../explain/index.ts';
+import { explain, setting } from '../../../explain/index.ts';
 import { callout, card, code } from '../../../explain/drawing.ts';
 import {
   CHARS,
@@ -113,7 +113,7 @@ export default explain({
   style: STYLE, headingSize: 0.6,
   model: (): DigitState => ({}),
   async narrative(s, options) {
-    const scriptAnswer = answerOf(this);
+    const scriptAnswer = s.answer;
     const { char: id, guard } = options;
     const c = CHARS[id];
 

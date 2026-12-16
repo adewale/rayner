@@ -1,5 +1,5 @@
 // meta.watch: the state an author names for readers, and what each step changed of it
-// (player-guidance G1). One formatter serves the player, the transcript, describe
+// (player-guidance G1). One formatter serves the player, describe
 // and check; these tests hold it to independently written expectations.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,12 +11,11 @@ import type { ExplainerMeta } from '../explain/settings.ts';
 const modelWatch = (fields: Record<string, string>): NonNullable<ExplainerMeta['watch']> => Object.entries(fields).map(([key, label]) => ({ source: 'model', key, label }));
 import { checkWatch, watchedReadings, watchedValue } from '../explain/trace.ts';
 import { writeNumber } from '../explain/words.ts';
-import { chromeFor, watchText } from '../app/embed-strings.ts';
 import { describeExplainer } from '../explain/testing.ts';
 import { playerTrace } from '../app/embed-trace.ts';
 import type { ExplainerClass } from '../explain/index.ts';
 import { collectProject } from '../tools/lib/explain-project.ts';
-import { buildExplainer } from '../tools/lib/explain-build.ts';
+import { chromeFor, watchHeading, watchText } from '../app/embed-strings.ts';
 import { checkProject } from '../tools/lib/explain-check.ts';
 import TokenBucket from '../scenes/explainers/token-bucket/scene.ts';
 
@@ -75,7 +74,7 @@ test('a watched value reads as a reader reads it: every kind of value, in Englis
 
 test('writeNumber writes numbers as Intl does in Node for English and French, but from the repository\'s own table, the same in every engine', () => {
   // Intl here is the oracle for the table; the browser's Intl, which writes French groups with
-  // another space in some engines, never runs, so a page and its transcript agree.
+  // another space in some engines, never runs, so the player and report agree.
   const number = fc.oneof(
     fc.double({ noNaN: true, noDefaultInfinity: true }),
     fc.integer({ min: -1e9, max: 1e9 }).map((k) => k / 1000),
@@ -144,8 +143,6 @@ test('a change reads "Label: before → after", "Label: after" or "Label: remove
   assert.equal(watchText(en, { kind: 'change', label: 'Tokens', before: '5' }), 'Tokens: removed');
   assert.equal(watchText(fr, { kind: 'change', label: 'Parts', before: '2', after: '2,5' }), `Parts${NB}: 2 → 2,5`);
   assert.equal(watchText(fr, { kind: 'change', label: 'Parts', before: '2' }), `Parts${NB}: supprimé`);
-  assert.equal(en.changes('Tokens: 5 → 0', 'Allowed: 0 → 5'), 'What changed: Tokens: 5 → 0; Allowed: 0 → 5');
-  assert.equal(fr.changes(`Parts${NB}: 2`, `Quotient${NB}: 1`), `Ce qui a changé${NB}: Parts${NB}: 2${NB}; Quotient${NB}: 1`);
   assert.deepEqual([en.changed, fr.changed], ['What changed', 'Ce qui a changé']);
 });
 
@@ -206,12 +203,11 @@ export default class Hidden extends Scene {
   assert.equal(project.scenarios[0]!.trace.steps[0]!.after.completed, true);
 });
 
-test('the transcript says what each step changed after its caption, and check reports changes and unformatted keys', async () => {
+test('the player says what each step changed after its caption, and check reports changes and unformatted keys', async () => {
   const p = await collect('report', `[{source:'model',key:'count',label:'Count'},{source:'model',key:'box',label:'Box'},{source:'model',key:'only',label:'Only'}]`);
-  const { html } = await buildExplainer(p, join(folder, 'report.html'));
-  assert.ok(html.includes('<p>One.</p><p>What changed: Count: 1</p>'), 'step one');
-  assert.ok(html.includes('<p>Two.</p><p>What changed: Count: 1 → 2</p>'), 'step two, scenario a');
-  assert.ok(html.includes('<p>Two.</p><p>What changed: Count: 1 → 2; Only: yes</p>'), 'step two, scenario b');
+  const lines = p.scenarios.map(({ trace }) => playerTrace(trace, p.Scene.meta?.watch).steps.map(step =>
+    step.watched?.map(row => watchText(chromeFor('en'), row))));
+  assert.deepEqual(lines, [[['Count: 1'], ['Count: 1 → 2']], [['Count: 1'], ['Count: 1 → 2', 'Only: yes']]]);
   const report = (await checkProject(p, join(folder, 'report-check'))) as { scenarios: { settings: Record<string, string>; watch: unknown }[] };
   const b = report.scenarios.find((v) => v.settings.c === 'b')!;
   assert.deepEqual(b.watch, [
@@ -221,20 +217,18 @@ test('the transcript says what each step changed after its caption, and check re
   assert.deepEqual(JSON.parse(await readFile(join(folder, 'report-check', 'report.json'), 'utf8')).scenarios[1].watch, b.watch);
 });
 
-test('a scene without watch has no "What changed" in its transcript and no watch in its check report', async () => {
+test('a scene without watch has no "What changed" in its player and no watch in its check report', async () => {
   const file = join(folder, 'none.ts');
   await writeFile(file, scene('undefined').replace(',watch:undefined', ''));
   const p = await collectProject(file, { write: false });
-  const { html } = await buildExplainer(p, join(folder, 'none.html'));
-  // The bundle carries the words; the transcript has no such line.
-  assert.ok(!html.includes('<p>What changed'));
+  for (const {trace} of p.scenarios) assert.ok(playerTrace(trace, undefined).steps.every(s => !s.watched?.length));
   const report = (await checkProject(p, join(folder, 'none-check'))) as { scenarios: Record<string, unknown>[] };
   assert.ok(report.scenarios.every((v) => !('watch' in v)));
   const d = await describeExplainer(p.Scene, { drawings: false });
   assert.ok(d.scenarios.every((c) => c.steps.every((s) => !('watched' in s))));
 });
 
-test('token-bucket\'s burst step: Tokens left 5 → 0, Accepted 0 → 5 and Rejected R6, in describe and the transcript', async () => {
+test('token-bucket\'s burst step: Tokens left 5 → 0, Accepted 0 → 5 and Rejected R6, in describe and the player', async () => {
   const d = await describeExplainer(TokenBucket as ExplainerClass, { drawings: false });
   assert.equal(d.schema, 1);
   for (const c of d.scenarios) {
@@ -249,15 +243,14 @@ test('token-bucket\'s burst step: Tokens left 5 → 0, Accepted 0 → 5 and Reje
     assert.deepEqual(c.steps[0]!.watched, [], 'the initialized model does not appear as a change in the first step');
   }
   const p = await collectProject('scenes/explainers/token-bucket', { write: false });
-  const { html } = await buildExplainer(p, join(folder, 'token-bucket.html'));
-  const said = [...html.matchAll(/<p>(What changed: [^<]*)<\/p>/g)].map((m) => m[1]);
-  // Three steps of each scenario change watched values; initialization precedes frame zero.
+  const said = p.scenarios.flatMap(({trace}) => playerTrace(trace, p.Scene.meta?.watch).steps
+    .filter(s => s.watched?.length).map(s => s.watched!.map(row => watchText(chromeFor('en'), row)).join('; ')));
   assert.equal(said.length, 9);
-  assert.equal(said.filter((s) => s === 'What changed: Tokens left: 5 → 0; Accepted: 0 → 5; Rejected: R6').length, 3);
+  assert.equal(said.filter(s => s === 'Tokens left: 5 → 0; Accepted: 0 → 5; Rejected: R6').length, 3);
 });
 
 
-test('model watches agree in describe, player, transcript and check beside a conflicting local specimen', async () => {
+test('model watches agree in describe, player, and check beside a conflicting local specimen', async () => {
   const file = join(folder, 'mixed.ts');
   await writeFile(file, `import { Scene, Text } from 'rayner';
 import { stage } from 'rayner/explain';
@@ -282,9 +275,6 @@ export default class Mixed extends Scene {
   assert.deepEqual(description.steps.map(s => s.state.count), [100, 8], 'describe keeps its explicit specimen projection');
   const player = playerTrace(trace, project.Scene.meta?.watch);
   assert.deepEqual(player.steps.map(s => (s.watched ?? [])), expected);
-  const { html } = await buildExplainer(project, join(folder, 'mixed.html'));
-  assert.ok(html.includes('<p>What changed: Requests accepted: 7 → 8</p>'));
-  assert.ok(!html.includes('<p>What changed: Requests accepted: removed</p>'));
   const report = await checkProject(project, join(folder, 'mixed-check')) as { scenarios: { watch: { changes: unknown }[] }[] };
   assert.deepEqual(report.scenarios[0]!.watch.map(s => s.changes), expected);
 });
@@ -381,8 +371,7 @@ export default class Qualified extends Scene {
   assert.ok(!JSON.stringify(page).includes('privateNotes'));
   for (const key of ['before','after','state','shown']) assert.ok(!Object.hasOwn(page.steps[0]!, key));
   assert.deepEqual(watchedReadings(step, p.Scene.meta?.watch, 'fr'), expected);
-  const { html } = await buildExplainer(p, join(folder, 'qualified.html'));
-  assert.ok(html.includes('À cette étape'), 'current observations do not claim every row changed');
+  assert.equal(watchHeading(chromeFor('fr'), page.steps[0]!.watched!), 'À cette étape');
   const report = await checkProject(p, join(folder,'qualified-check')) as {scenarios:{watch:{changes:unknown}[]}[]};
   assert.deepEqual(report.scenarios[0]!.watch[0]!.changes, expected);
 });

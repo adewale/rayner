@@ -1,5 +1,5 @@
 import { Group, Text, smooth, keyed } from '../../../src/index.ts';
-import { explain, answerOf } from '../../../explain/index.ts';
+import { explain } from '../../../explain/index.ts';
 import type { DrawContext } from '../../../explain/index.ts';
 import { bars } from '../../../explain/drawing.ts';
 import { FIRST, ROWS, binOf, boardStory, pileAfter, routes, routesTo } from './model.ts';
@@ -215,8 +215,8 @@ export default explain({
           : `${st.routes[0]!.join('')} and ${st.routes[1]!.join('')} meet after two turns and end in bin ${binOf(st.routes[1]!) + 1} of ${st.rows + 1}.` },
       { id: 'pile',
         title: `The middle bin gets ${peak} balls, each edge bin ${edgeCount}`,
-        line: `${answerOf(this)}.`,
-        caption: `A random drop can repeat a route or miss one. Here we count routes exactly. One ball took each of the ${total} routes. ${peak} of those routes end in the middle bin while only ${edgeCount} ends in each edge bin. ${answerOf(this)}, and since every route is equally likely, a ball is ${peak / edgeCount} times as likely to finish in the middle as at the far left.`,
+        line: `${s.answer}.`,
+        caption: `A random drop can repeat a route or miss one. Here we count routes exactly. One ball took each of the ${total} routes. ${peak} of those routes end in the middle bin while only ${edgeCount} ends in each edge bin. ${s.answer}, and since every route is equally likely, a ball is ${peak / edgeCount} times as likely to finish in the middle as at the far left.`,
         stateAt: arrivals, runTime: pileTime, draw: stream,
         describe: st => `${st.dropped} balls landed. Bins filled to ${st.counts.join(', ')} balls, left to right.` },
       { id: 'paths',

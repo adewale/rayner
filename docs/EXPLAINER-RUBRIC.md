@@ -2,9 +2,9 @@
 
 Read the explanation straight through. Take away the questions, quizzes and invitations to experiment. Keep the pictures and the ordinary sequence of pages. **Can you still tell the story of how one thing leads to another?** A linear proof can earn every mark. A reader should never have to guess the missing reason to unlock it.
 
-[Byrne’s proof](evidence/pythagoras.md) gives a useful test. The red square appears in a construction, then inside an equality. A second shape has the same area because each doubles one of two congruent triangles. Lose the word “because” and the pictures are still striking, but the argument falls apart.
+[Byrne’s proof](https://github.com/adewale/rayner/blob/main/docs/evidence/pythagoras.md) gives a useful test. The red square appears in a construction, then inside an equality. A second shape has the same area because each doubles one of two congruent triangles. Lose the word “because” and the pictures are still striking, but the argument falls apart.
 
-Read the same turning point with motion, on paper and in the transcript alone. Can someone identify what changed, what stayed fixed and why the result follows in each reading? If motion carries the only clue, name it in the caption. If a colour carries the only clue, describe the object and the relationship. Repair the shared step and check all three again.
+Pause at the turning point. Can the reader tell what changed, what stayed fixed and why the result follows? Try the same step with motion reduced. If a colour or movement carries the only clue, name the relevant relationship in the caption or picture description.
 
 ## Two judgments before editing
 

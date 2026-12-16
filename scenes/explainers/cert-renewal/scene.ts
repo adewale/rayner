@@ -1,5 +1,5 @@
 import { Text, FadeOut, Create } from '../../../src/index.ts';
-import { explain, regionBox, answerOf } from '../../../explain/index.ts';
+import { explain, regionBox } from '../../../explain/index.ts';
 import { callout } from '../../../explain/drawing.ts';
 import type { Diagram, DiagramPicture } from '../../../explain/index.ts';
 import {
@@ -248,7 +248,7 @@ export default explain({
   model: (): CertState => ({}),
   shown: {} as CertShown,
   async narrative(s, options) {
-    const answer = answerOf(this);
+    const answer = s.answer;
     const values = options,
       key = values.lifetime,
       rule = values.rule,

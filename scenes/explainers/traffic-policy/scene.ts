@@ -1,6 +1,6 @@
 import { Group, keyed } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
-import { explain, setting, regionBox, mermaid, answerOf, having } from '../../../explain/index.ts';
+import { explain, setting, regionBox, mermaid, having } from '../../../explain/index.ts';
 import { card } from '../../../explain/drawing.ts';
 import type { DiagramPicture, PictureNote, Having } from '../../../explain/index.ts';
 import {
@@ -168,7 +168,7 @@ export default explain({
   model: (options): TrafficState => ({ policy: options.policy, placement: [...PLACEMENTS[options.pods]], client: CLIENT_IP }),
   shown: {} as DiagramPicture,
   async narrative(s) {
-    const answer = answerOf(this);
+    const answer = s.answer;
     const { policy, placement: counts } = this.state;
     const pods = podsOf(counts), n = pods.length;
 

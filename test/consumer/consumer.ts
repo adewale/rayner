@@ -235,7 +235,7 @@ export async function publicCollection(scene: Scene & { state: { status?: string
 import { Group, Mobject, VMobject, Circle, Polygon, Arc, Cross, CurvedArrow, BraceLabel, DecimalNumber, FadeOut, LaggedStart, Animation, linear, smooth, shaperFor, keyed } from 'rayner';
 import type { Box, Vec, SceneState, ScheduledAnimation, MatchKey, FadeOptions, FontName, SceneClass, Sink, Style, Palette } from 'rayner';
 import { callout, dimension, pin, legend, keyedParts } from 'rayner/drawing';
-import { Machine, refuse, isRefusal, answerOf, regionBox, mermaid } from 'rayner/explain';
+import { Machine, refuse, isRefusal, regionBox, mermaid } from 'rayner/explain';
 import { settingsOf } from 'rayner/testing';
 import type { Refusal, Transition, MachineSpec, Choreography, Side, PictureNote, DiagramPicture, Stage, ExplainerClass, ExplainerMeta, Setting, StepKind, Description } from 'rayner/explain';
 import { MoveAlongPath } from 'rayner';
@@ -272,7 +272,7 @@ export class Collection extends Scene {
   override async construct() {
     const s: Stage = stage(this);
     const values = settingsOf(this);
-    const answer: string = answerOf(this);
+    const answer: string = s.answer;
     await this.step('shapes', { title: 'Shapes', caption: `${answer} ${values.case}` });
     const box: Box = regionBox('main', { top: 3 });
     const at: Vec = [box[0], box[3]];
@@ -419,7 +419,7 @@ export async function authorTest(Explainer: SceneClass, folder: string): Promise
   const first: LoadedScenario = project.scenario();
   const words: PictureWords = pictureWordsAt(first.trace, first.trace.steps[0]!.step);
   const findings: Finding[] = Object.values(await loadSnapshots(folder)).flatMap((s) => diagramFindings(s));
-  return `${project.scenarios.length} ${Object.keys(project.snapshots).length} ${words.summary} ${words.full} ${words.transcript} ${findings.length}`;
+  return `${project.scenarios.length} ${Object.keys(project.snapshots).length} ${words.summary} ${words.full} ${findings.length}`;
 }
 
 import type { Action } from 'rayner/explain';

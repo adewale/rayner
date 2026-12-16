@@ -95,7 +95,7 @@ export function cropTest(e: CropExpectation) {
   // 3. Who made it.
   say('.foot a.mark', all('.foot a.mark').map((a) => [a.textContent, (a as HTMLAnchorElement).href, a.getAttribute('aria-label')]), [['Rayner', e.home, e.madeWith]]);
   // 4. Where to go.
-  say('transcript and steps disclosures in the tile', [document.querySelectorAll('details.transcript').length, all('details.transcript').length, document.querySelectorAll('.rail').length, all('.rail').length], [1, 1, 1, 1]);
+  say('steps disclosure in the tile', [document.querySelectorAll('.rail').length, all('.rail').length], [1, 1]);
   const open = all('.foot a.open') as HTMLAnchorElement[];
   if (!e.open) say('.foot a.open (standalone)', open.length, 0);
   else {

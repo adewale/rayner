@@ -1,5 +1,5 @@
 import { Group } from '../../../src/index.ts';
-import { explain, answerOf } from '../../../explain/index.ts';
+import { explain } from '../../../explain/index.ts';
 import { card } from '../../../explain/drawing.ts';
 import type { DiagramPicture } from '../../../explain/index.ts';
 import { SINGLES, WRAPS, INNERS, OPENING, OPENING_TYPE, build, nameOf, layer, threads } from './model.ts';
@@ -82,7 +82,7 @@ export default explain({
   model: (): SendSyncState => ({}),
   shown: {} as SendSyncShown,
   async narrative(s, options) {
-    const answer = answerOf(this);
+    const answer = s.answer;
     const values = options;
     const wrapper = values.wrapper,
       inner = values.inner;

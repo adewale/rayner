@@ -1,6 +1,6 @@
 import { AnimationGroup, Scene, Text } from '../../../src/index.ts';
 import type { Animation } from '../../../src/index.ts';
-import { answerOf, isRefusal, stage, Machine, view } from '../../../explain/index.ts';
+import { isRefusal, stage, Machine, view } from '../../../explain/index.ts';
 import { settingsOf } from '../../../explain/testing.ts';
 import type { Choreography, ExplainerMeta, Setting, Transition } from '../../../explain/index.ts';
 import { clearRoute } from '../lib/clear-route.ts';
@@ -186,7 +186,7 @@ export default class Coverage extends Scene {
     await this.step('board', {
       title: 'The shop posts what it won’t do',
       line: 'One list would have saved the search.',
-      caption: `The agent fetches the list with its seal and no key, since it describes the shop, not your account. “Close an account” was on it all along. A limit set by your account is not listed; that comes back as an error. So what can a Company tell your agent? ${answerOf(this)}.`,
+      caption: `The agent fetches the list with its seal and no key, since it describes the shop, not your account. “Close an account” was on it all along. A limit set by your account is not listed; that comes back as an error. So what can a Company tell your agent? ${s.answer}.`,
     });
     await this.play(machine.sendSequence(STORY.slice(1, 2)));
 

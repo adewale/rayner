@@ -1,5 +1,5 @@
 import type { Box } from '../../../src/index.ts';
-import { explain, setting, mermaid, answerOf } from '../../../explain/index.ts';
+import { explain, setting, mermaid } from '../../../explain/index.ts';
 import type { DiagramPicture } from '../../../explain/index.ts';
 import { SAMPLE_FEED } from './feed.ts';
 import {
@@ -161,7 +161,7 @@ export default explain({
   model: (): GtfsState => ({}),
   shown: {} as DiagramPicture,
   async narrative(s, options) {
-    const answer = answerOf(this);
+    const answer = s.answer;
     const { date: selected, stop } = options;
     const date = selected.replace(/-/g, ''), before = addDays(date, -1), stopId = STOPS[stop];
 

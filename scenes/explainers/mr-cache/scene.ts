@@ -1,6 +1,6 @@
 import { Code, Group, Create, FadeIn, FadeOut, Transform, TransformDiff, diffLines, SurroundingRectangle, Circumscribe } from '../../../src/index.ts';
 import type { Box, Mobject } from '../../../src/index.ts';
-import { explain, setting, answerOf } from '../../../explain/index.ts';
+import { explain, setting } from '../../../explain/index.ts';
 import type { Side } from '../../../explain/index.ts';
 // The merge request: the two texts TransformDiff animates, which
 // fidelity.ts holds to the real git diff.
@@ -58,7 +58,7 @@ export default explain({
     const hunks = diffLines(BEFORE_CODE, AFTER_CODE), edit = hunks[0];
     if (hunks.length !== 1 || edit?.oldLines !== 1) throw new Error('Expected a single edit replacing the D1 query');
     const first = edit.newStart - 1, last = first + edit.newLines - 1;
-    await readerFrames(s, which, answerOf(this));
+    await readerFrames(s, which, s.answer);
     const flow = await s.present({ id: 'before',
       kind: 'detail',
       title: 'Before: every request reads D1',

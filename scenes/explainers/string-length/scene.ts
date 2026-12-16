@@ -1,6 +1,6 @@
 import { Group, Text, FadeOut, SurroundingRectangle, keyed, Transform } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
-import { explain, answerOf } from '../../../explain/index.ts';
+import { explain } from '../../../explain/index.ts';
 import { bars, table } from '../../../explain/drawing.ts';
 import { WORDS, apart, byteHex, cutStory, lengths, word } from './model.ts';
 import type { LengthState } from './model.ts';
@@ -44,7 +44,7 @@ export default explain({
         id: 'question',
         title: `One word, three lengths: ${hi.bytes}, ${hi.points} and ${hi.characters}`,
         line: 'The form accepts this name. Why might storage reject it?',
-        caption: `A name field accepts ten characters. The database allows ten bytes. Someone enters ${hi.text}, namaste. A reader sees just ${hi.characters} characters. The same name takes ${hi.points} code points and ${hi.bytes} bytes, enough to overflow the database field. ${answerOf(this)}.`,
+        caption: `A name field accepts ten characters. The database allows ten bytes. Someone enters ${hi.text}, namaste. We can count ${hi.bytes} bytes, ${hi.points} code points, or the ${hi.characters} characters a reader sees. The name fits the form but overflows the database field. ${s.answer}.`,
         example: whole,
         draw: (st, s) => {
           const chart = bars(s, [

@@ -146,7 +146,7 @@ Bidi resolves logical runs before shaping, paired brackets in mixed-direction te
 A paragraph takes the direction of its first strong letter (rules P2 and P3): a string that starts with Hebrew or Arabic letters runs right to left, and Latin words and numbers inside it keep their own order. `test/lettering/hebrew` is the fixture.
 
 - **In the picture**, a Text is its advance box, and `anchor` names a side of that box (`start` is the left edge) whatever the paragraph direction. Choose panel placement and field order separately, with `stage(this, { direction: 'rtl' })` and a card's `direction` override; stage `start` and `end` regions follow that spatial direction, and text, digits and code are never mirrored. Mermaid flow follows its source, such as `graph RL`. See [spatial direction](REFERENCE.md#spatial-direction).
-- **On the page**, captions, titles, the steps list and the transcript are HTML text. A page whose request includes `Arab` or `Hebr` gives them `unicode-bidi: plaintext` and `text-align: start`, so each takes its direction from its own text and a Hebrew caption aligns right. The player's controls are unchanged, and pages that ask for no right-to-left script carry no such rule.
+- **On the page**, captions, titles, the steps list and picture descriptions are HTML text. A page whose request includes `Arab` or `Hebr` gives them `unicode-bidi: plaintext` and `text-align: start`, so each takes its direction from its own text and a Hebrew caption aligns right. The player's controls are unchanged, and pages that ask for no right-to-left script carry no such rule.
 
 ## Changes between strings
 

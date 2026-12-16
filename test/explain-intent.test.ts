@@ -93,9 +93,17 @@ test('every adoption starts from the declared metadata: withIntent and loadProje
   }
 });
 
+test('a script is optional until a caption asks for its answer', async () => {
+  const { Scene } = await import('../src/index.ts');
+  const { stage } = await import('../explain/index.ts');
+  class NoScript extends Scene {}
+  const s = stage(new NoScript({ async frame() {} }));
+  assert.throws(() => s.answer, /NoScript has no answer.*script\.md.*meta\.answer/);
+});
+
 test('independent project loads retain their own script and inherited declarations when their bound scenes run again', async () => {
   const { Scene } = await import('../src/index.ts');
-  const { answerOf } = await import('../explain/index.ts');
+  const { stage } = await import('../explain/index.ts');
   const { settingsOf } = await import('../explain/testing.ts');
   const { loadProject, traceScene, withIntent, withSettings } = await import('../explain/testing.ts');
   class Base extends Scene {
@@ -107,8 +115,9 @@ test('independent project loads retain their own script and inherited declaratio
     override state = { answer: '', selected: '' };
     selection(): string { return settingsOf(this, Base).mode!; }
     override async construct() {
-      await this.step('answer', { caption: answerOf(this) });
-      this.state = { answer: answerOf(this), selected: this.selection() };
+      const s = stage(this);
+      await this.step('answer', { caption: s.answer });
+      this.state = { answer: s.answer, selected: this.selection() };
     }
   }
   class Template extends Base {}
@@ -285,7 +294,7 @@ test('a catalogued explainer’s page, describe and gallery card give the same g
   const folder = await mkdtemp(join(tmpdir(), 'rayner-grounding-'));
   try {
     const { html } = await buildExplainer(project, join(folder, 'pg-page.html'));
-    assert.ok(html.includes(`<h2>Sources</h2><p class="grounding" data-grade="recorded">${d.grounding!.sentence}</p><details class="grounding-details"><summary>How it was checked</summary><p>a real Postgres 18.6 server (Docker <code>postgres:18</code>`));
+    assert.ok(html.includes(`<summary>Sources</summary><p class="grounding" data-grade="recorded">${d.grounding!.sentence}</p><details class="grounding-details"><summary>How it was checked</summary><p>a real Postgres 18.6 server (Docker <code>postgres:18</code>`));
   } finally {
     await rm(folder, { recursive: true, force: true });
   }

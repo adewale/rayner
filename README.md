@@ -2,13 +2,13 @@
 
 Rayner turns a working model into a story people can follow, pause and explore. Each step shows what changed and explains why it matters.
 
-Test a TypeScript model against the system you’re explaining. Rayner draws its state and animates what changes. Readers can follow the story, try their own moves and share the moment that surprised them. One offline HTML file gives readers an interactive player, an accessible transcript and an illustrated explanation they can print.
+Test a TypeScript model against the system you’re explaining. Rayner draws its state and animates what changes. Readers can follow the story, try their own moves and share the moment that surprised them. The result is one interactive HTML page, with no runtime network requests.
 
 **Why does Python leave a marker when you delete a dictionary entry?** Without it, a search for key 8 would stop at slot 0 and miss the pear in slot 1. [Try the lookup](https://oshineye.dev/projects/rayner/python-dict) and switch to key 16. The [model test](https://github.com/adewale/rayner/blob/main/scenes/explainers/python-dict/model.test.ts) compares the model with CPython’s actual storage.
 
 [![Step 3 of the Python dict explainer: slot 0 holds D, the deleted marker, so the lookup for key 8 moves on to slot 1 and finds pear. A setting switches the lookup to key 16, and the step list and caption sit beside and below the picture.](https://raw.githubusercontent.com/adewale/rayner/main/docs/images/python-dict-marker.png)](https://oshineye.dev/projects/rayner/python-dict)
 
-Drag through the story in either direction or share the moment you stopped on. Readers can use the keyboard, reduce motion or read the transcript. [Browse the explainers](https://oshineye.dev/projects/rayner/).
+Drag through the story in either direction or share the moment you stopped on. Readers can use the keyboard, reduce motion or read a description of the current picture. [Browse the explainers](https://oshineye.dev/projects/rayner/).
 
 ## Start with the story
 
@@ -16,7 +16,7 @@ In the [Pythagoras proof](recipes/how-rayner-works/scene.ts), four triangles enc
 
 Write each step as a title and a caption beside the evidence. Add a question, a setting or a live control when it helps someone see a relationship. [Review the story](docs/EXPLAINER-RUBRIC.md) once without those extras. For a blank project, use `npm run rayner -- init --blank my-story`.
 
-**Write it once.** Change the short leg from 3 to 2. The final picture, the caption and the transcript now explain why the area is 20. Use your browser’s **Print** or **Save as PDF** from any step to get the whole proof for those lengths. Rayner places each resting picture beside the words that explain it. [How the three presentations fit together](docs/DOMAIN-MODEL.md#one-story-three-ways-to-read-it)
+Change the short leg from 3 to 2. The squared areas now add up to 20. The same rearrangement still explains why.
 
 ## Quick start
 

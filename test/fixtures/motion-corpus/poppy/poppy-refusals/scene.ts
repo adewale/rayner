@@ -1,5 +1,5 @@
 import { AnimationGroup, Scene, Text, linear } from '../../../src/index.ts';
-import { answerOf, isRefusal, stage, Machine, view } from '../../../explain/index.ts';
+import { isRefusal, stage, Machine, view } from '../../../explain/index.ts';
 import type { ExplainerMeta, Transition } from '../../../explain/index.ts';
 import { clearRoute } from '../lib/clear-route.ts';
 import { beats, flight, pass, seal } from '../lib/poppy-kit.ts';
@@ -167,7 +167,7 @@ export default class Refusals extends Scene {
     await this.step('slip', {
       title: 'The slip says what to bring',
       line: 'invalid_token: refresh the key, send it again.',
-      caption: `The agent trades its refresh token for a new access token, without asking you, and sends the same request: ${expired.answered.last!.again!.status}, the exchange is made. ${answerOf(this)}. Had you disconnected the agent from your account, the refresh would fail, and the agent would carry on signed out.`,
+      caption: `The agent trades its refresh token for a new access token, without asking you, and sends the same request: ${expired.answered.last!.again!.status}, the exchange is made. ${s.answer}. Had you disconnected the agent from your account, the refresh would fail, and the agent would carry on signed out.`,
     });
     await this.play(machine.sendSequence(STORY.slice(1, 2)));
 

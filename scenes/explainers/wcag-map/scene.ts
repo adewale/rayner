@@ -1,6 +1,6 @@
 import { frames as readerFrames } from './picture.ts';
 
-import { explain, setting, answerOf } from '../../../explain/index.ts';
+import { explain, setting } from '../../../explain/index.ts';
 import type { DiagramPicture } from '../../../explain/index.ts';
 import {
   GUIDELINES,
@@ -163,7 +163,7 @@ export default explain({
     const { v20: t20, v21: { tally: t21, change: c21 }, v22: { tally: t22, change: c22 } } = versions;
 
     // ------------------------------------------------------------------ 2.0
-    await readerFrames(s, versions, open, answerOf(this), { kind: 'short' });
+    await readerFrames(s, versions, open, s.answer, { kind: 'short' });
     let topics = mapTopics(t20);
     const d = await s.present({ id: 'v20',
       kind: 'detail',

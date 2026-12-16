@@ -26,7 +26,7 @@ The domain API is accepted against four independent boundaries:
   the hidden-global failure case.
 - Watch tests independently supply conflicting same-key values in all four channels, with
   absent specimens, literal/prototype-sensitive keys, locale and a single display cap. The
-  same readings must reach describe, transcript, check report and the pruned player payload.
+  same readings must reach describe, check report and the pruned player payload.
   Served-reader tests cover the actual ticket-link and request-state distinction.
 - Observation tests count full model states and actual checked continuations independently of
   displayed values. The guarded search's ten-state/nine-edge inventory has three published

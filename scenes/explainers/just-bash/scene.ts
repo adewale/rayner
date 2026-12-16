@@ -2,7 +2,7 @@ import { frames as readerFrames, files, prints, shellsPicture, shellsWords, comm
 import type { Choreography, Diagram, DiagramPicture, PictureNote } from '../../../explain/index.ts';
 import { Text, Transform, AnimationGroup, Succession } from '../../../src/index.ts';
 import type { Animation } from '../../../src/index.ts';
-import { explain, regionBox, answerOf, Machine, having } from '../../../explain/index.ts';
+import { explain, regionBox, Machine, having } from '../../../explain/index.ts';
 import type { CardRow } from '../../../explain/drawing.ts';
 import { exec, FILE, PIPELINE } from './model.ts';
 import type { Shell } from './model.ts';
@@ -73,7 +73,7 @@ export default explain({
       return { view, note, walk };
     };
     // ── command: a line of text and a shell value ──────────────────────
-    await readerFrames(s, answerOf(this), { kind: 'short' });
+    await readerFrames(s, s.answer, { kind: 'short' });
     const echo = PIPELINE[0].join(' '), tr = PIPELINE[1].join(' ');
     const parts: [string, string][] = [
       [echo, 'command'],

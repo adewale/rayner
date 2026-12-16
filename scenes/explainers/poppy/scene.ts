@@ -1,5 +1,5 @@
 import { AnimationGroup } from '../../../src/index.ts';
-import { answerOf, setting, explain } from '../../../explain/index.ts';
+import { setting, explain } from '../../../explain/index.ts';
 import { POPPY_STAGE, beats, carry, flight, pass } from '../lib/poppy-kit.ts';
 import { POPPY_EVENTS, STEPS, agentRequest, answer, next, start } from './model.ts';
 import type { Scope, World } from './model.ts';
@@ -81,7 +81,7 @@ export default explain({
           seal: {
             title: 'The medium goes into the cart',
             line: 'Can the agent now change your order?',
-            caption: `The shop checks the agent’s signature on the Session header, drawn as a seal. The Session ID lets it find this cart again. The User ID is your nickname here. So far the agent has supplied no account credentials. ${answerOf(this)}.`,
+            caption: `The shop checks the agent’s signature on the Session header, drawn as a seal. The Session ID lets it find this cart again. The User ID is your nickname here. So far the agent has supplied no account credentials. ${s.answer}.`,
           },
           lanes: {
             title: 'One Session, three lanes',

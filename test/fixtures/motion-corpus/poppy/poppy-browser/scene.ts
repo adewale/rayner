@@ -1,7 +1,7 @@
 import { clearRoute } from '../lib/clear-route.ts';
 import { AnimationGroup, Group, Rectangle, Scene, Text } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import { answerOf, isRefusal, stage, Machine, view } from '../../../explain/index.ts';
+import { isRefusal, stage, Machine, view } from '../../../explain/index.ts';
 import { settingsOf } from '../../../explain/testing.ts';
 import type { ExplainerMeta, Setting, DrawContext, Transition } from '../../../explain/index.ts';
 import { TONE, beats, carry, codeSlip, cookie, flight, pass } from '../lib/poppy-kit.ts';
@@ -222,7 +222,7 @@ export default class PoppyBrowser extends Scene {
     await this.step('load', {
       title: 'The Company tears a ticket in two',
       line: 'One half to read, one half to keep.',
-      caption: `The browser opens example.com’s join page. The page shows a one-time code, and the same answer leaves a cookie on the browser’s shelf that ties the code to this browser, like one ticket torn in two: the code to read, the cookie to keep. No page can read the cookie. ${answerOf(this)}.`,
+      caption: `The browser opens example.com’s join page. The page shows a one-time code, and the same answer leaves a cookie on the browser’s shelf that ties the code to this browser, like one ticket torn in two: the code to read, the cookie to keep. No page can read the cookie. ${s.answer}.`,
     });
     await this.play(machine.sendSequence(story.slice(1, 2)));
 

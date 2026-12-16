@@ -1,5 +1,5 @@
 import { AnimationGroup, Text } from '../../../src/index.ts';
-import { answerOf, setting, explain, Machine } from '../../../explain/index.ts';
+import { setting, explain, Machine } from '../../../explain/index.ts';
 import type { Choreography, Transition } from '../../../explain/index.ts';
 import { clearRoute } from '../lib/clear-route.ts';
 import { POPPY_STAGE, storyPlayer, together, beats, carry, flight, pass } from '../lib/poppy-kit.ts';
@@ -156,7 +156,7 @@ export default explain({
     await s.present({ id: 'board',
       title: 'The shop already knew about this gap',
       line: 'An excluded task needs no report.',
-      caption: `The shop lists “Close an account” as unavailable everywhere. This exclusion applies to everyone. Your agent signs the request to identify itself, shown by the seal. It needs no access to your account to read the list. A restriction on your account alone would come back as an error. ${answerOf(this)}.`,
+      caption: `The shop lists “Close an account” as unavailable everywhere. This exclusion applies to everyone. Your agent signs the request to identify itself, shown by the seal. It needs no access to your account to read the list. A restriction on your account alone would come back as an error. ${s.answer}.`,
     });
     await play();
 

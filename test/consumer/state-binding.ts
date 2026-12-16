@@ -1,5 +1,5 @@
 import { Scene, Rectangle, renderFrame } from 'rayner';
-import { explain, stage, tweenState, view } from 'rayner/explain';
+import { explain, stage } from 'rayner/explain';
 import { traceScene, loadProject } from 'rayner/testing';
 import type { TraceOf } from 'rayner/testing';
 import type { SceneClass } from 'rayner';
@@ -9,18 +9,6 @@ class TypedState extends Scene {
   override shown = { label: 'one' };
 
   override async construct() {
-    const bar = view(this, (st) => new Rectangle({ width: st.count }));
-    const square = view(this, (st) => new Rectangle({ width: st.count, height: st.count }));
-    await tweenState(this, (t) => ({ count: t }), { views: [bar, square] });
-    // @ts-expect-error a sampled state must satisfy the scene model
-    tweenState(this, (t) => ({ other: t }), { views: [bar] });
-    // @ts-expect-error a sampled picture has no independent parts to stagger
-    tweenState(this, (t) => ({ count: t }), { views: [bar], lagRatio: 0.5 });
-    class Words extends Scene { override state = { word: 'one' }; }
-    const incompatible = new Words({ async frame() {} });
-    const word = view(incompatible, (st) => new Rectangle({ width: st.word.length }));
-    // @ts-expect-error every selected view must draw this model type
-    tweenState(this, (t) => ({ count: t }), { views: [word] });
     const s = stage(this);
     await s.present({ add: [st => new Rectangle({ width: st.count }), (st, _context, sh) => new Rectangle({ width: st.count + sh.label.length })] });
     await s.present({ state: { count: 2 }, shown: { label: 'two' } });
@@ -38,7 +26,8 @@ class TypedState extends Scene {
     s.present({ state: { label: 'two' } });
     // @ts-expect-error a drawing must accept this model
     s.present({ add: (st: { other: number }) => new Rectangle({ width: st.other }) });
-    await tweenState(this, t => ({ count: t }));
+    // @ts-expect-error a step advances the whole model, without per-view timing
+    s.present({ change: { count: 3 }, runTime: 1, lagRatio: 0.5 });
     await s.present([
       { id: 'count', title: 'Count', line: 'Count.', caption: 'Count.', example: { n: 2 }, draw: (st) => new Rectangle({ width: st.n }) },
       { id: 'name', title: 'Name', line: 'Name.', caption: 'Name.', example: { label: 'three' }, draw: (st) => new Rectangle({ width: st.label.length }) },

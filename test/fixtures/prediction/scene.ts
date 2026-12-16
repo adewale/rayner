@@ -1,6 +1,6 @@
 // Two predictions, each answer computed from a one-line model: one revealed by the next step, one
 // by a named later step. The reader tests (test/browser/explain-predict.test.ts) choose an option and
-// read the reveal, standalone, framed and on a phone; the transcript test reads the built page.
+// read the reveal, standalone, framed and on a phone.
 import { Scene, Text } from '../../../src/index.ts';
 import { stage } from '../../../explain/index.ts';
 import { settingsOf } from '../../../explain/testing.ts';

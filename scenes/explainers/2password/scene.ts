@@ -1,6 +1,6 @@
 import { frames as readerFrames } from './picture.ts';
 import { Arrow, Create } from '../../../src/index.ts';
-import { explain, setting, regionBox, answerOf, having } from '../../../explain/index.ts';
+import { explain, setting, regionBox, having } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
 import type { DiagramPicture } from '../../../explain/index.ts';
 import {
@@ -63,7 +63,7 @@ export default explain({
 
     const ref = match.ref;
     const launched = run('desktop', { API_KEY: ref }, ['app'], items);
-    await readerFrames(s, answerOf(this), launched);
+    await readerFrames(s, s.answer, launched);
     const boundary = await s.present({ id: 'boundary',
       title: 'To pick a key, the agent searches titles, never values',
       kind: 'detail',

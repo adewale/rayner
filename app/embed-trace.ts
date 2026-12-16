@@ -1,4 +1,4 @@
-// The player and transcript receive selected, formatted readouts and picture descriptions, never raw model,
+// The player receives selected, formatted readouts and picture descriptions, never raw model,
 // specimen, presentation or diagnostic records.
 import type { StepRecord, Trace } from '../explain/testing.ts';
 import type { SceneState } from '../src/index.ts';

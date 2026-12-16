@@ -2,7 +2,7 @@ import type { Scene } from '../../../src/index.ts';
 import { smooth } from '../../../src/index.ts';
 import { depthOrder } from '../../../explain/geo.ts';
 import { checkStraight } from '../lib/straight.ts';
-import { setting, explain, answerOf, having, refuse } from '../../../explain/index.ts';
+import { setting, explain, having, refuse } from '../../../explain/index.ts';
 import type { DrawContext } from '../../../explain/index.ts';
 import { idealCrossings, henge, atDusk, sunsetStops, eveningPair, shifted, declination, sunset, clock, dayName, REFRACTION, PLACES, OTHER, DATES } from './model.ts';
 import { streetAt, planAt, plotAt } from './dusk.ts';
@@ -68,7 +68,7 @@ export default explain({
   model: ({ place }): HengeState => winter(PLACES[place]),
   async narrative(s, { place }) {
     const start = this.state as YearState;
-    const answer = answerOf(this);
+    const answer = s.answer;
     const m = henge(place), where = m.where, manhattan = m.place === 'manhattan';
     const other = PLACES[OTHER[m.place]];
     const [december, , june] = m.seasons;

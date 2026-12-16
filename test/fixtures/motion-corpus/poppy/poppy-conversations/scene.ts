@@ -1,6 +1,6 @@
 import { AnimationGroup, Scene, Succession, Text } from '../../../src/index.ts';
 import type { Animation } from '../../../src/index.ts';
-import { answerOf, isRefusal, stage, Machine, view } from '../../../explain/index.ts';
+import { isRefusal, stage, Machine, view } from '../../../explain/index.ts';
 import type { Choreography, ExplainerMeta, Transition } from '../../../explain/index.ts';
 import { beats, flight } from '../lib/poppy-kit.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
@@ -175,7 +175,7 @@ export default class Conversations extends Scene {
     await this.step('read', {
       title: 'Replies are read, not returned',
       line: 'Read until working is false.',
-      caption: `The agent reads events from its last cursor, by polling, holding the read open, or streaming. Reply events say who wrote them: here an AI. ${answerOf(this)}. If a request is lost, retry with the same request ID: the Company acts once. Use these controls to ask for a person, invite the User and open a Direct Conversation.`,
+      caption: `The agent reads events from its last cursor, by polling, holding the read open, or streaming. Reply events say who wrote them: here an AI. ${s.answer}. If a request is lost, retry with the same request ID: the Company acts once. Use these controls to ask for a person, invite the User and open a Direct Conversation.`,
     });
     await this.play(machine.sendSequence(STORY.slice(1, 2)));
     machine.offer();

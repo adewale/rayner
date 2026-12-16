@@ -160,13 +160,12 @@ const runs=(page:Page)=>page.evaluate(()=>{
 const settled=(page:Page,mode:string,step='one')=>page.waitForFunction(({mode,step})=>{const q=new URLSearchParams(location.search);
   return q.get('mode')===mode&&q.get('step')===step&&!document.querySelector('#content.loading')&&document.querySelector('.caption')?.textContent==='Scenario '+mode;},{mode,step});
 
-test('one run per selected scenario supplies resting steps, phone layouts and print, including the default',options,async()=>{
+test('one run per selected scenario supplies resting steps and phone layouts, including the default',options,async()=>{
   await counted(1280,'',async(page)=>{
     assert.deepEqual(await runs(page),[1,1]);
     await page.getByRole('button',{name:'Next step',exact:true}).click();await settled(page,'a','two');
     await page.setViewportSize({width:390,height:900});await twoFrames(page.mainFrame());
-    await page.pdf();
-    assert.deepEqual(await runs(page),[1,1],'reading, resizing and printing reuse the drawings');
+    assert.deepEqual(await runs(page),[1,1],'reading and resizing reuse the drawings');
     await page.locator('.scenario label',{hasText:'B'}).click();await settled(page,'b','two');
     assert.deepEqual(await runs(page),[2,2],'scenario b runs only once');
     await page.locator('.scenario label',{hasText:'A'}).click();await settled(page,'a','two');

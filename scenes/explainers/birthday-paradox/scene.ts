@@ -1,4 +1,4 @@
-import { setting, explain, answerOf } from '../../../explain/index.ts';
+import { setting, explain } from '../../../explain/index.ts';
 import { birthdayStory, birthdayChance, pairCount } from './model.ts';
 import { drawDays, drawEstimate, pairGrid, room } from './picture.ts';
 import { grouped, listed, numberWord, percent } from '../lib/format.ts';
@@ -89,7 +89,7 @@ export default explain({
         id: 'pairs',
         title: `Every pair drawn: ${people} people make ${pairs} pairs`,
         line: `Your column has ${others} squares. Matching you with an even chance would take ${evenOthers}.`,
-        caption: `${answerOf(this)}. Each square links two cards. ${people} × ${others} counts each pair twice, so halve it. Doubling from ${five.people} to ${ten.people} people turns ${five.pairs} pairs into ${ten.pairs}. ${
+        caption: `${s.answer}. Each square links two cards. ${people} × ${others} counts each pair twice, so halve it. Doubling from ${five.people} to ${ten.people} people turns ${five.pairs} pairs into ${ten.pairs}. ${
           matchedPairs.length
             ? `Red squares mark matches on ${listed(shared)}.`
             : `No dates match here.`

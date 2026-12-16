@@ -213,7 +213,7 @@ test('oneStrokeEach splits strokes, keeps a lettered fill whole, and splits sepa
   assert.ok(g.children[0] instanceof Group && (g.children[0] as Mobject).parent === g);
 });
 
-test("a step's line is in the page transcript, without an empty paragraph when absent", async () => {
+test("the player gets the literal line and distinguishes a missing line", async () => {
   const { mkdtemp, writeFile } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
@@ -228,9 +228,12 @@ await this.step('two',{title:'Second',caption:'No line here.'});await s.present(
   );
   const project = await collectProject(join(folder, 'lined.ts'));
   const { html } = await buildExplainer(project, join(folder, 'lined.html'));
-  const transcript = html.slice(html.indexOf('<details class="transcript"'), html.indexOf('</details>', html.indexOf('<details class="transcript"')));
-  assert.ok(transcript.includes('<p><strong>A line &amp; a &lt;tag&gt;.</strong></p><p>The first caption.</p>'), transcript);
-  assert.ok(transcript.includes('>Second</a><p>No line here.</p>'), 'a step without a line has no empty paragraph');
+  const { stepWords } = await import('../explain/trace.ts');
+  assert.deepEqual(project.scenarios[0]!.trace.steps.map(stepWords), [
+    { title: 'First', line: 'A line & a <tag>.', caption: 'The first caption.' },
+    { title: 'Second', line: '', caption: 'No line here.' },
+  ]);
+  assert.ok(!html.slice(html.indexOf('<main'), html.indexOf('</main>')).includes('<tag>'));
 });
 
 test("engine defaults take the stage's palette: an axis, outlines and text drawn without a colour read on its paper", async () => {

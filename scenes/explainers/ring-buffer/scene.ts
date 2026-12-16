@@ -1,7 +1,7 @@
 import { AnimationGroup, Succession, Text, Group, keyed, Transform, linear } from '../../../src/index.ts';
 import type { Choreography } from '../../../explain/index.ts';
 import type { ScheduledAnimation, Vec, Mobject, Arrow } from '../../../src/index.ts';
-import { explain, setting, answerOf } from '../../../explain/index.ts';
+import { explain, setting } from '../../../explain/index.ts';
 import { TYPE, code } from '../../../explain/drawing.ts';
 import { queueOrder, ringStart, ringNext, ringBound } from './model.ts';
 import type { RingState, RingEvent } from './model.ts';
@@ -85,7 +85,7 @@ export default explain({
           fill: {
             title: `Both at slot ${full.head}. Only ring 2 can pop.`,
             line: 'Length distinguishes a full ring from an empty one.',
-            caption: `Ring 1 has length ${slots.length}. In ring 2, writing slot ${written} wraps tail to ${full.tail}. That brings both markers back to their starting positions. Length ${full.length} distinguishes a full lap from an empty ring. ${answerOf(this)}.`,
+            caption: `Ring 1 has length ${slots.length}. In ring 2, writing slot ${written} wraps tail to ${full.tail}. That brings both markers back to their starting positions. Length ${full.length} distinguishes a full lap from an empty ring. ${s.answer}.`,
           },
           next: {
             title: wrap ? 'Pop 1 and 2; the other values stay put' : 'Push 6 is refused: every slot is occupied',
@@ -98,7 +98,7 @@ export default explain({
             title: wrap ? 'Answer: reuse slots 0 and 1, with no stored value moved' : 'Push 7 is refused too; the queue is unchanged',
             line: wrap ? 'Follow 3 from head. Which value comes after 5?' : 'Follow 1 from head. Did either push replace it?',
             caption: wrap
-              ? 'The slots emptied by the pops now hold 6 and 7. Head stays on 3 in slot 2 as tail catches up. Queue order puts 6 after 5 even though 6 occupies slot 0. Five pops later the markers meet again. This time the length is zero. The same positions mean empty.'
+              ? 'The slots emptied by the pops now hold 6 and 7. Head stays on 3 in slot 2 as tail catches up. Queue order puts 6 after 5 even though 6 occupies slot 0. Use the pop button five times. The markers meet again, but now the length is zero. The same positions mean empty.'
               : 'Compare the Refused list with Queue order. The list grows from 6 to 6 and 7, but slot 0 still holds 1 and length stays at 5. Use the pop button to make room, then try push. Open Details to inspect the code.',
           },
         };

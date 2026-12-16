@@ -7,14 +7,14 @@ import { HOME } from '../../app/embed-share.ts';
  * the default scenario's poster step; gallery links open at step one instead.
  */
 /** What one build publishes, in the words of PRODUCT.description's last sentence. */
-const PUBLISHES = 'one HTML page of steps and a transcript, with no runtime network requests';
+const PUBLISHES = 'one interactive HTML page, with no runtime network requests';
 
 export const PRODUCT = {
   /** The project's home, where every page's footer mark links (app/embed-share.ts). */
   home: HOME,
   /** The one summary and audience: README.md's opening paragraph is `${summary} ${audience}`, and the gallery's (test/explain-gallery.test.ts). */
-  summary: 'Rayner turns a working model into an explanation people can play with.',
-  audience: 'Give readers a question they can investigate.',
+  summary: 'Rayner turns a working model into a story people can follow, pause and explore.',
+  audience: 'Each step shows what changed and explains why it matters.',
   description: `Test a TypeScript model against the system you’re explaining. Rayner draws its state and animates what changes. Readers can follow the story, try their own moves and share the moment that surprised them. The result is ${PUBLISHES}.`,
   /** What a build publishes, as the description says it: catalog.json's `facts.publishes`. */
   publishes: PUBLISHES[0]!.toUpperCase() + PUBLISHES.slice(1) + '.',

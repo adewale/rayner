@@ -1,4 +1,4 @@
-// The trace as the player reads it: one shape for the transcript and for
+// The trace as the player reads it: one shape for the full recording and for
 // every scenario the page runs, keeping only the watched state.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,7 +29,7 @@ await this.step('two',{caption:'Another.'});this.state.count=size==='large'?3:2;
 
 const PLAYER_KEYS = new Set(['step', 't0', 'frame0', 't1', 'frame1', 'hold', 'holdFrame', 'meta', 'derived', 'watched']);
 
-test('the transcript and a scenario the page runs give the player one trace shape: watched state only, no evidence', async () => {
+test('the full recording and a scenario the page runs give the player one trace shape: watched state only, no evidence', async () => {
   const project = await watchingProject();
   assert.equal(project.scenarios.length, 2);
   const watch = project.Scene.meta?.watch;
@@ -38,16 +38,16 @@ test('the transcript and a scenario the page runs give the player one trace shap
     const full = v.trace as Trace;
     assert.ok(full.steps.some((s) => s.evidence?.length), 'the build\'s trace has evidence to leave out');
     assert.ok(full.steps.some((s) => Object.hasOwn(s.after, 'points')), 'and state the scene does not watch');
-    const transcript = playerTrace(full, watch);
+    const recorded = playerTrace(full, watch);
     // The page's own run of the scenario (its entry, in the bare runtime), as the player prunes it.
     const page = playerTrace((await run(v.values)).trace as Trace, watch);
-    assert.deepEqual(JSON.parse(JSON.stringify(page)), JSON.parse(JSON.stringify(transcript)), JSON.stringify(v.values));
-    for (const step of transcript.steps) {
+    assert.deepEqual(JSON.parse(JSON.stringify(page)), JSON.parse(JSON.stringify(recorded)), JSON.stringify(v.values));
+    for (const step of recorded.steps) {
       assert.deepEqual(Object.keys(step).filter((k) => !PLAYER_KEYS.has(k)), [], `${step.step}: only the player's keys`);
       assert.ok(!Object.hasOwn(step, 'before') && !Object.hasOwn(step, 'after'));
       assert.ok((step.watched ?? []).every(row => row.label === 'Count'));
     }
-    assert.deepEqual(transcript.steps.map((s) => (s.watched ?? [])), [[{ kind: 'change', label: 'Count', before: '0', after: '1' }], [{ kind: 'change', label: 'Count', before: '1', after: v.values.size === 'large' ? '3' : '2' }]]);
+    assert.deepEqual(recorded.steps.map((s) => (s.watched ?? [])), [[{ kind: 'change', label: 'Count', before: '0', after: '1' }], [{ kind: 'change', label: 'Count', before: '1', after: v.values.size === 'large' ? '3' : '2' }]]);
   }
 });
 

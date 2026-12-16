@@ -1,8 +1,9 @@
+import { tweenState } from '../explain/view.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, Rectangle, Scene, Succession, keyed } from '../src/index.ts';
 import { loadFonts } from '../src/fonts.ts';
-import { Machine, stage, tweenState } from '../explain/index.ts';
+import { Machine, stage } from '../explain/index.ts';
 import { modelViews } from '../explain/view.ts';
 
 await loadFonts();

@@ -1,5 +1,5 @@
 import { AnimationGroup, Text, linear } from '../../../src/index.ts';
-import { answerOf, explain, Machine } from '../../../explain/index.ts';
+import { explain, Machine } from '../../../explain/index.ts';
 import type { Transition } from '../../../explain/index.ts';
 import { clearRoute } from '../lib/clear-route.ts';
 import { POPPY_STAGE, storyPlayer, beats, flight, pass, seal } from '../lib/poppy-kit.ts';
@@ -171,7 +171,7 @@ export default explain({
         prompt: 'Try the same exchange without an access token. Which permission will the shop request?',
         options: ['orders:read', 'orders:write'], answer: noToken.needs!,
       },
-      caption: `A refresh token lets the agent get a new key for permissions you already approved. The agent retries in the same Session. The cart stays put and the shop answers ${expired.again.status}. ${answerOf(this)}. If you had disconnected the agent, the refresh would fail and the agent would continue signed out.`,
+      caption: `A refresh token lets the agent get a new key for permissions you already approved. The agent retries in the same Session. The cart stays put and the shop answers ${expired.again.status}. ${s.answer}. If you had disconnected the agent, the refresh would fail and the agent would continue signed out.`,
     });
     await play();
 

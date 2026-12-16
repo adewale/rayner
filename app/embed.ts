@@ -1,5 +1,5 @@
 import { StateScope, wait } from './embed-scope.ts';
-import { traceRun, svgOfRecords, isHex, canonicalJson, STAGE_BOX } from '../src/internal.ts';
+import { traceRun, isHex, canonicalJson, STAGE_BOX } from '../src/internal.ts';
 import type { Palette } from '../src/index.ts';
 import { withSettings } from '../explain/testing.ts';
 import { bindSnapshots, settingsProblem, stepQuery, PAGE_QUERY, pictureChange, pictureHtml, pictureSummary, stepWords, paletteOf, paperOf, offPath, liveBase, liveSteps, runLive, predictionsOf } from '../explain/internal.ts';
@@ -15,7 +15,7 @@ import { icon } from './embed-icons.ts';
 import type { IconName } from './embed-icons.ts';
 import { restingDrawing, ReaderSink, ReaderView, StageZoom, stageSize } from './embed-zoom.ts';
 import type { Zoom } from './embed-zoom.ts';
-import { NARROW_PX, READ_PX, closeUps, layoutSink, narrowAspect, stageScale } from './embed-closeup.ts';
+import { NARROW_PX, closeUps, layoutSink, narrowAspect, stageScale } from './embed-closeup.ts';
 import type { StepLayout } from './embed-closeup.ts';
 import { Lru } from './embed-lru.ts';
 import type { WatchReading } from '../explain/internal.ts';
@@ -312,40 +312,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   const captionRuler = el('p', undefined, 'caption-ruler');
   captionRuler.setAttribute('aria-hidden', 'true');
   words.append(captionRuler);
-  // The page's transcript holds every scenario; the player shows the current one, and its links move
-  // the player. It is a closed row of the card, under the words (and the steps, on a narrow page).
-  const transcript = root.querySelector<HTMLDetailsElement>('.transcript')!;
-  transcript.open = false;
-
-  // Print the transcript itself. Its links identify the same stops as the rail.
-  // Keep each SVG in its own image so clip ids cannot collide across pictures.
-  function illustrate(shown: string, entry: Entry) {
-    for (const image of transcript.querySelectorAll('img')) image.remove();
-    for (const section of transcript.querySelectorAll<HTMLElement>('section')) {
-      section.hidden = section.dataset.scenario !== shown;
-      if (section.hidden) continue;
-      const links = new Map(Array.from(section.querySelectorAll<HTMLAnchorElement>(':scope > ol > li > a'),
-        link => [linkedStep(link), link]));
-      for (const i of storyIndices(entry.trace.steps)) {
-        const step = entry.trace.steps[i]!;
-        const { body, camera, paper } = entry.drawings.get(step.step)!;
-        const image = el('img');
-        // The side column on A4 is about 100 mm. Give small type the whole
-        // width when it would fall below the same floor as a phone close-up.
-        const scale = stageScale(100 * 96 / 25.4, Infinity).s;
-        if (entry.layouts.get(step.step)?.labels.some(l => l.size * scale < READ_PX)) image.className = 'wide';
-        image.alt = pictureSummary(step.derived);
-        image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgOfRecords(body, camera, paper));
-        links.get(step.step)!.before(image);
-      }
-    }
-  }
-  const linkedStep = (a: HTMLAnchorElement) => new URLSearchParams(a.search).get(PAGE_QUERY.step) ?? '';
-  window.addEventListener('beforeprint', () => {
-    if (transcript.open) return;
-    transcript.open = true;
-    window.addEventListener('afterprint', () => { transcript.open = false; }, { once: true });
-  });
+  const sources = root.querySelector<HTMLDetailsElement>('.sources');
   const detailSteps = el('ol', undefined, 'steps supporting-steps');
   const detailDisclosure = el('details', undefined, 'supporting');
   detailDisclosure.append(el('summary', t.details), detailSteps);
@@ -382,7 +349,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   if (window.parent !== window) foot.append(wayOut);
   // One card: its header (the title and the scenarios), the picture mounted under it, the stepper
   // row, the words, the rows that open under them, then the footer.
-  player.append(head, frame, stepper, replay, words, notice, transcript, foot, summary, ledeRuler);
+  player.append(head, frame, stepper, replay, words, notice, ...(sources ? [sources] : []), foot, summary, ledeRuler);
   // A frame the loader sizes to its content has no viewport height to fit: the card takes
   // the page's width, and the host page scrolls (embed.css, --player-reserve).
   const sizedToContent = window.parent !== window && params.has(PAGE_QUERY.parentOrigin);
@@ -464,20 +431,14 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     } else {
       if (steps.parentElement !== railUnder) railUnder.append(steps, detailDisclosure);
       railBeside.remove();
-      if (railUnder.nextElementSibling !== transcript) transcript.before(railUnder);
+      const end = sources ?? foot;
+      if (railUnder.nextElementSibling !== end) end.before(railUnder);
       if (focused || detailSteps.querySelector('[aria-current=step]')) railUnder.open = true;
     }
     focused?.focus({preventScroll:true});
     keepInRail();
   };
   placeRail();
-  transcript.addEventListener('click', (e) => {
-    const a = (e.target as Element).closest<HTMLAnchorElement>('section a'),
-      step = a && linkedStep(a);
-    if (!step) return;
-    e.preventDefault();
-    if (started && scenarioLoad.kind === 'ready') void show(scenarioLoad.entry.trace.steps.findIndex((s) => s.step === step));
-  });
   root.replaceChildren(layout);
   // Measured now, before the first step is shown, so the stage has its final size when the first
   // close-up is worked out; the observer above follows later changes.
@@ -1626,8 +1587,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
       yield* settle(step, null, at, scope);
     });
   }
-  // Observe each resting state once. A paper picture has the author's camera
-  // and its heading is already in the transcript. Reader zoom and live edits stay local.
+  // Record each resting drawing alongside its step so seeking needs no replay.
   async function scenarioRun(key: string, Scene: ExplainerClass): Promise<Entry> {
     const { sink, layouts } = layoutSink(), drawings = new Map<string, ReturnType<typeof restingDrawing>>();
     const { trace, scene } = await traceRun(Scene, {}, async (at, step) => {
@@ -1725,9 +1685,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
         b.addEventListener('click', () => void (i !== selected ? show(i) : isPlaying() && animate()));
         li.append(b); return li;
       }));
-      const shown = stepQuery(values);
-      if (changed) illustrate(shown, entry);
-      shownScenario = shown;
+      shownScenario = stepQuery(values);
       reserve();
       yield* wait(show(selected, push, events, name && !fallback && name === currentStep().step ? (currentStep().meta.raynerMoveCount ? move : frame) : 0));
     });

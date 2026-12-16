@@ -1,6 +1,6 @@
 // Pictures of state: a view redrawn from the state, a machine of events and choreography (docs/VIEWS.md, docs/MACHINES.md)
-export { view, having, tweenState } from './view.ts';
-export type { View, Having, ViewOptions, ViewPlace, SyncOptions, TweenOptions, TweenStateOptions } from './view.ts';
+export { view, having } from './view.ts';
+export type { View, Having, ViewOptions, ViewPlace, SyncOptions, TweenOptions } from './view.ts';
 export type { FollowSpec } from './state.ts';
 export { Machine, refuse, isRefusal } from './machine.ts';
 export type { MachineSpec, MotionRule, Transition, Refusal } from './machine.ts';
@@ -19,7 +19,6 @@ export type { Region, Look } from './look.ts';
 export { mermaid } from './mermaid.ts';
 export type { FrontMatterValue, PieSlice, PieOptions } from './mermaid.ts';
 export { setting } from './settings.ts';
-export { answerOf } from './script.ts';
 export type { StepKind } from './script.ts';
 export type { Setting, Settings, ExplainerClass, ExplainerMeta, PlayerMeta } from './settings.ts';
 export type { AudioClip, ScoreNote, StepAudio } from './audio.ts';

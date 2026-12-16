@@ -474,20 +474,16 @@ export interface SvgOptions {
 export function toSvgString(scene: Pick<Scene, 'colors' | 'frame' | 'mobjects'>, { width = 1280, background = scene.colors.paper, cull = false }: SvgOptions = {}): string {
   if (typeof width !== 'number' || !Number.isSafeInteger(width) || width < 1)
     throw new TypeError('toSvgString(): width must be a positive safe integer');
-  return svgOfRecords(renderElements(scene, { cull, width }), viewBoxOf(scene), background, width);
-}
-
-/** @internal Serialize the same immutable ink the player can mount at rest. */
-export function svgOfRecords(els: readonly ElementRecord[], camera: string, background: string, width = 1280): string {
   if (!isHex(background))
     throw new TypeError('toSvgString(): background must be a #rgb or #rrggbb colour');
   const hex = background.slice(1).toLowerCase();
   background = '#' + (hex.length === 3 ? [...hex].map((ch) => ch + ch).join('') : hex);
   const height = Number((BigInt(width) * BigInt(FRAME.h) + BigInt(FRAME.w / 2)) / BigInt(FRAME.w));
   // Camera: the viewBox follows the frame; the background rect fills whatever it shows
-  const [vx, vy, vw, vh] = camera.split(' ');
+  const [vx, vy, vw, vh] = userRect(scene.frame.box()!);
   let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${vx} ${vy} ${vw} ${vh}">`;
   s += `<rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="${background}"/>`;
+  const els = renderElements(scene, { cull, width });
   const end = perf.begin('render.serialize');
   const parts = [s];
   const clips = clipsOf(els);

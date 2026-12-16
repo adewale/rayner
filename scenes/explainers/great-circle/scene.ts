@@ -3,7 +3,7 @@ import { smooth } from '../../../src/index.ts';
 import type { Viewpoint } from '../../../explain/geo.ts';
 import { depthOrder, latLon, toLatLon, between } from '../../../explain/geo.ts';
 import { checkStraight } from '../lib/straight.ts';
-import { explain, setting, answerOf } from '../../../explain/index.ts';
+import { explain, setting } from '../../../explain/index.ts';
 import { greatCircle, pole, london, madrid, haversine, rhumb, tens, RADIUS_KM } from './model.ts';
 import { MERCATOR, TROPICS, mercator, stretched, globe, westward, gnomonic, onEquator, turnWords } from './picture.ts';
 import type { GlobeState, Pair } from './picture.ts';
@@ -65,7 +65,7 @@ export default explain({
   style: 'github-light', headingSize: 0.6,
   model: (): GlobeState => ({ viewpoint: { ...HELD }, route: london() }),
   async narrative(s, options) {
-    const answer = answerOf(this);
+    const answer = s.answer;
 
     const second = options.second;
     const pairs: Pair[] = [

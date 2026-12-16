@@ -127,9 +127,8 @@ test('shipped explainers describe their steps: chart values, marks, focus, walks
   assert.match(summary('trace'), /4 \/ s: R6 gets 429/);
   assert.match(summary('balance'), /Refill: 2: tokens = min\(5/);
   assert.match(summary('burst'), /R6 at 0\.0 is under the one-token line and got 429/);
-  // A step that changes only emphasis lists the rest as it was.
+  // Each step describes its picture even on a direct link.
   const refill = bucket.get('refill')!;
-  assert.match(refill.transcript, /the rest as in the previous step/);
   assert.doesNotMatch(refill.full, /the rest as in the previous step/);
 
   const machine = await steps('state-machine');

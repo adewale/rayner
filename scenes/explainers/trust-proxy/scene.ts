@@ -1,6 +1,6 @@
 import { Text, Group, keyed } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
-import { explain, regionBox, answerOf as scriptAnswerOf, having } from '../../../explain/index.ts';
+import { explain, regionBox, having } from '../../../explain/index.ts';
 import type { DiagramPicture } from '../../../explain/index.ts';
 import { card, code, legend } from '../../../explain/drawing.ts';
 import {
@@ -211,7 +211,7 @@ export default explain({
   model: (options): TrustState => ({ table: {}, addresses: { ...ADDR }, setting: { ...options } }),
   shown: {} as TrustShown,
   async narrative(s) {
-    const scriptAnswer = scriptAnswerOf(this);
+    const scriptAnswer = s.answer;
     const values = this.state.setting,
       trustKey = values.trust,
       reqKey = values.request;

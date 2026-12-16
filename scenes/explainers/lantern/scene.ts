@@ -1,7 +1,7 @@
 import { Scene } from '../../../src/index.ts';
 import { Rectangle, Dot, FadeIn, Transform, Animation, toSvgString, renderFrame, StringSink } from '../../../src/index.ts';
 import type { Box, Mobject, Vec } from '../../../src/index.ts';
-import { explain, regionBox, setting, answerOf } from '../../../explain/index.ts';
+import { explain, regionBox, setting } from '../../../explain/index.ts';
 import type { Diagram, DiagramPicture } from '../../../explain/index.ts';
 import { START, END, tiny, timelinePicture, checkPicture, playedLabel, seekedLabel, playedPicture, seekPicture, rulerPicture, sinkNote } from './picture.ts';
 import type { Ink, Motion, TinyFrame, Still, Seek, TimelineState, CheckState } from './picture.ts';
@@ -211,7 +211,7 @@ export default explain({
   model: (): LanternState => ({}),
   shown: {} as DiagramPicture,
   async narrative(s, options) {
-    const answer = answerOf(this);
+    const answer = s.answer;
     const motion = options.motion;
 
     const c = s.look;

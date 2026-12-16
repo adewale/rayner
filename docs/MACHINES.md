@@ -497,7 +497,7 @@ machine's `start` instead, and the line over the buttons says "Try it yourself, 
 A story that ends in a finished state (a tower carried to its last peg) says so with `end(state)`:
 the model's moves from that state are then past the story, so the reader starts again from `start`. The first event redraws the views at the start, in place, as exploration draws a state,
 and plays from there. Which of the two applies is a function of the step, so the URL does not say
-it (`logStart` in `explain/live.ts`). The player, the build's transcript, the served review and the
+it (`logStart` in `explain/live.ts`). The player, the served review and the
 cost measurement all find it one way, `liveBase`: the scene run to the step's end, then `logStart`
 of the run's machine there.
 
@@ -523,9 +523,7 @@ A link's events are checked against the machine before anything is drawn: the lo
 takes is replayed, and a notice names the first event it refused or that is past where the story
 stops. Each press, Undo and Reset adds a history entry, as a step does, so Back takes an event
 back. Copy link keeps the events; a share page, which shows a step's own picture, is used only
-when none were sent. Without JavaScript, the transcript lists under a live step the events a
-reader can send there: "Try it yourself: press push, pop.", or "Try it yourself: from the beginning, press AUTHORIZE…"
-where the step leaves its machine finished.
+when none were sent.
 
 **How it is checked.** `test/browser/explain-live.test.ts` builds eleven pages and checks an
 independent list of eighteen live steps in their default scenarios. Ring buffer, statecharts and

@@ -363,7 +363,7 @@ export async function collectProject(
           new Text(`${i + 1}. ${String(s.meta.title ?? s.step)}`, {shaping: textContextOf(Bound)});
         }
       }));
-      // The steps a reader can drive a machine at (explain/live.ts): the page's transcript lists their events.
+      // The steps a reader can drive a machine at (explain/live.ts).
       const live = liveSteps(traced), paper = paperOf(traced);
       scenarios.push({ values, Scene: Bound, trace, palette: paletteOf(traced), ...(paper ? { paper } : {}), ...(live.size ? { live } : {}) });
     }

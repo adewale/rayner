@@ -12,7 +12,7 @@ No. `check` runs every scenario and applies specific checks for motion, seeking,
 
 ## Do readers need a server, a network connection or JavaScript?
 
-They need a static host and nothing else. `rayner build` writes one HTML file holding every scenario, the poster, a transcript, the sources and the licence notices, and the page makes no network requests while it runs; its header recipe sets `connect-src 'none'`. Without JavaScript the reader still gets the transcript: each step's title, caption and a description of its picture. [Publishing](docs/PUBLISHING.md) covers the response headers the host must send.
+They need a static host and nothing else. `rayner build` writes one HTML file holding every scenario, the poster, the sources and the licence notices, and the page makes no network requests while it runs; its header recipe sets `connect-src 'none'`. Without JavaScript the reader gets the opening poster, caption and sources. [Publishing](docs/PUBLISHING.md) covers the response headers the host must send.
 
 ## Why are diagrams captured at build time instead of drawn in the browser?
 

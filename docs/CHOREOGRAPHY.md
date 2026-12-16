@@ -134,21 +134,14 @@ picture to its draw as it holds any view.
 The great-circle explainer turns its globe this way, and the henge explainer runs its
 year and lowers its camera.
 
-Several views can follow the same model without competing state writers:
+In the [orbit](../recipes/shared-orbit.ts), the radius and the dot use the same angle. Give both drawings to `draw` and change the angle once in the narrative.
 
 ```ts
-import { tweenState } from 'rayner/explain';
-await tweenState(this, (t) => ({ angle: Math.PI * t }), {
-  runTime: 1, rateFunc: linear,
-});
+{ id: 'turn', title: 'Half a turn', change: { angle: Math.PI }, runTime: 1,
+  caption: 'The dot stays on the tip because the same angle locates both.' }
 ```
 
-`tweenState` samples one state and redraws all attached model pictures from it. Supply `views: [orbit, angleReadout]` to select just those two. Each view must
-read this scene's model, and appear once. It reserves the model write as well as the
-pictures, so a simultaneous tween or machine state adoption is refused. Its targets
-are the pictures on screen when its turn begins, including pictures swapped in by
-earlier syncs. The family-shape, easing, seeking and single-use contracts are the
-same as `view.tween`.
+Rayner samples the angle once per frame. For a path that needs a physical law, supply `stateAt(t)` on that step instead of a linear change.
 
 Parts of an authored transition follow with `c.follow(spec, opts)` on the
 transition's choreography, `spec` a `FollowSpec`, `{ from, to, draw }`:

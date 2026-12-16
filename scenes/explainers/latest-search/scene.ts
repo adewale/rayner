@@ -2,7 +2,7 @@ import { keyed, Group, Transform, AnimationGroup, Succession, Cross } from '../.
 import { rushInto } from '../../../extras/index.ts';
 import type { Choreography, Transition } from '../../../explain/index.ts';
 import type { ScheduledAnimation } from '../../../src/index.ts';
-import { explain, setting, answerOf, Machine, having } from '../../../explain/index.ts';
+import { explain, setting, Machine, having } from '../../../explain/index.ts';
 import { story, raceTimeline, raceTracks, raceWords, tickX, trackY } from './picture.ts';
 import type { RaceStep, LatestSearchState } from './picture.ts';
 import { TYPED, raceStart, raceNext, raceShowsStale, repeatSearch, RACE_EVENTS } from './model.ts';
@@ -43,7 +43,7 @@ export default explain({
   async narrative(s, options) {
     const order = options.order;
 
-    const { race, overwrite, middle, guard, events, writes } = await story(order, answerOf(this));
+    const { race, overwrite, middle, guard, events, writes } = await story(order, s.answer);
     const isRace = (st: object): st is RaceState => 'log' in st && 'guarded' in st;
     /** The race a machine plays, from the scene's state: a TypeError for a staged step's state. */
     const raceOf = (st: LatestSearchState): RaceState => having(st, 'log', 'guarded');
@@ -154,7 +154,7 @@ export default explain({
     await s.present({ id: 'page-only', draw: [],
       title: 'A blank page can hide a running search',
       line: `This view shows only the published result. Can you make A land without ever showing “${TYPED.A}”?`,
-      caption: 'A reply can be perfectly accurate and already out of date. When A lands before B starts, A owns the current ticket. Start B before A lands and the very same response now belongs to an older ticket. The guard checks that ticket at publication time, when the order matters.',
+      caption: `A reply can be accurate and already out of date. If A (“${TYPED.A}”) lands before B (“${TYPED.B}”) starts, A owns the current ticket. Start B before A lands and that same reply now carries an older ticket. The guard checks the ticket just before publishing.`,
       kind: 'detail',
     });
     this.state = raceStart(true);

@@ -1,6 +1,6 @@
 import { FadeOut, Create } from '../../../src/index.ts';
 import type { Box, Group } from '../../../src/index.ts';
-import { explain, setting, regionBox, mermaid, answerOf, having } from '../../../explain/index.ts';
+import { explain, setting, regionBox, mermaid, having } from '../../../explain/index.ts';
 import type { View } from '../../../explain/index.ts';
 import { callout } from '../../../explain/drawing.ts';
 import {
@@ -112,7 +112,7 @@ export default explain({
   model: (options): PgState => ({ column: options.column }),
   shown: {} as PgShown,
   async narrative(s) {
-    const answer = answerOf(this);
+    const answer = s.answer;
     const { column } = this.state;
 
     const colours = s.look;

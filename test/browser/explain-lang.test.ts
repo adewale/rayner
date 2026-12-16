@@ -7,7 +7,7 @@ import { serve } from '../../tools/lib/explain-serve.ts';
 import { collectProject, ROOT } from '../../tools/lib/explain-project.ts';
 import type { Project } from '../../tools/lib/explain-project.ts';
 import { buildExplainer } from '../../tools/lib/explain-build.ts';
-import { chromeFor, scenarioNameIn, CHROME, descriptionLang, descriptionsLang } from '../../app/embed-strings.ts';
+import { chromeFor, CHROME, descriptionsLang } from '../../app/embed-strings.ts';
 import { settingsProblem } from '../../explain/settings.ts';
 import type { SettingsProblem } from '../../app/embed-strings.ts';
 import { resolveSettings } from '../../explain/settings.ts';
@@ -67,10 +67,10 @@ after(() => rm(folder, { recursive: true, force: true }));
 /** Every step's summary and full list, as a reader hears them (tags dropped, entities decoded). */
 const described = (project: Project) =>
   project.scenarios.flatMap(({ trace }) =>
-    trace.steps.map((s, i) => ({
+    trace.steps.map(s => ({
       step: s.step,
       summary: pictureSummary(s.derived),
-      html: pictureHtml(s.derived, trace.steps[i - 1]?.derived),
+      html: pictureHtml(s.derived),
     })),
   );
 const text = (html: string) =>
@@ -105,7 +105,7 @@ const ENGLISH = (() => {
 const englishIn = (t: string) => [...new Set(wordsIn(t).filter((w) => ENGLISH.has(w)))];
 
 test('page words come from a table by primary language, English when there is none', () => {
-  assert.equal(chromeFor('fr').transcript, 'Transcription');
+  assert.equal(chromeFor('fr').sources, 'Sources');
   assert.equal(chromeFor('fr-BE').next, 'Suivant');
   // The step heading's kicker, and with a title a step bar segment's name; the rail's disclosure.
   assert.equal(chromeFor('en').stepOf(3, 4), 'Step 3 of 4');
@@ -181,8 +181,8 @@ test('the invalid-settings notice names the problem in the page’s language, in
 
 test('a scenario name keeps English punctuation in English and takes French punctuation in French', () => {
   const { Scene } = built.en.project;
-  assert.equal(scenarioNameIn('en', Scene, { n: '2' }), scenarioName(Scene, { n: '2' }));
-  assert.equal(scenarioNameIn('fr', built.fr.project.Scene, { n: '2' }), `Enfants à charge${NB}: 2`);
+  assert.equal(scenarioName(Scene, { n: '2' }, chromeFor('en').setting), scenarioName(Scene, { n: '2' }));
+  assert.equal(scenarioName(built.fr.project.Scene, { n: '2' }, chromeFor('fr').setting), `Enfants à charge${NB}: 2`);
 });
 
 test('every vocabulary key has a French entry; a language with none describes in English', () => {
@@ -197,10 +197,6 @@ test('every vocabulary key has a French entry; a language with none describes in
   assert.equal(wordsFor('de').marked, 'marked');
   assert.equal(wordsFor('fr-BE').marked, 'en évidence');
   // A page marks descriptions lang="en" only where they are not in its language.
-  assert.equal(descriptionLang('fr'), '');
-  assert.equal(descriptionLang('fr-CA'), '');
-  assert.equal(descriptionLang('en-GB'), '');
-  assert.equal(descriptionLang('de'), ' lang="en"');
   assert.equal(descriptionsLang('de'), 'en');
   assert.equal(descriptionsLang('fr'), undefined);
 });
@@ -290,7 +286,7 @@ test('a French scene’s resting pictures are described in French, with French t
     at('trajet').html,
     `<ul><li>${flow}${NB}:<ul><li>${note} (note)${NB};</li><li>Revenu (en évidence)${NB};</li><li>Revenu → Barème (sur le trajet)${NB};</li>` +
       `<li>Barème${NB};</li><li>Barème → Impôt (en retrait)${NB};</li><li>Impôt (en retrait).</li></ul></li>` +
-      `<li>${card}${NB}:<ul><li>Parts${NB}: 2 (en évidence)${NB};</li><li>le reste comme à l’étape précédente.</li></ul></li>` +
+      `<li>${card}${NB}:<ul><li>Parts${NB}: 2 (en évidence)${NB};</li><li>Quotient${NB}: 15 000 €.</li></ul></li>` +
       `<li>${code}${NB}:<ul><li>1${NB}: + seuil: 11600 (ajoutée)${NB};</li><li>2${NB}: + plafond: 1807 (ajoutée)${NB};</li>` +
       `<li>3${NB}: - seuil: 11497 (supprimée)${NB};</li><li>4${NB}: taux: 11 % (en surbrillance).</li></ul></li></ul>`,
   );
@@ -361,41 +357,18 @@ test('English descriptions match the golden descriptions byte for byte', async (
   }
 });
 
-test('a French page has French chrome and French descriptions, with no lang="en"', () => {
-  const { html } = built.fr;
-  assert.match(html, /^<!doctype html>\n<html lang="fr">/);
-  assert.match(html, /<summary>Transcription<\/summary>/);
-  assert.match(html, /<h2>Sources<\/h2>/);
-  assert.match(html, /<h2>Enfants à charge\u202f: 1<\/h2>/);
-  // The bundle is minified to ASCII, so only the unaccented start of the message is matched.
-  assert.ok(html.includes('Le lecteur interactif n'));
-  assert.doesNotMatch(html, /<summary>Transcript<\/summary>/);
-  // Each step's description in the transcript is French, in the page's language.
-  const descriptions = [...html.matchAll(/<\/p><div( lang="en")?><ul><li>([^<]*)/g)];
-  assert.equal(descriptions.length, 2); // one step in each of two scenarios
-  assert.ok(descriptions.every((m) => m[1] === undefined));
-  assert.deepEqual(
-    descriptions.map((m) => m[2]),
-    [`1 valeur étiquetée${NB}:`, `1 valeur étiquetée${NB}:`],
-  );
-});
-
-test('a page in a language with no vocabulary marks its English descriptions lang="en"', () => {
-  const { html } = built.de;
-  assert.match(html, /^<!doctype html>\n<html lang="de">/);
-  const descriptions = [...html.matchAll(/<\/p><div( lang="en")?><ul><li>([^<]*)/g)];
-  assert.equal(descriptions.length, 2);
-  assert.ok(descriptions.every((m) => m[1] === ' lang="en"' && m[2] === '1 labelled value:'));
-});
-
-test('an English page is unchanged: English chrome and no lang attribute on its descriptions', () => {
-  const { html } = built.en;
-  assert.match(html, /^<!doctype html>\n<html lang="en">/);
-  assert.match(html, /<summary>Transcript<\/summary><section data-scenario="n=1"><h2>Children: 1<\/h2>/);
-  assert.match(html, /<h2>Sources<\/h2>/);
-  assert.ok(html.includes('The interactive player could not start. The transcript is available below.'));
-  assert.equal([...html.matchAll(/<\/p><div><ul>/g)].length, 2);
-  assert.doesNotMatch(html, /<div lang="en">/);
+test('the page localizes sources and leaves the current description to the player', () => {
+  for (const { html } of [built.en, built.fr]) {
+    assert.match(html, /<summary>Sources<\/summary>/);
+    assert.doesNotMatch(html, /class="transcript"/);
+  }
+  assert.match(built.fr.html, /<html lang="fr">/);
+  assert.match(built.de.html, /<html lang="de">/);
+  assert.match(built.en.html, /<html lang="en">/);
+  assert.ok(built.fr.html.includes('Le lecteur interactif n'));
+  assert.ok(built.en.html.includes('The interactive player could not start.'));
+  assert.deepEqual(described(built.fr.project).map(d => text(d.html).includes('valeur étiquetée')), [true, true]);
+  assert.deepEqual(described(built.de.project).map(d => text(d.html).includes('labelled value')), [true, true]);
 });
 
 test(
@@ -420,7 +393,7 @@ test(
           pictureLang: document.querySelector('.described > div')?.getAttribute('lang'),
           summary: document.getElementById('picture-summary')?.textContent,
           picture: document.querySelector('.described > div')?.textContent,
-          transcript: document.querySelector('.transcript > summary')?.textContent,
+          sources: document.querySelector('.sources > summary')?.textContent,
           notice: document.querySelector('.notice')?.textContent,
         }));
       };
@@ -438,7 +411,7 @@ test(
           pictureLang: null,
           summary: '1 valeur étiquetée.',
           picture: undefined,
-          transcript: 'Transcription',
+          sources: 'Sources',
           notice: '',
         },
       );
@@ -463,7 +436,7 @@ test(
           pictureLang: null,
           summary: undefined,
           picture: undefined,
-          transcript: 'Transcript',
+          sources: 'Sources',
           notice: undefined,
         },
       );

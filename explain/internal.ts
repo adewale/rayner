@@ -28,7 +28,7 @@ export type { Prediction, TeachingStep } from './script.ts';
 export { bindSnapshots, isIdentifier, resolveSettings, scenarioName, scenariosOf, settingsProblem, stepQuery } from './settings.ts';
 export type { SettingsProblem } from './settings.ts';
 export { afterMoves, prepareInterval, isFurniture, isHeading, paletteOf, paperOf, withoutHeading } from './stage.ts';
-export { checkWatch, htmlEscape, pictureChange, pictureHtml, pictureSummary, stepWords, undescribed, watchedReadings, wordsHtml } from './trace.ts';
+export { checkWatch, htmlEscape, pictureChange, pictureHtml, pictureSummary, stepWords, undescribed, watchedReadings } from './trace.ts';
 export type { WatchReading } from './trace.ts';
 export { isView, viewMismatch, viewInput } from './view.ts';
 export { describedIn, primaryLanguage, wordsFor } from './words.ts';

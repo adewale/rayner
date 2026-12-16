@@ -195,7 +195,7 @@ h2{font-size:1rem;line-height:1.4;margin:24px 0 8px;text-wrap:balance}
 .reader-questions details p{margin:2px 0 0}
 .described{margin:2px 0 0;max-width:68ch;font-size:.9375rem;color:var(--muted)}
 .described summary{padding:6px 0;cursor:pointer}
-.described ul,.transcript li ul{margin:4px 0;padding-left:1.25rem;overflow-wrap:anywhere}
+.described ul{margin:4px 0;padding-left:1.25rem;overflow-wrap:anywhere}
 .notice{margin:0;padding:0 16px 14px;font-size:.875rem;color:var(--muted)}
 .notice:empty{display:none}
 
@@ -221,7 +221,7 @@ h2{font-size:1rem;line-height:1.4;margin:24px 0 8px;text-wrap:balance}
    current step is marked by colour and a filled number, done steps by an accent ring, never by weight. */
 .rail{min-width:0}
 .rail h2{margin:0;padding:8px 10px 4px}
-/* The card's rows under the words: the steps (narrow) and the transcript, each a closed disclosure. */
+/* The card's rows under the words: the steps (narrow) and sources, each a closed disclosure. */
 .player>details{padding:0 var(--inset);border-top:1px solid var(--line)}
 .player>details[open]{padding-bottom:12px}
 .player>details>summary{padding:11px 0;font-weight:600;cursor:pointer}
@@ -237,16 +237,11 @@ h2{font-size:1rem;line-height:1.4;margin:24px 0 8px;text-wrap:balance}
 .steps [aria-current=step]{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .steps [aria-current=step]::before{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
 
-/* Transcript: the whole explanation as text. */
-.transcript{line-height:1.6}
-.transcript ol{padding-left:1.25rem;max-width:68ch}
-.transcript li{padding:6px 0}
-.transcript li li{padding:0}
-.transcript p{margin:4px 0 0;text-wrap:pretty}
-.transcript a{overflow-wrap:anywhere}
-.transcript .grounding,.transcript .grounding-details{max-width:68ch}
-.transcript .grounding-details{margin-top:4px}
-.transcript .grounding-details code{overflow-wrap:anywhere}
+.sources{line-height:1.6}
+.sources a{overflow-wrap:anywhere}
+.sources .grounding,.sources .grounding-details{max-width:68ch}
+.sources .grounding-details{margin-top:4px}
+.sources .grounding-details code{overflow-wrap:anywhere}
 
 /* The card's footer: the maker's mark at the start; inside a frame, the way out at the end. Each link
    is the row's height, so it is easy to hit. */
@@ -302,25 +297,3 @@ h2{font-size:1rem;line-height:1.4;margin:24px 0 8px;text-wrap:balance}
   .step-bar [data-state=current] .fill{display:none}
 }
 .player>.motion-control{margin:0 var(--inset) 8px;min-height:44px;font-size:.9375rem}
-
-/* The open transcript is also the paper edition. Without scripting the
-   complete text, including descriptions, remains printable. */
-.transcript img{display:none}
-@media print{
-  @page{margin:13mm}
-  :root,:root[data-theme]{color-scheme:light}
-  body,#content,.layout.tile{display:block;width:auto;max-width:none;padding:0;margin:0;background:white;color:#191817;box-shadow:none;overflow:visible}
-  .layout>.rail,.player>:not(.head,h1,.transcript),.head>:not(h1),.transcript>summary{display:none}
-  .player>.head,.player>h1,.player>details.transcript{display:block;padding:0;border:0}
-  h1{font-size:21pt}
-  h2{font-size:11pt;margin:4pt 0;break-after:avoid}
-  .transcript::details-content{content-visibility:visible}
-  .transcript section>ol{margin:8pt 0;padding:0;max-width:none;counter-reset:stop;list-style:none}
-  .transcript section>ol>li{display:flow-root;break-inside:avoid;counter-increment:stop;border-top:1px solid;padding:10pt 0;font:11pt/1.36 Georgia,serif;overflow-wrap:anywhere}
-  .transcript li>a{color:inherit;text-decoration:none;font:650 12pt/1.2 system-ui}
-  .transcript section li>a:before{content:counter(stop,decimal-leading-zero) "  ";color:#ae1229}
-  .transcript img{display:block;width:55%;float:right;margin-left:3%}
-  .transcript img.wide{width:100%;margin:0 0 6pt;float:none}
-  .transcript section:has(img)>ol>li:not(:has(img)),.transcript li:has(img)>div:not(.predict-question),
-  .transcript .live-events,.transcript>h2,.transcript>ol,.transcript>ul,.transcript>.grounding,.transcript>.grounding-details{display:none}
-}

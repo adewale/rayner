@@ -72,7 +72,7 @@ const state = scene.stateJson();            // the model at this frame; shownJso
 
 Copy `recipes/document.ts` beside this code, or import your own Scene class instead.
 [The runnable runner](../recipes/render.ts) uses these same public APIs. A published
-page's transcript combines captions and explanatory descriptions for a reader who
+player combines captions and explanatory descriptions for a reader who
 cannot see the picture.
 
 | Requested result | API | Former Lantern service equivalent |
@@ -127,7 +127,7 @@ negative time when a play or wait next reads it. A sink without it draws every f
 ## Live browser output and publication
 
 To show a scene on a host page, embed the page `rayner build` writes: it plays the scene with the
-reader's Next and Previous controls, scenario selection, transcript and deep links. `build` does not
+reader's Next and Previous controls, scenario selection and deep links. `build` does not
 run checks; use `rayner review scene.ts --out public/scene.html` to save the page after `check` and the served
 browser review pass ([publishing](PUBLISHING.md)). For a still, put `toSvgString(await renderFrame(Scene, frame))`
 in the page. A raw run of the scene in a page of your own has neither.

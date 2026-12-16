@@ -97,7 +97,7 @@ export default explain({
     await s.present({ id: 'broken',
       title: `Empty slot 0, and d[${key}] can no longer find ${value}`,
       line: `The search for ${key} starts at slot 0, reads never used, and stops.`,
-      caption: `Slot 0 was occupied when Python inserted ${key}. Replacing it with a dash would say it had never been used. Insertion would have stopped at that dash, so a lookup has no reason to go farther. Yet ${value} still sits in entry ${entry}. An emptied slot would end the search early, so deletion leaves a marker that says keep looking.`,
+      caption: `Slot 0 was occupied when Python inserted ${key}. Suppose deletion replaces it with a dash. That tells the next search the slot was never used. Insertion would have stopped at that dash, so a lookup has no reason to go farther. Yet ${value} still sits in entry ${entry}. An emptied slot would end the search early, so deletion leaves a marker that says keep looking.`,
     });
     await play('incorrect-clear');
 

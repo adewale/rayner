@@ -12,7 +12,7 @@ How to put a built page on a website. The contracts it relies on (URL parameters
 
    Review runs the checks and served-reader audit, then saves the reviewed HTML, receipt, header recipe and `loader.js`. Test the model and inspect the screenshots under `out/review/<id>/` too. A failed review removes the success receipt and leaves the previous published page alone.
 
-   The `rayner` command comes with the `rayner` package; in a checkout, use `npm run rayner -- review ...`. A host serving the page needs no package. The HTML contains every scenario, poster, transcript, sources and licence notices. It makes no network requests at runtime. Use `build` for an unreviewed draft.
+   The `rayner` command comes with the `rayner` package; in a checkout, use `npm run rayner -- review ...`. A host serving the page needs no package. The HTML contains every scenario, poster, sources and licence notices. It makes no network requests at runtime. Use `build` for an unreviewed draft.
 
 2. Upload `cache.html` to any static host, with `loader.js` if you will use the loader. The host loader is about 3.3 KB minified, with a 9 KB test budget. It loads each page's runtime and embedded fonts inside its iframe.
 
@@ -72,7 +72,7 @@ Its `facts` object holds what a project page's panel shows beside the explainers
   "install": "Rayner 0.2.0, which these guides describe, is not on npm yet: …",
   "installGuide": "https://github.com/adewale/rayner#quick-start",
   "requirements": "Node 24 or later to write, check and build. …",
-  "publishes": "One HTML page of steps and a transcript, with no runtime network requests.",
+  "publishes": "One interactive HTML page, with no runtime network requests.",
   "repository": "https://github.com/adewale/rayner",
   "license": "MIT"
 }
@@ -175,8 +175,8 @@ The loader needs the page on HTTP(S): for a `file:` URL it throws and mounts not
 The repository's tests run against local files, so check the deployed page too:
 
 - `curl -sI https://your.site/explainers/cache.html` shows the CSP and `Cache-Control` from the recipe.
-- The page opens at the step and scenario in its URL, Next plays, and the transcript opens.
-- With two embeds on one page, opening one transcript resizes only that iframe.
+- The page opens at the step and scenario in its URL, Next plays, and the current picture has a description.
+- With two embeds on one page, opening one picture description resizes only that iframe.
 - Inside a frame, your page's background shows at the tile's corners, and the tile's footer has "Open the explainer".
 - With `--origin`, `<id>.oembed.json` is served as JSON and the page's head links to it.
 - Record the `artifactHash` from the receipt beside the URL you published. For the collection, compare the served bytes with `deployment.json`; valid CSP hashes alone do not prove that the latest reviewed page was deployed.

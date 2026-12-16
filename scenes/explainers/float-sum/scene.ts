@@ -1,7 +1,7 @@
 import { Group, Brace, MathTex, Create, FadeIn, MoveAlongPath, Transform, keyed } from '../../../src/index.ts';
 import { ArcBetweenPoints } from '../../../extras/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import { explain, answerOf } from '../../../explain/index.ts';
+import { explain } from '../../../explain/index.ts';
 import { table } from '../../../explain/drawing.ts';
 import { SUMS, others, sumStory } from './model.ts';
 import type { Sum, SumState } from './model.ts';
@@ -61,7 +61,7 @@ export default explain({
           options: ['Before addition', 'At addition or later'],
           answer: m.stored.slice(0, 2).every(v => v.exact) ? 'At addition or later' : 'Before addition',
         },
-        caption: `JavaScript prints ${m.prints} for ${sum}. For ${expression(other)} it prints ${other.prints}. Both calculations use the same arithmetic, called binary64 addition. To see why they look different we need to follow a number from the moment it is typed to the moment it is printed.`,
+        caption: `JavaScript prints ${m.prints} for ${sum}. Now try ${expression(other)}. It prints ${other.prints}, so comparing it with ${other.expected} gives ${other.equal}. Both calculations use the same arithmetic. The first rounding happens as soon as JavaScript reads the numbers.`,
         example: this.state,
         draw: (st, s) =>
           new Group(table(s, ['You type', 'It prints'], [
@@ -76,7 +76,7 @@ export default explain({
     await s.present({ id: 'stored',
       title: `${a} is kept as a nearby fraction, ${sides[0]}`,
       line: 'A double is a whole number over a power of two.',
-      caption: `A double, the machine’s number, holds a whole number divided by a power of two. One tenth is not such a fraction, just as one third has no finite decimal, so the machine keeps the nearest one it can: ${first.fraction.num} over 2 to the power ${first.fraction.power}, ${sides[0]}. ${b} is kept ${sides[1]} and ${expected} ${sides[2]}. ${answerOf(this)}.`,
+      caption: `A double, the machine’s number, holds a whole number divided by a power of two. One tenth is not such a fraction, just as one third has no finite decimal, so the machine keeps the nearest one it can: ${first.fraction.num} over 2 to the power ${first.fraction.power}, ${sides[0]}. ${b} is kept ${sides[1]} and ${expected} ${sides[2]}. ${s.answer}.`,
     });
     await s.clear({ runTime: 0.2 });
     this.state = { ...this.state, stored: m.stored.map(({ typed, double }) => ({ typed, double })) };

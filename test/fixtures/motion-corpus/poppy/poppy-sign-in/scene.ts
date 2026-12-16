@@ -1,6 +1,6 @@
 import { AnimationGroup, Scene, Succession, Text, linear } from '../../../src/index.ts';
 import type { Animation, Mobject } from '../../../src/index.ts';
-import { answerOf, isRefusal, stage, Machine, view } from '../../../explain/index.ts';
+import { isRefusal, stage, Machine, view } from '../../../explain/index.ts';
 import { settingsOf } from '../../../explain/testing.ts';
 import type { Choreography, ExplainerMeta, Setting, Transition } from '../../../explain/index.ts';
 import { MARGIN, beats, flight, pass, route } from '../lib/poppy-kit.ts';
@@ -334,7 +334,7 @@ export default class SignIn extends Scene {
     await this.step('approve', {
       title: 'You sign in there, and approve less',
       line: 'Your password goes to the Company, and no further.',
-      caption: `You sign in on the Company’s page, with your password or however example.com allows${device ? ', on your phone; opening the link approves nothing by itself' : ''}. You tick orders:read, to look first, and leave orders:write. You may approve fewer scopes than the agent asked for. That is the whole idea: ${answerOf(this)}.`,
+      caption: `You sign in on the Company’s page, with your password or however example.com allows${device ? ', on your phone; opening the link approves nothing by itself' : ''}. You tick orders:read, to look first, and leave orders:write. You may approve fewer scopes than the agent asked for. That is the whole idea: ${s.answer}.`,
     });
     await this.play(replay(asked, asked + 1));
 

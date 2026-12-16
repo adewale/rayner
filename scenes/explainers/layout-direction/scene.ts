@@ -1,4 +1,4 @@
-import { explain, setting, answerOf, having } from '../../../explain/index.ts';
+import { explain, setting, having } from '../../../explain/index.ts';
 import { card, code } from '../../../explain/drawing.ts';
 import type { Card } from '../../../explain/drawing.ts';
 
@@ -35,7 +35,7 @@ export default explain({
   model: (): LayoutState => ({}),
   shown: {} as { lit?: string | null },
   async narrative(s, options) {
-    const answer = answerOf(this);
+    const answer = s.answer;
     const direction = options.direction,
       rtl = direction === 'rtl';
 

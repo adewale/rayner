@@ -1,4 +1,4 @@
-import { Machine, answerOf, setting, explain } from '../../../explain/index.ts';
+import { Machine, setting, explain } from '../../../explain/index.ts';
 import { beats, flight } from '../../../explain/drawing.ts';
 import { EVENTS, bound, next, sorted, start, type State } from './model.ts';
 import { drawSort } from './picture.ts';
@@ -35,8 +35,8 @@ export default explain({
       },
       line: asText ? '10 stays ahead of 9. 1 passes them both.' : '10 starts ahead of 9 and finishes behind it.',
       caption: asText
-        ? `With no compare function, ${answerOf(this)}. The string "1" comes first because it is a prefix of "10". Comparing "10" with "9" stops at the first digit. The "1" in "10" puts it ahead of "9". A longer string can come earlier.`
-        : `With no compare function, ${answerOf(this)}, and 10 would go before 9. (a, b) => a - b compares them as numbers: 9 minus 10 is negative, so 9 comes before 10. A positive result would put 9 after 10.`,
+        ? `With no compare function, ${s.answer}. The string "1" comes first because it is a prefix of "10". Comparing "10" with "9" stops at the first digit. The "1" in "10" puts it ahead of "9". A longer string can come earlier.`
+        : `With no compare function, ${s.answer}, and 10 would go before 9. (a, b) => a - b compares them as numbers: 9 minus 10 is negative, so 9 comes before 10. A positive result would put 9 after 10.`,
     });
 
     // The reader's buttons: each puts a number on the end of the array. Its sorted box flies down

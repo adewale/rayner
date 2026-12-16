@@ -1,6 +1,6 @@
 import { AnimationGroup, Succession, Text, linear } from '../../../src/index.ts';
 import type { Animation, Mobject } from '../../../src/index.ts';
-import { answerOf, setting, explain, Machine } from '../../../explain/index.ts';
+import { setting, explain, Machine } from '../../../explain/index.ts';
 import type { Choreography, Transition } from '../../../explain/index.ts';
 import { POPPY_STAGE, MARGIN, beats, flight, pass, route, storyPlayer } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
@@ -318,7 +318,7 @@ export default explain({
     await s.present({ id: 'approve',
       title: 'You sign in there, and approve less',
       line: 'Your password goes to the Company, and no further.',
-      caption: `You sign in on the Company’s page, with your password or however example.com allows${device ? ', on your phone; opening the link approves nothing by itself' : ''}. You tick orders:read, to look first, and leave orders:write. You may approve fewer scopes than the agent asked for. That is the whole idea: ${answerOf(this)}.`,
+      caption: `You sign in on the Company’s page, with your password or however example.com allows${device ? ', on your phone; opening the link approves nothing by itself' : ''}. You tick orders:read, to look first, and leave orders:write. You may approve fewer scopes than the agent asked for. That is the whole idea: ${s.answer}.`,
     });
     await play();
 

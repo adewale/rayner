@@ -1,5 +1,5 @@
 import { keyed } from '../../../src/index.ts';
-import { Machine, answerOf, setting, explain } from '../../../explain/index.ts';
+import { Machine, setting, explain } from '../../../explain/index.ts';
 import { initial, request, KEYS, REQUESTS, SLOTS } from './model.ts';
 import type { Comparison, Policy } from './model.ts';
 import { listed, numberWord } from '../lib/format.ts';
@@ -47,7 +47,7 @@ export default explain({
     for (const state of fill) await s.present({ state, runTime });
     await s.present({ id: 'evict',
       title: `${incoming} evicts opposite ends`, line: `${answer}.`,
-      caption: `${answerOf(this)}. Both caches still have ${eviction.lru.hits} hits. The cost comes later. Each missing key survived in the other cache, so the next request can reward either decision.`,
+      caption: `${s.answer}. Both caches still have ${eviction.lru.hits} hits. The cost comes later. Each missing key survived in the other cache, so the next request can reward either decision.`,
       predict: {
         prompt: `Who gets more hits over ${repeat.join(' ')}?`,
         options: ['LRU', 'MRU', 'Tie'],

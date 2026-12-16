@@ -1,6 +1,6 @@
 import { AnimationGroup, Succession, Text } from '../../../src/index.ts';
 import type { Animation, Mobject } from '../../../src/index.ts';
-import { answerOf, explain, Machine } from '../../../explain/index.ts';
+import { explain, Machine } from '../../../explain/index.ts';
 import type { Choreography, Transition } from '../../../explain/index.ts';
 import { POPPY_STAGE, storyPlayer, beats, pass, sheet } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
@@ -142,7 +142,7 @@ export default explain({
         prompt: 'The same service leaves evil.example off its list. Accept its claim?',
         options: ['Yes', 'No'], answer: verdict('claim').accepted ? 'Yes' : 'No', reveal: 'claim',
       },
-      caption: `The shop publishes a second document naming auth.example.com as its issuer, the service that issues access tokens. Any site could name that issuer. So the agent asks the issuer which sites it serves. Its list includes example.com. ${answerOf(this)}. A matching host establishes who served the file. The issuer’s reply establishes who can use its sign-in service.`,
+      caption: `The shop publishes a second document naming auth.example.com as its issuer, the service that issues access tokens. Any site could name that issuer. So the agent asks the issuer which sites it serves. Its list includes example.com. ${s.answer}. A matching host establishes who served the file. The issuer’s reply establishes who can use its sign-in service.`,
     });
     await play();
 

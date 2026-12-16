@@ -1,6 +1,6 @@
 import { AnimationGroup, Succession, Text } from '../../../src/index.ts';
 import type { Animation } from '../../../src/index.ts';
-import { answerOf, explain, Machine } from '../../../explain/index.ts';
+import { explain, Machine } from '../../../explain/index.ts';
 import type { Choreography } from '../../../explain/index.ts';
 import { POPPY_STAGE, storyPlayer, beats, flight } from '../lib/poppy-kit.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
@@ -173,7 +173,7 @@ export default explain({
     await s.present({ id: 'read',
       title: 'Read the two marks',
       line: `The offer has role ${roleOf(offer.speaker)} and author.type ${authorOf(offer.speaker)}.`,
-      caption: `The role names the side. For both copies it is ${roleOf('you')}. The second mark, author.type, identifies the writer. Your copy says ${authorOf('you')} and your agent’s says ${authorOf('agent')}. The shop’s reply changes the role but keeps the agent mark. ${answerOf(this)}.`,
+      caption: `The role names the side. For both copies it is ${roleOf('you')}. The second mark, author.type, identifies the writer. Your copy says ${authorOf('you')} and your agent’s says ${authorOf('agent')}. The shop’s reply changes the role but keeps the agent mark. ${s.answer}.`,
     });
     await play();
     machine.offer();

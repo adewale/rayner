@@ -288,7 +288,7 @@ export async function prepareInterval(Source: SceneClass, step: string) {
   const request: Seek = { step };
   seeking.set(scene, request);
   await scene.run();
-  if (!request.sample) throw new Error('No timed step ' + step);
+  if (!request.sample) throw new Error('prepareInterval(): No timed step ' + step);
   return request.sample;
 }
 
@@ -300,7 +300,7 @@ export async function afterMoves(Source: SceneClass, step: string, count: number
   const scene = new Source({ skipUntil: Infinity, async frame() {} });
   prefixes.set(scene, { step, count });
   await scene.run();
-  if (prefixes.has(scene)) throw new Error('No such move in ' + step);
+  if (prefixes.has(scene)) throw new Error('afterMoves(): No such move in ' + step);
   return scene;
 }
 
@@ -841,13 +841,13 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
 
   async function select(step: Selection, build?: () => Action<unknown>) {
     if ('example' in step || 'stateAt' in step || 'send' in step || 'live' in step)
-      throw new TypeError('Use a list for examples, timed states or model events');
+      throw new TypeError('s.present(): Use a list for examples, timed states or model events');
     const { id, draw, add, describe, state: snapshot, change, shown, runTime, match, staged, ...words } = step;
     if ((draw !== undefined && add !== undefined) || (build && (draw !== undefined || add !== undefined)))
-      throw new TypeError('Choose one drawing for ' + id);
-    if (snapshot !== undefined && change !== undefined) throw new TypeError('Choose state or change for ' + id);
+      throw new TypeError('s.present(): Choose one drawing for ' + id);
+    if (snapshot !== undefined && change !== undefined) throw new TypeError('s.present(): Choose state or change for ' + id);
     const entries = draw === undefined ? undefined : draw instanceof Mobject || typeof draw === 'function' ? [draw] : draw;
-    if (entries && new Set(entries).size !== entries.length) throw new TypeError('Repeated drawing in ' + id);
+    if (entries && new Set(entries).size !== entries.length) throw new TypeError('s.present(): Repeated drawing in ' + id);
     await scene.step(id, words);
     const state = snapshot === undefined ? (change === undefined ? undefined : variation(scene.state, id, change).state)
       : cloneJson(snapshot, 's.present()', 'state') as S;
@@ -887,17 +887,17 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     const local = list.some(step => 'example' in step);
     if (local) {
       const options = input;
-      if ('events' in options || 'next' in options) throw new TypeError('An example cannot supply a model move');
+      if ('events' in options || 'next' in options) throw new TypeError('s.present(): An example cannot supply a model move');
       const shared = options as Partial<Picture<S, Sh>>;
       const draw = shared.draw;
-      if (draw && typeof draw !== 'function') throw new TypeError('An example needs a single drawing');
+      if (draw && typeof draw !== 'function') throw new TypeError('s.present(): An example needs a single drawing');
       list = list.map(step => {
         if (!('example' in step)) {
           if ('stateAt' in step && !draw) return step;
-          throw new TypeError('Keep examples separate from model snapshots');
+          throw new TypeError('s.present(): Keep examples separate from model snapshots');
         }
         if ('state' in step || 'change' in step || 'stateAt' in step || 'send' in step || 'shown' in step || (draw && 'draw' in step))
-          throw new TypeError('Supply an example by itself, with at most one drawing');
+          throw new TypeError('s.present(): Supply an example by itself, with at most one drawing');
         const { example, ...rest } = step;
         return { ...rest as Story, state: example, ...(draw && { draw, describe: shared.describe }) };
       });
@@ -1130,6 +1130,13 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
 
   const api = {
     scene,
+    /** The answer from the script, available when a caption needs it. */
+    get answer(): string {
+      const answer = (scene.constructor as { meta?: ExplainerMeta }).meta?.answer;
+      if (typeof answer !== 'string' || !answer.trim())
+        throw new Error(`s.answer: ${scene.constructor.name} has no answer; write it in script.md's intent header (- **Answer:** …), or in meta.answer`);
+      return answer;
+    },
     /** Share a pure reading of JSON data across pictures and descriptions.
      * Only changes to the fields read by the last calculation invalidate it. */
     observe<A = S, T = unknown>(read: (input: A) => T): (input: A) => T {

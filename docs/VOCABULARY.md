@@ -59,7 +59,7 @@ One row per idea.
 | The reader's events | `sent` | The events a reader sent at a live step, in the URL beside `step` | |
 | Authored transition | `transition: { [event]: (t) => Animation }` | The motion for an event, built from `{ event, before, after, target, choreograph }` when its turn comes; the views then finish in place on the pictures of `after` | Hand animation beside the machine |
 | Authored transition parts | `t.choreograph(view)`: `morph`, `enter`, `leave`, `insert`, `own`, `follow`, `travel`, `rest`; `from`, `to`, `has` and `keys` read the two pictures | One event's motion, part by part, by key ([the calls](MACHINES.md#refused-events-bounds-and-authored-transitions)) | |
-| A sampled value | `view.tween((t) => state)`; `tweenState(scene, stateAt, { views })` for shared sampling; `c.follow({ from, to, draw }, { targets })` in a transition | A state, or one number, sampled between two ends and redrawn with `become` | |
+| A sampled value | `view.tween((t) => state)`; a narrative step with `stateAt` for shared sampling; `c.follow({ from, to, draw }, { targets })` in a transition | A state, or one number, sampled between two ends and redrawn with `become` | |
 | Taking another's data in place | `become(other)` | Keeps identity and keys; refuses to drop a keyed child | |
 | Pen animation | `s.sketch(m)` | Draw `m` stroke by stroke with a pen or pencil | `s.draw(m)` |
 | 2D camera | `scene.frame` | The box of the scene that is on screen; its class is the engine's own | |
@@ -146,10 +146,8 @@ author could not preserve or check the result reliably with ordinary TypeScript:
   step where the machine played.
 - A custom component opts into descriptions explicitly with `described`. The callback reads the
   component passed to it, including on copies. Calling any method coincidentally named `describe`
-  would let unrelated third-party methods change the transcript.
-- `tweenState` makes whole-model sampling explicit for several views. `view.tween` remains a useful
-  single-view convenience, `view.sync` morphs endpoints and a transition's `follow` draws temporary
-  motion. They have different jobs; replacing them with one animation language obscures ownership.
+  would let unrelated third-party methods change the picture description.
+- One timed change supplies every drawing with the same sample. The author need only name the field and its destination. Use `stateAt` when the path itself matters.
 - The CLI distinguishes preparation, checks, building and browser review. `snapshots` and
   `preview` can prepare pinned assets; other scene commands consume them. `contact-sheet` names
   the image sheet it creates. Help names each command's inputs, outputs and applicable options.

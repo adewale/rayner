@@ -155,7 +155,7 @@ export function declaredMetaOf(source: { meta?: object }): object | undefined {
 
 /**
  * A scene class that a test runs directly, with its script's intent adopted as the tools adopt it, so
- * `answerOf` and the page's metadata work the same: `withIntent(MyScene, readFileSync('script.md', 'utf8'))`.
+ * `s.answer` and the page's metadata work the same: `withIntent(MyScene, readFileSync('script.md', 'utf8'))`.
  * Each call adopts afresh (see adoptIntent): a script with no intent header takes out what an
  * earlier adoption put in. Returns the class.
  */

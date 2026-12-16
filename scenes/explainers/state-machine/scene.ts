@@ -1,6 +1,6 @@
 import { frames, RING, drawSocketCard, branchSpans, drawTrails, drawRing, drawBranch, walkToken, SEND_LINES } from './picture.ts';
 import { Create, AnimationGroup, Succession } from '../../../src/index.ts';
-import { explain, setting, regionBox, answerOf, Machine } from '../../../explain/index.ts';
+import { explain, setting, regionBox, Machine } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
 import { BRANCH_LINES, SOCKET_EVENTS, socketNext, socketBound, socketReplay, socketStart } from './model.ts';
 import type { SocketState, SocketEvent } from './model.ts';
@@ -50,7 +50,7 @@ export default explain({
     if (!asked.branch) throw new Error('The reader’s program must end in send()');
     await frames(s, which, { options: Object.values(OPTIONS), answer: OPTIONS[asked.branch] });
 
-    const said = answerOf(this);
+    const said = s.answer;
     const d = await s.present({ id: 'answer',
       title: `send() in ${asked.ready}`,
       line: 'Match the ring on the diagram to the boxed branch in the code.',

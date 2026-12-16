@@ -1,5 +1,5 @@
 import { keyed } from '../../../src/index.ts';
-import { explain, answerOf } from '../../../explain/index.ts';
+import { explain } from '../../../explain/index.ts';
 import {
   POSITIONS,
   CAPACITY,
@@ -66,7 +66,7 @@ export default explain({
     return { element: symbol, z, group: POSITIONS[z - 1]!.group!, note: 'column' };
   },
   async narrative(s) {
-    const answer = answerOf(this);
+    const answer = s.answer;
     const symbol = ELEMENTS.find(s => s === this.state.element)!;
     const { z, group } = this.state;
     const name = nameOf(symbol),

@@ -1,7 +1,7 @@
 import { Group, Create } from '../../../src/index.ts';
 import { callout, code } from '../../../explain/drawing.ts';
 import type { CardRow } from '../../../explain/drawing.ts';
-import { explain, answerOf, setting, regionBox, mermaid, having } from '../../../explain/index.ts';
+import { explain, setting, regionBox, mermaid, having } from '../../../explain/index.ts';
 import type { Diagram } from '../../../explain/index.ts';
 import { impot, bareme, tranche, repartition, BAREME, PARAMS, euros, pourcent, partsTexte, NNBSP } from './model.ts';
 import type { Impot } from './model.ts';
@@ -358,7 +358,7 @@ export default explain({
     await s.present({ id: 'multiplie',
       title: `Réponse${deux} ${euros(r.brut)} par parts, ${euros(enGros)} sur le revenu entier`,
       line: `Barres${deux} ${partsTexte(r.parts)} × l’impôt d’une part, par tranche${pv} ligne${deux} le barème sur le revenu entier.`,
-      caption: `Avec un taux unique de ${pourcent(tauxUnique)}, les deux calculs donnent ${eur2(rni * tauxUnique)}. ${answerOf(this)}. La ligne montre ${eur2(enGros)} sur le revenu entier. Les barres donnent ${eur2(r.parPart)} × ${partsTexte(r.parts)} = ${eur2(r.brut)}.`,
+      caption: `Avec un taux unique de ${pourcent(tauxUnique)}, les deux calculs donnent ${eur2(rni * tauxUnique)}. ${s.answer}. La ligne montre ${eur2(enGros)} sur le revenu entier. Les barres donnent ${eur2(r.parPart)} × ${partsTexte(r.parts)} = ${eur2(r.brut)}.`,
     });
     await s.clearOverlays();
     await showFlow({ current: [], walked: [], dim: ['RNI', 'QUOT', 'BAR', 'FOIS'] });

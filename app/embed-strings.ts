@@ -1,10 +1,9 @@
-// The page's own words (player controls, notices, transcript headings), by the language of
+// The page's own words (player controls, notices), by the language of
 // the scene (`meta.lang`). A language without a table here gets English. The generated picture
 // descriptions have their own vocabulary (explain/words.ts); a page in a language it lacks
 // shows them in English and marks them lang="en".
-import type { ExplainerClass, Settings } from '../explain/index.ts';
 import type { SettingsProblem, WatchReading } from '../explain/internal.ts';
-import { scenarioName, describedIn, primaryLanguage, wordsFor } from '../explain/internal.ts';
+import { describedIn, primaryLanguage, wordsFor } from '../explain/internal.ts';
 import { frameTitle } from './embed-frame.ts';
 export type { SettingsProblem } from '../explain/internal.ts';
 
@@ -74,11 +73,10 @@ export interface Chrome {
   stageLabel: (title: string, step: string, line: string) => string;
   /** "Label: option", the way a scenario is named in headings. */
   setting: (label: string, option: string) => string;
-  transcript: string;
   sources: string;
   /** What the explainer's model is checked against, from its script, first under Sources. */
   checkedAgainst: (what: string) => string;
-  /** Shown when the player cannot start, above the transcript. */
+  /** Shown when the player cannot start. */
   failed: string;
   /** The quiet label before a step's changes to the state its author watches (`meta.watch`). */
   changed: string;
@@ -89,9 +87,6 @@ export interface Chrome {
   no: string;
   /** A watched value the step took away. */
   removed: string;
-  /** The transcript's line of a step's changes: "What changed: Tokens: 5 → 0; Allowed: 0 → 5". */
-  changes: (...items: string[]) => string;
-  readings: (...items: string[]) => string;
   /** At rest on the last step, Next's visible word, and its accessible name. */
   startAgain: string;
   startAgainLabel: string;
@@ -102,7 +97,7 @@ export interface Chrome {
   hintTouch: string;
   /** A rail entry for a step the reader has not reached: its title stays hidden until then. */
   notYet: (i: number) => string;
-  /** The heading over the scene's reader questions after the last step, and in the transcript. */
+  /** The heading over the scene's reader questions after the last step. */
   checkYourself: string;
   /** Under the reader questions' heading: answer before opening. */
   questionsHint: string;
@@ -132,8 +127,6 @@ export interface Chrome {
   sentFallback: (event: string, reason: string) => string;
   /** A notice when a link sends events to a step without a machine. */
   notLive: string;
-  /** The transcript's line of a live step: the events a reader can send there. */
-  liveEvents: (events: string, fromStart: boolean) => string;
   /** Over a prediction's options when the step gives no prompt of its own (meta.predict). */
   predictHeading: string;
   /** Under the options before the reader chooses: moving on is allowed either way. */
@@ -187,17 +180,14 @@ const EN: Chrome = {
   scenarioFailed: 'That scenario could not be shown, so the player keeps the one it had.',
   stageLabel: (title, step, line) => `${title}: ${step}${line ? ` — ${line}` : ''}`,
   setting: (label, option) => `${label}: ${option}`,
-  transcript: 'Transcript',
   sources: 'Sources',
   checkedAgainst: (what) => `The model is checked against: ${what}`,
-  failed: 'The interactive player could not start. The transcript is available below.',
+  failed: 'The interactive player could not start.',
   changed: 'What changed',
   atStep: 'At this step',
   yes: wordsFor('en').yes,
   no: wordsFor('en').no,
   removed: 'removed',
-  changes: (...items) => `What changed: ${items.join('; ')}`,
-  readings: (...items) => `At this step: ${items.join('; ')}`,
   startAgain: 'Start again',
   startAgainLabel: 'Start again from step 1',
   tryScenario: (label) => `Try ‘${label}’`,
@@ -220,7 +210,6 @@ const EN: Chrome = {
   resetSaid: 'Back to the step’s own picture.',
   sentFallback: (event, reason) => `This link’s event “${event}” cannot be sent there (${reason}), so the picture stops before it.`,
   notLive: 'This step has no events to send, so the link’s events are left out.',
-  liveEvents: (events, fromStart) => `Try it yourself: ${fromStart ? 'from the beginning, press ' : 'press '}${events}.`,
   predictHeading: 'Your prediction',
   predictHint: 'Choose one before you go on, or go on without choosing.',
   predictChosen: (choice, next) => `You chose “${choice}”. ${next ? 'Next shows' : 'A later step shows'} the answer.`,
@@ -277,17 +266,14 @@ const FR: Chrome = {
   scenarioFailed: 'Ce scénario n’a pas pu être affiché\u202f: le lecteur garde le précédent.',
   stageLabel: (title, step, line) => `${title} : ${step}${line ? ` — ${line}` : ''}`,
   setting: (label, option) => `${label} : ${option}`,
-  transcript: 'Transcription',
   sources: 'Sources',
   checkedAgainst: (what) => `Le modèle est vérifié par\u202f: ${what}`,
-  failed: 'Le lecteur interactif n’a pas pu démarrer. La transcription se trouve plus bas.',
+  failed: 'Le lecteur interactif n’a pas pu démarrer.',
   changed: 'Ce qui a changé',
   atStep: 'À cette étape',
   yes: wordsFor('fr').yes,
   no: wordsFor('fr').no,
   removed: 'supprimé',
-  changes: (...items) => `Ce qui a changé\u202f: ${items.join('\u202f; ')}`,
-  readings: (...items) => `À cette étape\u202f: ${items.join('\u202f; ')}`,
   startAgain: 'Recommencer',
   startAgainLabel: 'Recommencer à l’étape 1',
   tryScenario: (label) => `Essayer «\u202f${label}\u202f»`,
@@ -310,7 +296,6 @@ const FR: Chrome = {
   resetSaid: 'Retour à l’image de l’étape.',
   sentFallback: (event, reason) => `L’événement «\u202f${event}\u202f» de ce lien ne peut pas être envoyé là (${reason})\u202f: l’image s’arrête avant lui.`,
   notLive: 'Cette étape n’a pas d’événements à envoyer\u202f: ceux du lien sont ignorés.',
-  liveEvents: (events, fromStart) => `À vous de jouer\u202f: ${fromStart ? 'depuis le début, appuyez sur ' : 'appuyez sur '}${events}.`,
   predictHeading: 'Votre prédiction',
   predictHint: 'Choisissez avant de continuer, ou continuez sans choisir.',
   predictChosen: (choice, next) => `Vous avez choisi «\u202f${choice}\u202f». ${next ? 'L’étape suivante donne' : 'Une étape plus loin donne'} la réponse.`,
@@ -331,17 +316,7 @@ export function chromeFor(lang = 'en'): Chrome {
  */
 export const descriptionsLang = (lang = 'en'): string | undefined =>
   describedIn(lang) === primaryLanguage(lang) ? undefined : describedIn(lang);
-/** ` lang="en"` for an element holding generated descriptions in a language the page is not in, else nothing. */
-export const descriptionLang = (lang = 'en') => {
-  const tag = descriptionsLang(lang);
-  return tag ? ` lang="${tag}"` : '';
-};
-/** A scenario's name, "Label: option · Label: option", with the language's punctuation. */
-export const scenarioNameIn = (lang: string, Scene: ExplainerClass, values: Settings): string =>
-  scenarioName(Scene, values, chromeFor(lang).setting);
 /** One watched change as a reader reads it: "Tokens: 5 → 0", "Tokens: 5" (it appeared), "Tokens: removed". */
 export const watchText = (t: Chrome, c: WatchReading): string =>
   t.setting(c.label, c.kind === 'value' ? c.value : c.after === undefined ? t.removed : c.before === undefined ? c.after : `${c.before} → ${c.after}`);
 export const watchHeading = (t: Chrome, rows: readonly WatchReading[]): string => rows.some(row => row.kind === 'value') ? t.atStep : t.changed;
-export const watchSummary = (t: Chrome, rows: readonly WatchReading[]): string =>
-  (rows.some(row => row.kind === 'value') ? t.readings : t.changes)(...rows.map(row => watchText(t, row)));

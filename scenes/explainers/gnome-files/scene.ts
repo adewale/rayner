@@ -1,7 +1,7 @@
 import { frames as readerFrames, trial, colourKey, giveUpTable, heatMap, KEY_TOP, KEY_PITCH } from './picture.ts';
 import { Create, keyed } from '../../../src/index.ts';
 import { callout } from '../../../explain/drawing.ts';
-import { explain, setting, answerOf } from '../../../explain/index.ts';
+import { explain, setting } from '../../../explain/index.ts';
 import {
   COLOURS,
   GROUPS,
@@ -87,7 +87,7 @@ export default explain({
   style: STYLE, headingSize: 0.6,
   model: (): FilesState => ({}),
   async narrative(s, options) {
-    const answer = answerOf(this);
+    const answer = s.answer;
     const p = options.participant;
 
     // ------------------------------------------------------------------ who was studied, and how it was scored

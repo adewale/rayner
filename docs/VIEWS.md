@@ -178,7 +178,7 @@ Decide where the next state comes from.
 | Several pictures share the same state | `s.present(list, { draw: [left, right] })` | Each drawing reads the same facts. |
 | A manually placed view changes | Assign `this.state` or one field, then `await v.sync()` | The same readout follows successive values, as in the [choreography recipe](../recipes/choreography.ts). |
 | A reader chooses an event | Use a [`Machine`](MACHINES.md). In the scene, use `await machine.send(event)` or `await machine.sendSequence(events)`. | Each event takes its turn and shows the state that `next` computes. `rayner check` explores events within the declared limit. |
-| A value changes continuously | `await v.tween(stateAt)`, or `await tweenState(scene, stateAt)` for several views | A fresh drawing at each sample keeps a dot [on its circle](CHOREOGRAPHY.md#following-one-number). |
+| A value changes continuously | `await v.tween(stateAt)`, or a narrative step with `stateAt` for several pictures | A fresh drawing at each sample keeps a dot [on its circle](CHOREOGRAPHY.md#following-one-number). |
 | An event needs a particular order of motion | In the [transition](MACHINES.md#refused-events-bounds-and-authored-transitions), use `const c = t.choreograph(v)`. | Use `c.follow` to move keyed parts with a sampled value. `c.rest()` brings the remaining parts to their final positions. |
 
 In `s.present([...])`, TypeScript infers each `draw` input from that step’s `example`.
@@ -233,20 +233,17 @@ view.texts              // the strings it shows, in family order
 view.sync({ runTime, rateFunc, lagRatio, match, staged }?)   // an Action: await it or compose it; by key and staged unless told otherwise (SyncOptions: PlayOptions with match and staged)
 view.rebuild()          // rebuild now, unanimated: for a View not on screen yet
 view.tween((t) => state, { runTime, rateFunc }?)   // an Action: the state at t, drawn at every frame (above); TweenOptions, which has no lagRatio: one state is drawn whole
-tweenState(scene, (t) => state, { views: [a, b], runTime, rateFunc }) // one model sample shared by several views; TweenStateOptions
 ```
 
 Use `await v.sync()` to update just that view after a direct assignment. If the state changed after construction
 but before the view appears, call `v.rebuild()` to replace its child immediately.
 Both respect the view’s [placement](#placement).
 
-For several pictures of one continuously changing model, use `tweenState` from
-`rayner/explain`. It samples `stateAt(t)` once and gives that state to every attached model
-view before drawing the frame. Supply `views` to select a subset. Each view must belong to the same scene. Two
-simultaneous `view.tween` calls would both replace that scene's whole state, so the
-scheduler refuses them before either sampler runs; sequence them or use one shared
-sampler. The same write check covers a machine's state adoption. Ordinary unrelated
-picture animations can still run alongside the sampled views.
+For several pictures of one continuously changing model, give `explain` a list of
+drawings. On a narrative step, use `change` with `runTime` for a linear sweep,
+or `stateAt(t)` for a curved path. Each drawing receives the same sample.
+See the [orbit](../recipes/shared-orbit.ts). Two simultaneous `view.tween`
+calls would both replace the whole state, so the scheduler refuses them.
 
 For a model field present only in one chapter, use
 `s.view(st => year(having(st, 'longitude')))`. `having` returns the same object
