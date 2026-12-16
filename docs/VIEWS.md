@@ -147,7 +147,7 @@ The author chooses which pictures belong together. Reuse a function to keep its 
 
 ## How a change plays
 
-When [Manhattanhenge](../scenes/explainers/henge/scene.ts) hands the same street, map and graph to the reader at sunset, the Sun stays visible. Reuse the drawings in order and carry forward the current state and emphasis to keep that continuity.
+When [Manhattanhenge](https://github.com/adewale/rayner/blob/main/scenes/explainers/henge/scene.ts) hands the same street, map and graph to the reader at sunset, the Sun stays visible. Reuse the drawings in order and carry forward the current state and emphasis to keep that continuity.
 
 Rayner closes the preceding step, retires pictures that leave, applies the inputs together and draws any newcomers. For a timed change it samples all the selected drawings from one clock. In an event story the current selection also responds to the reader's moves. Replaying a link restores the selection at that stop.
 
