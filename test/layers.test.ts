@@ -167,6 +167,7 @@ const INTERNAL_USES: Record<string, { files: string[]; why: string }> = {
   'Machine.transitionPlay': { files: ['tools/lib/explain-check.ts'], why: "check plays each transition to compare where it ends with the state's picture" },
   MadeAtTurn: { files: ['explain/machine.ts'], why: "a machine's transition is made at its turn, from the pictures on screen then" },
   'MotionSink.frames': { files: ['tools/lib/explain-check.ts'], why: 'check reports how many frames its motion check sampled' },
+  'View.rebuild': { files: ['tools/lib/explain-check.ts'], why: 'check reconstructs each transition endpoint from model state to compare its paint' },
   'View.placed': { files: ['tools/lib/explain-check.ts'], why: 'check redraws a view where it was placed' },
   affine: { files: ['explain/diagram-text.ts'], why: "a captured label takes the SVG's transform" },
   appendPolyline: { files: ['explain/seen-from.ts'], why: 'projected paths append each polyline in one pass while preserving rounded cubic anchors' },

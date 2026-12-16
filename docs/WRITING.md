@@ -750,7 +750,7 @@ These are this repository's own numbers, from its Git history and pull requests.
 
 | Explainer | Grounding | script.md | model.ts | model.test.ts | scene.ts | picture.ts | Whole folder |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| sort-as-text (this guide) | live | 21 | 40 | 24 | 64 | 31 | 180 |
+| sort-as-text (this guide) | live | 21 | 40 | 24 | 63 | 31 | 179 |
 | galton-board | live | 30 | 115 | 140 | 175 | 140 | 765 |
 | float-sum | live | 30 | 177 | 175 | 181 | 58 | 794 |
 | unified-diff | live | 28 | 152 | 196 | 191 | 46 | 745 |

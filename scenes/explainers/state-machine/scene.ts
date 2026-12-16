@@ -75,8 +75,8 @@ export default explain({
     // Three pictures of the socket's state, each its own view so each change is its own region. The
     // drawn diagram takes the live one's place: the live diagram stays the source of geometry and of
     // the diagram's description, and the reader sees the state's picture.
-    const [diagram, branch, ring] = await s.present({ add: [
-      st => drawTrails(d, st), st => drawBranch(st, spans), st => drawRing(d, st),
+    const [diagram, ring, branch] = await s.present({ add: [
+      st => drawTrails(d, st), st => drawRing(d, st), st => drawBranch(st, spans),
     ], runTime: 0 });
     s.keep(ring, { describe: () => `A ring around ${this.state.ready}, the readyState the socket is in` });
     s.keep(branch, {

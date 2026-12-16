@@ -54,7 +54,10 @@ test(
       });
       const files = await readdir(site, { recursive: true });
       assert.ok(files.includes('python-dict/marker.png'));
-      assert.ok(files.includes('mr-cache/reader-outcome.png'));
+      for (const step of ['reader-request', 'reader-outcome', 'cached-null']) {
+        assert.ok(files.includes(`mr-cache/${step}.png`));
+        assert.ok(files.includes(`mr-cache/${step}.html`));
+      }
       for (const missing of [
         'periodic-groups.html',
         'mr-cache/diff.png',
@@ -66,7 +69,7 @@ test(
       assert.ok(index.includes('mr-cache.html?request=hit&amp;step=reader-request'));
       assert.ok(!index.includes('periodic-groups.png'));
       const page = await readFile(join(site, 'mr-cache.html'), 'utf8');
-      assert.match(page, /<meta name="rayner:share-steps" content="reader-request reader-outcome">/);
+      assert.match(page, /<meta name="rayner:share-steps" content="reader-request reader-outcome cached-null">/);
       const headers = await readFile(join(folder, 'export/_headers'), 'utf8');
       assert.ok(
         headers.includes('/projects/rayner/mr-cache') &&
