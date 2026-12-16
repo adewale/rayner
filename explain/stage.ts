@@ -808,7 +808,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
   }
   // Keep the binding across a cut so an existing Machine still owns the
   // drawing when the narrative returns to it. Rebuild from today's inputs.
-  const bindings = new WeakMap<Draw<S, Sh>, View<Mobject, S, Sh>>();
+  let bindings = new WeakMap<Draw<S, Sh>, View<Mobject, S, Sh>>();
   const presented = new WeakSet<Mobject>();
   function pictureFor(entry: Entry) {
     if (typeof entry === 'function') {
@@ -1196,7 +1196,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
           layout = { width: Math.max(...panels.map(p => p.width())), top: Math.max(...panels.map(p => p.box()![3])) };
         }
       }
-      if (!previous) await api.clear({ runTime: 0.18 });
+      if (!previous) await clearExcept(new Set(), 0.18);
       const advances = timed || !local;
       if (advances) scene.state = state as S;
       else setStepState(begun, state);
@@ -1215,7 +1215,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         const subjects = (root: Mobject) => root.key ? [root.key] : root.children.flatMap(part => part.key ? [part.key] : []);
         const keys = new Set(subjects(previous.current));
         if (!subjects(drawing).some(key => keys.has(key))) {
-          await api.clear({ runTime: 0.18 });
+          await clearExcept(new Set(), 0.18);
           previous = undefined;
         }
       }
@@ -1240,7 +1240,8 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     }
   }
 
-  function clearExcept(retain: ReadonlySet<Mobject>, runTime = 0.4): Action {
+  function clearExcept(selection: ReadonlySet<Mobject> | 'reset', runTime = 0.4): Action {
+    const retain = selection === 'reset' ? new Set<Mobject>() : selection;
     return act('s.clear()', () => {
       const gone = scene.mobjects.filter((m) => !retain.has(m) && m !== backdrop && m !== heading && m !== band && !chrome.includes(m));
       const away = !retain.size && !atHome(scene.frame.box()!);
@@ -1262,6 +1263,11 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
           }
           for (const g of kept) forgetOverlay(g);
           for (const [key, part] of active) if (!retain.has(part)) active.delete(key);
+          // An explicit reset ends the bindings too. A narrative cut can revisit them.
+          if (selection === 'reset') {
+            bindings = new WeakMap();
+            description = undefined;
+          }
         },
       };
     });
@@ -1447,7 +1453,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
      * next idea. A camera moved by `focus` glides home in the same play.
      */
     clear({ runTime = 0.4 } = {}): Action {
-      return clearExcept(new Set(), runTime);
+      return clearExcept('reset', runTime);
     },
     /**
      * Move the camera so `target` (mobjects or a box) fills the stage below the heading, with
