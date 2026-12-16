@@ -201,8 +201,9 @@ await this.play(new TransformDiff(before, after, { hunks: parseUnifiedDiff(patch
 ```
 
 If you use a stage, `await s.action({ add: before })` is enough for a plain code block.
-After a replacing diff, the stage describes the new lines and `s.clearOverlays()`
-removes the new block. If you wrote a custom description, keep the new block
+After a replacing diff, the stage describes the new lines. When you move on,
+select the next picture with `yield { draw: nextPicture }` and the code will leave.
+If you wrote a custom description, keep the new block
 with `s.keep(after, { describe })` to choose its words. Captions and diagrams in
 a larger drawing still belong to that drawing.
 
