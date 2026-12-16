@@ -73,7 +73,7 @@ export default explain({
       return { view, note, walk };
     };
     // ── command: a line of text and a shell value ──────────────────────
-    yield readerFrames(s, s.answer, { kind: 'short' });
+    yield* readerFrames(s, s.answer);
     const echo = PIPELINE[0].join(' '), tr = PIPELINE[1].join(' ');
     const parts: [string, string][] = [
       [echo, 'command'],
@@ -102,20 +102,21 @@ export default explain({
     }));
     await focus(0);
     // ── parse: the command is a tree ────────────────────────────────────
-    yield { draw: [], id: 'parse', shown: {},
+    yield { id: 'parse',
       kind: 'detail' as const,
       title: 'Which command gets the redirect?',
       line: 'Echo and tr sit under the pipeline; the redirect is not a command.',
       caption:
         'A script holds a pipeline of two commands, echo and tr; the redirect records where the final output goes. The tree becomes the arguments the executor receives.',
     };
-    const ast = await s.show(
+    this.shown = {};
+    const ast = await s.action({ draw: s.show(
       {
         source:
           `graph TD\nScript[Script] --> Pipeline[Pipeline]\nPipeline --> Echo[${echo}]\nPipeline --> Tr[${tr}]\nScript --> Redirect[redirect to ${FILE}]`,
       },
       { box: 'main' },
-    );
+    ) });
     const astRoute = route(ast);
     await s.code((_, shown) => ({
       key: 'call', at: 'side', size: 0.3, lit: shown.focus,
@@ -131,14 +132,15 @@ export default explain({
       pipelineResult = exec(old, PIPELINE),
       afterTr = pipelineResult.stdout;
     const pipeline = `graph LR\nInput[empty stdin] --> Echo[${echo}]\nEcho --> Tr[${tr}]\nTr --> `;
-    yield { draw: [], id: 'reduce', shown: {},
+    yield { id: 'reduce',
       kind: 'detail' as const,
       title: 'Where does HELLO come from?',
       line: `Echo sets stdout to ${q(afterEcho)}; tr turns it into ${q(afterTr)}.`,
       caption:
         'Read stdout as the text a command produces. Start with an empty string. Echo replaces it with hello and a newline. The loop hands that string to tr, which uppercases it. That is what “reduce” means here. Each command takes the previous result and supplies the next one.',
     };
-    const flow = await s.show({ source: pipeline + 'Output[stdout]' }, { box: TOP });
+    this.shown = {};
+    const flow = await s.action({ draw: s.show({ source: pipeline + 'Output[stdout]' }, { box: TOP }) });
     const flowRoute = route(flow);
     await s.code((_, shown) => ({
       key: 'loop', at: BOTTOM, size: 0.3, lit: shown.focus,
@@ -166,7 +168,7 @@ export default explain({
         'The same two commands produce HELLO either way. Without the redirect, HELLO goes to stdout. With it, stdout is empty and shout.txt holds that text in the returned shell. Even the step count on the original stays at 0. A second write must start from the returned shell to keep both files.',
     };
     // The code panel goes, and the diagram's notes and trail with it; the live diagram takes the edit.
-    await s.clearOverlays();
+    yield { draw: flow };
     yield { shown: {}, runTime: 0.3 };
     await s.liveDiagram(flow, () => flow.morph({
       source: pipeline + `File[${FILE}]`,
@@ -204,20 +206,21 @@ export default explain({
     const names = [...PIPELINE.map(([name]) => name), 'cat', 'ls'];
     const builtins = names.filter(n => lookup(n) === 'builtin');
     const unsupported = names.filter(n => !builtins.includes(n));
-    yield { draw: [], id: 'lookup', shown: {},
+    yield { id: 'lookup',
       kind: 'detail' as const,
       title: 'The model runs echo, tr and cat and refuses ls',
       line: 'A name with no branch falls to the last line and throws.',
       caption:
         'Exec dispatches on the command name: echo, tr and cat each have a branch, and any other name, such as ls, falls through to the last line and throws “Unknown model command”.',
     };
-    const policy = await s.show(
+    this.shown = {};
+    const policy = await s.action({ draw: s.show(
       {
         source:
           'graph LR\nName[command name] --> Builtin[look up the builtin]\nBuiltin --> Run[found: run on values]\nBuiltin --> Error[missing: refuse]',
       },
       { box: TOP },
-    );
+    ) });
     const policyRoute = route(policy);
     await s.code((_, shown) => ({
       key: 'dispatch', at: BOTTOM, size: 0.3, lit: shown.focus,
@@ -246,17 +249,18 @@ export default explain({
     const chosen = run.shell,
       result = exec(chosen, [['cat', FILE]]),
       other = exec(old, [['cat', FILE]]);
-    yield { draw: [], id: 'cat', shown: {},
+    yield { id: 'cat',
       kind: 'detail' as const,
       title: 'cat reads the returned shell',
       line: `The returned shell has ${FILE}, so cat ${prints(result.stdout)}.`,
       caption:
         'cat looks up shout.txt in the shell you pass it. In the returned shell it finds HELLO. In the original the file is missing, and this model prints nothing. An empty file would look the same, so check the file list too.',
     };
-    await s.code([`exec(${'returned'}, [["cat", "${FILE}"]])`], {
+    this.shown = {};
+    yield { draw: s.code([`exec(${'returned'}, [["cat", "${FILE}"]])`], {
       at: regionBox('top', { bottom: 1.6 }),
       size: 0.4,
-    });
+    }) };
     const shellRows = (sh: Shell, out: string): CardRow[] => [
       ['files', files(sh)],
       [FILE, sh.fs[FILE] == null ? 'missing' : q(sh.fs[FILE]!)],
@@ -275,7 +279,7 @@ export default explain({
     this.state.cat = result.stdout;
     // ── lesson: the shell as a chain of values ──────────────────────────
 
-    yield { id: 'lesson', draw: [],
+    yield { id: 'lesson',
       title: 'Keep the returned shell: the caller holds both and can cat either',
       line: `On s1 cat ${prints(newResult)}, on s0 it ${prints(oldResult)}; s0.fs is still ${JSON.stringify(old.fs)}.`,
       caption:
@@ -295,7 +299,7 @@ export default explain({
       if (said.length && said.join(' ') !== `files: ${files(old)}`) return `the picture says s0 holds ${said.join(' ')}`;
       return true;
     });
-    yield { add: (st, drawing) => shellsPicture(having(st, 'shells', 'cats'), drawing), describe: () => shellsWords(session()), runTime: 0.4 };
+    yield { draw: (st, drawing) => shellsPicture(having(st, 'shells', 'cats'), drawing), describe: () => shellsWords(session()), runTime: 0.4 };
     // The script's code, its focus bar on the line the lesson runs next: shown, set between replays. The cat
     // command is named once, so each line fits one of the live step's phone close-ups whole and reads there.
     const script: { line: string; event?: BashEvent }[] = [

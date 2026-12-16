@@ -124,14 +124,14 @@ export default explain({
       caption:
         'A client has been quiet long enough to fill its bucket. Six requests arrive before the clock advances. It starts full at five tokens. A request with at least one token available spends one and gets 200 (OK). Below the 1 token line the server refuses it immediately with 429 (Too Many Requests). A refusal spends nothing. The balance must cover the entire burst.',
     };
-    const [, gauge] = await s.action({ add: [shell, (st: BucketState) => drawGauge(st, colours), bucketLabel], describe: gaugeSays });
+    yield { add: [shell, (st: BucketState) => drawGauge(st, colours), bucketLabel], describe: gaugeSays };
     s.keep(axes, { describe: chartSays });
     await this.play(new Create(axes), { runTime: 2 });
     yield { add: [need, needLabel], describe: chartSays };
     // The chart's balance line, dots and tags, drawn from the calls (none yet).
-    const chart = await s.action({ add: st => drawChart(st, axes, TIMES.length - 1, colours), runTime: 0, describe: chartSays });
-    const [chips] = await s.action({ add: [(st: BucketState) => drawChips(st, TIMES.length, colours), ...times, ...names], describe: chipsSay });
-    const codeView = await s.action({ add: (st, drawing) => {
+    yield { add: st => keyed(drawChart(st, axes, TIMES.length - 1, colours), 'balance:chart'), runTime: 0, describe: chartSays };
+    yield { add: [(st: BucketState) => keyed(drawChips(st, TIMES.length, colours), 'requests'), ...times, ...names], describe: chipsSay };
+    yield { add: (st, drawing) => {
         const panel = code(drawing, CODE, {
           at: [2.15, -2.25, 7.75, 1.55],
           title: `bucket.allow(now), rate = ${rate}`,
@@ -143,7 +143,7 @@ export default explain({
         // scene.review.json and the embed tests target it.
         keyed(panel.code.lines[1]!, 'balance:cap');
         return panel;
-      }, runTime: 0.4 });
+      }, runTime: 0.4 };
     const readout = await s.action({ add: (state, drawing) => drawReadout(drawing, state) });
     Object.assign(this, { readout });
 
@@ -165,10 +165,10 @@ export default explain({
       transition: (t) => {
         const { before, after } = t;
         const refillTime = refillSeconds(before, after);
-        const g = t.choreograph(gauge),
-          c = t.choreograph(chart),
-          q = t.choreograph(chips),
-          k = t.choreograph(codeView);
+        const g = t.choreograph('bucket:level'),
+          c = t.choreograph('balance:chart'),
+          q = t.choreograph('requests'),
+          k = t.choreograph('balance:cap');
         const i = before.calls.length,
           call = after.calls[i]!,
           prev = before.calls.at(-1) ?? START,
@@ -219,7 +219,7 @@ export default explain({
         // line that answered.
         const bar = k.own('code:bar');
         return new Succession([
-          new AnimationGroup([refill, new Transform(bar, barAt(t.target(codeView) as CodeBlock, REFILL), { runTime: refillTime })]),
+          new AnimationGroup([refill, new Transform(bar, barAt(t.target('balance:cap') as CodeBlock, REFILL), { runTime: refillTime })]),
           new AnimationGroup([
             ...answer,
             new Transform(bar, k.to('code:bar'), { runTime: ANSWER_S }),
@@ -269,7 +269,7 @@ export default explain({
     };
     await sendThrough(6);
     const empty = this.state;
-    s.opening(chips.current.find('request:R5')!, chips.current.find('request:R6')!, names[4]!, names[5]!);
+    s.opening('request:R5', 'request:R6', names[4]!, names[5]!);
 
     yield { id: 'refill',
       title: `R7 gets ${code7}. It finds ${tokens(r7.found)} after half a second`,
@@ -283,7 +283,7 @@ export default explain({
     };
     await sendThrough(9);
     // R7 and R6's tag, where the climb to R7 starts, are read together.
-    s.opening(...['balance:refill:R7', 'balance:found:R7', 'balance:spend:R7', 'balance:found:R7:value', 'balance:tag:R6'].flatMap(k => chart.current.find(k) ?? []));
+    s.opening(...['balance:refill:R7', 'balance:found:R7', 'balance:spend:R7', 'balance:found:R7:value', 'balance:tag:R6'].flatMap(k => this.find(k) ?? []));
 
     // From the same empty bucket after R6, vary only the wait before another six arrive together.
     const burstAfter = (seconds: number) => Array.from({ length: 6 }, () => empty.lastRefill + seconds).reduce(bucketRequest, empty).allowed - empty.allowed;
@@ -306,18 +306,18 @@ export default explain({
         : `R9 left ${r9.after}. The ${wait} s wait brings the balance to ${uncapped}. R10 spends one and leaves ${r10.after}.${capped.length ? ` At ${listed(capped.map(perSecond))} the same wait fills the bucket to five.` : ''} ${retry}`,
     };
     await sendThrough(TIMES.length);
-    s.opening(shell, gauge, bucketLabel, axes, need, needLabel, chart, chips, ...times, ...names, readout, codeView);
+    s.opening(shell, 'bucket:level', bucketLabel, axes, need, needLabel, 'balance:chart', 'requests', ...times, ...names, readout, 'code');
 
     // --------------------------------------------------------------- trace
     // A slower refill cannot earn even one token between the burst and R10.
     // The curves explain refill in earlier steps. End on a large comparison of
     // their outcomes, so a phone reader sees all three rates together.
-    yield { draw: [], id: 'trace',
+    yield { id: 'trace',
       title: 'The same ten requests at 1, 2 and 4 tokens a second',
       line: `429s at 4 / s: ${listed(run(4).rejected)}; at 1 / s: ${listed(run(1).rejected)}.`,
       caption: `Circles mean 200, crosses 429. R6 is refused at every rate because the burst leaves no time to refill. R10 is accepted at every rate shown. After waiting ${wait} seconds, it finds at least ${Math.min(...found)} tokens. A slower refill changes that last result. R7 already failed at 1 per second. R8 changes first, with just ${slow.calls[7]!.found} token at 1 s. Even R10 finds only ${slow.calls[9]!.found} at ${r10.at} s. A request needs a whole token.`,
     };
-    const comparison = await s.action({ add: state => drawComparison(runs, state, colours), describe: () =>
+    const comparison = await s.action({ draw: state => drawComparison(runs, state, colours), describe: () =>
         'Requests R1 to R10, left to right. ' +
         runs.map(({ rate, rejected }) => `${rate} / s: ${listed(rejected)} ${rejected.length > 1 ? 'get' : 'gets'} 429; all other requests get 200`).join('. ') +
         `. The ${rate} / s row is outlined.` });

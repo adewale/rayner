@@ -163,8 +163,7 @@ export default explain({
       links,
     };
     // The scenarios the setting makes, the slot a 0.1 scenario would fill, and where each link lands: all from the choice the state records.
-    yield s.steps([
-      {
+    yield s.step({
         id: 'choice',
         title: `The build made ${RATES.length} scenarios, and a link opens one of them`,
         line: `?rate=${listed} opens ${perSecond(Number(listed))}. ?rate=${UNBUILT} opens ${byDefault}.`,
@@ -172,19 +171,18 @@ export default explain({
         example: { choice },
         draw: ({ choice }) => drawChoice(choice, colours),
         opening: ['fork-choice-scenarios', 'fork-choice-fallback'],
-      },
-    ]);
+      });
 
     // 4. Where the live page went: Lantern rendered whatever was asked; Rayner offers what it built.
     // The diagram, its mark and the settings listing are the same in every scenario: Lantern's
     // architecture at the fork base and the token bucket's source, not values a model computes.
-    yield { draw: [], id: 'live',
+    yield { id: 'live',
       kind: 'detail',
       title: 'Lantern, the engine Rayner was forked from, rendered frames on request',
       line: 'A reader can choose only a rate the scene lists, and each listed rate is a scenario the build runs.',
       caption: `Lantern’s Worker rendered requested scene times on demand. Rayner prepares the page and diagrams ahead of reading instead. A reader can choose only a rate the scene lists. That gives an author a finite set of outcomes to inspect, but publishing a prepared page still does not make an unchecked caption true for arbitrary inputs.`,
     };
-    const lantern = await s.show({ source: LANTERN }, { box: regionBox(ABOVE, { right: 3 }) });
+    const lantern = await s.action({ draw: s.show({ source: LANTERN }, { box: regionBox(ABOVE, { right: 3 }) }) });
     this.shown = {};
     s.diagramView(lantern, (_, shown) => shown);
     yield { shown: { ...this.shown, marks: { Worker: { color: s.look.emphasis, as: 'renders on request' } } }, runTime: 0.45 };
@@ -197,8 +195,7 @@ export default explain({
     await s.code(SETTINGS, { at: BELOW, size: 0.24 });
 
     // 5. An example of the cost: every combination of settings is a scenario to build and check.
-    yield s.steps([
-      {
+    yield s.step({
         id: 'scenarios',
         kind: 'detail',
         title: `${PODS.length} pod placements × ${POLICIES.length} traffic policies make ${SCENARIOS} scenarios to build`,
@@ -214,19 +211,18 @@ export default explain({
             { columns: [-5, 0, 5], at: [0, 2.2], gap: 1.45, key: 'fork-scenarios' },
           ),
         opening: ['fork-scenarios'],
-      },
-    ]);
+      });
 
     // Details after the ending: what the build does for each scenario, and what replaced Lantern's live parts.
     // The two architectures, what the fork deleted and the path a page takes are fixed facts of the
     // two code bases, the same in every scenario; the count of diagram families is the describer's own.
-    yield { draw: [], id: 'fork',
+    yield { id: 'fork',
       kind: 'detail',
       title: 'The build draws the diagrams ahead of the page',
       line: 'Diagrams are captured at build time, so the page runs no diagram renderer.',
       caption: 'The build captures Agentic Mermaid’s diagrams and saves their geometry. The finished page draws those snapshots without a diagram renderer. Chromium is needed for capture, while stored snapshots can be used to build a page without recapturing them.',
     };
-    const flow = await s.show({ source: LANTERN }, { box: ABOVE });
+    const flow = await s.action({ draw: s.show({ source: LANTERN }, { box: ABOVE }) });
     this.shown = {};
     s.diagramView(flow, (_, shown) => shown);
     yield { shown: { ...this.shown, marks: Object.fromEntries(GONE.map(id => [id, { color: s.look.bad, as: 'deleted' }])) }, runTime: 0.45 };
@@ -272,7 +268,7 @@ export default explain({
       };
     });
     const { motion, held, words } = timing;
-    await s.clearOverlays();
+    yield { draw: flow };
     yield { shown: {}, runTime: 0.45 };
     await s.liveDiagram(flow, () => flow.enlarge(['Clock', 'Page', 'Frames', 'Image', 'Check'], { zoom: 0.95 }));
     yield { shown: { ...this.shown, dim: ['Clock', 'Frames', 'Image'] }, runTime: 0.45 };

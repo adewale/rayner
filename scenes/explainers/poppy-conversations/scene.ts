@@ -102,7 +102,7 @@ export default explain({
       ...(roleOf('agent') !== roleOf('you') ? ['role'] : []),
       ...(authorOf('agent') !== authorOf('you') ? ['author.type'] : []),
     ];
-    yield { draw: [], id: 'open',
+    yield { draw: drawWorld, describe: () => sayWorld(this.state, this.shown), id: 'open',
       title: `Who wrote “${LINES.cold}”?`,
       line: 'Compare two ways to open the same conversation.',
       caption: `Your agent opens with “${LINES.cold}” You could have typed the very same words. Both messages would come from your side of the table. In Poppy, the Personal Agent Protocol, a 201 tells us the conversation opened. To learn who spoke we need to look inside the message.`,
@@ -112,7 +112,6 @@ export default explain({
         answer: changed.length === 2 ? 'Both' : changed[0]!,
       },
     };
-    const world = await s.action({ add: drawWorld, describe: () => sayWorld(this.state, this.shown) });
 
     const machine = new Machine(this, {
       events: TABLE_EVENTS,
@@ -122,16 +121,15 @@ export default explain({
       },
       next,
       bound,
-      views: [world],
       motion: ({event, before, after}) => {
         if (['ask', 'you', 'read'].includes(event) && after.said?.at === activeOf(after) && !sameTurn(before, after))
-          return [{view: world, during: 'turn:flight', present: WRITTEN_CONTEXT}];
-        if (event === 'joins') return [{view: world, during: openDirectOf(before)?.handoff === 'pending' ? 'specialist:mark:flight' : 'person:mark:flight', present: WRITTEN_CONTEXT}];
+          return [{during: 'turn:flight', present: WRITTEN_CONTEXT}];
+        if (event === 'joins') return [{during: openDirectOf(before)?.handoff === 'pending' ? 'specialist:mark:flight' : 'person:mark:flight', present: WRITTEN_CONTEXT}];
         return [];
       },
       runTime: ({event}) => event === 'joins' ? 2 : event === 'invite' ? 1.75 : 1.8,
       transition: (t) => {
-        const c = t.choreograph(world);
+        const c = t.choreograph();
         if (t.event === 'direct' || t.event === 'close') return reflow(c);
         if (t.event === 'person') return beats(c, () => [], { fresh: [] });
         // The person comes from the Company's back office, off the right edge, to the seat where they will sit.

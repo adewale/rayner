@@ -105,23 +105,22 @@ export default explain({
     /** Begin each timeline on an empty page, then play the same events under its rule. */
     const played = async ({ id, ...words }: RaceStep, guarded: boolean) => {
       await this.step(id, { ...words, kind: 'short' });
-      await s.clear({ runTime: 0.18 });
       this.state = raceStart(guarded);
-      const timeline = await s.action({ add: (st, drawing) => raceTimeline(drawing, raceOf(st)),
+      await s.action({ draw: (st, drawing) => keyed(raceTimeline(drawing, raceOf(st)), 'race'),
         runTime: 0.24, describe: () => raceWords(raceOf(this.state)) });
       const machine = new Machine(this, {
         ...rules,
         transition: t => (t.event.startsWith('start') ? start : land)(t, t.choreograph()),
         runTime: ({ event }) => (event.startsWith('start') ? 0.8 : 1.86),
       });
-      s.opening(timeline);
+      s.opening('race');
       await machine.sendSequence(events);
       // Check the path the reader actually saw against the independent promise run.
       if (JSON.stringify(raceOf(this.state).writes) !== JSON.stringify(guarded ? writes.on : writes.off))
         throw new Error('the race machine and the promise run disagree');
     };
 
-    yield s.steps([race], { kind: 'short' });
+    yield s.step({ ...race, kind: 'short' });
     await played(overwrite, false);
     yield s.steps(middle, { kind: 'short' });
     await played(guard, true);
@@ -130,7 +129,7 @@ export default explain({
     const current = arrivals.find(r => r.ticket === arrivals.length)!;
     const stale = arrivals.find(r => r.byText !== r.byTicket);
     if (!stale) throw new Error('Repeat the latest query with different hit counts so the two checks visibly disagree');
-    yield s.steps([{
+    yield s.step({
       id: 'repeat',
       title: `Two checks for the same query, “${current.query}”`,
       line: `Tickets arrive in order ${arrivals.map(r => r.ticket).join(', ')}. Can checking the query alone keep the freshest count?`,
@@ -147,10 +146,10 @@ export default explain({
             : `Text shows ${counted(last.byText!, 'hit')}. Tickets keep ${last.byTicket}.`,
             { at: [0, -3.1], size: 0.64 }), 'repeat-outcome'),
         );
-      },
-    }], { kind: 'short' });
+      }, kind: 'short'
+    });
 
-    yield { id: 'page-only', draw: [],
+    yield { id: 'page-only',
       title: 'A blank page can hide a running search',
       line: `This view shows only the published result. Can you make A land without ever showing “${TYPED.A}”?`,
       caption: `A reply can be accurate and already out of date. If A (“${TYPED.A}”) lands before B (“${TYPED.B}”) starts, A owns the current ticket. Start B before A lands and that same reply now carries an older ticket. The guard checks the ticket just before publishing.`,
@@ -158,16 +157,16 @@ export default explain({
     };
     this.state = raceStart(true);
     const drawing = s.drawing;
-    const page = await s.action({ add: st => {
+    yield { draw: st => {
       const result = raceOf(st).page;
-      return card(drawing, [['Result', result ? TYPED[result] : 'Nothing published yet']],
-        { title: 'Published page', at: 'full', width: 12, size: 0.65 });
-    } });
+      return keyed(card(drawing, [['Result', result ? TYPED[result] : 'Nothing published yet']],
+        { title: 'Published page', at: 'full', width: 12, size: 0.65 }), 'page');
+    } };
     const pageMachine = new Machine(this, {
       ...rules,
       observe: st => raceOf(st).page,
     });
-    s.opening(page);
+    s.opening('page');
     pageMachine.offer();
   },
 });

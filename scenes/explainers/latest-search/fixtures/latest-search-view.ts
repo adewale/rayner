@@ -90,7 +90,6 @@ export default explain({
       caption:
         'Start A, then B, without waiting for either answer. B is the latest request. Without a guard, older A can replace B if it finishes last. We control when each promise resolves; the chart records what the page displays after each completion, not elapsed time.',
     });
-    await s.clear();
     this.state = snapshot(0);
     const colors = s.look;
     // The reference axes and key never rebuild during a state change. Only
@@ -110,10 +109,10 @@ export default explain({
       color: colors.ink,
     }).moveTo([-3.7, -3.97]);
     const latest = new Text('Latest request: B', { fontSize: 0.45, color: colors.ink }).moveTo([-3.7, 2.42]);
-    s.keep(axes, key, latest, {
+    yield { draw: [axes, key, latest], runTime: 0,
       describe:
         'B is the latest request. Chart of the displayed result after zero, one and two completions: zero means none, one means A, two means B.',
-    });
+    };
     await this.play(new FadeIn(axes), new FadeIn(key), new FadeIn(latest));
     const chart = await s.action({
       add: (model, drawing) => {

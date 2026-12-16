@@ -75,19 +75,17 @@ export default explain({
   async *narrative(s) {
     const { signIn } = this.state;
 
-
     const codeOf = (t: Pick<Transition<World, JoinEvent>, 'event' | 'after'>) => {
       const last = t.after.last;
       if (!last || !('code' in last)) throw new Error(`${t.event} left no code`);
       return shortCode(last.code);
     };
 
-    yield { draw: [], id: 'fetch',
+    yield { draw: drawWorld, describe: () => sayWorld(this.state, this.shown), id: 'fetch',
       title: 'Two browsers know the code. Which joins?',
       line: 'The agent’s own page fetch carries its seal, never its key.',
       caption: 'Your agent has a jacket in its cart. Now it opens a browser to check the size guide. The browser arrives at the same shop as a new visitor, with an empty cart. Poppy, the Personal Agent Protocol, lets the agent introduce that particular browser to its Session.',
     };
-    const world = await s.action({ add: drawWorld, describe: () => sayWorld(this.state, this.shown) });
 
     const machine = new Machine(this, {
       events: JOIN_EVENTS,
@@ -98,29 +96,28 @@ export default explain({
       next,
       bound,
       end,
-      views: [world],
       motion: t => {
         if (t.before.last?.event === 'phish') {
           const nextTrip = t.event === 'forge' ? 'forged' : t.event === 'fetch' ? 'ticket:flight' : t.event === 'browse' ? 'request' : undefined;
-          if (nextTrip) return [{view: world, during: nextTrip, absent: ['message', 'message:note']}];
+          if (nextTrip) return [{during: nextTrip, absent: ['message', 'message:note']}];
         }
         // A read duplicates information; the page remains available while the agent reads it.
-        if (t.event === 'authorize') return [{view: world, during: 'read', present: ['page:stub']}];
+        if (t.event === 'authorize') return [{during: 'read', present: ['page:stub']}];
         // A submitted form consumes its page stub. Cookies are information copies and have their
         // own lifetime: the attacker's cookie stays readable while its request is sent.
-        if (t.event === 'submit') return [{view: world, during: 'carried', absent: ['page:stub']}];
-        if (t.event === 'phish') return [{view: world, during: 'carried:half', present: ['evil:half']}];
+        if (t.event === 'submit') return [{during: 'carried', absent: ['page:stub']}];
+        if (t.event === 'phish') return [{during: 'carried:half', present: ['evil:half']}];
         if (t.event !== 'load') return [];
         const record = `row:${codeOf(t)}`;
-        const emptyRack = !!world.current.find('rack:none');
+        const emptyRack = !!this.find('rack:none');
         return [...(emptyRack ? ['request'] : []), 'page:stub:flight', 'shelf:join:flight'].map(during => ({
-          view: world, during, ...(during !== 'request' ? {present: [`${record}:stub`, `${record}:ring`]} : {}),
+          during, ...(during !== 'request' ? {present: [`${record}:stub`, `${record}:ring`]} : {}),
           absent: emptyRack ? ['rack:none'] : [],
         }));
       },
       runTime: ({ event }) => ({ fetch: 2.2, load: 4.15, authorize: 3.5, submit: 3.35, browse: 1.75, forge: 2.8, phish: 3.35 })[event],
       transition: t => {
-        const c = t.choreograph(world);
+        const c = t.choreograph();
         switch (t.event) {
           // The agent's own fetch: a ticket with its seal, and no key, on its own road.
           case 'fetch': {
@@ -258,8 +255,7 @@ export default explain({
       caption: 'Joining without a key leaves an independent login alone. Joining with a key replaces it. When that Session’s account access ends, the browser signs out. The earlier login stays gone.',
     };
     // The map fades out whole, then the table fades in whole: no part shrinks, since the two pictures share nothing.
-    await s.clear({ runTime: 0.6 });
-    yield { add: drawLogins(s.drawing), describe: sayLogins(), runTime: 0.7 };
+    yield { draw: drawLogins(s.drawing), describe: sayLogins(), runTime: 0.7 };
 
     const forged = after.find(w => w.last?.event === 'forge')?.last;
     const phished = after.find(w => w.last?.event === 'phish')?.last;
@@ -270,9 +266,8 @@ export default explain({
       caption: `A form from another site submits a different stamped code, ${shortCode(forged.code)}. The join cookie stays behind. Without that matching cookie, the shop refuses the join.`,
     };
     // And back: the table fades out, and the map, with the attacker's browser now on it, fades in.
-    await s.clear({ runTime: 0.6 });
     this.shown = { attacker: true };
-    yield { add: world, describe: () => sayWorld(this.state, this.shown), runTime: 0.7 };
+    yield { draw: drawWorld, describe: () => sayWorld(this.state, this.shown), runTime: 0.7 };
     await play();
 
     yield { id: 'phish',

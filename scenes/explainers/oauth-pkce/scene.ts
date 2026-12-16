@@ -101,22 +101,22 @@ export default explain({
       notes: [{ id: thief.at(-1)!, text: 'a token for the wrong app', side: 'below', color: s.look.bad }],
     });
     // A phone opens on the theft, not on the sign-in above it.
-    s.opening(...thief.map((id) => theftView.current.find(id)!));
+    s.opening(...thief);
     this.state = { stolenAccepted: stolen.at(-1)!.text === 'Access token' };
 
     // 2. The fix: a secret the code is bound to, sent ahead only as its hash.
-    yield { draw: [], id: 'secret',
+    yield { id: 'secret',
       title: 'Answer: bind the code to a secret the real client keeps',
       line: 'The challenge is the base64url SHA-256 of the verifier.',
       caption:
         `Anyone could extract a fixed secret from a copy of the app. For each sign-in, the client generates a fresh random code_verifier. It sends the server a code_challenge computed by hashing the verifier with SHA-256 and encoding the result in base64url. The server stores that challenge. Redeeming the code also needs the verifier, which never passes through the redirect. This is PKCE (Proof Key for Code Exchange). The card uses RFC 7636’s example verifier.`,
     };
-    const derive = await s.show(
+    const derive = await s.action({ draw: s.show(
       {
         source: 'graph LR\nV[code_verifier] -->|SHA-256| H[32-byte digest]\nH -->|base64url| C[code_challenge]',
       },
       { box: regionBox('full', { bottom: 0, top: 3.15 }) },
-    );
+    ) });
     this.state = { verifier: VERIFIER, challenge };
     this.shown = {};
     const deriveView = s.diagramView(derive, present);
@@ -154,13 +154,13 @@ export default explain({
       return { digest, result, accepted: result === 'Access token', comparison: `${prefix(digest)} ${digest === challenge ? '=' : '≠'}` };
     };
 
-    yield { draw: [], id: 'authorize',
+    yield { id: 'authorize',
       title: 'The authorization request carries the challenge and S256',
       line: 'It goes through the browser, so treat the challenge as public.',
       caption:
         'The browser takes the public challenge and method (S256) to the server for sign-in and consent. Why send a hash? The server can check a verifier later by hashing it, without exposing the verifier in the browser.',
     };
-    const seq = await s.show({ source: sequence(flow) }, { box: 'full', build: 'frame' });
+    const seq = await s.action({ draw: s.show({ source: sequence(flow) }, { box: 'full', build: 'frame' }) });
     this.shown = {};
     const seqView = s.diagramView(seq, present);
     // Reveal the messages in order. Keep earlier colours and label only the latest reply.
@@ -222,15 +222,14 @@ export default explain({
     const map = lanes(flow);
     this.state.lanes = map;
     this.state.readable = Object.keys(readable(flow));
-    await s.clear();
-    yield { add: channelMap(map, s.drawing),
+    yield { draw: channelMap(map, s.drawing),
       runTime: 0.5,
       describe: `Two lanes between the client on the left and the auth server on the right. The red, dashed lane is the browser and the redirect, which another app can read: ${laneWords(map.browser)}. The green lane is the client’s own TLS connection to the token endpoint: ${laneWords(map.tls)}. Another app can read ${listed(this.state.readable)}, and not the code_verifier.`,
     };
     if (!attacker) return;
 
     // Replay the theft in any legal order, starting with the malicious app's head start.
-    yield { id: 'any-order', draw: [],
+    yield { id: 'any-order',
       title: 'Even redeemed first, the stolen code gets invalid_grant',
       line: 'Keep the malicious app first. Change just the authorization request.',
       caption:
@@ -251,8 +250,8 @@ export default explain({
       if (st.challenge !== null && (st.app.answer === 'Access token' || said)) return 'the malicious app holds a token for a code bound to a challenge';
       return true;
     });
-    const sheet = await s.action({ add: (st, drawing) => signInPicture(signIn(st), drawing),
-      describe: () => signInWords(signIn(this.state)), runTime: 0.4 });
+    yield { draw: (st, drawing) => signInPicture(signIn(st), drawing),
+      describe: () => signInWords(signIn(this.state)), runTime: 0.4 };
 
     const travel = (c: Choreography, id: MessageId, color: string): ScheduledAnimation[] => {
       const message = c.travel(`sign-in:token:${id}`, new Dot({ radius: 0.1, color }), (c.to(`sign-in:msg:${id}`) as Arrow).line, { appear: 0.15, move: 0.7, leave: 0.2 });
@@ -282,6 +281,6 @@ export default explain({
     });
     await machine.sendSequence(['AUTHORIZE_S256', 'INTERCEPT', 'APP_REDEEMS', 'REDIRECT', 'CLIENT_REDEEMS']);
     // A phone opens on the malicious app's request and the server's refusal.
-    s.opening(...['app-request', 'app-answer'].map((id) => sheet.current.find(`sign-in:label:${id}`)!));
+    s.opening('sign-in:label:app-request', 'sign-in:label:app-answer');
   },
 });

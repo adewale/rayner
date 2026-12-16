@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { Scene, Group, Line, Text, keyed, renderFrame, toSvgString } from '../src/index.ts';
 import { TraceSink, assertStepState } from '../explain/testing.ts';
 import { openingOf, emphasisOf } from '../explain/look.ts';
-import { explain, refuse, stage } from '../explain/index.ts';
+import { explain, Machine, refuse, stage } from '../explain/index.ts';
 import { afterMoves, prepareInterval } from '../explain/internal.ts';
 import { liveSteps, runLive } from '../explain/live.ts';
 import type { StagedStep, DrawContext } from '../explain/index.ts';
@@ -1083,4 +1083,112 @@ test('handing the same drawing to the reader keeps it visible and binds the new 
     assert.equal(scene.find('line')?.style.opacity, 1);
   } }).run();
   assert.ok(frames > 0);
+});
+
+test('a replacement keeps the selected picture, retires its neighbour and reconnects a returning machine', async () => {
+  const line = (st: { n: number }) => keyed(new Line([0, 0], [st.n, 0]), 'length');
+  const Story = explain({
+    model: () => ({ n: 1 }),
+    async *narrative(s) {
+      yield { id: 'one', title: 'A line', caption: 'Start at one.', draw: line };
+      const first = this.find('length');
+      assert.ok(first);
+      const machine = new Machine(this, { events: ['grow'], next: st => ({ n: st.n + 1 }) });
+      yield { add: keyed(new Text('obsolete'), 'note') };
+      yield { draw: line };
+      assert.equal(this.find('length'), first);
+      assert.equal(this.find('note'), undefined);
+      yield { draw: s.card([['Units', 'one']]) };
+      assert.equal(this.find('length'), undefined);
+      yield { draw: line };
+      s.opening('length');
+      await machine.send('grow');
+      assert.equal(this.find('length')!.center()[0], 1);
+      assert.equal(openingOf(this)[0], this.find('length'));
+      assert.throws(() => s.opening('note'), /no visible part named note/);
+    },
+  });
+  const sink = new TraceSink();
+  await new Story(sink).run();
+  assert.deepEqual(sink.steps().map(row => row.step), ['one']);
+});
+
+test('transition keys select one owning picture across both ends, even for enters and exits', async () => {
+  const Story = explain({
+    model: () => ({ open: false }),
+    async *narrative() {
+      yield { id: 'door', title: 'Door', caption: 'The sign changes.', draw: [
+        st => keyed(new Text('sign'), st.open ? 'inside' : 'outside'),
+        keyed(() => keyed(new Text('wall'), 'wall'), 'house'),
+      ] };
+      const machine = new Machine(this, { events: ['enter'], next: () => ({ open: true }) });
+      const t = machine.transitionFor('enter', this.state, { open: true });
+      assert.equal(t.target('outside'), t.target('inside'));
+      assert.equal(t.target('outside').key, 'inside');
+      assert.equal(t.target('wall').key, 'wall');
+      assert.equal(t.target('house'), t.target('wall'));
+      assert.throws(() => t.target('absent'), /containing absent, found 0/);
+      assert.throws(() => t.choreograph(), /choose a picture/);
+      yield { draw: [st => keyed(new Text('A'), st.open ? 'left' : 'same'),
+        st => keyed(new Text('B'), st.open ? 'same' : 'right')] };
+      const ambiguous = new Machine(this, { events: ['enter'], next: () => ({ open: true }) });
+      assert.throws(() => ambiguous.transitionFor('enter', this.state, { open: true }).choreograph('same'),
+        /containing same, found 2/);
+    },
+  });
+  await new Story(new TraceSink()).run();
+});
+
+test('one drawing flows from a recorded state through two seekable intervals into reader control', async () => {
+  const Story = explain({
+    model: () => ({ n: 0 }),
+    async *narrative(s) {
+      yield { id: 'start', title: 'One', caption: 'The first unit.', state: { n: 1 },
+        draw: st => keyed(new Line([0, 0], [st.n, 0]), 'length') };
+      yield s.step({ id: 'double', title: 'Two', caption: 'Double the length.', change: { n: 2 }, runTime: 1 });
+      yield s.step({ id: 'bend', title: 'Three', caption: 'Speed up.', stateAt: t => ({ n: 2 + t * t }), runTime: 1 });
+      yield s.step({ id: 'try', title: 'Your turn', caption: 'Add another unit.',
+        events: ['add'], next: st => ({ n: st.n + 1 }), send: ['add'] });
+      assert.equal(this.state.n, 4);
+      assert.equal(this.find('length')!.center()[0], 2);
+      await this.wait(0.1);
+    },
+  });
+  const seen = new Set();
+  await new Story({ async frame(scene) {
+    const step = scene.currentStep?.name;
+    if (!step || step === 'start') return;
+    seen.add(step);
+    assert.equal(scene.find('length')?.style.opacity, 1, step);
+  } }).run();
+  assert.deepEqual([...seen], ['double', 'bend', 'try']);
+  const sample = await prepareInterval(Story, 'bend');
+  const fps = sample(0).fps;
+  for (const frame of [fps, 0, 12, 3]) {
+    const length = sample(frame).find('length')!.center()[0] * 2;
+    assert.ok(Math.abs(length - (2 + (frame / fps) ** 2)) < 1e-6);
+  }
+});
+
+test('a reveal joins the clock and a replacement preserves the common reference', async () => {
+  const mark = (key: string) => (state: { n: number }) => keyed(new Line([0, 0], [state.n, 0]), key);
+  const reference = mark('reference'), first = mark('first'), second = mark('second');
+  const Story = explain({
+    model: () => ({ n: 1 }),
+    async *narrative(s) {
+      yield { id: 'see', title: 'One', caption: 'Compare both marks.', draw: reference };
+      yield { add: first };
+      yield s.step({ id: 'grow', title: 'Two', caption: 'Both move.', change: { n: 2 }, runTime: 0.2 });
+      assert.equal(this.find('first')!.center()[0], 1);
+      const held = this.find('reference');
+      yield s.step({ id: 'replace', title: 'Compare', caption: 'Keep the reference.', draw: [reference, second] });
+      assert.equal(this.find('reference'), held);
+      assert.equal(this.find('first'), undefined);
+      assert.equal(this.find('second')!.center()[0], 1);
+      yield { draw: reference };
+      assert.equal(this.find('reference'), held);
+      assert.equal(this.find('second'), undefined);
+    },
+  });
+  await new Story(new TraceSink()).run();
 });

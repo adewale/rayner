@@ -141,6 +141,10 @@ type Draw<S, Sh, M extends Mobject = Mobject> = (state: S, context: DrawContext,
 type WithinStep = { id?: never; title?: never; caption?: never; line?: never; predict?: never };
 type Timing = Pick<SyncOptions, 'runTime' | 'match' | 'staged'>;
 type Reveal<Part> = { add: Part | readonly Part[]; state?: never; change?: never; shown?: never; draw?: never } & Describe & FadeOptions;
+type SelectionOf<Part> = WithinStep & Describe & FadeOptions & {
+  draw: Part | readonly Part[] | Action<unknown> | Diagram;
+  add?: never; change?: never; state?: never; shown?: never;
+};
 type Update<S, Sh> = Timing & { add?: never; draw?: never } & (
   | { state: S; shown?: Sh; change?: never }
   | { change: Partial<S>; shown?: Sh; state?: never }
@@ -398,7 +402,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
   staged.add(scene);
   // Each caption owns its opening; a previous step's subjects must not leak, unless opening(..., { keep: true })
   // named them for every step that follows.
-  let kept: Mobject[] = [];
+  let kept: (Mobject | string)[] = [];
   let keptZoom: number | undefined;
   /** What each view diagramView made draws: diagramView again with another draw replaces it. */
   const viewDraws = new WeakMap<View<Mobject, S, Sh>, { draw: (state: S, shown: Sh) => DiagramPicture }>();
@@ -757,8 +761,19 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
   let lastRun: ReturnType<typeof Machine.guided<S, string>> | undefined;
 
   type Entry = Mobject | Draw<S, Sh>;
+  type Drawing = Draw<S, Sh> | GuidedDraw<S, Sh, string>;
   type Selection = Moment<S, Sh, Entry>;
   const active = new Map<Entry, Mobject>();
+  // The same selection drives ordinary updates, timed samples and the handoff
+  // to a machine. A static annotation has no model input to advance.
+  function activeDrawings() {
+    const selection = new Map<Draw<S, Sh>, View<Mobject, S, Sh>>();
+    for (const [draw, picture] of active)
+      if (typeof draw === 'function' && picture instanceof View && scene.mobjects.includes(picture))
+        selection.set(draw, picture);
+    return selection;
+  }
+  let description: Picture<S, Sh>['describe'];
   function update(input: Update<S, Sh>): Action {
     const { runTime = 1, match = { by: 'key', text: 'whole', fallback: stationary }, staged } = input;
     const state = Object.hasOwn(input, 'state') ? cloneJson(input.state, 's.present()', 'state') as S : undefined;
@@ -784,12 +799,25 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
       return new Succession([commit, new AnimationGroup(views.map(v => new ViewSync(v, { runTime, match, staged })))]);
     }, [stateTarget(scene)]);
   }
-  function pictureForDraw<M extends Mobject>(draw: Draw<S, Sh, M>) {
-    return view(scene, (state, shown, ctx) => draw(state, ctx, shown), { drawing, place: false });
+  function named<M extends Mobject>(picture: View<M, S, Sh>, draw?: Drawing) {
+    return draw && 'key' in draw && typeof draw.key === 'string' ? keyed(picture, draw.key) : picture;
   }
+  function pictureForDraw<M extends Mobject>(draw: Draw<S, Sh, M>, source: Drawing = draw) {
+    const picture = view(scene, (state, shown, ctx) => draw(state, ctx, shown), { drawing, place: false });
+    return named(picture, source);
+  }
+  // Keep the binding across a cut so an existing Machine still owns the
+  // drawing when the narrative returns to it. Rebuild from today's inputs.
+  const bindings = new WeakMap<Draw<S, Sh>, View<Mobject, S, Sh>>();
   const presented = new WeakSet<Mobject>();
   function pictureFor(entry: Entry) {
-    if (typeof entry === 'function') return pictureForDraw(entry);
+    if (typeof entry === 'function') {
+      const bound = bindings.get(entry);
+      if (bound) return bound.rebuild();
+      const picture = pictureForDraw(entry);
+      bindings.set(entry, picture);
+      return picture;
+    }
     if (entry instanceof View && presented.has(entry) && entry.belongsTo(scene) && !scene.mobjects.includes(entry)) entry.rebuild();
     return entry;
   }
@@ -810,6 +838,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         start: () => {
           if (entries.some(e => typeof e === 'function' && active.has(e) && scene.mobjects.includes(active.get(e)!)))
             throw new TypeError('s.present(): drawing already shown. Use draw to retain it');
+          if (entries.some(e => typeof e === 'function')) description = undefined;
           mobs = entries.map(pictureFor);
           entries.forEach((e, i) => active.set(e, mobs[i]!));
           for (const m of mobs) presented.add(m);
@@ -833,6 +862,35 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
   const steps: Lists<S, Sh, Section> = (list: readonly (Story | Move<string, string, Sh, unknown>)[], input: StagedStepsOptions = {}) =>
     () => sequence(list, input);
 
+  // A local specimen infers its own state. A live step infers event names
+  // from its controls. Neither requires the author to construct a list.
+  function step<T extends object>(cue: Still<T> & { events?: never; send?: never; stateAt?: never; change?: never }): Section;
+  function step<const E extends string>(cue: Story & (GuidedOptions<S, Sh, E> | (Rules<S, E> & { draw?: never })) & {
+    send?: readonly NoInfer<E>[]; opening?: readonly string[];
+    example?: never; state?: never; change?: never; stateAt?: never;
+  }): Section;
+  function step(cue: Story & { opening?: readonly string[]; shown?: Sh; example?: never; events?: never; send?: never } & (
+    | (Partial<Picture<S, Sh>> & ((Interval<S> & { change?: never }) | Vary<S> | { state: S; change?: never; stateAt?: never }))
+    | (Picture<S, Sh> & { state?: never; change?: never; stateAt?: never; runTime?: never })
+  )): Section;
+  function step(cue: Story): Section {
+    if ('events' in cue && ('state' in cue || 'change' in cue || 'stateAt' in cue || 'example' in cue))
+      throw new TypeError('s.step(): a move gets its state from the model');
+    if ('example' in cue) return () => sequence([cue], {});
+    const { draw, describe, ...row } = cue as Story & Partial<Picture<S, Sh>>;
+    return () => {
+      const [first, ...rest] = activeDrawings().keys();
+      const selected = draw ?? (first && (rest.length ? [first, ...rest] as const : first));
+      if (!selected) throw new TypeError(`s.step(): select a drawing for ${row.id} first`);
+      const picture: Picture<S, Sh> = { draw: selected, describe: describe ?? (draw ? undefined : description) };
+      if (!('events' in row)) return sequence([row], picture);
+      const { id, title, line, caption, kind, audio, predict, opening, send, ...rules } =
+        row as Story & { events: unknown; opening?: readonly string[]; send?: readonly string[] };
+      const move = { id, title, line, caption, kind, audio, predict, opening, send };
+      return sequence([move], { ...rules, ...picture });
+    };
+  }
+
   function dispatch(list: readonly (Story | Move<string, string, Sh, unknown>)[] | Selection | Reveal<Entry> | Update<S, Sh>,
     input: StagedStepsOptions | (() => Action<unknown>) = {}): Promise<unknown> | Action<unknown> {
     if ('id' in list) return select(list, typeof input === 'function' ? input : undefined);
@@ -849,7 +907,15 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     [K in keyof T]: T[K] extends Draw<S, Sh, infer M> ? View<M, S, Sh> : T[K]
   }>;
   function inline(moment: WithinStep & (Reveal<Entry> | Update<S, Sh>)): Action;
-  function inline(list: WithinStep & (Reveal<Entry> | Update<S, Sh>)): Action<unknown> {
+  function inline<T>(moment: SelectionOf<Entry> & { draw: Action<T> }): Promise<T>;
+  function inline<M extends Mobject>(moment: SelectionOf<Entry> & { draw: Draw<S, Sh, M> }): Promise<View<M, S, Sh>>;
+  function inline<const T extends readonly Entry[]>(moment: SelectionOf<Entry> & { draw: T }): Promise<{
+    [K in keyof T]: T[K] extends Draw<S, Sh, infer M> ? View<M, S, Sh> : T[K]
+  }>;
+  function inline(moment: SelectionOf<Entry> | (WithinStep & (Reveal<Entry> | Update<S, Sh>))): Promise<unknown> | Action<unknown>;
+  function inline(list: WithinStep & (Reveal<Entry> | Update<S, Sh>) | SelectionOf<Entry>): Action<unknown> | Promise<unknown> {
+    if (list.draw !== undefined && !('add' in list || 'change' in list || 'state' in list || 'shown' in list))
+      return select(list);
     if ('add' in list && list.add !== undefined) {
       if ('shown' in list || 'state' in list || 'change' in list || 'draw' in list)
         throw new TypeError('s.present(): give a reveal its own moment after a change');
@@ -862,17 +928,32 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     throw new TypeError('s.present(): expected a step, a list, a drawing, a change, state or shown');
   }
 
-  async function select(step: Selection, build?: () => Action<unknown>) {
+  async function select(step: Selection | SelectionOf<Entry>, build?: () => Action<unknown>) {
     if ('example' in step || 'stateAt' in step || 'send' in step || 'live' in step)
       throw new TypeError('s.present(): Use a list for examples, timed states or model events');
-    const { id, draw, add, describe, opening, state: snapshot, change, shown, runTime, match, staged, ...words } = step;
+    const { id, draw, add, describe, runTime } = step;
+    const { opening, state: snapshot, change, shown, match, staged } = step as Selection;
     if ((draw !== undefined && add !== undefined) || (build && (draw !== undefined || add !== undefined)))
       throw new TypeError('s.present(): Choose one drawing for ' + id);
     if (snapshot !== undefined && change !== undefined) throw new TypeError('s.present(): Choose state or change for ' + id);
+    if (draw instanceof Diagram) {
+      const subject = draw.presentation.kind === 'viewed' ? draw.presentation.view : draw.root;
+      if (!diagrams.has(draw) || !scene.mobjects.includes(subject))
+        throw new Error('draw: the selected diagram is not on this stage');
+      await clearExcept(new Set([subject]), 0.3);
+      return draw;
+    }
+    if (draw && typeof draw === 'object' && 'then' in draw) {
+      await clearExcept(new Set());
+      return await draw;
+    }
     const entries = draw === undefined ? undefined : draw instanceof Mobject || typeof draw === 'function' ? [draw] : draw;
     if (entries && new Set(entries).size !== entries.length) throw new TypeError('s.present(): Repeated drawing in ' + id);
-    await scene.step(id, words);
-    const state = snapshot === undefined ? (change === undefined ? undefined : variation(scene.state, id, change).state)
+    if (id !== undefined) {
+      const { id, draw, add, describe, opening, state, change, shown, runTime, match, staged, ...words } = step;
+      await scene.step(id, words);
+    }
+    const state = snapshot === undefined ? (change === undefined ? undefined : variation(scene.state, id!, change).state)
       : cloneJson(snapshot, 's.present()', 'state') as S;
     const retained = new Set<Mobject>();
     const previous = active.size;
@@ -895,21 +976,23 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     const built = build ? await build() : undefined;
     if (entries) {
       const added = entries.filter(e => !active.has(e));
-      if (added.length) await reveal({ add: added, describe, runTime });
+      if (added.length) {
+        if (step.id === undefined) {
+          const { draw, ...options } = step;
+          await reveal({ ...options, add: added });
+        } else await reveal({ add: added, describe, runTime });
+      }
       // A group description belongs to the whole selection. Discard it when a
       // subject leaves. Keep it on a revisit unless the author supplies new words.
       if (retained.size && (describe !== undefined || added.length || retained.size !== previous)) keepAll(entries.map(e => active.get(e)!), { describe });
     }
     if (add !== undefined) await reveal({ add, describe, runTime });
+    if (entries && (describe !== undefined || retained.size !== previous || entries.length !== retained.size))
+      description = typeof describe === 'string' ? () => describe : describe;
     if (opening) frame(scene.mobjects, opening);
+    if (id === undefined && entries && Array.isArray(draw)) return entries.map(e => active.get(e));
     return typeof draw === 'function' ? active.get(draw) : built;
   }
-
-  // A reader taking over the same pictures should never see them fade out
-  // and back in. Live drawings close over their own forecast, so rebind them
-  // without a frame between the old and new bindings.
-  type Drawing = GuidedDraw<S, Sh, string>;
-  let previousGroup = new Map<Drawing, View<Mobject, S, Sh>>();
 
   async function sequence(list: readonly (Story | Move<string, string, Sh, unknown>)[], input: StagedStepsOptions) {
     let selected = input;
@@ -1018,17 +1101,19 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         await begin(step, step.kind ?? listKind);
         const first = !visible.size;
         const chosen = selections[index]!;
-        const continuing = first && live && spec.start === undefined && step.shown === undefined &&
-          chosen.length === previousGroup.size && [...previousGroup].every(([draw, picture], i) =>
-            draw === chosen[i] && scene.mobjects.includes(picture));
+        const previous = first ? activeDrawings() : undefined;
+        const continuing = previous && live && spec.start === undefined && step.shown === undefined &&
+          chosen.length === previous.size && [...previous.keys()].every((draw, i) => draw === chosen[i]);
         if (continuing) {
-          await clearExcept(new Set(previousGroup.values()), 0.18);
-          for (const picture of previousGroup.values()) {
+          // Rebind to the new forecast without a frame between bindings.
+          await clearExcept(new Set(previous.values()), 0.18);
+          for (const [draw, picture] of previous) {
             scene.remove(picture);
             forgetOverlay(picture);
-            active.delete(picture);
+            active.delete(draw);
           }
         } else if (first || step.draw !== undefined) {
+          if (previous && !live) for (const [draw, picture] of previous) visible.set(draw, picture);
           for (const f of visible.keys()) if (!chosen.includes(f)) visible.delete(f);
           await clearExcept(new Set(visible.values()), 0.18);
         }
@@ -1044,13 +1129,16 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         } else if (JSON.stringify(state) !== JSON.stringify(scene.state) || JSON.stringify(shown) !== JSON.stringify(scene.shown)) {
           await update(state === scene.state ? { shown } : { state, shown });
         }
-        const added = chosen.filter(f => !visible.has(f)).map(f => {
-          const picture = pictureForDraw((state, ctx, shown) => f(state, ctx, shown, stops));
-          visible.set(f, picture);
-          return picture;
-        });
+        const added = chosen.filter(f => !visible.has(f));
+        if (added.length) {
+          // A forecast is scoped to this run. Ordinary drawings use their
+          // original binding even when a narrative moves into a timed step.
+          const entries = live ? added.map(f => pictureForDraw((state, ctx, shown) => f(state, ctx, shown, stops), f))
+            : added as readonly Draw<S, Sh>[];
+          await reveal({ add: entries, runTime: continuing ? 0 : 0.35 });
+          added.forEach((f, i) => visible.set(f, active.get(entries[i]!) as View<Mobject, S, Sh>));
+        }
         const pictures = chosen.map(f => visible.get(f)!);
-        if (added.length) await reveal({ add: added, runTime: continuing ? 0 : 0.35 });
         if (first || step.draw !== undefined) {
           const { describe } = spec;
           keepAll(pictures, { describe: describe && (() => describe(scene.state, scene.shown)) });
@@ -1079,11 +1167,12 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         if (step.live) machine!.offer();
         frame(pictures, step.opening);
       }
-      previousGroup = live ? new Map() : visible;
+      description = live ? undefined : spec.describe;
       // A reader can still try the model if the story leaves every move to them.
       if (machine && machine.lastPlayedIn === null && !sequence.some(step => step.live)) machine.offer();
       return;
     }
+    description = undefined;
     const steps = list as readonly (StepOf<object> | Timed<S>)[];
     let previous: View | undefined;
     let end = 0, layout: { width: number; top: number } | undefined;
@@ -1117,6 +1206,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         if (kind === 'short') keyed(drawn, 'reader-picture');
         return drawn;
       }, { place: false, drawing: context }, advances ? undefined : state as S);
+      named(picture, step.draw);
       const drawing = picture.current;
       if (previous && (timed || followsInterval)) {
         // A change of subject is a cut. Never interpolate unrelated drawings by index.
@@ -1166,7 +1256,10 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
           },
         }] : [],
         end: () => {
-          for (const d of shown) d.forget();
+          for (const d of shown) {
+            const visible = d.presentation.kind === 'viewed' ? d.presentation.view : d.root;
+            if (!retain.has(visible)) d.forget();
+          }
           for (const g of kept) forgetOverlay(g);
           for (const [key, part] of active) if (!retain.has(part)) active.delete(key);
         },
@@ -1309,11 +1402,11 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
      * With `{ keep: true }` last, they are the opening of this step and of every later one, until
      * another kept opening replaces them (none clears them); a step's own opening still wins for
      * that step. For a picture that stays on stage while the steps change it, such as a machine's view. */
-    opening(...args: Mobject[] | [...Mobject[], { keep?: boolean; zoom?: number }]) {
+    opening(...args: (Mobject | string)[] | [...(Mobject | string)[], { keep?: boolean; zoom?: number }]) {
       const last = args.at(-1);
-      const keep = !!last && !(last instanceof Mobject) && (last as { keep: boolean }).keep;
-      const subjects = (last && !(last instanceof Mobject) ? args.slice(0, -1) : args) as Mobject[];
-      const zoom = last && !(last instanceof Mobject) ? last.zoom : undefined;
+      const options = typeof last === 'object' && !(last instanceof Mobject) ? last : undefined;
+      const { keep, zoom } = options ?? {};
+      const subjects = (options ? args.slice(0, -1) : args) as (Mobject | string)[];
       if (keep) { kept = [...subjects]; keptZoom = zoom; }
       opening(scene, ...subjects, {zoom});
     },
@@ -1430,7 +1523,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         };
       });
     },
-    steps, action: inline, present,
+    step, steps, action: inline, present,
 
   };
   return api;
@@ -1463,6 +1556,7 @@ interface Lists<S extends object, Sh extends object, Result> {
 }
 type Cue<S, Sh, Part = Mobject | Draw<S, Sh>> =
   | Moment<S, Sh, Part>
+  | SelectionOf<Part>
   | (WithinStep & (Reveal<Part> | Update<S, Sh>))
   | Section;
 type Narrative<S extends object, Sh extends object, D extends readonly Setting[], T, Extra = never> =

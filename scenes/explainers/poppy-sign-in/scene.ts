@@ -98,7 +98,7 @@ export default explain({
     const fadeOut = (c: C, keys: readonly string[]) => keys.map((k) => c.leave(k, { runTime: 0.3 }));
     const fadeIn = (c: C, keys: readonly string[]) => keys.map((k) => c.enter(k, {}, { runTime: 0.3 }));
     const transition = (t: Transition<World, SignInEvent>) => {
-      const c = t.choreograph(world);
+      const c = t.choreograph();
       // An approved field belongs to its sign-in and survives unrelated events.
       const fresh = FRESH.filter(key => key !== 'page:password' ||
         !t.before.sign?.approved || JSON.stringify(t.before.sign) !== JSON.stringify(t.after.sign));
@@ -237,13 +237,12 @@ export default explain({
     };
 
     const collectLabel = device ? 'Agent polls' : 'Code comes back';
-    yield { draw: [], id: 'password',
+    yield { draw: drawWorld, describe: () => sayWorld(this.state, this.shown), id: 'password',
       title: 'The shortcut: hand over your password',
       line: 'Can you let the agent look at your order before letting it change it?',
       caption:
         'You ask your AI agent to exchange a jacket at example.com. If it signs in with your password, the shop sees both of you as the same customer. The shop has no separate permissions to withdraw. If it wants to stop the agent, it can only block it entirely. Poppy, the Personal Agent Protocol, gives the agent a separate permission that you can withdraw while keeping your account.',
     };
-    const world = await s.action({ add: drawWorld, describe: () => sayWorld(this.state, this.shown) });
 
     const machine = new Machine(this, {
       events: SIGN_IN_EVENTS,
@@ -253,7 +252,6 @@ export default explain({
         thief: 'Thief copies the tag', 'sign-out': 'Sign out', disconnect: 'Disconnect in settings',
       },
       next,
-      views: [world],
       motion: ({event, before, after}) => {
         if (event === 'collect') {
           const context = ['counter', 'agent:station', 'agent:ring', 'agent:name'];
@@ -263,29 +261,29 @@ export default explain({
           // Company as source and the unchanged ring as recipient. A replacement
           // does not erase usable credentials before the new ones reach that ring.
           return [
-            {view: world, during: input, present: context, absent: ['answer:phrase'],
+            {during: input, present: context, absent: ['answer:phrase'],
               ...(device && before.sign && !before.sign.approved ? {clearText: ['card:domain']} : {})},
-            ...(!got ? [{view: world, during: 'poll:back', present: context, absent: ['answer:phrase']}] : [
-              {view: world, during: 'agent:key:flight', present: [...context, ...(before.holds ? ['agent:key', 'tag'] : [])],
+            ...(!got ? [{during: 'poll:back', present: context, absent: ['answer:phrase']}] : [
+              {during: 'agent:key:flight', present: [...context, ...(before.holds ? ['agent:key', 'tag'] : [])],
                 absent: ['answer:phrase'], clearText: ['agent:name']},
-              {view: world, during: 'tag:flight', present: [...context, 'agent:key', ...(before.holds ? ['tag'] : [])],
+              {during: 'tag:flight', present: [...context, 'agent:key', ...(before.holds ? ['tag'] : [])],
                 absent: ['answer:phrase'], clearText: ['agent:name']},
             ]),
           ];
         }
         // The password is one physical card until it reaches the Company's field.
         if (event === 'approve-read' || event === 'approve-all') return [{
-          view: world, during: 'page:password:flight', absent: ['you:password', 'page:password'],
+          during: 'page:password:flight', absent: ['you:password', 'page:password'],
           present: ['page:field', 'page:orders:read:line', 'page:orders:write:line'],
         }];
         // The earlier website must be gone before presenting the device composition.
         if (event === 'ask' && device) return [{
-          view: world, during: 'request', absent: ['window:frame', 'window:page', 'page:field'],
+          during: 'request', absent: ['window:frame', 'window:page', 'page:field'],
         }];
         // Revocation retires the access, rather than leaving a second held key/tag.
         if ((event === 'sign-out' || event === 'disconnect') && before.holds) return [{
-          view: world, during: 'tag:return', absent: ['tag', 'agent:key', 'tag:cord'],
-          present: ['agent:name', ...(world.current.find('you:password') ? ['you:password'] : [])], clearText: ['agent:name'],
+          during: 'tag:return', absent: ['tag', 'agent:key', 'tag:cord'],
+          present: ['agent:name', ...(this.find('you:password') ? ['you:password'] : [])], clearText: ['agent:name'],
         }];
         return [];
       },

@@ -199,7 +199,7 @@ export default explain({
         kernelDrawn ? '' : `, ${of(sp.kernel)}, too thin to draw`
       }. Of the ${grouped(gone)} unavailable blocks, ${grouped(held)} are still free. Would lowering the reserve shrink metadata?`,
     };
-    await s.clearOverlays();
+    yield { draw: disk };
     this.state.reserve = {
       root: sp.root,
       kernel: sp.kernel,
@@ -240,7 +240,7 @@ export default explain({
 
     // ------------------------------------------------------------------ inode tables
     const perInode = l.inodeRatio / 1024;
-    yield { id: 'inodes', draw: [],
+    yield { id: 'inodes',
       title: `Inode tables are ${ofMeta(l.inodeTables)} of the metadata`,
       line: `One ${INODE_SIZE}-byte inode per ${perInode} KiB of disk: ${grouped(l.inodes)} inodes.`,
       // mke2fs.c:1433-1443 size types; mke2fs.conf.in:7, 24-29 inode_ratio; mke2fs.c:2811-2812.
@@ -257,9 +257,9 @@ export default explain({
     };
     this.shown = {};
     const slices = this.state.inodes.pie;
-    const metadata = await s.show({
+    const metadata = await s.action({ draw: s.show({
       source: pie(slices.map(x => x.label), `The ${grouped(this.state.reserve.metadata)} metadata blocks`, slices),
-    }, { box: PIE });
+    }, { box: PIE }) });
     const parts = s.diagramView(metadata, (_, shown) => shown);
     await mark(parts, 'Inode tables');
     const inodeCard = await s.card(state => {
@@ -340,7 +340,7 @@ export default explain({
     // ------------------------------------------------------------------ the chosen reserve
     if (m !== DEFAULT_RESERVE) {
       const gained = chosen.users - sp.users;
-      yield { draw: [], id: 'chosen', shown: {},
+      yield { id: 'chosen',
         title: `With -m ${m}, users can write ${of(chosen.users)}`,
         line:
           m === 0
@@ -351,7 +351,8 @@ export default explain({
           m === 0 ? 'Root now has the same space as any other user.' : 'You can also change the reserve later with tune2fs -m.'
         }`,
       };
-      const adjusted = await s.show(whole(breakdown), { box: PIE });
+      this.shown = {};
+      const adjusted = await s.action({ draw: s.show(whole(breakdown), { box: PIE }) });
       this.state.chosen = {
         percent: m,
         root: chosen.root,
@@ -382,7 +383,7 @@ export default explain({
 
     // ------------------------------------------------------------------ three sizes
     const share = (x: Space, n: number) => percent(n, x.layout.blocks);
-    yield { id: 'sizes', draw: [],
+    yield { id: 'sizes',
       title: `At -m ${m}, users can write ${all.map((a) => share(a.x, a.x.users)).join(', ')} of ${all.map((a) => a.label).join(', ')}`,
       line: `Metadata falls from ${all.map((a) => share(a.x, a.x.layout.metadata)).join(' to ')} of the disk as disks grow.`,
       caption: `Metadata shrinks as a share of the disk, from ${all.map((a) => share(a.x, a.x.layout.metadata)).join(' to ')}, because the journal stops at 1 GiB and larger disks get fewer inodes per byte. ${
@@ -397,7 +398,7 @@ export default explain({
     );
     // Each disk's blocks, the whole its shares are of.
     this.state.sizeBlocks = Object.fromEntries(all.map((a) => [a.k, a.x.layout.blocks]));
-    await s.card(state => {
+    yield { draw: s.card(state => {
       const { sizes, sizeBlocks, disk } = having(state, 'sizes', 'sizeBlocks');
       return {
         at: regionBox('full', { top: 2.6, bottom: -3.6 }), size: 0.42,
@@ -408,6 +409,6 @@ export default explain({
           return [label, `metadata ${of(x.metadata)}, root reserve ${of(x.root)}, users ${of(x.users)}`];
         }),
       };
-    });
+    }) };
   },
 });

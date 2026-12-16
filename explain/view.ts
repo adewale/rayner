@@ -21,6 +21,7 @@ import { Follow, stateTarget } from './state.ts';
 import type { Match, MatchSummary, PlayOptions, ScheduledAnimation } from '../src/animation.ts';
 import { cloneJson } from '../src/json.ts';
 import { Text } from '../src/text.ts';
+import { VMobject } from '../src/vmobject.ts';
 import type { Scene, SceneInputs, SceneState, Evidence } from '../src/scene.ts';
 import type { Vec } from '../src/vec.ts';
 import { action } from './action.ts';
@@ -50,7 +51,7 @@ export interface SyncOptions extends PlayOptions {
    * How the old picture's parts pair with the new one's, as a Transform's `match` pairs them
    * (see Match): by glyph, by shape, by position in the family, by the keys the picture's parts
    * carry, or by your own key. Default 'key': parts pair by the keys the picture gives them,
-   * with changed keyed words replaced whole. A 'key' sync whose pictures carry no keys below their roots is refused; key the parts, or say
+   * with changed keyed words replaced whole. One keyed shape can move by its own key. A 'key' sync of groups needs keys below their roots. Key the parts, or say
    * 'text', 'shapes' or 'index'.
    */
   match?: Match;
@@ -258,7 +259,12 @@ export class ViewSync<M extends Mobject = Mobject> extends Enclosing {
     this.inner = null; this.next = next; this.beforeStill = null; this.stillAtEnd = false;
     if (samePicture(old, next)) return null;
     if (this.how === 'fade') return this.inner = new PictureFade(v, old, next);
-    const match = this.match;
+    // A lone shape has no children to pair. Its own key carries the identity
+    // that would otherwise require the author to wrap it in a one-child Group.
+    const sameMark = old instanceof VMobject && old.constructor === next.constructor &&
+      !old.children.length && !next.children.length && old.key !== undefined && old.key === next.key;
+    const match = sameMark && (this.match === 'key' || typeof this.match === 'object' && this.match.by === 'key')
+      ? 'index' : this.match;
     if (match === 'key' && !keyed(old) && !keyed(next)) throw new Error(`view.sync(): ${v.key !== undefined ? `the view ${JSON.stringify(v.key)}'s` : 'the'} pictures carry no keys below their roots, so key matching pairs nothing; give the draw's parts keys (a card's or panel's \`key\` option, or \`keyed(part, '…')\`), or pass { match: 'text' }, 'shapes' or 'index'`);
     // replace: false everywhere: the View, not the scene, takes the new picture (see finish). The
     // morph's own time is linear: this sync's rate function eases it.

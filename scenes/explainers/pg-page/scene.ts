@@ -286,7 +286,7 @@ export default explain({
     // ------------------------------------------------------------------ a full page
     const sh = c.share,
       p = c.page;
-    yield { id: 'full', draw: [],
+    yield { id: 'full',
       title: `A full page holds ${p.rows} ${c.label} rows; ${percent(sh.data)} of it is data`,
       line: `Tuple headers take ${percent(sh.headers)} of the page${sh.headers > sh.data ? ', more than the data' : ''}.`,
       predict: {
@@ -302,11 +302,11 @@ export default explain({
     /** The full page's pie, from the share the full step records. */
     const source = pie({ label: c.label, share: this.state.full.share });
     // The whole stage for the pie, so its narrow slices have room for their labels.
-    await s.show({ source }, { box: WIDE_PIE });
+    yield { draw: s.show({ source }, { box: WIDE_PIE }) };
 
     // ------------------------------------------------------------------ why that many
     const used = p.rows * t.perRow;
-    yield { id: 'why', draw: [],
+    yield { id: 'why',
       title: `Row ${p.rows + 1} would need ${t.stored} bytes and a pointer; ${p.free} are left`,
       line: `Free space less a ${LINE_POINTER}-byte pointer is ${p.heapFree} bytes, too few.`,
       // hio.c:520, 553, 703 and bufpage.c:906-921 (PageGetFreeSpace subtracts one ItemIdData).
@@ -317,7 +317,7 @@ export default explain({
       }`,
     };
     this.state.why = { used, free: p.free, lower: p.lower, upper: p.upper, heapFree: p.heapFree, needs: t.stored, unrounded: t.lpLen };
-    const whyPie = await s.show({ source }, { box: PIE_BOX });
+    const whyPie = await s.action({ draw: s.show({ source }, { box: PIE_BOX }) });
     // How the pie is shown, apart from its source: the slices it marks. That is `shown`, not the
     // model; its view draws them.
     this.shown.pie = { marked: [] };
@@ -344,7 +344,7 @@ export default explain({
 
     // ------------------------------------------------------------------ compare
     const i4 = scenario('int4'), i4t = scenario('int4-text'), i8t = scenario('int8-text');
-    yield { id: 'compare', draw: [],
+    yield { id: 'compare',
       title: `int4 and int8 fill ${i4.pagesFor10000} pages alike; with text after them, ${i4t.pagesFor10000} and ${i8t.pagesFor10000}`,
       line: `Both integer rows take ${i4.tuple.perRow} bytes; with text, ${i4t.tuple.perRow} and ${i8t.tuple.perRow}.`,
       caption: `Each line is a table of 10 000 rows, as measured on Postgres 18.6. int4 and int8 rows both take ${i4.tuple.perRow} bytes, so both tables take ${i4.pagesFor10000} pages. Put an ${TEXT_CHARS}-character text column after the integer and the padding is used up differently: the int8 table takes ${i8t.pagesFor10000} pages to the int4 table’s ${i4t.pagesFor10000}. Whether a narrower type saves space depends on where the 8-byte boundaries fall.`,
@@ -355,13 +355,13 @@ export default explain({
       cases.map((x) => [x.column, { perRow: x.tuple.perRow, rows: x.page.rows, pages: x.pagesFor10000 }]),
     );
     // One row per column type, from what the compare step records; the scenario's own row is marked.
-    await s.card(state => ({
+    yield { draw: s.card(state => ({
       at: regionBox('full', { top: 2.6, bottom: -3.6 }), size: 0.42, title: '10 000 rows',
       lit: { row: COLUMNS[state.column].label, as: 'this scenario' },
       rows: cases.map(({ column, label }) => {
         const x = field(state, 'compare')[column]!;
         return [label, `${x.perRow} bytes a row, ${x.rows} a page, ${x.pages} pages`];
       }),
-    }));
+    })) };
   },
 });

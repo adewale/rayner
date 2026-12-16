@@ -228,8 +228,7 @@ export default explain({
       const note = new Text('The renderer cannot draw this source: no picture', { fontSize: 0.28, color: s.look.soft, shaping: this.textShaping }).moveTo([-3.2, -2.6]);
       return new Group(source, ...stack(report), note);
     };
-    yield s.steps([
-      {
+    yield s.step({
         id: 'broken',
         kind: 'detail',
         title: 'Cut the end off an edge, and verify returns ok: false',
@@ -237,17 +236,16 @@ export default explain({
         caption: `Compare the last line with the original edge to Database. Its arrow has no destination. This pinned renderer cannot draw it, so RENDER_FAILED makes ok false. UNSUPPORTED_SYNTAX identifies the dangling edge. The failure establishes a rendering problem without needing to know what a cache should do.`,
         example: { broken: { source: broken, ...BROKEN_REPORT } },
         draw: brokenPicture,
-      },
-    ]);
+      });
 
     if (swapped) {
-      yield { draw: [], id: 'flagged',
+      yield { id: 'flagged',
         kind: 'detail',
         title: 'Two arrows without labels produce two warnings',
         line: 'Both arrows have destinations. Can the renderer draw them without labels?',
         caption: `${UNLABELED}. ${NAMING} The warnings identify the unlabelled paths to Reply and Database. The diagram still renders, so ok stays true. A missing label is structural information the verifier can detect. Choosing the correct label needs task knowledge.`,
       };
-      const flagged = await s.show({ source: BAD }, { box: 'main' });
+      const flagged = await s.action({ draw: s.show({ source: BAD }, { box: 'main' }) });
       this.state.report = reportOf(flagged);
       await showWarnings(flagged, annotate(flagged), this.state.report);
       yield { add: st => {
@@ -258,13 +256,13 @@ export default explain({
     }
 
     if (missing) {
-      yield { draw: [], id: 'repair',
+      yield { id: 'repair',
         kind: 'detail',
         title: 'Two set_label operations clear both warnings',
         line: 'Each operation names the edge it changes by its id.',
         caption: 'With both destinations intact, set_label changes the label of a named edge. Here yes goes on A->B#0 and no on A->C#0, removing the missing-label warnings. The warning disappears as soon as the arrows have names. Swapping those names will show how much the check understood.',
       };
-      const repaired = await s.show({ source: BAD }, { box: 'main' });
+      const repaired = await s.action({ draw: s.show({ source: BAD }, { box: 'main' }) });
       this.state.ops = OPS;
       /** The edits as code, in the side column, all in focus. */
       const opsBlock = (st: MermaidState) => {
@@ -282,7 +280,7 @@ export default explain({
       }, runTime: 0.35 };
     }
 
-    yield { id: 'meaning', draw: [],
+    yield { id: 'meaning',
       title: 'Two clean reports. Which diagram handles a hit?',
       line: 'Follow yes. Only one path takes a hit straight to Reply.',
       caption: `${edit === 'complete' ? NAMING + ' ' : ''}The endpoints match. The two labels trade places. Both get ok: true with no warnings. Follow yes one arrow. It ends at Database on the left and Reply on the right. Only the right passes the hit test. A miss could also go straight to Reply and escape this test. It needs its own check.`,
@@ -297,7 +295,7 @@ export default explain({
     // Match the outer margins to the centre gap so the edge labels stay readable.
     const leftBox = regionBox('left', { bottom, left: -7.7 });
     const rightBox = regionBox('right', { bottom, right: 7.7 });
-    const wrong = await s.show({ source: swapped ? SWAPPED : GOOD }, { box: leftBox });
+    const wrong = await s.action({ draw: s.show({ source: swapped ? SWAPPED : GOOD }, { box: leftBox }) });
     const right = await s.show({ source: swapped ? BAD : GOOD }, { box: rightBox });
     if (swapped) await right.morph({ source: GOOD }, { ops: OPS });
     else await wrong.morph({ source: SWAPPED }, { ops: SWAP });
@@ -314,12 +312,12 @@ export default explain({
         panel.moveTo([slot === 'wrong' ? leftBox[2] : rightBox[0], regionBox('bottom')[3]], [slot === 'wrong' ? 1 : -1, 1]);
         return keyed(panel, `mermaid-report-${slot}`);
       };
-    const reports = await s.action({ add: [reportBelow('wrong'), reportBelow('right')], runTime: 0.35 });
+    yield { add: [reportBelow('wrong'), reportBelow('right')], runTime: 0.35 };
     // On a phone the step opens on the two reports, whose first lines name where each yes path ends;
     // the diagrams and their coloured paths follow in the close-up tour.
-    s.opening(...reports);
+    s.opening('mermaid-report-wrong', 'mermaid-report-right');
 
-    yield { id: 'history', draw: [],
+    yield { id: 'history',
       kind: 'detail',
       title: 'The saved report still says the task was not checked',
       line: 'Three commits in order, the last with the verifier’s findings.',
@@ -328,7 +326,7 @@ export default explain({
     const committed = pair.right.report;
     this.state = { sources: {}, report: committed };
     this.shown = {};
-    const git = await s.show({ source: 'gitGraph TB:\n commit id: "source"\n commit id: "typed edit"\n commit id: "checked snapshot"' }, { box: 'full' });
+    const git = await s.action({ draw: s.show({ source: 'gitGraph TB:\n commit id: "source"\n commit id: "typed edit"\n commit id: "checked snapshot"' }, { box: 'full' }) });
     const history = annotate(git, 'history');
     // Each commit's note: the file, the edit the scenario made, and the committed report's findings.
     const notes: PictureNote[] = [

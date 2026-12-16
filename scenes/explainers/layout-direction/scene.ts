@@ -45,8 +45,7 @@ export default explain({
     // 1. The author's input: a layout that names logical places, and a prediction. The code panel is
     // drawn from the layout the step's state records: the stage's direction and each card's options.
     const layout = { direction, start: { at: 'start' }, end: { at: 'end', direction: 'ltr' } } as const;
-    yield s.steps([
-      {
+    yield s.step({
         id: 'code',
         title: `One layout on a ${reading} stage: which side is Start?`,
         line: `Which side of ${INITIAL} will the Start card put Field on?`,
@@ -64,11 +63,10 @@ export default explain({
             ],
             { at: 'full', size: 0.56, key: 'layout' },
           ),
-      },
-    ]);
+      });
 
     // 2. The output: placement from the stage, columns from the stage unless the card overrides them.
-    yield { id: 'columns', draw: [],
+    yield { id: 'columns',
       title: rtl ? `Start lands on the right, its Field name right of ${INITIAL}` : 'Start lands on the left, and both cards put Field first',
       line: rtl
         ? 'Find End on the left. Its own ltr puts Field to the left of the number.'
@@ -86,7 +84,7 @@ export default explain({
         title: place.at === 'start' ? `Start, ${direction}` : `End, own ${place.direction}`,
         lit: sh.lit == null ? null : { row: sh.lit, as: 'updated' },
       });
-    const [start, end] = await s.action({ add: [logical(layout.start), logical(layout.end)] });
+    const [start, end] = await s.action({ draw: [logical(layout.start), logical(layout.end)] });
     const stopMeasuringStart = this.addJson(() => ({ startLabelSide: layoutOf(start.current).name }));
     const measure = () => {
       s.opening(start, end);
@@ -117,13 +115,12 @@ export default explain({
         : 'Here Left and Start look alike. Try rtl to test your compass. Left stays put while Start crosses the stage. A chapter heading that follows reading order needs start. These Latin labels and digits show placement only. Arabic or Hebrew shaping is a separate question.',
     };
     stopMeasuringStart();
-    await s.clear();
     this.state.field = INITIAL;
     this.shown.lit = null;
     const rows = [['Field', this.state.field]] as const;
     const left = card(s.drawing, rows, { at: 'left', key: 'left-card', ...CARD, title: `Left, ${direction}` });
     const right = card(s.drawing, rows, { at: 'right', key: 'right-card', ...CARD, title: `Right, ${direction}` });
-    yield { add: [left, right] };
+    yield { draw: [left, right] };
     s.opening(left, right);
     this.state.cards = { left: layoutOf(left), right: layoutOf(right) };
   },

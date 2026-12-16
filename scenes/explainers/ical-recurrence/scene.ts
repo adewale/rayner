@@ -41,7 +41,6 @@ const CODE_SIZE = 0.28;
 const LIST_SIZE = 0.3;
 const LIST_WIDTH = 7.3;
 
-
 /**
  * Code and card parts paired by what they say and where, so a sync keeps an unchanged row still and crossfades a changed
  * value, as Card.set does; the panel and its bar pair by place.
@@ -224,12 +223,12 @@ export default explain({
         opening: ['copies-weeks'],
       };
     };
-    if (copy === 'organiser') yield s.steps([copiesStep()]);
+    if (copy === 'organiser') yield s.step(copiesStep());
 
     // ------------------------------------------------------------------ schema
     // A detail step: before Alice's copy, which counts its parts on the schema, or after Bob's.
     const schemaStep = async function* (this: typeof s.scene) {
-      yield { draw: [], id: 'schema',
+      yield { id: 'schema',
         kind: 'detail' as const,
         title: 'One UID: at most one master, any number of overrides',
         line: 'At a line’s end, a bar is one, a circle zero, a crow’s foot many.',
@@ -237,7 +236,7 @@ export default explain({
         caption:
           'The storage rules explain why Bob can keep one occurrence without Alice’s master rule. Marks at a line’s ends say how many: a bar is one, a circle zero, a crow’s foot many. RFC 4791 puts every VEVENT with one UID in one calendar object: the master, which it defines as the one without RECURRENCE-ID, and the overrides, which may be stored without it, as Bob’s is.',
       };
-      const drawn = await s.show({ source: erSource('rfc') }, { box: FULL });
+      const drawn = await s.action({ draw: s.show({ source: erSource('rfc') }, { box: FULL }) });
       this.state.schema = { relations: schema('rfc') };
       s.diagramView(drawn, (_st, shown) => shown);
       return drawn;
@@ -310,10 +309,10 @@ export default explain({
         example: { copy: copyState, messages: sent },
         draw: bobsCopy,
       };
-      yield s.steps([copyStep]);
+      yield s.step(copyStep);
     }
     // Bob's copy comes first, then the two copies side by side, then the schema as a detail; Alice's copy was drawn on it.
-    if (copy === 'guest') yield s.steps([copiesStep()]);
+    if (copy === 'guest') yield s.step(copiesStep());
     const er = schemaView ?? (yield* schemaStep.call(this));
 
     // ------------------------------------------------------------------ server

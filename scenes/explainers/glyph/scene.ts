@@ -72,14 +72,14 @@ export default explain({
     // 1. The puzzle: the same words at the same size, two widths.
     const candidates = ['l', ' ', 'H'];
     const savings = candidates.map(c => gains[sans.chars.indexOf(c)]!);
-    yield s.steps([{
+    yield s.step({
       ...widthFrame,
       predict: {
         prompt: 'Replace one Mono advance with its Inter value. Which saves the most space?',
         options: ['One lowercase l', 'The space', 'The capital H'],
         answer: savings.indexOf(Math.max(...savings)),
-      },
-    }], { kind: 'short' });
+      }, kind: 'short'
+    });
 
     // 2. The answer: each glyph advances the pen by its own width, and each font sets those widths.
     const wide = Math.max(mine.width, theirs.width);
@@ -139,7 +139,7 @@ export default explain({
       }), runTime: 0.35 };
 
     // 3. The same letter, two outlines: the prediction.
-    yield s.steps([shapeFrame], { kind: 'detail' });
+    yield s.step({ ...shapeFrame, kind: 'detail' });
     // The close-up replaces the gains card, including its row highlight.
     delete this.shown.lit;
 

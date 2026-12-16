@@ -2,7 +2,7 @@ import { Group, Arrow, Circle, Text, SurroundingRectangle, VMobject, keyed } fro
 import type { Vec } from '../../../src/index.ts';
 import { keyedParts } from '../../../explain/drawing.ts';
 import { TYPE, label, tile, emphasised } from '../../../explain/drawing.ts';
-import type { Stage, DrawContext, StagedStepsOptions, Look } from '../../../explain/index.ts';
+import type { Stage, DrawContext, Look } from '../../../explain/index.ts';
 import { LAST_PUSH, queueOrder, ringBound, type RingState } from './model.ts';
 
 /**
@@ -18,7 +18,7 @@ export function arrayQueue(values: readonly number[]) {
   return { before: [...values], after, popped, moved: after.length };
 }
 
-export function frames(stage: Stage, opts?: StagedStepsOptions) {
+export function* frames(stage: Stage) {
   const q = arrayQueue([1, 2, 3, 4, 5]),
     big = arrayQueue(Array.from({ length: 1000 }, (_, i) => i + 1));
   const x = (i: number) => (i - 2) * 2.3,
@@ -26,42 +26,40 @@ export function frames(stage: Stage, opts?: StagedStepsOptions) {
     BOTTOM = -1.0,
     W = 2.0,
     H = 1.05;
-  return stage.steps([
-    {
-      id: 'shift',
-      title: 'A queue in an array: each pop moves every value left',
-      line: `Predict: how could pop take ${q.popped} without moving the other ${q.moved}?`,
-      caption: `The simplest queue keeps its values in order in an array. Push writes at the end; pop takes the front, then copies every other value one slot left, as the language’s definition of Array.prototype.shift does. Popping from five values moves ${q.moved}; from a thousand, ${big.moved}. Engines may store some arrays differently, but these are the copies the definition describes. The order stays right because every pop pays for every value left behind.`,
-      example: { before: q.before, after: q.after, popped: q.popped, moved: q.moved },
-      draw: (st, s) => {
-        const g = new Group();
-        st.before.forEach((v, i) =>
-          g.add(
-            tile(s, v, { at: [x(i), TOP], width: W, height: H, size: 0.7, key: `array:${i}`, bad: i === 0 }),
-            label(s, `slot ${i}`, { at: [x(i), TOP + 0.95], color: s.look.soft, size: TYPE.small }),
-          ),
-        );
-        st.before.forEach((_, i) => {
-          const v = st.after[i];
-          g.add(tile(s, v ?? 'empty', { at: [x(i), BOTTOM], width: W, height: H, size: v == null ? TYPE.small : 0.7, key: `array-after:${i}` }));
-        });
-        // One arrow per value shift moves: slot i + 1 to slot i.
-        for (let i = 0; i < st.moved; i++)
-          g.add(
-            new Arrow([x(i + 1) - 0.35, TOP - H / 2 - 0.08], [x(i) + 0.35, BOTTOM + H / 2 + 0.08], {
-              stroke: s.look.emphasis,
-              strokeWidth: 0.04,
-              tipLength: 0.2,
-              tipWidth: 0.17,
-            }),
-          );
+  yield stage.step({
+    kind: 'short', id: 'shift',
+    title: 'A queue in an array: each pop moves every value left',
+    line: `Predict: how could pop take ${q.popped} without moving the other ${q.moved}?`,
+    caption: `The simplest queue keeps its values in order in an array. Push writes at the end; pop takes the front, then copies every other value one slot left, as the language’s definition of Array.prototype.shift does. Popping from five values moves ${q.moved}; from a thousand, ${big.moved}. Engines may store some arrays differently, but these are the copies the definition describes. The order stays right because every pop pays for every value left behind.`,
+    example: { before: q.before, after: q.after, popped: q.popped, moved: q.moved },
+    draw: (st, s) => {
+      const g = new Group();
+      st.before.forEach((v, i) =>
         g.add(
-          keyed(label(s, `pop() returned ${st.popped} and moved ${st.moved} values`, { at: [0, -2.75], color: s.look.bad, size: 0.58 }), 'shift-result'),
+          tile(s, v, { at: [x(i), TOP], width: W, height: H, size: 0.7, key: `array:${i}`, bad: i === 0 }),
+          label(s, `slot ${i}`, { at: [x(i), TOP + 0.95], color: s.look.soft, size: TYPE.small }),
+        ),
+      );
+      st.before.forEach((_, i) => {
+        const v = st.after[i];
+        g.add(tile(s, v ?? 'empty', { at: [x(i), BOTTOM], width: W, height: H, size: v == null ? TYPE.small : 0.7, key: `array-after:${i}` }));
+      });
+      // One arrow per value shift moves: slot i + 1 to slot i.
+      for (let i = 0; i < st.moved; i++)
+        g.add(
+          new Arrow([x(i + 1) - 0.35, TOP - H / 2 - 0.08], [x(i) + 0.35, BOTTOM + H / 2 + 0.08], {
+            stroke: s.look.emphasis,
+            strokeWidth: 0.04,
+            tipLength: 0.2,
+            tipWidth: 0.17,
+          }),
         );
-        return g;
-      },
+      g.add(
+        keyed(label(s, `pop() returned ${st.popped} and moved ${st.moved} values`, { at: [0, -2.75], color: s.look.bad, size: 0.58 }), 'shift-result'),
+      );
+      return g;
     },
-  ], opts);
+  });
 }
 
 // ---------------------------------------------------------------- the ring, drawn from the machine's state

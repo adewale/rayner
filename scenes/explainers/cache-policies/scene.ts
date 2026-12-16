@@ -37,15 +37,14 @@ export default explain({
         answer,
       },
     };
-    const pictures = await s.action({ add: [
-      (st: Comparison, drawing: DrawContext) => drawCache(drawing, 'lru', st.lru),
-      (st: Comparison, drawing: DrawContext) => drawCache(drawing, 'mru', st.mru),
-      (st: Comparison, drawing: DrawContext) => drawRequests(drawing, st),
+    yield { add: [
+      keyed((st: Comparison, drawing: DrawContext) => drawCache(drawing, 'lru', st.lru), 'cache:lru'),
+      keyed((st: Comparison, drawing: DrawContext) => drawCache(drawing, 'mru', st.mru), 'cache:mru'),
+      keyed((st: Comparison, drawing: DrawContext) => drawRequests(drawing, st), 'cache:stream'),
     ],
       describe: () => policies.map(p => `${p.toUpperCase()}: ${this.state[p].order.join(', ')}, ${this.state[p].hits} hits.`).join(' ')
         + ` Requests: ${this.state.history.join(', ')}.`,
-    });
-    pictures.forEach((picture, i) => keyed(picture, 'cache:' + [...policies, 'stream'][i]));
+    };
     for (const state of fill) yield { state, runTime };
     yield { id: 'evict',
       title: `${incoming} evicts opposite ends`, line: `${answer}.`,

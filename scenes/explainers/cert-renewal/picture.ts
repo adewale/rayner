@@ -124,5 +124,5 @@ export function drawStrip(run: YearRun, y: number, name: string, { ink, emphasis
       ? [new Text(`${run.refused.length} refused`, { fontSize: 0.2, color: bad }).moveTo([X1 + 0.75, y - 0.55])]
       : []),
   );
-  return new Group(base, ...ticks, ...refusals, title, total, unit);
+  return keyed(new Group(base, ...ticks, ...refusals, title, total, unit), 'strip:' + run.rule);
 }

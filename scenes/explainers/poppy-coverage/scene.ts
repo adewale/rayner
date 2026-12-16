@@ -72,7 +72,7 @@ export default explain({
       return [...laid, ...kept, ...reaching, ...together([left, ticket])];
     };
     const motion = (t: Transition<World, CoverageEvent>) => {
-      const c = t.choreograph(world);
+      const c = t.choreograph();
       switch (kindOf(t.event, t.after)) {
         case 'probe':
           // The User asks first; then a blank probe goes down each lane, and each stops where a barrier then stands.
@@ -109,12 +109,11 @@ export default explain({
           return beats(c, () => [], { fresh: FRESH });
       }
     };
-    yield { draw: [], id: 'search',
+    yield { draw: drawWorld, describe: () => sayWorld(this.state), id: 'search',
       title: 'What can a failed search tell you?',
       line: 'First check a known dead end. Does it need reporting?',
       caption: 'Your agent tries to pay for a jacket with a gift card. The shop’s API, website and chat all lead to dead ends. The same thing happened when you tried to close your account. In Poppy, the Personal Agent Protocol, the shop can publish a list of gaps it already knows about. That list gives the two failures different meanings.',
     };
-    const world = await s.action({ add: drawWorld, describe: () => sayWorld(this.state) });
 
     const machine = new Machine(this, {
       events: COVERAGE_EVENTS,
@@ -123,9 +122,8 @@ export default explain({
         report: 'Report the task', 'use alternative': 'Use the reply', 'use skill': 'Use the skill',
       },
       next,
-      views: [world],
       motion: ({ event, before, after }) => {
-        if (event === 'use skill') return [{ view: world, during: 'skill:read', absent: ['skill:card'] }];
+        if (event === 'use skill') return [{ during: 'skill:read', absent: ['skill:card'] }];
         if (event !== 'read tasks') return [];
         // Desk and unchanged speech are context, not paper produced by reading the list.
         // A genuinely new request is replaced by the probe transition before it starts.
@@ -133,7 +131,7 @@ export default explain({
         const closeStays = after.last?.kind === 'board' && after.last.explains.includes('close') &&
           (last?.kind === 'searched' && last.task === 'close' || last?.kind === 'told' ||
             last?.kind === 'board' && last.explains.includes('close'));
-        return [{ view: world, during: 'list', present: ['desk:head', ...(closeStays ? ['user:close'] : [])] }];
+        return [{ during: 'list', present: ['desk:head', ...(closeStays ? ['user:close'] : [])] }];
       },
       runTime: ({ event, after: a }) => {
         // Each is the sum of its beats: the leaves (0.3), the flights, the settle (0.45).

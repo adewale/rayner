@@ -1,5 +1,5 @@
 import { frames, RING, drawSocketCard, branchSpans, drawTrails, drawRing, drawBranch, walkToken, SEND_LINES } from './picture.ts';
-import { Create, AnimationGroup, Succession } from '../../../src/index.ts';
+import { Create, AnimationGroup, Succession, keyed } from '../../../src/index.ts';
 import { explain, setting, regionBox, Machine } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
 import { BRANCH_LINES, SOCKET_EVENTS, socketNext, socketBound, socketReplay, socketStart } from './model.ts';
@@ -48,10 +48,10 @@ export default explain({
     const calls: SocketEvent[] = which === 'connecting' ? ['send()'] : ['close()', 'send()'];
     const asked = socketReplay(calls, start);
     if (!asked.branch) throw new Error('The reader’s program must end in send()');
-    yield frames(s, which, { options: Object.values(OPTIONS), answer: OPTIONS[asked.branch] });
+    yield* frames(s, which, { options: Object.values(OPTIONS), answer: OPTIONS[asked.branch] });
 
     const said = s.answer;
-    yield { draw: [], id: 'answer',
+    yield { id: 'answer',
       title: `send() in ${asked.ready}`,
       line: 'Match the ring on the diagram to the boxed branch in the code.',
       caption:
@@ -59,7 +59,7 @@ export default explain({
           ? `${said}. The ring marks CONNECTING. The client is still asking the server to open the connection. The first check throws at the boxed line before “bye” reaches the queue. Catching the error lets your code continue. Opening the connection later cannot deliver a message that was never queued.`
           : `${said}. Calling close() moves the ring to CLOSING before the server replies. This time the same call takes a different path. The first check asks whether the socket is still CONNECTING, so it skips the throw here. The second detects CLOSING and returns before “bye” reaches the queue. The server still has just “hi”.`,
     };
-    const d = await s.show({ source: SOURCE }, { box: DIAGRAM });
+    const d = await s.action({ draw: s.show({ source: SOURCE }, { box: DIAGRAM }) });
     this.state = start;
     // send()'s code is drawn once; what the socket ran is boxed over it by the branch view.
     // Its lit bar is on the branch the last event ran, so the panel is a view of the state too.
@@ -73,14 +73,12 @@ export default explain({
 
     Object.assign(this, { readout });
     const spans = branchSpans(codeView.current.code);
-    // Three pictures of the socket's state, each its own view so each change is its own region. The
-    // drawn diagram takes the live one's place: the live diagram stays the source of geometry and of
-    // the diagram's description, and the reader sees the state's picture.
-    const [diagram, ring, branch] = await s.action({ add: [
-      st => drawTrails(d, st), st => drawRing(d, st), st => drawBranch(st, spans),
-    ], runTime: 0 });
-    s.keep(ring, { describe: () => `A ring around ${this.state.ready}, the readyState the socket is in` });
-    s.keep(branch, {
+    // Keep the diagram’s geometry while the socket traces its path, moves
+    // its ring and highlights the branch of send() that ran.
+    const diagram = await s.action({ add: st => drawTrails(d, st), runTime: 0 });
+    yield { add: st => drawRing(d, st), runTime: 0,
+      describe: () => `A ring around ${this.state.ready}, the readyState the socket is in` };
+    yield { add: keyed((st: SocketState) => drawBranch(st, spans), 'send:branch'), runTime: 0,
       describe: () => {
         const st = this.state;
         if (st.branch === 'throw') return 'A red box around the throw in send(): readyState is CONNECTING';
@@ -88,20 +86,20 @@ export default explain({
         if (st.branch === 'queue') return 'A box around the line that queues the message: readyState is OPEN';
         return '';
       },
-    });
+    };
     d.showBy(diagram);
-    await this.play(new Create(ring.current.find(`socket:ring:${start.ready}`)!, { runTime: RING.runTime }));
+    await this.play(new Create(this.find(`socket:ring:${start.ready}`)!, { runTime: RING.runTime }));
 
     const machine = new Machine(this, {
       events: SOCKET_EVENTS,
       next: socketNext,
       bound: socketBound,
-      views: [diagram, ring, branch, readout, codeView],
       // An event that moves the socket walks its arrow (3.7 s); one that does not lights send()'s branch (1.4 s).
       runTime: ({ before, after }) => (after.ready !== before.ready ? 3.66 : 1.35),
       transition: t => {
         const { before, after } = t;
-        const g = t.choreograph(diagram), o = t.choreograph(ring), c = t.choreograph(branch), k = t.choreograph(readout), p = t.choreograph(codeView);
+        const g = t.choreograph('diagram'), o = t.choreograph(`socket:ring:${before.ready}`),
+          c = t.choreograph('send:branch'), k = t.choreograph('socket:ready'), p = t.choreograph('code:bar');
         // Read changes from the event, even when the card formats or translates its values.
         const changed = (['result', 'delivered'] as const).filter(field => before[field] !== after[field]);
         const swap = (field: 'event' | 'ready', duration: number) => {
@@ -157,7 +155,7 @@ export default explain({
     // A phone opens on the check send() failed and the line it ran, which is the answer.
     const checks = { throw: [2, 3], return: [8, 9, 10, 11], queue: [] };
     const ran = [...checks[asked.branch], ...BRANCH_LINES[asked.branch]];
-    s.opening(...ran.map((i) => codeLines()[i]!), branch.current.find(`send:box:${this.state.branch}`)!);
+    s.opening(...ran.map((i) => codeLines()[i]!), `send:box:${this.state.branch}`);
     if (which === 'connecting') {
       const comparison = machine.preview(['server accepts', 'send()', 'close()', 'send()']);
       yield { id: 'open',
@@ -186,6 +184,6 @@ export default explain({
       };
       await machine.send('server answers close()');
     }
-    s.opening(...codeLines(), diagram.current.find('diagram')!, ring.current.find(`socket:ring:${this.state.ready}`)!, readout.current);
+    s.opening(...codeLines(), 'diagram', `socket:ring:${this.state.ready}`, readout.current);
   },
 });

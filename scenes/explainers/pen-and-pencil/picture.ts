@@ -3,7 +3,7 @@ import type { Mobject, Vec } from '../../../src/index.ts';
 import { hand, HAND, FREEHAND, freehand, rng, deviation, boxPolygon, boundsOf, hatch, unowned, tag, hershey, fit, pencilWidth, TITLE } from './model.ts';
 import type { Pt, Box, Layer } from './model.ts';
 import { TYPE, label } from '../../../explain/drawing.ts';
-import type { Diagram, Stage, StagedStepsOptions } from '../../../explain/index.ts';
+import type { Diagram, Stage } from '../../../explain/index.ts';
 
 // Only these two seeds are pictured. The layout's construction is shared between them; the
 // decorative marks (sea strokes, gulls) depend on the seed. The magnifier compares each drawing's
@@ -89,7 +89,7 @@ const path = (points: readonly Pt[], color: string, width: number, opacity = 1, 
   return vm;
 };
 
-export function frames(stage: Stage, seed: number, opts?: StagedStepsOptions) {
+export function* frames(stage: Stage, seed: number) {
   // The failure: both drawings place their own boxes, and the boxes drift apart.
   const free = { first: freeBoxes(SEEDS.first), second: freeBoxes(SEEDS.second) };
   const apart = NAMES.map((_, i) => offset(free.first[i]!, free.second[i]!));
@@ -111,56 +111,54 @@ export function frames(stage: Stage, seed: number, opts?: StagedStepsOptions) {
   // The picture shows the dark line inside the wide grey one everywhere; refuse to draw it otherwise.
   if (between > 0.06 - 0.0175) throw new Error(`The two drawings are ${between} apart, wider than the grey line shows`);
   const worst = Math.max(...apart);
-  return stage.steps([
-    {
-      id: 'reader-drift',
-      title: 'If the hand places the boxes, a second drawing moves them',
-      line: 'Grey: the first drawing. Dark: the second. Dashed: where the boxes belong.',
-      caption: `Each imperfect move changes where the next one begins, so every error is carried into every later corner. Across four boxes the small deviations accumulate: two seeds place the same box as much as ${worst.toFixed(2)} units apart. Could the pen wobble without deciding the next box’s position?`,
-      predict: {
-        prompt: 'Trace one fixed route twice. Will the ink match exactly under magnification?',
-        options: ['Identical strokes', 'Different strokes on the same route'],
-        answer: between > 0 ? 1 : 0,
-      },
-      example: { seeds: { first: SEEDS.first, second: SEEDS.second }, apart: apart.map((d) => Number(d.toFixed(3))), fromLayout: fromLayout.map((d) => Number(d.toFixed(3))) },
-      draw: (st, s) =>
-        new Group(
-          ...laid.map((b) => path([...boxPolygon(b), boxPolygon(b)[0]!], DASHED, 0.03, 0.8, '0.12 0.1')),
-          ...freeInk(st.seeds.first).map((l) => path(l, GREY, 0.045, 0.9)),
-          ...freeInk(st.seeds.second).map((l) => path(l, s.look.ink, 0.045)),
-          ...NAMES.map((n, i) => label(s, n, { at: [(laid[i]![0] + laid[i]![2]) / 2, (laid[i]![1] + laid[i]![3]) / 2], size: TYPE.small })),
-          label(s, `Up to ${Math.max(...st.apart).toFixed(2)} units apart: the boxes moved`, { at: [0, -2.3], size: 0.56 }),
-        ),
+  yield stage.step({
+    kind: 'short', id: 'reader-drift',
+    title: 'If the hand places the boxes, a second drawing moves them',
+    line: 'Grey: the first drawing. Dark: the second. Dashed: where the boxes belong.',
+    caption: `Each imperfect move changes where the next one begins, so every error is carried into every later corner. Across four boxes the small deviations accumulate: two seeds place the same box as much as ${worst.toFixed(2)} units apart. Could the pen wobble without deciding the next box’s position?`,
+    predict: {
+      prompt: 'Trace one fixed route twice. Will the ink match exactly under magnification?',
+      options: ['Identical strokes', 'Different strokes on the same route'],
+      answer: between > 0 ? 1 : 0,
     },
-    {
-      id: 'reader-separate',
-      title: 'With the route fixed first, two drawings stay on it',
-      line: 'Blue band: the route the layout fixed. Grey and dark: two drawings of it.',
-      caption: `The largest gap between matching box corners is ${worst.toFixed(2)} units. Trace a fixed route with the same two seeds and the largest gap between strokes is about ${between.toFixed(3)} units. Look inside the magnifier. A damped spring pulls the pen toward the route. The fix is to lay the chart out first and let the hand only trace it, so a new drawing changes each stroke’s wobble and leaves every box where the layout put it.`,
-      example: { seed, seeds: { first: SEEDS.first, second: SEEDS.second }, stray, between, target, ink: seed === SEEDS.first ? ink.first : ink.second },
-      draw: (st, s) => {
-        const { ink, far, lensed } = traced(st.target, st.seeds);
-        const lens = new Circle({ radius: LENS * ZOOM, stroke: s.look.soft, strokeWidth: 0.025, fill: s.look.paper, fillOpacity: 1 }).moveTo(INSET as Vec);
-        const spot = new Circle({ radius: 0.09, stroke: s.look.soft, strokeWidth: 0.025 }).moveTo(far.p as Vec);
-        const lead = new Line(far.p as Vec, [INSET[0], INSET[1] - LENS * ZOOM] as Vec, { stroke: s.look.soft, strokeWidth: 0.02 });
-        lead.style.dashArray = '0.06 0.05';
-        return new Group(
-          path(st.target, BAND, 0.32, 0.45),
-          path(ink.first, GREY, 0.12, 0.55),
-          path(ink.second, s.look.ink, 0.035),
-          spot,
-          lead,
-          lens,
-          ...lensed(ink.first).map((r) => path(r, GREY, 0.07, 0.8)),
-          ...lensed(ink.second).map((r) => path(r, s.look.ink, 0.035)),
-          label(s, 'Blue: the route the layout fixed', { at: [0, 2.55], size: 0.62 }),
-          // Above the gap between the route's two upper corners, clear of the band.
-          label(s, `×${ZOOM}: ${far.d.toFixed(3)} apart`, { at: [INSET[0], 1.72], size: 0.62 }),
-          label(s, `Two drawings, within ${st.stray.toFixed(3)} units of it`, { at: [0, -2.9], size: 0.62 }),
-        );
-      },
+    example: { seeds: { first: SEEDS.first, second: SEEDS.second }, apart: apart.map((d) => Number(d.toFixed(3))), fromLayout: fromLayout.map((d) => Number(d.toFixed(3))) },
+    draw: (st, s) =>
+      new Group(
+        ...laid.map((b) => path([...boxPolygon(b), boxPolygon(b)[0]!], DASHED, 0.03, 0.8, '0.12 0.1')),
+        ...freeInk(st.seeds.first).map((l) => path(l, GREY, 0.045, 0.9)),
+        ...freeInk(st.seeds.second).map((l) => path(l, s.look.ink, 0.045)),
+        ...NAMES.map((n, i) => label(s, n, { at: [(laid[i]![0] + laid[i]![2]) / 2, (laid[i]![1] + laid[i]![3]) / 2], size: TYPE.small })),
+        label(s, `Up to ${Math.max(...st.apart).toFixed(2)} units apart: the boxes moved`, { at: [0, -2.3], size: 0.56 }),
+      ),
+  });
+  yield stage.step({
+    kind: 'short', id: 'reader-separate',
+    title: 'With the route fixed first, two drawings stay on it',
+    line: 'Blue band: the route the layout fixed. Grey and dark: two drawings of it.',
+    caption: `The largest gap between matching box corners is ${worst.toFixed(2)} units. Trace a fixed route with the same two seeds and the largest gap between strokes is about ${between.toFixed(3)} units. Look inside the magnifier. A damped spring pulls the pen toward the route. The fix is to lay the chart out first and let the hand only trace it, so a new drawing changes each stroke’s wobble and leaves every box where the layout put it.`,
+    example: { seed, seeds: { first: SEEDS.first, second: SEEDS.second }, stray, between, target, ink: seed === SEEDS.first ? ink.first : ink.second },
+    draw: (st, s) => {
+      const { ink, far, lensed } = traced(st.target, st.seeds);
+      const lens = new Circle({ radius: LENS * ZOOM, stroke: s.look.soft, strokeWidth: 0.025, fill: s.look.paper, fillOpacity: 1 }).moveTo(INSET as Vec);
+      const spot = new Circle({ radius: 0.09, stroke: s.look.soft, strokeWidth: 0.025 }).moveTo(far.p as Vec);
+      const lead = new Line(far.p as Vec, [INSET[0], INSET[1] - LENS * ZOOM] as Vec, { stroke: s.look.soft, strokeWidth: 0.02 });
+      lead.style.dashArray = '0.06 0.05';
+      return new Group(
+        path(st.target, BAND, 0.32, 0.45),
+        path(ink.first, GREY, 0.12, 0.55),
+        path(ink.second, s.look.ink, 0.035),
+        spot,
+        lead,
+        lens,
+        ...lensed(ink.first).map((r) => path(r, GREY, 0.07, 0.8)),
+        ...lensed(ink.second).map((r) => path(r, s.look.ink, 0.035)),
+        label(s, 'Blue: the route the layout fixed', { at: [0, 2.55], size: 0.62 }),
+        // Above the gap between the route's two upper corners, clear of the band.
+        label(s, `×${ZOOM}: ${far.d.toFixed(3)} apart`, { at: [INSET[0], 1.72], size: 0.62 }),
+        label(s, `Two drawings, within ${st.stray.toFixed(3)} units of it`, { at: [0, -2.9], size: 0.62 }),
+      );
     },
-  ], opts);
+  });
 }
 
 // The real timeline's marks, read back from the laid-out diagram, and the polylines every plate stroke is drawn as.

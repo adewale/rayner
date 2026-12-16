@@ -112,12 +112,10 @@ export default explain({
     };
     this.state = { ...base, note: 'column', band: true, members: members.map((m) => m.z), gaps: jumps };
     // Both pictures are drawn from this.state, so every resting picture is the state it shows.
-    const [table, notes] = await s.action({ add: [
-      (state: PeriodicState) => drawTable(state, followed),
-      (state: PeriodicState) => drawNotes(state, followed),
-    ], runTime: 0.8, describe: () => sayPeriodic(this.state, followed) });
-    keyed(table, 'periodic:table');
-    keyed(notes, 'periodic:notes');
+    yield { add: [
+      keyed((state: PeriodicState) => drawTable(state, followed), 'periodic:table'),
+      keyed((state: PeriodicState) => drawNotes(state, followed), 'periodic:notes'),
+    ], runTime: 0.8, describe: () => sayPeriodic(this.state, followed) };
     const show = (state: PeriodicState, runTime: number) =>
       s.action({ state, runTime, match: samePlace, staged: false });
 
@@ -277,7 +275,7 @@ export default explain({
       listedCount: counted(actual, z),
       ghost: symbol === 'He',
     }, 1.2);
-    s.opening(notes);
+    s.opening('periodic:notes');
 
     // ---- 5. the family: the jumps, explained --------------------------------------------
     yield { id: 'family',

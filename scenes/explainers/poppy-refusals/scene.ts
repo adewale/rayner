@@ -114,7 +114,7 @@ export default explain({
       };
       return beats(c, () => [...product(), ...sendAgain()], { fresh: ['ticket', 'barrier', 'outcome', 'panel', 'slip:leader', 'slip:ring'], lead: RAIL_PARTS });
     };
-    yield { draw: [], id: 'turned-back',
+    yield { draw: drawWorld, describe: () => sayWorld(this.state, this.shown), id: 'turned-back',
       title: 'The shop refuses your jacket exchange',
       line: 'Keep what still works. Which repair would you try first?',
       caption: `Your AI agent asks the shop to exchange a jacket. Poppy, the Personal Agent Protocol, separates two proofs. A signed seal identifies the agent and the Session that holds your cart. An access token is the key to your account. The key expired overnight. The seal is good and the agent still holds a valid refresh token. That surviving proof gives the agent a way back.`,
@@ -123,7 +123,6 @@ export default explain({
         answer: FIX_NAME.refresh,
       },
     };
-    const world = await s.action({ add: drawWorld, describe: () => sayWorld(this.state, this.shown) });
     const machine = new Machine(this, {
       events: REFUSAL_EVENTS,
       labels: {
@@ -134,16 +133,16 @@ export default explain({
       motion: ({event, before, after}) => {
         const lane = laneOfWorld(after).mcpShown ? 'mcp-mcp' : 'api';
         const context = [`lane:${lane}:line`, `lane:${lane}:name`, 'agent:station', 'agent:name'];
-        const rules = [{view: world, during: 'ticket:flight', present: context, clearText: [`lane:${lane}:name`, 'agent:name']}];
+        const rules = [{during: 'ticket:flight', present: context, clearText: [`lane:${lane}:name`, 'agent:name']}];
         if (event !== 'answer') return rules;
         switch (after.last?.fix) {
           case 'refresh': case 'sign-in':
-            rules.push({view: world, during: after.last.trouble === 'mcp' ? 'agent:mcp-key:flight' : 'agent:key:flight',
+            rules.push({during: after.last.trouble === 'mcp' ? 'agent:mcp-key:flight' : 'agent:key:flight',
               present: [...context, ...(after.last.trouble === 'mcp' && before.mcpKey ? ['agent:mcp-key:name'] : [])],
               clearText: [`lane:${lane}:name`, 'agent:name']});
             break;
-          case 'fix': rules.push({view: world, during: 'delegation', present: ['agent:station', 'agent:name'], clearText: ['agent:name']}); break;
-          case 'new-session': rules.push({view: world, during: 'fresh-seal', present: ['agent:station', 'agent:name'], clearText: ['agent:name']}); break;
+          case 'fix': rules.push({during: 'delegation', present: ['agent:station', 'agent:name'], clearText: ['agent:name']}); break;
+          case 'new-session': rules.push({during: 'fresh-seal', present: ['agent:station', 'agent:name'], clearText: ['agent:name']}); break;
         }
         return rules;
       },

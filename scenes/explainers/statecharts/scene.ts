@@ -86,12 +86,6 @@ export default explain({
     };
     const draw = (st: Model, _: unknown, sh: Shown) => (drawn = picture(st, sh)).group;
     const describe = () => drawn.words.join('; ');
-    const fresh = async (chapter: Chapter) => {
-      await s.clear({ runTime: 0.35 });
-      this.state = { current: null };
-      this.shown = { chapter };
-      await s.action({ add: draw, describe, runTime: 0.6 });
-    };
     const morph = async (chapter: Chapter) => {
       await s.action({ shown: { chapter }, match: byKey, staged: chapter === 'frother', runTime: 1.2 });
     };
@@ -175,8 +169,8 @@ export default explain({
       predict: { prompt: 'How many states would a flat machine need, off included?', options: ['6', '8', '9', '16'], answer: String(frotherFlat.states) },
       caption:
         'The frother presents a different problem. Making it the next stage after brewing would force the milk to wait. In fact the frother can run while the beans grind. Each stage now comes in two versions, with the frother running or still.',
+      state: { current: null }, shown: { chapter: 'question' as const }, runTime: 0.6,
     };
-    await fresh('question');
 
     // 5. a second region.
     yield { id: 'frother',
@@ -194,8 +188,8 @@ export default explain({
       line: `Predict: add a third on/off feature, ${SUBTITLES.region}. How many combinations must the flat states name?`,
       predict: { options: ['6', '8', '9', '12'], answer: String(threeFlat) },
       caption: `Pause a muted player. It should stay muted. In this model playback and volume never affect each other. A flat machine needs a box for each combination while on. Every name is two words, one per feature. An arrow like PAUSE changes one word and keeps the other. Independent pairs are the second sign. Two choices times two give four combinations. Count off separately for ${playerFlat.states} states and ${playerFlat.transitions} transitions.`,
+      state: { current: null }, shown: { chapter: 'multiply' as const }, runTime: 0.6,
     };
-    await fresh('multiply');
 
     // 7. Regions: the grid's own words move into two small machines.
     yield { id: 'regions',
@@ -208,8 +202,8 @@ export default explain({
         answer: comparison.rows.every(row => row.same) ? 'No' : 'Yes',
       },
       caption: `Draw a line through on. Each side is a region with one active state. Both regions run at once. To read playing · muted, look for playing in playback and muted in volume. Now add ${SUBTITLES.region}. A switch can be on or off for each existing combination. So a further feature adds a region of two states where the flat machine doubles. That gives ${threeFlat} combinations but just ${threeChart} states across three regions.`,
+      state: { current: null }, shown: { chapter: 'grid' as const }, runTime: 0.6,
     };
-    await fresh('grid');
     this.state = { current: active };
     await morph('regions');
 
@@ -220,7 +214,7 @@ export default explain({
       line: 'Flatten the player and send the same events through both machines.',
       caption:
         'Find playing and muted in the MUTE row. Compare it with PLAY. Muting changes volume while playback stays on playing in both machines. Only the drawing changes. The chart saves space by describing each feature once, even though all the combinations remain possible.',
+      state: { current: null }, shown: { chapter: 'flatten' as const }, runTime: 0.6,
     };
-    await fresh('flatten');
   },
 });

@@ -206,7 +206,7 @@ Rayner supplies `t.event`, `t.before` and `t.after` when that event plays. The m
 event list determines which events receive the rule. A refused event never plays it.
 For a few exceptions, supply a map instead. Other events keep the default keyed morph.
 
-With one drawing, `t.choreograph()` uses it automatically. With several, pass the picture you want to animate. The model still supplies a single outcome for them all.
+With one drawing, `t.choreograph()` uses it automatically. With several drawings, pass the key of a part, as in `t.choreograph('bucket:level')`. Rayner checks both ends of the move so a part can appear or leave. Exactly one drawing must own the key. Use `t.target('bucket:level')` for that drawing’s destination. The model still supplies a single outcome for them all.
 
 The transition's `t.choreograph(view)`
 names the keyed parts of a view's picture and of its target, and each call animates some of
@@ -216,8 +216,8 @@ forgets a part still ends on the target. From `ring-buffer`, with the refused pu
 ```ts
 transition: {
   push: (t) => {
-    const { before, after } = t, c = t.choreograph(ring);  // ring's parts, from its picture now to its picture of `after`
-    const slot = before.tail;
+    const { before, after } = t, slot = before.tail;
+    const c = t.choreograph(`ring:slot:${slot}`);
     return new Succession([
       arrive(c, before, after, false),                                  // push(v) comes in
       ...outline(c, slot, 0.35),                                        // the slot at tail is outlined

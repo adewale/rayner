@@ -123,7 +123,7 @@ its own `example` and optional `draw`, leaving the model alone. For example, aft
 request above, the model still has two tokens while this step shows an empty bucket:
 
 ```ts
-yield s.steps([{
+yield s.step({
   id: 'empty-example',
   title: 'An empty bucket cannot supply a token',
   line: 'Compare a bucket with no tokens left.',
@@ -131,10 +131,10 @@ yield s.steps([{
   example: { tokens: 0 },
   draw: (state) => new Text(`${state.tokens} tokens`, { font: 'mono' }),
   describe: (state) => `A separate bucket with ${state.tokens} tokens`,
-}]);
+});
 ```
 
-Use this fragment inside `async *narrative(s)` after `yield s.steps(list, { draw })`. Its trace keeps
+Use this fragment inside `async *narrative(s)` after the request. Its trace keeps
 `before.tokens === 2`, `after.tokens === 2` and `state.tokens === 0`. The first two
 are the persistent model; the third is the local `StepRecord.state`. A field called
 `tokens` can legitimately occur in both. Combining them would lose information.

@@ -52,8 +52,7 @@ export default explain({
     const upper = m.rounded.chosen === m.rounded.above;
 
     // 1. The result that needs explaining, as a language prints it.
-    yield s.steps([
-      {
+    yield s.step({
         id: 'surprise',
         title: m.equal ? `${sum} == ${expected} is true, but not because the sum is exact` : `${sum} is not ${expected}`,
         line: 'Rounding begins before the addition.',
@@ -69,8 +68,7 @@ export default explain({
             { key: 'expected', cells: [st.expected, st.expectedPrints] },
             { key: 'equal', cells: [`${st.a} + ${st.b} == ${st.expected}`, String(st.equal)] },
           ], { key: 'printed', columns: { left: -6.9, gap: 1 }, at: [0, 1.9], gap: 1.2, size: 0.64 })),
-      },
-    ]);
+      });
 
     // 2. What is kept for a typed decimal: the digits grow out of the ones typed.
     yield { id: 'stored',
@@ -78,12 +76,11 @@ export default explain({
       line: 'A double is a whole number over a power of two.',
       caption: `A double, the machine’s number, holds a whole number divided by a power of two. One tenth is not such a fraction, just as one third has no finite decimal, so the machine keeps the nearest one it can: ${first.fraction.num} over 2 to the power ${first.fraction.power}, ${sides[0]}. ${b} is kept ${sides[1]} and ${expected} ${sides[2]}. ${s.answer}.`,
     };
-    await s.clear({ runTime: 0.2 });
     this.state = { ...this.state, stored: m.stored.map(({ typed, double }) => ({ typed, double })) };
     const rowY = [1.9, 1.05, 0.2] as const, left = -7.1;
     const typedFirst = startAt(s.drawing, a, [left, rowY[0]], { size: DIGITS, mono: true });
     const head = startAt(s.drawing, 'Typed, then what is kept, digit for digit', [left, 2.7], { soft: true });
-    yield { add: [typedFirst, head] };
+    yield { draw: [typedFirst, head] };
     // The typed digits stay where they are and the digits the machine keeps grow out of them.
     const keptFirst = keyed(digitsAt(s.drawing, first.digits, [left, rowY[0]]), 'kept:0');
     await this.play(new Transform(typedFirst, keptFirst, { match: 'text', runTime: 1.4 }));
@@ -102,7 +99,6 @@ export default explain({
       line: 'Ticks are doubles; between two ticks there is nothing to keep.',
       caption: `Three neighbouring doubles near ${expected}, drawn as ticks. Between ticks there is no number the machine can hold, and the gap here is 2 to the power minus ${m.gap.power}, about ${m.gapDigits.slice(0, 20)}. The ring marks ${expected} exactly as typed: it falls ${fraction(m.expectedAt % 1)} of the way across a gap, so it is kept as the nearer tick, the dot.`,
     };
-    await s.clear({ runTime: 0.2 });
     const comparison = { ...this.state, ticks };
     this.state = { ...comparison, expectedAt: m.expectedAt, expectedTick: m.expectedTick };
     const { line, marks, labels } = drawLine(s.drawing, prints);
@@ -112,7 +108,7 @@ export default explain({
     const brace = keyed(new Brace([...gapBox], [0, 1], { stroke: s.look.soft, strokeWidth: 0.04 }), 'gap:brace');
     const width = keyed(new MathTex(`2^{-${m.gap.power}}`, { fontSize: 0.9, color: s.look.ink, shaping: this.textShaping }), 'gap:width');
     brace.putAtTip(width, 0.16);
-    yield { add: [line, marks, labels], describe: `A number line with ${m.ticks.length} ticks, each a double; the first two are named by what they print as, ${prints[0]} and ${prints[1]}` };
+    yield { draw: [line, marks, labels], describe: `A number line with ${m.ticks.length} ticks, each a double; the first two are named by what they print as, ${prints[0]} and ${prints[1]}` };
     yield { add: [brace, width], describe: `A brace over one gap between ticks: 2 to the power minus ${m.gap.power}` };
     const typedMark = keyed(ring(s.drawing, at(m.expectedAt)), 'mark:typed');
     const typedFlag = flag(s.drawing, `${expected}, as typed`, typedMark, m.expectedAt <= m.sumAt ? 'left' : 'right');
@@ -158,13 +154,12 @@ export default explain({
         ? `Printing does not show every digit a double holds. It shows the shortest decimal that reads back as the same double and no other. The sum’s double is the one ${expected} is kept as, so both print as ${m.prints}, and the digits after it stay hidden.`
         : `Printing does not show every digit a double holds. It shows the shortest decimal that reads back as the same double and no other. For the double ${expected} is kept as, that is ${m.expectedPrints}. The sum’s double is its neighbour, and nothing shorter than ${m.prints} names it without naming another. The extra digits were there all along; they show when two neighbours must be told apart.`,
     };
-    await s.clear({ runTime: 0.2 });
     const digitsX = -2.9, rows = [2.2, 1.3, -0.3, -1.2] as const;
     const sumDigits = m.ticks[m.sumTick]!.digits, expectedDigits = third.digits;
     const longSum = keyed(digitsAt(s.drawing, sumDigits, [digitsX, rows[0]]), 'sum:kept');
     const longExpected = keyed(digitsAt(s.drawing, expectedDigits, [digitsX, rows[2]]), 'expected:kept');
     const names = ['Sum, kept', 'Sum, printed', `${expected}, kept`, `${expected}, printed`].map((t, i) => startAt(s.drawing, t, [left, rows[i]!], { soft: true }));
-    yield { add: [longSum, longExpected, names[0]!, names[2]!] };
+    yield { draw: [longSum, longExpected, names[0]!, names[2]!] };
     // A copy of the kept digits travels down a row: the digits the print keeps move, the rest fade.
     const shorten = (long: typeof longSum, short: string, y: number, key: string) => {
       const from = long.copy(), to = keyed(startAt(s.drawing, short, [digitsX, y], { size: DIGITS, mono: true, bold: true }), key);
@@ -177,32 +172,30 @@ export default explain({
 
     // 7. Other sums: which way the last rounding goes decides what a reader sees.
     const list = others();
-    yield s.steps([
-      {
-        id: 'passing',
-        title: 'Two ways to get a true comparison',
-        line: 'Remove the rounding after addition. Keep the stored inputs.',
-        caption: 'Imagine adding the stored fractions on paper. Compare that answer with the stored value on the right. If they differ even slightly, the final rounding is what made the test pass. Try writing each input in quarters.',
-        predict: {
-          prompt: 'Which comparison still passes on paper?',
-          options: [...list.filter(row => row.equal).map(row => row.sum), 'Both'],
-          answer: list.find(row => row.equal && row.where === 'exact')!.sum,
-        },
-        example: { ...comparison, others: list.filter(row => row.equal) },
-        draw: (st, s) => new Group(table(s, ['Sum', 'Compare with', 'Result'],
-          st.others.map((row, i) => ({ key: String(i), cells: [row.sum, row.expected, String(row.equal)] })),
-          { key: 'passing', columns: { left: -6.3, gap: 0.7 }, at: [0, 1.5], gap: 1.2, size: 0.62 })),
+    yield s.step({
+      id: 'passing',
+      title: 'Two ways to get a true comparison',
+      line: 'Remove the rounding after addition. Keep the stored inputs.',
+      caption: 'Imagine adding the stored fractions on paper. Compare that answer with the stored value on the right. If they differ even slightly, the final rounding is what made the test pass. Try writing each input in quarters.',
+      predict: {
+        prompt: 'Which comparison still passes on paper?',
+        options: [...list.filter(row => row.equal).map(row => row.sum), 'Both'],
+        answer: list.find(row => row.equal && row.where === 'exact')!.sum,
       },
-      {
-        id: 'others',
-        title: 'Whether a sum looks right depends on where it falls',
-        line: 'Four sums, what each prints as, and whether that is the decimal expected.',
-        caption: `Two rows pass the equality test for different reasons. ${list[1]!.sum} rounds onto the double for ${list[1]!.expected}. Of these sums, only ${list[3]!.sum} is exact. Two quarters plus one quarter give exactly three quarters. The stored tenths need one more rounding after addition. ${list[2]!.sum} lands one tick below ${list[2]!.expected}’s double. For prices in whole cents, try adding 10 and 20 and comparing with 30. For measurements, choose a tolerance that fits the precision you need.`,
-        example: { ...comparison, others: list },
-        draw: (st, s) =>
-          new Group(table(s, ['Sum', 'Prints as', 'Against'], st.others.map((o) => ({ key: o.sum.replace(/[^0-9]+/g, '-'), cells: [o.sum, o.prints, `${o.equal ? 'equals' : 'not'} ${o.expected}`] })),
-            { key: 'others', columns: { left: -7.1, gap: 0.7 }, at: [0, 2.3], gap: 1.15, size: 0.58 })),
-      },
-    ]);
+      example: { ...comparison, others: list.filter(row => row.equal) },
+      draw: (st, s) => new Group(table(s, ['Sum', 'Compare with', 'Result'],
+        st.others.map((row, i) => ({ key: String(i), cells: [row.sum, row.expected, String(row.equal)] })),
+        { key: 'passing', columns: { left: -6.3, gap: 0.7 }, at: [0, 1.5], gap: 1.2, size: 0.62 })),
+    });
+    yield s.step({
+      id: 'others',
+      title: 'Whether a sum looks right depends on where it falls',
+      line: 'Four sums, what each prints as, and whether that is the decimal expected.',
+      caption: `Two rows pass the equality test for different reasons. ${list[1]!.sum} rounds onto the double for ${list[1]!.expected}. Of these sums, only ${list[3]!.sum} is exact. Two quarters plus one quarter give exactly three quarters. The stored tenths need one more rounding after addition. ${list[2]!.sum} lands one tick below ${list[2]!.expected}’s double. For prices in whole cents, try adding 10 and 20 and comparing with 30. For measurements, choose a tolerance that fits the precision you need.`,
+      example: { ...comparison, others: list },
+      draw: (st, s) =>
+        new Group(table(s, ['Sum', 'Prints as', 'Against'], st.others.map((o) => ({ key: o.sum.replace(/[^0-9]+/g, '-'), cells: [o.sum, o.prints, `${o.equal ? 'equals' : 'not'} ${o.expected}`] })),
+          { key: 'others', columns: { left: -7.1, gap: 0.7 }, at: [0, 2.3], gap: 1.15, size: 0.58 })),
+    });
   },
 });

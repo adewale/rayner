@@ -133,17 +133,24 @@ export function newlyEmphasised(now: ReadonlyMap<Mobject, string>, was: Readonly
   return new Map([...now].filter(([m, what]) => was.get(m) !== what && before.get(emphasisAddress(m)) !== what));
 }
 
-const openingSubjects = new WeakMap<Scene, readonly Mobject[] & {zoom?: number}>();
+const openingSubjects = new WeakMap<Scene, { subjects: readonly (Mobject | string)[]; zoom?: number }>();
 /** The objects a reader must compare together before exploring the details.
  * This selects an opening; it neither removes artwork nor changes its scale. */
-export function opening(scene: Scene, ...args: (Mobject | {zoom?: number})[]): void {
-  const last = args.at(-1), options = last && !(last instanceof Mobject) ? last : undefined;
-  const subjects = (options ? args.slice(0, -1) : args) as Mobject[];
+export function opening(scene: Scene, ...args: (Mobject | string | {zoom?: number})[]): void {
+  const last = args.at(-1);
+  const options = typeof last === 'object' && !(last instanceof Mobject) ? last : undefined;
+  const subjects = (options ? args.slice(0, -1) : args) as (Mobject | string)[];
   if (options?.zoom !== undefined && (!Number.isFinite(options.zoom) || options.zoom < 1)) throw new RangeError('s.opening(): zoom must be a finite number of at least 1');
-  openingSubjects.set(scene, Object.assign([...subjects], options?.zoom === undefined ? {} : {zoom: options.zoom}));
+  for (const part of subjects) if (typeof part === 'string' && !scene.find(part))
+    throw new RangeError('s.opening(): no visible part named ' + part);
+  openingSubjects.set(scene, { subjects, zoom: options?.zoom });
 }
 export function openingOf(scene: Scene): readonly Mobject[] & {zoom?: number} {
-  return openingSubjects.get(scene) ?? [];
+  const selection = openingSubjects.get(scene);
+  if (!selection) return [];
+  // Scrubbing or moving the model can rebuild the object under a stable key.
+  const parts = selection.subjects.flatMap(part => typeof part === 'string' ? scene.find(part) ?? [] : part);
+  return Object.assign(parts, selection.zoom === undefined ? {} : { zoom: selection.zoom });
 }
 /** Success and failure colours that read on the paper, for outcomes such as accepted and rejected. */
 export const good = (p: Palette) => onPaper(p, '#3fb950', '#1a7f37');

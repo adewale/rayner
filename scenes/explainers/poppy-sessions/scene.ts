@@ -65,7 +65,7 @@ export default explain({
      * shows only after the last punch.
      */
     const check = (t: Transition<SealWorld, Tamper>) => {
-      const c = t.choreograph(world), from = SOURCE[sourceOf(t.event)];
+      const c = t.choreograph(), from = SOURCE[sourceOf(t.event)];
       /** A part's trip from where another part rests, the other leaving as the trip begins, so the thing is never in two places. */
       const trip = (k: string, fromKey: string, also: string[] = []): Beat[] => {
         const [appear, ...rest] = flight(c, k, [c.from(fromKey).center() as Vec], { appear: 0.25, move: 0.35, leave: 0.2 })();
@@ -94,13 +94,12 @@ export default explain({
         return [...moved, ...arrived, ...(punches.length ? [new AnimationGroup(punches, { lagRatio: 0.3 })] : [])];
       }, { fresh: ['verdict:', 'ticket', 'hole', 'tear', 'link'], lead: ['chain:'] });
     };
-    yield { draw: [], id: 'stranger',
+    yield { draw: drawWorld, describe: () => sayWorld(this.state, this.shown), id: 'stranger',
       title: 'One signed request, two clocks',
       line: 'Signed at 00:13:20. The signing key lasts until 06:00.',
       caption:
         'Your agent signs a jacket exchange. The seal is the signed Session header in Poppy, the Personal Agent Protocol. The same signed exchange arrives again at 00:15:20. The signing key can still be valid even when the message it signed has grown old.',
     };
-    const world = await s.action({ add: drawWorld, describe: () => sayWorld(this.state, this.shown) });
 
     const machine = new Machine(this, {
       events: TAMPERS,
@@ -109,20 +108,19 @@ export default explain({
         thief: 'Thief seals the token', published: 'Seal with the published key', expired: 'Leaked key at 07:00', 'other-user': 'Leaked key for another User',
       },
       next,
-      views: [world],
       motion: ({event, before}) => {
         if (this.shown.links < 3) return [];
         if (event !== 'published' && before.last?.tamper === 'published') return [
-          {view: world, during: 'chain:ring:flight', absent: ['chain:ring:on-wax']},
-          {view: world, during: 'ticket:flight', present: ['chain:ring', 'chain:stamp', 'chain:cert']},
+          {during: 'chain:ring:flight', absent: ['chain:ring:on-wax']},
+          {during: 'ticket:flight', present: ['chain:ring', 'chain:stamp', 'chain:cert']},
         ];
         if (event !== 'published') return [];
         if (before.last?.tamper === 'published') return [
-          {view: world, during: 'ticket:flight', present: ['chain:ring:on-wax']},
+          {during: 'ticket:flight', present: ['chain:ring:on-wax']},
         ];
         return [
-          {view: world, during: 'chain:ring:on-wax:flight', absent: ['chain:ring']},
-          {view: world, during: 'ticket:flight', present: ['chain:ring:on-wax'], absent: ['chain:ring']},
+          {during: 'chain:ring:on-wax:flight', absent: ['chain:ring']},
+          {during: 'ticket:flight', present: ['chain:ring:on-wax'], absent: ['chain:ring']},
         ];
       },
       // Each transition's own length, so the machine plays it at its authored pace: the words and the old

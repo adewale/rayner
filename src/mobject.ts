@@ -950,8 +950,13 @@ export function adoptState(m: Mobject, state: Mobject, keep: ReadonlySet<string>
  * invariants and reviews read. The one way to key a part: `Mobject.key` is read-only. A key is a
  * non-empty string; an empty one, which no type can refuse, is refused with a RangeError.
  */
-export function keyed<T extends Mobject>(m: T, key: string): T {
+export function keyed<T extends Mobject>(m: T, key: string): T;
+/** Name a drawing once. The stage carries this address across every redraw. */
+export function keyed<A extends unknown[], T extends Mobject>(draw: (...args: A) => T, key: string): ((...args: A) => T) & { readonly key: string };
+export function keyed<A extends unknown[], T extends Mobject>(m: T | ((...args: A) => T), key: string) {
   if (key === '') throw new RangeError('keyed(): the key is ""; give the part a non-empty key, its address');
+  // A function may be used for two independent pictures. Never mutate it.
+  if (typeof m === 'function') return Object.assign((...args: A) => m(...args), { key });
   setKey(m, key);
   return m;
 }

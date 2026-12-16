@@ -91,7 +91,7 @@ interface MachineInput<S extends object, E extends string> {
    */
   transition?: EventTransition<S, E> | MachineSpec<S, E>['transition'];
   /** Keyed context that must be present or absent during an actual travel beat. Evaluated by rayner check at the event's turn. */
-  motion?: (t: Pick<Transition<S, E>, 'event' | 'before' | 'after' | 'target'>) => readonly MotionRule[];
+  motion?: (t: Pick<Transition<S, E>, 'event' | 'before' | 'after' | 'target'>) => readonly (Omit<MotionRule, 'view'> & { view?: View | string })[];
   /** Defaults to the model pictures on screen when the machine is made. Pass an
    * explicit list for a subset, a machine made before entry, or a model-only run. */
   views?: readonly View<Mobject, S>[];
@@ -130,10 +130,10 @@ export interface Transition<S, E> {
   after: S;
   /** The transient response of this accepted event, when the model supplies result(). */
   result?: SceneState;
-  /** `view`'s picture of `after`, placed where the view will finish. Throws for a view the machine does not have. */
-  target(view: View): Mobject;
-  /** `choreograph(view.current, target(view))`: the view's parts, from what it shows now to its target. */
-  choreograph(view?: View): Choreography;
+  /** Destination picture. Omit for one drawing or name a drawing or one of its parts by key. */
+  target(view?: View | string): Mobject;
+  /** Animate the selected drawing's parts from the current state to the destination. */
+  choreograph(view?: View | string): Choreography;
 }
 
 /** What one event does from a state: the next state, a refusal by the model (with its reason, if given), or the story's bound. */
@@ -377,7 +377,20 @@ export class Machine<S extends object, E extends string> {
    */
   transitionFor(event: E, before: S, after: S): Transition<S, E> {
     const { views } = this.spec, placed = new Map<View, Mobject>();
-    const target = (view: View) => {
+    // Resolve against the machine's pictures, never a similarly named annotation
+    // elsewhere on the stage. A part may appear or disappear during this move.
+    const resolve = (subject?: View | string): View => {
+      if (typeof subject === 'string') {
+        const matches = views.filter(v => v.key === subject || v.current.find(subject) || target(v).find(subject));
+        if (matches.length !== 1) throw new RangeError(`machine.send(): expected one picture containing ${subject}, found ${matches.length}`);
+        return matches[0]!;
+      }
+      if (subject) return subject;
+      if (views.length !== 1) throw new Error('machine.send(): choose a picture when there is more than one');
+      return views[0]!;
+    };
+    const target = (subject?: View | string): Mobject => {
+      const view = resolve(subject);
       if (!views.includes(view)) throw new RangeError(`machine.send(): the transition for ${String(event)} asked for a view this machine does not have; list it in views`);
       if (!placed.has(view)) placed.set(view, view.placed(after));
       return placed.get(view)!;
@@ -386,12 +399,12 @@ export class Machine<S extends object, E extends string> {
     const result = this.spec.result ? this.scene.shownJson().result as SceneState | undefined : undefined;
     const observe = motionObservers.get(this.scene);
     const register = observe && this.spec.motion
-      ? observe(this, event, this.spec.motion({event, before, after, target}), views, target)
+      ? observe(this, event, this.spec.motion({event, before, after, target}).map(rule => ({ ...rule, view: resolve(rule.view) })), views, target)
       : undefined;
     return {
       event, before, after, ...(result === undefined ? {} : {result}), target,
-      choreograph: (view = views.length === 1 ? views[0] : undefined) => {
-        if (!view) throw new Error('machine.send(): choose a picture when there is more than one');
+      choreograph: subject => {
+        const view = resolve(subject);
         return choreograph(view.current, target(view), register && ((key, move) => register(view, key, move)));
       },
     };

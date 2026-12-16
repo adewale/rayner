@@ -39,8 +39,7 @@ export default explain({
     const big = (text: string, at: [number, number], size = 1.3) => new Text(text, { fontSize: size, color: s.look.ink, shaping: this.textShaping }).moveTo(at);
 
     // 1. The question, and the three answers side by side on one scale.
-    yield s.steps([
-      {
+    yield s.step({
         id: 'question',
         title: `One word, three lengths: ${hi.bytes}, ${hi.points} and ${hi.characters}`,
         line: 'The form accepts this name. Why might storage reject it?',
@@ -59,8 +58,7 @@ export default explain({
             chart,
           );
         },
-      },
-    ]);
+      });
 
     // 2. The code points: one cell each, with its number and what it is.
     yield { id: 'points',
@@ -68,7 +66,6 @@ export default explain({
       line: 'Each cell is one code point; U+0928 is its number in Unicode.',
       caption: `Unicode assigns numbers to letters and marks. U+0928 is the letter na. Four cells hold letters. U+094D is a virama, which helps join two letters here. The last cell holds a vowel mark. Dotted rings stand in for the letters that carry marks. Python’s len() counts all ${hi.points} code points.`,
     };
-    await s.clear({ runTime: 0.2 });
     this.state = { ...whole, view: 'points', shown: shown(hi) };
     const apartX = spread(hi.parts.length, 2.35), row = cells(s.drawing, hi, apartX, 1.7, 'cp');
     const named = names(s.drawing, hi, apartX, 0.45, 'cp');
@@ -83,7 +80,7 @@ export default explain({
     });
     const regrouped = `The same ${count(hi.points)} cells, drawn together where they make one character: ${groups.map(g => g.count).join(', ')} cells`;
     const reveal = { runTime: 1.4, lagRatio: 0.12 };
-    yield { add: row, ...reveal, describe: () => this.state.view === 'characters' ? regrouped
+    yield { draw: row, ...reveal, describe: () => this.state.view === 'characters' ? regrouped
       : `${Count(hi.points)} cells, one for each code point of ${hi.text}`
     };
     yield { add: named, describe: `Under each cell its code point and what it is: ${hi.parts.map((p) => `${p.hex} ${p.kind}`).join(', ')}` };
@@ -127,12 +124,11 @@ export default explain({
       // The reader commits before the cells split; the answer is the model's count.
       predict: { options: [he.characters, he.points, he.bytes].map(String), answer: String(he.points) },
     };
-    await s.clear({ runTime: 0.2 });
     this.state = { text: he.text, bytes: he.bytes, points: he.points, characters: he.characters, view: 'characters' };
     const heWord = keyed(big(he.text, [0, 2.3], 1.35), 'word');
     const heRead = new Group(...he.read.map((c, k) => cell(s.drawing, c, [heX[k]!, 0.2], `he:character:${k}`)));
     const heNote = words(s.drawing, 'shalom: a greeting, read from the right', [0, -1.25], { soft: true });
-    yield { add: [heWord, heRead, heNote], describe: () => `${he.text}, shalom, and its ${count(he.characters)} characters in cells, read from the right` };
+    yield { draw: [heWord, heRead, heNote], describe: () => `${he.text}, shalom, and its ${count(he.characters)} characters in cells, read from the right` };
 
     // 6. The answer: every code point in its own cell, the vowel points among them.
     const marks = he.parts.filter((p) => p.kind !== 'letter').length, plain = lengths(he.parts.filter((p) => p.kind === 'letter').map((p) => p.char).join(''));
@@ -155,40 +151,38 @@ export default explain({
     // 7 and 8. Five greetings and two spellings of café, then the cut: where a limit lands inside a character.
     const rows = WORDS.map((w) => ({ id: w.id, text: w.text, ...lengths(w.text) }));
     const cuts = ([['bytes', 10], ['points', 4], ['characters', 2]] as const).map(([unit, n]) => cutStory(hi.text, n, unit));
-    yield s.steps([
-      {
-        id: 'table',
-        predict: {
-          prompt: 'Back to namaste. Each code point takes three bytes. How many bytes can you keep in ten without splitting a character?',
-          options: ['6', '9', '10'],
-          answer: '6',
-        },
-        title: 'Why does café take more bytes in the last row?',
-        line: 'Only hello has one length.',
-        caption: `The mismatch hides in hello, where all three counts give ${rows[0]!.bytes}. Even two copies of café can take different amounts of space. The first uses a single é (U+00E9). The second uses e (U+0065) followed by an acute accent (U+0301). That adds one code point and one UTF-8 byte. Both still have four characters.`,
-        example: { ...whole, table: rows },
-        draw: (st, s) =>
-          new Group(table(s, ['Example', 'Word', 'Bytes', 'Code points', 'Characters'],
-            // The embedded face has é. Compose only for display, after counting the original input.
-            st.table.map((r) => ({ key: r.id, cells: [WORDS.find((w) => w.id === r.id)!.label, r.text.normalize('NFC'), r.bytes, r.points, r.characters] })),
-            { key: 'greetings', columns: { left: -7.4, right: 7.4 }, at: [0, 2.5], gap: 0.88, size: 0.62 })),
+    yield s.step({
+      id: 'table',
+      predict: {
+        prompt: 'Back to namaste. Each code point takes three bytes. How many bytes can you keep in ten without splitting a character?',
+        options: ['6', '9', '10'],
+        answer: '6',
       },
-      {
-        id: 'cut',
-        title: 'Cut by bytes or code points and a character can be cut in half',
-        line: 'A ten-byte field must store whole characters. Which cut preserves them?',
-        caption: `Keep ${cuts[0]!.n} bytes and the first nine give three complete code points. The tenth starts the virama, so this cut drops it and leaves three bare letters. Keep ${cuts[1]!.n} code points and the virama has no following consonant to join. Keep ${cuts[2]!.n} characters and both are whole. They take six bytes. The next character needs twelve, so a ten-byte field has to leave four bytes unused to preserve whole characters.`,
-        example: { ...whole, cuts },
-        draw: (st, s) =>
-          new Group(...st.cuts.flatMap((c, i) => {
-            const y = 1.9 - i * 2.1, unit = { bytes: 'bytes', points: 'code points', characters: 'characters' }[c.unit];
-            return [
-              words(s, `The first ${c.n} ${unit}`, [0, y + 0.36]).moveTo([-7.2, y + 0.36], [-1, 0]),
-              words(s, { whole: 'whole characters', joiner: 'ends on a joiner', short: 'the last character is cut short' }[c.ends], [0, y - 0.36], { soft: true }).moveTo([-7.2, y - 0.36], [-1, 0]),
-              keyed(new Text(c.text, { fontSize: 1.3, color: s.look.ink, shaping: s.shaping }).moveTo([3.6, y]), `cut:${c.unit}`),
-            ];
-          })),
-      },
-    ]);
+      title: 'Why does café take more bytes in the last row?',
+      line: 'Only hello has one length.',
+      caption: `The mismatch hides in hello, where all three counts give ${rows[0]!.bytes}. Even two copies of café can take different amounts of space. The first uses a single é (U+00E9). The second uses e (U+0065) followed by an acute accent (U+0301). That adds one code point and one UTF-8 byte. Both still have four characters.`,
+      example: { ...whole, table: rows },
+      draw: (st, s) =>
+        new Group(table(s, ['Example', 'Word', 'Bytes', 'Code points', 'Characters'],
+          // The embedded face has é. Compose only for display, after counting the original input.
+          st.table.map((r) => ({ key: r.id, cells: [WORDS.find((w) => w.id === r.id)!.label, r.text.normalize('NFC'), r.bytes, r.points, r.characters] })),
+          { key: 'greetings', columns: { left: -7.4, right: 7.4 }, at: [0, 2.5], gap: 0.88, size: 0.62 })),
+    });
+    yield s.step({
+      id: 'cut',
+      title: 'Cut by bytes or code points and a character can be cut in half',
+      line: 'A ten-byte field must store whole characters. Which cut preserves them?',
+      caption: `Keep ${cuts[0]!.n} bytes and the first nine give three complete code points. The tenth starts the virama, so this cut drops it and leaves three bare letters. Keep ${cuts[1]!.n} code points and the virama has no following consonant to join. Keep ${cuts[2]!.n} characters and both are whole. They take six bytes. The next character needs twelve, so a ten-byte field has to leave four bytes unused to preserve whole characters.`,
+      example: { ...whole, cuts },
+      draw: (st, s) =>
+        new Group(...st.cuts.flatMap((c, i) => {
+          const y = 1.9 - i * 2.1, unit = { bytes: 'bytes', points: 'code points', characters: 'characters' }[c.unit];
+          return [
+            words(s, `The first ${c.n} ${unit}`, [0, y + 0.36]).moveTo([-7.2, y + 0.36], [-1, 0]),
+            words(s, { whole: 'whole characters', joiner: 'ends on a joiner', short: 'the last character is cut short' }[c.ends], [0, y - 0.36], { soft: true }).moveTo([-7.2, y - 0.36], [-1, 0]),
+            keyed(new Text(c.text, { fontSize: 1.3, color: s.look.ink, shaping: s.shaping }).moveTo([3.6, y]), `cut:${c.unit}`),
+          ];
+        })),
+    });
   },
 });

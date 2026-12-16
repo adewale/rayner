@@ -400,7 +400,7 @@ export default explain({
     Object.assign(this.state, { shared: reused });
 
     const entry = treeOf(renamed.repo, renamed.t2).entries[0]!;
-    yield s.steps([{
+    yield s.step({
       id: 'rename',
       title: 'A rename writes a tree and a commit',
       line: 'Which column keeps the same id?',
@@ -414,6 +414,6 @@ export default explain({
       draw: (st, drawing) => table(drawing, ['File', 'Blob', 'Tree', 'Commit'],
         st.rows.map(r => ({ key: r.file, cells: [r.file, short(r.blob), short(r.tree), short(r.commit)] })),
         { key: 'rename-ids', columns: { left: -7.5, right: 7.5 }, at: [0, 1.5], gap: 1.5, size: 0.58 }),
-    }]);
+    });
   },
 });

@@ -48,7 +48,7 @@ export default explain({
       look = s.look;
 
     // The queue the ring replaces: an array whose pop moves every value left.
-    yield readerFrames(s, { kind: 'short' });
+    yield* readerFrames(s);
     // The reading path keeps the ring and its order together. The implementation below is optional.
     const wrap = which === 'wrap';
     const fill = Array<RingEvent>(SLOTS).fill('push');

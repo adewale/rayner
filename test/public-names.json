@@ -462,7 +462,7 @@
         "explain"
       ],
       "patterns": {
-        "narrative with a drawing": "\\b(?:yield\\s+|s\\.action\\()\\{\\s*add:"
+        "narrative with a drawing": "yield \\{ id: 'machine',[\\s\\S]*?\\n +draw, describe, runTime:"
       }
     },
     {
@@ -997,7 +997,7 @@
       ],
       "patterns": {
         "timed step": "\\bstateAt:",
-        "shared drawing": "\\{ draw: \\(st, drawing\\) => globe\\("
+        "shared drawing": "opening: \\['globe:seen'\\], draw: \\(st, drawing\\) => globe\\(st, drawing\\)"
       }
     }
   ]

@@ -163,15 +163,15 @@ export default explain({
     const { v20: t20, v21: { tally: t21, change: c21 }, v22: { tally: t22, change: c22 } } = versions;
 
     // ------------------------------------------------------------------ 2.0
-    yield readerFrames(s, versions, open, s.answer, { kind: 'short' });
+    yield* readerFrames(s, versions, open, s.answer);
     let topics = mapTopics(t20);
-    yield { draw: [], id: 'v20',
+    yield { id: 'v20',
       kind: 'detail' as const,
       title: `The same list as a tree: ${PRINCIPLES.length} principles and ${guidelinesIn('2.0').length} guidelines in WCAG 2.0`,
       line: `Each number counts the criteria level ${level} asks for under that topic.`,
       caption: `A familiar number disappears from WCAG. To trace it, start with version 2.0 (${PUBLISHED['2.0']}). Its success criteria sit under ${PRINCIPLES.length} principles and ${guidelinesIn('2.0').length} guidelines. Conforming at level ${level} means meeting ${asks[level]}, and the number on each topic counts those under it. Guideline 4.1 has ${t20.guidelines['4.1']} criteria, including 4.1.1 Parsing.`,
     };
-    const d = await s.show({ source: source(topics) }, { box: 'full' });
+    const d = await s.action({ draw: s.show({ source: source(topics) }, { box: 'full' }) });
     this.state.v20 = t20;
     s.diagramView(d, (_st, shown) => shown);
     const mark = (ids: string[], color: string, as: string) =>

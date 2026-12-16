@@ -1,5 +1,5 @@
 import { Group, Line, Rectangle, keyed } from '../../../src/index.ts';
-import type { Stage, DrawContext, StagedStepsOptions } from '../../../explain/index.ts';
+import type { Stage, DrawContext } from '../../../explain/index.ts';
 import { criteria, type compareVersions, CRITERIA, LEVELS, VERSIONS, inVersion, atLevel } from './model.ts';
 import type { Criterion, Level, Version } from './model.ts';
 import { tile, label, table } from '../../../explain/drawing.ts';
@@ -88,7 +88,7 @@ function lists(st: Lists, s: DrawContext) {
 }
 
 /** The script's one-sentence answer (script.md), stated by the version step. */
-export function frames(stage: Stage, versions: ReturnType<typeof compareVersions>, guideline: string, answer: string, opts?: StagedStepsOptions) {
+export function* frames(stage: Stage, versions: ReturnType<typeof compareVersions>, guideline: string, answer: string) {
   const { v20: t20, v21: { tally: t21, change: c21 }, v22: { tally: total, change: c22 } } = versions;
   const { level } = total;
   const cols = columns(level);
@@ -102,79 +102,77 @@ export function frames(stage: Stage, versions: ReturnType<typeof compareVersions
   const focused = 'Pay';
   const buttons = ['Cancel', focused],
     at = (button: string, row: readonly string[]) => -3.5 + 7 * row.indexOf(button);
-  return stage.steps([
-    {
-      id: 'checkout',
-      title: 'You want to pay. Is it safe to press Enter?',
-      line: 'A button has keyboard focus. Which one?',
-      caption: 'You returned to checkout with the keyboard. Enter activates whichever button has focus. Look for evidence that distinguishes the two possible outcomes before you commit.',
-      predict: {
-        prompt: 'What can you tell from this screen?',
-        options: ['Pay has focus', 'Cancel has focus', 'Cannot tell'],
-        answer: 'Cannot tell',
-      },
-      example: { buttons, focused },
-      draw: (st, s) => new Group(
-        ...st.buttons.map(b => tile(s, b, { at: [at(b, st.buttons), 1.3], width: 5, height: 1 })),
+  yield stage.step({
+    kind: 'short', id: 'checkout',
+    title: 'You want to pay. Is it safe to press Enter?',
+    line: 'A button has keyboard focus. Which one?',
+    caption: 'You returned to checkout with the keyboard. Enter activates whichever button has focus. Look for evidence that distinguishes the two possible outcomes before you commit.',
+    predict: {
+      prompt: 'What can you tell from this screen?',
+      options: ['Pay has focus', 'Cancel has focus', 'Cannot tell'],
+      answer: 'Cannot tell',
+    },
+    example: { buttons, focused },
+    draw: (st, s) => new Group(
+      ...st.buttons.map(b => tile(s, b, { at: [at(b, st.buttons), 1.3], width: 5, height: 1 })),
+    ),
+  });
+  // An illustration of Focus Visible, not a claim that an outline alone meets every focus-related criterion.
+  yield stage.step({
+    kind: 'short', id: 'reader-focus',
+    title: 'The outline reveals what Enter will do',
+    line: 'Keep focus on the same button and restore its outline.',
+    predict: {
+      prompt: `Can checkout still meet WCAG 2.2 level ${level} with no page title?`,
+      options: ['Yes', 'No'],
+      answer: levels.find(r => r.level === level)!.requiresTitle ? 'No' : 'Yes',
+    },
+    caption: 'Enter activates Pay in both forms. The upper form gives you no way to tell. The outline below lets you check without pressing a key. Keep that fix but remove the page title. Assume there is no conforming alternate version.',
+    // The form both drawings show, and the button Tab reached, which only the lower one outlines.
+    example: { level, focusRequired: focus, buttons, focused },
+    draw: (st, s) =>
+      new Group(
+        label(s, 'No visible focus', { at: [0, 2.5], color: s.look.soft, size: 0.7 }),
+        ...st.buttons.map((b) => tile(s, b, { at: [at(b, st.buttons), 1.3], width: 5, height: 1 })),
+        label(s, `Visible focus on ${st.focused}`, { at: [0, -0.2], size: 0.7 }),
+        ...st.buttons.map((b) => tile(s, b, { at: [at(b, st.buttons), -1.5], width: 5, height: 1 })),
+        new Rectangle({ width: 5.45, height: 1.45, fill: 'none', stroke: s.look.emphasis, strokeWidth: 0.09 }).moveTo([
+          at(st.focused, st.buttons), -1.5,
+        ]),
+      ),
+  });
+  yield stage.step({
+    kind: 'short', id: 'reader-levels',
+    title: `Level ${level} asks for ${total.total} criteria in WCAG 2.2`,
+    line: `Focus Visible is AA. Level ${level} ${focus ? 'includes it' : 'does not include it'}.`,
+    caption: `Even with Pay outlined, a screen reader user switching tabs lacks a title to identify checkout. With no conforming alternate version, failing ${title.num} ${title.name} at A rules out all three levels. Read across AA. It includes all ${a} A criteria plus the ${aa - a} labelled AA, including Focus Visible. In Details, open the history of guideline ${guideline} to trace its ${selected} criteria at level ${level}.`,
+    // `levels`: the table the picture shows, each level with the levels it includes and its WCAG 2.2 count.
+    example: {
+      level,
+      total: total.total,
+      guideline,
+      count: selected,
+      levels,
+    },
+    draw: (st, s) =>
+      table(s, ['Level', 'Includes', 'WCAG 2.2', 'No title'], st.levels.map((r) => [r.level, r.includes, r.total, r.requiresTitle ? 'Fails' : '—']), { key: 'comparison', columns: { left: -7, right: 7 }, gap: 1.5, at: [0, 2.6] }),
+  });
+  yield stage.step({
+    kind: 'short', id: 'reader-versions',
+    title: `Level ${level} asks for ${t20.total}, ${t21.total} or ${total.total} criteria, by version`,
+    line: `One column per criterion, one row per version: 2.2 adds ${c22.added.length} and leaves a gap at 4.1.1 Parsing.`,
+    caption: `Each column is one criterion at ${level === 'A' ? 'level A' : `level ${level} or below`}, coloured by the version that added it; each row is one version’s list. WCAG 2.1 added ${c21.added.length}; 2.2 added ${c22.added.length} and removed 4.1.1 Parsing, the dashed gap in its row. A newer version is not the older list plus extras, so “level ${level}” without a version names no list. ${answer}.`,
+    example: {
+      level,
+      totals: [t20.total, t21.total, total.total],
+      added21: c21.added.length,
+      added22: c22.added.length,
+      removed22: c22.removed,
+      columns: cols.map((c) => c.num),
+      rows: Object.fromEntries(
+        VERSIONS.map((v) => [v, cols.filter((c) => inVersion(c, v)).map((c) => c.num)]),
       ),
     },
-    // An illustration of Focus Visible, not a claim that an outline alone meets every focus-related criterion.
-    {
-      id: 'reader-focus',
-      title: 'The outline reveals what Enter will do',
-      line: 'Keep focus on the same button and restore its outline.',
-      predict: {
-        prompt: `Can checkout still meet WCAG 2.2 level ${level} with no page title?`,
-        options: ['Yes', 'No'],
-        answer: levels.find(r => r.level === level)!.requiresTitle ? 'No' : 'Yes',
-      },
-      caption: 'Enter activates Pay in both forms. The upper form gives you no way to tell. The outline below lets you check without pressing a key. Keep that fix but remove the page title. Assume there is no conforming alternate version.',
-      // The form both drawings show, and the button Tab reached, which only the lower one outlines.
-      example: { level, focusRequired: focus, buttons, focused },
-      draw: (st, s) =>
-        new Group(
-          label(s, 'No visible focus', { at: [0, 2.5], color: s.look.soft, size: 0.7 }),
-          ...st.buttons.map((b) => tile(s, b, { at: [at(b, st.buttons), 1.3], width: 5, height: 1 })),
-          label(s, `Visible focus on ${st.focused}`, { at: [0, -0.2], size: 0.7 }),
-          ...st.buttons.map((b) => tile(s, b, { at: [at(b, st.buttons), -1.5], width: 5, height: 1 })),
-          new Rectangle({ width: 5.45, height: 1.45, fill: 'none', stroke: s.look.emphasis, strokeWidth: 0.09 }).moveTo([
-            at(st.focused, st.buttons), -1.5,
-          ]),
-        ),
-    },
-    {
-      id: 'reader-levels',
-      title: `Level ${level} asks for ${total.total} criteria in WCAG 2.2`,
-      line: `Focus Visible is AA. Level ${level} ${focus ? 'includes it' : 'does not include it'}.`,
-      caption: `Even with Pay outlined, a screen reader user switching tabs lacks a title to identify checkout. With no conforming alternate version, failing ${title.num} ${title.name} at A rules out all three levels. Read across AA. It includes all ${a} A criteria plus the ${aa - a} labelled AA, including Focus Visible. In Details, open the history of guideline ${guideline} to trace its ${selected} criteria at level ${level}.`,
-      // `levels`: the table the picture shows, each level with the levels it includes and its WCAG 2.2 count.
-      example: {
-        level,
-        total: total.total,
-        guideline,
-        count: selected,
-        levels,
-      },
-      draw: (st, s) =>
-        table(s, ['Level', 'Includes', 'WCAG 2.2', 'No title'], st.levels.map((r) => [r.level, r.includes, r.total, r.requiresTitle ? 'Fails' : '—']), { key: 'comparison', columns: { left: -7, right: 7 }, gap: 1.5, at: [0, 2.6] }),
-    },
-    {
-      id: 'reader-versions',
-      title: `Level ${level} asks for ${t20.total}, ${t21.total} or ${total.total} criteria, by version`,
-      line: `One column per criterion, one row per version: 2.2 adds ${c22.added.length} and leaves a gap at 4.1.1 Parsing.`,
-      caption: `Each column is one criterion at ${level === 'A' ? 'level A' : `level ${level} or below`}, coloured by the version that added it; each row is one version’s list. WCAG 2.1 added ${c21.added.length}; 2.2 added ${c22.added.length} and removed 4.1.1 Parsing, the dashed gap in its row. A newer version is not the older list plus extras, so “level ${level}” without a version names no list. ${answer}.`,
-      example: {
-        level,
-        totals: [t20.total, t21.total, total.total],
-        added21: c21.added.length,
-        added22: c22.added.length,
-        removed22: c22.removed,
-        columns: cols.map((c) => c.num),
-        rows: Object.fromEntries(
-          VERSIONS.map((v) => [v, cols.filter((c) => inVersion(c, v)).map((c) => c.num)]),
-        ),
-      },
-      draw: (st, s) => lists(st, s),
-    },
-  ], opts);
+    draw: (st, s) => lists(st, s),
+  });
 }

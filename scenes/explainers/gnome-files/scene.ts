@@ -148,7 +148,7 @@ export default explain({
     }
     this.state.giveUps = { mine, others: Object.fromEntries(mine.map((n) => [n, others(n)])), total: all.length };
 
-    yield s.steps([trial()], { kind: 'short' });
+    yield s.step({ ...trial(), kind: 'short' });
 
     // ------------------------------------------------------------------ the whole heat map
     {
@@ -188,7 +188,7 @@ export default explain({
       quit = shown.filter((t) => t.score === SCORE.black).map((t) => t.n),
       calm = shown.filter((t) => t.score >= 4).map((t) => t.n);
     const gray = shown.length < group.length ? ` ${p}’s Select All is outside the study’s scope, the report’s gray: no column.` : '';
-    yield { draw: [], id: 'journey',
+    yield { id: 'journey',
       kind: 'detail',
       title: `${p}’s first ${numberWord(group.length)} tasks: gave up on ${listed(quit.map(said))}`,
       line: 'Each marked task is a give-up, scored 1, the lowest.',
@@ -196,7 +196,7 @@ export default explain({
         calm.length ? ` The same person had no or very little difficulty with ${listed(calm.map(said))}.` : ''
       }${gray}`,
     };
-    const d = await s.show({ source: source(j) }, { box: 'full' });
+    const d = await s.action({ draw: s.show({ source: source(j) }, { box: 'full' }) });
     // The journey's view marks each task the state scores as a give-up, the report's black.
     s.diagramView(d, (st) => ({
       marks: Object.fromEntries(

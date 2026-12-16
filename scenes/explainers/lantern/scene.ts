@@ -246,80 +246,78 @@ export default explain({
     const total = run.matches.length,
       moveStarts = runs.nudge.playedX.findIndex((x) => x !== START[0]) + 1;
 
-    yield s.steps([
-      {
-        id: 'played',
-        title: `Played, the dot is halfway at t = ${t} s`,
-        line: `A still at t = ${SEEK_T} s skips computing frames 1–${run.seekAt - 1}. Where is its dot?`,
-        caption: `You ask Rayner for a still at the instant the dot reaches halfway. ${how} To reach frame ${run.seekAt}, Rayner counts frames 1–${run.seekAt - 1} without computing them. The shortcut depends on how the dot got there. A position calculated from the clock can survive a skipped frame. A position built from the previous one may need that frame.`,
-        // The played frame, and where the still will be taken; what the still shows is not yet known.
-        example: { at, played },
-        // Where the seeked dot lands, from the two runs: as played when they match, else short of it.
-        predict: { options: ['Halfway, as played', 'Short of halfway', 'Past halfway'], answer: seeked.frame.dot === played.frame.dot ? 0 : seeked.frame.dot < played.frame.dot ? 1 : 2 },
-        describe: (st) =>
-          `Left: the tiny scene ${playedLabel(st.at)}, the dot halfway along its track, fingerprint ${st.played.svg}. Right: an empty frame marked with a question mark, ${seekedLabel(st.at)}.`,
-        draw: (st) => playedPicture(st, c),
+    yield s.step({
+      id: 'played',
+      title: `Played, the dot is halfway at t = ${t} s`,
+      line: `A still at t = ${SEEK_T} s skips computing frames 1–${run.seekAt - 1}. Where is its dot?`,
+      caption: `You ask Rayner for a still at the instant the dot reaches halfway. ${how} To reach frame ${run.seekAt}, Rayner counts frames 1–${run.seekAt - 1} without computing them. The shortcut depends on how the dot got there. A position calculated from the clock can survive a skipped frame. A position built from the previous one may need that frame.`,
+      // The played frame, and where the still will be taken; what the still shows is not yet known.
+      example: { at, played },
+      // Where the seeked dot lands, from the two runs: as played when they match, else short of it.
+      predict: { options: ['Halfway, as played', 'Short of halfway', 'Past halfway'], answer: seeked.frame.dot === played.frame.dot ? 0 : seeked.frame.dot < played.frame.dot ? 1 : 2 },
+      describe: (st) =>
+        `Left: the tiny scene ${playedLabel(st.at)}, the dot halfway along its track, fingerprint ${st.played.svg}. Right: an empty frame marked with a question mark, ${seekedLabel(st.at)}.`,
+      draw: (st) => playedPicture(st, c),
+    });
+    yield s.step({
+      id: 'seek',
+      predict: {
+        prompt: `The fade ends at frame ${moveStarts - 1}. Which frame first exposes the nudge bug?`,
+        options: [moveStarts - 1, moveStarts, moveStarts + 1, run.seekAt].map(String),
+        answer: String(firstMiss),
       },
-      {
-        id: 'seek',
-        predict: {
-          prompt: `The fade ends at frame ${moveStarts - 1}. Which frame first exposes the nudge bug?`,
-          options: [moveStarts - 1, moveStarts, moveStarts + 1, run.seekAt].map(String),
-          answer: String(firstMiss),
+      title: match
+        ? `The still matches: the same SVG, fingerprint ${print}`
+        : `The still differs: SVG ${seekPrint}, the dot ${run.seekedMoves} nudge along`,
+      line: match
+        ? `At frame ${run.seekAt}, the dot and box both match playback.`
+        : `Played, the dot made ${run.playedMoves} nudges by t = ${SEEK_T} s; seeked, it made ${run.seekedMoves}.`,
+      caption: match ? `The pictures match because animate.moveTo calculates position from elapsed time and fixed endpoints. It does not need the earlier dot positions. ${answer}.` : `After ${moveStarts - 1} fade-in frames, playback adds ${run.playedMoves} nudges. Jump to frame ${run.seekAt} and the dot gets just ${run.seekedMoves}. The box grows from fixed endpoints. ${answer}.`,
+      example: {
+        seek: { motion, match, played: print, seeked: seekPrint, playedMoves: run.playedMoves, seekedMoves: run.seekedMoves },
+        at,
+        stills: { played, seeked },
+      },
+      describe: (st) =>
+        st.seek.match
+          ? `Two frames of the tiny scene at t = ${st.at.t.toFixed(2)} s, played and seeked, both with the dot halfway and the fingerprint ${st.seek.played}.`
+          : `Two frames of the tiny scene at t = ${st.at.t.toFixed(2)} s: played, with the dot halfway (${st.seek.played}); seeked, with the dot near the start of its track and an outline where playback has it (${st.seek.seeked}).`,
+      // The two frames, the still's with an outline where playback has the dot when they differ.
+      draw: (st) => seekPicture(st, c),
+    });
+    yield s.step({
+      id: 'timeline',
+      title: 'Seeked frame by frame, the nudged dot never passes its first step',
+      line: 'Line: where playback has the dot. Dots: a still taken at each frame.',
+      caption: `The vertical line marks frame ${run.seekAt}. On the right, playback has ${runs.nudge.playedMoves} nudges there and a fresh still has ${runs.nudge.seekedMoves}. At frame ${moveStarts}, playback and the still each make one nudge. At ${firstMiss}, playback makes its second. The still makes one whether you arrive from a later or earlier frame. On the left, blending uses elapsed time, so each dot sits on the playback line.`,
+      example: {
+        timeline: {
+          frames: total,
+          moveStarts,
+          played: { blend: runs.blend.playedX, nudge: runs.nudge.playedX },
+          seeked: { blend: runs.blend.seekedX, nudge: runs.nudge.seekedX },
         },
-        title: match
-          ? `The still matches: the same SVG, fingerprint ${print}`
-          : `The still differs: SVG ${seekPrint}, the dot ${run.seekedMoves} nudge along`,
-        line: match
-          ? `At frame ${run.seekAt}, the dot and box both match playback.`
-          : `Played, the dot made ${run.playedMoves} nudges by t = ${SEEK_T} s; seeked, it made ${run.seekedMoves}.`,
-        caption: match ? `The pictures match because animate.moveTo calculates position from elapsed time and fixed endpoints. It does not need the earlier dot positions. ${answer}.` : `After ${moveStarts - 1} fade-in frames, playback adds ${run.playedMoves} nudges. Jump to frame ${run.seekAt} and the dot gets just ${run.seekedMoves}. The box grows from fixed endpoints. ${answer}.`,
-        example: {
-          seek: { motion, match, played: print, seeked: seekPrint, playedMoves: run.playedMoves, seekedMoves: run.seekedMoves },
-          at,
-          stills: { played, seeked },
-        },
-        describe: (st) =>
-          st.seek.match
-            ? `Two frames of the tiny scene at t = ${st.at.t.toFixed(2)} s, played and seeked, both with the dot halfway and the fingerprint ${st.seek.played}.`
-            : `Two frames of the tiny scene at t = ${st.at.t.toFixed(2)} s: played, with the dot halfway (${st.seek.played}); seeked, with the dot near the start of its track and an outline where playback has it (${st.seek.seeked}).`,
-        // The two frames, the still's with an outline where playback has the dot when they differ.
-        draw: (st) => seekPicture(st, c),
-      },
-      {
-        id: 'timeline',
-        title: 'Seeked frame by frame, the nudged dot never passes its first step',
-        line: 'Line: where playback has the dot. Dots: a still taken at each frame.',
-        caption: `The vertical line marks frame ${run.seekAt}. On the right, playback has ${runs.nudge.playedMoves} nudges there and a fresh still has ${runs.nudge.seekedMoves}. At frame ${moveStarts}, playback and the still each make one nudge. At ${firstMiss}, playback makes its second. The still makes one whether you arrive from a later or earlier frame. On the left, blending uses elapsed time, so each dot sits on the playback line.`,
-        example: {
-          timeline: {
-            frames: total,
-            moveStarts,
-            played: { blend: runs.blend.playedX, nudge: runs.nudge.playedX },
-            seeked: { blend: runs.blend.seekedX, nudge: runs.nudge.seekedX },
-          },
-          // This scenario's panel has the bold title; the nudge's two runs at the still are counted beside it.
-          motion,
-          seek: at,
-          nudges: { played: runs.nudge.playedMoves, seeked: runs.nudge.seekedMoves },
-        } satisfies TimelineState,
-        describe: (st) =>
-          `Two plots of the dot’s place on its track, start to end, against frames 1 to ${st.timeline.frames}. Each has a line for playback and a dot for a still seeked to each frame. Blending fixed endpoints: every dot sits on the line. A nudge each frame: the dots follow the line through frame ${st.timeline.moveStarts}, then stay one nudge from the start while the line climbs to the end; at frame ${st.seek.frame} playback has made ${st.nudges.played} nudges and the still ${st.nudges.seeked}.`,
-        draw: (st) => timelinePicture(st, c),
-        opening: ['lantern-timeline-nudge-played', 'lantern-timeline-nudge-seeked'],
-      },
-    ]);
+        // This scenario's panel has the bold title; the nudge's two runs at the still are counted beside it.
+        motion,
+        seek: at,
+        nudges: { played: runs.nudge.playedMoves, seeked: runs.nudge.seekedMoves },
+      } satisfies TimelineState,
+      describe: (st) =>
+        `Two plots of the dot’s place on its track, start to end, against frames 1 to ${st.timeline.frames}. Each has a line for playback and a dot for a still seeked to each frame. Blending fixed endpoints: every dot sits on the line. A nudge each frame: the dots follow the line through frame ${st.timeline.moveStarts}, then stay one nudge from the start while the line climbs to the end; at frame ${st.seek.frame} playback has made ${st.nudges.played} nudges and the still ${st.nudges.seeked}.`,
+      draw: (st) => timelinePicture(st, c),
+      opening: ['lantern-timeline-nudge-played', 'lantern-timeline-nudge-seeked'],
+    });
 
     // The pipeline spans the stage above the timeline, which starts at RULER_TOP. Canvas and box
     // extents in pixels are the snapshot's.
     const RULER_TOP = -1.55;
     const flowAt: Box = [-7.35, RULER_TOP + 0.2, 7.35, 2.95];
-    yield { draw: [], id: 'clock',
+    yield { id: 'clock',
       title: `Frame ${run.seekAt} is t = ${t} s in every run`,
       line: `Scene time is the frame number × 1/${this.fps} s, however fast the frames are taken.`,
       caption: `The receiver of a frame is called a sink. A browser sink waits between frames; a trace sink can take them immediately. That changes how fast the output arrives, not the scene’s clock: both reach t = ${SEEK_T} s at frame ${run.seekAt}. The target time therefore identifies the same frame even when earlier pictures are skipped.`,
     };
-    const flow = await s.show({ source: FLOW }, { box: bleed(flowAt, [606.6, 222.7], [40, 40, 566.6, 182.7]) });
+    const flow = await s.action({ draw: s.show({ source: FLOW }, { box: bleed(flowAt, [606.6, 222.7], [40, 40, 566.6, 182.7]) }) });
     inside(flow, ['Author', 'Browser', 'Trace', 'PNG'], flowAt, regionBox('top', { bottom: RULER_TOP }));
     s.diagramView(flow, (_, shown) => shown);
     const paced: [string, string][] = [
@@ -336,12 +334,12 @@ export default explain({
 
     // The classes fill the stage's height, left of centre, with the sink's note beside them.
     const classesAt: Box = [-6.1, -3.55, 1.0, 2.95];
-    yield { draw: [], id: 'objects',
+    yield { id: 'objects',
       title: 'A frame is the shapes on stage, as the playing animations left them',
       line: `Once the still reaches frame ${run.seekAt}, the playing animation decides where the dot is.`,
       caption: `A Scene owns the shapes and text, called mobjects, and its animations change them. Rayner’s sinks only read the frame. The output cannot reconstruct missing nudges: the dot’s position must already be right when the animation hands over that frame.`,
     };
-    const classes = await s.show({ source: CLASSES }, { box: bleed(classesAt, [397.786, 370.7], [40, 40, 358, 331]) });
+    const classes = await s.action({ draw: s.show({ source: CLASSES }, { box: bleed(classesAt, [397.786, 370.7], [40, 40, 358, 331]) }) });
     inside(classes, ['Scene', 'Mobject', 'Animation', 'Sink'], classesAt, regionBox('full', { right: classesAt[2] + 0.3 }));
     this.shown = {};
     s.diagramView(classes, (_, shown) => shown);
@@ -360,7 +358,7 @@ export default explain({
       line: `At t = ${SEEK_T} s the blend is halfway, however many frames ran before.`,
       caption: `begin() copies the starting object. Each frame blends that copy with a fixed end by an amount set only by how far through its run time the animation is. Here rateFunc maps half the duration to half the distance. Try asking for that frame twice. Blending from the saved start gives the same position twice. Calling dot.shift(step) twice adds two steps.`,
     };
-    await s.clearOverlays();
+    yield { draw: classes };
     yield { shown: {} };
     yield { shown: { ...this.shown, notes: [{ id: 'Animation', text: 'endpoints fixed at begin()', side: 'below' as const }] } };
     const anim = classes.get('Animation').box()!,
@@ -388,8 +386,7 @@ export default explain({
 
     // Every frame of the tiny scene, seeked and compared with playback, for both kinds of motion.
     const count = (m: Motion) => runs[m].matches.filter(Boolean).length;
-    yield s.steps([
-      {
+    yield s.step({
         id: 'check',
         title: `Seeked frame by frame: ${count('blend')} of ${total} match with blending, ${count('nudge')} with the nudge`,
         line: 'Would a three-frame sample catch a glitch that lasts one frame?',
@@ -406,7 +403,6 @@ export default explain({
           return `Two rows of ${frames} cells, one per frame of the tiny scene, each comparing the seeked frame with the played one. Blending: ${matched.blend === frames ? `all ${frames}` : `${matched.blend} of ${frames}`} match. A nudge each frame: frames 1 to ${miss - 1} match, frames ${miss} to ${frames} differ. A line marks frame ${st.seek.frame}, the still at t = ${st.seek.t.toFixed(2)} s.`;
         },
         draw: (st) => checkPicture(st, c),
-      },
-    ]);
+      });
   },
 });

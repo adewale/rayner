@@ -26,9 +26,7 @@ function orbit(turn: 'sampled' | 'morphed'): SceneClass {
       });
       const caption = 'The dot starts on the right and ends on the left. Both positions lie on the circle. Halfway through, the distance from the centre tells us which route it took.';
       if (turn === 'sampled') {
-        yield s.steps([
-          { id: 'turn', title: 'Half a turn', caption, change: { angle: Math.PI }, runTime: 1 },
-        ], { draw: [() => new Circle({ radius: RADIUS }), st => dotAt(st.angle)] });
+        yield s.step({ id: 'turn', title: 'Half a turn', caption, change: { angle: Math.PI }, runTime: 1, draw: [() => new Circle({ radius: RADIUS }), st => dotAt(st.angle)] });
       } else {
         const dot = dotAt(0);
         this.add(new Circle({ radius: RADIUS }), dot);

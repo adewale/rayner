@@ -119,10 +119,8 @@ authored transition.
 For a uniform half turn, change the angle and give the motion a duration. For a nonuniform turn, use `stateAt(t)` to give the angle at each fraction of the motion. All visible drawings sample the same model.
 
 ```ts
-yield s.steps([
-  { id: 'turn', title: 'Half a turn', change: { angle: Math.PI }, runTime: 1,
-    caption: 'The dot stays the same distance from the centre.' },
-], { draw: st => drawOrbit(st.angle) });
+yield s.step({ id: 'turn', title: 'Half a turn', change: { angle: Math.PI }, runTime: 1,
+    caption: 'The dot stays the same distance from the centre.', draw: st => drawOrbit(st.angle) });
 ```
 
 In the [orbit](../recipes/shared-orbit.ts), the radius and the dot use the same angle. Give both drawings to `draw` and change the angle once in the narrative.

@@ -89,7 +89,6 @@ export default explain({
     const facts = timelineFacts(WORLD);
     const drop = (...mobs: Mobject[]) => this.play(...mobs.map((m) => new FadeOut(m, { runTime: 0.3 })));
 
-
     // The layout, read back as marks before the first step: the opening already draws on it.
     const plan = await Diagram.measure(this, { source: WORLD, style: STYLE }, { box: CHART_BOX });
     const parts = facts.map((_, i) => anatomy(plan, i));
@@ -170,9 +169,8 @@ export default explain({
     const freeAt = (y: number) => freeDrawing(freeInk, chartWords, misses, chart, y);
     const wordCountFree = holders.length;
 
-
     // 1. The failure on the real timeline: a hand that places its own strokes pushes words out of their boxes.
-    yield { id: 'text', draw: [],
+    yield { id: 'text',
       title: 'Why do the words escape their boxes?',
       line: 'How many words cross a box edge? Count the outlined words.',
       caption: `The words stayed where the layout placed them, but ${misses.length} of ${wordCountFree} poke out of their boxes. This simulated hand chained imperfect moves, every line setting off from where the previous one stopped. A displaced endpoint became the next line’s starting point. To keep a shaky stroke from moving the next box, we can settle the positions before drawing a single line.`,
@@ -180,18 +178,18 @@ export default explain({
     const source = code(s.drawing, WORLD.split('\n'), { at: [-7.55, 1.2, -2.95, 2.75], size: 0.3 });
     const opening = freeAt(-1.5);
     const tally0 = tallyLine(misses.length, wordCountFree, s.look.ink);
-    yield { add: [source, opening, tally0],
+    yield { draw: [source, opening, tally0],
       describe: `The timeline’s four lines of text, and below them the timeline drawn by a hand that sets off each line from where the last stopped: its boxes, rings and strings wander from left to right, and ${misses.length} of the ${wordCountFree} words, outlined in red, stick out of their boxes.`,
     };
     s.opening(opening);
     this.state.periods = facts.length;
 
     // 2. Why the boxes wander, and the fix in miniature: the route is fixed first, and the hand only follows it.
-    yield readerFrames(s, seed, { kind: 'short' });
+    yield* readerFrames(s, seed);
 
     // 3. For the real timeline, the layout comes first.
 
-    yield { id: 'layout', draw: [],
+    yield { id: 'layout',
       kind: 'detail',
       title: 'For the real timeline, Agentic Mermaid fixes every box first',
       line: 'Every box, marker and label has its place before any ink.',
@@ -199,7 +197,7 @@ export default explain({
     };
     // The timeline's text stays in view in a corner while the layout it became arrives.
     const corner = code(s.drawing, WORLD.split('\n'), { at: [-7.55, 1.5, -2.95, 2.75], size: 0.3 });
-    yield { add: corner };
+    yield { draw: corner };
     const d = await s.show({ source: WORLD }, { box: CHART_BOX });
     s.diagramView(d, (_, shown) => shown);
     yield { shown: { ...this.shown, marks: { [`period:period-${FOCUS}`]: { color: d.emphasis, as: 'measured' } } }, runTime: 0.45 };

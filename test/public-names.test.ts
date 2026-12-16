@@ -223,6 +223,8 @@ test('no name is deprecated: one that loses its users is removed, and the change
 test('examples leave presentation to the narrative driver', () => {
   for (const file of globSync(['scenes/**/*.ts', 'recipes/**/*.ts'], { cwd: ROOT })) {
     if (file.endsWith('.test.ts')) continue;
-    assert.doesNotMatch(readFileSync(join(ROOT, file), 'utf8'), /\.present\s*\(/, file);
+    const source = readFileSync(join(ROOT, file), 'utf8');
+    assert.doesNotMatch(source, /\.present\s*\(/, file);
+    assert.doesNotMatch(source, /\b(?:s|stage)\.clear(?:Overlays)?\s*\(|\bdraw\s*:\s*\[\s*\]/, file);
   }
 });

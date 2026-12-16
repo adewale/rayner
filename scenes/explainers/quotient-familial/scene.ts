@@ -203,11 +203,6 @@ export default explain({
         await s.action({ shown: { ...this.shown, [name]: marked } });
       };
     };
-    /** A chart hidden: its view fades with its marks, and they leave `shown`. */
-    const hideChart = async (d: Diagram, name: 'barsMarked' | 'capMarked') => {
-      await d.hide();
-      this.shown[name] = [];
-    };
     await showFlow({ current: ['RNI'] });
     await s.card(st => ({
       at: LEFT, title: 'Ce foyer',
@@ -242,7 +237,7 @@ export default explain({
           : 'Sans enfant, ce foyer en reste à deux parts.') +
         ` Ce nombre sert deux fois${deux} on divise le revenu par lui, puis on multiplie l’impôt par lui.`,
     };
-    await s.clearOverlays();
+    yield { draw: flow };
     await showFlow({ current: ['QUOT'] });
     this.state.parts = r.parts;
     await sous(
@@ -258,7 +253,7 @@ export default explain({
       line: `${rniTexte} ÷ ${partsTexte(r.parts)} parts${deux} le barème s’applique à une seule part.`,
       caption: `Le barème s’applique au revenu d’une seule part, le quotient${deux} ${rniTexte} ÷ ${partsTexte(r.parts)} = ${eur2(r.quotient)}. À revenu égal, une part de plus réduit ce quotient. Chaque part bénéficie à nouveau de la tranche à 0 %.`,
     };
-    await s.clearOverlays();
+    yield { draw: flow };
     await walkFlow([['RNI', 'QUOT']], { current: [], walked: [] });
     this.state.quotient = r.quotient;
     await sous('QUOT', (st) => `${rniTexte} ÷ ${partsTexte(st.parts!)} = ${eur2(st.quotient!)}`);
@@ -283,7 +278,7 @@ export default explain({
           ? `Le barème découpe le quotient en tranches, et chaque taux ne frappe que les euros de sa tranche. Ce quotient atteint la tranche à ${pourcent(top.rate)}, mais seuls ses ${eur2(top.base)} au-dessus de ${euros(top.from)} y sont taxés${deux} ${guillemets(`passer dans la tranche à ${pourcent(top.rate)}`)} ne change rien aux euros d’en dessous. Chaque barre est l’impôt d’une tranche${pv} leur somme, ${eur2(b.total)}, vaut ${pourcent(moyen, 1)} du quotient${deux} c’est le taux moyen d’une part.`
           : `Le barème découpe le quotient en tranches, et chaque taux ne frappe que les euros de sa tranche. Ce quotient de ${eur2(r.quotient)} reste dans la première, taxée à 0${nb}%. Aucune barre ne monte et l’impôt d’une part est nul${pv} les parts des enfants ont fait descendre le quotient sous ${euros(BAREME[2024][1]!.from)}.`,
     };
-    await s.clearOverlays();
+    yield { draw: flow };
     await walkFlow([['QUOT', 'BAR']], { current: [], walked: [] });
     const bars = await s.show(
       {
@@ -329,8 +324,8 @@ export default explain({
         `En bas, il s’applique à chacune des ${partsTexte(r.parts)} parts${deux} chaque quotient de ${eur2(r.quotient)} repart du bas du barème, et ${pHaut > 0 ? `${eur2(pHaut)} seulement atteignent la tranche à ${tHaut}` : `aucun euro n’atteint la tranche à ${tHaut}`}. ` +
         `Les euros qui manquent en haut descendent dans les tranches moins taxées${deux} ${eur2(rep[0]!.parts)} à 0${nb}% au lieu de ${eur2(rep[0]!.entier)}.`,
     };
-    await s.clearOverlays();
-    await hideChart(bars, 'barsMarked');
+    yield { draw: flow };
+    this.shown.barsMarked = [];
     await showFlow({ current: [], walked: [] });
     // Two rulers on one scale of euros, each cut at the barème's thresholds and coloured by rate.
     this.state.tranches = rep;
@@ -339,7 +334,7 @@ export default explain({
       field(this.state, 'tranches').filter((t) => t[cle] > 0)
         .map((t) => `${eur2(t[cle])} à ${pourcent(t.rate)}`)
         .join(', ');
-    const regles = await s.action({ add: (state, drawing) => {
+    yield { add: (state, drawing) => {
         const st = having(state, 'tranches', 'parts', 'quotient');
         return new Group(
           drawRegle(st, 'entier', `Revenu entier, ${rniTexteDe(st.rni)}`, -1.5, drawing.look),
@@ -348,8 +343,8 @@ export default explain({
       },
       describe: () =>
         `Deux barres de ${rniTexteDe(this.state.rni)} à la même échelle, coupées par tranche du barème${deux} revenu entier, ${ligne('entier')}${pv} par parts, ${ligne('parts')}.`,
-    });
-    s.opening(...regles.current.children);
+    };
+    s.opening('qf-tranches:entier', 'qf-tranches:parts');
 
     // --------------------------------------------------------- multiplie
     const gros = bareme(rni),
@@ -359,7 +354,7 @@ export default explain({
       line: `Barres${deux} ${partsTexte(r.parts)} × l’impôt d’une part, par tranche${pv} ligne${deux} le barème sur le revenu entier.`,
       caption: `Avec un taux unique de ${pourcent(tauxUnique)}, les deux calculs donnent ${eur2(rni * tauxUnique)}. ${s.answer}. La ligne montre ${eur2(enGros)} sur le revenu entier. Les barres donnent ${eur2(r.parPart)} × ${partsTexte(r.parts)} = ${eur2(r.brut)}.`,
     };
-    await s.clearOverlays();
+    yield { draw: flow };
     await showFlow({ current: [], walked: [], dim: ['RNI', 'QUOT', 'BAR', 'FOIS'] });
     await walkFlow([['BAR', 'FOIS']]);
     this.state.brut = r.brut;
@@ -398,8 +393,7 @@ export default explain({
         ? `Gardez l’impôt brut de ${eur2(r.brut)}. La comparaison change. Au lieu de taxer tout le revenu en une seule part, on le répartit sur les deux parts du couple sans enfant. Seul l’écart de ${eur2(r.avantage)} vient des enfants. Quelle part de ce gain le foyer garde-t-il${nb}?`
         : `La référence est le même revenu pour un couple sur deux parts. Sans enfant, ce foyer a déjà deux parts${deux} les deux calculs sont identiques et l’avantage des enfants est nul.`,
     };
-    await s.clearOverlays();
-    await entier.hide();
+    yield { draw: flow };
     await showFlow({ dim: ['RNI', 'REF', 'QUOT', 'BAR', 'FOIS', 'PLAF'] });
     await walkFlow([['RNI', 'REF']]);
     this.state.sansEnfants = r.sansEnfants;
@@ -442,7 +436,7 @@ export default explain({
               ? `Ici l’impôt retenu est ${eur2(r.sansEnfants)} − ${euros(r.plafond)} = ${eur2(r.plafQf)}.`
               : `Ici l’impôt sur ${partsTexte(r.parts)} parts, ${eur2(r.brut)}, est retenu.`)),
     };
-    await s.clearOverlays();
+    yield { draw: flow };
     await showFlow({ dim: ['REF', 'FOIS', 'PLAF'] });
     await walkFlow(
       [
@@ -507,8 +501,8 @@ export default explain({
             : `Ici l’impôt de ${eur2(r.plafQf)} est au-dessus${deux} il reste ${euros(r.impot)}.`
       } Le tableau donne l’impôt de ce revenu pour chaque nombre d’enfants.`,
     };
-    await s.clearOverlays();
-    await hideChart(cap, 'capMarked');
+    yield { draw: flow };
+    this.shown.capMarked = [];
     await showFlow({ dim: ['PLAF', 'DEC', 'IMP'] });
     await walkFlow([
       ['PLAF', 'DEC'],
@@ -541,7 +535,7 @@ export default explain({
     // Each threshold rises by 0,896 % to 0,901 %; the title names the rounded figure only if all four share it.
     const hausses = [1, 2, 3, 4].map((i) => pourcent(BAREME[2025][i]!.from / BAREME[2024][i]!.from - 1, 1)),
       hausse = hausses.every((h) => h === hausses[0]) ? hausses[0]! : `${hausses[0]} à ${hausses.at(-1)}`;
-    yield { id: 'revenus-2025', draw: [],
+    yield { id: 'revenus-2025',
       kind: 'detail' as const,
       title: `Pour les revenus 2025, les seuils montent de ${hausse}`,
       line:
@@ -556,7 +550,7 @@ export default explain({
     const yamlOpts = { at: regionBox('full', { right: 0.2 }), align: 'top', size: 0.21, fitHeight: true } as const;
     this.shown.bareme = 2024;
     const width = code(s.drawing, yaml(2024), yamlOpts).panel.width();
-    await s.code((_st, sh) => {
+    yield { draw: s.code((_st, sh) => {
       const year = field(sh, 'bareme'),
         lines = yaml(year);
       return {
@@ -565,7 +559,7 @@ export default explain({
         added: year === 2025 ? lines.flatMap((l, i) => (l === '    2025-01-01:' ? [i, i + 1] : [])) : [],
         key: 'bareme',
       };
-    });
+    }) };
     yield { shown: { ...this.shown, bareme: 2025 as const }, runTime: 0.9 };
     this.state.impot2025 = r25.impot;
     // The thresholds, rates and parameters are the same in every scenario; the household's tax is its state.

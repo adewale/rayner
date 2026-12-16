@@ -55,7 +55,7 @@ export default explain({
 
     /** One check: what it found arrives where it really comes from, then the agent's line moves on. */
     const check = (t: Transition<World, DiscoveryEvent>) => {
-      const c = t.choreograph(world), gate = t.after.ran;
+      const c = t.choreograph(), gate = t.after.ran;
       const g = (keys: readonly string[], create: readonly string[] = []) => bring(c, keys, create) as Animation[];
       const thunk = (): Beat[] => {
         if (gate === 2) return [...together(g(['sheet:head'])), ...together(g(['shop:mark', 'sheet:mark']))];
@@ -92,12 +92,11 @@ export default explain({
       ]);
     };
 
-    yield { draw: [], id: 'stranger',
+    yield { draw: drawWorld, describe: () => sayWorld(this.state), id: 'stranger',
       title: 'Anyone can copy the shop’s file',
       line: 'Which claim checks out, which fails and which is still open?',
       caption: 'A shop can send your agent to another site to sign in. Anyone could copy that site’s address onto a page. The agent needs a reason to believe that the sign-in service actually represents this shop. Poppy, the Personal Agent Protocol, gives the agent two records to compare. The first comes from the shop itself.',
     };
-    const world = await s.action({ add: drawWorld, describe: () => sayWorld(this.state) });
 
     const machine = new Machine(this, {
       events: EVENTS,
@@ -106,17 +105,16 @@ export default explain({
         small: 'Shop with no issuer', outage: 'Metadata times out', uk: 'example.co.uk', check: 'Run the next check',
       },
       next,
-      views: [world],
       // Fetching reads this address and this shop. The settled document is a result of
       // the trip, so it must not already be on the pavement (or board) in transit.
       motion: ({ event, after }) => event === 'check' && after.ran === 1 ? [{
-        view: world, during: 'sheet:token', present: ['url:host', 'url:path', 'shop:name', 'shop:door'], absent: ['sheet'],
+        during: 'sheet:token', present: ['url:host', 'url:path', 'shop:name', 'shop:door'], absent: ['sheet'],
       }] : [],
       runTime: ({ event, after }) => (event !== 'check' ? 0.7 : after.ran === 1 ? 1.95 : after.ran === 2 ? 1.35 : 1.55),
       transition: (t) => {
         if (t.event === 'check') return check(t);
         // Choosing a server is a cut to another shop: the last run's parts go, the fascia's name is replaced.
-        const c = t.choreograph(world);
+        const c = t.choreograph();
         return beats(c, () => [], { fresh: runParts(c) });
       },
     });

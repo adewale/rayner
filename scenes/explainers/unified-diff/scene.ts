@@ -108,7 +108,6 @@ export default explain({
       // The reader commits before the search; the answer is the model's, which model.test.ts holds to Git.
       predict: { options: [`At line ${hunk.oldStart}`, 'At another line', 'Not at all'], answer: !yours.applied ? 'Not at all' : yours.offset ? 'At another line' : `At line ${hunk.oldStart}` },
     };
-    await s.clear({ runTime: 0.2 });
     this.state = before;
     const mine = fileAt(s.drawing, copy, COPY_AT, 'copy');
     const note = keyed(new Brace(linesBox(COPY_AT, changed, through, WIDE_FILE, { gutter: true }), [-1, 0], { stroke: soft, strokeWidth: 0.04 }), 'changed');
@@ -120,7 +119,7 @@ export default explain({
     // The card and, from the next step, the frame around it and the file's lines move as one.
     const probe = keyed(new Group(card), 'probe');
     const expects = wordsAt(s.drawing, 'The hunk expects:', [CARD_X, rowY(TOP, hunk.oldStart - 2)], { soft: true });
-    yield { add: [mine.code, ...mine.numbers, note, noted], describe: () => `Your copy of ${NAME}, numbered from 1: ${(this.state.result ?? this.state.file).join(' / ')}. ${moved ? 'Lines 1 and 2 are marked added' : 'Line 2 is marked changed'}` };
+    yield { draw: [mine.code, ...mine.numbers, note, noted], describe: () => `Your copy of ${NAME}, numbered from 1: ${(this.state.result ?? this.state.file).join(' / ')}. ${moved ? 'Lines 1 and 2 are marked added' : 'Line 2 is marked changed'}` };
     yield { add: [probe, expects], describe: () => `Beside the file, the three lines the hunk expects: ${old.join(' / ')}${this.state.tried ? `, framed with the file’s lines from line ${this.state.at ?? hunk.oldStart}` : `, level with line ${hunk.oldStart}`}` };
 
     // 5. The search: a frame over three lines of the file and the hunk beside them, tried place by place.
@@ -182,8 +181,7 @@ export default explain({
 
     const wide = apply(LOOKALIKE, [WIDE]);
     // 7. The practical boundary: a copy where the hunk's lines occur in another section, nearer its line.
-    yield s.steps([
-      {
+    yield s.step({
         id: 'wrong',
         predict: {
           prompt: 'On the same unpatched copy with three lines of context, the patch now starts with [web] at line 1. Which section will change?',
@@ -204,12 +202,11 @@ export default explain({
             stack(s, ['The patch landed here,', `in ${st.landed}`], [box[2] + 0.5, rowY(TOP, at - 0.5)]),
             stack(s, [`The author meant ${st.meant},`, 'which is unchanged'], [box[2] + 0.5, rowY(TOP, there - 0.5)], { soft: true }));
         },
-      },
-    ]);
+      });
 
     // 8. Replay the wider patch on the original lookalike. It now claims the top of the file.
     if (wide.ok) throw new Error('The wider hunk must refuse this copy');
-    yield s.steps([{
+    yield s.step({
       id: 'guard',
       title: 'Including the section heading stops the wrong edit',
       line: 'Compare the first lines. Git tries the wider hunk only at the top.',
@@ -226,6 +223,6 @@ export default explain({
           wordsAt(drawing, 'Your copy', [COPY_AT[0], LABEL_Y], { soft: true }),
           wordsAt(drawing, 'Hunk expects', [CARD_X, LABEL_Y], { soft: true }));
       },
-    }]);
+    });
   },
 });

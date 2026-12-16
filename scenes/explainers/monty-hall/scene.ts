@@ -339,6 +339,7 @@ export default explain({
     // The same round, unchanged: only the question under it is new.
     await morph('predict', 0.5);
 
+    const rounds: MontyFacts = { odds, cells: cells[host] };
     yield { id: 'rounds',
       title: `Which of these rounds could open ${B} to a goat?`,
       line: `Keep only rounds showing a goat at ${B}. Compare their widths. Does counting cells give the same odds?`,
@@ -348,11 +349,8 @@ export default explain({
           : `The strip lays out every round for a pick of ${X}, each as wide as its chance. The car is behind each door a third of the time, and wherever it is he tosses a coin between ${others.join(' and ')}, so each round is a sixth. In two of those rounds the door he opens hides the car and the game is over. You saw ${B} open to a goat: add up the matching cells’ widths.`,
       // Switching's chance once the goat is seen, from the model's cells.
       predict: { prompt: `Once ${B} shows a goat, how often does switching win?`, options: chances.map(([label]) => label), answer: wins(host) },
+      state: rounds, shown: { chapter: 'rounds' as const }, runTime: 0.5,
     };
-    await s.clear({ runTime: 0.3 });
-    this.state = { odds, cells: cells[host] };
-    this.shown = { chapter: 'rounds' };
-    yield { add: draw, describe, runTime: 0.5 };
 
     yield { id: 'odds',
       title: host === 'informed' ? `When the host who knows opens ${B}, switching wins ${wins(host)}` : `When a random host opens ${B} to a goat, switching wins ${wins(host)}`,
@@ -365,7 +363,7 @@ export default explain({
           ? `Two cells open ${B} to a goat. Counting them equally gives the wrong answer. With the car at ${X}, a coin decided which goat to show. With the car at ${C}, the host had no choice. That cell is twice as wide. Switching wins ${seen.informed.swapSixths} of the ${seen.informed.sixths} surviving sixths (${percent(seen.informed.switchChance)}).`
           : `Two cells open ${B} to a goat. The cell where ${B} hid the car cannot count. This host tossed a coin wherever the car was. The two surviving cells are equally wide, one sixth each. Switching wins ${seen.random.swapSixths} of the ${seen.random.sixths} surviving sixths (${percent(seen.random.switchChance)}).`,
     };
-    this.state = { ...this.state, opened: B, seen: seen[host] };
+    this.state = { ...rounds, opened: B, seen: seen[host] };
     await morph('odds', 0.9);
 
     yield { id: 'worlds',

@@ -350,7 +350,7 @@ export default explain({
           .join('; ')}.`;
       },
     });
-    s.opening(...marginState(this.state).rows.map((r) => this.find(`margin:${r.lifetime}`)!));
+    s.opening(...marginState(this.state).rows.map((r) => `margin:${r.lifetime}`));
 
     // --------------------------------------------------------------- new-rule
     const payoff =
@@ -436,7 +436,7 @@ export default explain({
       const lengths = after.slice(1).map((t, i) => t - after[i]!);
       return lengths.length ? [Math.min(...lengths), Math.max(...lengths)] : null;
     })();
-    yield { id: 'year', draw: [],
+    yield { id: 'year',
       predict: {
         prompt: `Switch to ${RULES[other].short} for the same ${span}. How many successful renewals compared with this rule?`,
         options: ['More', 'Fewer', 'The same'],
@@ -461,13 +461,13 @@ export default explain({
       lifetime: key,
       window,
     };
-    const [, upperStrip] = await s.action({ add: [
+    yield { draw: [
       (st: CertState) => drawAxis(yearRun(st), colours),
       (st: CertState) => drawStrip(yearRun(st), 1.2, RULES[yearRun(st).rule].name, colours),
     ],
       describe: () =>
         `A ${yearRun(this.state).lifetime === '160h' ? 'two weeks' : 'a year'} axis from 1 March 2028 with one strip of ticks. ${words(yearRun(this.state))}`,
-    });
+    };
 
     // ------------------------------------------------------------- other-rule
     const ratio = f30.renewalsPerYear / frac.renewalsPerYear;
@@ -496,9 +496,9 @@ export default explain({
       renewalsPerYear: theirs.renewalsPerYear,
     };
     // The lower strip is drawn to the year's axis: the lifetime and window come from the year step's run.
-    const lowerStrip = await s.action({ add: (st) => drawStrip(otherRun(st), -0.55, RULES[otherRun(st).rule].name, colours), describe: () => `A second strip. ${words(otherRun(this.state))}` });
+    yield { add: (st) => drawStrip(otherRun(st), -0.55, RULES[otherRun(st).rule].name, colours), describe: () => `A second strip. ${words(otherRun(this.state))}` };
     // The step compares the two rules, so a phone's tour reads both strips, not only the new one.
-    s.opening(upperStrip, lowerStrip);
+    s.opening('strip:' + rule, 'strip:' + otherRun(this.state).rule);
 
     // ------------------------------------------------------------------ slack
     const limited = rule === 'fixed30' && mine.firstRefused != null;
@@ -509,7 +509,7 @@ export default explain({
         return { label: `Retry window, ${RULES[r].short}`, id: r, start, hours: life.hours - start };
       }),
     ]);
-    yield { draw: [], id: 'slack',
+    yield { id: 'slack',
       title: limited
         ? `Renewing at every run, Let’s Encrypt refuses at hour ${mine.firstRefused}`
         : `A failed renewal leaves ${length(mine.slack, short)} to retry`,
@@ -520,7 +520,7 @@ export default explain({
         ? `Let’s Encrypt allows ${LIMIT.burst} certificates for the same names in 7 days and gives one back every ${EMISSION} hours. After ${run.issued.filter((t) => t < mine.firstRefused!).length - 1} renewals the run at hour ${mine.firstRefused} is refused; in 365 days ${mine.refusedPerYear} runs are refused and ${mine.renewalsPerYear} renew.`
         : `When a renewal falls due the certificate still has ${length(mine.slack, short)} to run, time for ${mine.retries} twice-daily runs to try again if the CA or the challenge fails. ${upperFirst(RULES[other].short)} leaves ${length(theirs.slack, short)}${theirs.firstRefused != null ? `, but renews at every run until Let’s Encrypt refuses it at hour ${theirs.firstRefused}` : ''}.`,
     };
-    const margin = await s.show({ source: windows }, { box: 'full' });
+    const margin = await s.action({ draw: s.show({ source: windows }, { box: 'full' }) });
     await annotate(margin, chosenRule);
     // Each retry window says what it leaves, just left of its bar, in the row it belongs to.
     // A task's first shape is its bar; its row label travels with it.
@@ -574,13 +574,13 @@ export default explain({
 
     // --------------------------------------------------------------- replaces
     // The two functions occupy separate phone views, with each source line whole.
-    yield { draw: [], id: 'replaces',
+    yield { id: 'replaces',
       kind: 'detail' as const,
       title: 'Certbot’s renewals still count against the limit',
       line: 'Certbot’s order names no predecessor, so the limit check runs.',
       caption: `Boulder skips the ${LIMIT.burst}-in-7-days check only for an order that names the certificate it replaces and arrives inside that certificate’s ARI window. Certbot 5.8’s order carries identifiers and a profile and names no predecessor, so its renewals are checked. The renewal window and this exemption are different: following the window does not itself name the replaced certificate. A refused order costs nothing; an issued certificate takes a token.`,
     };
-    await s.code(EXEMPT_CODE, { at: [-7.55, -0.65, -0.1, 3.25], size: 0.22 });
+    yield { draw: s.code(EXEMPT_CODE, { at: [-7.55, -0.65, -0.1, 3.25], size: 0.22 }) };
     await s.code(ORDER_LIMIT_CODE, { at: [0.1, -0.65, 7.55, 3.25], size: 0.22 });
     this.state.replaces = { replacesSent: false, burst: LIMIT.burst, emissionHours: EMISSION };
     this.shown = {};
@@ -606,7 +606,7 @@ export default explain({
     const afterWindow = ari.runs.length === 1 && ari.runs[0]!.at + BACKDATE >= ari.end;
     const firstRun = at(ari.runs[0]!.at, short);
     const yearly = ([low, high]: [number, number]) => low === high ? `${low}` : `${low} ${high - low === 1 ? 'or' : 'to'} ${high}`;
-    yield { id: 'ari', draw: [],
+    yield { id: 'ari',
       kind: 'detail' as const,
       title: `Let’s Encrypt’s ARI window: ${when(ari.start)} to ${when(ari.end)}`,
       line: settingFirst
@@ -624,12 +624,14 @@ export default explain({
     };
     this.shown.settingFirst = settingFirst;
     for (const side of columns) {
-      await s.code((_, shown) => {
+      const column = s.code((_, shown) => {
         const panel = field(shown, 'settingFirst')
           ? listing(ARI_CODE, 6, side, [10, 12], 'the setting first')
           : listing(ARI_CODE, 6, side, [4, 9], 'a fresh draw');
         return { ...panel, at: regionBox(side, { bottom: -1 }), key: 'ari:' + side };
       });
+      if (side === columns[0]) yield { draw: column };
+      else await column;
     }
     this.state.ari = { ...ari, lifetime: key, withoutAnswer: mine.renewalsPerYear };
     await s.card(state => {
@@ -643,13 +645,13 @@ export default explain({
     });
 
     // ------------------------------------------------------------------ limit
-    yield { draw: [], id: 'limit',
+    yield { id: 'limit',
       kind: 'detail' as const,
       title: 'Public certificates shrink from 398 days to 47',
       line: `${BR_PHASES[0].days} days, then ${BR_PHASES[1].days} from ${BR_PHASES[1].from.slice(0, 4)}, ${BR_PHASES[2].days} from ${BR_PHASES[2].from.slice(0, 4)} and ${BR_PHASES[3].days} from ${BR_PHASES[3].from.slice(0, 4)}.`,
       caption: `Shorter certificates make the choice of margin matter more. The CA/Browser Forum is lowering the maximum lifetime for public TLS certificates. ${BR_PHASES[0].days} days until 15 March 2026, ${BR_PHASES[1].days} from then, ${BR_PHASES[2].days} from March 2027 and ${BR_PHASES[3].days} from March 2029. These are upper limits. An issuer can offer a shorter lifetime.`,
     };
-    const line = await s.show({ source: BR_SOURCE }, { box: regionBox('full', { top: 3.1 }) });
+    const line = await s.action({ draw: s.show({ source: BR_SOURCE }, { box: regionBox('full', { top: 3.1 }) }) });
     this.state.limits = BR_PHASES.map((p) => p.days);
 
     // ------------------------------------------------------------ letsencrypt

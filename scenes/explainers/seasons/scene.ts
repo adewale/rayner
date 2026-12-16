@@ -110,7 +110,7 @@ export default explain({
     };
 
     // ---------------------------------------------------------------- tilt
-    yield { id: 'tilt', draw: [],
+    yield { id: 'tilt',
       title: 'Nearest the Sun in early January, while the north tilts away',
       line: `Predict: in June, does ${place.name} get more or less than 12 hours of daylight?`,
       predict: { options: ['More', 'Less', 'About 12 hours'], answer: june.daylight > 12.05 ? 'More' : june.daylight < 11.95 ? 'Less' : 'About 12 hours' },
@@ -119,8 +119,9 @@ export default explain({
     };
     // The orbit's Sun and Earths: the Sun is carried on into the next step, and June's Earth grows into its side view.
     const tilt = drawOrbit(colours);
+    yield { draw: [tilt.orbit, tilt.sun], runTime: 0, describe: 'An orbit around the Sun, not to scale' };
     await this.play(
-      new Create(s.keep(tilt.orbit, tilt.sun, { describe: 'An orbit around the Sun, not to scale' })),
+      new Create(tilt.orbit),
       new FadeIn(tilt.sun),
     );
     yield { add: [tilt.june, tilt.december, tilt.september, tilt.march],
@@ -351,7 +352,7 @@ export default explain({
       shortest = Math.min(...days);
     const noTilt = sunlight(place.lat, 0).daylight;
     const lengths = ['Under 12 hours', '12 hours', 'Over 12 hours'];
-    yield { id: 'year', draw: [],
+    yield { id: 'year',
       title: `${place.name}’s daylight through the year`,
       predict: {
         prompt: `Without axial tilt, how much daylight would ${place.name} get in June?`,
@@ -383,7 +384,7 @@ export default explain({
     // `events`: the model's day length at each solstice and equinox, which the chart marks.
     this.state.events = EVENTS.map((e) => ({ name: e.name, hours: daylightOn(place.lat, e.day) }));
     const { axes, months } = drawDaylightAxes(colours);
-    s.keep(axes, months, { describe: 'A chart of daylight in hours, 0 to 24, through the months January to December' });
+    yield { draw: [axes, months], runTime: 0, describe: 'A chart of daylight in hours, 0 to 24, through the months January to December' };
     await this.play(new Create(axes), new FadeIn(months), { runTime: 2 });
     const curve = drawYearCurve(axes, daylightAt(now().latitude));
     // The model's curve, drawn by pen across the year.

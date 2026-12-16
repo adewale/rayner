@@ -121,7 +121,7 @@ export default explain({
     // (l.322–323) are hex. The 17 coloured families come first (l.10–212), then nine greys. Blog l.358–360: "We've upgraded the entire default
     // color palette from rgb to oklch, taking advantage of the wider gamut to make the colors more vivid in
     // places where we were previously limited by the sRGB color space."
-    yield readerFrames(s, sum, screen, { kind: 'short' });
+    yield* readerFrames(s, sum, screen);
     // Colours that round to the leader's share: the radar draws them at the same radius.
     const level = all.filter((r) => r.family !== sum.mostOfSrgb.family && r.ofSrgb === sum.mostOfSrgb.value).map((r) => r.family);
 
@@ -130,12 +130,12 @@ export default explain({
     const twCurve: Curve = { id: 'tw', label: tw, values: all.map((r) => r.C) };
     const gap = sum.hueGap;
     let curves: Curve[] = [srgbCurve, twCurve], scale = CHROMA;
-    yield { draw: [], id: 'srgb-edge',
+    yield { id: 'srgb-edge',
       title: 'An sRGB screen’s edge sits at a different chroma for each colour',
       line: 'The outline is the most chroma sRGB can show on each spoke.',
       caption: `Each spoke is one of Tailwind’s ${n} coloured families at shade ${shade}. The paint specified in a stylesheet can be more vivid than a screen can reproduce. The outline marks the sRGB limit at each colour’s lightness and hue. That limit changes around the wheel. The spokes are evenly spaced even though the hues differ by ${gap.lo.value}° from ${gap.lo.from} to ${gap.lo.to} and ${gap.hi.value}° from ${gap.hi.from} to ${gap.hi.to}.`,
     };
-    const d = await s.show({ source: radar(all, curves, scale) }, { box: 'main', build: 'frame', runTime: 0.55 });
+    const d = await s.action({ draw: s.show({ source: radar(all, curves, scale) }, { box: 'main', build: 'frame', runTime: 0.55 }) });
     await d.reveal(['curve:srgb']);
     await column(
       [
@@ -160,13 +160,13 @@ export default explain({
       },
       caption: `Most of these colours lie outside sRGB, so an sRGB screen shows them less vivid than written. Tailwind’s own chroma for each colour is drawn over the edge: ${out} of ${n} lie outside, and only ${listed(sum.insideSrgb)} fit. In raw chroma, ${sum.furthest.family}-${shade} overshoots most, by ${sum.furthest.value.toFixed(3)}. Each spoke has its own limit, so a smaller overshoot can take up a larger share.`,
     };
-    await s.clearOverlays();
+    yield { draw: d };
     await d.reveal(['curve:tw']);
     s.diagramView(d, (_st, shown) => shown);
     // Each comparison states the new curves once. The same IDs drive the edit and legend.
     const compare = async (next: Curve[]) => {
       await s.action({ shown: {}, runTime: 0.35 });
-      await s.clearOverlays();
+      await s.action({ draw: d });
       const ops: Record<string, unknown>[] = [];
       if (scale !== SHARE) ops.push({ kind: 'set_config', ...SHARE });
       for (const curve of next) {

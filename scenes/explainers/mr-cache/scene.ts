@@ -58,15 +58,15 @@ export default explain({
     const hunks = diffLines(BEFORE_CODE, AFTER_CODE), edit = hunks[0];
     if (hunks.length !== 1 || edit?.oldLines !== 1) throw new Error('Expected a single edit replacing the D1 query');
     const first = edit.newStart - 1, last = first + edit.newLines - 1;
-    yield readerFrames(s, which, s.answer);
-    yield { draw: [], id: 'before',
+    yield* readerFrames(s, which, s.answer);
+    yield { id: 'before',
       kind: 'detail',
       title: 'Before: every request reads D1',
       line: `getUser is one D1 query, the outlined line ${edit.oldStart}.`,
       caption:
         'Two requests for Ada arrive one after the other. The outlined line asks D1, the database, for user 7. The handler keeps no copy of the row, so every lookup is a database read.',
     };
-    const flow = await s.show({ source: BEFORE }, { box: 'top' });
+    const flow = await s.action({ draw: s.show({ source: BEFORE }, { box: 'top' }) });
     this.shown.flow = { walked: [], notes: [], dim: null };
     s.diagramView(flow, (_st, sh) => {
       const { walked, notes, dim } = field(sh, 'flow');
@@ -178,9 +178,8 @@ export default explain({
     this.state.reads = reads;
     // Keep the comparison together. The preceding walk follows the captured
     // program path; its result now replaces the detailed diagram/code view.
-    await s.clear();
     const result = drawRequestPaths(which, s.look);
-    yield { add: result,
+    yield { draw: result,
       describe: `Two request paths, ${which} highlighted: hit goes from KV to Reply with 0 D1 reads; miss goes from KV through D1 to Reply with 1 D1 read and caches the row for 300 seconds.`,
     };
   },

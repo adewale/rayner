@@ -202,7 +202,7 @@ explain({
 });
 explain({
   async narrative(s) {
-    // @ts-expect-error the old single-step verb is gone
+    // @ts-expect-error plain narration is yielded directly, never played by awaiting s.step
     await s.step({ id: 'one', title: 'One', caption: 'One.' });
     // A prepared list is data for the narrative. Constructing it cannot start playback.
     // @ts-expect-error a group of steps is not an imperative playback promise
@@ -214,3 +214,17 @@ const illustration: import('rayner/explain').StagedStep<{ count: number }> = {
   id: 'count', title: 'A sample', caption: 'One bar.', example: { count: 1 }, draw: bar,
 };
 void illustration;
+
+explain({
+  model: () => ({ count: 1 }),
+  async *narrative(s) {
+    const simple = { id: 'one', title: 'One', caption: 'A single bar.' };
+    yield s.step({ ...simple, draw: bar });
+    yield s.step({ ...simple, stateAt: t => ({ count: 1 + t }) });
+    yield s.step({ ...simple, events: ['more'], next: st => ({ count: st.count + 1 }) });
+    // @ts-expect-error a step cannot invent the outcome of a reader action
+    yield s.step({ ...simple, events: ['more'], next: () => ({ count: 2 }), state: { count: 3 } });
+    // @ts-expect-error sample and drawing must agree about the input
+    yield s.step({ ...simple, example: { label: 'value' }, draw: bar });
+  },
+});

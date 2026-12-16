@@ -36,7 +36,6 @@ const BOTTOM = -4.25;
 const q = (c: Char) => `'${c.char}'`;
 const TF = (b: boolean) => (b ? 'True' : 'False');
 
-
 /** The row as three lines: fields 0 to 4, fields 5 to 9 (the numeric ones in the middle), fields 10 to 14. */
 const rowLines = (c: Char) => {
   const f = c.ucd.split(';');
@@ -177,7 +176,7 @@ export default explain({
 
     // ------------------------------------------------------------------ int()
     const resultTitle = `int(${q(c)}) ${parsed ? `returns ${int.value}` : 'raises ValueError'}`;
-    yield { id: 'int', draw: [],
+    yield { id: 'int',
       title: pair && plainParses ? `int(${q(TWO)}) returns ${plain.value}. ${resultTitle}` : resultTitle,
       line: pair ? `ASCII ${q(TWO)} stays '${asciiFor(TWO)}'. Superscript ${q(c)} becomes '${asciiFor(c)}'.`
         : `${q(c)} becomes '${asciiFor(c)}' before parsing${parsed ? '' : `, and no number contains '?'`}.`,
@@ -193,7 +192,7 @@ export default explain({
       return { parsed: 'value' in result, said: `int('${st.char}')  ${'value' in result ? `returns ${result.value}` : 'raises ValueError'}` };
     };
     // The source is the same in every scenario; the branch this character takes is its state's.
-    await s.code(st => ({
+    yield { draw: s.code(st => ({
       lines: [
         '// unicodeobject.c:9538-9552, abridged',
         'if (ch < 127) out[i] = ch;',
@@ -206,7 +205,7 @@ export default explain({
       at: [-WIDE, -2.75, WIDE, TOP], size: SIZE,
       lit: { lines: answer(st).parsed ? 6 : 5, as: 'the branch this character takes' },
       key: 'transform',
-    }));
+    })) };
     // What int() does with it: a view of the state's answer, where the stage's note went.
     yield { add: (st, drawing) => {
       const { predicate, passes } = field(st, 'guard');
@@ -243,8 +242,7 @@ export default explain({
       // Where each of the lineup sits among the sets, by its numeric type.
       lineup: lineup.lineup.map(({ char, type }) => ({ char, type })),
     };
-    yield s.steps([
-      {
+    yield s.step({
         id: 'lineup',
         title: 'Eight numerals; int() accepts only the first four',
         line: `isdigit() is True for the first four and for ${CHARS.super.char} too.`,
@@ -257,11 +255,10 @@ export default explain({
           return `Eight characters in a row: ${st.lineup.map((x) => x.char).join(' ')}. Brackets above span what each check accepts: isdecimal() the first ${st.accepted.isdecimal}, isdigit() the first ${st.accepted.isdigit}, isnumeric() all ${st.accepted.isnumeric}; the ${st.guard}() bracket is heavier. Brackets below: int() returns ${returned.join(' or ')} for the first ${parses} and raises ValueError for the rest. ${st.char} is circled. Under them: ${sup} passes isdigit() and int('${sup}') raises ValueError.`;
         },
         draw: drawLineup,
-      },
-    ]);
+      });
 
     // ------------------------------------------------------------------ its row in the database
-    yield { id: 'ucd', draw: [],
+    yield { id: 'ucd',
       title:
         id === 'han'
           ? '三 gets its value, 3, from Unihan'
@@ -302,10 +299,10 @@ export default explain({
           ]
         : [`# UnicodeData.txt:${c.ucdLine}`, ...rowLines(c)];
     // The quoted lines, the line with the numeric value or fields in focus.
-    const quoted = await s.code(st => ({
+    const quoted = await s.action({ draw: s.code(st => ({
       lines: field(st, 'ucd'), at: [-WIDE, -0.05, WIDE, TOP], size: SIZE,
       lit: { lines: id === 'han' ? 3 : 2, as: id === 'han' ? 'the numeric value' : 'the numeric fields' },
-    }));
+    })) });
     // The three fields, a view of the state's: each check's field and what the row puts in it.
     const blank = (v: string) => v || 'empty';
     await s.card(st => {
@@ -322,8 +319,7 @@ export default explain({
     });
 
     // ------------------------------------------------------------------ the nested sets
-    yield s.steps([
-      {
+    yield s.step({
         id: 'outcome',
         predict: {
           prompt: 'Test isdigit() twice. Which input does it reject even though int() succeeds?',
@@ -359,11 +355,10 @@ export default explain({
           return `Three nested boxes. ${label('isnumeric')} holds ${label('isdigit')}, which holds ${label('isdecimal')}. Inside the innermost: ${inside('Decimal')}. In isdigit() but not isdecimal(): ${inside('Digit')}. Only in isnumeric(): ${inside('Numeric')}. The ${st.guard}() box, the check's, is drawn heavier. ${st.char} is circled, ${as}.`;
         },
         draw: drawSets,
-      },
-    ]);
+      });
 
     // ------------------------------------------------------------------ the check that matches int()
-    yield { id: 'match', draw: [],
+    yield { id: 'match',
       title: 'For one character, only isdecimal() matches int()',
       line: 'To test a whole string, call int() and catch ValueError.',
       // functions.rst:1078-1082: int() takes a sign, surrounding whitespace and single underscores.
@@ -371,7 +366,7 @@ export default explain({
     };
     this.state.accepts = Object.fromEntries(PREDICATES.map((k) => [k, accepts(k)]));
     // The counts, a view of the state's, with this scenario's check marked.
-    const counts = await s.card(st => {
+    const counts = await s.action({ draw: s.card(st => {
       const rejected = field(st, 'accepts');
       const label = (k: Predicate) => `${k}() but not int()`;
       return {
@@ -379,7 +374,7 @@ export default explain({
         lit: { row: label(field(st, 'guard').predicate), as: 'this scenario’s check' },
         rows: PREDICATES.map(k => [label(k), grouped(rejected[k]!)] as const),
       };
-    });
+    }) });
     // The answer's code right under the counts, the pair centred down the stage.
     await s.code(['try: n = int(s)', 'except ValueError: n = None'], {
       at: [-7.55, BOTTOM, 7.55, counts.box()![1] - 0.5],

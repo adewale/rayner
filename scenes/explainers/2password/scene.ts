@@ -63,8 +63,8 @@ export default explain({
 
     const ref = match.ref;
     const launched = run('desktop', { API_KEY: ref }, ['app'], items);
-    yield readerFrames(s, s.answer, launched);
-    yield { draw: [], id: 'boundary',
+    yield* readerFrames(s, s.answer, launched);
+    yield { id: 'boundary',
       title: 'To pick a key, the agent searches titles, never values',
       kind: 'detail',
       line: `Predict: it asks for “${hitQuery}” and the typo “${missQuery}”. What comes back?`,
@@ -75,7 +75,7 @@ export default explain({
       },
       caption: `An app needs a value from the vault. The agent helping it needs to name the right item. Those are separate jobs. Here find compares “${hitQuery}” and “${missQuery}” with ${items.length} sample titles. It needs no field values to choose.`,
     };
-    const boundary = await s.show({ source: BOUNDARY }, { box: 'top' });
+    const boundary = await s.action({ draw: s.show({ source: BOUNDARY }, { box: 'top' }) });
     const handled: [string, string][] = [
       ['Agent', 'Find'],
       ['Find', 'Op'],
@@ -123,7 +123,7 @@ export default explain({
       leaked = values.filter((v) => printed.includes(v)).length;
     const approvals = PROMPTS_PER_COMMAND.desktop;
     const rotated = run('desktop', { API_KEY: ref }, ['app'], items === ITEMS ? ROTATED : ITEMS);
-    yield { draw: [], id: 'references', shown: {},
+    yield { id: 'references',
       title: 'Which reply contains the key?',
       line: `${found.opCalls.length} op calls; every sample value is searched for in the output.`,
       predict: {
@@ -134,7 +134,8 @@ export default explain({
       },
       caption: `Follow the two return arrows. The op CLI sends item details for ${found.fetched.join(' and ')} to 2password. That reply contains the values. The wrapper strips them out. The agent gets references and matching metadata. Could it detect a rotation from that reply alone?`,
     };
-    const sequence = await s.show(
+    this.shown = {};
+    const sequence = await s.action({ draw: s.show(
       {
         source: [
           'sequenceDiagram',
@@ -150,7 +151,7 @@ export default explain({
         ].join('\n'),
       },
       { box: 'full' },
-    );
+    ) });
     const reply = 'message:T->A#0';
     s.diagramView(sequence, state => state.leaked === undefined ? {} : {
       marks: { [reply]: sequence.emphasis },
@@ -161,20 +162,20 @@ export default explain({
     });
     yield { state: { ...this.state, leaked } };
 
-    yield { id: 'run', draw: [],
+    yield { id: 'run',
       title: 'op swaps the reference for the key as it starts the app',
       line: 'Switch the fictional key. Which environment changes?',
       caption: 'The reference from the agent’s reply appears unchanged in the command and in API_KEY on the left. The app on the right receives the value that op resolves at launch. The value can change between launches while the reference stays the same. By default op run masks secrets in terminal output. The app can still read them.',
     };
     this.state = { ...this.state, argv: launched.argv, opEnv: launched.opEnv };
     const invocation = ['2password run --env API_KEY=\\', `"${ref}" \\`, '  -- app'];
-    await s.code(state => ({
+    yield { draw: s.code(state => ({
       lines: [...invocation, `→ ${having(state, 'argv').argv.join(' ')}`],
       at: 'top',
       size: 0.3,
       lit: state.childEnv ? { lines: invocation.length } : null,
       key: 'command',
-    }));
+    })) };
     // A complete reference fits a phone line when it follows its name.
     const entries = (env: Record<string, string>) => Object.entries(env).flatMap(([name, value]) => [`${name}:`, `  ${value}`]);
     const before = code(s.drawing, entries(having(this.state, 'opEnv').opEnv), {
