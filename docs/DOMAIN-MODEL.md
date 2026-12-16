@@ -20,7 +20,7 @@ The two leg lengths determine the triangle. Knowing them alone cannot tell us wh
 
 | What changes | What follows | What stays put |
 | --- | --- | --- |
-| Show all four copies | The right frame matches the reference | The first triangle |
+| Replace the angle study with a second arrangement | The two frames match | The reference square |
 | Move the top right piece | A rectangle forms at bottom left | The frame and three other triangles |
 | Bring the other pair together | Two square gaps appear | The first rectangle |
 | Name the two areas | The reader sees a² and b² | Every triangle |

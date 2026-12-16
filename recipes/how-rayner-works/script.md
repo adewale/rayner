@@ -3,15 +3,15 @@
 - **Reader:** Someone who can find the area of a square and knows the angles of a triangle add to 180°.
 - **Answer:** The same uncovered area gives a² + b² = c²
 - **Changed condition:** Arrange four copies of a right triangle into two rectangles while keeping the outer square fixed.
-- **Reader's own work:** Scrub the slides, count the gaps and vary one leg. Find the step where the right angle matters.
-- **Checked against:** The geometry checks in model.test.ts measure the pieces, gaps and intermediate positions independently.
+- **Reader's own work:** Decide whether to add lengths or areas. Scrub the slides and find what the other answer measures.
+- **Checked against:** The geometry checks in model.test.ts measure pieces, gaps and intermediate positions. scene.test.ts checks the three outward squares and the return to the opening picture.
 - **Grounding:** none
 - **Leaves out:** The drawings use a few lengths. The argument works for any positive leg lengths in a Euclidean plane.
 
 ## Check yourself
 
 1. Why would four equal edges alone be insufficient?
-   A rhombus can lean. Here the two acute angles alongside each gold corner add to 90°, leaving a right angle.
+   A rhombus can lean. Here the two acute angles alongside each corner of the gap add to 90°, leaving a right angle.
 2. What if one triangle overlapped another?
    Together they would cover less of the frame. We could no longer subtract four whole triangles in that arrangement.
 3. A ladder reaches 4 metres up a wall from a point 3 metres away on level ground. How long is it?

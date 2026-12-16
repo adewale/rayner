@@ -155,7 +155,7 @@ type Moment<S, Sh, Part = Draw<S, Sh>> = Story & Describe & Timing & {
 
 type Picture<S extends object, Sh extends object, D = Draw<S, Sh>> = StagedStepsOptions & {
   draw: D | readonly [D, ...D[]];
-  describe?: (state: S) => string;
+  describe?: (state: S, shown: Sh) => string;
 };
 function variation<S extends object>(state: S, id: string, change: unknown, duration?: number) {
   const from = cloneJson(state, 's.present()', 'state');
@@ -998,7 +998,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         if (!pictures) {
           pictures = draws.map(draw => api.view(draw));
           const { describe } = spec;
-          await reveal({ add: pictures, describe: describe && (() => describe(scene.state)), runTime: 0.35 });
+          await reveal({ add: pictures, describe: describe && (() => describe(scene.state, scene.shown)), runTime: 0.35 });
           if (live) {
             const { events, next, labels, end, bound, liveStart, runTime, transition, motion } = spec;
             const primary = pictures[0]!;

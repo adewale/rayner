@@ -100,7 +100,7 @@ await s.present([
 ], { draw: [original, rearranged] });
 ```
 
-Each drawing takes `(state, context, shown)`. For [a puzzle with legal moves](WORKED-EXAMPLES.md#explore-a-puzzle), supply `events` and `next`, give a step its `send` list and set `live: true` where readers can try their own move. For a custom transition that controls the paths of several independent pictures, use [Machine](MACHINES.md).
+Each drawing takes `(state, context, shown)`. In a shared drawing list, `describe(state, shown)` can explain what is visible even when the geometry stays fixed. In the proof, the same triangle appears first with its two acute angles marked and then in a second frame. Use just `state` when that alone determines the description. For [a puzzle with legal moves](WORKED-EXAMPLES.md#explore-a-puzzle), supply `events` and `next`, give a step its `send` list and set `live: true` where readers can try their own move. For a custom transition that controls the paths of several independent pictures, use [Machine](MACHINES.md).
 
 ### Between other animations
 
@@ -108,7 +108,7 @@ When the story needs to mix a recorded change with other actions, enter the draw
 
 ```ts
 await s.present({ add: [original, rearranged] });
-await s.present({ state: { a: 3, b: 4, copies: 4, slide: 0 } });
+await s.present({ state: { a: 3, b: 4, slide: 0 } });
 ```
 
 Without an `id`, each call continues the same step. Supply a complete `state`, a complete `shown`, or both. An omitted input keeps its value. For example, `await s.present({ shown: {} })` clears optional emphasis. To retain other fields when changing one, use `await s.present({ change: { a: 2 } })`.

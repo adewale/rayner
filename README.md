@@ -51,7 +51,7 @@ In that project, start with `npx rayner init sort`. Use `npx rayner` wherever th
 
 ## How Rayner works
 
-**Why does a² + b² = c²?** Put four copies of a right triangle inside a square. Each hypotenuse forms one edge of a square gap of area c². Can you turn that gap into two squares without changing its area?
+**Why does a² + b² = c²?** A right triangle has legs of length 3 and 4. Adding the areas gives 9 + 16 = 25. Adding the lengths first gives 7² = 49. Both numbers measure a square in the proof. Which one is built on the hypotenuse?
 
 [Try the proof](recipes/how-rayner-works/scene.ts) with `npm run rayner -- preview recipes/how-rayner-works`. Scrub the slides on the right. The original arrangement stays on the left so you can compare the gaps. Equal frames minus the same four triangles leave equal areas. The two new squares have areas a² and b². Try changing a.
 

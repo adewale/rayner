@@ -34,6 +34,8 @@ At the cleared board, send B→C. Try A→C. A refusal names disk 1. Undo B→C 
 
 ### Pythagoras’s theorem · `pair`
 
+[Compare six approaches and the revised proof](pythagoras.md).
+
 Why should the areas match? Four equal sides alone could enclose a rhombus. At each vertex of the middle gap, the two acute angles of the original triangle leave a right angle. That licenses calling the area c².
 
 Keep the first square visible. Drag through both slides in the second frame. The triangles fit without overlapping. Equal frames minus equal pieces leave equal areas, even if the reader jumps straight to the final arrangement.
