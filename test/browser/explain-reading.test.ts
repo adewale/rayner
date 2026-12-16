@@ -286,7 +286,7 @@ test('dimmed and rotated declared text retain their actual readable type size', 
         actualSize = before.textSize();
         const beforeSubject = scenario === 'dimmed-group' ? new Group(before).setOpacity(0.49) : before;
         const after = new Text('After: 2', { fontSize: 0.8 }).moveTo([2, 0]);
-        await s.enter(beforeSubject, after);
+        await s.present({ add: [beforeSubject, after] });
         s.opening(beforeSubject, after);
       }
     }
@@ -323,7 +323,7 @@ test('stretched native labels cannot use geometric-mean size to pass the readabl
         await this.step('compare');
         const subject = new Text('1', { fontSize: 0.6 }).stretch(4, 0).stretch(0.25, 1).rotate(angle).moveTo([-2, 0]);
         assert.ok(Math.abs(subject.textSize() - 0.6) < 1e-6, 'the public geometric-mean size contract remains intact');
-        await s.enter(subject, new Text('After', { fontSize: 0.8 }).moveTo([2, 0]));
+        await s.present({ add: [subject, new Text('After', { fontSize: 0.8 }).moveTo([2, 0])] });
         s.opening(subject);
       }
     }
@@ -351,7 +351,7 @@ test('unchanged declared labels stay readable when only unrelated larger text ch
       await this.step('before');
       const subject = new Text('Compare me', { fontSize: 0.3 }).moveTo([4, 0]);
       const unrelated = new Text('OLD', { fontSize: 1 }).moveTo([-5, -1]);
-      await s.enter(subject, unrelated);
+      await s.present({ add: [subject, unrelated] });
       s.opening(subject);
       await this.step('after');
       unrelated.setText('NEWER');
@@ -390,7 +390,7 @@ test('an authored opening uses the space of the hidden stage heading to keep its
         ]),
         new Text('The selected result', { fontSize: 0.7 }).moveTo([0, -1.4]),
       );
-      await s.enter(subject);
+      await s.present({ add: subject });
       s.opening(subject);
     }
   }
@@ -414,7 +414,7 @@ class Comparison extends Scene {
     const left = new Text('Before: 1', { fontSize: 0.7 }).moveTo([-2, 1]);
     const right = new Text('After: 2', { fontSize: 0.7 }).moveTo([2, -1]);
     const detail = new Text('Implementation details', { fontSize: 0.22 }).moveTo([4, -3]);
-    await s.enter(left, right, detail);
+    await s.present({ add: [left, right, detail] });
     s.opening(left, right);
     await this.step('next', { caption: 'A new step has its own subjects.' });
   }
@@ -468,7 +468,7 @@ test('a declared drawing group cannot satisfy an independent claim after one com
       if ((this.constructor as typeof Both).hideAfter) after.setOpacity(0);
       const group = new Group(before, after);
       s.opening(group);
-      await s.enter(group);
+      await s.present({ add: group });
     }
   }
   const good = await storyFrames(Both, claims);
@@ -486,7 +486,7 @@ test('a wordless subject opens whole while small implementation labels retain th
       const s = stage(this);
       await this.step('shape', { caption: 'The rectangle is the subject.' });
       const rect = new Rectangle({ width: 12, height: 4, fill: '#d45d00', stroke: 'none' });
-      await s.enter(rect, new Text('Details', { fontSize: 0.22 }).moveTo([4, -3]));
+      await s.present({ add: [rect, new Text('Details', { fontSize: 0.22 }).moveTo([4, -3])] });
       s.opening(rect);
     }
   }

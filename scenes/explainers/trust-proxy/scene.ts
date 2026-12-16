@@ -271,7 +271,7 @@ export default explain({
     await s.clearOverlays();
     await d.walk(path);
     s.diagramView(d, drawNet);
-    await s.change({ shown: { ...this.shown, network: { marks: d.trail(path) } } });
+    await s.present({ shown: { ...this.shown, network: { marks: d.trail(path) } } });
     this.state.arrivals = hops;
     // Each machine on the path with the header it receives; the last is Express, whose socket address closes the card.
     await s.card(st => {
@@ -349,7 +349,7 @@ export default explain({
     this.state.ip = mine.ip;
     this.state.sender = { name: req.sender.name, addr: req.sender.addr };
     this.state.outcome = mine.outcome;
-    const result = s.view((st, _shown, drawing) => {
+    await s.present({ add: (st, drawing) => {
         const { sender, outcome } = having(st, 'sender', 'outcome');
         const drawn = card(
           drawing,
@@ -364,8 +364,7 @@ export default explain({
         );
         const b = drawn.box()!;
         return new Group(drawn, ...wrap(outcomeWords(outcome, sender.name), [b[0] + 0.1, b[1] - 0.2], b[2] - b[0] - 0.2, BIG, outcome === 'sender' ? drawing.look.good : drawing.look.bad));
-      });
-    await s.enter(result, { describe: () => outcomeWords(field(this.state, 'outcome'), field(this.state, 'sender').name) });
+      }, describe: () => outcomeWords(field(this.state, 'outcome'), field(this.state, 'sender').name) });
 
     // ------------------------------------------------------------------ routes
     // The same attacker on both routes, each address tied to its source by the route (positions() in the
@@ -398,17 +397,15 @@ export default explain({
     /** The colours the routes panels and the table are drawn in. */
     const colours = s.look;
     this.state.routes = { count: counted, byCount, byList };
-    const positionsPanel = s.view((st) => {
-      const r = field(st, 'routes');
-      return drawRoutesPanel(r.count, r.byCount, -7.55, 'routes-positions', colours).panel;
-    });
-    const addressesPanel = s.view((st) => drawRoutesPanel('list', field(st, 'routes').byList, 0.15, 'routes-addresses', colours).panel);
     const tell = (t: TrustKey, routes: Record<Route, Position[]>) =>
       ROUTES.map(
         (q) =>
           `${q === 'forged' ? 'through the CDN' : 'skipping the CDN'}, ${routes[q].map((p) => `${p.index + 1} ${WHO_BOX[p.who]} ${VERDICT_WORD[p.verdict]}`).join(', ')}`,
       ).join('; ') + ` (${t === 'list' ? 'the address list' : `trust proxy ${t}`})`;
-    await s.enter(positionsPanel, addressesPanel, {
+    await s.present({ add: [(st) => {
+      const r = field(st, 'routes');
+      return drawRoutesPanel(r.count, r.byCount, -7.55, 'routes-positions', colours).panel;
+    }, (st) => drawRoutesPanel('list', field(st, 'routes').byList, 0.15, 'routes-addresses', colours).panel],
       describe: () => {
         const r = field(this.state, 'routes');
         return `Two panels of the addresses Express reads, counted from Express, for the attacker through the CDN and skipping it. Left, trust proxy ${r.count}: ${tell(r.count, r.byCount)}. Right, the address list: ${tell('list', r.byList)}.`;
@@ -425,7 +422,7 @@ export default explain({
       ],
       { at: [-7.4, -3.72], size: 0.26, stack: 'row', gap: 0.5, key: 'routes-legend' },
     );
-    await s.enter(key, { runTime: 0.4 });
+    await s.present({ add: key, runTime: 0.4 });
     s.opening(this.find('routes-positions')!);
 
     // ------------------------------------------------------------------ code
@@ -456,7 +453,7 @@ export default explain({
     await s.clearOverlays();
     const left = regionBox(FULL, { right: -0.1 }),
       right = regionBox(FULL, { left: 0.1 });
-    const compile = s.view((st, _shown, drawing) =>
+    await s.present({ add: [(st, drawing) =>
         code(drawing, COMPILE[trustKey === 'true' || trustKey === 'list' ? trustKey : 'number'], {
           at: left,
           align: 'top',
@@ -464,8 +461,7 @@ export default explain({
           title: 'express 5.3.0, lib/utils.js, compileTrust',
           lit: st.trust ? { lines: trustKey === 'list' ? [0, 5] : 2, as: 'this setting' } : null,
           key: 'compile',
-        }));
-    const loop = s.view((st, _shown, drawing) =>
+        }), (st, drawing) =>
         code(
           drawing,
           [
@@ -488,9 +484,8 @@ export default explain({
             lit: st.trust ? { lines: [2, 5], as: 'stops at the first untrusted address' } : null,
             key: 'loop',
           },
-        ));
-    await s.enter(compile, loop);
-    await s.change({ state: { ...this.state, trust: TRUST_CODE[trustKey] } });
+        )] });
+    await s.present({ state: { ...this.state, trust: TRUST_CODE[trustKey] } });
 
     // ------------------------------------------------------------------ requests
     const row = TABLE[trustKey];
@@ -532,7 +527,7 @@ export default explain({
         outcome: field(st.table, st.setting.trust)[q].outcome,
       }));
     /** A card per request, each with whether its req.ip is right under it. */
-    const requestColumns = s.view((st, shown, drawing) => {
+    await s.present({ add: (st, drawing, shown) => {
         const all = requestsOf(st);
         const columns = all.map(
           ({ q, readings }, k) =>
@@ -549,12 +544,11 @@ export default explain({
           wrap(outcomeWords(outcome, REQUESTS[q].sender.name), [-7.55 + k * third + 0.2, columns[k]!.box()![1] - 0.15], third - 0.5, BIG, outcome === 'sender' ? drawing.look.good : drawing.look.bad),
         );
         return new Group(...columns, ...verdicts);
-      });
-    await s.enter(requestColumns, { describe: () =>
+      }, describe: () =>
       requestsOf(this.state).map(({ q, outcome }) => outcomeWords(outcome, REQUESTS[q].sender.name)).join('. '),
     });
     for (const k of REQUEST_KEYS.keys()) {
-      await s.change({ shown: { ...this.shown, columnsMarked: k + 1 }, match: 'text', staged: false, runTime: 0.4 });
+      await s.present({ shown: { ...this.shown, columnsMarked: k + 1 }, match: 'text', staged: false, runTime: 0.4 });
     }
 
     // ------------------------------------------------------------------ why
@@ -603,13 +597,13 @@ export default explain({
         : trustKey === '1'
           ? { marks: { 'service:edge': { color: bad, as: 'req.ip for every request through the CDN' } } }
           : { dim: ['attacker', 'balancer', 'express'], marks: { 'edge:attacker->balancer#0': { color: bad, as: 'one proxy fewer' } } };
-    await s.change({ shown: { ...this.shown, network } });
+    await s.present({ shown: { ...this.shown, network } });
     const quote = wrap(QUOTE[trustKey], [BELOW[0] + 0.3, BELOW[3] - 0.1], BELOW[2] - BELOW[0] - 0.6, 0.28, ink);
     const cite = new Text(
       `Express guide, “Express behind proxies”, the ${trustKey === 'true' ? 'Boolean' : trustKey === 'list' ? 'IP addresses' : 'Number'} setting`,
       { fontSize: 0.2, color: s.look.soft, anchor: 'start' },
     ).moveTo([BELOW[0] + 0.3, quote.at(-1)!.box()![1] - 0.3], [-1, 0]);
-    await s.enter(...quote, cite);
+    await s.present({ add: [...quote, cite] });
     this.state.why = trustKey;
 
     // ------------------------------------------------------------------ ranges
@@ -630,10 +624,10 @@ export default explain({
           : `It gives the real sender for all three requests, where ${setting(trustKey)} gets ${numberWord(wrong.length)} wrong. The list is safe as long as each trusted range holds your proxies and no other machine.`),
     });
     await s.clearOverlays();
-    await s.change({ shown: { ...this.shown, network: { marks: proxies } } });
+    await s.present({ shown: { ...this.shown, network: { marks: proxies } } });
     this.state.table = { ...this.state.table, [other]: TABLE[other] };
     const side = (t: TrustKey, box: Box, key: string) =>
-      s.view((st, _shown, drawing) => {
+      s.view((st, drawing) => {
           const answers = field(st.table, t);
           return keyed(
             card(drawing, REQUEST_KEYS.map((q) => [REQUEST_LABEL[q], `${answers[q].ip}  ${answers[q].outcome === 'sender' ? 'right' : 'wrong'}`] as const),
@@ -646,7 +640,7 @@ export default explain({
     // network panel behind the preceding quote is context when it is revealed.
     const a = side(trustKey, regionBox(BELOW, { right: -0.1 }), 'ranges-current'),
       b = side(other, regionBox(BELOW, { left: 0.1 }), 'ranges-alternative');
-    await s.enter(a, b);
+    await s.present({ add: [a, b] });
     // The network's view draws its parts under the diagram's keys.
     s.opening(a.current, b.current, this.find('service:edge')!, this.find('service:balancer')!);
 
@@ -664,7 +658,7 @@ export default explain({
     await d.hide();
     delete this.shown.network;
     this.state.table = TABLE;
-    await s.enter(({ table, setting }) => drawAnswerTable(table, setting, REQUEST_LABEL, { head: SIZE, body: BIG }, colours), {
+    await s.present({ add: ({ table, setting }) => drawAnswerTable(table, setting, REQUEST_LABEL, { head: SIZE, body: BIG }, colours),
       describe: () => {
         const { table, setting } = this.state;
         return (

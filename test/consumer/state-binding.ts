@@ -22,16 +22,22 @@ class TypedState extends Scene {
     // @ts-expect-error every selected view must draw this model type
     tweenState(this, (t) => ({ count: t }), { views: [word] });
     const s = stage(this);
-    await s.enter(st => new Rectangle({ width: st.count }), (st, _context, sh) => new Rectangle({ width: st.count + sh.label.length }));
-    await s.change({ state: { count: 2 }, shown: { label: 'two' } });
+    await s.present({ add: [st => new Rectangle({ width: st.count }), (st, _context, sh) => new Rectangle({ width: st.count + sh.label.length })] });
+    await s.present({ state: { count: 2 }, shown: { label: 'two' } });
+    // @ts-expect-error A reveal cannot also replace the model within a step.
+    s.present({ add: () => new Rectangle(), state: { count: 1 } });
+    // @ts-expect-error A new caption needs its own named step.
+    s.present({ add: () => new Rectangle(), caption: "A separate stop" });
+    // @ts-expect-error Select a set or add to it, never both.
+    s.present({ id: "both", title: "Both", caption: "Both", draw: [], add: () => new Rectangle() });
     // @ts-expect-error a change needs a model or presentation
-    s.change({});
+    s.present({});
     // @ts-expect-error the model is a complete replacement
-    s.change({ state: {} });
+    s.present({ state: {} });
     // @ts-expect-error presentation fields do not belong in the model
-    s.change({ state: { label: 'two' } });
+    s.present({ state: { label: 'two' } });
     // @ts-expect-error a drawing must accept this model
-    s.enter((st: { other: number }) => new Rectangle({ width: st.other }));
+    s.present({ add: (st: { other: number }) => new Rectangle({ width: st.other }) });
     await tweenState(this, t => ({ count: t }));
     await s.present([
       { id: 'count', title: 'Count', line: 'Count.', caption: 'Count.', example: { n: 2 }, draw: (st) => new Rectangle({ width: st.n }) },

@@ -725,9 +725,9 @@ test(
         join(dir, 'scene.ts'),
         `import{Scene,Text,Line,keyed}from'rayner';import { stage } from 'rayner/explain';import { settingsOf } from 'rayner/testing';import{emphasises}from${JSON.stringify(join(ROOT, 'explain/look.ts'))};
       export default class Story extends Scene{static meta={id:'story',title:'Story subjects'};static settings=[{id:'route',label:'Route position',default:'visible',options:[{value:'visible',label:'Entering the viewport'},{value:'outside',label:'Outside the authored picture'}]}];async construct(){const s=stage(this);
-      await this.step('opening',{caption:'The first subject is shown.'});const a=new Text('First subject',{fontSize:.7});keyed(a,'first');await s.enter(a,{describe:'First subject'});
-      await this.step('ending',{caption:'The final subject replaces the first.'});await s.clear();const b=new Text('Final subject',{fontSize:.7});keyed(b,'last');b.clipBox=[-7,-2,7,2];await s.enter(b,{describe:'Final subject'});
-      await this.step('split',{caption:'Read the left and right subjects.'});await s.clear();const l=new Text('Left',{fontSize:.2}).moveTo([-5,0]),r=new Text('Right',{fontSize:.2}).moveTo([5,0]);keyed(l,'left');keyed(r,'right');r.clipBox=[4,-1,6,1];await s.enter(l,r,{describe:'The left and right subjects'});await this.step('return',{caption:'Return to the right subject.'});await s.clear();const again=new Text('Again',{fontSize:.7}).moveTo([4,0]);keyed(again,'again');await s.enter(again,{describe:'Again on the right'});await this.step('route',{caption:'The highlighted route enters the window.'});await s.clear();const outside=settingsOf(this).route==='outside';const route=new Line(outside?[20,0]:[-10,0],outside?[21,0]:[0,0],{stroke:'#ff0000',strokeWidth:.05});keyed(route,'window-route');route.clipBox=outside?[19,-1,22,1]:[-1,-1,1,1];this.add(route,new Text('Unrelated context',{fontSize:.2}).moveTo([6,3]));const other=outside?new Text('Other subject',{fontSize:.7}):null;if(other)this.add(other);emphasises(this,()=>other?[[route,'visible route'],[other,'other subject']]:[[route,'visible route']]);}}`,
+      await this.step('opening',{caption:'The first subject is shown.'});const a=new Text('First subject',{fontSize:.7});keyed(a,'first');await s.present({ add: a, describe:'First subject' });
+      await this.step('ending',{caption:'The final subject replaces the first.'});await s.clear();const b=new Text('Final subject',{fontSize:.7});keyed(b,'last');b.clipBox=[-7,-2,7,2];await s.present({ add: b, describe:'Final subject' });
+      await this.step('split',{caption:'Read the left and right subjects.'});await s.clear();const l=new Text('Left',{fontSize:.2}).moveTo([-5,0]),r=new Text('Right',{fontSize:.2}).moveTo([5,0]);keyed(l,'left');keyed(r,'right');r.clipBox=[4,-1,6,1];await s.present({ add: [l, r], describe:'The left and right subjects' });await this.step('return',{caption:'Return to the right subject.'});await s.clear();const again=new Text('Again',{fontSize:.7}).moveTo([4,0]);keyed(again,'again');await s.present({ add: again, describe:'Again on the right' });await this.step('route',{caption:'The highlighted route enters the window.'});await s.clear();const outside=settingsOf(this).route==='outside';const route=new Line(outside?[20,0]:[-10,0],outside?[21,0]:[0,0],{stroke:'#ff0000',strokeWidth:.05});keyed(route,'window-route');route.clipBox=outside?[19,-1,22,1]:[-1,-1,1,1];this.add(route,new Text('Unrelated context',{fontSize:.2}).moveTo([6,3]));const other=outside?new Text('Other subject',{fontSize:.7}):null;if(other)this.add(other);emphasises(this,()=>other?[[route,'visible route'],[other,'other subject']]:[[route,'visible route']]);}}`,
       );
       const project = await collectProject(dir, { write: false }),
         scenario = project.scenarios[0]!;
@@ -937,7 +937,7 @@ test('narrow-opening plans keep a nonopening text claim separate from a same-nam
       const s = stage(this); await this.step('comparison');
       const context = new Text('Same', {fontSize: .7}).moveTo([-2, 0]);
       const subject = new Text('Result', {fontSize: .7}).moveTo([2, 0]); keyed(subject, 'Same');
-      await s.enter(context, subject, {describe: 'Context and result'});
+      await s.present({ add: [context, subject], describe: 'Context and result' });
     }
   }
   const scenario = {Scene: CollidingNames, values: {}, trace: await traceScene(CollidingNames)};
@@ -956,7 +956,7 @@ test('story label metrics preserve the smallest native em dimension under rotati
         override async construct() {
           const s = stage(this); await this.step('turned');
           const text = new Text('1', {fontSize: .6}).stretch(x / 4, 0).stretch(y / 4, 1).rotate(angle);
-          keyed(text, 'turned'); await s.enter(text, {describe: 'A transformed number'});
+          keyed(text, 'turned'); await s.present({ add: text, describe: 'A transformed number' });
         }
       }
       const frame = (await storyFrames(Turned, [{step: 'turned', opening: true, targets: [{key: 'turned'}]}])).get('turned')!;
@@ -976,8 +976,8 @@ test(
       await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Group,keyed}from'rayner';import { stage } from 'rayner/explain';import { settingsOf } from 'rayner/testing';
 export default class Narrow extends Scene{static meta={id:'narrow',title:'Width-sensitive comparison'};static settings=[{id:'spacing',label:'Spacing',default:'compact',options:[{value:'compact',label:'Compact'},{value:'wide',label:'Wide'},{value:'all-detail',label:'All detail fallback'}]}];async construct(){
 const s=stage(this);await this.step('comparison',{kind:settingsOf(this).spacing==='all-detail'?'detail':'main',caption:'Keep both values together.'});const x=settingsOf(this).spacing==='wide'?6.5:3;
-const left=new Text('Before 1',{fontSize:.6}).moveTo([-x,0]),right=new Text('After 2',{fontSize:.6}).moveTo([x,0]);keyed(left,'left');keyed(right,'right');const g=new Group(left,right);s.opening(g);await s.enter(g,{describe:'Before one, after two'});
-await this.step('reference',{kind:'detail',caption:'Reference implementation value.'});await s.clear();const r=new Text('Reference',{fontSize:.2});keyed(r,'reference');await s.enter(r,{describe:'Reference value'});
+const left=new Text('Before 1',{fontSize:.6}).moveTo([-x,0]),right=new Text('After 2',{fontSize:.6}).moveTo([x,0]);keyed(left,'left');keyed(right,'right');const g=new Group(left,right);s.opening(g);await s.present({ add: g, describe:'Before one, after two' });
+await this.step('reference',{kind:'detail',caption:'Reference implementation value.'});await s.clear();const r=new Text('Reference',{fontSize:.2});keyed(r,'reference');await s.present({ add: r, describe:'Reference value' });
 }}`);
       const project = await collectProject(dir, {write: false});
       await buildExplainer(project, join(dir, 'narrow.html'));

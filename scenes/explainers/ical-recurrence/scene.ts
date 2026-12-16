@@ -143,7 +143,7 @@ export default explain({
     });
     // A single edit changes both the stored object and the six-week projection.
     const updateCalendar = (state: IcalState, runTime: number) =>
-      s.change({ state, runTime, match: sameWords, staged: false });
+      s.present({ state, runTime, match: sameWords, staged: false });
 
     // ------------------------------------------------------------------ invite
     await s.present({ id: 'invite',
@@ -260,10 +260,10 @@ export default explain({
         ['MASTER', n.masters, 'master'], ['OVERRIDE', n.overrides, 'override'],
         ['RRULE', n.rrules, 'RRULE'], ['EXDATE', n.exdates, 'EXDATE'],
       ] as const;
-      await s.change({ shown: {
+      await s.present({ shown: {
         dim: ['entity:CALENDAR_OBJECT', ...entities.flatMap(([id, k]) => k ? ['entity:' + id] : [])],
         notes: entities.map(([id, k, word]) => ({
-          id: 'entity:' + id, text: k ? counted(k, word) : `no ${word}`, side: 'above',
+          id: 'entity:' + id, text: k ? counted(k, word) : `no ${word}`, side: 'above' as const,
         })),
       } });
     } else {
@@ -340,9 +340,9 @@ export default explain({
       { kind: 'add_relation', from: rule.from, to: rule.to, leftCard: rule.left, rightCard: rule.right, label: rule.label },
     ] as const;
     // The notes and dimming go first, since the live schema the morph moves shows neither; it takes the edit, then its view shows it again.
-    if (schemaView) await s.change({ shown: {} });
+    if (schemaView) await s.present({ shown: {} });
     await s.liveDiagram(er, () => er.morph({ source: erSource('sabre') }, { ops }));
-    await s.change({ shown: {
+    await s.present({ shown: {
       notes: [
         { id: 'entity:MASTER', text: 'a second one: 415', side: 'above' },
         { id: 'entity:RRULE', text: 'a second one: 415', side: 'above' },

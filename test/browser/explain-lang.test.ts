@@ -40,7 +40,7 @@ await d.walk([['B','C']]);
 await this.step('graphique',{title:'Graphique',caption:'Les montants par mois.'});
 await s.clear();
 await s.show({source:'xychart-beta\\n x-axis "Mois" ["janvier","février","mars","avril","mai"]\\n y-axis "Montant" 0 --> 2000\\n bar [10, 20.5, 1500, 3, 4]\\n bar [30, 40, 50, 60, 70]\\n line [5, 5, 5, 5, 5]\\n line [1, 90, 90, 90, 90]'},{box:[-8,-2,8,3.4]});
-await s.enter(new Text('Seuil libre').moveTo([-3,-3]),new Text('Autre texte').moveTo([3,-3]));
+await s.present({ add: [new Text('Seuil libre').moveTo([-3,-3]), new Text('Autre texte').moveTo([3,-3])] });
 }}`;
 let folder: string;
 const built: Record<'fr' | 'en' | 'de', { project: Project; html: string; file: string }> = {} as never;

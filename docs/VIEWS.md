@@ -107,19 +107,17 @@ Each drawing takes `(state, context, shown)`. For a recording, keep `draw: [seat
 When the story needs to mix a recorded change with other actions, enter the drawings once and supply the next facts.
 
 ```ts
-await s.enter(seats, sign);
-await s.change({ state: { ada: 'B', bo: true } });
+await s.present({ add: [seats, sign] });
+await s.present({ state: { ada: 'B', bo: true } });
 ```
 
-A change supplies a complete `state`, a complete `shown`, or both. An omitted input keeps its value. For example, `await s.change({ shown: {} })` clears optional emphasis. To retain other fields when changing one, use `await s.change({ state: { ...this.state, ada: 'B' } })`.
+Without an `id`, each call continues the same step. Supply a complete `state`, a complete `shown`, or both. An omitted input keeps its value. For example, `await s.present({ shown: {} })` clears optional emphasis. To retain other fields when changing one, use `await s.present({ change: { ada: 'B' } })`.
 
-Rayner copies the supplied inputs when you call `change`. When it plays, it applies them together and redraws the scene's attached model pictures, including cards, code and diagrams drawn from state. An unchanged picture stays still. Give a moving part a stable key so the reader can follow it. Static objects, removed pictures and a step’s local example stay independent. Enter at least one model drawing first.
+Rayner copies the supplied inputs when you call `present`. When it plays, it applies them together and redraws the scene's attached model pictures, including cards, code and diagrams drawn from state. An unchanged picture stays still. Give a moving part a stable key so the reader can follow it. Static objects, removed pictures and a step’s local example stay independent. Enter at least one model drawing first.
 
 ## Direct control of a view
 
-Keep a handle when a particular picture needs its own timing, placement or inspection. Direct assignment alone does not animate anything. `const v = s.view(draw)`
-builds the first picture. Show it once with `await s.enter(v)`. Change the
-state, then `await v.sync()` to let the reader see what changed.
+Keep a handle only if you need to inspect a picture or choreograph a particular part. With a single drawing function, `const v = await s.present({ add: draw })` gives you the view that Rayner already made. A named step with `draw` also returns its view for a single drawing function. Use `s.view(draw, 'left')` when you need an anchor or need the view before the first frame. If you directly assign state to animate one view separately, play `v.sync()` yourself.
 
 ```ts
 import { Scene, Text } from 'rayner';
@@ -133,7 +131,7 @@ class Ring extends Scene {
     const s = stage(this);
     await this.step('empty');
     this.readout = s.view(st => new Text(`len ${st.len}  head ${st.head}`, { font: 'mono' }), 'left');
-    await s.enter(this.readout);
+    await s.present({ add: this.readout });
 
     await this.step('push-a');
     this.state.len = 1;
@@ -145,7 +143,7 @@ class Ring extends Scene {
 Only the length changes. The left edge stays fixed, so the reader can follow
 the new value. The scene’s [typed fields](REFERENCE.md#typed-state-and-shown)
 give the drawing function its state and presentation inputs. The stage supplies
-a snapshot of its drawing context as the third argument.
+a snapshot of its drawing context second and the current presentation state third.
 
 ## How a sync plays
 
@@ -205,7 +203,7 @@ function request(before: Comparison, key: Key): Comparison {
   };
 }
 
-await s.change({ state: request(this.state, 'D') });
+await s.present({ state: request(this.state, 'D') });
 ```
 
 The three named views (`cache:lru`, `cache:mru`, `cache:stream`) project the same committed input.
@@ -223,9 +221,9 @@ advances both on each request.
 ## API
 
 ```ts
-s.view(draw, place?)       // draw(state, shown, context), using the drawing’s coordinates
+s.view(draw, place?)       // draw(state, context, shown), using the drawing’s coordinates
 view(scene, draw, opts?)   // draw(state, shown), anchored at the centre by default
-view(scene, draw, { drawing: s.drawing, place: false })  // same context and placement as s.view(draw)
+view(scene, (st, sh, ctx) => draw(st, ctx, sh), { drawing: s.drawing, place: false })
 having(state, ...keys)  // the state as the shapes that hold these keys, or a TypeError: for a draw of one chapter (below)
 
 view.current            // the current picture (the View’s one child)
@@ -254,7 +252,7 @@ narrowed to `Having<S, K>`. It throws if a named field is missing, inherited or
 `undefined`. Rejecting a different chapter’s state helps Rayner
 [check that the drawing reads its input](#the-fidelity-check-the-picture-side).
 
-In `s.view((st, sh) => …)`, `sh` holds the presentation state.
+In `s.view((st, _, sh) => …)`, `sh` holds the presentation state.
 Suppose `this.shown` has two optional fields, `flow` and `map`.
 If a drawing needs both fields, write `having(sh, 'flow', 'map')`.
 If `key` is `'flow' | 'map'`, read only `having(sh, key)[key]`.
@@ -341,7 +339,7 @@ Anchors affect redraws. The first picture still starts at its drawn position.
   next drawing. Rotation does not. A tween takes its anchor and scale at the
   start and keeps them even if a path temporarily disappears.
 
-`await s.enter(v)` fades the view in and tracks it for clearing. `s.keep(v)`
+`await s.present({ add: v })` fades the view in and tracks it for clearing. `s.keep(v)`
 only tracks it. To supply your own entrance, use `this.add(v)` for an immediate
 appearance or include `new FadeIn(v)` in a play, as in the [document recipe](../recipes/document.ts).
 
@@ -419,7 +417,7 @@ import { having } from 'rayner/explain';
 import { code, callout } from 'rayner/drawing';
 
 // A code panel with lit lines, and a callout beside the lit line, from the same state.
-const program = s.view((st, _shown, drawing) => {
+const program = s.view((st, drawing) => {
   const panel = code(drawing, lines(st), { at: box, lit: { lines: st.passes ? [1, 2] : 1, as: 'run' } });
   const line = panel.code.lines[1]!.box()!;
   return new Group(panel, callout(drawing, line, `returns ${st.passes}`, { side: 'right', color: st.passes ? drawing.look.good : drawing.look.bad }));
@@ -460,7 +458,7 @@ To leave the diagram live, call `s.liveDiagram(d)` on its own. A walk runs over 
   `rayner check` can catch a bar on the wrong row even when the words agree.
 - **Parts describe themselves.** A card, a code panel, a note, a dimension line and a pin say
   what they are wherever they sit: kept, inside a view, inside a group, inside a staged step's
-  picture. A `describe` on `s.keep`, `s.enter` or a staged step speaks for the rest of the
+  picture. A `describe` on `s.keep`, `s.present` or a staged step speaks for the rest of the
   picture, not for those parts, so it never repeats a card.
 - **A diagram picture is described as the diagram.** While a view shows a picture (after
   `s.diagramView`, or `d.showBy(view)` for a view of the scene's own), the stage describes the diagram as the picture shows it, in the live
@@ -498,7 +496,7 @@ picture synchronously, including its geometry and description.
 const sources = [{ source: 'graph LR\nA --> B' }, { source: 'graph LR\nA --> C' }];
 const draw = await s.prepareDiagrams(sources);
 const diagram = s.view(st => draw(sources[st.branch]!));
-await s.enter(diagram);
+await s.present({ add: diagram });
 this.state.branch = 1;
 await diagram.sync();
 ```

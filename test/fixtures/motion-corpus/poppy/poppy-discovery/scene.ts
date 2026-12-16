@@ -134,7 +134,7 @@ export default class PoppyDiscovery extends Scene {
       caption:
         'Your agent is about to shop at www.example.com. In chapter 1 its first move was to read the shop’s poppy.json, a file that tells it where to send your requests and your tokens. But a JSON file is the easiest thing on the web to forge. Before you go on, think how you would make an agent believe that a file of yours speaks for example.com.',
     });
-    await s.enter(world, { describe: () => sayWorld(this.state) });
+    await s.present({ add: world, describe: () => sayWorld(this.state) });
 
     await this.step('read', {
       title: 'The file speaks for the host that served it',

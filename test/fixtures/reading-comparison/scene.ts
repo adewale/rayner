@@ -11,7 +11,7 @@ export default class Comparison extends Scene {
     const before = new Text('Before: 1', { fontSize: 0.7 }).moveTo([-2, 1]);
     const after = new Text('After: 2', { fontSize: 0.7 }).moveTo([2, -1]);
     const detail = new Text('Implementation details', { fontSize: 0.22 }).moveTo([4, -3]);
-    await s.enter(before, after, detail);
+    await s.present({ add: [before, after, detail] });
     s.opening(before, after);
   }
 }

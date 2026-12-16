@@ -169,7 +169,7 @@ export default explain({
       (_st, sh, drawing) => code(drawing, SEARCH_CODE, { at: [0.7, -3.35, 7.55, 2.6], size: 0.34, lit: having(sh, 'codeFocus').codeFocus, key: 'code' }),
       { drawing: s.drawing, place: false },
     );
-    await s.enter(codeView, { runTime: 0.4 });
+    await s.present({ add: codeView, runTime: 0.4 });
 
     const firstResult = run.snapshots[1]!;
     await this.step('first', {

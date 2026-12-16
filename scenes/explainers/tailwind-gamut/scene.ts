@@ -70,9 +70,9 @@ export default explain({
 
     const column = async (texts: readonly string[], legend = curves) => {
       const { made } = sideLines(texts, SIDE[3], ink);
-      await s.enter(...made);
+      await s.present({ add: made });
       const key = radarKey(d, legend, ink);
-      await s.enter(new Group(...key.mobs), { describe: key.describe });
+      await s.present({ add: new Group(...key.mobs), describe: key.describe });
     };
 
     // Prefer notes across the spoke. Measure the actual note, including the frame clamp.
@@ -113,7 +113,7 @@ export default explain({
         const box = d.notePicture(id, text, { side }).box()!;
         return { side, cost: taken.reduce((sum, b) => sum + overlap(box, b), 0) };
       }).reduce((a, b) => b.cost < a.cost ? b : a);
-      await s.change({ shown: { ...this.shown, notes: [...notes, { id, text, side: best.side }] }, runTime: 0.35 });
+      await s.present({ shown: { ...this.shown, notes: [...notes, { id, text, side: best.side }] }, runTime: 0.35 });
     };
 
     // ------------------------------------------------------------------ the opening
@@ -164,7 +164,7 @@ export default explain({
     s.diagramView(d, (_st, shown) => shown);
     // Each comparison states the new curves once. The same IDs drive the edit and legend.
     const compare = async (next: Curve[]) => {
-      await s.change({ shown: {}, runTime: 0.35 });
+      await s.present({ shown: {}, runTime: 0.35 });
       await s.clearOverlays();
       const ops: Record<string, unknown>[] = [];
       if (scale !== SHARE) ops.push({ kind: 'set_config', ...SHARE });

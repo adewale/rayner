@@ -86,7 +86,7 @@ export function motionFixture(defect: Defect) {
         transition: { send },
       });
       await this.step('idle', { title: 'Before any request', caption: 'The client has sent nothing yet.' });
-      await s.enter(post, { describe: () => `A client and a server; ${this.state.sent} requests sent` });
+      await s.present({ add: post, describe: () => `A client and a server; ${this.state.sent} requests sent` });
       await this.step('sent', { title: 'One request', caption: 'The client sends a request; the server answers it.' });
       await this.play(machine.send('send'));
     }

@@ -57,18 +57,18 @@ export default explain({
       accent = s.look.emphasis;
     const old: Shell = { fs: {}, steps: 0 };
     const focus = (lines: number | [number, number]) =>
-      s.change({ shown: { ...this.shown, focus: { lines } }, runTime: 0.4 });
+      s.present({ shown: { ...this.shown, focus: { lines } }, runTime: 0.4 });
     // As the command runs, keep the route already taken and each result beside its command.
     const route = (d: Diagram) => {
       const view = s.diagramView(d, (_, shown) => shown);
       const note = (next: PictureNote) => {
         const notes = [...(this.shown.notes ?? []), next];
-        return s.change({ shown: { ...this.shown, notes }, runTime: 0.45 });
+        return s.present({ shown: { ...this.shown, notes }, runTime: 0.45 });
       };
       const walk = async (hops: [string, string][], color?: string) => {
         await d.walk(hops);
         const marks = { ...this.shown.marks, ...d.trail(hops, color) };
-        await s.change({ shown: { ...this.shown, marks }, runTime: 0.45 });
+        await s.present({ shown: { ...this.shown, marks }, runTime: 0.45 });
       };
       return { view, note, walk };
     };
@@ -89,8 +89,9 @@ export default explain({
       line: 'Two commands, a pipe and a redirect; the shell starts with no files.',
       caption:
         'Read | as “pass this text to the next command” and > as “save the result in a file”. Where can that file live? This teaching shell keeps files in memory, inside a shell value. Other shell libraries can handle writes differently.',
-    }, () => s.enter(line, { runTime: 0.5 }));
-    await s.enter(roles, { runTime: 0.5 });
+      draw: line, runTime: 0.5,
+    });
+    await s.present({ add: roles, runTime: 0.5 });
     await s.code((_, shown) => ({
       key: 'api', at: BOTTOM, size: 0.3, lit: shown.focus,
       lines: [
@@ -121,7 +122,7 @@ export default explain({
         `  ${i ? ' ' : '['}[${args.map(q).join(', ')}]${i === PIPELINE.length - 1 ? ']' : ''},`), `  "${FILE}")`],
     }));
     const builtin = { color: ast.emphasis, as: 'marked' };
-    await s.change({ shown: { ...this.shown, marks: { Echo: builtin, Tr: builtin } }, runTime: 0.45 });
+    await s.present({ shown: { ...this.shown, marks: { Echo: builtin, Tr: builtin } }, runTime: 0.45 });
     await focus([1, PIPELINE.length]);
     await astRoute.note({ id: 'Redirect', text: 'not a command', side: 'below' });
     // ── reduce: stdout threads through the builtins ─────────────────────
@@ -190,13 +191,13 @@ export default explain({
         ],
       };
     });
-    await s.change({
+    await s.present({
       state: { oldShell: old, newShell: run.shell, stdout: run.stdout },
       shown: { ...this.shown, notes: [{ id: 'File', text: q(run.shell.fs[FILE]!), side: 'below' }] },
       runTime: 0.45,
     });
-    await s.change({ shown: { ...this.shown, returned: { row: FILE } }, runTime: 0.4 });
-    await s.change({ shown: { ...this.shown, original: { row: 'files' } }, runTime: 0.4 });
+    await s.present({ shown: { ...this.shown, returned: { row: FILE } }, runTime: 0.4 });
+    await s.present({ shown: { ...this.shown, original: { row: 'files' } }, runTime: 0.4 });
     // ── lookup: names resolve through a policy ──────────────────────────
     const names = [...PIPELINE.map(([name]) => name), 'cat', 'ls'];
     const builtins = names.filter(n => lookup(n) === 'builtin');
@@ -266,7 +267,7 @@ export default explain({
       rows: shellRows(field(st, 'newShell'), newResult),
     }));
     await this.play(new Transform(oldCard, faded(oldCard), { runTime: 0.4 }));
-    await s.change({ shown: { ...this.shown, returned: { row: 'cat stdout' } }, runTime: 0.4 });
+    await s.present({ shown: { ...this.shown, returned: { row: 'cat stdout' } }, runTime: 0.4 });
     this.state.cat = result.stdout;
     // ── lesson: the shell as a chain of values ──────────────────────────
 
@@ -279,7 +280,7 @@ export default explain({
     this.shown = {};
     // The caller's shells, drawn from the session: each command line is an event of a machine whose model is exec.
     this.state = sessionOfShells();
-    const chain = s.view((st, _shown, drawing) => shellsPicture(having(st, 'shells', 'cats'), drawing));
+    const chain = s.view((st, drawing) => shellsPicture(having(st, 'shells', 'cats'), drawing));
     const session = () => having(this.state, 'shells', 'cats');
     // Checked on every frame, and through every transition from every state rayner check reaches: whatever ran, s0
     // is the empty shell the caller started with, in the model and in the picture.
@@ -291,7 +292,7 @@ export default explain({
       if (said.length && said.join(' ') !== `files: ${files(old)}`) return `the picture says s0 holds ${said.join(' ')}`;
       return true;
     });
-    await s.enter(chain, { describe: () => shellsWords(session()), runTime: 0.4 });
+    await s.present({ add: chain, describe: () => shellsWords(session()), runTime: 0.4 });
     // The script's code, its focus bar on the line the lesson runs next: shown, set between replays. The cat
     // command is named once, so each line fits one of the live step's phone close-ups whole and reads there.
     const script: { line: string; event?: BashEvent }[] = [

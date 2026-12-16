@@ -37,6 +37,6 @@ export default class HeadingCloseUp extends Scene {
       }
     if (settingsOf(this).reach === 'into')
       parts.push(new Rectangle({ width: 15.2, height: 8.6, stroke: s.look.soft, strokeWidth: 0.03, fill: 'none' }).moveTo([0, 0.05]));
-    await s.enter(...parts, { describe: 'Six labelled boxes' });
+    await s.present({ add: parts, describe: 'Six labelled boxes' });
   }
 }

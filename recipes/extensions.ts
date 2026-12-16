@@ -41,7 +41,7 @@ export default class ExtensionScene extends Scene {
     const s = stage(this, { heading: false });
     const row = statusRow(['queued', 'running', 'done']);
     await this.step('badges', { caption: 'A custom path and a composite participate in the ordinary animation API.' });
-    await s.enter(row, { runTime: 0.4 });
+    await s.present({ add: row, runTime: 0.4 });
     const middle = row.find('running') as StatusBadge;
     await this.step('rename', { caption: 'Change one label while keeping the same badge and diamond.' });
     const next = middle.label.copy().setText('working');

@@ -58,7 +58,6 @@ export default explain({
   model: (): World => start(),
   shown: {} as Shown,
   async narrative(s) {
-    const world = s.view(drawWorld);
 
     /**
      * What a turn brings with it: the turn, and changed values under "On the table" that say who
@@ -99,6 +98,21 @@ export default explain({
       for (const k of c.keys('to')) if (!c.has(k, 'from') || moved(k) || k === 'turn') back.push(c.enter(k, {}, { runTime: 0.4 }));
       return new Succession([...(out.length ? [new AnimationGroup(out)] : []), c.rest({ runTime: 0.7 }), ...(back.length ? [new AnimationGroup(back)] : [])]);
     };
+    const changed = [
+      ...(roleOf('agent') !== roleOf('you') ? ['role'] : []),
+      ...(authorOf('agent') !== authorOf('you') ? ['author.type'] : []),
+    ];
+    const world = await s.present({ id: 'open', draw: drawWorld, describe: () => sayWorld(this.state, this.shown),
+      title: `Who wrote “${LINES.cold}”?`,
+      line: 'Compare two ways to open the same conversation.',
+      caption: `Here your agent opens with “${LINES.cold}” Imagine starting again and typing those exact words yourself. Both messages come from your side of the table. In Poppy, the Personal Agent Protocol, 201 means the conversation opened. The shop still owes you a reply.`,
+      predict: {
+        prompt: 'Which field changes when the writer switches from your agent to you?',
+        options: ['role', 'author.type', 'Both'],
+        answer: changed.length === 2 ? 'Both' : changed[0]!,
+      },
+    });
+
     const machine = new Machine(this, {
       events: TABLE_EVENTS,
       labels: {
@@ -151,20 +165,6 @@ export default explain({
     });
     const { after, play } = storyPlayer(machine, STEPS);
 
-    const changed = [
-      ...(roleOf('agent') !== roleOf('you') ? ['role'] : []),
-      ...(authorOf('agent') !== authorOf('you') ? ['author.type'] : []),
-    ];
-    await s.present({ id: 'open', draw: world, describe: () => sayWorld(this.state, this.shown),
-      title: `Who wrote “${LINES.cold}”?`,
-      line: 'Compare two ways to open the same conversation.',
-      caption: `Here your agent opens with “${LINES.cold}” Imagine starting again and typing those exact words yourself. Both messages come from your side of the table. In Poppy, the Personal Agent Protocol, 201 means the conversation opened. The shop still owes you a reply.`,
-      predict: {
-        prompt: 'Which field changes when the writer switches from your agent to you?',
-        options: ['role', 'author.type', 'Both'],
-        answer: changed.length === 2 ? 'Both' : changed[0]!,
-      },
-    });
     await play();
 
     const offer = after.find(w => w.said?.line === 'offer')!.said!;
@@ -216,15 +216,15 @@ export default explain({
       line: 'A mismatch looks like no conversation at all.',
       caption:
         'Suppose the Company Agent had needed your account. It adds an authorization event; your agent signs you in and carries on in the same conversation with an access token. From then on the conversation belongs to agent.example, User ID usr_Q7c1vK and account A, whatever Session asks. Signed out, the agent gets a challenge to sign in again. Another User ID, or account B, gets 404, as if it did not exist.',
+      shown: { owner: true }, runTime: 0.8,
     });
-    await s.change({ shown: { owner: true }, runTime: 0.8 });
 
     await s.present({ id: 'close',
       title: 'The original conversation resumes',
       line: 'A closed chat can still have an exchange in progress.',
       caption: 'Your agent waits for the reply before closing the small table, since a close can drop an unprocessed message. Closing the chat leaves the exchange intact. Return to “Read the two marks”. Press “Company asks for you”, then “Agent writes” to decline. Which role and author appear? How does the table differ when you agree?',
+      shown: {}, runTime: 0.6,
     });
-    await s.change({ shown: {}, runTime: 0.6 });
     await play();
     machine.offer();
   },

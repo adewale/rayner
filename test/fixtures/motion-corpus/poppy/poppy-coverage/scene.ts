@@ -179,7 +179,7 @@ export default class Coverage extends Scene {
       caption:
         'You ask your agent to close your account at example.com. It tries the API, the website and the shop’s own agent, finds no way, and gives up. The shop sees only a visitor who left. Poppy tells an agent to read the shop’s task list before it starts; this one skipped it. What would the list have said? Try “Read the shop’s list” here, or continue through the explanation.',
     });
-    await s.enter(world, { describe: () => sayWorld(this.state) });
+    await s.present({ add: world, describe: () => sayWorld(this.state) });
     await this.play(machine.sendSequence(STORY.slice(0, 1)));
     machine.offer();
 

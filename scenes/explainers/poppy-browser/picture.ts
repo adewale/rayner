@@ -207,7 +207,7 @@ export function sayWorld(w: World, shown: Shown): string {
 // The world.
 
 /** The state as its picture: agent, browser and Company, the rack of codes, and the last answer. */
-export function drawWorld(w: World, shown: Shown, s: DrawContext): Group {
+export function drawWorld(w: World, s: DrawContext, shown: Shown): Group {
   const parts = keyedParts(), last = w.last, report = reportOf(w), teeth = teethOf(w.signIn);
 
   // Your agent: its station, with its seal and its key (or the empty slot for one).

@@ -61,7 +61,6 @@ export default explain({
   async narrative(s) {
     const { flow } = this.state, device = flow === 'device', story = stepsOf(flow);
 
-    const world = s.view(drawWorld);
 
     type Pt = [number, number];
     type C = Choreography;
@@ -238,6 +237,13 @@ export default explain({
     };
 
     const collectLabel = device ? 'Agent polls' : 'Code comes back';
+    const world = await s.present({ id: 'password', draw: drawWorld, describe: () => sayWorld(this.state, this.shown),
+      title: 'The shortcut: hand over your password',
+      line: 'Can you let the agent look at your order before letting it change it?',
+      caption:
+        'You ask your AI agent to exchange a jacket at example.com. If it signs in with your password, the shop sees both of you as the same customer. If the shop wants to stop that agent, it can only block it entirely. It has no separate permissions to withdraw. How could you take away the agent’s access and keep your own? Poppy, the Personal Agent Protocol, gives you that choice.',
+    });
+
     const machine = new Machine(this, {
       events: SIGN_IN_EVENTS,
       labels: {
@@ -292,12 +298,6 @@ export default explain({
     const firstKey = answers.find(answer => answer?.kind === 'tokens');
     if (!firstKey) throw new Error('the story expected tokens');
 
-    await s.present({ id: 'password', draw: world, describe: () => sayWorld(this.state, this.shown),
-      title: 'The shortcut: hand over your password',
-      line: 'Can you let the agent look at your order before letting it change it?',
-      caption:
-        'You ask your AI agent to exchange a jacket at example.com. If it signs in with your password, the shop sees both of you as the same customer. If the shop wants to stop that agent, it can only block it entirely. It has no separate permissions to withdraw. How could you take away the agent’s access and keep your own? Poppy, the Personal Agent Protocol, gives you that choice.',
-    });
 
     await this.step('ask', device
       ? {

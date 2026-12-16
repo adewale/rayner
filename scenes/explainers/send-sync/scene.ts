@@ -95,7 +95,7 @@ export default explain({
      */
     const locator = async (here: Quadrant) => {
       this.state.here = here;
-      await s.enter((state, drawing) => quadrantMap(field(state, 'here'), drawing.look), {
+      await s.present({ add: (state, drawing) => quadrantMap(field(state, 'here'), drawing.look),
         describe: () => `Map of the four quadrants, “${QUADRANT[field(this.state, 'here')]}” filled`
       });
     };
@@ -115,7 +115,7 @@ export default explain({
     const wrap = async (inside: Layer, outside: Layer, previous?: MapView) => {
       const d = previous ?? await start([inside]);
       if (previous) {
-        await s.change({ shown: {} });
+        await s.present({ shown: {} });
       }
       const from = previous ? valueName(inside.name) : inside.name;
       const to = valueName(outside.name);
@@ -136,12 +136,12 @@ export default explain({
       // Words drawn from the state are a view of it; fixed words are just words.
       words: readonly string[] | ((st: SendSyncState) => readonly string[]),
     ) => {
-      await s.change({ shown: { ...this.shown, notes: [{
+      await s.present({ shown: { ...this.shown, notes: [{
         id: `point:${point.name}:label`, text: `Send: ${yesNo(point.send)}, Sync: ${yesNo(point.sync)}`, side: 'below', size: SIZE,
       }] } });
-      await s.enter(typeof words === 'function'
+      await s.present({ add: typeof words === 'function'
         ? (state) => new Group(...lines(words(state), RIGHT[3]))
-        : new Group(...lines(words, RIGHT[3])));
+        : new Group(...lines(words, RIGHT[3])) });
       await locator(point.quadrant);
     };
 
@@ -173,7 +173,7 @@ export default explain({
         '        implement `Send`',
       ],
     }));
-    await s.change({ shown: { ...this.shown, focus: { lines: [OPENING.length + 2, OPENING.length + 5], as: 'the two traits' } } });
+    await s.present({ shown: { ...this.shown, focus: { lines: [OPENING.length + 2, OPENING.length + 5], as: 'the two traits' } } });
     this.state.opening = openRun;
 
     // ------------------------------------------------------------------ the two questions
@@ -191,8 +191,7 @@ export default explain({
     const labels = Object.keys(QUADRANT).map(q => `quadrant-label:${q}`);
     const parts = (point: Layer) => [`point:${point.name}`, `point:${point.name}:label`];
     let map = await start(singles, labels);
-    await s.enter(
-      ...lines(
+    await s.present({ add: lines(
         [
           { text: 'Send', head: true },
           'Can a value move to another thread?',
@@ -200,8 +199,7 @@ export default explain({
           'Can two threads share a &T to it at once?',
         ],
         RIGHT[3],
-      ),
-    );
+      ) });
     this.state.singles = Object.fromEntries(singles.map((p) => [p.name, { send: p.send, sync: p.sync }]));
 
     // ------------------------------------------------------------------ the culprit, then the aha
@@ -257,7 +255,7 @@ export default explain({
         map = await start(singles, [...labels, ...parts(cellLayer)]);
       } else {
         await s.clearOverlays();
-        if (this.shown.notes) await s.change({ shown: {} });
+        if (this.shown.notes) await s.present({ shown: {} });
       }
       const d = map;
       await s.liveDiagram(d, async () => {
@@ -326,7 +324,7 @@ export default explain({
         'unsafe impl<T: Send> Sync for Mutex<T> {}',
       ],
     })));
-    await s.change({ shown: { ...this.shown, focus: {
+    await s.present({ shown: { ...this.shown, focus: {
       lines: [ctors.includes('Arc') ? 1 : 4, ctors.includes('Mutex') ? 5 : 2],
       as: ctors.length > 1 ? 'both wrappers' : 'this wrapper',
     } } });
@@ -387,19 +385,19 @@ export default explain({
       caption: `Match the point for ${run.name} to the two rows. Both examples need a Send closure. That means a move closure that owns x is Send only if x is Send. The scoped closure here carries &x, so its row follows Sync. rustc 1.99.1 ${run.spawnMove ? 'accepts' : 'rejects'} the move and ${run.scopeBorrow ? 'accepts' : 'rejects'} the borrow. Choose Cell as T and switch between Arc and Arc<Mutex<T>>. Which wrapper changes what the threads can do?`,
     });
     await s.clearOverlays();
-    await s.change({ shown: {
+    await s.present({ shown: {
       marks: { [`point:${valueName(run.name)}`]: { color: both ? s.look.good : s.look.bad, as: both ? 'accepted' : 'rejected' } },
     } });
     this.state.threads = run;
     // Match the lines' left edge rather than centring this narrow card in the column.
-    await s.enter((st, drawing) => {
+    await s.present({ add: (st, drawing) => {
       const { spawnMove, scopeBorrow } = field(st, 'threads');
       const result = card(drawing, [
         ['move x, needs Send', yesNo(spawnMove)],
         ['share &x, needs Sync', yesNo(scopeBorrow)],
       ], { at: RIGHT, align: 'top', size: SIZE, title: 'Compiles?' });
       return result.shift([RIGHT[0] + 0.1 - result.box()![0], 0]);
-    });
+    } });
     await locator(layers.at(-1)!.quadrant);
   },
 });

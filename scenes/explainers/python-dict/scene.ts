@@ -80,7 +80,7 @@ export default explain({
     const play = async (policy: DictPolicy) => {
       await s.clear({ runTime: 0.18 });
       this.state = dictStart(policy);
-      const pictures = s.view((st, _shown, drawing) => picture(drawing, stateView(st)));
+      const pictures = s.view((st, drawing) => picture(drawing, stateView(st)));
       const machine = new Machine(this, {
         events: DICT_EVENTS,
         next: dictNext,

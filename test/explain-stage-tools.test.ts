@@ -75,7 +75,7 @@ test('focus zooms onto a target below the heading, which stays put on screen at 
       const s = stage(this);
       await this.step('one', { title: 'Close up', line: 'The heading holds still.' });
       home = s.heading.box()!;
-      await s.enter(this.target, { describe: 'a box' });
+      await s.present({ add: this.target, describe: 'a box' });
       await s.focus(this.target, { margin: 0.2 });
       await this.wait(0.2);
       await s.focus('all');
@@ -106,7 +106,7 @@ test('carry shrinks an object into a box, never enlarges it, and glides there', 
     override async construct() {
       const s = stage(this);
       await this.step('one', { title: 'Carry' });
-      await s.enter(this.big, this.small, { describe: 'two boxes' });
+      await s.present({ add: [this.big, this.small], describe: 'two boxes' });
       await s.carry(this.big, [-7, 1, -4, 3]);
       await s.carry(this.small, [3, -3, 7, 1]);
     }
@@ -126,11 +126,11 @@ test('annotations keep their words and rest without text problems', async () => 
       const s = stage(this);
       await this.step('one', { title: 'Annotate' });
       const box = new Rectangle({ width: 2, height: 1 }).moveTo([0, -1]);
-      await s.enter(box, { describe: 'a box' });
+      await s.present({ add: box, describe: 'a box' });
       const d = dimension(s.drawing, [-1, -1.5], [1, -1.5], '2 units', { offset: -0.3 });
       const p = pin(s.drawing, [1, -0.5], { label: 'corner' });
       const c = callout(s.drawing, box, 'a box', { side: 'left' });
-      await s.enter(d, p, c);
+      await s.present({ add: [d, p, c] });
       assert.ok(d.family().some((m) => m instanceof Text && m.text === '2 units'));
       assert.ok(c.family().some((m) => m instanceof Text && m.text === 'a box'));
     }
@@ -223,8 +223,8 @@ test("a step's line is in the page transcript, without an empty paragraph when a
   await writeFile(
     join(folder, 'lined.ts'),
     `import{Scene,Rectangle}from'rayner';import{stage}from'rayner/explain';export default class L extends Scene{static meta={id:'lined',title:'Lined'};async construct(){const s=stage(this);
-await this.step('one',{title:'First',line:'A line & a <tag>.',caption:'The first caption.'});await s.enter(new Rectangle(),{describe:'a box'});
-await this.step('two',{title:'Second',caption:'No line here.'});await s.enter(new Rectangle().shift([3,0]),{describe:'another box'});}}`,
+await this.step('one',{title:'First',line:'A line & a <tag>.',caption:'The first caption.'});await s.present({ add: new Rectangle(), describe:'a box' });
+await this.step('two',{title:'Second',caption:'No line here.'});await s.present({ add: new Rectangle().shift([3,0]), describe:'another box' });}}`,
   );
   const project = await collectProject(join(folder, 'lined.ts'));
   const { html } = await buildExplainer(project, join(folder, 'lined.html'));
@@ -248,7 +248,7 @@ test("engine defaults take the stage's palette: an axis, outlines and text drawn
       const axes = new Axes({ xRange: [0, 4, 1], yRange: [0, 2, 1], width: 4, height: 2, xLabel: 't' });
       const text = new Text('plain'), given = new Text('given', { color: '#123456' }).shift([3, 0]);
       const outline = new SurroundingRectangle(given), ring = new Circumscribe(text, { keep: true });
-      await s.enter(axes, text, given, outline, { describe: 'an axis and two words' });
+      await s.present({ add: [axes, text, given, outline], describe: 'an axis and two words' });
       await this.play(ring);
       seen = {
         axis: axes.xAxis.line.style.stroke, label: axes.xLabel!.children[0]!.style.fill, outline: outline.style.stroke,
@@ -287,7 +287,7 @@ test('a plain code block stays described through successive diff replacements an
   const unrelated = new Code(['outside']);
   const picture = () => scene.derivedJson().picture;
   scene.add(unrelated);
-  await s.enter(a);
+  await s.present({ add: a });
   await scene.play(new TransformDiff(a, b));
   assert.deepEqual(picture(), { entries: [{ what: '1 label', items: ['x = 2'] }] });
   await scene.play(new TransformDiff(b, c));
@@ -309,9 +309,9 @@ test('diff registration leaves custom descriptions, parent groups and untracked 
     const a = new Code(['before']), b = new Code(['after']);
     if (mode === 'untracked') scene.add(a);
     else if (mode === 'child') scene.add(new Group(s.keep(a)));
-    else if (mode === 'parent') await s.enter(new Group(a));
-    else if (mode === 'source') await s.enter(a, { describe: 'Only the original' });
-    else await s.enter(a);
+    else if (mode === 'parent') await s.present({ add: new Group(a) });
+    else if (mode === 'source') await s.present({ add: a, describe: 'Only the original' });
+    else await s.present({ add: a });
     if (mode === 'explicit') s.keep(b, { describe: 'Author’s description' });
     const options = { replace: mode !== 'in-place', fromCopy: mode === 'copy' };
     await scene.play(new TransformDiff(a, b, options));
@@ -338,7 +338,7 @@ test('the last diff frame names exactly the landed lines even when there is no c
       const a = new Code(['const n = 5', 'n < 5  // false']);
       const b = new Code(['const n = 5', 'n < 6  // true']);
       await this.step('before');
-      await s.enter(a, { runTime: 0.2 });
+      await s.present({ add: a, runTime: 0.2 });
       await this.step('edit');
       await this.play(new TransformDiff(a, b, { runTime: 0.5 }));
     }

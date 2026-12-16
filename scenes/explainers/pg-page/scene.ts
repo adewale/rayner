@@ -148,7 +148,7 @@ export default explain({
     this.state.pair = [narrow, wide].map((x) => ({ label: x.label, valueBytes: valueBytes(x) }));
     // The free space the empty page records, said in it.
     const freeLabel = s.view((state) => drawEmptyFree(field(state, 'empty').free, colours));
-    await s.enter(outline, header, headerLabel, freeLabel, pageSize, { describe: pageWords });
+    await s.present({ add: [outline, header, headerLabel, freeLabel, pageSize], describe: pageWords });
     /** A callout drawn from the state, drawn in and kept. */
     const calloutOf = async (draw: (st: PgState) => Group) => {
       const v = s.view(draw);
@@ -200,11 +200,10 @@ export default explain({
       RX = 1.7,
       TOP = 2.35;
     const rowAt = (shown: PgShown): [number, number] => (shown.grid === 'left' ? [LX, TOP] : [GX, GY]);
-    const row = s.view((state) => drawFirstRow(field(state, 'row'), colours));
-    const mine = s.view((state, shown) => drawTupleGrid(field(state, 'tuple'), ...rowAt(shown), colours));
+    const mine = s.view((state, _, shown) => drawTupleGrid(field(state, 'tuple'), ...rowAt(shown), colours));
     const keys = s.view((state) => drawKeyGroup(field(state, 'tuple'), GX + 8 * CELL + 0.45, GY - 0.25, colours));
-    await s.enter(row, { describe: pageWords });
-    await s.enter(mine, keys, { describe: () => gridWords(field(this.state, 'tuple')) });
+    const row = await s.present({ add: (state) => drawFirstRow(field(state, 'row'), colours), describe: pageWords });
+    await s.present({ add: [mine, keys], describe: () => gridWords(field(this.state, 'tuple')) });
     // pageinspect on Postgres 18.6 (heap_page_items and page_header of block 0 after one insert),
     // each value said where it points: the new free-space edges, the pointer's target and the data's start.
     const byte = (v: View, x: TupleState, i: number) => v.current.family().find((m) => m.key === `pg-byte:${x.column}:${i}`)!;
@@ -266,8 +265,7 @@ export default explain({
     await this.play(mine.animate.shift([LX - GX, TOP - GY]), { runTime: 0.6 });
     this.shown.grid = 'left';
     /** The titles and keys of both tuples, with the other type's grid on the right. */
-    const pair = s.view((state) => drawPair(field(state, 'tuples'), LX, RX, TOP, colours));
-    await s.enter(pair, { describe: () => gridWords(field(this.state, 'tuples')[1]) });
+    const pair = await s.present({ add: (state) => drawPair(field(state, 'tuples'), LX, RX, TOP, colours), describe: () => gridWords(field(this.state, 'tuples')[1]) });
     // Where the two differ: the bytes one type uses for its value and the other leaves as padding.
     const [ours, other] = field(this.state, 'tuples');
     // Compare through the longer allocation. With text, one tuple ends
@@ -326,7 +324,7 @@ export default explain({
     s.diagramView(whyPie, (_state, sh) => ({
       marks: Object.fromEntries(field(sh, 'pie').marked.map((id) => [id, { color: whyPie.emphasis, as: 'too small for another row' }])),
     }));
-    await s.change({ shown: { ...this.shown, pie: { marked: ['slice:Free space'] } }, runTime: 0.45 });
+    await s.present({ shown: { ...this.shown, pie: { marked: ['slice:Free space'] } }, runTime: 0.45 });
     // The arithmetic, from the full page's row count, the row's cost and what the why step records.
     await s.card(state => {
       const { empty, full, row, why } = having(state, 'empty', 'full', 'row', 'why');

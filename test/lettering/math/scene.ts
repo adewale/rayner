@@ -6,7 +6,7 @@ export default class Example extends Scene {
     const s = stage(this, {heading: false});
     await this.step('example', {title: "Math", caption: "Math"});
     const half = new MathTex("\\frac{1}{2}+x^2", {color: s.look.ink});
-    await s.enter(half);
+    await s.present({ add: half });
     await this.step('morph', {title: "A morph", caption: "The same glyphs, paired by shape, move to their new places."});
     const more = new MathTex("x^2+\\frac{1}{2}", {color: s.look.ink});
     await this.play(new Transform(half, more, { match: 'shapes' }));
@@ -24,6 +24,6 @@ export default class Example extends Scene {
       new MathTex("\\int_0^1 x^2\\,dx=\\frac{1}{3}", ink),
       new MathTex("\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}\\begin{pmatrix}x\\\\y\\end{pmatrix}", ink),
     ).arrange([0, -1], 0.45);
-    await s.enter(forms, {describe: 'The quadratic formula, the sum of 1 to n, the integral of x squared from 0 to 1, and a 2 by 2 matrix times a vector.'});
+    await s.present({ add: forms, describe: 'The quadratic formula, the sum of 1 to n, the integral of x squared from 0 to 1, and a 2 by 2 matrix times a vector.' });
   }
 }

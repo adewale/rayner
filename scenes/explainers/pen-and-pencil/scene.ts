@@ -180,7 +180,7 @@ export default explain({
     const source = code(s.drawing, WORLD.split('\n'), { at: [-7.55, 1.2, -2.95, 2.75], size: 0.3 });
     const opening = freeAt(-1.5);
     const tally0 = tallyLine(misses.length, wordCountFree, s.look.ink);
-    await s.enter(source, opening, tally0, {
+    await s.present({ add: [source, opening, tally0],
       describe: `The timeline’s four lines of text, and below them the timeline drawn by a hand that sets off each line from where the last stopped: its boxes, rings and strings wander from left to right, and ${misses.length} of the ${wordCountFree} words, outlined in red, stick out of their boxes.`,
     });
     s.opening(opening);
@@ -199,10 +199,10 @@ export default explain({
     });
     // The timeline's text stays in view in a corner while the layout it became arrives.
     const corner = code(s.drawing, WORLD.split('\n'), { at: [-7.55, 1.5, -2.95, 2.75], size: 0.3 });
-    await s.enter(corner);
+    await s.present({ add: corner });
     const d = await s.show({ source: WORLD }, { box: CHART_BOX });
     s.diagramView(d, (_, shown) => shown);
-    await s.change({ shown: { ...this.shown, marks: { [`period:period-${FOCUS}`]: { color: d.emphasis, as: 'measured' } } }, runTime: 0.45 });
+    await s.present({ shown: { ...this.shown, marks: { [`period:period-${FOCUS}`]: { color: d.emphasis, as: 'measured' } } }, runTime: 0.45 });
     const [ex0, ey0, ex1] = focus.event.box;
     const width = s.keep(dimension(s.drawing, [ex0, ey0], [ex1, ey0], `${fmt(ex1 - ex0, 2)} units`, { offset: -0.3 }));
     await this.play(new Create(width, { runTime: 0.6, lagRatio: 0.1 }));
@@ -214,7 +214,7 @@ export default explain({
     });
     await drop(width);
     // The mark goes first, then the diagram fades; hide fades the view that shows it.
-    await s.change({ shown: {}, runTime: 0.3 });
+    await s.present({ shown: {}, runTime: 0.3 });
     await d.hide();
     const traced = await s.sketch(construction, {
       tool: 'pencil',
@@ -245,7 +245,7 @@ export default explain({
     // Midnight's marker stays in blue; the rest of the construction is set aside so no line crosses the heading.
     // The ring as a pale band several ink widths wide, so the blue still shows either side of the ink.
     const ring = ringBand(focus);
-    await s.enter(ring, markerMarks(focus), {
+    await s.present({ add: [ring, markerMarks(focus)],
       runTime: 0.2,
       describe: 'Midnight’s marker in blue construction pencil: its ring as a pale band, the dot inside and the string below',
     });
@@ -320,9 +320,9 @@ export default explain({
       title: `Traced on fixed marks, all ${wordCountFree} words stay in their boxes`,
       line: 'Top: the opening’s drawing. Bottom: the same chart traced on its marks.',
       caption: `Above, every error rode along into the lines after it. Keep just the rail error and each later box shifts ${fmt(offsets[0]!)} units. Exact moves preserve the offset without multiplying it. That leaves ${escaped} of ${wordCountFree} labels outside. Below, each stroke starts at a fixed mark. The ink still wobbles, but the rail can no longer drag Dawn along with it.`,
-    }, () => s.enter(heads, freePanel, tracedPanel, {
+      draw: [heads, freePanel, tracedPanel],
       describe: `Two drawings of the timeline. Above, drawn by a hand that sets off each line from where the last stopped: the boxes, rings and strings wander from left to right, and ${misses.length} of the ${wordCountFree} words, outlined in red, stick out of their boxes. Below, the same chart traced on the layout’s marks, every word inside its box.`,
-    }));
+    });
     s.opening(freePanel, tracedPanel);
     this.state.freehand = { singleMisses: escaped, singleOffsets: offsets, misses: misses.length, words: wordCountFree, maxOff: Number(fmt(maxOff)) };
   },

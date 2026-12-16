@@ -161,7 +161,7 @@ export default class Refusals extends Scene {
       line: 'Predict: what should your agent do next?',
       caption: `Your agent sends the jacket exchange from chapter 1, with its seal and its key. This morning the Company turns the ticket back with a slip: ${expired.refused.status} ${expired.refused.error}, about the key. The key expired overnight. The agent could send it again, start a new Session, or ask you to sign in. Which would you do? The slip already says.`,
     });
-    await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
+    await s.present({ add: world, describe: () => sayWorld(this.state, this.shown) });
     await this.play(machine.sendSequence(STORY.slice(0, 1)));
 
     await this.step('slip', {

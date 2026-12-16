@@ -771,7 +771,7 @@ test('exploration checks a machine on the stage where it last played, not the st
       // A later step clears the lamp away and shows something else.
       if (!within) await this.step('later', { caption: 'Something else.' });
       await s.clear();
-      await s.enter(new Text('the end', { fontSize: 0.5 }), { describe: 'The end' });
+      await s.present({ add: new Text('the end', { fontSize: 0.5 }), describe: 'The end' });
     }
   };
   // Cleared as the step where it played ends, the lamp is gone: exploration says so rather than checking nothing.

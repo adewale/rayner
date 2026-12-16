@@ -80,13 +80,13 @@ export default explain({
     this.shown.lit = null;
     // Both cards enter together without a slide, then keep their own columns through updates.
     const logical = (place: typeof layout.start | typeof layout.end) =>
-      s.view((st, sh, drawing) => card(drawing, [['Field', having(st, 'field').field]], {
+      s.view((st, drawing, sh) => card(drawing, [['Field', having(st, 'field').field]], {
         ...CARD, ...place, key: `${place.at}-card`,
         title: place.at === 'start' ? `Start, ${direction}` : `End, own ${place.direction}`,
         lit: sh.lit == null ? null : { row: sh.lit, as: 'updated' },
       }));
     const start = logical(layout.start), end = logical(layout.end);
-    await s.enter(start, end);
+    await s.present({ add: [start, end] });
     const stopMeasuringStart = this.addJson(() => ({ startLabelSide: layoutOf(start.current).name }));
     const measure = () => {
       s.opening(start, end);
@@ -123,7 +123,7 @@ export default explain({
     const rows = [['Field', this.state.field]] as const;
     const left = card(s.drawing, rows, { at: 'left', key: 'left-card', ...CARD, title: `Left, ${direction}` });
     const right = card(s.drawing, rows, { at: 'right', key: 'right-card', ...CARD, title: `Right, ${direction}` });
-    await s.enter(left, right);
+    await s.present({ add: [left, right] });
     s.opening(left, right);
     this.state.cards = { left: layoutOf(left), right: layoutOf(right) };
   },

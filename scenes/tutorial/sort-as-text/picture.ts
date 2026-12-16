@@ -15,7 +15,7 @@ const numberBox = (s: DrawContext, text: string, at: [number, number], key: stri
  * no compare function the sorted row shows each number as the string sort() compares, in quotes.
  * Every box is keyed by its number, so when a number joins, the boxes it passes slide aside.
  */
-export function drawSort(st: State, _shown: object, s: DrawContext): Group {
+export function drawSort(st: State, s: DrawContext): Group {
   const parts = keyedParts(), t = tones(s);
   const across = row(st.values.length);
   parts.add(label(s, 'The array', { at: [0, 1.5], color: t.soft }), 'array:name');

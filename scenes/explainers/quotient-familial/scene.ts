@@ -184,7 +184,7 @@ export default explain({
       };
     });
     const showFlow = async (change: Partial<FlowShown>) => {
-      await s.change({ shown: { ...this.shown, flow: { ...flowOf(this.shown), ...change } } });
+      await s.present({ shown: { ...this.shown, flow: { ...flowOf(this.shown), ...change } } });
     };
     /** The pipeline's hops walked, the token first, then the trail they leave added to the state. */
     const walkFlow = async (hops: [string, string][], change: Partial<FlowShown> = {}, parallel = false) => {
@@ -201,7 +201,7 @@ export default explain({
         marks: Object.fromEntries(field(sh, name).map((id) => [id, { color: d.emphasis, as }])),
       }));
       return async (marked: string[]) => {
-        await s.change({ shown: { ...this.shown, [name]: marked } });
+        await s.present({ shown: { ...this.shown, [name]: marked } });
       };
     };
     /** A chart hidden: its view fades with its marks, and they leave `shown`. */
@@ -336,18 +336,17 @@ export default explain({
     // Two rulers on one scale of euros, each cut at the barème's thresholds and coloured by rate.
     this.state.tranches = rep;
     // Both rulers are one view of the tranches, the income, its parts and its quotient.
-    const regles = s.view((state, _shown, drawing) => {
+    const ligne = (cle: 'entier' | 'parts') =>
+      field(this.state, 'tranches').filter((t) => t[cle] > 0)
+        .map((t) => `${eur2(t[cle])} à ${pourcent(t.rate)}`)
+        .join(', ');
+    const regles = await s.present({ add: (state, drawing) => {
         const st = having(state, 'tranches', 'parts', 'quotient');
         return new Group(
           drawRegle(st, 'entier', `Revenu entier, ${rniTexteDe(st.rni)}`, -1.5, drawing.look),
           drawRegle(st, 'parts', `Par parts, ${partsTexte(st.parts)} × ${eur2(st.quotient)}`, -2.95, drawing.look),
         );
-      });
-    const ligne = (cle: 'entier' | 'parts') =>
-      field(this.state, 'tranches').filter((t) => t[cle] > 0)
-        .map((t) => `${eur2(t[cle])} à ${pourcent(t.rate)}`)
-        .join(', ');
-    await s.enter(regles, {
+      },
       describe: () =>
         `Deux barres de ${rniTexteDe(this.state.rni)} à la même échelle, coupées par tranche du barème${deux} revenu entier, ${ligne('entier')}${pv} par parts, ${ligne('parts')}.`,
     });
@@ -568,7 +567,7 @@ export default explain({
         key: 'bareme',
       };
     });
-    await s.change({ shown: { ...this.shown, bareme: 2025 }, runTime: 0.9 });
+    await s.present({ shown: { ...this.shown, bareme: 2025 }, runTime: 0.9 });
     this.state.impot2025 = r25.impot;
     // The thresholds, rates and parameters are the same in every scenario; the household's tax is its state.
     await s.card(state => {

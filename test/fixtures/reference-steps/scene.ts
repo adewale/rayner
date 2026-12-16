@@ -33,8 +33,8 @@ export default class References extends Scene {
         kind: settingsOf(this).case === 'all' || detail ? 'detail' : 'main',
       });
       await s.clear();
-      if (detail) await s.enter(new Rectangle({ width: 4, height: 2, fill: '#ff0044', stroke: 'none' }));
-      await s.enter(new Text(id, { fontSize: 1, color: s.look.ink }));
+      if (detail) await s.present({ add: new Rectangle({ width: 4, height: 2, fill: '#ff0044', stroke: 'none' }) });
+      await s.present({ add: new Text(id, { fontSize: 1, color: s.look.ink }) });
     }
   }
 }

@@ -252,7 +252,7 @@ export function speakerAt(w: World): Vec | null {
 }
 
 /** The state as its picture. */
-export function drawWorld(w: World, shown: Shown, s: DrawContext): Group {
+export function drawWorld(w: World, s: DrawContext, shown: Shown): Group {
   const parts = keyedParts();
   const direct = openDirectOf(w), active = activeOf(w), seats = seatsOf(w);
   const back = !!direct, paused = back || !!w.main?.closed;

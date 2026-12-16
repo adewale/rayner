@@ -258,7 +258,7 @@ test('actual MCP and later credential histories paint one square service key wit
   const mcp=next(base,'mcp'),oldCopy=next(base,'old-copy');assert.ok(!isRefusal(mcp)&&!isRefusal(oldCopy));
   const answered=next(oldCopy,'answer');assert.ok(!isRefusal(answered));let checked=0;
   for(const [name,state] of [['mcp',mcp],['old-copy,answer',answered]] as const){
-    const scene=new (await import('../../../src/index.ts')).Scene({async frame(){}});scene.colors={...scene.colors,paper:PALETTE.paper};scene.add(drawWorld(state,{},drawContext({palette:PALETTE})));
+    const scene=new (await import('../../../src/index.ts')).Scene({async frame(){}});scene.colors={...scene.colors,paper:PALETTE.paper};scene.add(drawWorld(state,drawContext({palette:PALETTE}),{}));
     const owners=name==='mcp'?['ticket','agent:mcp-key']:['agent:mcp-key'];
     for(const ownerKey of owners){
       const owner=scene.familyMembers().find(part=>part.key===ownerKey)!;assert.ok(owner);

@@ -312,7 +312,7 @@ export default class SignIn extends Scene {
       caption:
         'You want your agent to exchange a jacket at example.com, and that needs your account. The quick way is to give the agent your password and let it sign in on the website as you. Then the Company sees you, not an agent. It cannot limit what the agent does, and if the agent misbehaves, it can only block it entirely. Poppy’s sign-in is there so the agent does not need your password.',
     });
-    await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
+    await s.present({ add: world, describe: () => sayWorld(this.state, this.shown) });
 
     const asked = device ? idx('approve-read') : 1;
     await this.step('ask', device

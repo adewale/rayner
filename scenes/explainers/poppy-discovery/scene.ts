@@ -47,7 +47,6 @@ export default explain({
   ...POPPY_STAGE,
   model: (): World => start(),
   async narrative(s) {
-    const world = s.view(drawWorld);
 
     /** Parts only the new picture has, brought in one after another in this order, where present. */
     const bring = (c: Choreography, keys: readonly string[], create: readonly string[] = []): Beat[] =>
@@ -93,6 +92,12 @@ export default explain({
       ]);
     };
 
+    const world = await s.present({ id: 'stranger', draw: drawWorld, describe: () => sayWorld(this.state),
+      title: 'Anyone can copy the shop’s file',
+      line: 'Which claim checks out, which fails and which is still open?',
+      caption: 'Compare three visits. The sign-in service lists example.com and leaves evil.example off its list. On a later visit to example.com, the shop’s own metadata request times out before the agent can check the service. Which visits give the agent enough evidence to proceed? Poppy, the Personal Agent Protocol, starts with the shop’s own file.',
+    });
+
     const machine = new Machine(this, {
       events: EVENTS,
       labels: {
@@ -122,11 +127,6 @@ export default explain({
       return result;
     };
 
-    await s.present({ id: 'stranger', draw: world, describe: () => sayWorld(this.state),
-      title: 'Anyone can copy the shop’s file',
-      line: 'Which claim checks out, which fails and which is still open?',
-      caption: 'Compare three visits. The sign-in service lists example.com and leaves evil.example off its list. On a later visit to example.com, the shop’s own metadata request times out before the agent can check the service. Which visits give the agent enough evidence to proceed? Poppy, the Personal Agent Protocol, starts with the shop’s own file.',
-    });
 
     await s.present({ id: 'read',
       title: 'Who served the file?',

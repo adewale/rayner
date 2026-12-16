@@ -127,14 +127,13 @@ export default explain({
       caption: `Regular ends at the Garamond ruler’s ${advances.Regular!.toFixed(2)} units. Keep the ring ${GAP} beyond that point and change the text to Bold. What gap remains? Bold advances ${extra.toFixed(2)} units farther, leaving about ${(GAP - extra).toFixed(2)}. Even within one family, measure the cut you draw.`,
     });
     this.state = { ...rulers, advances };
-    const rows = s.view((st, _, ctx) => drawCuts(having(st, 'advances'), ctx));
-    s.opening(rows);
-    await s.enter(rows, {
+    const rows = await s.present({ add: (st, ctx) => drawCuts(having(st, 'advances'), ctx),
       describe: () =>
         `The same words in three EB Garamond cuts: ${Object.entries(having(this.state, 'advances').advances)
           .map(([cut, advance]) => `${cut}, advance ${advance.toFixed(2)}`)
           .join('; ')}. Each cut was requested and captured from its own source font.`,
     });
+    s.opening(rows);
 
     // 5. The same rule for a diagram: its boxes come from whichever widths the layout measured.
     const d = await s.present({ id: 'diagram',
@@ -171,7 +170,7 @@ export default explain({
         return [text, (run.width ?? natural) / natural];
       }),
     );
-    await s.change({ state: { ...this.state, stretch }, runTime: 0.35 });
+    await s.present({ state: { ...this.state, stretch }, runTime: 0.35 });
     const subjects = new Set([d.link(WORDS[0][0], WORDS[1][0]).id, ...WORDS.flatMap(([id]) => [id, `note:${id}`])]);
     s.opening(...dv.current.family().filter((m) => subjects.has(m.key ?? '')));
   },

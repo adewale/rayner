@@ -209,7 +209,7 @@ test('the issuer arm reaches a cleared register, including a legal-duration seri
           ]);
         } },
       });
-      await s.enter(world);
+      await s.present({ add: world });
       await this.play(machine.send('check'));
     }
   }

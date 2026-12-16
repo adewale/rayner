@@ -62,17 +62,15 @@ export default explain({
     this.state = start;
     // send()'s code is drawn once; what the socket ran is boxed over it by the branch view.
     // Its lit bar is on the branch the last event ran, so the panel is a view of the state too.
-    const codeView = s.view((st, _shown, drawing) => {
+    const codeView = await s.present({ add: (st, drawing) => {
         const lines = st.branch && BRANCH_LINES[st.branch];
         return code(drawing, SEND_LINES, { at: CODE, size: 0.19, key: 'code', lit: lines ? { lines: [lines[0]!, lines.at(-1)!], as: 'run' } : null });
-      });
-    await s.enter(codeView, { runTime: 0.4 });
+      }, runTime: 0.4 });
     const codeLines = () => codeView.current.code.lines;
     // The card shows the state, not a copy of it: each sync rebuilds it from scene.state.
-    const readout = s.view((st, _shown, drawing) => drawSocketCard(drawing, st, CARD));
-    Object.assign(this, { readout });
-    await s.enter(readout, { runTime: 0.35, shift: [0, -0.08] });
+    const readout = await s.present({ add: (st, drawing) => drawSocketCard(drawing, st, CARD), runTime: 0.35, shift: [0, -0.08] });
 
+    Object.assign(this, { readout });
     const spans = branchSpans(codeView.current.code);
     // Three pictures of the socket's state, each its own view so each change is its own region. The
     // drawn diagram takes the live one's place: the live diagram stays the source of geometry and of

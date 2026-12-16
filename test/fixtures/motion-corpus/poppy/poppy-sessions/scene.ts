@@ -148,7 +148,7 @@ export default class Sessions extends Scene {
       caption:
         'Your agent sends example.com the jacket exchange, sealed as in chapter 1. The shop has never met this agent and shares no secret with it. Still it must learn which agent sent this and which User it is for, without learning who that User is. Each line on the ticket is a claim the seal makes. What would make a copy of this seal useless to anyone else?',
     });
-    await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
+    await s.present({ add: world, describe: () => sayWorld(this.state, this.shown) });
 
     await this.step('address', {
       title: 'The sender’s name is an address',

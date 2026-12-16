@@ -113,7 +113,7 @@ export default explain({
     const chart = s.view(st => drawChart(st, axes, TIMES.length - 1, colours));
     const chips = s.view(st => drawChips(st, TIMES.length, colours));
     // The balance card describes itself, its values as the readout writes them.
-    const readout = s.view((state, _shown, drawing) => drawReadout(drawing, state));
+    const readout = s.view((state, drawing) => drawReadout(drawing, state));
     Object.assign(this, { readout });
     // The code panel is a view of the state: its bar is on the refill lines before any request,
     // then on the lines that answered the last one, spend or refuse.
@@ -121,7 +121,7 @@ export default explain({
       const last = st.calls.at(-1);
       return !last ? { lines: REFILL, as: 'refill' } : last.ok ? { lines: SPEND, as: 'spend' } : { lines: REFUSE, as: 'refuse' };
     };
-    const codeView = s.view((st, _shown, drawing) => {
+    const codeView = s.view((st, drawing) => {
         const panel = code(drawing, CODE, {
           at: [2.15, -2.25, 7.75, 1.55],
           title: `bucket.allow(now), rate = ${rate}`,
@@ -236,16 +236,16 @@ export default explain({
         'One client sends six requests at once. Should the server accept them all? Think of the bucket as a balance for that client. It starts full at five tokens. A request with at least one token available spends one and gets 200 (OK). Below the 1 token line the server refuses it immediately with 429 (Too Many Requests). A refusal spends nothing. Count the requests at time zero.',
     });
     s.keep(readout);
-    await s.enter(shell, gauge, bucketLabel, { describe: gaugeSays });
+    await s.present({ add: [shell, gauge, bucketLabel], describe: gaugeSays });
     s.keep(axes, { describe: chartSays });
     await this.play(new Create(axes), { runTime: 2 });
-    await s.enter(need, needLabel, { describe: chartSays });
+    await s.present({ add: [need, needLabel], describe: chartSays });
     // The chart's balance line, dots and tags, drawn from the calls (none yet).
     this.add(chart);
     s.keep(chart, { describe: chartSays });
     s.keep(chips, ...times, ...names, { describe: chipsSay });
     await this.play(new FadeIn(chips, { runTime: 0.4 }), ...[...times, ...names].map((t) => new FadeIn(t)));
-    await s.enter(codeView, { runTime: 0.4 });
+    await s.present({ add: codeView, runTime: 0.4 });
     await this.play(new FadeIn(readout));
 
     // ---------------------------------------- burst, refill, later: the calls

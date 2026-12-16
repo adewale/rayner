@@ -64,8 +64,8 @@ export default explain({
     const patch = keyed(codeAt(s.drawing, patchLines, PATCH_AT), 'patch');
     const file = fileAt(s.drawing, BEFORE, FILE_AT, 'file');
     const titles = [wordsAt(s.drawing, 'The patch', [PATCH_AT[0], LABEL_Y], { soft: true }), wordsAt(s.drawing, `${NAME}, as its author had it`, [FILE_AT[0], LABEL_Y], { soft: true })];
-    await s.enter(patch, ...titles, { describe: `The patch: ${patchLines.join(' / ')}` });
-    await s.enter(file.code, ...file.numbers, { describe: () => `${NAME}, numbered from 1: ${(this.state.result ?? this.state.file).join(' / ')}` });
+    await s.present({ add: [patch, ...titles], describe: `The patch: ${patchLines.join(' / ')}` });
+    await s.present({ add: [file.code, ...file.numbers], describe: () => `${NAME}, numbered from 1: ${(this.state.result ?? this.state.file).join(' / ')}` });
 
     // 2. The header's numbers: a brace on the file's lines the old side names, joined to the header at its tip.
     await s.present({ id: 'header',
@@ -120,8 +120,8 @@ export default explain({
     // The card and, from the next step, the frame around it and the file's lines move as one.
     const probe = keyed(new Group(card), 'probe');
     const expects = wordsAt(s.drawing, 'The hunk expects:', [CARD_X, rowY(TOP, hunk.oldStart - 2)], { soft: true });
-    await s.enter(mine.code, ...mine.numbers, note, noted, { describe: () => `Your copy of ${NAME}, numbered from 1: ${(this.state.result ?? this.state.file).join(' / ')}. ${moved ? 'Lines 1 and 2 are marked added' : 'Line 2 is marked changed'}` });
-    await s.enter(probe, expects, { describe: () => `Beside the file, the three lines the hunk expects: ${old.join(' / ')}${this.state.tried ? `, framed with the file’s lines from line ${this.state.at ?? hunk.oldStart}` : `, level with line ${hunk.oldStart}`}` });
+    await s.present({ add: [mine.code, ...mine.numbers, note, noted], describe: () => `Your copy of ${NAME}, numbered from 1: ${(this.state.result ?? this.state.file).join(' / ')}. ${moved ? 'Lines 1 and 2 are marked added' : 'Line 2 is marked changed'}` });
+    await s.present({ add: [probe, expects], describe: () => `Beside the file, the three lines the hunk expects: ${old.join(' / ')}${this.state.tried ? `, framed with the file’s lines from line ${this.state.at ?? hunk.oldStart}` : `, level with line ${hunk.oldStart}`}` });
 
     // 5. The search: a frame over three lines of the file and the hunk beside them, tried place by place.
     const { tried } = search;
@@ -167,7 +167,7 @@ export default explain({
       await this.play(new FadeOut(probe, { runTime: 0.3 }));
       await this.play(diff, ...extra.map(n => new FadeIn(n, { runTime: 0.4 })));
       s.keep(after, ...extra);
-      await s.enter(says);
+      await s.present({ add: says });
     } else {
       const row = changed - hunk.oldStart + 1;
       const differ = [
@@ -177,7 +177,7 @@ export default explain({
       const says = stack(s.drawing, said, [COPY_AT[0] - 1.2, rowY(TOP, copy.length + 0.6)], { mono: false });
       s.keep(differ[0]!, differ[1]!, { describe: `Outlined: ${copy[changed - 1]} in the file and ${old[row - 1]} in the hunk, the lines that differ` });
       await this.play(...differ.map((m) => new Create(m, { runTime: 0.5 })));
-      await s.enter(says);
+      await s.present({ add: says });
     }
 
     const wide = apply(LOOKALIKE, [WIDE]);

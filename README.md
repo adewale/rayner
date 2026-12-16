@@ -63,6 +63,8 @@ To [change one assumption](docs/VIEWS.md#change-one-assumption), the analemma us
 
 When the reader needs a second picture, [select it alongside the first](docs/VIEWS.md#selecting-pictures). Go from `draw: sign` to `draw: [sign, seats]`. Keep the same function for the sign and Rayner keeps it on screen. Omit `draw` on the next move and both pictures follow it.
 
+For a [reveal within a single step](docs/VIEWS.md#between-other-animations), use `await s.present({ add: seats })` in a custom narrative. The seats appear beside the sign. Both follow the next move, with no extra stop for the reader.
+
 ## Start with what you have
 
 **State → operation → new state → observable difference.** For a first picture, give each step a stable link name, a title, a caption and the values the reader needs. To try a shorter version of the [sorting starter](scenes/tutorial/sort/scene.ts), keep everything through the line that sets `numeric` in `narrative()` and replace the rest of that method with this code.

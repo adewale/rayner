@@ -84,7 +84,7 @@ class Two extends Scene {
     const s = stage(this);
     await this.step('one', { caption: 'A box.' });
     const box = new Rectangle({ width: 1, height: 1 });
-    await s.enter(box, { describe: 'a box' });
+    await s.present({ add: box, describe: 'a box' });
     await this.step('two', { caption: 'A word beside it.' });
     await this.play(new FadeIn(new Text('word', { fontSize: 0.4 }).moveTo([2, 0])), box.animate.shift([-1, 0]));
     // Code after the step's last play, before the next step: it changes the state, not the picture.

@@ -207,7 +207,7 @@ export function stripKeys(w: World): { key: string; line: number; reveal: boolea
   return [...kept, ...left];
 }
 
-export function drawWorld(w: World, _shown: object, s: DrawContext): Group {
+export function drawWorld(w: World, s: DrawContext, _shown: object): Group {
   const parts = keyedParts(), last = w.last;
   const used = last?.kind === 'used' ? last : null;
 

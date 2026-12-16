@@ -72,7 +72,7 @@ export default explain({
       return { marks: flow.trail(walked), notes, dim };
     });
     const showFlow = (change: Partial<FlowState>) => {
-      return s.change({ shown: { ...this.shown, flow: { ...field(this.shown, 'flow'), ...change } }, runTime: 0.45 });
+      return s.present({ shown: { ...this.shown, flow: { ...field(this.shown, 'flow'), ...change } }, runTime: 0.45 });
     };
     const codeStyle = { fontSize: 0.21, color: s.look.ink };
     const before = new Code(BEFORE_CODE, { ...codeStyle, spans: BEFORE_SPANS }),
@@ -80,7 +80,7 @@ export default explain({
     const title = 'users.ts', { shown, merged, label } = panel(s.drawing, before, after, CODE_BOX, title);
     const right = merged.box()![2];
     const panelWords = () => inWords(title, this.mobjects.includes(after) ? after : before);
-    await s.enter(shown, label, before, { describe: panelWords, runTime: 0.4 });
+    await s.present({ add: [shown, label, before], describe: panelWords, runTime: 0.4 });
     const handled = [['Request', 'H'], ['H', 'D1']] as const;
     await flow.walk(handled);
     await showFlow({ walked: handled });
@@ -179,7 +179,7 @@ export default explain({
     // program path; its result now replaces the detailed diagram/code view.
     await s.clear();
     const result = drawRequestPaths(which, s.look);
-    await s.enter(result, {
+    await s.present({ add: result,
       describe: `Two request paths, ${which} highlighted: hit goes from KV to Reply with 0 D1 reads; miss goes from KV through D1 to Reply with 1 D1 read and caches the row for 300 seconds.`,
     });
   },

@@ -84,17 +84,17 @@ export default explain({
           return coffeePicture(s.drawing, liveBig(coffeeLayout('frother').bounds), 'frother', { follow: st.current ?? [], lit: [] });
       }
     };
-    const main = s.view((st, sh) => (drawn = picture(st, sh)).group);
+    const main = s.view((st, _, sh) => (drawn = picture(st, sh)).group);
     const describe = () => drawn.words.join('; ');
     const fresh = async (chapter: Chapter) => {
       await s.clear({ runTime: 0.35 });
       this.state = { current: null };
       this.shown = { chapter };
       main.rebuild();
-      await s.enter(main, { describe, runTime: 0.6 });
+      await s.present({ add: main, describe, runTime: 0.6 });
     };
     const morph = async (chapter: Chapter) => {
-      await s.change({ shown: { chapter }, match: byKey, staged: chapter === 'frother', runTime: 1.2 });
+      await s.present({ shown: { chapter }, match: byKey, staged: chapter === 'frother', runTime: 1.2 });
     };
     // The two charts a reader could drive, as Machines: each event is the model's send(), and
     // rayner check draws every configuration the events reach. The parent step replays a brew
@@ -149,8 +149,8 @@ export default explain({
       // The flat machine's transitions beyond the plain cycle's, from the model.
       predict: { options: ['1', '2', '4', '5'], answer: String(coffeeFlat.transitions - coffeePlain) },
       caption: `The coffee machine is always in exactly one of four boxes. Each box is a state, each arrow a transition. Follow START, GROUND, BREWED and TAKE around the cycle. Imagine adding an off state. From how many places should POWER_OFF reach it? Where should POWER_ON go?`,
+      add: main, describe, runTime: 0.7,
     });
-    await s.enter(main, { describe, runTime: 0.7 });
 
     // 2. Shared behaviour is copied.
     await s.present({ id: 'copies',

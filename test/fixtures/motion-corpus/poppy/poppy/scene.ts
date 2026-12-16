@@ -149,7 +149,7 @@ export default class Poppy extends Scene {
       caption:
         'You ask your personal AI agent to exchange a jacket at example.com. The shop has never met this agent, and the agent has no way in yet. It could borrow your password and pass as you, or arrive as an anonymous bot and be turned away. Poppy, the Personal Agent Protocol, is a third way. What would you want the shop to ask first?',
     });
-    await s.enter(world, { describe: () => sayWorld(this.state) });
+    await s.present({ add: world, describe: () => sayWorld(this.state) });
 
     await this.step('discover', {
       title: 'First, the shop says how to reach it',

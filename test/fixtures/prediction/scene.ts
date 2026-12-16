@@ -16,7 +16,7 @@ export default class Prediction extends Scene {
     const n = Number(settingsOf(this).n), s = stage(this);
     const say = async (words: string) => {
       await s.clear();
-      await s.enter(new Text(words, { fontSize: 0.8, color: s.look.ink }), { describe: words });
+      await s.present({ add: new Text(words, { fontSize: 0.8, color: s.look.ink }), describe: words });
     };
     await this.step('ask', { title: 'Even or odd?', line: `Predict: is ${n} even or odd?`, caption: 'Choose before the answer.', predict: { options: ['Even', 'Odd'], answer: parity(n) } });
     await say(`${n}`);

@@ -103,7 +103,7 @@ export default explain({
         'Researchers for GNOME’s design team watched six first-time GNOME users, aged 21 to 47, try eleven tasks in test builds of Files 47. Their report colours each attempt from green, no difficulty, to black, could not complete; gray marks an approach the study excluded. This page also scores green 5 down to black 1 for its charts; that spacing is its choice, not a measured interval.',
     });
     const key = keyed(colourKey(s.look.ink, SIZE), 'colour-key');
-    await s.enter(key, {
+    await s.present({ add: key,
       describe: `The report’s colour key with this page’s scores: ${COLOURS.map((c) => `${c}, ${SCORE[c] ?? 'no score'}, ${MEANING[c]}`).join('; ')}`,
     });
     s.opening(key);
@@ -204,6 +204,6 @@ export default explain({
         ),
       ),
     }));
-    await s.change({ state: { ...this.state, journey: shown.map(({ n, score }) => [n, score]) }, runTime: 0.45 });
+    await s.present({ state: { ...this.state, journey: shown.map(({ n, score }): [number, number] => [n, score]) }, runTime: 0.45 });
   },
 });

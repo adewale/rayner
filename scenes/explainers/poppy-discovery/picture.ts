@@ -242,7 +242,7 @@ function onLine(parts: ReturnType<typeof keyedParts>, s: DrawContext, key: strin
 }
 
 /** The state as its picture. */
-export function drawWorld(w: World, _shown: object, s: DrawContext): Group {
+export function drawWorld(w: World, s: DrawContext, _shown: object): Group {
   const parts = keyedParts(), sc = sceneOf(w), v = sc.verdict;
   const stoppedAt = v && !v.accepted ? v.gate : null;
   const passed = (g: Gate) => !!resultOf(sc, g)?.ok;

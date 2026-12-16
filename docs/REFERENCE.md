@@ -29,7 +29,7 @@ When an earlier decision affects the next one, supply a `model` function that re
 
 Give `narrative` a list, or return the list from `narrative(s, options)` when the story depends on settings. [Hanoi](../scenes/tutorial/hanoi/scene.ts) uses the number of disks to plan its moves. For custom choreography, use an async narrative and `await s.present(step)` or `await s.present(list, options)`.
 
-Each step can select its pictures with `draw`. Rayner keeps the drawings still in the selection, removes those that leave and introduces the new ones. Omit `draw` to continue with all current pictures. Use `draw: []` for an empty stage. Include `change` for a partial model update or `shown` for a presentation update. [Selecting pictures](VIEWS.md#selecting-pictures) shows how to reuse a drawing.
+Use `draw` to select all the pictures for a step. Rayner keeps each drawing that appears again, removes the ones that leave and introduces the new ones. Omit `draw` to keep the current pictures. Use `draw: []` for an empty stage. Use `add` to introduce a picture alongside everything already visible. Supply either `state` for a new snapshot or `change` for changes to existing fields. Use `shown` for a presentation update. [Selecting pictures](VIEWS.md#selecting-pictures) shows how to reuse a drawing.
 
 ## Scene
 
@@ -106,8 +106,7 @@ export default class Bucket extends Scene {
   override shown: { lit: string | null } = { lit: null };
   override async construct() {
     const s = stage(this);
-    const tokens = s.view((st, sh, drawing) => card(drawing, [['Tokens', st.tokens]], { lit: sh.lit ? { row: sh.lit } : null, key: 'card' }));
-    await s.enter(tokens);
+    await s.present({ add: (st, drawing, sh) => card(drawing, [['Tokens', st.tokens]], { lit: sh.lit ? { row: sh.lit } : null, key: 'card' }) });
   }
 }
 ```
@@ -164,7 +163,7 @@ export default class Roots extends Scene {
     const s = stage(this);
     await this.step('formula', { title: 'Two roots', caption: 'Both roots of a quadratic, from its three coefficients.' });
     const roots = new MathTex('x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}', { display: true, fontSize: 0.6, color: s.look.ink });
-    await s.enter(roots, { describe: 'x equals minus b, plus or minus the square root of b squared minus 4 a c, all over 2 a.' });
+    await s.present({ add: roots, describe: 'x equals minus b, plus or minus the square root of b squared minus 4 a c, all over 2 a.' });
   }
 }
 ```
@@ -233,8 +232,9 @@ With neither `style` nor `palette`, the stage adopts the first diagram's palette
 | `s.code(lines, { at, align, size, title, diff, added, lit, width, fitHeight, key })` | Code on a panel: the kit's `code(s.drawing, lines, options)`, faded in and kept; gives the `CodeBlock`. With `diff`, lines starting `+ ` or `- ` are marked added or removed; `lit: { lines, as }` puts a bar on lines |
 | `s.direction` | `'ltr'` or `'rtl'` (a `LayoutDirection`), from the `direction` option: where `start` and `end` fall, and the field order of the stage's cards |
 | `s.note(text, { at, size })` | One line of secondary text, default at `[0, -3.9]` |
-| `s.enter(...pictures, { describe, ...fadeOptions })` | Keep and fade in objects or functions of `(state, context, shown)`. Each function draws at entry and follows subsequent changes. |
-| `s.change({ state, shown, runTime, match, staged })` | [Update the attached model pictures together](VIEWS.md#one-change-several-pictures). Supply at least one complete input, `state` or `shown`. Omitted inputs stay as they were at playback. Default motion takes one second, matches by key and replaces changed words whole. |
+| `s.present({ id, title, caption, draw })` | Start a reader stop. Include the new state and pictures in this call if they belong together. A single drawing function returns its view after the step opens. |
+| `s.present({ add, describe, ...fadeOptions })` | Within the current step, add one object, a drawing function or an array. Each function reads `(state, context, shown)` when the reveal plays and follows later changes. |
+| `s.present({ state, shown, runTime, match, staged })` | [Update the attached model pictures together](VIEWS.md#one-change-several-pictures). Supply `state` for a snapshot, `change` for existing fields, or `shown` for presentation. Either model input can accompany `shown`. Omitted inputs stay as they were at playback. Default motion takes one second, matches by key and replaces changed words whole. |
 | `s.keep(...mobs, { describe })` | Register objects for description and for `s.clear`, without adding or animating them (add them with `this.add` or a play); returns the first |
 | `s.clearOverlays()` | Fade out cards, code, the stage's notes and kept objects; a diagram, and a view that shows one, stay |
 | `s.clear({ runTime })` | Fade out everything except the backdrop and heading, and bring the camera home, in one play |
@@ -250,17 +250,17 @@ With neither `style` nor `palette`, the stage adopts the first diagram's palette
 | `s.drawing` | A frozen snapshot of the stage’s current palette, colour roles, lettering, layout direction and language. Pass it to the drawing kit or bind it to a view |
 | `s.scene` | The scene that owns this stage |
 
-Annotations say a value where it is. Prefer a dimension, pin, legend or callout on the drawing to a card beside it, and `carry` to `clear` when the next step builds on this one. The kit builds each annotation in world coordinates, for a view's or a staged step's draw, or to enter with `s.enter(pin(s.drawing, point, { label }))`. To draw an annotation in rather than fade it, keep it and play a `Create`: `await this.play(new Create(s.keep(callout(s.drawing, target, text)), { runTime: 0.6, lagRatio: 0.15 }))`. An annotation is at its size in the world, so a camera moved closer shows it larger.
+Annotations say a value where it is. Prefer a dimension, pin, legend or callout on the drawing to a card beside it, and `carry` to `clear` when the next step builds on this one. The kit builds each annotation in world coordinates, for a view's or a staged step's draw, or to enter with `s.present({ add: pin(s.drawing, point, { label }) })`. To draw an annotation in rather than fade it, keep it and play a `Create`: `await this.play(new Create(s.keep(callout(s.drawing, target, text)), { runTime: 0.6, lagRatio: 0.15 }))`. An annotation is at its size in the world, so a camera moved closer shows it larger.
 
-To bring several panels in together, in one fade, build them with the kit and enter them: `s.enter(card(s.drawing, rows), code(s.drawing, lines))`.
+To bring several panels in together, in one fade, build them with the kit and enter them: `s.present({ add: [card(s.drawing, rows), code(s.drawing, lines)] })`.
 
-`describe` (the `Describe` option of `s.keep` and `s.enter`) says in words what kept objects show together: a sentence, or a function for a drawing that changes. Without it, the description lists their visible text, and `check` fails a kept drawing that has no text. Either way, a part that describes itself is described by its own words wherever it sits, a view's current picture included: a card or code panel as the stage describes one it entered, its lit row or lines with their word; a diagram note; a dimension line or pin. So a view of a card needs no `describe`, and one given says what else the view shows.
+`describe` (the `Describe` option of `s.keep` and `s.present`) says in words what kept objects show together: a sentence, or a function for a drawing that changes. Without it, the description lists their visible text, and `check` fails a kept drawing that has no text. Either way, a part that describes itself is described by its own words wherever it sits, a view's current picture included: a card or code panel as the stage describes one it entered, its lit row or lines with their word; a diagram note; a dimension line or pin. So a view of a card needs no `describe`, and one given says what else the view shows.
 
 The drawing kit's `described` gives a custom component its own words wherever it appears inside a kept group or view. The [extensions recipe](EXTENDING.md#make-a-reusable-shape-and-composite) describes each badge in a row this way.
 
 ### Actions
 
-The stage's verbs that animate (`s.show`, `s.card`, `s.code`, `s.note`, `s.enter`, `s.clearOverlays`, `s.clear`, `s.focus`, `s.carry` and `s.sketch`), a diagram's `reveal`, `walk`, `enlarge`, `morph` and `hide`, a view's `sync` and `tween`, `tweenState`, and a machine's `send` and `sendSequence` each return an action (type `Action<T>` from `rayner/explain`): an animation that is also a promise of what the verb gives, `T`, such as the card, the diagram, or nothing (it has the promise's `then`, which is what `await` calls).
+Within a step, the stage's actions (`s.show`, `s.card`, `s.code`, `s.note`, `s.present` without an ID or list, `s.clearOverlays`, `s.clear`, `s.focus`, `s.carry` and `s.sketch`), a diagram's `reveal`, `walk`, `enlarge`, `morph` and `hide`, a view's `sync` and `tween`, `tweenState`, and a machine's `send` and `sendSequence` each return an action (type `Action<T>` from `rayner/explain`): an animation that is also a promise of what the verb gives, `T`, such as the card, the diagram, or nothing (it has the promise's `then`, which is what `await` calls).
 
 - `await` it and it plays itself: one play for each of its beats, each rounded to whole frames. A walk is several beats: its token fades in, moves hop by hop, and fades out.
 - Hand it to `play()`, a `Succession`, an `AnimationGroup` or a `LaggedStart` and it plays there instead, its beats one after another inside that play.
@@ -269,7 +269,7 @@ A play's options reach an action as they reach an animation: `runTime` stretches
 
 ```ts
 await this.play(s.focus(d.get('B')), d.walk([['A', 'B']]));        // together, in one play
-await this.play(new Succession([s.enter(box), d.reveal(['B'])]));  // in turn, in one play
+await this.play(new Succession([s.present({ add: box }), d.reveal(['B'])]));  // in turn, in one play
 const panel = s.card(rows, { at: 'end' });
 panel.value.moveTo([4, 1]);                                        // the card exists before it plays
 await this.play(panel, view.sync());
@@ -281,7 +281,7 @@ An action's `name` is the call that made it, as its errors name it: `s.card()`, 
 
 What an action's beat makes when its turn comes is held to one writer per mobject against everything else the play drives then: a beat that fades in a circle beside a `FadeOut` of it is refused, as the same pair in one `play()` is. When a play fails after an action in it has begun, the action's running beat lands, with its side effects if its animations had begun, no later beat is made and its `end` does not run; the action has played, so awaiting it again gives the same failure, and playing it again is refused. A beat whose animation throws as it begins lands those it began before, and runs no `after`. An action whose begin fails stays unplayed, so its step's end names it if nothing plays it.
 
-An action plays once. Playing it again, or awaiting one that played in a play, throws. An action does nothing until it is awaited or played, so a step fails when it ends with an action made in it and never played (`s.enter(): it was made in step "notes" but never played; …`), and so does the scene at its end.
+An action plays once. Playing it again, or awaiting one that played in a play, throws. An action does nothing until it is awaited or played, so a step fails when it ends with an action made in it and never played (`s.present(): it was made in step "notes" but never played; …`), and so does the scene at its end.
 
 ### Colours
 
@@ -342,16 +342,16 @@ Both are native `Group`s and describe themselves wherever they are drawn, a view
 ```ts
 // The lit line is how the code is shown (this.shown, typed { lit?: { lines: number; as: string } | null }), not the model.
 this.shown.lit = null;
-await s.enter((_st, drawing, sh) => code(drawing, SOURCE, { at: 'main', lit: sh.lit ?? null, key: 'block' }));
-await s.change({ shown: { lit: { lines: 1, as: 'update' } } });
+await s.present({ add: (_st, drawing, sh) => code(drawing, SOURCE, { at: 'main', lit: sh.lit ?? null, key: 'block' }) });
+await s.present({ shown: { lit: { lines: 1, as: 'update' } } });
 ```
 
-In `ical-recurrence`, one edit changes both the stored event and the meeting list. The `s.code` callback compares consecutive versions with `diffLines` and returns `added` alongside the current lines. One `s.change({ state })` updates both pictures.
+In `ical-recurrence`, one edit changes both the stored event and the meeting list. The `s.code` callback compares consecutive versions with `diffLines` and returns `added` alongside the current lines. One `s.present({ state })` updates both pictures.
 
 `columns` lays values side by side under headings, so a phone close-up of one card shows a comparison whole:
 
 ```ts
-const cache = s.view((st, _shown, drawing) => card(drawing, [['Requests', 'A B C D'], ['Evicted', 'A', 'C'], ['Hits', st.lru, st.mru]], { columns: ['LRU', 'MRU'], width: 6.8, key: 'card' }));
+const cache = s.view((st, drawing) => card(drawing, [['Requests', 'A B C D'], ['Evicted', 'A', 'C'], ['Hits', st.lru, st.mru]], { columns: ['LRU', 'MRU'], width: 6.8, key: 'card' }));
 ```
 
 A row gives one value per column, or one value that spans them all (Requests above). The headings sit above the first row with a value per column. `lit` lights the whole row. The description names each value by its row and column, "Hits (MRU): 3". A card's `cells` holds each row's values; its `values` keeps each row's last one. The [LRU/MRU tutorial scene](../scenes/tutorial/lru-mru/scene.ts) uses one.
@@ -364,14 +364,14 @@ A row gives one value per column, or one value that spans them all (Requests abo
 - then what the picture shows, positionally: its text, rows or items, and what it measures or points at (a callout's target, a dimension's ends, a pin's point);
 - then one options object: `at` is where the picture stands, `size` its text size, `key` its address.
 
-Use `stage.drawing` inside a scene, or `drawContext({ palette, direction, lang, shaping })` from `rayner/drawing` to draw a picture on its own. The defaults are left-to-right, English and the embedded faces. `s.view(draw)` captures this context and passes it as the third argument on every redraw. If the stage later adopts a diagram’s palette, newly created views can use the new context and existing views keep their original colours. A native view can draw directly from its model and shown inputs.
+Use `stage.drawing` inside a scene, or `drawContext({ palette, direction, lang, shaping })` from `rayner/drawing` to draw a picture on its own. The defaults are left-to-right, English and the embedded faces. `s.view(draw)` captures this context and passes it as the second argument on every redraw. If the stage later adopts a diagram’s palette, newly created views can use the new context and existing views keep their original colours. A native view can draw directly from its model and shown inputs.
 
 A function whose parts are keyed (`table`, `stat`, `flow`, `bars`, `legend`, `plate`) requires `key`, so two of one kind on a stage never collide. `tile`, `callout`, `dimension` and `pin` take `key` optionally, and key the composite and its parts (the last column) only when given it. A keyed picture keys its parts under its own key, so a scene addresses a part by key (`find`, matching, a choreography's `c.from`), never by a child index. A single part, `label` or `connector`, takes no `key`: it and any mobject a scene draws itself is keyed with `keyed(m, key)` from `rayner`, the one way to key a part, which returns `m`. `m.key` is read-only, and an empty key is refused with a `RangeError`.
 
 ```ts
 import { MARGIN, TYPE, addAll, connector, keyedParts, label, tile, tones } from 'rayner/drawing';
 
-const picture = s.view((st, _shown, drawing) => {
+const picture = s.view((st, drawing) => {
   const parts = keyedParts(), t = tones(drawing);
   parts.add(label(drawing, 'Newest first', { at: [MARGIN.left, 2], color: t.soft, align: 'start' }), 'heading');
   st.slots.forEach((item, i) => addAll(parts, tile(drawing, item, { at: [-4 + 2.6 * i, 0.4], width: 2, raised: true, size: TYPE.small, key: `slot:${item}`, active: item === st.used })));
@@ -607,7 +607,7 @@ Hand drawing is still justified when position itself carries meaning that a layo
 
 ## Engine features
 
-These are the engine's own features, imported from `rayner` (views and machines from `rayner/explain`) and used beside the helpers. Each guide explains one feature and ends with "In the explainers", what the scenes named here do with it; [the engine map](ENGINE.md) lists the guides by module. What you draw with them is a native drawing: keep it with `s.keep` or `s.enter`, with `describe` when it has no text of its own ([stage](#stage)).
+These are the engine's own features, imported from `rayner` (views and machines from `rayner/explain`) and used beside the helpers. Each guide explains one feature and ends with "In the explainers", what the scenes named here do with it; [the engine map](ENGINE.md) lists the guides by module. What you draw with them is a native drawing: keep it with `s.keep` or `s.present`, with `describe` when it has no text of its own ([stage](#stage)).
 
 <!-- generated from test/public-names.json by `node tools/repo/public-names.ts --write`: engine features -->
 | Feature | What a scene uses | Guide | Used by |
@@ -617,7 +617,7 @@ These are the engine's own features, imported from `rayner` (views and machines 
 | Camera | `s.focus(target)`, `s.focus('all')` | [Camera](CAMERA.md) | `s.focus`: `lantern`, `pen-and-pencil`, `seasons` |
 | Emphasis that stays | `SurroundingRectangle`, `Cross`, `Brace`, `BraceLabel`, `Circumscribe({ keep: true })` | [Emphasis](EMPHASIS.md) | `SurroundingRectangle`: `glyph`, `mr-cache`, `ring-buffer`, `state-machine`, `string-length`, `unified-diff`; `Cross`: `fork`, `latest-search`, `token-bucket`; `Brace`: `float-sum`, `galton-board`, `unified-diff`; `BraceLabel`: `exgit`, `glyph`; `Circumscribe`: `mr-cache`; `tip()`: `unified-diff`; `putAtTip()`: `float-sum`, `galton-board`, `unified-diff` |
 | Charts of the model's numbers | `NumberLine`, `Axes` with `plot`, `lineGraph`, `bar`, `dot`, guide lines, `areaUnder` | [Graphing](GRAPHING.md) | `NumberLine`: `float-sum`; `Axes`: `galton-board`, `seasons`, `token-bucket`; `plot`: `galton-board`, `seasons`; `lineGraph`: `token-bucket`; `areaUnder`: `galton-board`; no explainer yet: `bar` |
-| Pictures rebuilt from state | Use `s.present(list, { draw })` for one picture. For several, use `draw: [left, right]`. Keep `s.view(draw)` and `.sync()` for individual timing. Check with `assertViewFollowsState` in `rayner/testing`. | [Views](VIEWS.md) | `s.change`: `2password`, `agentic-mermaid`, `cache-policies`, `cert-renewal`, `exgit`, `ext4-space`, `font-metrics`, `fork`, `gnome-files`, `gtfs`, `ical-recurrence`, `just-bash`, `lantern`, `monty-hall`, `mr-cache`, `oauth-pkce`, `pen-and-pencil`, `periodic-groups`, `pg-page`, `poppy-conversations`, `poppy-refusals`, `poppy-sessions`, `quotient-familial`, `seasons`, `send-sync`, `statecharts`, `tailwind-gamut`, `traffic-policy`, `trust-proxy`, `wcag-map`; `s.view`: `agentic-mermaid`, `cache-policies`, `cert-renewal`, `exgit`, `ext4-space`, `font-metrics`, `fork`, `isdigit`, `just-bash`, `latest-search`, `layout-direction`, `monty-hall`, `oauth-pkce`, `periodic-groups`, `pg-page`, `poppy-browser`, `poppy-conversations`, `poppy-coverage`, `poppy-discovery`, `poppy-refusals`, `poppy-sessions`, `poppy-sign-in`, `python-dict`, `quotient-familial`, `seasons`, `state-machine`, `statecharts`, `token-bucket`, `traffic-policy`, `trust-proxy`, `tutorial/sort-as-text`; `view.sync()`: `exgit`, `fork`, `just-bash`, `token-bucket`; `stateAt`: `analemma`, `galton-board`, `great-circle`, `henge`; no explainer yet: `view`, `tweenState` |
+| Pictures rebuilt from state | Use `s.present(list, { draw })` for one picture. For several, use `draw: [left, right]`. Keep `s.view(draw)` and `.sync()` for individual timing. Check with `assertViewFollowsState` in `rayner/testing`. | [Views](VIEWS.md) | `s.present with model or presentation inputs`: `2password`, `agentic-mermaid`, `cache-policies`, `cert-renewal`, `exgit`, `ext4-space`, `font-metrics`, `fork`, `gnome-files`, `gtfs`, `ical-recurrence`, `just-bash`, `lantern`, `monty-hall`, `mr-cache`, `oauth-pkce`, `pen-and-pencil`, `periodic-groups`, `pg-page`, `poppy-sessions`, `quotient-familial`, `seasons`, `send-sync`, `statecharts`, `tailwind-gamut`, `traffic-policy`, `trust-proxy`, `wcag-map`; `s.view`: `agentic-mermaid`, `cache-policies`, `cert-renewal`, `exgit`, `ext4-space`, `just-bash`, `latest-search`, `layout-direction`, `monty-hall`, `oauth-pkce`, `periodic-groups`, `pg-page`, `poppy-refusals`, `python-dict`, `quotient-familial`, `seasons`, `state-machine`, `statecharts`, `token-bucket`, `traffic-policy`, `trust-proxy`, `tutorial/sort-as-text`; `view.sync()`: `exgit`, `fork`, `just-bash`, `token-bucket`; `stateAt`: `analemma`, `galton-board`, `great-circle`, `henge`; no explainer yet: `view`, `tweenState` |
 | Parts of a line of code | `code.span`, `code.token`, `code.lineSpan`; `new Code(lines, { spans })` with spans from `tools/repo/tokens.ts` | [Code](CODE.md) | `code.span`: `state-machine`; `code.token`: `exgit`; `spans`: `mr-cache`, `state-machine`; no explainer yet: `code.lineSpan` |
 | Saved states, copies, sequencing | `saveState()` and `new Transform(m, 'saved')`, `new Transform(a, b, { fromCopy: true })`, `Succession` | [Animations](ANIMATIONS.md) | `saveState()`: `unified-diff`; `Transform(m, 'saved')`: `unified-diff`; `fromCopy`: `float-sum`; `Succession`: `just-bash`, `latest-search`, `monty-hall`, `oauth-pkce`, `poppy-conversations`, `poppy-discovery`, `poppy-sign-in`, `ring-buffer`, `state-machine`, `statecharts`, `token-bucket`, `tutorial/door`, `unified-diff`; no explainer yet: `restore()` |
 <!-- end of generated engine features -->

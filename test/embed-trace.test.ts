@@ -23,7 +23,7 @@ export default class Watching extends Scene{static meta={watch:[{source:'model',
 static settings=[{id:'size',label:'Size',default:'small',options:[{value:'small',label:'Small'},{value:'large',label:'Large'}]}];
 async construct(){const s=stage(this);const size=settingsOf(this).size;this.state.count=0;this.state.points=[[0,0],[1,1]];
 await this.step('one',{caption:'A label.'});this.state.count=1;this.record('note',{size});
-await s.enter(new Text(size,{fontSize:.4}),{describe:'the size'});await this.wait(1);
+await s.present({ add: new Text(size,{fontSize:.4}), describe:'the size' });await this.wait(1);
 await this.step('two',{caption:'Another.'});this.state.count=size==='large'?3:2;await this.wait(1);}}`);
   return collectProject(dir, { write: false });
 }

@@ -149,7 +149,7 @@ export default explain({
     const GUARD_SIZE = SIZE * 1.5,
       CALLOUT_GAP = 0.35,
       returnsOf = (st: DigitState) => `returns ${TF(field(st, 'guard').passes)}`;
-    const program = s.view((st, _shown, drawing) => {
+    await s.present({ add: (st, drawing) => {
         const { predicate, passes } = field(st, 'guard');
         if (st.control) return card(drawing, [
           [`'${st.control.char}'.${predicate}()`, TF(st.control.passes)],
@@ -173,8 +173,7 @@ export default explain({
           size: GUARD_SIZE,
         });
         return new Group(block, returns);
-      });
-    await s.enter(program, { runTime: 0.4 });
+      }, runTime: 0.4 });
 
     // ------------------------------------------------------------------ int()
     const resultTitle = `int(${q(c)}) ${parsed ? `returns ${int.value}` : 'raises ValueError'}`;
@@ -209,11 +208,11 @@ export default explain({
       key: 'transform',
     }));
     // What int() does with it: a view of the state's answer, where the stage's note went.
-    await s.enter((st, drawing) => {
+    await s.present({ add: (st, drawing) => {
       const { predicate, passes } = field(st, 'guard');
       const result = `${predicate}() ${TF(passes)}    ${passes ? '' : 'Direct call: '}${answer(st).said}`;
       return new Text(result, { fontSize: SIZE, color: drawing.look.soft, shaping: drawing.shaping }).moveTo([0, -3.55]);
-    }, { runTime: 0.3 });
+    }, runTime: 0.3 });
 
     // ------------------------------------------------------------------ the lineup
     // One row in lineup order; a bracket spans the characters each call accepts, which the model

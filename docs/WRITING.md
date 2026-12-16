@@ -391,7 +391,7 @@ const numberBox = (s: DrawContext, text: string, at: [number, number], key: stri
  * no compare function the sorted row shows each number as the string sort() compares, in quotes.
  * Every box is keyed by its number, so when a number joins, the boxes it passes slide aside.
  */
-export function drawSort(st: State, _shown: object, s: DrawContext): Group {
+export function drawSort(st: State, s: DrawContext): Group {
   const parts = keyedParts(), t = tones(s);
   const across = row(st.values.length);
   parts.add(label(s, 'The array', { at: [0, 1.5], color: t.soft }), 'array:name');
@@ -451,12 +451,13 @@ export default explain({
       line: 'Predict where 10 lands relative to 1 and 9.',
       caption: `You call [${values.join(', ')}].sort(${asText ? '' : '(a, b) => a - b'}). Where does 10 land?`,
       predict: { options: ['First', 'Between 1 and 9', 'Last'], answer: sorted(values, compare).indexOf(10) },
+      draw: picture,
+      describe: () => {
+        const { values, compare, sorted: visible } = this.state;
+        const input = `Input ${values.join(', ')}.`;
+        return visible ? `${input} As ${compare === 'none' ? 'text' : 'numbers'}: ${sorted(values, compare).join(', ')}.` : input;
+      },
     });
-    await s.enter(picture, { describe: () => {
-      const { values, compare, sorted: visible } = this.state;
-      const input = `Input ${values.join(', ')}.`;
-      return visible ? `${input} As ${compare === 'none' ? 'text' : 'numbers'}: ${sorted(values, compare).join(', ')}.` : input;
-    } });
 
     await s.present({ id: 'answer', change: { sorted: true },
       title: 'How 10 and 9 compare',
@@ -508,7 +509,7 @@ Why control the drawing directly here? Readers can add numbers only after the tw
 
 **A step.** Use `await s.present({ id, title, line, caption })` to begin each step. It continues until the next call.
 
-- **`ask`** brings the picture in with `s.enter`. Its `predict` gives the reader the three buttons. The `answer` is computed from the model, the zero-based position `sorted(values, compare).indexOf(10)`, and never typed, so it changes with the setting: "Between 1 and 9" with no compare function, "Last" with `a - b`. The next step reveals it. `check` fails a prediction whose answer is not one of its options, or that no later step reveals.
+- **`ask`** brings the picture in with `s.present`. Its `predict` gives the reader the three buttons. The `answer` is computed from the model, the zero-based position `sorted(values, compare).indexOf(10)`, and never typed, so it changes with the setting: "Between 1 and 9" with no compare function, "Last" with `a - b`. The next step reveals it. `check` fails a prediction whose answer is not one of its options, or that no later step reveals.
 - **`answer`** sets `change: { sorted: true }`, and the sorted row appears. Its caption takes the script's Answer through `answerOf(this)`, so the sentence is written in one place. Both scenarios' captions say it, which is what `check` looks for.
 - **`add`** plays `machine.send('add 100')`: the scene presses the first button itself, so the reader sees one number land before they try. A machine is live at the step where it last plays, so this is the step where the page shows a button for each event. `check` explores every state those buttons can reach, 16 here, and draws and tests each one.
 

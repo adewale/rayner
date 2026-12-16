@@ -18,12 +18,13 @@ export default explain({
       line: 'Predict where 10 lands relative to 1 and 9.',
       caption: `You call [${values.join(', ')}].sort(${asText ? '' : '(a, b) => a - b'}). Where does 10 land?`,
       predict: { options: ['First', 'Between 1 and 9', 'Last'], answer: sorted(values, compare).indexOf(10) },
+      draw: picture,
+      describe: () => {
+        const { values, compare, sorted: visible } = this.state;
+        const input = `Input ${values.join(', ')}.`;
+        return visible ? `${input} As ${compare === 'none' ? 'text' : 'numbers'}: ${sorted(values, compare).join(', ')}.` : input;
+      },
     });
-    await s.enter(picture, { describe: () => {
-      const { values, compare, sorted: visible } = this.state;
-      const input = `Input ${values.join(', ')}.`;
-      return visible ? `${input} As ${compare === 'none' ? 'text' : 'numbers'}: ${sorted(values, compare).join(', ')}.` : input;
-    } });
 
     await s.present({ id: 'answer', change: { sorted: true },
       title: 'How 10 and 9 compare',

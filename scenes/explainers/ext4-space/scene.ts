@@ -144,7 +144,7 @@ export default explain({
     const of = (n: number) => percent(n, l.blocks);
     const ofMeta = (n: number) => percent(n, l.metadata);
     const mark = (view: View, slice: string, as = 'this step') => {
-      return s.change({ shown: { ...this.shown, marks: { [`slice:${slice}`]: { color: s.look.emphasis, as } } }, runTime: 0.45 });
+      return s.present({ shown: { ...this.shown, marks: { [`slice:${slice}`]: { color: s.look.emphasis, as } } }, runTime: 0.45 });
     };
     // Reducing the reserve can only shrink or remove its slice. The default
     // breakdown gives every whole-disk pie the same ordered palette.
@@ -172,7 +172,7 @@ export default explain({
     });
     this.state.df = { blocks: l.blocks, users: sp.users, gone, pie: openPie };
     const disk = await s.show(answerSource(this.state), { box: PIE });
-    const answerView = s.view((state, shown) => drawAnswer(answerSource(state), shown));
+    const answerView = s.view((state, _, shown) => drawAnswer(answerSource(state), shown));
     // Compare the picture the animation landed on with a fresh source selected from state.
     answerView.current.become(disk.picture());
     this.add(answerView);
@@ -299,7 +299,7 @@ export default explain({
       ...side, title: 'Journal by disk size', rows: steps, key: 'journal',
       lit: shown.journalRow ? { row: shown.journalRow, as: state.disk.label } : null,
     }));
-    await s.change({ shown: { ...this.shown, journalRow: steps[JOURNAL_STEPS.findLastIndex(b => b <= l.blocks)]![0] }, runTime: 0.4 });
+    await s.present({ shown: { ...this.shown, journalRow: steps[JOURNAL_STEPS.findLastIndex(b => b <= l.blocks)]![0] }, runTime: 0.4 });
 
     // ------------------------------------------------------------------ the rest
     await s.present({ id: 'other',

@@ -114,9 +114,9 @@ export default explain({
     // Both pictures are drawn from this.state, so every resting picture is the state it shows.
     const table = keyed(s.view(state => drawTable(state, followed)), 'periodic:table');
     const notes = keyed(s.view(state => drawNotes(state, followed)), 'periodic:notes');
-    await s.enter(table, notes, { runTime: 0.8, describe: () => sayPeriodic(this.state, followed) });
+    await s.present({ add: [table, notes], runTime: 0.8, describe: () => sayPeriodic(this.state, followed) });
     const show = (state: PeriodicState, runTime: number) =>
-      s.change({ state, runTime, match: samePlace, staged: false });
+      s.present({ state, runTime, match: samePlace, staged: false });
 
     // ---- 2. fill: every electron in order, the runs laid side by side in rows -------------
     const own = filling.map((sub) => sub.electrons);

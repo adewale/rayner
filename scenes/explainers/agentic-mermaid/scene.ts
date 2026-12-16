@@ -130,7 +130,7 @@ export default explain({
         return shown[slot]!;
       });
       return async (change: DiagramPicture, runTime = 0.45) => {
-        await s.change({ shown: { ...this.shown, [slot]: { ...this.shown[slot], ...change } }, staged: false, runTime });
+        await s.present({ shown: { ...this.shown, [slot]: { ...this.shown[slot], ...change } }, staged: false, runTime });
       };
     };
     const reportLines = (r: ReturnType<typeof reportOf>) => [
@@ -179,7 +179,7 @@ export default explain({
       const source = block(st.sources.main!.split('\n'));
       return source.moveTo([SIDE[0], SIDE[3] - 0.5], [-1, 1]);
     };
-    await s.enter((st) => keyed(sourceAt(st), 'mermaid-source'), { runTime: 0.35 });
+    await s.present({ add: (st) => keyed(sourceAt(st), 'mermaid-source'), runTime: 0.35 });
 
     // Choose the assertion that distinguishes these two sources. The comparison below
     // independently follows each rendered arrow to check its destination.
@@ -209,10 +209,10 @@ export default explain({
     if (this.state.report.warnings.length) await showWarnings(d, main, this.state.report);
     else await follow(d, main, hitOf(d));
     // The verifier's report sits under the source it checked.
-    await s.enter((st) => {
+    await s.present({ add: (st) => {
       const report = block(reportLines(having(st, 'report').report));
       return keyed(report.moveTo([SIDE[0], sourceAt(st).box()![1] - GAP], [-1, 1]), 'mermaid-report');
-    }, { runTime: 0.35 });
+    }, runTime: 0.35 });
 
     // A source the renderer cannot draw: its text, the pinned verifier's report on it, the line that breaks it.
     const brokenPicture = (st: { broken: typeof BROKEN_REPORT & { source: string } }) => {
@@ -249,11 +249,11 @@ export default explain({
       }, () => s.show({ source: BAD }, { box: 'main' }));
       this.state.report = reportOf(flagged);
       await showWarnings(flagged, annotate(flagged), this.state.report);
-      await s.enter(st => {
+      await s.present({ add: st => {
         const source = block(st.sources.main!.split('\n'));
         const report = block(reportLines(having(st, 'report').report));
         return keyed(new Group(...stack(source, report)), 'mermaid-flagged-column');
-      }, { runTime: 0.35 });
+      }, runTime: 0.35 });
     }
 
     if (missing) {
@@ -269,15 +269,15 @@ export default explain({
         const ops = having(st, 'ops').ops;
         return stack(block(ops.flatMap((op) => [`{ kind: '${op.kind}',`, `  target: '${op.target}',`, `  label: '${op.label}' }`]), 0.3, SIDE, [0, ops.length * 3 - 1]))[0]!;
       };
-      await s.enter((st) => keyed(opsBlock(st), 'mermaid-ops'), { runTime: 0.35 });
+      await s.present({ add: (st) => keyed(opsBlock(st), 'mermaid-ops'), runTime: 0.35 });
       // The edits are replayed through Agentic Mermaid at build time, and must give the labelled source.
       await repaired.morph({ source: GOOD }, { ops: this.state.ops });
       this.state.report = reportOf(repaired);
       await annotate(repaired)({ marks: mark(this.state.ops.map(op => `edge:${op.target}`), 'marked') });
-      await s.enter((st) => {
+      await s.present({ add: (st) => {
         const panel = block(reportLines(having(st, 'report').report).slice(0, 2));
         return keyed(panel.moveTo([SIDE[0], opsBlock(st).box()![1] - GAP], [-1, 1]), 'mermaid-rerun');
-      }, { runTime: 0.35 });
+      }, runTime: 0.35 });
     }
 
     await s.present({ id: 'meaning', draw: [],
@@ -313,7 +313,7 @@ export default explain({
         return keyed(panel, `mermaid-report-${slot}`);
       });
     const reports = { wrong: reportBelow('wrong'), right: reportBelow('right') };
-    await s.enter(reports.wrong, reports.right, { runTime: 0.35 });
+    await s.present({ add: [reports.wrong, reports.right], runTime: 0.35 });
     // On a phone the step opens on the two reports, whose first lines name where each yes path ends;
     // the diagrams and their coloured paths follow in the close-up tour.
     s.opening(reports.wrong, reports.right);

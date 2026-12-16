@@ -169,7 +169,7 @@ export default class Conversations extends Scene {
       caption:
         'Your agent wants to exchange the jacket from order 1042, so it talks with example.com’s own agent: JSON over HTTPS, signed with its Session header as chapter 1 showed. Its first message starts the conversation. The answer is 201 with a Conversation ID, cnv_8f3Kd2, and no reply: the Company has accepted the message, not answered it, so working is true. Where will the reply come from?',
     });
-    await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
+    await s.present({ add: world, describe: () => sayWorld(this.state, this.shown) });
     await this.play(machine.sendSequence(STORY.slice(0, 1)));
 
     await this.step('read', {

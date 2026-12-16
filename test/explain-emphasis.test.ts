@@ -185,14 +185,14 @@ test('descriptions read chart values as written, name marks by their word, and r
       const d = await s.show(chartSpec);
       s.diagramView(d, () => ({ marks: { 'bar:0:R2': { color: d.emphasis, as: 'rejected' } }, notes: [{ id: 'bar:0:R1', text: 'full' }] }));
       await this.step('drawing');
-      await s.enter(new Rectangle({ width: 1, height: 1 }).moveTo([5, 2]));
+      await s.present({ add: new Rectangle({ width: 1, height: 1 }).moveTo([5, 2]) });
       await this.step('faint');
       await s.clear();
       // Words too faint to read are not words a reader is given.
-      await s.enter(new Text('ghost', { color: INK }).setOpacity(0.3));
+      await s.present({ add: new Text('ghost', { color: INK }).setOpacity(0.3) });
       await this.step('described');
       await s.clear();
-      await s.enter(new Rectangle({ width: 1, height: 1 }), { describe: 'A square' });
+      await s.present({ add: new Rectangle({ width: 1, height: 1 }), describe: 'A square' });
     }
   }
   const steps = (await traceScene(bindSnapshots(Described, { [diagramKey(chartSpec)]: chart }))).steps;
@@ -428,7 +428,7 @@ test('a view of a card or code is described as that card or code, and a describe
       this.state = { n: 7 };
       await this.step('card');
       const card = view(this, (st) => cardPicture(s.drawing, [['n', (st as { n: number }).n]], { lit: { row: 'n', as: 'now' } }), { place: false });
-      await s.enter(card);
+      await s.present({ add: card });
       await this.step('both');
       await s.clear();
       // A card beside words of its own: the card describes itself, the describe says the rest.
@@ -437,7 +437,7 @@ test('a view of a card or code is described as that card or code, and a describe
         (st) => new Group(code(s.drawing, [`n = ${(st as { n: number }).n}`], { lit: { lines: 0 } }), new Text('beside', { color: INK }).moveTo([0, -2])),
         { place: false },
       );
-      await s.enter(pair, { describe: 'Words beside the code' });
+      await s.present({ add: pair, describe: 'Words beside the code' });
     }
   }
   const [card, both] = (await traceScene(Described)).steps.map((st) => (st.derived!.picture as Picture).entries);
@@ -459,7 +459,7 @@ test('described reads each copy and leaves an unrelated group’s describe metho
       assert.equal(described(station, (self) => ({ what: 'Station', parts: [{ name: self.text }] })), station);
       const outlet = station.copy().setText('outlet');
       await this.step('meters');
-      await s.enter(new Group(new Group(station, outlet), new LibraryGroup(new Text('Flow'))));
+      await s.present({ add: new Group(new Group(station, outlet), new LibraryGroup(new Text('Flow'))) });
     }
   }
   const { steps } = await traceScene(Stations);
@@ -482,7 +482,7 @@ test('a described meter inside a view reports its fresh reading when the rounded
         return new Group(described(digits, (self) => ({ what: 'Temperature', parts: [{ name: `${self.value} °C` }] })));
       });
       await this.step('first');
-      await s.enter(new Group(meter));
+      await s.present({ add: new Group(meter) });
       await this.step('warmer');
       this.state.temperature = 10.4;
       await meter.sync();

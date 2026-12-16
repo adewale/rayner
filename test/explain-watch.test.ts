@@ -174,7 +174,7 @@ test('checkWatch validates sources, literal keys, unique reader labels, limits a
 
 // A two-scenario scene whose state differs by scenario: `only` exists only in the "b" scenario.
 const scene = (watch: string) =>
-  `import{Scene,Text}from'rayner';import { stage } from 'rayner/explain';import { settingsOf } from 'rayner/testing';export default class W extends Scene{static meta={id:'watch',title:'Watch',watch:${watch}};static settings=[{id:'c',label:'Case',default:'a',options:[{value:'a',label:'A'},{value:'b',label:'B'}]}];async construct(){const s=stage(this);await this.step('one',{title:'One',caption:'One.'});await s.enter(new Text('one'));this.state.count=1;this.state.box={x:1};await this.step('two',{title:'Two',caption:'Two.'});await s.enter(new Text('two').moveTo([0,-1]));this.state.count=2;this.state.box={x:2};if(settingsOf(this).c==='b')this.state.only=true;}}`;
+  `import{Scene,Text}from'rayner';import { stage } from 'rayner/explain';import { settingsOf } from 'rayner/testing';export default class W extends Scene{static meta={id:'watch',title:'Watch',watch:${watch}};static settings=[{id:'c',label:'Case',default:'a',options:[{value:'a',label:'A'},{value:'b',label:'B'}]}];async construct(){const s=stage(this);await this.step('one',{title:'One',caption:'One.'});await s.present({ add: new Text('one') });this.state.count=1;this.state.box={x:1};await this.step('two',{title:'Two',caption:'Two.'});await s.present({ add: new Text('two').moveTo([0,-1]) });this.state.count=2;this.state.box={x:2};if(settingsOf(this).c==='b')this.state.only=true;}}`;
 async function collect(name: string, watch: string) {
   const file = join(folder, name + '.ts');
   await writeFile(file, scene(watch));
@@ -270,7 +270,7 @@ export default class Mixed extends Scene {
       example: { count: 100 }, draw: st => new Text(String(st.count)) }]);
     await this.step('model', { title: 'The model changes', caption: 'One more request is accepted.' });
     this.state.count++;
-    await s.enter(new Text('Accepted ' + this.state.count).moveTo([0, -1]));
+    await s.present({ add: new Text('Accepted ' + this.state.count).moveTo([0, -1]) });
   }
 }`);
   const project = await collectProject(file, { write: false });
@@ -417,7 +417,7 @@ test('an empty kept log resets on its first event and matches a fresh start-orig
       await this.step('finished', {caption:'The counter reached two.'});
       const picture = view(this, st => card(drawing, [['Number',st.n]], {size:.65}));
       const machine = new Machine(this, {start:{n:0},events:['up'],next: st => st.n<2?{n:st.n+1}:refuse('finished'),views:[picture],runTime:.08});
-      await s.enter(picture); machine.offer();
+      await s.present({ add: picture }); machine.offer();
     }
   }
   const {scene} = await traceRun(Finished), place = liveSteps(scene).get('finished')!;

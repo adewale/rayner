@@ -76,7 +76,7 @@ For example, with a drawing called `drawDoor` and an **open** starting state, th
 ```ts
 import { Machine, stage } from 'rayner/explain';
 
-await stage(this).enter(drawDoor);
+await stage(this).present({ add: drawDoor });
 const machine = new Machine(this, { events: DOOR_EVENTS, next: doorNext });
 const toLock = ['close', 'lock'] as const;
 await machine.sendSequence(toLock);

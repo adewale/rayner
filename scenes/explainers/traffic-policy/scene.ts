@@ -203,7 +203,7 @@ export default explain({
     clusterView();
     // A route replaces the previous marks. Its notes arrive afterwards, over those marks.
     const showCluster = (picture: DiagramPicture) => {
-      return s.change({ shown: picture });
+      return s.present({ shown: picture });
     };
     const mark = (ids: string[], color: string, as: string) =>
       showCluster({ marks: Object.fromEntries(ids.map(id => [id, { color, as }])) });
@@ -403,11 +403,10 @@ export default explain({
       local: { nodes: localNode, bands: flows(counts, 'local'), shares: localShare },
     };
     // Both panels are one view of the recorded flows.
-    const panels = s.view((state) => {
+    const panels = await s.present({ add: (state) => {
       const both = flowPictures(having(state, 'flow'));
       return new Group(both.cluster.group, both.local.group);
-    });
-    await s.enter(panels, {
+    },
       describe: () => {
         const both = flowPictures(having(this.state, 'flow'));
         return `${both.cluster.words()} ${both.local.words()}`;
@@ -462,7 +461,7 @@ export default explain({
     this.state.hops = { cluster: hop, local: secondHop(counts, 'local') };
     // Each policy's card is a view of its recorded shares and second hop.
     const half = (p: Policy, box: Box) =>
-      s.view((state, _shown, drawing) => {
+      s.view((state, drawing) => {
         const { flow, hops } = having(state, 'flow', 'hops');
         const panel = card(drawing, [
           ...shareRows(flow[p].shares),
@@ -481,7 +480,7 @@ export default explain({
       });
     const left = half('cluster', regionBox(BELOW, { right: -0.15 })),
       right = half('local', regionBox(BELOW, { left: 0.15 }));
-    await s.enter(left, right);
+    await s.present({ add: [left, right] });
 
     // ------------------------------------------------------------------ caveats
     await s.present({ id: 'caveats',

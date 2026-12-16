@@ -200,7 +200,7 @@ await this.play(new TransformDiff(before, after));                       // hunk
 await this.play(new TransformDiff(before, after, { hunks: parseUnifiedDiff(patch) }));   // the author's diff
 ```
 
-If you use a stage, `await s.enter(before)` is enough for a plain code block.
+If you use a stage, `await s.present({ add: before })` is enough for a plain code block.
 After a replacing diff, the stage describes the new lines and `s.clearOverlays()`
 removes the new block. If you wrote a custom description, keep the new block
 with `s.keep(after, { describe })` to choose its words. Captions and diagrams in

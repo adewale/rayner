@@ -52,7 +52,7 @@ test('an awaited action plays each beat in a play of its own; composed in a Succ
   const e = await b.s.show(spec, { build: 'frame' });
   const dot = new Circle({ radius: 0.2 });
   const start = b.scene.frameCount;
-  await b.scene.play(new Succession([b.s.enter(dot, { runTime: 0.5 }), e.reveal('rest'), e.walk([['A', 'B']])]));
+  await b.scene.play(new Succession([b.s.present({ add: dot, runTime: 0.5 }), e.reveal('rest'), e.walk([['A', 'B']])]));
   const reveal = 0.65 + 2 * 0.12 * 0.65;
   assert.equal(b.scene.frameCount - start, Math.round((0.5 + reveal + 0.18 + 0.8 + 0.18) * fps));
   assert.deepEqual(b.scene.evidence.filter(e => e.kind === 'diagram-walk').map(({ kind, ...walk }) => walk), [{ from: 'A', to: 'B', edge: 'edge:A->B#0' }]);
@@ -81,7 +81,7 @@ test('s.show composes in play(), which waits for the layout it reads, and gives 
   const shown = s.show(spec);
   assert.throws(() => shown.value, /once the play that holds it begins/);
   const box = new Rectangle({ width: 1, height: 1 });
-  await scene.play(shown, s.enter(box));
+  await scene.play(shown, s.present({ add: box }));
   assert.ok(shown.value instanceof Diagram);
   assert.ok(scene.mobjects.includes(shown.value.root) && shown.value.visible.has('B'));
 });
@@ -91,7 +91,7 @@ test('s.show composes inside a Succession or group: the play waits for its layou
   const a = setUp();
   const box = new Rectangle({ width: 1, height: 1 });
   const shown = a.s.show(spec);
-  const inTurn = new Succession([a.s.enter(box, { runTime: 0.5 }), shown]);
+  const inTurn = new Succession([a.s.present({ add: box, runTime: 0.5 }), shown]);
   const start = a.scene.frameCount;
   await a.scene.play(inTurn);
   assert.ok(shown.runTime > 0, 'its run time is known once the play began');
@@ -100,16 +100,16 @@ test('s.show composes inside a Succession or group: the play waits for its layou
   // Nested in a group inside a Succession: the group's members' layout is waited for too.
   const b = setUp();
   const nested = b.s.show(spec);
-  await b.scene.play(new Succession([new AnimationGroup([nested, b.s.enter(new Circle({ radius: 0.2 }))])]));
+  await b.scene.play(new Succession([new AnimationGroup([nested, b.s.present({ add: new Circle({ radius: 0.2 }) })])]));
   assert.ok(nested.value instanceof Diagram && b.scene.mobjects.includes(nested.value.root));
 });
 
 test('an action plays once: a second play, or awaiting one that played in a play, is refused', async () => {
   const { scene, s } = setUp();
-  const entry = s.enter(new Circle({ radius: 0.3 }));
+  const entry = s.present({ add: new Circle({ radius: 0.3 }) });
   await scene.play(entry);
-  await assert.rejects(scene.play(entry), /^Error: s\.enter\(\): it has already played in a play/);
-  await assert.rejects(async () => entry, /^Error: s\.enter\(\): it has already played in a play/);
+  await assert.rejects(scene.play(entry), /^Error: s\.present\(\): it has already played in a play/);
+  await assert.rejects(async () => entry, /^Error: s\.present\(\): it has already played in a play/);
   const card = s.card([['k', 'v']]);
   const value = await card;
   assert.equal(await card, value, 'awaiting it again gives the same card, without a second play');
@@ -125,11 +125,11 @@ test('an action made but never played fails its step, and the scene at its end',
     override async construct() {
       const s = stage(this, { heading: false });
       await this.step('one');
-      s.enter(new Circle({ radius: 0.3 }));
+      s.present({ add: new Circle({ radius: 0.3 }) });
       await this.step('two');
     }
   }
-  await assert.rejects(new Forgot(new NullSink()).run(), /^Error: s\.enter\(\): it was made in step "one" but never played/);
+  await assert.rejects(new Forgot(new NullSink()).run(), /^Error: s\.present\(\): it was made in step "one" but never played/);
   class AtTheEnd extends Scene {
     override async construct() {
       const s = stage(this, { heading: false });
@@ -157,11 +157,11 @@ test('an action left by an end listener fails its own step, including the last s
         const s = stage(this, { heading: false });
         await this.step('one');
         if (trackedAlready) await s.clear();
-        this.onStepEnd(() => { s.enter(new Circle()); });
+        this.onStepEnd(() => { s.present({ add: new Circle() }); });
         if (!last) await this.step('two');
       }
     }
-    await assert.rejects(new Late(new NullSink()).run(), /^Error: s\.enter\(\): it was made in step "one" but never played/);
+    await assert.rejects(new Late(new NullSink()).run(), /^Error: s\.present\(\): it was made in step "one" but never played/);
   }
 });
 
@@ -170,8 +170,8 @@ test('opening and closing listeners can plan and play actions in their named ste
   class Listeners extends Scene {
     override async construct() {
       const s = stage(this, { heading: false });
-      let enter: ReturnType<typeof s.enter> | undefined;
-      this.onStep(() => { enter = s.enter(circle); });
+      let enter: import('../explain/index.ts').Action | undefined;
+      this.onStep(() => { enter = s.present({ add: circle }); });
       await s.clear(); // Begin tracking before the first named step.
       await this.step('one');
       this.onStepEnd(async () => { await enter; });
@@ -184,11 +184,11 @@ test('opening and closing listeners can plan and play actions in their named ste
 test('an unplayed action made before the first named step fails as that step begins', async () => {
   class Before extends Scene {
     override async construct() {
-      stage(this, { heading: false }).enter(new Circle());
+      stage(this, { heading: false }).present({ add: new Circle() });
       await this.step('one');
     }
   }
-  await assert.rejects(new Before(new NullSink()).run(), /^Error: s\.enter\(\): it was made before the first step but never played/);
+  await assert.rejects(new Before(new NullSink()).run(), /^Error: s\.present\(\): it was made before the first step but never played/);
 });
 
 test('an action’s errors surface when it plays, awaited or composed, not when it is called', async () => {

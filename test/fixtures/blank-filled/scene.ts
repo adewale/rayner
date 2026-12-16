@@ -15,6 +15,6 @@ export default class Explainer extends Scene {
       line: 'Read each number as text: "1", "10", "9".',
       caption: 'With no compare function, sort() compares the elements as strings. As text, "10" begins with "1", so it comes before "9", whatever the numbers are worth.',
     });
-    await s.enter(picture);
+    await s.present({ add: picture });
   }
 }

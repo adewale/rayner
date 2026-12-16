@@ -326,12 +326,12 @@ export default explain({
       ['Clock', 'Trace'],
     ];
     await flow.walk(paced, { parallel: true });
-    await s.change({ shown: { ...this.shown, marks: flow.trail(paced) } });
+    await s.present({ shown: { ...this.shown, marks: flow.trail(paced) } });
     // Frame times from the scene's own fps; two sinks pace the same frames differently.
     this.state.frameAtSeek = run.seekAt;
     this.state.ruler = { fps: this.fps, times: Array.from({ length: 9 }, (_, n) => (n * 1000) / this.fps) };
     // The scene time of each frame the state records, and when each sink takes it.
-    await s.enter((st) => rulerPicture(field(st, 'ruler').times, RULER_TOP, c));
+    await s.present({ add: (st) => rulerPicture(field(st, 'ruler').times, RULER_TOP, c) });
 
     // The classes fill the stage's height, left of centre, with the sink's note beside them.
     const classesAt: Box = [-6.1, -3.55, 1.0, 2.95];
@@ -346,12 +346,12 @@ export default explain({
     for (const to of ['Mobject', 'Animation', 'Sink']) {
       const hop = [['Scene', to]] as const;
       await classes.walk(hop);
-      await s.change({ shown: { ...this.shown, marks: { ...this.shown.marks, ...classes.trail(hop) } } });
+      await s.present({ shown: { ...this.shown, marks: { ...this.shown.marks, ...classes.trail(hop) } } });
     }
     // What the sink does with a frame, beside it: it reads; it never changes a mobject.
     const sinkBox = classes.get('Sink').box()!;
     const reads = sinkNote(sinkBox, c.soft);
-    await s.enter(reads, { describe: 'Beside Sink: it reads each frame and changes nothing.' });
+    await s.present({ add: reads, describe: 'Beside Sink: it reads each frame and changes nothing.' });
     // src/animation.ts:1-3 and 79-83: begin() copies the starting mobject; every frame blends two fixed endpoints.
     await s.present({ id: 'begin',
       title: 'An animation fixes its endpoints when it begins',
@@ -359,8 +359,8 @@ export default explain({
       caption: `begin() copies the starting object. Each frame blends that copy with a fixed end by an amount set only by how far through its run time the animation is. Here rateFunc maps half the duration to half the distance. Try asking for that frame twice. Blending from the saved start gives the same position twice. Calling dot.shift(step) twice adds two steps.`,
     });
     await s.clearOverlays();
-    await s.change({ shown: {} });
-    await s.change({ shown: { ...this.shown, notes: [{ id: 'Animation', text: 'endpoints fixed at begin()', side: 'below' }] } });
+    await s.present({ shown: {} });
+    await s.present({ shown: { ...this.shown, notes: [{ id: 'Animation', text: 'endpoints fixed at begin()', side: 'below' }] } });
     const anim = classes.get('Animation').box()!,
       mob = classes.get('Mobject').box()!;
     // Beside the two boxes it is about: begin() copies a mobject, and the frames blend from that copy.
@@ -379,7 +379,7 @@ export default explain({
       { at: [anim[2] + 0.25, anim[1], anim[2] + 4.2, mob[3]], size: 0.19 },
     );
     // Scene and Sink stay as dimmed context around the two classes this step explains.
-    await s.change({ shown: { ...this.shown, dim: ['Mobject', 'Animation'] } });
+    await s.present({ shown: { ...this.shown, dim: ['Mobject', 'Animation'] } });
     // Keep all four classes whole. The framed reader removes the stage heading, so it cannot
     // conceal context cut by an authored close-up; phone tours provide the closer reading views.
     await s.focus([-8, -4.5, 8, 4.5], { exact: true });

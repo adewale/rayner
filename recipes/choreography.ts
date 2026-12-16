@@ -11,7 +11,7 @@ export default class ChoreographyScene extends Scene {
     const route = new Line([0, 0], [4, 0]);
     const token = new Dot().moveTo([0, 0]);
     const s = stage(this, { style: 'github-dark', heading: false });
-    const readout = s.view((st, _shown, drawing) => card(drawing, [['count', st.count]], { at: [1.6, -2], panel: false, key: 'readout' }));
+    const readout = s.view((st, drawing) => card(drawing, [['count', st.count]], { at: [1.6, -2], panel: false, key: 'readout' }));
     this.add(route, readout);
     await this.step('grow-and-travel');
     await this.play(new GrowFromEdge(bar, [0, -1]), new PulseAlongPath(token, route), { runTime: 1 });

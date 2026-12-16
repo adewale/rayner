@@ -236,7 +236,7 @@ export default explain({
     // What the round marks is emphasis the phone's close-ups visit first and review holds to the
     // caption: your door, and the door the host opened, while the round plays (the prediction asks
     // about the same doors; its caption is the question, so it marks nothing new).
-    const main = s.view((st, sh) => {
+    const main = s.view((st, _, sh) => {
       const chapter = sh.chapter ?? 'choice';
       const drawn = keyed(picture(chapter, st), 'monty-picture');
       if (chapter === 'choice') {
@@ -259,7 +259,7 @@ export default explain({
     const morph = async (chapter: Chapter, runTime: number) => {
       // In worlds the random host’s strip crosses its new readout on the way down.
       // Land the moving strip before revealing the comparison labels.
-      await s.change({ shown: { chapter }, match: byKey, staged: chapter === 'worlds', runTime });
+      await s.present({ shown: { chapter }, match: byKey, staged: chapter === 'worlds', runTime });
     };
 
     // One round a reader could play: each event is one move, refused when the rules forbid it, so
@@ -325,7 +325,7 @@ export default explain({
           : `Each door is equally likely to hide the car. The other two hide goats. You pick ${X}. The host doesn’t know where the car is. He flipped a fair coin between the two doors you didn’t pick. He opened ${B} and happened to reveal a goat. Showing the car would have ended the round. He offers you ${C}.`,
     });
     this.shown = { chapter: 'choice' };
-    await s.enter(main, { describe, runTime: 0.6 });
+    await s.present({ add: main, describe, runTime: 0.6 });
     // The round is played: you pick, and the host opens a door.
     await machine.sendSequence([`pick ${X}`, `open ${B}: goat`] as RoundEvent[]);
 
@@ -356,7 +356,7 @@ export default explain({
     this.state = { odds, cells: cells[host] };
     this.shown = { chapter: 'rounds' };
     main.rebuild();
-    await s.enter(main, { describe, runTime: 0.5 });
+    await s.present({ add: main, describe, runTime: 0.5 });
 
     await s.present({ id: 'odds',
       title: host === 'informed' ? `When the host who knows opens ${B}, switching wins ${wins(host)}` : `When a random host opens ${B} to a goat, switching wins ${wins(host)}`,

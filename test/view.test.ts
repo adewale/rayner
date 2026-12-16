@@ -677,7 +677,7 @@ test('stage views draw in stage coordinates unless the author fixes an anchor', 
     override shown = { y: -2 };
     override async construct() {
       const s = stage(this, { style: 'github-light', direction: 'rtl' });
-      const free = s.view((state, shown, drawing) => {
+      const free = s.view((state, drawing, shown) => {
         assert.equal(drawing.look.ink, s.look.ink);
         assert.equal(drawing.direction, 'rtl');
         return new Text(String(state.x)).moveTo([state.x, shown.y]);

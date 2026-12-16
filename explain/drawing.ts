@@ -498,7 +498,7 @@ export function bars(
 }
 
 // Annotations: pictures that say a value where it is, built in world coordinates, for a view's or a
-// staged step's draw, or for s.enter or s.keep, beside the parts they annotate.
+// staged step's draw, or for s.present or s.keep, beside the parts they annotate.
 
 /**
  * Words beside a target (a point, a box or a mobject) with a leader line from the words to the

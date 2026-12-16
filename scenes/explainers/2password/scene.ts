@@ -81,7 +81,7 @@ export default explain({
     ];
     await boundary.walk(handled);
     s.diagramView(boundary, (_state, shown) => shown);
-    await s.change({ shown: { ...this.shown, marks: boundary.trail(handled) } });
+    await s.present({ shown: { ...this.shown, marks: boundary.trail(handled) } });
     // The listing changes when find returns. Match membership and suggestion rows come from its reply.
     await s.code(({ found }) => {
       const W = 14;
@@ -114,7 +114,7 @@ export default explain({
       line: `${match.title} contains every word of “${hitQuery}”; ${near} is ${editWords} from “${missQuery}”.`,
       caption: `${match.title} contains every word of “${hitQuery}”, so it matches. No title contains “${missQuery}”, so find compares spellings instead: “${missQuery}” is ${editWords} from “${word}”, close enough that ${near} comes back as a suggestion. Both answers compare the query with titles; neither looks at a secret.`,
     });
-    await s.change({ state: { ...this.state, found } });
+    await s.present({ state: { ...this.state, found } });
 
     // What reached the agent: every sample value, searched for in find's printed result.
     const values = items.flatMap((i) => i.fields.map((f) => f.value));
@@ -157,7 +157,7 @@ export default explain({
         { id: reply, text: `secret values: ${state.leaked || 'none'}`, side: 'below' },
       ],
     });
-    await s.change({ state: { ...this.state, leaked } });
+    await s.present({ state: { ...this.state, leaked } });
 
     await s.present({ id: 'run', draw: [],
       title: 'op swaps the reference for the key as it starts the app',
@@ -180,7 +180,7 @@ export default explain({
       title: "op's environment",
       size: 0.26,
     });
-    await s.enter(before);
+    await s.present({ add: before });
     const resolved = { ...this.state, childEnv: launched.childEnv };
     const child = code(s.drawing, entries(resolved.childEnv), {
       at: regionBox('full', { left: 0.75, top: 0.7 }),
@@ -196,8 +196,8 @@ export default explain({
     });
     await this.play(
       new Create(s.keep(pass, { describe: 'An arrow from op’s environment to the app’s' })),
-      s.enter(child),
-      s.change({ state: resolved }),
+      s.present({ add: child }),
+      s.present({ state: resolved }),
     );
   },
 });

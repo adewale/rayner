@@ -23,7 +23,7 @@ export function requestScene(input: RequestInput) {
       const edge = new Arrow([-2.7, 1], [-0.3, 1]);
       const code = new Code(['if (cached) return cache;', 'return database;'], { fontSize: 0.28 }).moveTo([-2, -1]);
       const s = stage(this, { style: 'github-dark', heading: false });
-      const readout = s.view((st, _shown, drawing) => card(drawing, [['cached', st.cached], ['destination', st.destination]], { at: [3.6, -1.8], panel: false, key: 'readout' }));
+      const readout = s.view((st, drawing) => card(drawing, [['cached', st.cached], ['destination', st.destination]], { at: [3.6, -1.8], panel: false, key: 'readout' }));
       await this.step('intro', { caption: 'A request can use a cached result or read the database.' });
       await this.play(new FadeIn(request), new FadeIn(destination), new Create(edge), new FadeIn(code), new FadeIn(readout), { runTime: 0.4 });
 

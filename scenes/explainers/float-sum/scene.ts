@@ -83,18 +83,18 @@ export default explain({
     const rowY = [1.9, 1.05, 0.2] as const, left = -7.1;
     const typedFirst = startAt(s.drawing, a, [left, rowY[0]], { size: DIGITS, mono: true });
     const head = startAt(s.drawing, 'Typed, then what is kept, digit for digit', [left, 2.7], { soft: true });
-    await s.enter(typedFirst, head);
+    await s.present({ add: [typedFirst, head] });
     // The typed digits stay where they are and the digits the machine keeps grow out of them.
     const keptFirst = keyed(digitsAt(s.drawing, first.digits, [left, rowY[0]]), 'kept:0');
     await this.play(new Transform(typedFirst, keptFirst, { match: 'text', runTime: 1.4 }));
     s.keep(keptFirst);
     const rest = m.stored.slice(1).map((v, i) => keyed(digitsAt(s.drawing, v.digits, [left, rowY[i + 1]!]), `kept:${i + 1}`));
     const notes = m.stored.map((v, i) => startAt(s.drawing, v.high ? 'high' : 'low', [5.2, rowY[i]!], { soft: true }));
-    await s.enter(...rest, ...notes, { runTime: 0.5 });
+    await s.present({ add: [...rest, ...notes], runTime: 0.5 });
     const said = startAt(s.drawing, `${a} is kept as exactly`, [left, -1.7]);
     const kept0 = keyed(new MathTex(`\\frac{${first.fraction.num}}{2^{${first.fraction.power}}}`, { display: true, fontSize: 0.95, color: s.look.ink, shaping: this.textShaping }), 'fraction');
     kept0.moveTo([said.box()![2] + 0.4, -1.7], [-1, 0]);
-    await s.enter(said, kept0, { describe: `${a} is kept as exactly ${first.fraction.num} over 2 to the power ${first.fraction.power}` });
+    await s.present({ add: [said, kept0], describe: `${a} is kept as exactly ${first.fraction.num} over 2 to the power ${first.fraction.power}` });
 
     // 3. The doubles as points on a line, with the typed decimal between two of them.
     await s.present({ id: 'line',
@@ -112,11 +112,11 @@ export default explain({
     const brace = keyed(new Brace([...gapBox], [0, 1], { stroke: s.look.soft, strokeWidth: 0.04 }), 'gap:brace');
     const width = keyed(new MathTex(`2^{-${m.gap.power}}`, { fontSize: 0.9, color: s.look.ink, shaping: this.textShaping }), 'gap:width');
     brace.putAtTip(width, 0.16);
-    await s.enter(line, marks, labels, { describe: `A number line with ${m.ticks.length} ticks, each a double; the first two are named by what they print as, ${prints[0]} and ${prints[1]}` });
-    await s.enter(brace, width, { describe: `A brace over one gap between ticks: 2 to the power minus ${m.gap.power}` });
+    await s.present({ add: [line, marks, labels], describe: `A number line with ${m.ticks.length} ticks, each a double; the first two are named by what they print as, ${prints[0]} and ${prints[1]}` });
+    await s.present({ add: [brace, width], describe: `A brace over one gap between ticks: 2 to the power minus ${m.gap.power}` });
     const typedMark = keyed(ring(s.drawing, at(m.expectedAt)), 'mark:typed');
     const typedFlag = flag(s.drawing, `${expected}, as typed`, typedMark, m.expectedAt <= m.sumAt ? 'left' : 'right');
-    await s.enter(typedMark, typedFlag, { describe: `A ring at ${expected} exactly as typed, ${fraction(m.expectedAt % 1)} of the way across a gap` });
+    await s.present({ add: [typedMark, typedFlag], describe: `A ring at ${expected} exactly as typed, ${fraction(m.expectedAt % 1)} of the way across a gap` });
     // The typed value stays where it is; a copy of its mark settles on the nearer double.
     const keptMark = keyed(stored(s.drawing, at(m.expectedTick)), 'mark:kept');
     await this.play(new Transform(typedMark, keptMark, { fromCopy: true, runTime: 0.9 }));
@@ -133,7 +133,7 @@ export default explain({
     this.state = { ...this.state, sumAt: m.sumAt, sumTick: null };
     const sumMark = keyed(square(s.drawing, at(m.sumAt)), 'mark:sum');
     const sumFlag = flag(s.drawing, `${sum}, exactly`, sumMark, m.expectedAt <= m.sumAt ? 'right' : 'left');
-    await s.enter(sumMark, sumFlag, { describe: () => `A square for the exact sum of the two kept numbers, ${this.state.sumTick == null ? (m.rounded.where === 'tie' ? 'exactly halfway between two ticks' : 'between two ticks') : `rounded to the tick that prints as ${prints[this.state.sumTick]}`}` });
+    await s.present({ add: [sumMark, sumFlag], describe: () => `A square for the exact sum of the two kept numbers, ${this.state.sumTick == null ? (m.rounded.where === 'tie' ? 'exactly halfway between two ticks' : 'between two ticks') : `rounded to the tick that prints as ${prints[this.state.sumTick]}`}` });
 
     // 5. The rounding: the sum hops to the tick it is kept as.
     await s.present({ id: 'round',
@@ -164,7 +164,7 @@ export default explain({
     const longSum = keyed(digitsAt(s.drawing, sumDigits, [digitsX, rows[0]]), 'sum:kept');
     const longExpected = keyed(digitsAt(s.drawing, expectedDigits, [digitsX, rows[2]]), 'expected:kept');
     const names = ['Sum, kept', 'Sum, printed', `${expected}, kept`, `${expected}, printed`].map((t, i) => startAt(s.drawing, t, [left, rows[i]!], { soft: true }));
-    await s.enter(longSum, longExpected, names[0]!, names[2]!);
+    await s.present({ add: [longSum, longExpected, names[0]!, names[2]!] });
     // A copy of the kept digits travels down a row: the digits the print keeps move, the rest fade.
     const shorten = (long: typeof longSum, short: string, y: number, key: string) => {
       const from = long.copy(), to = keyed(startAt(s.drawing, short, [digitsX, y], { size: DIGITS, mono: true, bold: true }), key);

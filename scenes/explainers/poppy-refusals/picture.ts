@@ -234,7 +234,7 @@ function knownBy(w: World): { label: string; value: string; quiet?: boolean; cha
 }
 
 /** The state as its picture. */
-export function drawWorld(w: World, shown: Shown, s: DrawContext): Group {
+export function drawWorld(w: World, s: DrawContext, shown: Shown): Group {
   const parts = keyedParts(), last = w.last, refused = pending(w), answered = !!last?.fix;
   const on = last ? laneOfTrouble(last.trouble) : null, docked = !!last && !refused, mcpShown = on === 'mcp';
   const teeth = refused && last!.trouble === 'read-only' ? 1 : 2;

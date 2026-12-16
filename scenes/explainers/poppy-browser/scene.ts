@@ -75,13 +75,18 @@ export default explain({
   async narrative(s) {
     const { signIn } = this.state;
 
-    const world = s.view(drawWorld);
 
     const codeOf = (t: Pick<Transition<World, JoinEvent>, 'event' | 'after'>) => {
       const last = t.after.last;
       if (!last || !('code' in last)) throw new Error(`${t.event} left no code`);
       return shortCode(last.code);
     };
+
+    const world = await s.present({ id: 'fetch', draw: drawWorld, describe: () => sayWorld(this.state, this.shown),
+      title: 'Two browsers know the code. Which joins?',
+      line: 'The agent’s own page fetch carries its seal, never its key.',
+      caption: 'Your agent can fetch a size guide, but its browser needs the cart. Imagine copying the join code into a fresh browser. Could that browser pick up the cart too? In Poppy, the Personal Agent Protocol, the seal identifies the agent and Session. A separate key grants account permissions.',
+    });
 
     const machine = new Machine(this, {
       events: JOIN_EVENTS,
@@ -193,11 +198,6 @@ export default explain({
     if (browsed?.event !== 'browse') throw new Error('the story has no browse');
     const signedIn = browsed.visit.via === 'session';
 
-    await s.present({ id: 'fetch', draw: world, describe: () => sayWorld(this.state, this.shown),
-      title: 'Two browsers know the code. Which joins?',
-      line: 'The agent’s own page fetch carries its seal, never its key.',
-      caption: 'Your agent can fetch a size guide, but its browser needs the cart. Imagine copying the join code into a fresh browser. Could that browser pick up the cart too? In Poppy, the Personal Agent Protocol, the seal identifies the agent and Session. A separate key grants account permissions.',
-    });
     await play();
 
     await s.present({ id: 'load',
@@ -258,7 +258,7 @@ export default explain({
     });
     // The map fades out whole, then the table fades in whole: no part shrinks, since the two pictures share nothing.
     await s.clear({ runTime: 0.6 });
-    await s.enter(drawLogins(s.drawing), { describe: sayLogins(), runTime: 0.7 });
+    await s.present({ add: drawLogins(s.drawing), describe: sayLogins(), runTime: 0.7 });
 
     const forged = after.find(w => w.last?.event === 'forge')?.last;
     const phished = after.find(w => w.last?.event === 'phish')?.last;
@@ -272,7 +272,7 @@ export default explain({
     await s.clear({ runTime: 0.6 });
     this.shown = { attacker: true };
     world.rebuild();
-    await s.enter(world, { describe: () => sayWorld(this.state, this.shown), runTime: 0.7 });
+    await s.present({ add: world, describe: () => sayWorld(this.state, this.shown), runTime: 0.7 });
     await play();
 
     await s.present({ id: 'phish',

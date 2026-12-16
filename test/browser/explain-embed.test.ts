@@ -133,7 +133,7 @@ export default class Leading extends Scene{
 static meta={id:'leading-note',title:'Start with the explanation'};
 static settings=[{id:'case',label:'Case',default:'one',options:[{value:'one',label:'One'},{value:'two',label:'Two'}]}];
 async construct(){const s=stage(this);for(const id of ['note','start',...(settingsOf(this).case==='one'?['extra']:[]),'ending']){
-await this.step(id,{title:id,caption:id,kind:id==='note'?'detail':'main'});await s.clear();await s.enter(new Text(id,{fontSize:1}));}}}`,
+await this.step(id,{title:id,caption:id,kind:id==='note'?'detail':'main'});await s.clear();await s.present({ add: new Text(id,{fontSize:1}) });}}}`,
   );
   const project = await collectProject(source, { write: false });
   await buildExplainer(project, join(folder, 'leading-note.html'));
@@ -160,7 +160,7 @@ export default class IdentityOpening extends Scene{
 static meta={id:'identity-opening',title:'Readable comparison'};
 async construct(){const s=stage(this);await this.step('compare',{title:'Compare',caption:'The large labels compare.'});
 const subject=new Text('COMPARISON',{fontSize:1}),detail=new Text('tiny detail',{fontSize:0.15}).moveTo([4,-3]);
-await s.enter(subject,detail);s.opening(subject);}}`);
+await s.present({ add: [subject, detail] });s.opening(subject);}}`);
   const project = await collectProject(source, {write: false});
   await buildExplainer(project, join(folder, 'identity-opening.html'));
   await readerPage({viewport: {width: 390, height: 844}, reducedMotion: 'reduce'}, `${embed}/identity-opening.html`, async page => {
@@ -880,10 +880,10 @@ test('the rail is a pane beside the card when wide and a closed details row insi
       );
       const expected = (reached: number) =>
         list.map((s, i) => (i < reached ? { title: s.title, line: s.line, shown: true, weight: '400' } : { title: `Step ${i + 1}`, line: s.line, shown: false, weight: '400' }));
-      assert.equal(list.length, 2, 'mr-cache has two teaching steps');
+      assert.deepEqual(list.map(s => s.step), ['reader-request', 'reader-outcome', 'cached-null']);
       assert.deepEqual(await items(), expected(1), `${where}: only the first step is named at load`);
       const segment = (i: number) => page.locator('.step-bar button').nth(i).evaluate((b) => [b.getAttribute('title'), b.getAttribute('aria-label')]);
-      assert.deepEqual(await segment(1), ['Step 2', 'Step 2 of 2'], `${where}: the unreached segment does not name its step`);
+      assert.deepEqual(await segment(1), ['Step 2', 'Step 2 of 3'], `${where}: the unreached segment does not name its step`);
       // Changing step moves neither the page nor the card.
       const place = () => page.evaluate(() => [scrollY, document.querySelector('.player')!.getBoundingClientRect().top, document.querySelector('.rail')!.getBoundingClientRect().top]);
       const before = await place();
@@ -897,15 +897,20 @@ test('the rail is a pane beside the card when wide and a closed details row insi
       await page.waitForFunction((step) => document.querySelector('.steps [aria-current=step]')?.getAttribute('data-step') === step, list[1]!.step);
       assert.deepEqual(await place(), before, `${where}: Next kept the page and the card in place`);
       // Reaching a step names it, and going back keeps it named.
-      assert.deepEqual(await items(), expected(2), `${where}: both steps are named once reached`);
-      assert.deepEqual(await segment(1), [list[1]!.title, `Step 2 of 2: ${list[1]!.title}`], `${where}: the reached segment names its step`);
+      assert.deepEqual(await items(), expected(2), `${where}: only the two reached steps are named`);
+      assert.deepEqual(await segment(1), [list[1]!.title, `Step 2 of 3: ${list[1]!.title}`], `${where}: the reached segment names its step`);
+      assert.deepEqual(await segment(2), ['Step 3', 'Step 3 of 3'], `${where}: the null case stays hidden until reached`);
+      await page.getByRole('button', { name: 'Next step', exact: true }).click();
+      await page.waitForFunction(() => document.querySelector('.steps [aria-current=step]')?.getAttribute('data-step') === 'cached-null');
+      assert.deepEqual(await items(), expected(3), `${where}: the null case is now named too`);
+      assert.deepEqual(await segment(2), [list[2]!.title, `Step 3 of 3: ${list[2]!.title}`]);
     });
   }
   for (const [width, height] of [[390, 844], [768, 1024]] as const) {
     await readerPage({ viewport: { width, height }, reducedMotion: 'reduce' }, `${embed}/mr-cache.html?request=hit`, async page => {
       const seen = await rail(page);
       const where = `at ${width}×${height}`;
-      assert.deepEqual([seen.tag, seen.rails, seen.summary, seen.open, seen.holdsList], ['DETAILS', 1, 'All 2 steps', false, true], where);
+      assert.deepEqual([seen.tag, seen.rails, seen.summary, seen.open, seen.holdsList], ['DETAILS', 1, 'All 3 steps', false, true], where);
       // player-tile T2: a row of the card, under the words.
       assert.ok(seen.afterWords && seen.box.top < seen.card.bottom, `${where}: the rail is a row in the card, under the words ${JSON.stringify(seen)}`);
       assert.equal(await page.locator('.steps:not(.supporting-steps) button').count(), list.length, `${where}: the list is in the page`);
@@ -1305,8 +1310,8 @@ const TWO_PAPERS = `import{Scene,Text}from'rayner';import { stage } from 'rayner
 export default class TwoPapers extends Scene{static meta={id:'two-papers',title:'Two papers'};
 static settings=[{id:'look',label:'Look',default:'cream',options:[{value:'cream',label:'Cream'},{value:'night',label:'Night'}]}];
 async construct(){const s=stage(this,{style:settingsOf(this).look==='night'?'nord':'hand-drawn'});
-await this.step('one',{caption:'A label.'});await s.enter(new Text('paper',{fontSize:0.4}),{describe:'paper'});
-await this.step('two',{caption:'Another.'});await s.enter(new Text('again',{fontSize:0.4}).moveTo([0,-1]),{describe:'again'});}}`;
+await this.step('one',{caption:'A label.'});await s.present({ add: new Text('paper',{fontSize:0.4}), describe:'paper' });
+await this.step('two',{caption:'Another.'});await s.present({ add: new Text('again',{fontSize:0.4}).moveTo([0,-1]), describe:'again' });}}`;
 test('the neutral tile stays independent of the scenario palette, including before its script runs', options, async () => {
   const dir = join(folder, 'two-papers');
   await mkdir(dir, { recursive: true });
@@ -1524,7 +1529,9 @@ test(
     });
     try {
       await visitReader(page, embed + '/mr-cache.html?request=miss&step=after');
-      assert.match(await page.locator('.caption').innerText(), /removes the handler’s edge to D1/);
+      const after = stepsOf(projects.get('mr-cache')!, { request: 'miss' }).find(s => s.step === 'after')!;
+      assert.match(after.caption, /KV first.*saved null.*D1/);
+      assert.equal(await page.locator('.caption').innerText(), after.caption);
       // The first Tab stop is the scenario picker; the page's main region is not one (WCAG 2.4.7).
       await page.keyboard.press('Tab');
       assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('type')), 'radio');

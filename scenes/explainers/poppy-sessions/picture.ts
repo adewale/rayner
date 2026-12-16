@@ -258,7 +258,7 @@ function arrived(s: DrawContext, t: number): Group {
 // ------------------------------------------------------------------ the picture
 
 /** The state as its picture: the chain across the top, the punched ticket bottom right, the Company's answer and ledger bottom left. */
-export function drawWorld(w: SealWorld, shown: Shown, s: DrawContext): Group {
+export function drawWorld(w: SealWorld, s: DrawContext, shown: Shown): Group {
   const parts = keyedParts(), r = requestOf(w), last = w.last, owner = chainOwner(w), published = last?.tamper === 'published';
   const [ink, deep] = owner === 'thief' ? [TONE.pewter, TONE.pewterDeep] : [TONE.ink, TONE.steel];
   const text = (k: string, value: string, o: Parameters<typeof label>[2]) => parts.add(label(s, value, { align: 'start', ...o }), k);

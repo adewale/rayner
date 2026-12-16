@@ -28,7 +28,7 @@ function pageScene(observe?: (state: Readonly<RaceState>) => unknown, constant =
         return new Transform(page.current, t.target(page).copy().shift(corrupt ? [1, 0] : [0, 0]), { runTime: .08 });
       }]));
       const machine = new Machine(this, { start: raceStart(true), events: RACE_EVENTS, next: raceNext, views: [page], transition, ...(observe ? { observe } : {}) });
-      await s.enter(page);
+      await s.present({ add: page });
       machine.offer();
     }
   }
@@ -114,7 +114,7 @@ test('an observed machine cannot waive an ordinary earlier use of the same blind
         const make = () => new Machine(this, { start: {n:0}, events:['up'], next: st => ({n:Math.min(2,st.n+1)}), views:[blind], observe: () => 0 });
         let machine = registeredEarly ? make() : undefined;
         await this.step('ordinary', { caption: 'An ordinary view must read its input.' });
-        await s.enter(blind);
+        await s.present({ add: blind });
         await this.step('observed', { caption: 'The machine declares a singleton observation here.' });
         machine ??= make(); machine.offer();
       }

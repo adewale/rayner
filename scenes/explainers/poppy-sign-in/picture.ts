@@ -301,7 +301,7 @@ function agentWith(s: DrawContext, at: Ring, teeth: number, card: string | null,
 }
 
 /** The state as its picture. */
-export function drawWorld(w: World, shown: Shown, s: DrawContext): Group {
+export function drawWorld(w: World, s: DrawContext, shown: Shown): Group {
   const parts = keyedParts();
   if (shown.password) return drawShortcut(s, parts);
   const report = reportOf(w, shown), last = w.last, device = w.flow === 'device', rows = ROWS[w.flow], open = !!w.sign;

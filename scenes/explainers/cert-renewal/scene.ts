@@ -260,7 +260,7 @@ export default explain({
     const annotate = (d: Diagram, picture: DiagramPicture) => {
       this.shown.diagram = {};
       s.diagramView(d, (_, shown) => field(shown, 'diagram'));
-      return s.change({ shown: { ...this.shown, diagram: picture } });
+      return s.present({ shown: { ...this.shown, diagram: picture } });
     };
     const chosenRule = { marks: { [`task:${rule}`]: { color: colours.emphasis, as: 'the chosen rule' } } };
     const f30 = summarize('fixed30', key), frac = summarize('fraction', key);
@@ -338,12 +338,11 @@ export default explain({
     // The chart's view fades out, its note with it.
     await chart.hide();
     delete this.shown.diagram;
-    await s.change({ shown: { ...this.shown, code: { version: 'old', focus: [7, 8], titles: { left: 'The 30-day default', right: 'The expiry test' } } } });
+    await s.present({ shown: { ...this.shown, code: { version: 'old', focus: [7, 8], titles: { left: 'The 30-day default', right: 'The expiry test' } } } });
     // The rows' state first: the picture is a view of it.
     this.state.margin = { rows, renewsAt: renewsHere };
     const marginState = (st: CertState) => field(st, 'margin');
-    const marginView = s.view((st) => drawMargin(marginState(st).rows, colours));
-    await s.enter(marginView, {
+    const marginView = await s.present({ add: (st) => drawMargin(marginState(st).rows, colours),
       describe: () => {
         const marginRows = marginState(this.state).rows;
         return `${marginRows.length === 1 ? 'One certificate' : 'Two certificates'} drawn to one time scale and lined up at expiry, each with a red 30-day bracket counted back from its right-hand end: ${marginRows
@@ -388,7 +387,7 @@ export default explain({
     // The margin picture gives way to the replacements each rule makes, in the chart's place above the code.
     await this.play(new FadeOut(marginView, { runTime: 0.3 }));
     const replaced = await s.show({ source: replacements }, { box: regionBox('top', { bottom: -0.25 }) });
-    await s.change({ shown: { ...this.shown, code: { version: 'new', focus: [6, 9] } } });
+    await s.present({ shown: { ...this.shown, code: { version: 'new', focus: [6, 9] } } });
     // Each replacement's row names its rule and when it starts; the chosen rule's row is marked.
     await annotate(replaced, chosenRule);
     this.state.newRule = {
@@ -464,7 +463,7 @@ export default explain({
     };
     const axisView = s.view((st) => drawAxis(yearRun(st), colours)),
       upperStrip = s.view((st) => drawStrip(yearRun(st), 1.2, RULES[yearRun(st).rule].name, colours));
-    await s.enter(axisView, upperStrip, {
+    await s.present({ add: [axisView, upperStrip],
       describe: () =>
         `A ${yearRun(this.state).lifetime === '160h' ? 'two weeks' : 'a year'} axis from 1 March 2028 with one strip of ticks. ${words(yearRun(this.state))}`,
     });
@@ -496,8 +495,7 @@ export default explain({
       renewalsPerYear: theirs.renewalsPerYear,
     };
     // The lower strip is drawn to the year's axis: the lifetime and window come from the year step's run.
-    const lowerStrip = s.view((st) => drawStrip(otherRun(st), -0.55, RULES[otherRun(st).rule].name, colours));
-    await s.enter(lowerStrip, { describe: () => `A second strip. ${words(otherRun(this.state))}` });
+    const lowerStrip = await s.present({ add: (st) => drawStrip(otherRun(st), -0.55, RULES[otherRun(st).rule].name, colours), describe: () => `A second strip. ${words(otherRun(this.state))}` });
     // The step compares the two rules, so a phone's tour reads both strips, not only the new one.
     s.opening(upperStrip, lowerStrip);
 

@@ -41,6 +41,6 @@ export default class GreekLettering extends Scene {
     );
     await this.step('code', { title: 'The same word in code', caption: 'Code keeps the Greek letters in the monospaced face.' });
     await s.code([`const word = '${word}';`, `const αβγ = word.length; // ${[...word].length}`], { title: 'greek.ts', at: [3.6, 0.4] });
-    await s.enter(new Text('Ελληνικά', { fontSize: 0.5 }).moveTo([0, -3]));
+    await s.present({ add: new Text('Ελληνικά', { fontSize: 0.5 }).moveTo([0, -3]) });
   }
 }

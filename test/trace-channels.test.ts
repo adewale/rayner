@@ -17,7 +17,7 @@ class Channels extends Scene {
     this.record('checkpoint', { tokens: this.state.tokens });
     await this.step('model', { title: 'One more token', caption: 'The persistent model gains a token.' });
     this.state.tokens++;
-    await s.enter(new Text(String(this.state.tokens)).moveTo([0, -1]));
+    await s.present({ add: new Text(String(this.state.tokens)).moveTo([0, -1]) });
   }
 }
 

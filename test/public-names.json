@@ -301,8 +301,8 @@
       "guide": "[Views](VIEWS.md)",
       "items": [
         {
-          "label": "s.change",
-          "pattern": "\\bs\\.change\\("
+          "label": "s.present with model or presentation inputs",
+          "pattern": "\\bs\\.present\\(\\{\\s*(?:state|shown|change)\\b"
         },
         {
           "label": "s.view",
@@ -658,7 +658,7 @@
     },
     {
       "feature": "One line of code lit",
-      "uses": "Draw `code(drawing, lines, { lit })` in `s.view` and change the shared input with `s.change`",
+      "uses": "Draw `code(drawing, lines, { lit })` and change the shared input with `s.present({ shown })`",
       "guide": "[Code spans](CODE.md)",
       "scenes": [
         "trust-proxy"
@@ -669,12 +669,13 @@
       ],
       "patterns": {
         "lit": "\\blit:",
+        "s.present": "\\bs\\.present\\(\\{\\s*shown:",
         "s.view": "\\bs\\.view\\("
       }
     },
     {
       "feature": "Edited code, the new lines marked",
-      "uses": "Compute added lines with `diffLines`. Return `{ lines, added }` from `s.code` and use `s.change({ state })` to update the code and calendar together.",
+      "uses": "Compute added lines with `diffLines`. Return `{ lines, added }` from `s.code` and use `s.present({ state })` to update the code and calendar together.",
       "guide": "[Stage](REFERENCE.md#stage), [native diff](MATCHING.md#diff-driven)",
       "scenes": [
         "ical-recurrence"
@@ -686,7 +687,7 @@
       "patterns": {
         "projected code view": "\\bs\\.code\\(\\w+\\s*=>",
         "added": "\\badded,",
-        "s.change": "\\bs\\.change\\(\\{\\s*state,"
+        "s.present": "\\bs\\.present\\(\\{\\s*state,"
       }
     },
     {
@@ -847,7 +848,7 @@
     },
     {
       "feature": "A point named in the picture",
-      "uses": "`s.enter(pin(s.drawing, point, { label }))`",
+      "uses": "`s.present({ add: pin(s.drawing, point, { label }) })`",
       "guide": "[Drawing kit](REFERENCE.md#drawing-kit)",
       "scenes": [
         "great-circle"

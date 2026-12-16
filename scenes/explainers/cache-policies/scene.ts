@@ -27,8 +27,8 @@ export default explain({
       ? `Both drop ${eviction.lru.evicted}` : `LRU drops ${eviction.lru.evicted}; MRU drops ${eviction.mru.evicted}`;
     const policies = ['lru', 'mru'] as const;
     const views = [
-      ...policies.map(p => keyed(s.view((st, _shown, drawing) => drawCache(drawing, p, st[p])), `cache:${p}`)),
-      keyed(s.view((st, _shown, drawing) => drawRequests(drawing, st)), 'cache:stream'),
+      ...policies.map(p => keyed(s.view((st, drawing) => drawCache(drawing, p, st[p])), `cache:${p}`)),
+      keyed(s.view((st, drawing) => drawRequests(drawing, st)), 'cache:stream'),
     ];
     const runTime = 0.3;
     const full = fill.at(-1)!, order = full.lru.order;
@@ -40,12 +40,11 @@ export default explain({
         options: [`LRU drops ${order.at(-1)}; MRU drops ${order[0]}`, `Both drop ${order.at(-1)}`, `Both drop ${order[0]}`],
         answer,
       },
-    });
-    await s.enter(...views, {
+      draw: views,
       describe: () => policies.map(p => `${p.toUpperCase()}: ${this.state[p].order.join(', ')}, ${this.state[p].hits} hits.`).join(' ')
         + ` Requests: ${this.state.history.join(', ')}.`,
     });
-    for (const state of fill) await s.change({ state, runTime });
+    for (const state of fill) await s.present({ state, runTime });
     await s.present({ id: 'evict',
       title: `${incoming} evicts opposite ends`, line: `${answer}.`,
       caption: `${answerOf(this)}. Both caches still have ${eviction.lru.hits} hits. Compare the slots with the two Evicted labels. Each missing key survives in the other cache. Which single request puts LRU ahead? Undo it and find one that puts MRU ahead.`,
@@ -54,8 +53,8 @@ export default explain({
         options: ['LRU', 'MRU', 'Tie'],
         answer: winner,
       },
+      state: eviction, runTime,
     });
-    await s.change({ state: eviction, runTime });
 
     new Machine(this, {
       events: KEYS, next: request, runTime,
@@ -80,7 +79,7 @@ export default explain({
       line: `${numberWord(requests.length, { capital: true })} requests: LRU ${lru.hits} hits, MRU ${mru.hits}.`,
       caption: `${explanation} Choose ${listed(KEYS, { or: true })} for the ${requests.length === 8 ? 'ninth' : 'next'} request, then choose two more. Use Undo or Reset to compare another sequence.`,
     });
-    for (const state of rest) await s.change({ state, runTime });
+    for (const state of rest) await s.present({ state, runTime });
     // Offer again after the guided run. Undo and Reset return to this comparison.
     new Machine(this, {
       events: KEYS, next: request, runTime,

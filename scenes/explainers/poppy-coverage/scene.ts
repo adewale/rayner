@@ -43,7 +43,6 @@ export default explain({
   async narrative(s) {
     const { company } = this.state, hostile = company === 'hostile';
 
-    const world = s.view(drawWorld);
 
     /** A beat's timing: short, since each tear or flight is one idea. */
     const T = { appear: 0.2, move: 0.4, leave: 0.2 };
@@ -110,6 +109,12 @@ export default explain({
           return beats(c, () => [], { fresh: FRESH });
       }
     };
+    const world = await s.present({ id: 'search', draw: drawWorld, describe: () => sayWorld(this.state),
+      title: 'What can a failed search tell you?',
+      line: 'First check a known dead end. Does it need reporting?',
+      caption: 'You want to pay for the medium with a gift card. What if your agent finds no way to do it? Compare an earlier failed request to close your account. The agent tried the shop’s API, website and chat. In Poppy, the Personal Agent Protocol, the shop can list gaps it already knows about.',
+    });
+
     const machine = new Machine(this, {
       events: COVERAGE_EVENTS,
       labels: {
@@ -145,11 +150,6 @@ export default explain({
     const strips = stripKeys(reply), count = ['No', 'One', 'Two', 'Three', 'Four', 'Five'];
     const followed = strips.filter((x) => x.key.startsWith('strip:used:')).length, aside = strips.filter((x) => x.key.startsWith('strip:aside:')).length;
 
-    await s.present({ id: 'search', draw: world, describe: () => sayWorld(this.state),
-      title: 'What can a failed search tell you?',
-      line: 'First check a known dead end. Does it need reporting?',
-      caption: 'You want to pay for the medium with a gift card. What if your agent finds no way to do it? Compare an earlier failed request to close your account. The agent tried the shop’s API, website and chat. In Poppy, the Personal Agent Protocol, the shop can list gaps it already knows about.',
-    });
     await play();
     machine.offer();
 

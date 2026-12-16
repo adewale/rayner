@@ -43,9 +43,8 @@ export default explain({
   async narrative(s) {
     const { policy } = this.state, remembers = policy === 'remembers';
 
-    const world = s.view(drawWorld);
     const showTicket = (shown: Shown) => {
-      return s.change({ shown });
+      return s.present({ shown });
     };
     // The wax meets the stamp's foot. The rest of the stamp is a protected graphic:
     // a sheet may rise from below or come level from the side, never through its body.
@@ -95,6 +94,13 @@ export default explain({
         return [...moved, ...arrived, ...(punches.length ? [new AnimationGroup(punches, { lagRatio: 0.3 })] : [])];
       }, { fresh: ['verdict:', 'ticket', 'hole', 'tear', 'link'], lead: ['chain:'] });
     };
+    const world = await s.present({ id: 'stranger', draw: drawWorld, describe: () => sayWorld(this.state, this.shown),
+      title: 'One signed request, two clocks',
+      line: 'Signed at 00:13:20. The signing key lasts until 06:00.',
+      caption:
+        'Your agent signs a jacket exchange. The seal is the signed Session header in Poppy, the Personal Agent Protocol. Imagine two deliveries of those same bytes, one now and one at 00:15:20. The key is still good. Does that make both deliveries fresh?',
+    });
+
     const machine = new Machine(this, {
       events: TAMPERS,
       labels: {
@@ -151,12 +157,6 @@ export default explain({
 
     const late = alternate('late'), lateVerdict = late.verdict;
 
-    await s.present({ id: 'stranger', draw: world, describe: () => sayWorld(this.state, this.shown),
-      title: 'One signed request, two clocks',
-      line: 'Signed at 00:13:20. The signing key lasts until 06:00.',
-      caption:
-        'Your agent signs a jacket exchange. The seal is the signed Session header in Poppy, the Personal Agent Protocol. Imagine two deliveries of those same bytes, one now and one at 00:15:20. The key is still good. Does that make both deliveries fresh?',
-    });
 
     await s.present({ id: 'address',
       title: 'The sender’s name is an address',

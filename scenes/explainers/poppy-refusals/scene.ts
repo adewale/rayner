@@ -50,7 +50,6 @@ export default explain({
   async narrative(s) {
     this.shown = {};
 
-    const world = s.view(drawWorld);
     const fresh = ['slip', 'ticket', 'barrier', 'outcome', 'panel', ...RAIL_MARKS];
 
     // Changing the number of roads is a layout replacement. The ticket may travel; the
@@ -115,6 +114,7 @@ export default explain({
       };
       return beats(c, () => [...product(), ...sendAgain()], { fresh: ['ticket', 'barrier', 'outcome', 'panel', 'slip:leader', 'slip:ring'], lead: RAIL_PARTS });
     };
+    const world = s.view(drawWorld);
     const machine = new Machine(this, {
       events: REFUSAL_EVENTS,
       labels: {
@@ -200,8 +200,8 @@ export default explain({
         answer: FIX_NAME[ended.fix],
       },
       caption: 'In our example the library treats 401 as a bad access token. Here the agent can keep the token and repair the signature. If the Session itself has ended, would signing again recover its cart?',
+      shown: { whatIf: true }, runTime: 0.8,
     });
-    await s.change({ shown: { whatIf: true }, runTime: 0.8 });
 
     await s.present({ id: 'ended',
       title: 'Second 400. An ended Session',

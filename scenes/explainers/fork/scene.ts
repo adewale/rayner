@@ -113,14 +113,14 @@ export default explain({
     this.state.runs = offered;
     this.state.pending = { rate: UNBUILT };
     // The offered rates' rows, R10's column outlined, with the header and the key: a picture of the runs the state records.
-    await s.enter((st) => drawOffered(sentence(st), colours), {
+    await s.present({ add: (st) => drawOffered(sentence(st), colours),
       describe: () => {
         const offered = sentence(this.state).runs.filter((r) => r.offered);
         return `The token bucket’s ${counted(TIMES.length, 'request', { words: true })} at ${offered.map((r) => perSecond(r.rate)).join(', ')}: ${offered.map((r) => `${r.responses.filter((c) => c !== 200).length} refused`).join(', ')}; R10, outlined, is accepted at each, finding ${offered.map((r) => r.found.toFixed(1)).join(', ')} tokens.`;
       },
     });
     // Under them, the rate the page never built: a question mark until its run is in the state, then its row.
-    await s.enter((st) => drawUnbuilt(sentence(st), TIMES.length, colours), {
+    await s.present({ add: (st) => drawUnbuilt(sentence(st), TIMES.length, colours),
       describe: () => {
         const slow = sentence(this.state).runs.find((r) => !r.offered);
         return slow
@@ -142,7 +142,7 @@ export default explain({
     });
     const unbuilt = { rate: slow.rate, r10: r10(slow), found: slow.found };
     // The question mark goes and the row of answers comes in under the offered rates.
-    await s.change({ state: { ...this.state, unbuilt, runs: [...offered, slow] }, staged: false, runTime: 0.6 });
+    await s.present({ state: { ...this.state, unbuilt, runs: [...offered, slow] }, staged: false, runTime: 0.6 });
 
     // 3. Why no reader meets that row: a link picks one of the scenarios the build made, or gets the default.
     // A link naming a listed rate opens it; any other is refused with the message the page's settings
@@ -186,16 +186,13 @@ export default explain({
     }, () => s.show({ source: LANTERN }, { box: regionBox(ABOVE, { right: 3 }) }));
     this.shown = {};
     s.diagramView(lantern, (_, shown) => shown);
-    await s.change({ shown: { ...this.shown, marks: { Worker: { color: s.look.emphasis, as: 'renders on request' } } }, runTime: 0.45 });
+    await s.present({ shown: { ...this.shown, marks: { Worker: { color: s.look.emphasis, as: 'renders on request' } } }, runTime: 0.45 });
     // What the Worker did, beside it: GET /frame.svg?scene=&step= or &t=, rendered when asked.
     const worker = lantern.get('Worker').box()!;
-    await s.enter(
-      new Text('any step or time, on request', { fontSize: 0.24, color: s.look.emphasis, anchor: 'start' }).moveTo(
+    await s.present({ add: new Text('any step or time, on request', { fontSize: 0.24, color: s.look.emphasis, anchor: 'start' }).moveTo(
         [worker[2] + 0.25, (worker[1] + worker[3]) / 2],
         [-1, 0],
-      ),
-      { describe: 'Beside Worker: any step or time, rendered on request.' },
-    );
+      ), describe: 'Beside Worker: any step or time, rendered on request.' });
     await s.code(SETTINGS, { at: BELOW, size: 0.24 });
 
     // 5. An example of the cost: every combination of settings is a scenario to build and check.
@@ -230,8 +227,8 @@ export default explain({
     }, () => s.show({ source: LANTERN }, { box: ABOVE }));
     this.shown = {};
     const flowView = s.diagramView(flow, (_, shown) => shown);
-    await s.change({ shown: { ...this.shown, marks: Object.fromEntries(GONE.map(id => [id, { color: s.look.bad, as: 'deleted' }])) }, runTime: 0.45 });
-    await s.change({ shown: {}, runTime: 0.35 });
+    await s.present({ shown: { ...this.shown, marks: Object.fromEntries(GONE.map(id => [id, { color: s.look.bad, as: 'deleted' }])) }, runTime: 0.45 });
+    await s.present({ shown: {}, runTime: 0.35 });
     await s.liveDiagram(flow, () => flow.morph({ source: FORK }));
     const path: [string, string][] = [
       ['Settings', 'Scene'],
@@ -244,15 +241,14 @@ export default explain({
     this.state.families = FAMILIES;
     // The count of families, said in a note below Capture: drawn from the state. The note describes itself
     // and says what it emphasises.
-    const familiesNote = s.view((st, _shown, drawing) =>
+    this.shown = { marks: flow.trail(path), notes: [{ id: 'Page', text: 'no diagram renderer', side: 'above' }] };
+    await this.play(
+      s.present({ add: (st, drawing) =>
         flow.notePicture('Capture', `${field(st, 'families')} diagram families, Chromium at build`, {
           side: 'below',
           color: drawing.look.emphasis,
           key: 'fork-families-note',
-        }));
-    this.shown = { marks: flow.trail(path), notes: [{ id: 'Page', text: 'no diagram renderer', side: 'above' }] };
-    await this.play(
-      s.enter(familiesNote, { runTime: 0.35, shift: [0, -0.06] }),
+        }), runTime: 0.35, shift: [0, -0.06] }),
       flowView.sync({ runTime: 0.35 }),
     );
 
@@ -278,12 +274,12 @@ export default explain({
     });
     const { motion, held, words } = timing;
     await s.clearOverlays();
-    await s.change({ shown: {}, runTime: 0.45 });
+    await s.present({ shown: {}, runTime: 0.45 });
     await s.liveDiagram(flow, () => flow.enlarge(['Clock', 'Page', 'Frames', 'Image', 'Check'], { zoom: 0.95 }));
-    await s.change({ shown: { ...this.shown, dim: ['Clock', 'Frames', 'Image'] }, runTime: 0.45 });
+    await s.present({ shown: { ...this.shown, dim: ['Clock', 'Frames', 'Image'] }, runTime: 0.45 });
     this.state.timing = { motion: Number(motion.toFixed(2)), held: Number(held.toFixed(2)), words };
     // One bar per phase of the 'fork' step, to scale: the timing the state records.
-    await s.enter((st) => drawTimeline(field(st, 'timing'), colours), {
+    await s.present({ add: (st) => drawTimeline(field(st, 'timing'), colours),
       describe: () => {
         const t = field(this.state, 'timing');
         return `A timeline of the fork step on the page: ${t.motion.toFixed(1)} seconds of motion, then ${t.held.toFixed(1)} seconds still under its ${t.words}-word caption`;

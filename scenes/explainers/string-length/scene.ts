@@ -83,9 +83,10 @@ export default explain({
     });
     const regrouped = `The same ${count(hi.points)} cells, drawn together where they make one character: ${groups.map(g => g.count).join(', ')} cells`;
     const reveal = { runTime: 1.4, lagRatio: 0.12 };
-    await s.enter(row, { ...reveal, describe: () => this.state.view === 'characters' ? regrouped
-      : `${Count(hi.points)} cells, one for each code point of ${hi.text}` });
-    await s.enter(named, { describe: `Under each cell its code point and what it is: ${hi.parts.map((p) => `${p.hex} ${p.kind}`).join(', ')}` });
+    await s.present({ add: row, ...reveal, describe: () => this.state.view === 'characters' ? regrouped
+      : `${Count(hi.points)} cells, one for each code point of ${hi.text}`
+    });
+    await s.present({ add: named, describe: `Under each cell its code point and what it is: ${hi.parts.map((p) => `${p.hex} ${p.kind}`).join(', ')}` });
 
     // 3. The bytes: each code point's UTF-8, with the first one's in use.
     await s.present({ id: 'bytes',
@@ -95,7 +96,7 @@ export default explain({
     });
     this.state.view = 'bytes';
     const stored = byteBoxes(s.drawing, hi, apartX, -1.95, 'cp', 0);
-    await s.enter(stored, { describe: `Under each code point its three UTF-8 bytes, first byte on top; the first, ${hi.parts[0]!.hex}, is ${hi.parts[0]!.bytes.map(byteHex).join(' ')}` });
+    await s.present({ add: stored, describe: `Under each code point its three UTF-8 bytes, first byte on top; the first, ${hi.parts[0]!.hex}, is ${hi.parts[0]!.bytes.map(byteHex).join(' ')}` });
 
     // 4. The characters: the same cells, regrouped by key into what a reader sees.
     await s.present({ id: 'characters',
@@ -115,7 +116,7 @@ export default explain({
     const read = groups.map(({ text, center }, k) => keyed(big(text, [center, 2.15]), `read:${k}`));
     const tally = groups.map(({ count, center }) => words(s.drawing, String(count), [center, -1.3], { size: 0.8, bold: true }));
     tally.push(words(s.drawing, 'code points in each character', [0, -2.2], { soft: true }));
-    await s.enter(...frames, ...read, ...tally, { describe: `Each character as a reader sees it, over the code points that make it: ${groups.map(g => `${g.text} from ${g.count}`).join(', ')}` });
+    await s.present({ add: [...frames, ...read, ...tally], describe: `Each character as a reader sees it, over the code points that make it: ${groups.map(g => `${g.text} from ${g.count}`).join(', ')}` });
 
     // 5. Another word, and a prediction: its characters are shown, its code points are not yet.
     const heX = spread(he.read.length, 2.6, true);
@@ -131,7 +132,7 @@ export default explain({
     const heWord = keyed(big(he.text, [0, 2.3], 1.35), 'word');
     const heRead = new Group(...he.read.map((c, k) => cell(s.drawing, c, [heX[k]!, 0.2], `he:character:${k}`)));
     const heNote = words(s.drawing, 'shalom: a greeting, read from the right', [0, -1.25], { soft: true });
-    await s.enter(heWord, heRead, heNote, { describe: () => `${he.text}, shalom, and its ${count(he.characters)} characters in cells, read from the right` });
+    await s.present({ add: [heWord, heRead, heNote], describe: () => `${he.text}, shalom, and its ${count(he.characters)} characters in cells, read from the right` });
 
     // 6. The answer: every code point in its own cell, the vowel points among them.
     const marks = he.parts.filter((p) => p.kind !== 'letter').length, plain = lengths(he.parts.filter((p) => p.kind === 'letter').map((p) => p.char).join(''));
@@ -148,8 +149,8 @@ export default explain({
     this.state = { ...this.state, view: 'points', shown: shown(he) };
     const hePointsX = spread(he.parts.length, 2.2, true), heRow = cells(s.drawing, he, hePointsX, 0.2, 'he:cp'), heNamed = names(s.drawing, he, hePointsX, -1.05, 'he:cp');
     await this.play(...fade(heRead, heNote));
-    await s.enter(heRow, { ...reveal, describe: `${Count(he.points)} cells, one for each code point of ${he.text}, from the right` });
-    await s.enter(heNamed, { describe: `Under each cell its code point and what it is: ${he.parts.map((p) => `${p.hex} ${p.kind}`).join(', ')}` });
+    await s.present({ add: heRow, ...reveal, describe: `${Count(he.points)} cells, one for each code point of ${he.text}, from the right` });
+    await s.present({ add: heNamed, describe: `Under each cell its code point and what it is: ${he.parts.map((p) => `${p.hex} ${p.kind}`).join(', ')}` });
 
     // 7 and 8. Five greetings and two spellings of café, then the cut: where a limit lands inside a character.
     const rows = WORDS.map((w) => ({ id: w.id, text: w.text, ...lengths(w.text) }));

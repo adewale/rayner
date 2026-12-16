@@ -167,7 +167,7 @@ export default explain({
 
     /** The right column as a view of the step's state: check compares its words with the state at each step's end. */
     const column = async (rows: (st: GtfsState) => readonly (string | { head: string })[]) => {
-      await s.enter((st, drawing) => drawColumn(rows(st), drawing.look));
+      await s.present({ add: (st, drawing) => drawColumn(rows(st), drawing.look) });
     };
 
     const drawEr = (_st: GtfsState, shown: DiagramPicture) => shown;
@@ -204,10 +204,10 @@ export default explain({
     });
     const priorDay = { date: before, running: was.map(t => t.trip_id!) };
     this.state.day = priorDay;
-    await s.enter((st, drawing) => {
+    await s.present({ add: (st, drawing) => {
       const day = field(st, 'day');
       return drawDaySummary(day.date, FEED.routes.length, day.running.length, FEED.trips.length, drawing);
-    });
+    } });
 
     // ------------------------------------------------------------------ day
     const edits = ganttEdits(FEED, before, date);
@@ -231,7 +231,7 @@ export default explain({
     });
     const selectedDay = { date, running: tripsToday.map(t => t.trip_id!), edits: edits.length };
     // Keep the same route card while only the date and active-trip count change.
-    await s.change({ state: { ...this.state, day: selectedDay }, staged: false });
+    await s.present({ change: { day: selectedDay }, staged: false });
 
     // The complete timetable is available in Details, after the main comparison has been read whole.
     await s.present({ id: 'day-chart-before', draw: [], kind: 'detail', title: `Trip times on ${longDate(before)}`, caption: 'One bar per trip, grouped by service_id. A repeating trip spans the hours vehicles leave its first stop; a one-off trip spans its first departure to last arrival. A bar marked no service does not run on this date.' });
@@ -263,7 +263,7 @@ export default explain({
     // The calendar the trip's service_id points to is in view too, whole, for the next step.
     await er.enlarge(['entity:ROUTE', 'entity:TRIP', 'entity:CALENDAR'], { zoom: ZOOM });
     s.diagramView(er, drawEr);
-    await s.change({ shown: { ...this.shown, marks: { 'rel:ROUTE-TRIP#0': er.emphasis } } });
+    await s.present({ shown: { ...this.shown, marks: { 'rel:ROUTE-TRIP#0': er.emphasis } } });
     // `ab1`: the trip the column follows, as trips.txt has it.
     this.state.tripsByRoute = Object.fromEntries(tripsByRoute);
     this.state.ab1 = { route_id: ab1Row.route_id, service_id: ab1Row.service_id };
@@ -305,10 +305,10 @@ export default explain({
         .join(', and ')}.`,
     });
     await s.clearOverlays();
-    await s.change({ shown: {} });
+    await s.present({ shown: {} });
     await s.liveDiagram(er, () => er.enlarge(['entity:CALENDAR', 'entity:CALENDAR_DATE', 'entity:TRIP'], { zoom: ZOOM }));
     const either = { color: er.emphasis, as: 'either table' };
-    await s.change({ shown: { ...this.shown, marks: { 'rel:CALENDAR-TRIP#0': either, 'rel:CALENDAR_DATE-TRIP#0': either } } });
+    await s.present({ shown: { ...this.shown, marks: { 'rel:CALENDAR-TRIP#0': either, 'rel:CALENDAR_DATE-TRIP#0': either } } });
     this.state.services = services;
     await column((st) => field(st, 'services').flatMap((x) => [{ head: `${x.id}, ${x.trips} trips` }, `In ${where(x)}`]));
 
@@ -348,7 +348,7 @@ export default explain({
           : { lines: calendar.length + 3 + applies, as: 'applies on this date' },
       };
     }));
-    await s.change({ state: { ...this.state, today } });
+    await s.present({ state: { ...this.state, today } });
     await s.card(st => {
       const { date: on, running: trips } = field(st, 'day');
       return {
@@ -415,7 +415,7 @@ export default explain({
     await er.reveal('rest');
     await er.enlarge(['entity:TRIP', 'entity:STOP_TIME', 'entity:STOP', 'entity:FREQUENCY'], { zoom: ZOOM });
     s.diagramView(er, drawEr);
-    await s.change({ shown: { ...this.shown, marks: { 'rel:TRIP-STOP_TIME#0': er.emphasis, 'rel:STOP-STOP_TIME#0': er.emphasis } } });
+    await s.present({ shown: { ...this.shown, marks: { 'rel:TRIP-STOP_TIME#0': er.emphasis, 'rel:STOP-STOP_TIME#0': er.emphasis } } });
     // `bands`: the frequencies.txt rows of the two repeating trips, which the column gives as headways.
     this.state.stopTimes = {
       AB1: ab1,

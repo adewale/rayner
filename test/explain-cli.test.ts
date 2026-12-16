@@ -257,7 +257,7 @@ test('preview --watch adopts script.md afresh on every rebuild: a changed line, 
   const errors: string[] = [];
   const io = { stdout: (_text: string) => {}, stderr: (text: string) => { errors.push(text); } };
   // The scene's code never changes, so every rebuild loads the same module and the same class.
-  await writeFile(join(folder, 'scene.ts'), `import{Scene,Text}from'rayner';import{stage}from'rayner/explain';export default class Watched extends Scene{static meta={sources:[{label:'own',url:'https://example.org'}]};async construct(){const s=stage(this);await this.step('one',{caption:'A label.'});await s.enter(new Text('hi',{fontSize:.4}),{describe:'hi'});}}`);
+  await writeFile(join(folder, 'scene.ts'), `import{Scene,Text}from'rayner';import{stage}from'rayner/explain';export default class Watched extends Scene{static meta={sources:[{label:'own',url:'https://example.org'}]};async construct(){const s=stage(this);await this.step('one',{caption:'A label.'});await s.present({ add: new Text('hi',{fontSize:.4}), describe:'hi' });}}`);
   const script = (question: string, answer: string, check = '') => `# ${question}\n\n- **Answer:** ${answer}.\n- **Checked against:** a test.\n${check}`;
   await writeFile(join(folder, 'script.md'), script('Why?', 'because', '\n## Check yourself\n\n1. Really?\n   Yes.\n'));
   let seen: { meta: Record<string, unknown> | undefined; Scene: unknown }[] = [], built: (() => void) | undefined;

@@ -107,7 +107,7 @@ export default explain({
       await this.step(id, { ...words, kind: 'short' });
       await s.clear({ runTime: 0.18 });
       this.state = raceStart(guarded);
-      const timeline = s.view((st, _shown, drawing) => raceTimeline(drawing, raceOf(st)));
+      const timeline = s.view((st, drawing) => raceTimeline(drawing, raceOf(st)));
       const machine = new Machine(this, {
         ...rules,
         views: [timeline],
@@ -115,7 +115,7 @@ export default explain({
         runTime: ({ event }) => (event.startsWith('start') ? 0.8 : 1.86),
       });
       s.opening(timeline);
-      await s.enter(timeline, { runTime: 0.24, describe: () => raceWords(raceOf(this.state)) });
+      await s.present({ add: timeline, runTime: 0.24, describe: () => raceWords(raceOf(this.state)) });
       await machine.sendSequence(events);
       // Check the path the reader actually saw against the independent promise run.
       if (JSON.stringify(raceOf(this.state).writes) !== JSON.stringify(guarded ? writes.on : writes.off))
@@ -168,7 +168,7 @@ export default explain({
       ...rules,
       observe: st => raceOf(st).page, views: [page],
     });
-    await s.enter(page);
+    await s.present({ add: page });
     s.opening(page);
     pageMachine.offer();
   },

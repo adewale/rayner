@@ -80,7 +80,7 @@ export default explain({
     const redirect = flow.find(m => m.to === 'C' && 'code' in m.carries)!;
     const present = (_state: OAuthState, shown: OAuthShown) => shown;
     const update = async (view: View, picture: DiagramPicture) => {
-      await s.change({ shown: picture, runTime: 0.45 });
+      await s.present({ shown: picture, runTime: 0.45 });
     };
 
     // 1. The theft, before any fix: the code alone buys a token.
@@ -119,7 +119,7 @@ export default explain({
     this.state = { verifier: VERIFIER, challenge };
     this.shown = {};
     const deriveView = s.diagramView(derive, present);
-    const values = s.view((state, { lit }, drawing) => {
+    await s.present({ add: (state, drawing, { lit }) => {
       const { verifier, challenge } = having(state, 'verifier', 'challenge');
       return card(
         drawing,
@@ -130,8 +130,7 @@ export default explain({
         ],
         { at: regionBox('full', { bottom: -3.9, top: -0.4 }), size: 0.27, lit: lit ? { row: lit } : null, key: 'values' },
       );
-    });
-    await s.enter(values, { runTime: 0.35, shift: [0, -0.08] });
+    }, runTime: 0.35, shift: [0, -0.08] });
     const hops: [string, string][] = [
       ['V', 'H'],
       ['H', 'C'],
@@ -140,7 +139,7 @@ export default explain({
     const trail = derive.trail(hops);
     await update(deriveView, { marks: trail });
     await update(deriveView, { marks: { ...trail, C: CHALLENGE } });
-    await s.change({ shown: { ...this.shown, lit: 'code_challenge' }, runTime: 0.4 });
+    await s.present({ shown: { ...this.shown, lit: 'code_challenge' }, runTime: 0.4 });
 
     // The same messages supply both the arrows and the answer to the prediction.
     const attack = flow.filter(m => m.from === 'X' || m.to === 'X');
@@ -222,7 +221,7 @@ export default explain({
     this.state.lanes = map;
     this.state.readable = Object.keys(readable(flow));
     await s.clear();
-    await s.enter(...channelMap(map, s.drawing), {
+    await s.present({ add: channelMap(map, s.drawing),
       runTime: 0.5,
       describe: `Two lanes between the client on the left and the auth server on the right. The red, dashed lane is the browser and the redirect, which another app can read: ${laneWords(map.browser)}. The green lane is the client’s own TLS connection to the token endpoint: ${laneWords(map.tls)}. Another app can read ${listed(this.state.readable)}, and not the code_verifier.`,
     });
@@ -240,7 +239,7 @@ export default explain({
     this.shown = {};
     /** The sign-in the machine plays: the state from here on. */
     const signIn = (st: OAuthState) => having(st, 'requested');
-    const sheet = s.view((st, _shown, drawing) => signInPicture(signIn(st), drawing));
+    const sheet = s.view((st, drawing) => signInPicture(signIn(st), drawing));
     s.keep(sheet, { describe: () => signInWords(signIn(this.state)) });
     // Checked on every frame, and through every transition from every state rayner check reaches: a code bound to a
     // challenge never gives the malicious app a token, in the model or in the picture.

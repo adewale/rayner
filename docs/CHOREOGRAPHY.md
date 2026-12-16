@@ -202,7 +202,7 @@ plays in the `play`, `AnimationGroup`, `LaggedStart` or `Succession` it is hande
 
 ```ts
 await this.play(s.focus(d.get('cache')), d.walk([['client', 'cache']]));
-await this.play(new Succession([d.reveal(['cache']), s.enter(callout(s.drawing, d.get('cache'), 'warm')), view.sync()]));
+await this.play(new Succession([d.reveal(['cache']), s.present({ add: callout(s.drawing, d.get('cache'), 'warm') }), view.sync()]));
 ```
 
 An action is decided when it is called and does its side effects (keeping a panel,
@@ -211,7 +211,7 @@ beats run in turn inside the play, as a `Succession`'s members do. It plays once
 a step that ends with an action made in it and never played fails. `s.show` is decided
 once the diagram's layout is read: `play()` waits for that, through any `Succession` or
 group, and each group lays out its members' times when the play begins, so
-`new Succession([s.enter(title), s.show(spec)])` builds the diagram after the title.
+`new Succession([s.present({ add: title }), s.show(spec)])` builds the diagram after the title.
 
 ## Composition and verification
 

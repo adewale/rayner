@@ -185,7 +185,7 @@ export function drawingKit(scene: Scene) {
   // @ts-expect-error pictures cannot change the scene through their drawing context
   void s.scene;
   // @ts-expect-error stage actions belong to the scene constructing the lesson
-  void s.enter;
+  void s.present;
   // @ts-expect-error a captured palette is read-only
   s.palette.accent = '#fff';
   const spread: TableColumns = { left: -6, right: 6 };
@@ -291,7 +291,7 @@ export class Collection extends Scene {
     const style: Style = { stroke: s.look.emphasis };
     path.setStyle(style);
     const fade: FadeOptions = { shift: [0, 0.2], rateFunc: smooth };
-    await s.enter(keyed(picture, 'shapes'));
+    await s.present({ add: keyed(picture, 'shapes') });
     // @ts-expect-error a key is read-only: keyed() sets it
     picture.key = 'other';
     const all: ScheduledAnimation[] = [new LaggedStart(shapes.map((m) => new Pulse(m, { rateFunc: linear }))), new MoveAlongPath(new Dot(), path, { rateFunc: rushInto })];
@@ -301,13 +301,7 @@ export class Collection extends Scene {
 
     await this.step('kit', { title: 'The kit', caption: 'A callout, a dimension, a pin and a legend.' });
     const square = new Rectangle({ width: 1, height: 1 });
-    await s.enter(
-      square,
-      callout(s.drawing, square, 'a unit square', { side: 'right', key: 'note' }),
-      dimension(s.drawing, [-0.5, -0.8], [0.5, -0.8], '1', { key: 'width' }),
-      pin(s.drawing, [0, 0], { label: 'centre', key: 'centre' }),
-      legend(s.drawing, [{ label: 'square', fill: s.look.ink }], { at: [3, 2], stack: 'row', key: 'legend' }),
-    );
+    await s.present({ add: [square, callout(s.drawing, square, 'a unit square', { side: 'right', key: 'note' }), dimension(s.drawing, [-0.5, -0.8], [0.5, -0.8], '1', { key: 'width' }), pin(s.drawing, [0, 0], { label: 'centre', key: 'centre' }), legend(s.drawing, [{ label: 'square', fill: s.look.ink }], { at: [3, 2], stack: 'row', key: 'legend' })] });
     await s.focus(square, { margin: 0.6 });
     await s.focus('all');
     await s.clear();
@@ -342,7 +336,7 @@ export class Collection extends Scene {
     custom.send('opened');
     // @ts-expect-error A shared rule still sees a door event, never an arbitrary event.
     new Machine(this, { ...spec, transition: (_: Transition<CollectionModel, 'unknown'>) => new Pulse(door.current) });
-    await s.enter(door);
+    await s.present({ add: door });
     machine.offer();
     await this.play(machine.send('close'));
     await this.play(machine.sendSequence(['open', 'close']));
@@ -355,7 +349,7 @@ export class Collection extends Scene {
     const panel: CodeBlock = await s.code(['let n = 0;', 'n += 1;'], { lit: { lines: 1 } });
     const rows: CardRow[] = [['Count', 0]], opts: CardOptions = { width: 3 };
     const count = view(this, (st, _shown, drawing) => card(drawing, [['Count', st.count]], opts), { drawing: s.drawing, place: false });
-    await s.enter(count);
+    await s.present({ add: count });
     this.state.count = rows.length;
     await this.play(count.sync(), new Transform(new Text('n'), new Text('n + 1'), { match: 'shapes', runTime: 0.5 }));
     void panel.marks;
@@ -442,7 +436,7 @@ export class Composed extends Scene {
     await this.play(new Succession([d.walk([['A', 'B']]), new Create(s.keep(callout(s.drawing, card, 'one')), { runTime: 0.6 }), s.focus('all')]));
     const panel: CodeBlock = code(s.drawing, ['x = 1']);
     const walked: Action = d.walk([['A', 'B']]);
-    await this.play(new AnimationGroup([walked, s.enter(panel)]));
+    await this.play(new AnimationGroup([walked, s.present({ add: panel })]));
   }
 }
 

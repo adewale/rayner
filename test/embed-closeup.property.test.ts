@@ -484,12 +484,12 @@ test('a step records what it emphasised with the helpers, and only that step', a
       this.shown.lit = 'third';
       const card = view(this, (st, sh) =>
         cardPicture(s.drawing, [['first', st.first], ['second', 2], ['third', 3]], { at: [4, -2], lit: sh.lit == null ? null : { row: sh.lit as string }, key: 'card' }), { place: false });
-      await s.enter(card);
+      await s.present({ add: card });
       await this.step('code');
       this.shown.focus = 1;
       const code = view(this, (_st, sh) =>
         codePicture(s.drawing, ['let a = 1;', 'let b = 2;'], { at: [-4, 2], lit: sh.focus == null ? null : { lines: sh.focus as number }, key: 'code' }), { place: false });
-      await s.enter(code);
+      await s.present({ add: code });
       await this.step('quiet');
       this.state.first = 10;
       await sync(card);
@@ -616,7 +616,7 @@ test('stepLayouts leaves the undrawn stage heading out of narrow framing metadat
     override async construct() {
       const s = stage(this);
       await this.step('one', { title: 'A title over the picture', line: 'A line under the title.' });
-      await s.enter(new Text('a small label near the top', { fontSize: 0.2 }).moveTo([-4, 2.9]), { describe: 'a label' });
+      await s.present({ add: new Text('a small label near the top', { fontSize: 0.2 }).moveTo([-4, 2.9]), describe: 'a label' });
     }
   }
   const layout = (await stepLayouts(Headed)).get('one')!;
@@ -637,7 +637,7 @@ test('a taller phone stage shows the full picture height when it fits, with no e
       const s = stage(this);
       await this.step('one', { title: 'A row of small labels', line: 'Each label sits low in the picture.' });
       const row = [-6, -3, 0, 3, 6].map((x) => new Text('a small label', { fontSize: 0.26 }).moveTo([x, -1]));
-      await s.enter(...row, { describe: 'five labels' });
+      await s.present({ add: row, describe: 'five labels' });
     }
   }
   const layout = (await stepLayouts(Wide)).get('one')!;

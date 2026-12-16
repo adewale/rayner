@@ -122,7 +122,7 @@ async function played(transition: (t: Transition<N, 'go'>, post: ReturnType<type
       ));
       const machine = new Machine<N, 'go'>(this, { start: { n: 0 }, events: ['go'], views: [post], next: (st) => ({ n: st.n + 1 }), runTime, transition: { go: (t) => transition(t, post) } });
       await this.step('one');
-      await s.enter(post, { describe: () => `count ${this.state.n}` });
+      await s.present({ add: post, describe: () => `count ${this.state.n}` });
       await this.step('two');
       await this.play(machine.send('go'));
     }
