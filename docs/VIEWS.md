@@ -29,6 +29,8 @@ const narrative = [
 
 Omitting `draw` keeps the current selection. To remove the reference, select `draw: rearranged`. In the actual proof both drawings stay on screen, so they appear once at the top level.
 
+In the [Pythagoras construction](../recipes/how-rayner-works/picture.ts), follow the bottom corner of the gap as the angle arcs disappear. The two strokes marking the right angle stay put. When a shared drawing updates through a discrete `shown`, `state` or `change` step, Rayner keeps identical unkeyed vector marks at the same coordinates by default. You can leave those strokes anonymous. Give the moving triangle a key so the reader can follow it to a different place. Text and explicit `match` policies keep their own matching rules.
+
 ## Stills and motion in the same story
 
 In [Galton Board](https://github.com/adewale/rayner/blob/main/scenes/explainers/galton-board/scene.ts) a reader can trace three different routes into one bin. Later they can drag back through the falling balls and see exactly which landing increased a pile. Each step needs only the facts that explain its picture.

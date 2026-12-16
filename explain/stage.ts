@@ -1,6 +1,6 @@
 import { settingsOf, type Settings, type Setting, type ExplainerMeta } from './settings.ts';
 import { Scene, StopScene, type SceneClass, type SceneInputs } from '../src/scene.ts';
-import { Mobject, Group, Rectangle, Circle, Text, FadeIn, FadeOut, Transform, keyed } from '../src/index.ts';
+import { Mobject, VMobject, Group, Rectangle, Circle, Text, FadeIn, FadeOut, Transform, keyed } from '../src/index.ts';
 import { linear } from '../src/rate.ts';
 import { StateTween, tweenState, modelViews, turnAction, view, View, ViewSync, type SyncOptions, type ViewPlace } from './view.ts';
 import { sampleAnimation, Animation, AnimationGroup, Succession } from '../src/animation.ts';
@@ -215,6 +215,18 @@ type Motion<S, E, D> = {
   /** Keyed evidence during a trip in this drawing. Rayner supplies the view. */
   motion?: (change: Change<S, E>) => readonly Omit<MotionRule, 'view'>[];
 };
+
+// A reveal needn't blink out an unchanged construction line. Only identical
+// paint at identical coordinates can stay without a key. Never pair glyphs
+// independently of their words. An explicit match still has its own policy.
+function stationary(part: Mobject, root: Mobject) {
+  if (!(part instanceof VMobject)) return;
+  for (let p: Mobject | null = part; p; p = p.parent) {
+    if (p instanceof Text) return;
+    if (p === root) break;
+  }
+  return JSON.stringify([part.constructor.name, part.subpaths, part.closed, part.style]);
+}
 
 /** A picture's text and each part's box, rounded: what a redraw must reproduce. */
 export function pictureFingerprint(m: Mobject): string {
@@ -735,7 +747,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
   type Selection = Moment<S, Sh, Entry>;
   const active = new Map<Entry, Mobject>();
   function update(input: Update<S, Sh>): Action {
-    const { runTime = 1, match = { by: 'key', text: 'whole' }, staged } = input;
+    const { runTime = 1, match = { by: 'key', text: 'whole', fallback: stationary }, staged } = input;
     const state = Object.hasOwn(input, 'state') ? cloneJson(input.state, 's.present()', 'state') as S : undefined;
     const shown = Object.hasOwn(input, 'shown') ? cloneJson(input.shown, 's.present()', 'shown') as Sh : undefined;
     const patch = input.change === undefined ? undefined : cloneJson(input.change, 's.present()', 'change');

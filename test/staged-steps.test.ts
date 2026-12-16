@@ -5,7 +5,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Scene, Group, Text, keyed, renderFrame, toSvgString } from '../src/index.ts';
+import { Scene, Group, Line, Text, keyed, renderFrame, toSvgString } from '../src/index.ts';
 import { TraceSink, assertStepState } from '../explain/testing.ts';
 import { openingOf, emphasisOf } from '../explain/look.ts';
 import { explain, refuse, stage } from '../explain/index.ts';
@@ -361,6 +361,32 @@ test('long scalar values keep whole words, with an explicit drawing available wh
     }
   }
   await new Custom(new TraceSink()).run();
+});
+
+test('a reveal holds identical unkeyed geometry but does not infer motion or match changed paint', async () => {
+  class Diagram extends Scene {
+    override shown = { open: false };
+    override async construct() {
+      await stage(this, { heading: false }).present([
+        { id: 'start', title: 'Corner', caption: 'Find the right angle.' },
+        { id: 'open', title: 'Reveal', caption: 'Keep the corner in sight.', shown: { open: true } },
+      ], { draw: (_, __, { open }) => new Group(
+        new Group(new Line([0, 0], [1, 0])),
+        new Line([0, 1], open ? [1, 2] : [1, 1]),
+        new Line([0, 3], [1, 3], { stroke: open ? '#ff0000' : '#000000' }),
+        keyed(new Line([0, 4], [1, 4]), open ? 'new' : 'old'),
+      ) });
+    }
+  }
+  const trace = new TraceSink(), visible: number[][] = [];
+  await new Diagram(new FanSink([trace, { async frame(s) {
+    visible[s.frameCount] = s.familyMembers().filter(m => m instanceof Line && m.style.opacity > 0)
+      .map(m => m.center()[1]);
+  } }])).run();
+  const { frame0, holdFrame } = trace.steps()[1]!;
+  assert.ok(holdFrame! - frame0 > 2);
+  assert.deepEqual(visible[Math.floor((frame0 + holdFrame!) / 2)], [0]);
+  for (let i = frame0; i <= holdFrame!; i++) assert.equal(visible[i]!.filter(y => y === 0).length, 1);
 });
 
 test('a shared drawing follows the model and emphasis, and stays in place through a caption alone', async () => {

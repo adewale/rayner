@@ -19,6 +19,7 @@ I read the linked passages, including published prompts, selected diagrams and i
 | --- | --- | --- |
 | Rayner, first reading | 1 · 2 · 2 · 2 | 2 · 2 · 1 · 1 |
 | [Euclid, Elements I.47](https://mathcs.clarku.edu/~djoyce/java/elements/bookI/propI47.html), proof and guide | 1 · 2 · 2 · 1 | 1 · 1 · 0 · 1 |
+| [Oliver Byrne, Euclid I.47, pp. 48–49](https://www.math.ubc.ca/~cass/euclid/book1/images/bookI-prop47.html), 1847 | 1 · 2 · 2 · 1 | 1 · 2 · 0 · 1 |
 | [Math Is Fun](https://www.mathsisfun.com/pythagoras.html), opening, applications and paper construction | 1 · 1 · 2 · 2 | 2 · 2 · 2 · 1 |
 | [Wikipedia](https://en.wikipedia.org/wiki/Pythagorean_theorem#Rearrangement_proofs), first rearrangement | 1 · 2 · 2 · 1 | 2 · 2 · 0 · 1 |
 | [Cut the Knot](https://www.cut-the-knot.org/pythagoras/index.shtml#9), proof 9, printed pair | 1 · 1 · 2 · 0 | 1 · 1 · 0 · 1 |
@@ -30,6 +31,10 @@ I read the linked passages, including published prompts, selected diagrams and i
 ## What each example exposed
 
 **Euclid gives the objects a home.** Proposition I.47 constructs the squares on the sides before dividing the large square into rectangles. Congruent triangles and equal areas between parallels explain why each rectangle matches a smaller square. A novice must track many letters and prior propositions. The guide points to a generalisation to similar figures. Borrow the initial construction and keep the simpler sliding argument.
+
+**Byrne lets the shape stand for itself.** On [page 48](https://archive.org/details/firstsixbooksofe00eucl/page/48/mode/2up), the lines of the theorem reappear as small coloured strokes in the sentence. On page 49, follow the red square into the equation. It has twice the area of one triangle. The blue rectangle has twice the area of a congruent triangle. So the red square and blue rectangle cover equal areas, even though they look different. The black square and yellow strip complete the argument. Byrne makes correspondence unusually easy, but compresses the second argument to “In the same manner”. A reader still needs to know why equal bases and heights give equal areas.
+
+Rayner uses a different proof. A reader can stop the slide with the gap bent around a corner and still account for every piece. Borrow Byrne’s habit of reusing a visual reference. Keep the one-arc and two-arc angles recognisable across the two drawings. When they disappear, leave the right-angle marks in place. In this proof the *area* of the red gap persists. Treating that gap as a rigid object would misstate the argument.
 
 **Math Is Fun makes the equation tangible.** Squares appear on all three sides before the formula. The paper-and-scissors exercise lets a reader check whether pieces fit. Examples recover a missing leg as well as a hypotenuse and contrast triangles that do and do not have a right angle. The numerical check alone cannot explain why every right triangle works. The sliding passage directs attention to a coloured piece and invites replay, leaving the corner justification to the reader.
 
@@ -52,3 +57,13 @@ The new version starts with all three squares and returns to the same constructi
 The [Swiss Poster skill](https://github.com/adewale/swiss-poster-skill/tree/main/swiss-poster) suggests a single dominant visual event and protected space for reading. Here the geometry supplies the event. The red field changes from one square to an irregular gap to two squares. The near-black pieces share a colour because their individual identities matter less than their common area. Fine boundaries keep the pieces countable. The single and double arcs identify the matching angles without colour. Large numerals distinguish the rival calculations. Both frames stay complete and at equal scale so the comparison remains fair.
 
 The [revised proof](../../recipes/how-rayner-works/scene.ts) earns **good** on this reading. The weakest remaining bridge is the cut from the three outward squares to the enclosed gap. The drawing changes scale there. A useful next test is to ask a newcomer to trace c across that cut, then explain without the picture why a rectangle with sides 5 and 12 has a diagonal of 13 rather than 17. A correct number alone is weak evidence. Look for the explanation that 17 is the side of the surrounding frame and the four triangles account for the missing area.
+
+## Pythagoras as an authoring benchmark
+
+Compared with `7b63cc719`, the three authored TypeScript files go from 224 to 204 physical lines including blanks and comments. The model grows from 29 to 30. The picture falls from 118 to 97. The 77-line narrative, including its accessible descriptions, is unchanged. Counting TypeScript syntax leaves excluding comments, EOF and list containers gives 2,789 → 2,687. The change to the shared stage costs 12 lines and 93 tokens. Across both, the net saving is 8 lines and 9 tokens. The regression test adds 26 lines separately.
+
+* **Construction.** Give a triangle its legs, the position of its right angle and the direction of its first leg. The other leg follows by a quarter turn. The same vertices supply the three outward squares, the enlarged triangle and the four copies. The model never needs the hypotenuse to construct the proof.
+* **Correspondence.** One frame adds its own prefix to the pieces and labels it contains. Keep explicit identities for moving pieces. Rayner’s default discrete redraw holds unchanged, unkeyed vector paths in place. A change of colour, geometry or key is a counterexample. Explicit match rules and whole words retain their existing behaviour.
+* **Rearrangement.** Only the right angles of the three moving copies need paths. Their orientations stay fixed. The two timed narrative changes still advance one slide coordinate. A solver that guessed how to move four identical pieces could choose a different path that crosses another piece.
+
+For legs 2, 3 and 4 against 4, all 21 stops kept the same SVG, timing, captions and descriptions. Of 10,237 native frames, 10,150 retained the same SVG bytes. The remaining 29 frames per setting belong to the transition from the angle study to the two frames. At its midpoint the original lost all four strokes of the two right-angle marks. The revised drawing retains all four. All frame keys and model states agree. Both slides matched forward and backward sampling at each of 360 positions. This is rendering and geometry evidence. Understanding still needs testing with readers.
