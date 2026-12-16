@@ -138,6 +138,8 @@ A name may also say what `rayner check` verifies about it (`check`), led by the 
 
 ### What stays in the public API
 
+**Ask what an author gets to forget.** Try the proposed change on two unrelated explanations. Count the decisions it removes and any new concepts, fields or synchronization it requires. Check a simple edit in the player, in print and in the transcript. A new presentation of existing evidence should require zero changes to the story. [The three readings of a proof](DOMAIN-MODEL.md#one-story-three-ways-to-read-it)
+
 A public name needs an explainer, a tutorial use or a written reason. A reason explains who needs the name and for what; its adequacy is a review decision. The checker requires nonempty text and, for an unused name, a guide and test. Rationale remains useful after a name gains users and may stay in the ledger. The [feature index](FEATURE-TOUR.md) points each feature at an explainer that uses it.
 
 A name that loses its last user is removed or made internal in the next release, and that release's changelog lists it among the removed names, whether or not a release published it: before 1.0 Rayner keeps no deprecation period, so nothing is marked `@deprecated` (`test/public-names.test.ts` fails an export that is, a ledger entry that calls a name deprecated, and a Deprecated section in the unreleased changelog). npm has 0.1.0; 0.2.0, unreleased, removes [these names](../CHANGELOG.md#removed-from-the-public-api).

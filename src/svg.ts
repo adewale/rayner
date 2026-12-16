@@ -20,7 +20,7 @@ export const userBox = (b: Readonly<Box>): Box => [b[0] * UNITS, -b[3] * UNITS, 
 /** A world box as a user-unit rect [x, y, width, height]: model y is up, SVG y is down, so y flips here. */
 const userRect = (b: Readonly<Box>): string[] => [len(b[0]), len(-b[3]), len(b[2] - b[0]), len(b[3] - b[1])];
 /** Camera: the viewBox is the scene's frame box (16 × 9 at the origin unless the camera moved). */
-const viewBoxOf = (scene: Scene): string => userRect(scene.frame.box()!).join(' ');
+export const viewBoxOf = (scene: Pick<Scene, 'frame'>): string => userRect(scene.frame.box()!).join(' ');
 /** The camera's home viewBox: the whole stage, in user units. */
 export const VIEWBOX = userRect(STAGE_BOX).join(' ');
 /** Whether a camera box is the home box, to within float noise from an animated camera. */
@@ -474,16 +474,20 @@ export interface SvgOptions {
 export function toSvgString(scene: Pick<Scene, 'colors' | 'frame' | 'mobjects'>, { width = 1280, background = scene.colors.paper, cull = false }: SvgOptions = {}): string {
   if (typeof width !== 'number' || !Number.isSafeInteger(width) || width < 1)
     throw new TypeError('toSvgString(): width must be a positive safe integer');
+  return svgOfRecords(renderElements(scene, { cull, width }), viewBoxOf(scene), background, width);
+}
+
+/** @internal Serialize the same immutable ink the player can mount at rest. */
+export function svgOfRecords(els: readonly ElementRecord[], camera: string, background: string, width = 1280): string {
   if (!isHex(background))
     throw new TypeError('toSvgString(): background must be a #rgb or #rrggbb colour');
   const hex = background.slice(1).toLowerCase();
   background = '#' + (hex.length === 3 ? [...hex].map((ch) => ch + ch).join('') : hex);
   const height = Number((BigInt(width) * BigInt(FRAME.h) + BigInt(FRAME.w / 2)) / BigInt(FRAME.w));
   // Camera: the viewBox follows the frame; the background rect fills whatever it shows
-  const [vx, vy, vw, vh] = userRect(scene.frame.box()!);
+  const [vx, vy, vw, vh] = camera.split(' ');
   let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${vx} ${vy} ${vw} ${vh}">`;
   s += `<rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="${background}"/>`;
-  const els = renderElements(scene, { cull, width });
   const end = perf.begin('render.serialize');
   const parts = [s];
   const clips = clipsOf(els);

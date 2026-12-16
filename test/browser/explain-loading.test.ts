@@ -38,6 +38,7 @@ before(async()=>{
     export default class Counted extends Scene {
       static settings=[{id:'mode',label:'Mode',default:'a',options:[{value:'a',label:'A'},{value:'b',label:'B'},{value:'c',label:'C'}]}];
       async construct(){const mode=settingsOf(this).mode,page=typeof window==='undefined'?undefined:(window as any);
+        if(page)page.starts=(page.starts??0)+1;
         if(mode==='c'&&page?.failScenario)throw new Error('scenario c cannot run here');
         await this.step('one',{title:'One',caption:'Scenario '+mode});this.add(new Text(mode));await this.wait(.1);
         await this.step('two',{title:'Two',caption:'Scenario '+mode});this.add(new Text(mode+mode).shift([0,-1]));await this.wait(.1);
@@ -152,21 +153,27 @@ async function counted(width:number,query:string,run:(page:Page)=>Promise<void>)
     assert.deepEqual(errors,[]);
   } finally {await context.close();}
 }
-const fullRuns=(page:Page)=>page.evaluate(()=>(window as unknown as {fullRuns?:number}).fullRuns??0);
+const runs=(page:Page)=>page.evaluate(()=>{
+  const {starts,fullRuns}=window as unknown as {starts:number;fullRuns:number};
+  return [starts,fullRuns];
+});
 const settled=(page:Page,mode:string,step='one')=>page.waitForFunction(({mode,step})=>{const q=new URLSearchParams(location.search);
   return q.get('mode')===mode&&q.get('step')===step&&!document.querySelector('#content.loading')&&document.querySelector('.caption')?.textContent==='Scenario '+mode;},{mode,step});
 
-test('the default scenario opens from the build’s trace, and another scenario runs once, its close-ups from that run',options,async()=>{
+test('one run per selected scenario supplies resting steps, phone layouts and print, including the default',options,async()=>{
   await counted(1280,'',async(page)=>{
-    assert.equal(await fullRuns(page),0,'a wide page shows the shipped scenario without running the scene to its end');
-    await page.locator('.scenario label',{hasText:'B'}).click();await settled(page,'b');
-    assert.equal(await fullRuns(page),1,'scenario b: one run, for its trace and its layouts');
-    await page.locator('.scenario label',{hasText:'A'}).click();await settled(page,'a');
-    assert.equal(await fullRuns(page),1,'back to a: nothing runs to the end again');
+    assert.deepEqual(await runs(page),[1,1]);
+    await page.getByRole('button',{name:'Next step',exact:true}).click();await settled(page,'a','two');
+    await page.setViewportSize({width:390,height:900});await twoFrames(page.mainFrame());
+    await page.pdf();
+    assert.deepEqual(await runs(page),[1,1],'reading, resizing and printing reuse the drawings');
+    await page.locator('.scenario label',{hasText:'B'}).click();await settled(page,'b','two');
+    assert.deepEqual(await runs(page),[2,2],'scenario b runs only once');
+    await page.locator('.scenario label',{hasText:'A'}).click();await settled(page,'a','two');
+    assert.deepEqual(await runs(page),[2,2],'back to a requires no replay');
   });
-  // On a phone the close-ups need the layouts: one run for the shipped scenario, one (not two) for another.
-  await counted(390,'',async(page)=>{assert.equal(await fullRuns(page),1);});
-  await counted(390,'?mode=b',async(page)=>{assert.equal(await fullRuns(page),1);});
+  await counted(390,'',async(page)=>{assert.deepEqual(await runs(page),[1,1]);});
+  await counted(390,'?mode=b',async(page)=>{assert.deepEqual(await runs(page),[1,1]);});
 });
 
 test('a scenario whose run throws leaves the stage usable: the player keeps the scenario it had and says so',options,async()=>{

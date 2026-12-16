@@ -4,6 +4,8 @@
 
 Before writing code, try the explanation in two sentences. “As text, 10 starts with 1, so it comes before 9. Compare the numbers instead and 9 comes first.” This tells you what to draw. Keep the input fixed and show what the comparison sees. Then try 25 and 4. Can the reader use the same rule again?
 
+Try reading the same step three ways. Watch 10 move ahead of 9. Open **Transcript** and check that someone reading without the picture can tell which digits were compared. Then print the page. The order before and after should be clear from the still pictures, and the caption should explain why it changed. Repair the original step whenever one of these readings fails.
+
 You can follow it without having read the tutorial. Do each step in a terminal as you read: the guide is ordered so that every command's output matches what is printed here.
 
 What the guide prints is checked. The finished explainer is in [`scenes/tutorial/sort-as-text/`](../scenes/tutorial/sort-as-text/), and every file this guide prints is that folder's file, with package imports. Every output is what the command printed. [`test/explain-writing.test.ts`](https://github.com/adewale/rayner/blob/main/test/explain-writing.test.ts), part of `npm test`, builds each stage in a fresh folder, runs the guide's `init` and `check` commands there and fails when what they print differs from this page. [`test/browser/explain-writing-review.test.ts`](https://github.com/adewale/rayner/blob/main/test/browser/explain-writing-review.test.ts) does the same for `review` in Chromium (with `EXPLAIN_BROWSER=1`).

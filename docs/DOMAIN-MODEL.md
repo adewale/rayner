@@ -14,6 +14,26 @@ In [Pythagoras’s theorem](../recipes/how-rayner-works/scene.ts), a right trian
 
 Start with the relationship a reader could use in a new case. A single picture may be enough. A model can also be a recording or a table of observations. In [GNOME Files](https://github.com/adewale/rayner/blob/main/scenes/explainers/gnome-files/scene.ts), six people’s attempts let readers compare tasks. Deciding whether a new button would help needs a new experiment.
 
+## One story, three ways to read it
+
+Look at the first slide in the proof. One triangle moves. The uncovered region changes shape but keeps its area. A reader needs both facts.
+
+| Presentation | What makes the inference possible |
+| --- | --- |
+| Player | Scrub the slide. The parts the triangle covers and uncovers balance throughout the move. |
+| Print | Compare the two resting drawings. The frame and all four pieces are still there. The caption explains what held throughout the slide. |
+| Transcript | Read the same caption with the description of where the pieces ended up. Follow its title to the corresponding picture. |
+
+An output format is a reader’s choice. The author supplies one sequence. To check it, change the leg length once and follow the area through all three presentations. A fact copied into three separate scripts would be three chances to get it wrong.
+
+## Keep the vocabulary small
+
+Try changing one thing at a time. Keep the model and take a different route through it. Keep the narrative and exchange a street view for a map. Keep the drawing and feed it a different input. Each swap should leave the other decisions alone wherever their meaning still holds.
+
+A useful test for a proposed primitive is to write two very different stories with it. In geometry, keep the frame fixed and rearrange the pieces. In sorting, keep the input fixed and change the comparison. Both need a way to hold one condition steady while another varies. Neither needs an author command for a special kind of comparison page.
+
+Before adding a name or option, identify the decision authors are repeating, try deriving it from the model, narrative or representations, then apply the result back to both stories. Keep a new choice only when the author has information Rayner cannot infer. Check the cost by counting what an author must learn and how many places they must edit to change one fact.
+
 ## What would you need to remember?
 
 The two leg lengths determine the triangle. Knowing them alone cannot tell us where the pieces are in the proof. The [geometry](../recipes/how-rayner-works/model.ts) uses the progress of the slides to place them.

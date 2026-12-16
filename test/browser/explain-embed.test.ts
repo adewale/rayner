@@ -61,8 +61,7 @@ before(async () => {
   const camera = await collectProject('test/fixtures/camera-composition', { write: false });
   projects.set('camera-composition', camera);
   await buildExplainer(camera, join(folder, 'camera-composition.html'));
-  // A real scene counts executions without adding player hooks or changing its artwork; a run after
-  // the first (a step rendered on demand) can wait as it reaches step-1, as an asynchronous render does.
+  // Count actual scene executions and delay the second drawing without a player hook.
   const probe=join(folder,'playback-probe');await mkdir(probe);
   await writeFile(join(probe,'scene.ts'),`import{Scene,Text,FadeIn}from'rayner';
     export default class PlaybackProbe extends Scene {
@@ -71,7 +70,11 @@ before(async () => {
         for(let i=0;i<4;i++){
           await this.step('step-'+i,{title:'Step '+i,caption:('Picture '+i+' ').repeat(12)});
           const delay=typeof window==='undefined'?0:Number(new URLSearchParams(location.search).get('renderDelay'));
-          if(i===1&&w.__sceneRuns>1&&delay>0){w.__renderDelays=(w.__renderDelays??0)+1;await new Promise(r=>setTimeout(r,delay));}
+          if(i===1&&delay>0){
+            await new Promise(r=>setTimeout(r,delay));
+            w.__settlesBeforeDrawing=w.__settles;
+            w.__renderDelays=(w.__renderDelays??0)+1;
+          }
           await this.play(new FadeIn(new Text('Picture '+i)),{runTime:2});
         }
       }
@@ -2743,13 +2746,14 @@ const scenarioQuery = (p: Project, values: Settings, step: string) => {
   return q.toString();
 };
 
-test('player: resting-step readiness waits for a 1000 ms asynchronous render', options, async () => {
+test('player: readiness waits for a 1000 ms asynchronous drawing and a later step reuses it', options, async () => {
   await readerContext({reducedMotion:'reduce'}, async context => {
     const {page,errors}=await counted(context,`${embed}/playback-probe.html?step=step-0&renderDelay=1000`);
-    const before=await page.evaluate(()=>(window as any).__renderDelays??0);
+    assert.equal(await page.evaluate(()=>(window as any).__renderDelays),1,'the asynchronous drawing finished');
+    assert.equal(await page.evaluate(()=>(window as any).__settlesBeforeDrawing),0,'no early step-ready event');
     await page.locator('.steps button').nth(1).click();
     await stepReady(page,[]);
-    assert.equal(await page.evaluate(()=>(window as any).__renderDelays),before+1,'the uncached render exercised the delay');
+    assert.equal(await page.evaluate(()=>(window as any).__renderDelays),1,'navigation reused the finished drawing');
     assert.equal(await page.evaluate(()=>(window as any).__last.step),'step-1');
     const fresh=await counted(context,`${embed}/playback-probe.html?step=step-1`);
     assert.equal(await stagePicture(page),await stagePicture(fresh.page));
@@ -2998,8 +3002,7 @@ test(
 const earlyControls = (page: Page, actions: string[]) => page.addInitScript((actions: string[]) => {
   const w = window as unknown as { __early: number };
   w.__early = 0;
-  // The stepper's primary button, by its place: on a link to the last step it is already Start again
-  // when the player builds it, since a shipped scenario shows its step at once.
+  // Look for the primary button before the requested step settles and sets its final label.
   const observer = new MutationObserver(() => {
     if (!document.querySelector('.stepper button.primary')) return;
     observer.disconnect();

@@ -15,6 +15,8 @@ Read the captions without questions or controls. Repair any missing inference. A
 
 Keep the model, narrative and representations distinct. The model supplies the facts. Let the narrative follow what readers can infer, even when that means returning to an earlier state. Use each representation to reveal a relationship the others hide. When approximations change between views, name the assumption and show which observation it changes. Keep limitations beside the claim they qualify.
 
+One sequence supplies the player, printable story and accessible transcript. Scrub a change, print the selected setting from the browser and read **Transcript** without the picture. The same inference should survive all three. Put the reason in the caption, leave evidence in the resting drawing and describe what a reader would need to know without seeing it. Change one input and repeat. Fix the original step when the readings disagree.
+
 When readers might have two plausible rules in mind, find a case where both agree. Change one thing that makes them disagree. Leave the evidence in view while the reader decides, then give them a fresh case where the rule might fail. For a machine, mark the steps where they can try it with `live: true`. Omit the field for the usual handoff at the last move. Reopen a copied link to check that the puzzle still makes sense there.
 
 **State → operation → new state → observable difference.** Use the function, trace, diagram or diff to explain *why* that difference occurred. In `script.md`, name what the reader can investigate, the evidence and its limits. For an existing explanation, open the reported step first and check what someone arriving there can infer.

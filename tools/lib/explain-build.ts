@@ -7,10 +7,10 @@ import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { pageSize } from './page-budget.ts';
 import { packPageSnapshots } from './page-snapshots.ts';
-import { sceneEntry, shippedScenario, shippedStore } from './scene-entry.ts';
+import { sceneEntry, shippedStore } from './scene-entry.ts';
 import { renderFrame } from '../../src/index.ts';
 import { chromeFor, scenarioNameIn, watchSummary, descriptionLang } from '../../app/embed-strings.ts';
-import { pictureHtml, htmlEscape, stepWords, watchedReadings, wordsHtml, stepAudio, liveBase, stepQuery, groundingDetails, groundingSentence, predictionsOf } from '../../explain/internal.ts';
+import { pictureHtml, htmlEscape, stepWords, wordsHtml, stepAudio, liveBase, stepQuery, groundingDetails, groundingSentence, predictionsOf } from '../../explain/internal.ts';
 import type { Grounding } from '../../explain/internal.ts';
 import { RTL_SCRIPTS, SnapshotSink } from '../../src/internal.ts';
 import { ROOT, engineAlias, defaultScenario, hash, scriptEscape, sceneSlug, baseReceipt } from './explain-project.ts';
@@ -18,6 +18,7 @@ import type { Project } from './explain-project.ts';
 import { letteringReport, useProjectLettering } from './explain-lettering.ts';
 import { letteringLicences } from './lettering-validation.ts';
 import { playerCss } from '../../app/embed-style.ts';
+import { playerTrace } from '../../app/embed-trace.ts';
 import { outcomes } from '../../app/embed-live.ts';
 
 /**
@@ -60,7 +61,7 @@ export async function buildExplainer(
   const snapshotImport = zipped ? `import{inflateSnapshots}from ${JSON.stringify(join(ROOT, 'app/embed-snapshots.ts'))};` : '';
   const soundImport=withAudio ? `import{mountAudio}from ${JSON.stringify(join(ROOT,'app/embed-audio.ts'))};` : '';
   // The script's intent reaches the bundled scene as it reached the one the build ran.
-  const entry = await sceneEntry(project, { target: 'page', snapshots: payload, imports: soundImport + snapshotImport, audio: withAudio, failed: t.failed, shipped: shippedScenario(project, v) });
+  const entry = await sceneEntry(project, { target: 'page', snapshots: payload, imports: soundImport + snapshotImport, audio: withAudio, failed: t.failed });
   const bundled = await build({
     stdin: { contents: entry, resolveDir: ROOT, sourcefile: 'explainer-entry.ts', loader: 'ts' },
     bundle: true,
@@ -120,7 +121,8 @@ export async function buildExplainer(
     return lines;
   }));
   const transcript = project.scenarios
-    .map(({ values, trace }, n) => {
+    .map(({ values, trace: recorded }, n) => {
+      const trace = playerTrace(recorded, project.Scene.meta?.watch, lang);
       const key = stepQuery(values),
         name = scenarioNameIn(lang, project.Scene, values),
         predictions = predictionsOf(trace.steps).predictions;
@@ -128,7 +130,7 @@ export async function buildExplainer(
         const href = `?${stepQuery(values, s.step)}`,
           shows = pictureHtml(s.derived, trace.steps[i - 1]?.derived),
           words = stepWords(s),
-          changes = watchedReadings(s, project.Scene.meta?.watch, lang);
+          changes = s.watched ?? [];
         const entry = `<a href="${htmlEscape(href)}">${htmlEscape(words.title)}</a>`;
         const live = liveLines[n]!.get(s.step);
         // A prediction's question and options on the step that asks it, its answer only on the step that reveals it.

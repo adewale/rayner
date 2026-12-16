@@ -1,24 +1,22 @@
 import { StateScope, wait } from './embed-scope.ts';
-import { renderFrame } from '../src/index.ts';
-import { traceRun, isHex, canonicalJson, STAGE_BOX } from '../src/internal.ts';
+import { traceRun, svgOfRecords, isHex, canonicalJson, STAGE_BOX } from '../src/internal.ts';
 import type { Palette } from '../src/index.ts';
 import { withSettings } from '../explain/testing.ts';
 import { bindSnapshots, settingsProblem, stepQuery, PAGE_QUERY, pictureChange, pictureHtml, pictureSummary, stepWords, paletteOf, paperOf, offPath, liveBase, liveSteps, runLive, predictionsOf } from '../explain/internal.ts';
 import type { Live, Prediction, LiveDraw, LivePlace, LiveRun, LogStart } from '../explain/internal.ts';
-import type { SceneClass, SceneOptions, Sink } from '../src/index.ts';
 import { StopScene } from '../src/internal.ts';
 import { afterMoves, prepareInterval, resolveSettings } from '../explain/internal.ts';
 import type { ExplainerClass, Settings, SnapshotStore } from '../explain/index.ts';
-import { playerTrace, playerDerived } from './embed-trace.ts';
+import { livePlaces, playerTrace, playerDerived } from './embed-trace.ts';
 import type { PlayerStep, PlayerTrace } from './embed-trace.ts';
 import { playerProperties } from './embed-style.ts';
 import { STEP_TYPE, connectHost, reportHeight } from './embed-protocol.ts';
 import { icon } from './embed-icons.ts';
 import type { IconName } from './embed-icons.ts';
-import { ReaderSink, ReaderView, StageZoom, stageSize } from './embed-zoom.ts';
+import { restingDrawing, ReaderSink, ReaderView, StageZoom, stageSize } from './embed-zoom.ts';
 import type { Zoom } from './embed-zoom.ts';
-import { NARROW_PX, closeUps, layoutSink, narrowAspect, stageScale, stepLayouts } from './embed-closeup.ts';
-import type { LayoutSink, StepLayout } from './embed-closeup.ts';
+import { NARROW_PX, READ_PX, closeUps, layoutSink, narrowAspect, stageScale } from './embed-closeup.ts';
+import type { StepLayout } from './embed-closeup.ts';
 import { Lru } from './embed-lru.ts';
 import type { WatchReading } from '../explain/internal.ts';
 import { watchText, watchHeading, chromeFor, descriptionsLang } from './embed-strings.ts';
@@ -27,41 +25,8 @@ import { storyIndices, adjacentStep } from './embed-steps.ts';
 import { SENT, acceptedLogEnd, eventLabel, decodeLog, encodeLog, exploreAndClose, outcomes } from './embed-live.ts';
 import type { Exploration, ExploreAction } from './embed-live.ts';
 
-/**
- * The default scenario as the build traced it: its settings, its trace as the player reads it
- * (`playerTrace`: formatted selected readouts and picture descriptions, no raw state, as every
- * scenario the page runs),
- * the stage's palette and paper when it ends, and each live step's machine by its place in
- * `machinesOf` (`liveSteps`).
- * The page shows it without running the scene first; another scenario runs once when it is chosen.
- */
-export interface ShippedScenario {
-  values: Settings;
-  trace: PlayerTrace;
-  palette?: Palette;
-  paper?: string;
-  live: [step: string, place: LivePlace][];
-}
-/** How many resting pictures the player keeps, steps and live states together, the most recent first. */
+/** How many recent DOM pictures the player keeps, the most recent first. */
 export const KEPT_PICTURES = 8;
-
-/** `Scene`, with every run's sink also feeding `also` at each step's end. */
-function feeding(Scene: SceneClass, also: LayoutSink): SceneClass {
-  return class extends Scene {
-    constructor(sink: Sink, opts?: SceneOptions) {
-      super({
-        // The run's own sink says which frames are drawn (a trace's, none).
-        get skipUntil() { return sink.skipUntil; },
-        frame: (scene, dt) => sink.frame(scene, dt),
-        ...(sink.stepBegin ? { stepBegin: (scene, step) => sink.stepBegin!(scene, step) } : {}),
-        async stepEnd(scene, step) {
-          await sink.stepEnd?.(scene, step);
-          await also.stepEnd(scene, step);
-        },
-      }, opts);
-    }
-  };
-}
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, className?: string): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
@@ -90,12 +55,9 @@ function setIcon(b: HTMLButtonElement, label: string, name: IconName) {
   b.querySelector('svg')!.replaceWith(icon(name));
 }
 
-/**
- * Mount the player on `root`. `audio` mounts the score's sound panel; `shipped` is the default
- * scenario as the build traced it. Rejects when the first scenario cannot be shown.
- */
+/** Mount the player using the same reading path for every setting. */
 export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snapshots: SnapshotStore,
-  { audio, shipped }: { audio?: (stage: HTMLElement, frame: HTMLElement) => {set(value: unknown): void; stop(): void}; shipped?: ShippedScenario } = {}): Promise<void> {
+  { audio }: { audio?: (stage: HTMLElement, frame: HTMLElement) => {set(value: unknown): void; stop(): void} } = {}): Promise<void> {
   const params = new URLSearchParams(location.search);
   // In a frame the page draws nothing but the tile: no padding, no background (embed.css). The
   // built page's first script says so before the body is laid out; this keeps it so for a page
@@ -118,32 +80,22 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   type Base = { from: LogStart; state: object };
   /** A live step: the step, its machine, and where its log starts. */
   type LiveNow = { step: PlayerStep; live: Live; base: Base };
-  /**
-   * A scenario the player can show. `key` is its settings as JSON. `live`: the steps where the
-   * reader can drive a machine, each with the machine's place in `machinesOf`; `bases`: each
-   * one's machine and where its log starts, worked out once. `layouts`: the close-ups' layouts,
-   * from the scenario's run, or worked out the first time a narrow stage needs them (`laid` once there).
-   */
   type Entry = { key: string; Scene: ExplainerClass; trace: PlayerTrace; palette?: Palette; paper?: string;
     live: Map<string, LivePlace>; bases: Map<string, Promise<LiveNow | null>>;
-    layouts?: Promise<Map<string, StepLayout>>; laid?: Map<string, StepLayout> };
+    layouts: Map<string, StepLayout>; drawings: Map<string, ReturnType<typeof restingDrawing>> };
   type SceneStateLike = Record<string, unknown>;
   type ScenarioHistory = {kind:'keep-step' | 'step'; name:string | undefined} | {kind:'first'};
   /** `failed`: the first scenario could not be shown, so there is none to show; a later failure keeps the scenario on show. */
   type ScenarioLoad = { kind: 'loading'; scope: StateScope } | { kind: 'ready'; entry: Entry } | { kind: 'failed'; error: unknown };
   let scenarioLoad: ScenarioLoad = { kind: 'loading', scope: new StateScope() };
   // Until the first scenario's first step is drawn, the stage still shows the build's poster, so the
-  // reader's controls and keys wait, as they do while a scenario loads. A shipped scenario is ready
-  // at once, so readiness alone would let an early click move away from the link's step.
+  // controls and keys wait for the requested picture.
   let started = false;
   /** Whether the reader's controls act now: the player has started and no scenario is loading. */
   const interactive = () => started && scenarioLoad.kind !== 'loading';
-  const cache = new Map<string, Entry>();
-  if (shipped) {
-    const values = resolveSettings(Source, shipped.values), key = canonicalJson(values);
-    cache.set(key, { key, Scene: withSettings(Bound, values), trace: shipped.trace, palette: shipped.palette, paper: shipped.paper, live: new Map(shipped.live), bases: new Map() });
-  }
-  /** Resting pictures, by scenario, step and the reader's events there: the SVG and what the scene then shows. */
+  // Bound the cost of keeping the layouts and vector pictures for a comparison.
+  const cache = new Lru<string, Entry>(2);
+  /** DOM copies, by scenario, step and the reader's events there: the SVG and what the scene then shows. */
   const pictures = new Lru<string, { nodes: Node[]; derived?: SceneStateLike; watched?: WatchReading[] }>(KEPT_PICTURES);
   // As JSON, so no step name or event can make two keys one.
   const pictureKey = (at: Entry, step: PlayerStep, log: readonly string[]) => JSON.stringify([at.key, step.step, log]);
@@ -364,6 +316,36 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   // the player. It is a closed row of the card, under the words (and the steps, on a narrow page).
   const transcript = root.querySelector<HTMLDetailsElement>('.transcript')!;
   transcript.open = false;
+
+  // Print the transcript itself. Its links identify the same stops as the rail.
+  // Keep each SVG in its own image so clip ids cannot collide across pictures.
+  function illustrate(shown: string, entry: Entry) {
+    for (const image of transcript.querySelectorAll('img')) image.remove();
+    for (const section of transcript.querySelectorAll<HTMLElement>('section')) {
+      section.hidden = section.dataset.scenario !== shown;
+      if (section.hidden) continue;
+      const links = new Map(Array.from(section.querySelectorAll<HTMLAnchorElement>(':scope > ol > li > a'),
+        link => [linkedStep(link), link]));
+      for (const i of storyIndices(entry.trace.steps)) {
+        const step = entry.trace.steps[i]!;
+        const { body, camera, paper } = entry.drawings.get(step.step)!;
+        const image = el('img');
+        // The side column on A4 is about 100 mm. Give small type the whole
+        // width when it would fall below the same floor as a phone close-up.
+        const scale = stageScale(100 * 96 / 25.4, Infinity).s;
+        if (entry.layouts.get(step.step)?.labels.some(l => l.size * scale < READ_PX)) image.className = 'wide';
+        image.alt = pictureSummary(step.derived);
+        image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgOfRecords(body, camera, paper));
+        links.get(step.step)!.before(image);
+      }
+    }
+  }
+  const linkedStep = (a: HTMLAnchorElement) => new URLSearchParams(a.search).get(PAGE_QUERY.step) ?? '';
+  window.addEventListener('beforeprint', () => {
+    if (transcript.open) return;
+    transcript.open = true;
+    window.addEventListener('afterprint', () => { transcript.open = false; }, { once: true });
+  });
   const detailSteps = el('ol', undefined, 'steps supporting-steps');
   const detailDisclosure = el('details', undefined, 'supporting');
   detailDisclosure.append(el('summary', t.details), detailSteps);
@@ -491,7 +473,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   placeRail();
   transcript.addEventListener('click', (e) => {
     const a = (e.target as Element).closest<HTMLAnchorElement>('section a'),
-      step = a && new URLSearchParams(a.search).get(PAGE_QUERY.step);
+      step = a && linkedStep(a);
     if (!step) return;
     e.preventDefault();
     if (started && scenarioLoad.kind === 'ready') void show(scenarioLoad.entry.trace.steps.findIndex((s) => s.step === step));
@@ -669,9 +651,6 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   // The map's part spans for the step's layout at the stage's size: a zoom or a pan moves only the view.
   let spans: { layout: StepLayout | undefined; size: string } | undefined;
   function drawOverview() {
-    // A stage that turns narrow (a window narrowed, a phone turned) tours the step: work out the
-    // scenario's layouts if a wide stage never needed them.
-    if (narrow() && !scenarioLayouts && scenarioLoad.kind === 'ready') adoptLayouts(scenarioLoad.entry);
     refreshTour();
     const [w, h] = stageSize(stage),
       on = narrow() && zoom.k > 1;
@@ -770,7 +749,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     const scope = playback.scope, at = scenarioLoad.entry;
     return scope.run(function* () {
       follow = true;
-      const target = yield* wait(framing(currentStep(), scope, at));
+      const target = framing(currentStep(), at);
       if (target) zoom.to(target, true);
       else zoom.apply();
       // The button that was pressed hides; focus moves to the stage it changed.
@@ -1137,48 +1116,15 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   // Measuring the heading changes the observed layout. Write in the next
   // frame, outside ResizeObserver delivery (WebKit otherwise reports a loop).
   new ResizeObserver(() => requestAnimationFrame(reserve)).observe(player);
-  /**
-   * The close-up a step opens on: on a narrow stage while close-ups are on, the zoom that
-   * frames what the step changed (app/embed-closeup.ts); otherwise null, and the zoom keeps
-   * its place. A scenario the player ran has its layouts from that run; the shipped one works
-   * them out the first time a narrow stage needs them. A wide stage has no tour, so it waits for
-   * no layouts: it uses them when they are there, and turning narrow adopts them (drawOverview).
-   */
-  function framing(step: PlayerStep, scope: StateScope, at: Entry) {
-    return scope.run(function* () {
-      shownLayout = undefined;
-      scenarioLayouts = undefined;
-      tourSize = '';
-      tour = [];
-      scenarioTours = false;
-      stop = 0;
-      if (!at.laid && !narrow()) return null;
-      const layouts = at.laid ?? (yield* wait(layoutsOf(at)));
-      const layout = layouts.get(step.step);
-      // A scenario or step shown while the layouts were worked out owns the overview now.
-      scenarioLayouts = layouts;
-      shownLayout = layout;
-      refreshTour();
-      return narrow() && follow ? tour[0]! : null;
-    });
-  }
-  /** `at`'s close-up layouts: from its run, else one run of the scene to work them out, once. */
-  const layoutsOf = (at: Entry) => (at.layouts ??= stepLayouts(at.Scene).then((layouts) => (at.laid = layouts)));
-  /** Give the step on show its layout, now or once the scenario's layouts are worked out, unless the reader has moved on by then. */
-  function adoptLayouts(at: Entry) {
-    const adopt = (layouts: Map<string, StepLayout>) => {
-      scenarioLayouts = layouts;
-      shownLayout = layouts.get(currentStep().step);
-      tourSize = '';
-    };
-    if (at.laid) return adopt(at.laid);
-    const scope = playback.scope;
-    void scope.run(function* () {
-      const layouts = yield* wait(layoutsOf(at));
-      if (scenarioLoad.kind !== 'ready' || scenarioLoad.entry !== at || scenarioLayouts) return;
-      adopt(layouts);
-      drawOverview();
-    });
+  function framing(step: PlayerStep, at: Entry) {
+    scenarioLayouts = at.layouts;
+    shownLayout = at.layouts.get(step.step);
+    tourSize = '';
+    tour = [];
+    scenarioTours = false;
+    stop = 0;
+    refreshTour();
+    return narrow() && follow ? tour[0]! : null;
   }
   function* settle(step: PlayerStep, target: Zoom | null, at: Entry, scope: StateScope) {
     sound?.set(offset ? undefined : step.meta.audio);
@@ -1235,7 +1181,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
       }
       const [derived, target, found] = yield* wait(Promise.all([
         restingPicture(at, step, now, kept, container, scope),
-        sameInterval ? null : framing(step, scope, at),
+        sameInterval ? null : framing(step, at),
         log.length || offset ? Promise.resolve(now) : liveAt(at, step),
       ]));
       if (found && !log.length) explored({ kind: 'link', now: found, log: [] });
@@ -1282,9 +1228,8 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   let interval: { step: PlayerStep; sample: ReturnType<typeof prepareInterval> } | undefined;
   /**
    * `step`'s resting picture with `log` sent to its machine, drawn into `container` (the most recent
-   * `KEPT_PICTURES` are kept, so Back and a repeated log draw nothing). With no log it is the step's own picture,
-   * drawn as it always was; with one, the scene run to that picture and the log played on it, every
-   * frame skipped. Resolves to what the scene then shows, for the picture's description.
+   * `KEPT_PICTURES` DOM copies are kept). With no log the recorded drawing is enough.
+   * A live log needs its machine and supplies its own description.
    */
   function restingPicture(at: Entry, step: PlayerStep, now: LiveNow | null, log: readonly string[], container: HTMLElement, scope: StateScope): Promise<SceneStateLike | undefined> {
     if (offset) {
@@ -1311,10 +1256,14 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
       return Promise.resolve(kept.derived);
     }
     const sink = new ReaderSink(container, sinkOptions(at, false), readerView, scope.signal, narrow);
-    const drawn = log.length && now
-      ? liveRun(at, now, log, { sink }, scope).then(run => ({ derived: playerDerived(run.derived), watched: run.watched }))
-      : renderFrame(at.Scene, step.frame1, sink).then(() => ({} as { derived?: SceneStateLike; watched?: WatchReading[] }));
-    return drawn.then(observed => {
+    if (!log.length || !now) {
+      sink.rest(at.drawings.get(step.step)!);
+      // Narrow drawings carry clipping information tied to their DOM nodes.
+      if (!narrow()) pictures.set(key, { nodes: clones(container.childNodes) });
+      return Promise.resolve(undefined);
+    }
+    return liveRun(at, now, log, { sink }, scope).then(run => {
+      const observed = { derived: playerDerived(run.derived), watched: run.watched };
       pictures.set(key, { nodes: clones(container.childNodes), ...observed });
       return observed.derived;
     });
@@ -1663,11 +1612,11 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     chrome();
     if (offset) { offset = 0; link(false); }
     return scope.run(function* () {
-      const target = yield* wait(framing(step, scope, at));
+      const target = framing(step, at);
       run.release({ scope, target: target ?? null });
       const rested = yield* wait(run.done);
       if (!rested) return show(selected, false);
-      pictures.set(pictureKey(at, step, []), { nodes: clones(stage.querySelectorAll(':scope>svg')) });
+      if (!narrow()) pictures.set(pictureKey(at, step, []), { nodes: clones(stage.querySelectorAll(':scope>svg')) });
       playback = { kind: 'resting', scope };
       chrome();
       const now = yield* wait(liveAt(at, step));
@@ -1677,15 +1626,16 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
       yield* settle(step, null, at, scope);
     });
   }
-  /**
-   * A scenario's one run: its trace as the player reads it (`playerTrace`, the shape the shipped
-   * scenario's has), the close-ups' layouts beside it (`layoutSink`), and from the
-   * scene as the run leaves it, the stage's palette and paper and where its machines are live.
-   */
+  // Observe each resting state once. A paper picture has the author's camera
+  // and its heading is already in the transcript. Reader zoom and live edits stay local.
   async function scenarioRun(key: string, Scene: ExplainerClass): Promise<Entry> {
-    const { sink, layouts } = layoutSink();
-    const { trace, scene } = await traceRun(feeding(Scene, sink));
-    return { key, Scene, trace: playerTrace(trace, Source.meta?.watch, lang), palette: paletteOf(scene), paper: paperOf(scene), live: liveSteps(scene), bases: new Map(), layouts: Promise.resolve(layouts), laid: layouts };
+    const { sink, layouts } = layoutSink(), drawings = new Map<string, ReturnType<typeof restingDrawing>>();
+    const { trace, scene } = await traceRun(Scene, {}, async (at, step) => {
+      await sink.stepEnd(at, step);
+      drawings.set(step.path, restingDrawing(at));
+    });
+    return { key, Scene, trace: playerTrace(trace, Source.meta?.watch, lang), palette: paletteOf(scene), paper: paperOf(scene),
+      live: livePlaces(liveSteps(scene)), bases: new Map(), layouts, drawings };
   }
   /**
    * Show a scenario. Until its trace is ready the player keeps showing (and linking to) the
@@ -1776,7 +1726,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
         li.append(b); return li;
       }));
       const shown = stepQuery(values);
-      for (const section of transcript.querySelectorAll<HTMLElement>('section')) section.hidden = section.dataset.scenario !== shown;
+      if (changed) illustrate(shown, entry);
       shownScenario = shown;
       reserve();
       yield* wait(show(selected, push, events, name && !fallback && name === currentStep().step ? (currentStep().meta.raynerMoveCount ? move : frame) : 0));

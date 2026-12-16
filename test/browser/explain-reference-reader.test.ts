@@ -148,8 +148,9 @@ test(
         // detail step. Before the subject declarations it rejects the noon
         // globe revealed incidentally when the old callout disappears.
         const reviewed = await reviewStoryScenario(page, `${server.url}/seasons.html`, scenario, claims);
-        // Nine steps, each reviewed on two stages; the compare step's curves now sit in distance.
-        assert.equal(reviewed.length, 18);
+        const stops = ['opposites', 'nearest', 'tilt', 'june', 'noon', 'december', 'spread', 'latitude', 'year', 'distance'];
+        assert.deepEqual(reviewed.map(row => [row.width, row.step]),
+          [390, 1180].flatMap(width => stops.map(step => [width, step])));
         formalRows += reviewed.length;
         const applicable = claims.filter((claim) => Object.entries(claim.settings ?? {}).every(([key, value]) => scenario.values[key] === value));
         const frames = await storyFrames(scenario.Scene, applicable);
@@ -246,7 +247,7 @@ test(
           phoneRows++;
         }
       }
-      assert.equal(formalRows, 72);
+      assert.equal(formalRows, 80);
       assert.equal(phoneRows, 20);
     } finally {
       await browser?.close();

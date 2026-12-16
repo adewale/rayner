@@ -302,3 +302,25 @@ h2{font-size:1rem;line-height:1.4;margin:24px 0 8px;text-wrap:balance}
   .step-bar [data-state=current] .fill{display:none}
 }
 .player>.motion-control{margin:0 var(--inset) 8px;min-height:44px;font-size:.9375rem}
+
+/* The open transcript is also the paper edition. Without scripting the
+   complete text, including descriptions, remains printable. */
+.transcript img{display:none}
+@media print{
+  @page{margin:13mm}
+  :root,:root[data-theme]{color-scheme:light}
+  body,#content,.layout.tile{display:block;width:auto;max-width:none;padding:0;margin:0;background:white;color:#191817;box-shadow:none;overflow:visible}
+  .layout>.rail,.player>:not(.head,h1,.transcript),.head>:not(h1),.transcript>summary{display:none}
+  .player>.head,.player>h1,.player>details.transcript{display:block;padding:0;border:0}
+  h1{font-size:21pt}
+  h2{font-size:11pt;margin:4pt 0;break-after:avoid}
+  .transcript::details-content{content-visibility:visible}
+  .transcript section>ol{margin:8pt 0;padding:0;max-width:none;counter-reset:stop;list-style:none}
+  .transcript section>ol>li{display:flow-root;break-inside:avoid;counter-increment:stop;border-top:1px solid;padding:10pt 0;font:11pt/1.36 Georgia,serif;overflow-wrap:anywhere}
+  .transcript li>a{color:inherit;text-decoration:none;font:650 12pt/1.2 system-ui}
+  .transcript section li>a:before{content:counter(stop,decimal-leading-zero) "  ";color:#ae1229}
+  .transcript img{display:block;width:55%;float:right;margin-left:3%}
+  .transcript img.wide{width:100%;margin:0 0 6pt;float:none}
+  .transcript section:has(img)>ol>li:not(:has(img)),.transcript li:has(img)>div:not(.predict-question),
+  .transcript .live-events,.transcript>h2,.transcript>ol,.transcript>ul,.transcript>.grounding,.transcript>.grounding-details{display:none}
+}

@@ -4,6 +4,8 @@ Read the explanation straight through. Take away the questions, quizzes and invi
 
 [Byrne’s proof](evidence/pythagoras.md) gives a useful test. The red square appears in a construction, then inside an equality. A second shape has the same area because each doubles one of two congruent triangles. Lose the word “because” and the pictures are still striking, but the argument falls apart.
 
+Read the same turning point with motion, on paper and in the transcript alone. Can someone identify what changed, what stayed fixed and why the result follows in each reading? If motion carries the only clue, name it in the caption. If a colour carries the only clue, describe the object and the relationship. Repair the shared step and check all three again.
+
 ## Two judgments before editing
 
 Name the reader and the knowledge the opening can assume. Read the published piece before its notes. Retell it in three sentences. What was the situation? What happened that explains it? What can the reader now see that was hard to see at first? Point to the exact sentence or picture that makes each connection.
