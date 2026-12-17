@@ -1230,6 +1230,6 @@ test('an invalid yielded move cannot smuggle in a model result or leave a partia
         events: ['grow'], next: () => ({ n: 2 }), state: { n: 3 } } as never;
     },
   });
-  await assert.rejects(new Story(sink).run(), /move gets its state from the model/);
+  await assert.rejects(new Story(sink).run(), /^TypeError: narrative: .*wrong.*move gets its state from the model/);
   assert.deepEqual(sink.steps(), []);
 });

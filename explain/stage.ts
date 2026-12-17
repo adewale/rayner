@@ -870,14 +870,14 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
   // recorded state to continuous time and then hand those pictures to the reader.
   async function advance(cue: Story) {
     if (('events' in cue || 'next' in cue) && ('state' in cue || 'change' in cue || 'stateAt' in cue || 'example' in cue))
-      throw new TypeError('A move gets its state from the model');
+      throw new TypeError(`narrative: remove the supplied state from ${cue.id} because a move gets its state from the model`);
     if ('add' in cue || 'match' in cue || 'staged' in cue)
-      throw new TypeError('Use a separate reveal or transition inside the step');
+      throw new TypeError(`narrative: use a separate reveal or transition inside ${cue.id}`);
     if ('example' in cue) return sequence([cue], {});
     const { draw, describe, ...row } = cue as Story & { draw?: Picture<S, Sh>['draw']; describe?: string | Picture<S, Sh>['describe'] };
     const [first, ...rest] = activeDrawings().keys();
     const selected = draw ?? (first && (rest.length ? [first, ...rest] as const : first));
-    if (!selected) throw new TypeError(`Select a drawing for ${row.id} first`);
+    if (!selected) throw new TypeError(`narrative: select a drawing for ${row.id} first`);
     const picture: Picture<S, Sh> = { draw: selected,
       describe: typeof describe === 'string' ? () => describe : describe ?? (draw ? undefined : description) };
     if (!('events' in row) && !('next' in row)) {
