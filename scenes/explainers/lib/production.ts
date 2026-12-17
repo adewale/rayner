@@ -4,7 +4,7 @@ import { Scene, type SceneClass, type SceneInputs } from '../../../src/index.ts'
 import type { ExplainerMeta, LayoutDirection, Setting, Settings, StageOptions } from '../../../explain/index.ts';
 import { settingsOf, stage, type EngineFixture } from '../../../explain/collection.ts';
 
-export { illustrate, measure } from '../../../explain/collection.ts';
+export { studio, measure } from '../../../explain/collection.ts';
 export type { View } from '../../../explain/collection.ts';
 
 export function production<const D extends readonly Setting[] = [], S extends object = object, Sh extends object = object, Y = unknown>(

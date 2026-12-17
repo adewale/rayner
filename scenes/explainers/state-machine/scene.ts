@@ -1,6 +1,9 @@
+import type { View } from '../lib/production.ts';
+import type { Card } from '../../../explain/drawing.ts';
+import type { Text } from '../../../src/index.ts';
 import { programExample, RING, drawSocketCard, branchSpans, drawTrails, drawRing, drawBranch, walkToken, SEND_LINES } from './picture.ts';
 import { Create, AnimationGroup, Succession, keyed } from '../../../src/index.ts';
-import { illustrate } from '../lib/production.ts';
+import { studio } from '../lib/production.ts';
 import { explain, setting, regionBox, Machine } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
 import { BRANCH_LINES, SOCKET_EVENTS, socketNext, socketBound, socketReplay, socketStart } from './model.ts';
@@ -51,6 +54,7 @@ export default explain({
     if (!asked.branch) throw new Error('The reader’s program must end in send()');
     const branch = asked.branch;
     say('ask', {
+      ...programExample(which),
       title: 'What does this send() do?',
       line: 'Predict what happens to "bye", then try the other timing.',
       caption:
@@ -62,6 +66,7 @@ export default explain({
 
     const said = this.answer;
     say('answer', {
+      render: paintAnswer,
       title: `send() in ${asked.ready}`,
       line: 'Match the ring on the diagram to the boxed branch in the code.',
       caption:
@@ -72,6 +77,7 @@ export default explain({
     if (which === 'connecting') {
       const comparison = socketReplay(['server accepts', 'send()', 'close()', 'send()'], asked);
       say('open', {
+        render: paintOpen,
         title: 'The server accepts: OPEN',
         predict: {
           prompt: 'One send() now and one just after close() both return normally. How many more messages reach this server?',
@@ -83,43 +89,48 @@ export default explain({
         caption: 'The ring moves from CONNECTING to OPEN, but Server got stays at zero. The throw left nothing queued for the open event to release. Which event could change the count without moving the ring?',
       });
       say('send', {
+        render: paintSend,
         title: 'Only the OPEN call adds a message',
         line: 'Press close(), then send(): what happens now?',
         caption: 'The ring stays on OPEN while Server got rises from zero to one. The boxed line queues the message. Press close(), then send() again. Which line is boxed when the count stays at one? Both calls return normally. Only the one that found OPEN queued a message. Neither send() moved the ring.',
       });
     } else {
       say('closed', {
+        render: paintClosed,
         title: 'The server answers: CLOSED',
         line: 'Try send() or close(). Watch readyState and the message count.',
         caption: 'CLOSING and CLOSED show the same server count. Only “hi” arrived. The close event finishes the handshake without delivering “bye”. Another send in CLOSED takes the same early return as in CLOSING. The call can finish quietly without sending a single byte.',
       });
     }
 
-    illustrate(this, async function (s, at) {
-      await at('ask', programExample(which));
-      await at('answer');
+    const { scene: canvas, stage: s } = studio(this);
+    let codeLines: () => Text[];
+    let readout: View<Card, SocketState, object>;
+    let machine: Machine<SocketState, "send()" | "close()" | "server accepts" | "server answers close()">;
+
+    async function paintAnswer() {
       const d = await s.action({ draw: s.show({ source: SOURCE }, { box: DIAGRAM }) });
-      this.state = start;
+      canvas.state = start;
       // send()'s code is drawn once; what the socket ran is boxed over it by the branch view.
       // Its lit bar is on the branch the last event ran, so the panel is a view of the state too.
       const codeView = await s.action({ add: (st, drawing) => {
           const lines = st.branch && BRANCH_LINES[st.branch];
           return code(drawing, SEND_LINES, { at: CODE, size: 0.19, key: 'code', lit: lines ? { lines: [lines[0]!, lines.at(-1)!], as: 'run' } : null });
         }, runTime: 0.4 });
-      const codeLines = () => codeView.current.code.lines;
+      codeLines = () => codeView.current.code.lines;
       // The card shows the state, not a copy of it: each sync rebuilds it from scene.state.
-      const readout = await s.action({ add: (st, drawing) => drawSocketCard(drawing, st, CARD), runTime: 0.35, shift: [0, -0.08] });
+      readout = await s.action({ add: (st, drawing) => drawSocketCard(drawing, st, CARD), runTime: 0.35, shift: [0, -0.08] });
 
-      Object.assign(this, { readout });
+      Object.assign(canvas, { readout });
       const spans = branchSpans(codeView.current.code);
       // Keep the diagram’s geometry while the socket traces its path, moves
       // its ring and highlights the branch of send() that ran.
       const diagram = await s.action({ add: st => drawTrails(d, st), runTime: 0 });
       await s.action({ add: st => drawRing(d, st), runTime: 0,
-        describe: () => `A ring around ${this.state.ready}, the readyState the socket is in` });
+        describe: () => `A ring around ${canvas.state.ready}, the readyState the socket is in` });
       await s.action({ add: keyed((st: SocketState) => drawBranch(st, spans), 'send:branch'), runTime: 0,
         describe: () => {
-          const st = this.state;
+          const st = canvas.state;
           if (st.branch === 'throw') return 'A red box around the throw in send(): readyState is CONNECTING';
           if (st.branch === 'return') return `A box around send()'s return: readyState is ${st.ready}, not OPEN`;
           if (st.branch === 'queue') return 'A box around the line that queues the message: readyState is OPEN';
@@ -127,9 +138,9 @@ export default explain({
         },
       });
       d.showBy(diagram);
-      await this.play(new Create(this.find(`socket:ring:${start.ready}`)!, { runTime: RING.runTime }));
+      await canvas.play(new Create(canvas.find(`socket:ring:${start.ready}`)!, { runTime: RING.runTime }));
 
-      const machine = new Machine(this, {
+      machine = new Machine(canvas, {
         events: SOCKET_EVENTS,
         next: socketNext,
         bound: socketBound,
@@ -194,17 +205,25 @@ export default explain({
       // A phone opens on the check send() failed and the line it ran, which is the answer.
       const checks = { throw: [2, 3], return: [8, 9, 10, 11], queue: [] };
       const ran = [...checks[branch], ...BRANCH_LINES[branch]];
-      s.opening(...ran.map((i) => codeLines()[i]!), `send:box:${this.state.branch}`);
-      if (which === 'connecting') {
-        await at('open');
+      s.opening(...ran.map((i) => codeLines()[i]!), `send:box:${canvas.state.branch}`);
+    }
+
+    async function paintOpen() {
         await machine.send('server accepts');
-        await at('send');
+    }
+
+    async function paintSend() {
         await machine.send('send()');
-      } else {
-        await at('closed');
+      focusSocket();
+    }
+
+    async function paintClosed() {
         await machine.send('server answers close()');
-      }
-      s.opening(...codeLines(), 'diagram', `socket:ring:${this.state.ready}`, readout.current);
-    });
+      focusSocket();
+    }
+
+    function focusSocket() {
+      s.opening(...codeLines(), 'diagram', `socket:ring:${canvas.state.ready}`, readout.current);
+    }
   },
 });

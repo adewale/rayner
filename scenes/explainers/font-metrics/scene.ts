@@ -1,5 +1,5 @@
 import { Text, keyed } from '../../../src/index.ts';
-import { illustrate } from '../lib/production.ts';
+import { studio } from '../lib/production.ts';
 import { explain, setting, having } from '../../../explain/index.ts';
 import { drawContext, label } from '../../../explain/drawing.ts';
 import { SAMPLE, GAP, SIZE, CUTS, phrase, drawLayout, drawAdvance, drawRulers, drawCuts } from './picture.ts';
@@ -75,6 +75,7 @@ export default explain({
     const inkError = measuredStops[endOfInk]! - drawnStops[endOfInk]!;
     const correction = measuredEnd - drawnEnd;
     say('layout', {
+      example: layout, draw: drawLayout,
       title: `Measure the wrong face and the marker lands ${(wrong - actual).toFixed(2)} units too far`,
       line: `Same phrase, size and ${GAP}-unit gap; only the measurement changes.`,
       caption: `Both rows draw “${SAMPLE}” in EB Garamond. Each marker should leave a gap of ${GAP} units. The upper marker sits ${(wrong - actual).toFixed(2)} units too far right because it used a width of ${wrong.toFixed(2)} measured in JetBrains Mono. Garamond needs ${actual.toFixed(2)}. Read the upper gap as two parts. The intended ${GAP} is still there, plus ${(wrong - actual).toFixed(2)} from measuring the wrong face.`,
@@ -85,6 +86,9 @@ export default explain({
       },
     });
     say('advance', {
+      example: advance,
+      describe: (st: typeof advance) => `A tick under “${SAMPLE}” at each of its ${st.pen.starts.length - 1} pen positions, and dashed cells around its ${st.pen.spaces.length} spaces`,
+      draw: drawAdvance,
       predict: {
         prompt: `Move the opening’s JetBrains Mono marker left by ${correction.toFixed(2)} units. If we shorten the label to “Ink”, will that same correction work?`,
         options: ['Yes', 'Too far left', 'Too far right'],
@@ -95,6 +99,12 @@ export default explain({
       caption: `Each glyph moves the pen on by its advance, and the next glyph starts where the pen stopped. The dashed cells are spaces. They move the pen and the marker without adding ink. The ${advance.pen.starts.length} advances total ${advance.advance.toFixed(2)} units. Add the ${GAP} gap to locate the lower marker in the opening. Measure the face you draw: each face and cut gives the same text its own advances.`,
     });
     say('rulers', {
+      example: rulers,
+      describe: (st: typeof rulers) => {
+        const { drawn, measured, markers } = st.rulers;
+        return `“${SAMPLE}” in Garamond, as in the opening’s upper row, with its filled marker ${markers.measured.toFixed(2)} units from the start. Under it, two rulers from the same start: Garamond’s ${drawn.length - 1} advances, ending at ${drawn.at(-1)!.toFixed(2)}, and JetBrains Mono’s, ending at ${measured.at(-1)!.toFixed(2)}; thin lines join matching pen stops and spread apart glyph by glyph. A filled marker ${(markers.measured - measured.at(-1)!).toFixed(1)} past the Mono ruler’s end, a ring ${(markers.drawn - drawn.at(-1)!).toFixed(1)} past Garamond’s`;
+      },
+      draw: drawRulers,
       title: `The upper marker went ${GAP} past a JetBrains Mono ruler`,
       line: 'Upper ticks: Garamond’s advances, as drawn. Lower: JetBrains Mono’s, as measured.',
       caption: `At the end of “Ink” only part of the error has accumulated. The rulers differ by ${inkError.toFixed(2)} there. Shifting by ${correction.toFixed(2)} would overshoot by ${(correction - inkError).toFixed(2)}. Every Garamond glyph here advances less than Mono’s ${monoRun.glyphs[0]!.ax.toFixed(2)}, so the error grows as you add letters. At the full length that same shift takes the solid dot exactly to the ring.`,
@@ -104,11 +114,13 @@ export default explain({
     const advances = Object.fromEntries(CUTS.map(cut => [cut, phrase(drawing, cut).advance()]));
     const extra = advances.Bold! - advances.Regular!;
     say('cuts', {
+      render: paintCuts,
       title: 'Bold and italic are faces of their own, with their own advances',
       line: `Same text, size ${SIZE}: three cuts, three widths.`,
       caption: `Regular ends at the Garamond ruler’s ${advances.Regular!.toFixed(2)} units. Keep the ring ${GAP} beyond that point and change the text to Bold. What gap remains? Bold advances ${extra.toFixed(2)} units farther, leaving about ${(GAP - extra).toFixed(2)}. Even within one family, measure the cut you draw.`,
     });
     say('diagram', {
+      render: paintDiagram,
       title:
         widths === 'natural'
           ? 'Measured in EB Garamond first, each box fits its word'
@@ -120,33 +132,21 @@ export default explain({
       caption: widths === 'natural' ? 'Rayner measures Ink and Paper in EB Garamond before the layout sizes their boxes. Both words keep their natural proportions, so both stretch factors are ×1.000. Inter estimates stretch Paper more than Ink. One correction cannot fix both words. Measuring each word in the typeface we actually draw avoids both errors.' : 'The layout used Inter estimates, then the renderer fitted the Garamond words to those recorded widths. Each factor is a word’s recorded width over its own Garamond advance, and Paper’s is larger than Ink’s, so no single scale turns Inter widths into Garamond ones. Divide both by the factor for Ink. Paper stays stretched. Switch to measured widths to see both return to ×1.000.',
     });
 
-    illustrate(this, async function (s, at) {
-      await at('layout', { example: layout, draw: drawLayout });
-      await at('advance', {
-        example: advance,
-        describe: (st: typeof advance) => `A tick under “${SAMPLE}” at each of its ${st.pen.starts.length - 1} pen positions, and dashed cells around its ${st.pen.spaces.length} spaces`,
-        draw: drawAdvance,
-      });
-      await at('rulers', {
-        example: rulers,
-        describe: (st: typeof rulers) => {
-          const { drawn, measured, markers } = st.rulers;
-          return `“${SAMPLE}” in Garamond, as in the opening’s upper row, with its filled marker ${markers.measured.toFixed(2)} units from the start. Under it, two rulers from the same start: Garamond’s ${drawn.length - 1} advances, ending at ${drawn.at(-1)!.toFixed(2)}, and JetBrains Mono’s, ending at ${measured.at(-1)!.toFixed(2)}; thin lines join matching pen stops and spread apart glyph by glyph. A filled marker ${(markers.measured - measured.at(-1)!).toFixed(1)} past the Mono ruler’s end, a ring ${(markers.drawn - drawn.at(-1)!).toFixed(1)} past Garamond’s`;
-        },
-        draw: drawRulers,
-      });
-      await at('cuts');
-      this.state = { ...rulers, advances };
+    const { scene: canvas, stage: s } = studio(this);
+
+
+    async function paintCuts() {
+      canvas.state = { ...rulers, advances };
       await s.action({ draw: (st, ctx) => keyed(drawCuts(having(st, 'advances'), ctx), 'cuts'),
         describe: () =>
-          `The same words in three EB Garamond cuts: ${Object.entries(having(this.state, 'advances').advances)
+          `The same words in three EB Garamond cuts: ${Object.entries(having(canvas.state, 'advances').advances)
             .map(([cut, advance]) => `${cut}, advance ${advance.toFixed(2)}`)
             .join('; ')}. Each cut was requested and captured from its own source font.`,
       });
       s.opening('cuts');
+    }
 
-      // 5. The same rule for a diagram: its boxes come from whichever widths the layout measured.
-      await at('diagram');
+    async function paintDiagram() {
       const d = await s.action({ draw: s.show(widths === 'natural' ? { source: DIAGRAM, lettering: 'natural' } : { source: DIAGRAM }) });
       // Each word's stretch, from the width the captured layout recorded for it, goes into the state,
       // and the notes say what the state holds: the diagram is shown by a view that draws a note under
@@ -171,9 +171,9 @@ export default explain({
           return [text, (run.width ?? natural) / natural];
         }),
       );
-      await s.action({ state: { ...this.state, stretch }, runTime: 0.35 });
+      await s.action({ state: { ...canvas.state, stretch }, runTime: 0.35 });
       const subjects = new Set([d.link(WORDS[0][0], WORDS[1][0]).id, ...WORDS.flatMap(([id]) => [id, `note:${id}`])]);
       s.opening(...dv.current.family().filter((m) => subjects.has(m.key ?? '')));
-    });
+    }
   },
 });

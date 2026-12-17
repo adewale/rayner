@@ -7,6 +7,7 @@ import { sampleAnimation, Animation, AnimationGroup, Succession } from '../src/a
 import { stateTarget } from './state.ts';
 import { Machine, type MachineSpec, type MotionRule, type Transition } from './machine.ts';
 import { guidedOnly } from './machine-offers.ts';
+import { composeMotion, type Representation } from './representation.ts';
 import type { Choreography } from './choreograph.ts';
 import { observation } from './observation.ts';
 import { cloneJson } from '../src/json.ts';
@@ -162,7 +163,8 @@ type Moment<S, Sh, Part = Draw<S, Sh>> = Story & Timing & {
   | { add: Part | readonly Part[]; draw?: never }
 );
 
-type Picture<S extends object, Sh extends object, D = Draw<S, Sh>> = StagedStepsOptions & {
+type Visual<S, Sh, E extends string = string> = Draw<S, Sh> | Representation<S, NoInfer<E>, Sh>;
+type Picture<S extends object, Sh extends object, D = Visual<S, Sh>> = StagedStepsOptions & {
   draw: D | readonly [D, ...D[]];
   describe?: (state: S, shown: Sh) => string;
 };
@@ -192,7 +194,7 @@ type Vary<S> = { state?: never; stateAt?: never } & (
   | { change: Partial<S>; runTime?: never }
   | { change: { [K in keyof S]?: S[K] extends number ? S[K] : never }; runTime: number }
 );
-type Recorded<S, Sh> = Shared<Draw<S, Sh>> & { shown?: Sh; send?: never; live?: never } & (
+type Recorded<S, Sh> = Shared<Visual<S, Sh>> & { shown?: Sh; send?: never; live?: never } & (
   | Vary<S>
   | { state?: S; stateAt?: never; runTime?: never; change?: never }
   /** Physical time runs linearly from 0 to 1. The last sample is the resting state. */
@@ -213,11 +215,15 @@ type Move<Id extends string, E, Sh, D> = Omit<Guided<E, Sh, D>, keyof Story> & {
 type GuidedOptions<S extends object, Sh extends object, E extends string, D = Draw<S, Sh>> =
   Picture<S, Sh, D> & Rules<S, E> & (Motion<S, E, D> | { transition?: never; motion?: never });
 type Words = Omit<Story, 'id'>;
-type Told<S, E, Id extends string, Sh> = (Guided<E, Sh, GuidedDraw<S, Sh, NoInfer<Id>>> & { id: Id; words?: never }) | (Move<Id, E, Sh, GuidedDraw<S, Sh, NoInfer<Id>>> & {
-  words: (stops: Stops<NoInfer<Id>, S>) => Words;
-});
+type GuidedVisual<S, Sh, E extends string, Id extends string> =
+  GuidedDraw<S, Sh, Id> | Representation<S, NoInfer<E>, Sh>;
+type Told<S, E extends string, Id extends string, Sh> =
+  | (Guided<E, Sh, GuidedVisual<S, Sh, E, NoInfer<Id>>> & { id: Id; words?: never })
+  | (Move<Id, E, Sh, GuidedVisual<S, Sh, E, NoInfer<Id>>> & {
+      words: (stops: Stops<NoInfer<Id>, S>) => Words;
+    });
 type WithStops<S extends object, Sh extends object, E extends string, Id extends string> =
-  GuidedOptions<S, Sh, E, GuidedDraw<S, Sh, Id>>;
+  GuidedOptions<S, Sh, E, GuidedVisual<S, Sh, E, Id>>;
 type Change<S, E> = Pick<Transition<S, E>, 'event' | 'before' | 'after'>;
 type Motion<S, E, D> = {
   draw: D;
@@ -769,6 +775,26 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
   type Drawing = Draw<S, Sh> | GuidedDraw<S, Sh, string>;
   type Selection = Moment<S, Sh, Entry>;
   const active = new Map<Entry, Mobject>();
+  // Bind once per performance so revisiting an object retains its picture.
+  // A class can use private fields, and two instances can share a prototype.
+  type Art = Representation<S, string, Sh>;
+  const bound = new WeakMap<Art, Drawing>(), owners = new WeakMap<Drawing, Art>();
+  function isRepresentation(value: unknown): value is Art {
+    return !!value && typeof value === 'object' && 'draw' in value && typeof value.draw === 'function' && !(value instanceof Mobject);
+  }
+  function bind(value: Drawing | Art): Drawing {
+    if (!isRepresentation(value)) return value;
+    if (value.describe !== undefined && typeof value.describe !== 'function')
+      throw new TypeError('representation: describe must be a function');
+    if (value.animation !== undefined && typeof value.animation?.transition !== 'function')
+      throw new TypeError('representation: animation needs a transition');
+    if (!bound.has(value)) {
+      const draw = value.draw.bind(value);
+      bound.set(value, draw);
+      owners.set(draw, value);
+    }
+    return bound.get(value)!;
+  }
   // The same selection drives ordinary updates, timed samples and the handoff
   // to a machine. A static annotation has no model input to advance.
   function activeDrawings() {
@@ -895,7 +921,8 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
   function dispatch(list: readonly (Story | Move<string, string, Sh, unknown>)[] | Selection | Reveal<Entry> | Update<S, Sh>,
     input: StagedStepsOptions | (() => Action<unknown>) = {}): Promise<unknown> | Action<unknown> {
     if ('id' in list) {
-      if ('example' in list || 'stateAt' in list || 'events' in list || 'next' in list ||
+      if (('draw' in list && (Array.isArray(list.draw) ? list.draw : [list.draw]).some(isRepresentation)) ||
+          'example' in list || 'stateAt' in list || 'events' in list || 'next' in list ||
           ('change' in list && list.runTime !== undefined && !('staged' in list || 'match' in list || 'add' in list) && typeof input !== 'function'))
         return advance(list);
       return select(list, typeof input === 'function' ? input : undefined);
@@ -1019,7 +1046,13 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         if ('state' in step || 'change' in step || 'stateAt' in step || 'send' in step || 'shown' in step || (draw && 'draw' in step))
           throw new TypeError('s.present(): Supply an example by itself, with at most one drawing');
         const { example, ...rest } = step;
-        return { ...rest as Story, state: example, ...(draw && { draw, describe: shared.describe }) };
+        const claim = rest as Story;
+        if ('draw' in rest && isRepresentation(rest.draw)) {
+          const art = rest.draw;
+          const describe = 'describe' in rest ? rest.describe : art.describe && ((state: S) => art.describe!(state, scene.shown));
+          return { ...claim, state: example, draw: (state: S, context: DrawContext) => art.draw(state, context, scene.shown), describe };
+        }
+        return { ...claim, state: example, ...(draw && { draw, describe: shared.describe }) };
       });
       selected = { kind: options.kind };
     }
@@ -1056,12 +1089,14 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         throw new TypeError('s.present(): supply a drawing and either recorded states or both events and next');
       if (live && spec.motion !== undefined && typeof spec.motion !== 'function')
         throw new TypeError('s.present(): motion must be a function of the event and its states');
-      let sequence = list as readonly (Recorded<S, Sh> | Guided<string, Sh, GuidedDraw<S, Sh, string>>)[];
-      function selection(id: string, draw: Drawing | readonly Drawing[]) {
-        const chosen = typeof draw === 'function' ? [draw] : Array.isArray(draw) ? [...draw] : [];
+      let sequence = list as readonly (Recorded<S, Sh> | Guided<string, Sh, Drawing | Art>)[];
+      function selection(id: string, draw: Drawing | Art | readonly (Drawing | Art)[]) {
+        const chosen: Drawing[] = Array.from(Array.isArray(draw) ? draw : [draw], bind);
+        if (live && spec.transition && chosen.some(f => owners.get(f)?.animation))
+          throw new TypeError('Choose one transition for a drawing, on the representation or on the story');
         if (!chosen.length || chosen.some(f => typeof f !== 'function'))
           throw new TypeError('s.present(): supply a drawing or a nonempty list of drawings in ' + id);
-        if (live && (spec.motion || spec.transition) && typeof draw !== 'function')
+        if (live && (spec.motion || spec.transition) && Array.isArray(draw))
           throw new TypeError('s.present(): a custom transition needs a single drawing');
         if (new Set(chosen).size !== chosen.length) throw new TypeError('s.present(): Repeated drawing in ' + id);
         return chosen as readonly Drawing[];
@@ -1151,14 +1186,24 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         const pictures = chosen.map(f => visible.get(f)!);
         if (first || step.draw !== undefined) {
           const { describe } = spec;
-          keepAll(pictures, { describe: describe && (() => describe(scene.state, scene.shown)) });
-          if (live && !machine) {
+          if (describe) keepAll(pictures, { describe: () => describe(scene.state, scene.shown) });
+          else chosen.forEach((draw, i) => {
+            const owner = owners.get(draw);
+            overlays.set(pictures[i]!, owner?.describe && (() => owner.describe!(scene.state, scene.shown)));
+          });
+          if (live) {
             const { events, next, labels, end, bound, limit, observe, liveStart, runTime, transition, motion } = spec;
-            machine = new Machine(scene, { events, next, labels, end, bound, limit, observe, liveStart, runTime, views: pictures,
-              motion: motion && (t => motion(t, scene.shown).map(rule => ({ ...rule, view: visible.values().next().value! }))),
-              transition: transition && (t => transition(t.choreograph(), t, api.drawing)) });
-            prepared?.attach(machine);
-          } else if (machine) prepared!.reframe(machine, pictures);
+            const animate = transition
+              ? (t: Transition<S, string>) => transition(t.choreograph(), t, api.drawing)
+              : composeMotion(pictures, chosen.map(f => owners.get(f)?.animation), api.drawing);
+            if (machine) prepared!.reframe(machine, pictures, animate);
+            else {
+              machine = new Machine(scene, { events, next, labels, end, bound, limit, observe, liveStart, runTime, views: pictures,
+                motion: motion && (t => motion(t, scene.shown).map(rule => ({ ...rule, view: visible.values().next().value! }))),
+                transition: animate });
+              prepared?.attach(machine);
+            }
+          }
         }
         if (step.stateAt) {
           frame(pictures, step.opening);
@@ -1613,11 +1658,14 @@ type Speak<S extends object, Sh extends object> = {
   <T extends S>(id: string, detail: Detail<Timed<T>>): void;
   <T extends object>(id: string, detail: Detail<Still<T>>): void;
   <T extends Record<keyof T, string | number | boolean | undefined>>(id: string, detail: Detail<Omit<Still<T>, 'draw'>> & { draw?: never }): void;
+  (id: string, detail: Detail<Story> & { render: Paint }): void;
+  <T extends object>(id: string, detail: Detail<Still<T>> & { render: Paint }): void;
   (id: string, detail: Detail<Story & Partial<Picture<S, Sh>> & { shown?: Sh; opening?: readonly string[] } &
     (Interval<S> | Vary<S> | (Timing & { state: S; change?: never; stateAt?: never }) | { state?: S; change?: never; stateAt?: never; runTime?: never })>): void;
   <const E extends string>(id: string, detail: Detail<Story & Rules<S,E> &
-    (Partial<Picture<S, Sh>> & { transition?: never; motion?: never } | Motion<S, E, Draw<S, Sh>> & Picture<S, Sh>) &
+    (Partial<Picture<S, Sh, Visual<S, Sh, E>>> & { transition?: never; motion?: never } | Motion<S, E, Draw<S, Sh>> & Picture<S, Sh>) &
     { live?: boolean; send?: readonly NoInfer<E>[]; opening?: readonly string[]; state?: never; change?: never; stateAt?: never }>): void;
+  <T extends object>(id: string, detail: Detail<Omit<Still<T>, 'draw'>> & { draw: Representation<T, never> }): void;
 };
 type Author<S extends object, Sh extends object, D extends readonly Setting[], Tell> = {
   narrative(this: { readonly state: Readonly<S>; readonly shown: Readonly<Sh>; readonly answer: string; readonly drawing: DrawContext;
@@ -1632,15 +1680,19 @@ type Setup<D extends readonly Setting[], S extends object, Sh extends object> = 
   };
 type Performance<D extends readonly Setting[], S extends object, Sh extends object> = SceneClass<SceneInputs<S, Sh>> & Pick<typeof Scene, 'captionWpm'> & { settings: D; meta: ExplainerMeta & Record<string, unknown> };
 
-// Collection artwork can need a specialised renderer (e.g. typeset diagrams).
-// Keep this boundary out of the author entry point. It consumes the same
-// recorded argument, and may neither skip a claim nor substitute its words.
-type Artwork<S extends object, Sh extends object> =
-  (this: SceneInputs<S, Sh>, s: Stage<S,Sh>, at: {
-    (id: string, picture?: Omit<Moment<S, Sh, Draw<S,Sh> | Mobject>, keyof Story>): Promise<void>;
-    <T extends object>(id: string, picture: Omit<Still<T>, keyof Story>): Promise<void>;
-  }) => Promise<void>;
-const artwork = new WeakMap<object, Artwork<never, never>>();
+// The specialist hook can paint within a single stop. Keep navigation, the
+// authoritative model and the ability to write steps out of its interface.
+type Paint = (tools: { drawing: DrawContext; play: Scene['play']; keep: Stage['keep'] }) => Promise<void>;
+type Studio<S extends object, Sh extends object> = {
+  scene: SceneInputs<S, Sh>;
+  stage: Omit<Stage<S, Sh>, 'present'>;
+};
+const studios = new WeakMap<object, unknown>();
+export function studio<S extends object, Sh extends object>(context: { state: Readonly<S>; shown: Readonly<Sh> }): Studio<S, Sh> {
+  const tools = studios.get(context);
+  if (!tools) throw new Error('Expected a narrative context');
+  return tools as Studio<S, Sh>;
+}
 const measurements = new WeakMap<object, (scene: Scene) => Promise<void>>();
 
 // Two subjects need real engine measurements before they can make a claim.
@@ -1651,13 +1703,6 @@ export function measure<T>(context: object, read: (scene: Scene) => Promise<T>, 
     if (tell(await read(scene)) !== undefined) throw new TypeError('Measured narrative must run synchronously');
   });
 }
-export function illustrate<S extends object, Sh extends object>(
-  context: { state: Readonly<S>; shown: Readonly<Sh> }, render: Artwork<S,Sh>,
-): void {
-  if (artwork.has(context)) throw new Error('This narrative already has a renderer');
-  artwork.set(context, render as unknown as Artwork<never, never>);
-}
-
 /** Direct one performance. Rayner records the argument before it prepares any motion. */
 export function explain<const D extends readonly Setting[] = [], S extends object = object, Sh extends object = object, const E extends string = string>(
   spec: Setup<D, S, Sh> & WithStops<S, Sh, E, string> & Author<S, Sh, D, Say<Told<S, NoInfer<E>, string, Sh>>>,
@@ -1684,7 +1729,7 @@ export function explain<const D extends readonly Setting[] = [], S extends objec
       const settings = settingsOf(this, Explanation);
       const direction = typeof spec.direction === 'function' ? spec.direction(settings) : spec.direction;
       const story = stage<S, Sh>(this, { ...spec, direction });
-      const rows: Story[] = [];
+      const rows: (Story & { render?: Paint })[] = [];
       const ids = new Set<string>();
       let open = true;
       function say(id: string, detail: object) {
@@ -1693,8 +1738,16 @@ export function explain<const D extends readonly Setting[] = [], S extends objec
           throw new TypeError('narrative: expected a unique, nonempty step id, got ' + String(id));
         if (!detail || typeof detail !== 'object' || Array.isArray(detail))
           throw new TypeError('narrative: expected details for ' + id);
-        for (const key of ['id', 'add', 'play', 'clear', ...('state' in detail ? [] : ['match', 'staged'])])
+        for (const key of ['id', 'add', 'play', 'clear', 'picture', ...('state' in detail ? [] : ['match', 'staged'])])
           if (key in detail) throw new TypeError('narrative: unexpected ' + key + ' in ' + id);
+        if ('render' in detail) {
+          if (typeof detail.render !== 'function' || spec.draw !== undefined || spec.events !== undefined)
+            throw new TypeError('narrative: render needs a local observation and a function in ' + id);
+          for (const key of Object.keys(detail))
+            if (!['title', 'caption', 'line', 'kind', 'audio', 'predict', 'render'].includes(key) &&
+                !('example' in detail && ['example', 'draw', 'describe', 'opening'].includes(key)))
+              throw new TypeError('narrative: unexpected ' + key + ' alongside custom artwork in ' + id);
+        }
         ids.add(id);
         // A loop may reuse a mutable model or an accumulating list of moves.
         // Capture that input now, retaining the identity of drawing functions.
@@ -1713,32 +1766,26 @@ export function explain<const D extends readonly Setting[] = [], S extends objec
         observe: story.observe, addInvariant: this.addInvariant.bind(this),
       };
       try {
+        studios.set(inputs, { scene: this, stage: story });
         const result = spec.narrative.call(inputs, say, settings);
         if (result !== undefined) throw new TypeError('narrative: call say(id, details) synchronously instead of returning steps');
         const prepare = measurements.get(inputs);
         if (prepare) await prepare(this);
-      } finally { open = false; }
+      } finally { open = false; studios.delete(inputs); }
       if (!rows.length) throw new TypeError('narrative: say what the reader should notice at least once');
-      const render = artwork.get(inputs) as unknown as Artwork<S,Sh> | undefined;
-      if (render) {
-        let index = 0;
-        await render.call(this, story, async (name: string, picture: object = {}) => {
-          const row = rows[index++];
-          if (!row || row.id !== name) throw new Error(`Artwork expected ${row?.id ?? 'the end'}, received ${name}`);
-          for (const key of ['id', 'title', 'caption', 'line', 'kind', 'audio', 'predict'])
-            if (key in picture) throw new TypeError(`Artwork cannot supply ${key} for ${name}`);
-          await story.present({ ...picture, ...row });
-        });
-        if (index !== rows.length) throw new Error(`Missing artwork for ${rows[index]!.id}`);
-        return;
-      }
       if (spec.events !== undefined) return story.present<E, string>(rows as Told<S,E,string,Sh>[], spec);
       if (spec.draw !== undefined) return story.present(rows as Recorded<S,Sh>[], spec);
       // Consecutive examples share the card layout. Mixed chapters can select
       // new drawings or hand control to the reader at an existing drawing.
-      if (rows.every(row => 'example' in row || ('stateAt' in row && 'draw' in row && typeof row.draw === 'function')))
+      if (rows.every(row => !row.render && ('example' in row || ('stateAt' in row && 'draw' in row && typeof row.draw === 'function'))))
         return story.present(rows as StagedStep[]);
-      for (const row of rows) await story.present(row as Moment<S,Sh>);
+      for (const { render, ...claim } of rows) {
+        await story.present(claim as Moment<S,Sh>);
+        if (render) {
+          const result = await render({ drawing: story.drawing, play: this.play.bind(this), keep: story.keep });
+          if (result !== undefined) throw new TypeError('Artwork cannot return narrative details for ' + claim.id);
+        }
+      }
     }
   };
 }

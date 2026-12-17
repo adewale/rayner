@@ -231,3 +231,29 @@ explain({
   // @ts-expect-error a generator is not an executable synchronous narrative
   *narrative() { yield { id: 'one', ...words }; },
 });
+
+// A representation is structural. Its model and event domain remain checked
+// even when selected next to an ordinary drawing.
+const column: import('rayner/explain').Representation<{ count: number }, 'add'> = {
+  draw: bar, describe: st => String(st.count),
+  animation: { transition(parts, change) {
+    const accepted: 'add' = change.event;
+    return parts.morph(accepted);
+  } },
+};
+explain({
+  model: () => ({ count: 0 }), events: ['add'] as const,
+  next: s => ({ count: s.count + 1 }), draw: [column, bar],
+  narrative(say) {
+    say('more', { ...words, send: ['add'], draw: column });
+    // @ts-expect-error An event strategy must handle the events the model can send.
+    say('bad', { ...words, draw: column as import('rayner/explain').Representation<{ count: number }, 'remove'> });
+  },
+});
+explain({
+  narrative(say) {
+    say('still', { ...words, example: { count: 2 }, draw: column });
+    // @ts-expect-error A column needs a number.
+    say('bad', { ...words, example: { count: 'two' }, draw: column });
+  },
+});

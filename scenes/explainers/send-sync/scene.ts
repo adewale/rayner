@@ -1,6 +1,7 @@
+import type { Diagram } from '../../../explain/index.ts';
 import { Group } from '../../../src/index.ts';
 import { explain } from '../../../explain/index.ts';
-import { illustrate } from '../lib/production.ts';
+import { studio } from '../lib/production.ts';
 import { card } from '../../../explain/drawing.ts';
 import type { DiagramPicture } from '../../../explain/index.ts';
 import { SINGLES, WRAPS, INNERS, OPENING, OPENING_TYPE, build, nameOf, layer, threads } from './model.ts';
@@ -92,6 +93,7 @@ export default explain({
       openRun = threads('arc', 'cell');
     const [cellLayer, arcCell] = opening as [Layer, Layer];
     say('spawn', {
+      render: paintSpawn,
       title: 'rustc refuses to send this Arc to another thread',
       line: 'Predict: isn’t Arc the thread-safe pointer? Why is x refused?',
       // functions.rs:125-129: spawn needs F: Send + 'static. The error lines are rustc's, checked in
@@ -103,6 +105,7 @@ export default explain({
     const QUADRANTS = [QUADRANT[1], QUADRANT[4], QUADRANT[2], QUADRANT[3]];
     const quadrant = (point: Layer) => QUADRANTS.indexOf(QUADRANT[point.quadrant]);
     say('questions', {
+      render: paintQuestions,
       title: 'Moving a value can leave it shared',
       line: 'A closure takes Cell<i32> by value or by shared reference. Which works?',
       predict: { options: QUADRANTS, answer: quadrant(cellLayer) },
@@ -110,6 +113,7 @@ export default explain({
         'thread::spawn needs everything its closure owns to be Send: safe to move to another thread. Sync covers shared access through &T. The standard library defines T as Sync exactly when &T is Send. rustc answers both questions for a type, so the type lands in one of four quadrants.',
     });
     say('cell', {
+      render: paintCell,
       kind: 'main',
       title: 'Answer: Cell<i32> can move but cannot be shared',
       line: 'Predict: now wrap it in Arc. Which quadrant does Arc<Cell<i32>> land in?',
@@ -120,6 +124,7 @@ export default explain({
       predict: { options: QUADRANTS, answer: quadrant(arcCell) },
     });
     say('arc-cell', {
+      render: paintArcCell,
       title: `Answer: ${arcCell.name} is ${traits(arcCell)}`,
       line: 'Arc protects the owner count. Can a mutex protect the Cell?',
       // sync.rs:135-147: Arc gives shared ownership of the data but adds no thread safety to it.
@@ -127,6 +132,7 @@ export default explain({
       caption: `${answer}, and the same holds for Sync. Cloning the Arc copies a pointer. Both pointers lead to one Cell. If the move compiled, either thread could call set while the other was writing. Follow the point from “${QUADRANT[cellLayer.quadrant]}” to “${QUADRANT[arcCell.quadrant]}”.`,
     });
     say('rc', {
+      render: paintRc,
       kind: 'detail',
       title: 'Rc<i32> is neither Send nor Sync, whatever it holds',
       line: 'Rc is the single-threaded Arc: its owner count is a plain integer.',
@@ -136,6 +142,7 @@ export default explain({
         'Rc is the single-threaded version of Arc: it counts its owners with a plain integer, not an atomic one. Two threads cloning Rcs that share one count could update it at the same moment, which is undefined behaviour. Rc is therefore neither Send nor Sync, whatever it holds. Arc’s atomic count fixes exactly that, and nothing about the value inside.',
     });
     say('i32', {
+      render: paintI32,
       kind: 'detail',
       title: 'i32 is Send and Sync',
       line: 'Predict: three quadrants are filled. What could be Sync but not Send?',
@@ -145,6 +152,7 @@ export default explain({
         'Send and Sync are auto traits: a type made of parts that have them gets them too, unless its library opts out, as Rc does for both and Cell does for Sync. Primitives such as i32 have both, so i32 sits in the top-right quadrant. A point’s place inside its quadrant means nothing.',
     });
     say('guard', {
+      render: paintGuard,
       kind: 'detail',
       title: 'Answer: MutexGuard<i32> can be shared but cannot move',
       line: 'Predict: what could make the opening’s Cell safe to share?',
@@ -158,6 +166,7 @@ export default explain({
     const layers = original ? opening : build(wrapper, inner);
     const ctors = WRAPS[wrapper];
     say('rules', {
+      render: paintRules,
       title: 'The fix: Mutex<T> needs only T: Send, and is Sync too',
       line:
         wrapper === 'arc'
@@ -185,6 +194,7 @@ export default explain({
             ? ' Clones of one Arc on several threads would all reach the one value.'
             : '';
       say(id, {
+        render: () => paintWrapper(was, now, ctor),
         title: `${now.name} is ${traits(now)}`,
         line: `${ctor} needs T: ${ctor === 'Arc' ? 'Send + Sync' : 'Send'}; ${was.name} is ${traits(was)}.`,
         caption:
@@ -201,6 +211,7 @@ export default explain({
     const both = run.spawnMove && run.scopeBorrow,
       none = !run.spawnMove && !run.scopeBorrow;
     say('threads', {
+      render: paintThreads,
       title: both
         ? 'Both thread APIs accept x'
         : none
@@ -215,67 +226,101 @@ export default explain({
       caption: `Match the point for ${run.name} to the two rows. Both examples need a Send closure. That means a move closure that owns x is Send only if x is Send. The scoped closure here carries &x, so its row follows Sync. rustc 1.99.1 ${run.spawnMove ? 'accepts' : 'rejects'} the move and ${run.scopeBorrow ? 'accepts' : 'rejects'} the borrow. For Cell, Arc keeps the owner count safe. A mutex also makes the threads take turns using the value.`,
     });
 
-    illustrate(this, async function (s, at) {
-      /** Lines of text at the reader's size, wrapped to the right column, from `top` down. */
-      const lines = (rows: readonly (string | { text: string; head: true })[], top: number) => columnLines(rows, top, s.look);
-      /**
-       * A small map of the four quadrants under the right column, the one in view filled, so a close-up
-       * of one quadrant keeps its place in the 2 × 2.
-       */
-      const locator = async (here: Quadrant) => {
-        this.state.here = here;
-        await s.action({ add: (state, drawing) => quadrantMap(field(state, 'here'), drawing.look),
-          describe: () => `Map of the four quadrants, “${QUADRANT[field(this.state, 'here')]}” filled`
-        });
-      };
-      const zoom = (q: Quadrant) => [`plate:${q}`];
-      // A point's model layer supplies its position, two answers and the locator together.
-      const start = async (points: Layer[], reveal?: string[]) => {
-        this.shown = {};
-        const source = chart(points.map(p => ({ name: p.name, q: p.quadrant })));
-        const d = await s.action({ draw: s.show({ source }, { box: LEFT, ...(reveal ? { build: 'frame' as const } : {}) }) });
-        if (reveal) await d.reveal(reveal);
-        s.diagramView(d, (_, shown) => shown);
-        return d;
-      };
-      type MapView = Awaited<ReturnType<typeof start>>;
-      // The refusal and the reader's chosen wrappers use the same two moves. Rename
-      // the value in place, then move it only if the wrapper changes its quadrant.
-      const wrap = async (inside: Layer, outside: Layer, previous?: MapView) => {
-        const d = previous ?? await start([inside]);
-        if (previous) {
-          await s.action({ shown: {} });
+    const { scene: canvas, stage: s } = studio(this);
+    /** Lines of text at the reader's size, wrapped to the right column, from `top` down. */
+    const lines = (rows: readonly (string | { text: string; head: true })[], top: number) => columnLines(rows, top, s.look);
+    /**
+     * A small map of the four quadrants under the right column, the one in view filled, so a close-up
+     * of one quadrant keeps its place in the 2 × 2.
+     */
+    const locator = async (here: Quadrant) => {
+      canvas.state.here = here;
+      await s.action({ add: (state, drawing) => quadrantMap(field(state, 'here'), drawing.look),
+        describe: () => `Map of the four quadrants, “${QUADRANT[field(canvas.state, 'here')]}” filled`
+      });
+    };
+    const zoom = (q: Quadrant) => [`plate:${q}`];
+    // A point's model layer supplies its position, two answers and the locator together.
+    const start = async (points: Layer[], reveal?: string[]) => {
+      canvas.shown = {};
+      const source = chart(points.map(p => ({ name: p.name, q: p.quadrant })));
+      const d = await s.action({ draw: s.show({ source }, { box: LEFT, ...(reveal ? { build: 'frame' as const } : {}) }) });
+      if (reveal) await d.reveal(reveal);
+      s.diagramView(d, (_, shown) => shown);
+      return d;
+    };
+    type MapView = Awaited<ReturnType<typeof start>>;
+    // The refusal and the reader's chosen wrappers use the same two moves. Rename
+    // the value in place, then move it only if the wrapper changes its quadrant.
+    const wrap = async (inside: Layer, outside: Layer, previous?: MapView) => {
+      const d = previous ?? await start([inside]);
+      if (previous) {
+        await s.action({ shown: {} });
+      }
+      const from = previous ? valueName(inside.name) : inside.name;
+      const to = valueName(outside.name);
+      const at = (q: Quadrant) => ({ source: chart([{ name: to, q }]) });
+      await s.liveDiagram(d, async () => {
+        await d.morph(at(inside.quadrant), { ops: [{ kind: 'rename_point', from, to }] });
+        if (outside.quadrant !== inside.quadrant) {
+          const [x, y] = SPOT[outside.quadrant];
+          await d.morph(at(outside.quadrant), { ops: [{ kind: 'move_point', label: to, x, y }] });
         }
-        const from = previous ? valueName(inside.name) : inside.name;
-        const to = valueName(outside.name);
-        const at = (q: Quadrant) => ({ source: chart([{ name: to, q }]) });
-        await s.liveDiagram(d, async () => {
-          await d.morph(at(inside.quadrant), { ops: [{ kind: 'rename_point', from, to }] });
-          if (outside.quadrant !== inside.quadrant) {
-            const [x, y] = SPOT[outside.quadrant];
-            await d.morph(at(outside.quadrant), { ops: [{ kind: 'move_point', label: to, x, y }] });
-          }
-          await d.enlarge(zoom(outside.quadrant), { zoom: ZOOM });
-        });
-        return d;
-      };
-      /** A point's two answers, said on the point, with the column's words and the map beside the chart. */
-      const tell = async (
-        point: Layer,
-        // Words drawn from the state are a view of it; fixed words are just words.
-        words: readonly string[] | ((st: SendSyncState) => readonly string[]),
-      ) => {
-        await s.action({ shown: { ...this.shown, notes: [{
-          id: `point:${point.name}:label`, text: `Send: ${yesNo(point.send)}, Sync: ${yesNo(point.sync)}`, side: 'below', size: SIZE,
-        }] } });
-        await s.action({ add: typeof words === 'function'
-          ? (state) => new Group(...lines(words(state), RIGHT[3]))
-          : new Group(...lines(words, RIGHT[3])) });
-        await locator(point.quadrant);
-      };
-      if (openRun.spawnMove || nameOf(OPENING_TYPE) !== arcCell.name)
-        throw new Error('The opening program must be one the model says rustc refuses');
-      await at('spawn');
+        await d.enlarge(zoom(outside.quadrant), { zoom: ZOOM });
+      });
+      return d;
+    };
+    /** A point's two answers, said on the point, with the column's words and the map beside the chart. */
+    const tell = async (
+      point: Layer,
+      // Words drawn from the state are a view of it; fixed words are just words.
+      words: readonly string[] | ((st: SendSyncState) => readonly string[]),
+    ) => {
+      await s.action({ shown: { ...canvas.shown, notes: [{
+        id: `point:${point.name}:label`, text: `Send: ${yesNo(point.send)}, Sync: ${yesNo(point.sync)}`, side: 'below', size: SIZE,
+      }] } });
+      await s.action({ add: typeof words === 'function'
+        ? (state) => new Group(...lines(words(state), RIGHT[3]))
+        : new Group(...lines(words, RIGHT[3])) });
+      await locator(point.quadrant);
+    };
+    if (openRun.spawnMove || nameOf(OPENING_TYPE) !== arcCell.name)
+      throw new Error('The opening program must be one the model says rustc refuses');
+
+    const single = (name: string) => singles.find((p) => p.name === name)!;
+    const place = async (id: string, name: string, source: string, resume = false) => {
+      const p = single(name);
+      if (resume) {
+        map = await start(singles, [...labels, ...parts(cellLayer)]);
+      } else {
+        await s.action({ draw: map });
+        if (canvas.shown.notes) await s.action({ shown: {} });
+      }
+      const d = map;
+      await s.liveDiagram(d, async () => {
+        await d.reveal(parts(p));
+        await d.enlarge(zoom(p.quadrant), { zoom: ZOOM });
+      });
+      await tell(p, [
+        ...(id === 'cell' ? [
+          `Move x: ${yesNo(p.send)}`,
+          `Share &x: ${yesNo(p.sync)}`,
+          'Cell::set writes through &self.',
+        ] : []),
+        source,
+        ...(p.name === 'i32' ? ['Only the quadrant counts: a point’s place inside it means nothing.'] : []),
+      ]);
+      canvas.state.shown = p.name;
+    };
+
+    // ------------------------------------------------------------------ built from the inside out
+    let built: MapView | undefined;
+    let singles: Layer[];
+    let labels: string[];
+    let parts: (point: Layer) => string[];
+    let map: Diagram;
+
+    async function paintSpawn() {
       await s.code((_, sh) => ({
         key: 'opener', lit: sh.focus, at: [-7.8, -3.6, 7.8, 2.75], size: SIZE,
         lines: [
@@ -289,13 +334,15 @@ export default explain({
           '        implement `Send`',
         ],
       }));
-      await s.action({ shown: { ...this.shown, focus: { lines: [OPENING.length + 2, OPENING.length + 5] as [number, number], as: 'the two traits' } } });
-      this.state.opening = openRun;
-      await at('questions');
-      const singles = SINGLES.map(layer);
-      const labels = Object.keys(QUADRANT).map(q => `quadrant-label:${q}`);
-      const parts = (point: Layer) => [`point:${point.name}`, `point:${point.name}:label`];
-      let map = await start(singles, labels);
+      await s.action({ shown: { ...canvas.shown, focus: { lines: [OPENING.length + 2, OPENING.length + 5] as [number, number], as: 'the two traits' } } });
+      canvas.state.opening = openRun;
+    }
+
+    async function paintQuestions() {
+      singles = SINGLES.map(layer);
+      labels = Object.keys(QUADRANT).map(q => `quadrant-label:${q}`);
+      parts = (point: Layer) => [`point:${point.name}`, `point:${point.name}:label`];
+      map = await start(singles, labels);
       await s.action({ add: lines(
           [
             { text: 'Send', head: true },
@@ -305,53 +352,40 @@ export default explain({
           ],
           RIGHT[3],
         ) });
-      this.state.singles = Object.fromEntries(singles.map((p) => [p.name, { send: p.send, sync: p.sync }]));
+      canvas.state.singles = Object.fromEntries(singles.map((p) => [p.name, { send: p.send, sync: p.sync }]));
+    }
 
-      const single = (name: string) => singles.find((p) => p.name === name)!;
-      const place = async (id: string, name: string, source: string, resume = false) => {
-        const p = single(name);
-        await at(id);
-        if (resume) {
-          map = await start(singles, [...labels, ...parts(cellLayer)]);
-        } else {
-          await s.action({ draw: map });
-          if (this.shown.notes) await s.action({ shown: {} });
-        }
-        const d = map;
-        await s.liveDiagram(d, async () => {
-          await d.reveal(parts(p));
-          await d.enlarge(zoom(p.quadrant), { zoom: ZOOM });
-        });
-        await tell(p, [
-          ...(id === 'cell' ? [
-            `Move x: ${yesNo(p.send)}`,
-            `Share &x: ${yesNo(p.sync)}`,
-            'Cell::set writes through &self.',
-          ] : []),
-          source,
-          ...(p.name === 'i32' ? ['Only the quadrant counts: a point’s place inside it means nothing.'] : []),
-        ]);
-        this.state.shown = p.name;
-      };
+    async function paintCell() {
       await place('cell', cellLayer.name, 'See cell.rs:320, 328.');
+    }
 
-      // Arc<Cell<i32>>: the point leaves "Send only" for "Neither".
-      await at('arc-cell');
+    async function paintArcCell() {
       await wrap(cellLayer, arcCell);
       await tell({ ...arcCell, name: valueName(arcCell.name) }, [
         'Arc needs T: Send + Sync',
         `T here: ${cellLayer.name}`,
         'See sync.rs:284, 286.',
       ]);
-      this.state.opened = arcCell;
+      canvas.state.opened = arcCell;
+    }
+
+    async function paintRc() {
 
       // ------------------------------------------------------------------ the rest of the map
       // Back to the map of single types, with Cell<i32> already on it, to fill the other quadrants.
       await place('rc', 'Rc<i32>', 'See rc.rs:334, 342.', true);
+    }
+
+    async function paintI32() {
       await place('i32', 'i32', 'Both are auto traits.');
+    }
+
+    async function paintGuard() {
       await place('guard', 'MutexGuard<i32>', 'See mutex.rs:289, 294.');
-      await at('rules');
-      this.shown = {};
+    }
+
+    async function paintRules() {
+      canvas.shown = {};
       await s.action({ draw: s.code((_, sh) => ({
         key: 'rules', lit: sh.focus, at: [-7.8, -2.6, 7.8, 3.05], size: SIZE,
         lines: [
@@ -363,33 +397,32 @@ export default explain({
           'unsafe impl<T: Send> Sync for Mutex<T> {}',
         ],
       })) });
-      await s.action({ shown: { ...this.shown, focus: {
+      await s.action({ shown: { ...canvas.shown, focus: {
         lines: [ctors.includes('Arc') ? 1 : 4, ctors.includes('Mutex') ? 5 : 2] as [number, number],
         as: ctors.length > 1 ? 'both wrappers' : 'this wrapper',
       } } });
       await s.note(`Highlighted: the rules for ${wrapperLabel(wrapper)}`, { at: [0, -3.4], size: SIZE });
-      this.state.layers = layers;
+      canvas.state.layers = layers;
+    }
 
-      // ------------------------------------------------------------------ built from the inside out
-      let built: MapView | undefined;
-      for (const { id, was, now, ctor } of wrapping) {
-        await at(id);
+    async function paintWrapper(was: Layer, now: Layer, ctor: typeof ctors[number]) {
         if (built) await s.action({ draw: built });
         built = await wrap(was, now, built);
-        this.state.built = now;
+        canvas.state.built = now;
         // The wrapper and the type it wraps, which the column's lines state.
-        this.state.wrap = { ctor, inside: was };
+        canvas.state.wrap = { ctor, inside: was };
         await tell({ ...now, name: valueName(now.name) }, (st) => [
           `${field(st, 'wrap').ctor} needs T: ${field(st, 'wrap').ctor === 'Arc' ? 'Send + Sync' : 'Send'}`,
           `T here: ${field(st, 'wrap').inside.name}`,
         ]);
-      }
-      await at('threads');
+    }
+
+    async function paintThreads() {
       await s.action({ draw: built! });
       await s.action({ shown: {
         marks: { [`point:${valueName(run.name)}`]: { color: both ? s.look.good : s.look.bad, as: both ? 'accepted' : 'rejected' } },
       } });
-      this.state.threads = run;
+      canvas.state.threads = run;
       // Match the lines' left edge rather than centring this narrow card in the column.
       await s.action({ add: (st, drawing) => {
         const { spawnMove, scopeBorrow } = field(st, 'threads');
@@ -400,6 +433,6 @@ export default explain({
         return result.shift([RIGHT[0] + 0.1 - result.box()![0], 0]);
       } });
       await locator(layers.at(-1)!.quadrant);
-    });
+    }
   },
 });

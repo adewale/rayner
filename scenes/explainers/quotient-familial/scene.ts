@@ -1,8 +1,9 @@
+import type { View } from '../lib/production.ts';
 import { Group, Create } from '../../../src/index.ts';
 import { callout, code } from '../../../explain/drawing.ts';
 import type { CardRow } from '../../../explain/drawing.ts';
 import { explain } from '../../../explain/index.ts';
-import { illustrate } from '../lib/production.ts';
+import { studio } from '../lib/production.ts';
 import { setting, regionBox, mermaid, having } from '../../../explain/index.ts';
 import type { Diagram } from '../../../explain/index.ts';
 import { impot, bareme, tranche, repartition, BAREME, PARAMS, euros, pourcent, partsTexte, NNBSP } from './model.ts';
@@ -149,10 +150,12 @@ export default explain({
       r25 = impot(rni, enfants, 2025);
     const rniTexte = rniTexteDe(rni);
     say('revenu', {
+      render: paintRevenu,
       title: `Un couple ${enfants ? `avec ${ENFANTS[enfants]}` : 'sans enfant'} déclare ${rniTexte}`,
       line: `Prédire${deux} diviser par des parts puis multiplier, cela change-t-il l’impôt${nb}?`,
       caption: `Un couple marié ou pacsé, ${enfants ? `avec ${ENFANTS[enfants]}` : 'sans enfant'}, déclare ${rniTexte} de revenu net imposable pour 2024. Le calcul divise ce revenu par un nombre de parts, applique le barème au résultat, puis multiplie par ce même nombre. Entre ces deux opérations, le barème change le taux appliqué à une partie des revenus. Le schéma s’arrête avant les réductions et crédits d’impôt${pv} il suit les parts, le barème, le plafond et la décote.` });
     say('parts', {
+      render: paintParts,
       title: `Ce revenu fait vivre ${2 + enfants} personnes${deux} ${partsTexte(r.parts)} parts`,
       line: !enfants
         ? 'Le couple compte 2 parts et aucun enfant n’en ajoute.'
@@ -166,6 +169,7 @@ export default explain({
           : 'Sans enfant, ce foyer en reste à deux parts.') +
         ` Ce nombre sert deux fois${deux} on divise le revenu par lui, puis on multiplie l’impôt par lui.` });
     say('quotient', {
+      render: paintQuotient,
       title: `Le quotient${deux} ${eur2(r.quotient)} par part`,
       line: `${rniTexte} ÷ ${partsTexte(r.parts)} parts${deux} le barème s’applique à une seule part.`,
       caption: `Le barème s’applique au revenu d’une seule part, le quotient${deux} ${rniTexte} ÷ ${partsTexte(r.parts)} = ${eur2(r.quotient)}. À revenu égal, une part de plus réduit ce quotient. Chaque part bénéficie à nouveau de la tranche à 0 %.` });
@@ -176,6 +180,7 @@ export default explain({
       top = reached.at(-1)!,
       moyen = r.parPart / r.quotient;
     say('bareme', {
+      render: paintBareme,
       title:
         top.rate > 0
           ? `Une part paie ${eur2(b.total)}, tranche par tranche`
@@ -195,6 +200,7 @@ export default explain({
       wHaut = rep[haut]!.entier,
       pHaut = rep[haut]!.parts;
     say('tranches', {
+      render: paintTranches,
       title: pHaut > 0 ? `Par parts, ${euros(pHaut)} atteignent la tranche à ${tHaut}, contre ${euros(wHaut)}` : `Par parts, aucun euro n’atteint la tranche à ${tHaut}`,
       line: `Comparez les zones à 0${nb}% sur les deux barres de ${rniTexte}.`,
       predict: {
@@ -210,10 +216,12 @@ export default explain({
     const gros = bareme(rni),
       enGros = gros.total;
     say('multiplie', {
+      render: paintMultiplie,
       title: `Réponse${deux} ${euros(r.brut)} par parts, ${euros(enGros)} sur le revenu entier`,
       line: `Barres${deux} ${partsTexte(r.parts)} × l’impôt d’une part, par tranche${pv} ligne${deux} le barème sur le revenu entier.`,
       caption: `Avec un taux unique de ${pourcent(tauxUnique)}, les deux calculs donnent ${eur2(rni * tauxUnique)}. ${this.answer}. La ligne montre ${eur2(enGros)} sur le revenu entier. Les barres donnent ${eur2(r.parPart)} × ${partsTexte(r.parts)} = ${eur2(r.brut)}.` });
     say('reference', {
+      render: paintReference,
       predict: {
         prompt: `Le plafond de ${euros(r.plafond)} réduit-il le gain des enfants pour ce revenu${nb}?`,
         options: ['Oui', 'Non'],
@@ -235,6 +243,7 @@ export default explain({
       : `Pour ce revenu, la barre dépasse la ligne avec ${lies.join(', ').replace(/, (\d)$/, ' et $1')} enfant${lies.length > 1 || lies[0]! > 1 ? 's' : ''}.`;
     const plafondTexte = euros(PARAMS[2024].plafond);
     say('plafond', {
+      render: paintPlafond,
       title: !enfants
         ? 'Sans enfant, le plafond n’a rien à reprendre'
         : r.plafonne
@@ -258,6 +267,7 @@ export default explain({
       taux = PARAMS[2024].decoteTaux,
       fin = FIN_DECOTE;
     say('decote', {
+      render: paintDecote,
       title:
         r.plafQf === 0
           ? 'Pas d’impôt, rien à décoter'
@@ -279,6 +289,7 @@ export default explain({
     const hausses = [1, 2, 3, 4].map((i) => pourcent(BAREME[2025][i]!.from / BAREME[2024][i]!.from - 1, 1)),
       hausse = hausses.every((h) => h === hausses[0]) ? hausses[0]! : `${hausses[0]} à ${hausses.at(-1)}`;
     say('revenus-2025', {
+      render: paintRevenus2025,
       kind: 'detail' as const,
       title: `Pour les revenus 2025, les seuils montent de ${hausse}`,
       line:
@@ -287,30 +298,35 @@ export default explain({
           : `Taux inchangés${pv} ce foyer paierait ${euros(r25.impot)} au lieu de ${euros(r.impot)}.`,
       caption: `Pour les revenus 2025, les seuils du barème montent mais les taux ne changent pas. La tranche à taux zéro peut donc contenir davantage d’euros par part. Avec aussi le plafond (${euros(PARAMS[2025].plafond)}) et la décote (${euros(PARAMS[2025].decoteSeuil)}) de 2025, le même revenu paierait ${r25.impot === r.impot ? `le même impôt, ${euros(r.impot)}` : `${euros(r25.impot)} au lieu de ${euros(r.impot)}`}.` });
 
-    illustrate(this, async function (s, at) {
-      // The pipeline sits on top for the first ten steps; each step's picture is below it.
-      const TOP = regionBox('top', { bottom: -0.3 }),
-        BELOW = regionBox('bottom', { top: -0.5 }),
-        LEFT = regionBox(BELOW, { right: 1.2 }),
-        RIGHT = regionBox(BELOW, { left: 1.5 });
+    const { scene: canvas, stage: s } = studio(this);
+    // The pipeline sits on top for the first ten steps; each step's picture is below it.
+    const TOP = regionBox('top', { bottom: -0.3 }),
+      BELOW = regionBox('bottom', { top: -0.5 }),
+      LEFT = regionBox(BELOW, { right: 1.2 }),
+      RIGHT = regionBox(BELOW, { left: 1.5 });
+    let flow: Diagram;
+    let calloutOf: (draw: (st: QfState) => Group) => Promise<View<Group, QfState, QfShown>>;
+    let sous: (id: string, texte: (st: QfState) => string) => Promise<View<Group, QfState, QfShown>>;
+    let showFlow: (change: Partial<FlowShown>) => Promise<void>;
+    let walkFlow: (hops: [string, string][], change?: Partial<FlowShown>, parallel?: boolean) => Promise<void>;
+    let chartView: (d: Diagram, name: "barsMarked" | "capMarked", as: string) => (marked: string[]) => Promise<void>;
 
-      // ------------------------------------------------------------- revenu
-      await at('revenu');
-      const flow = await s.show({ source: FLOW }, { box: TOP });
+    async function paintRevenu() {
+      flow = await s.show({ source: FLOW }, { box: TOP });
       /** A callout drawn from the state, drawn in and kept. */
-      const calloutOf = async (draw: (st: QfState) => Group) => {
+      calloutOf = async (draw: (st: QfState) => Group) => {
         const v = await s.action({ add: draw, runTime: 0 });
-        await this.play(new Create(v, { runTime: 0.6, lagRatio: 0.15 }));
+        await canvas.play(new Create(v, { runTime: 0.6, lagRatio: 0.15 }));
         return v;
       };
       /** A step's arithmetic, from the state, said under the node of the pipeline that does it. */
-      const sous = (id: string, texte: (st: QfState) => string) => {
+      sous = (id: string, texte: (st: QfState) => string) => {
         const b = flow.get(id).box()!,
           bas = flow.get('REF').box()![1] - 0.4;
         return calloutOf((st) => callout(s.drawing, b, texte(st), { side: 'below', gap: b[1] - bas, size: 0.32, color: s.look.emphasis }));
       };
       const flowOf = (sh: QfShown) => field(sh, 'flow');
-      this.shown.flow = { current: [], walked: [], dim: null } satisfies FlowShown;
+      canvas.shown.flow = { current: [], walked: [], dim: null } satisfies FlowShown;
       s.diagramView(flow, (_st, sh) => {
         const f = flowOf(sh);
         return {
@@ -318,25 +334,25 @@ export default explain({
           dim: f.dim,
         };
       });
-      const showFlow = async (change: Partial<FlowShown>) => {
-        await s.action({ shown: { ...this.shown, flow: { ...flowOf(this.shown), ...change } } });
+      showFlow = async (change: Partial<FlowShown>) => {
+        await s.action({ shown: { ...canvas.shown, flow: { ...flowOf(canvas.shown), ...change } } });
       };
       /** The pipeline's hops walked, the token first, then the trail they leave added to the state. */
-      const walkFlow = async (hops: [string, string][], change: Partial<FlowShown> = {}, parallel = false) => {
+      walkFlow = async (hops: [string, string][], change: Partial<FlowShown> = {}, parallel = false) => {
         await flow.walk(hops, { parallel });
-        await showFlow({ ...change, walked: [...(change.walked ?? flowOf(this.shown).walked), ...hops] });
+        await showFlow({ ...change, walked: [...(change.walked ?? flowOf(canvas.shown).walked), ...hops] });
       };
       /**
        * A chart shown by a view of its marks (`name` in `shown`), each said by `as`; returns what marks
        * parts. Made as soon as the chart is shown, so what is drawn over the chart stays over it.
        */
-      const chartView = (d: Diagram, name: 'barsMarked' | 'capMarked', as: string) => {
-        this.shown[name] = [];
+      chartView = (d: Diagram, name: 'barsMarked' | 'capMarked', as: string) => {
+        canvas.shown[name] = [];
         s.diagramView(d, (_st, sh) => ({
           marks: Object.fromEntries(field(sh, name).map((id) => [id, { color: d.emphasis, as }])),
         }));
         return async (marked: string[]) => {
-          await s.action({ shown: { ...this.shown, [name]: marked } });
+          await s.action({ shown: { ...canvas.shown, [name]: marked } });
         };
       };
       await showFlow({ current: ['RNI'] });
@@ -357,26 +373,28 @@ export default explain({
         ],
         { at: RIGHT, title: 'Hors du modèle' },
       );
+    }
 
-      // -------------------------------------------------------------- parts
-      await at('parts');
+    async function paintParts() {
       await s.action({ draw: flow });
       await showFlow({ current: ['QUOT'] });
-      this.state.parts = r.parts;
+      canvas.state.parts = r.parts;
       await sous(
         'QUOT',
         (st) =>
           [`2 pour le couple`, ...RANG.slice(0, st.enfants).map((_, i) => (i < 2 ? '0,5' : '1'))].join(' + ') +
           ` = ${partsTexte(st.parts!)} parts`,
       );
+    }
 
-      // ----------------------------------------------------------- quotient
-      await at('quotient');
+    async function paintQuotient() {
       await s.action({ draw: flow });
       await walkFlow([['RNI', 'QUOT']], { current: [], walked: [] });
-      this.state.quotient = r.quotient;
+      canvas.state.quotient = r.quotient;
       await sous('QUOT', (st) => `${rniTexte} ÷ ${partsTexte(st.parts!)} = ${eur2(st.quotient!)}`);
-      await at('bareme');
+    }
+
+    async function paintBareme() {
       await s.action({ draw: flow });
       await walkFlow([['QUOT', 'BAR']], { current: [], walked: [] });
       const bars = await s.show(
@@ -400,18 +418,20 @@ export default explain({
       // ir_taux_marginal is the two-part calculation's, which can be higher. The default couple's quotient is
       // in the 11 % tranche while its taux marginal is 30 % (model.test.ts holds both).
       await markBars([`bar:0:${pourcent(top.rate)}`]);
-      this.state.parPart = r.parPart;
-      this.state.tranche = top.rate;
-      this.state.tauxMoyenPart = moyen;
-      await at('tranches');
+      canvas.state.parPart = r.parPart;
+      canvas.state.tranche = top.rate;
+      canvas.state.tauxMoyenPart = moyen;
+    }
+
+    async function paintTranches() {
       await s.action({ draw: flow });
-      this.shown.barsMarked = [];
+      canvas.shown.barsMarked = [];
       await showFlow({ current: [], walked: [] });
       // Two rulers on one scale of euros, each cut at the barème's thresholds and coloured by rate.
-      this.state.tranches = rep;
+      canvas.state.tranches = rep;
       // Both rulers are one view of the tranches, the income, its parts and its quotient.
       const ligne = (cle: 'entier' | 'parts') =>
-        field(this.state, 'tranches').filter((t) => t[cle] > 0)
+        field(canvas.state, 'tranches').filter((t) => t[cle] > 0)
           .map((t) => `${eur2(t[cle])} à ${pourcent(t.rate)}`)
           .join(', ');
       await s.action({ add: (state, drawing) => {
@@ -422,14 +442,16 @@ export default explain({
           );
         },
         describe: () =>
-          `Deux barres de ${rniTexteDe(this.state.rni)} à la même échelle, coupées par tranche du barème${deux} revenu entier, ${ligne('entier')}${pv} par parts, ${ligne('parts')}.`,
+          `Deux barres de ${rniTexteDe(canvas.state.rni)} à la même échelle, coupées par tranche du barème${deux} revenu entier, ${ligne('entier')}${pv} par parts, ${ligne('parts')}.`,
       });
       s.opening('qf-tranches:entier', 'qf-tranches:parts');
-      await at('multiplie');
+    }
+
+    async function paintMultiplie() {
       await s.action({ draw: flow });
       await showFlow({ current: [], walked: [], dim: ['RNI', 'QUOT', 'BAR', 'FOIS'] });
       await walkFlow([['BAR', 'FOIS']]);
-      this.state.brut = r.brut;
+      canvas.state.brut = r.brut;
       await sous('FOIS', (st) => `${eur2(st.parPart!)} × ${partsTexte(st.parts!)} = ${eur2(st.brut!)}`);
       // Tranche by tranche: the parts' tax (bars) against the barème on the whole income (line).
       const entier = await s.show(
@@ -447,14 +469,14 @@ export default explain({
       );
       // The y-axis title names the bars and the line, so the renderer's legend stays out.
       await entier.reveal(entier.order.filter((id) => id !== 'legend' && !entier.visible.has(id)));
+    }
 
-      // --------------------------------------------------------- reference
-      await at('reference');
+    async function paintReference() {
       await s.action({ draw: flow });
       await showFlow({ dim: ['RNI', 'REF', 'QUOT', 'BAR', 'FOIS', 'PLAF'] });
       await walkFlow([['RNI', 'REF']]);
-      this.state.sansEnfants = r.sansEnfants;
-      this.state.avantage = r.avantage;
+      canvas.state.sansEnfants = r.sansEnfants;
+      canvas.state.avantage = r.avantage;
       await s.card(state => {
         const st = having(state, 'avantage', 'brut', 'parts', 'sansEnfants');
         return {
@@ -466,7 +488,9 @@ export default explain({
           ]),
         };
       });
-      await at('plafond');
+    }
+
+    async function paintPlafond() {
       await s.action({ draw: flow });
       await showFlow({ dim: ['REF', 'FOIS', 'PLAF'] });
       await walkFlow(
@@ -493,11 +517,11 @@ export default explain({
       // The y-axis title names the bars and the line, so the renderer's legend ("Bar 1", "Line 1") stays out.
       await cap.reveal(cap.order.filter((id) => id !== 'legend' && !cap.visible.has(id)));
       await chartView(cap, 'capMarked', 'ce foyer')([`bar:0:${COUNTS[enfants]}`]);
-      this.state.plafond = r.plafond;
-      this.state.plafonne = r.plafonne;
-      this.state.plafQf = r.plafQf;
+      canvas.state.plafond = r.plafond;
+      canvas.state.plafonne = r.plafonne;
+      canvas.state.plafQf = r.plafQf;
       // The half-parts the plafond counts, which the card's first row multiplies.
-      this.state.demiParts = r.demiParts;
+      canvas.state.demiParts = r.demiParts;
       await s.card(state => {
         const st = having(state, 'avantage', 'demiParts', 'plafQf', 'plafond');
         return {
@@ -509,19 +533,21 @@ export default explain({
           ]),
         };
       });
-      await at('decote');
+    }
+
+    async function paintDecote() {
       await s.action({ draw: flow });
-      this.shown.capMarked = [];
+      canvas.shown.capMarked = [];
       await showFlow({ dim: ['PLAF', 'DEC', 'IMP'] });
       await walkFlow([
         ['PLAF', 'DEC'],
         ['DEC', 'IMP'],
       ]);
-      this.state.decote = r.decoteGain;
-      this.state.impot = r.impot;
-      this.state.parEnfants = tous.map((t) => t.impot);
+      canvas.state.decote = r.decoteGain;
+      canvas.state.impot = r.impot;
+      canvas.state.parEnfants = tous.map((t) => t.impot);
       // The share of the income the tax takes, the household card's last row.
-      this.state.tauxMoyen = r.tauxMoyen;
+      canvas.state.tauxMoyen = r.tauxMoyen;
       await s.card(state => {
         const st = having(state, 'decote', 'impot', 'plafQf', 'tauxMoyen');
         return {
@@ -539,12 +565,14 @@ export default explain({
         lit: { row: COUNTS[st.enfants]!, as: 'ce foyer' },
         rows: mono(field(st, 'parEnfants').map((v, n) => [COUNTS[n]!, euros(v)] as const)),
       }));
-      await at('revenus-2025');
+    }
+
+    async function paintRevenus2025() {
       // The thresholds file is a view: which year's file it shows is in `shown.bareme`, and the lines the
       // 2025 revision adds are marked added. Both years take the 2024 file's width, with the code at the
       // panel's left padding, and the panel keys each line by its text, so a line both years share stays.
       const yamlOpts = { at: regionBox('full', { right: 0.2 }), align: 'top', size: 0.21, fitHeight: true } as const;
-      this.shown.bareme = 2024;
+      canvas.shown.bareme = 2024;
       const width = code(s.drawing, yaml(2024), yamlOpts).panel.width();
       await s.action({ draw: s.code((_st, sh) => {
         const year = field(sh, 'bareme'),
@@ -556,8 +584,8 @@ export default explain({
           key: 'bareme',
         };
       }) });
-      await s.action({ shown: { ...this.shown, bareme: 2025 as const }, runTime: 0.9 });
-      this.state.impot2025 = r25.impot;
+      await s.action({ shown: { ...canvas.shown, bareme: 2025 as const }, runTime: 0.9 });
+      canvas.state.impot2025 = r25.impot;
       // The thresholds, rates and parameters are the same in every scenario; the household's tax is its state.
       await s.card(state => {
         const st = having(state, 'impot', 'impot2025');
@@ -573,6 +601,6 @@ export default explain({
           ]),
         };
       });
-    });
+    }
   },
 });

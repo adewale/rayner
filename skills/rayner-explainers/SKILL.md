@@ -54,7 +54,9 @@ For values from a function or recording, write `export default explain({ narrati
 
 For an evolving system supply `model` and `draw`. A `state` replaces the model, a `change` varies named fields, and a local `example` leaves it alone. Settings arrive as the second argument of `narrative(say, options)`. With `events` and `next`, guided moves and reader moves follow the same rules. See [Hanoi](../../scenes/tutorial/hanoi/scene.ts).
 
-To compare a map and chart, select `draw: [map, chart]`. Omit `draw` to keep both. Select `draw: chart` when the map has served its purpose. Use stable functions and keys. Rayner manages entry, transitions and removal.
+To compare a map and chart, select `draw: [map, chart]`. Omit `draw` to keep both. Select `draw: chart` when the map has served its purpose. Use stable functions or representation objects and stable keys. Rayner manages entry, transitions and removal.
+
+Keep each observation in one place. Insert a pause with words alone. For a reusable picture, start with a drawing function. Group it with its description when they belong together, as in `const board = { draw: drawTower, describe: sayTower }`. Add `animation: { transition: lift }` to the picture only if the path matters. Check that removing the policy preserves the events and endpoints. For a physical trajectory shared by all views, use the model’s `stateAt(t)`. Keep the order of observations out of artwork.
 
 Scrub both ways and copy a link halfway through. If the intermediate picture makes a physical claim, derive it from the model. Test a separate known result against the model and the recorded stop. A successful replay alone cannot establish that the explanation is true.
 

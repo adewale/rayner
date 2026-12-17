@@ -403,7 +403,7 @@ Read the `send` lines first. The story asks for three things, to clear the bigge
 ```ts
 import { setting, explain } from 'rayner/explain';
 import { MOVES, finished, next, plan, start } from './model.ts';
-import { drawTower, lift, sayTower } from './picture.ts';
+import { tower } from './picture.ts';
 
 export default explain({
   meta: { sources: ['https://en.wikipedia.org/wiki/Tower_of_Hanoi'] },
@@ -411,7 +411,7 @@ export default explain({
   headingSize: 0.54,
   model: (options) => start(Number(options.disks)),
   events: MOVES, next, end: t => finished(t, t.pegs.flat().length) ? 'the tower is on C' : undefined,
-  draw: drawTower, describe: sayTower, transition: lift, runTime: 1,
+  draw: tower, runTime: 1,
   narrative(say) {
     const n = this.state.pegs[0]!.length;
     const [clear, largest, rebuild] = plan(n);

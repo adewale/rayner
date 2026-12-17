@@ -153,7 +153,7 @@ test('a folder’s tests may use rayner/testing and nothing else a scene may not
 
 test('only the collection adapter can consume specialised artwork hooks', () => {
   const adapter = 'scenes/explainers/lib/production.ts';
-  const internal = "import { illustrate } from '../../../explain/collection.ts';";
+  const internal = "import { studio } from '../../../explain/collection.ts';";
   assert.deepEqual(violations(adapter, internal), []);
   assert.equal(violations('scenes/explainers/x/scene.ts', internal).length, 1);
   assert.equal(violations(adapter, "import { stage } from '../../../explain/testing.ts';").length, 1);

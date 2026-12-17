@@ -1,7 +1,9 @@
+import type { Card } from '../../../explain/drawing.ts';
+import type { Mobject, Text } from '../../../src/index.ts';
 import { FadeOut, Create } from '../../../src/index.ts';
 import type { Box, Group } from '../../../src/index.ts';
 import { explain } from '../../../explain/index.ts';
-import { illustrate } from '../lib/production.ts';
+import { studio } from '../lib/production.ts';
 import { setting, regionBox, mermaid, having } from '../../../explain/index.ts';
 import type { View } from '../lib/production.ts';
 import { callout } from '../../../explain/drawing.ts';
@@ -126,6 +128,7 @@ export default explain({
     const isText = textual(column);
     const more = narrow.page.rows - wide.page.rows;
     say('page', {
+      render: paintPage,
       title: 'Storing the same numbers in fewer bytes',
       line: `Each integer shrinks by 4 bytes. Does that buy space for more rows?`,
       // The model's full pages: how many more narrow rows than wide ones, answered where the tuples are swapped.
@@ -136,6 +139,7 @@ export default explain({
     // ------------------------------------------------------------------ one row
     const valueWords = isText ? `the ${COLUMNS[column].attrs[0]!.name}, then ${TEXT_CHARS} characters after a 1-byte length` : `the ${c.label}`;
     say('row', {
+      render: paintRow,
       title: `One ${c.label} row takes ${t.perRow} bytes of the page`,
       line: `Predict: ${w.label} ${w.tuple.data > t.data ? 'adds' : 'saves'} ${Math.abs(w.tuple.data - t.data)} bytes of data. How big is its tuple?`,
       predict: { options: [t.stored - 8, t.stored, t.stored + 8].map((n) => `${n} bytes`), answer: `${w.tuple.stored} bytes` },
@@ -152,6 +156,7 @@ export default explain({
           ? `Without int8’s last 4 bytes the tuple is ${w.tuple.lpLen} bytes, and the page still rounds it up to ${w.tuple.stored}: the 4 bytes saved become padding.`
           : `This short text needs no alignment, so after an int4 it starts at byte ${narrow.tuple.hoff + 4}, in what would be padding, and the tuple ${narrow.tuple.lpLen === narrow.tuple.stored ? `ends at ${narrow.tuple.stored}, a multiple of 8 already` : `rounds up from ${narrow.tuple.lpLen} to ${narrow.tuple.stored}`}; after an int8 it starts at ${wide.tuple.hoff + 8}, and the tuple ${wide.tuple.lpLen === wide.tuple.stored ? `ends at ${wide.tuple.stored}` : `rounds up from ${wide.tuple.lpLen} to ${wide.tuple.stored}`}.`;
     say('swap', {
+      render: paintSwap,
       title: same
         ? `Answer: none. Both tuples are ${t.stored} bytes`
         : `Answer: ${more} more. The tuples are ${narrow.tuple.stored} and ${wide.tuple.stored} bytes`,
@@ -168,6 +173,7 @@ export default explain({
     const sh = c.share,
       p = c.page;
     say('full', {
+      render: paintFull,
       title: `A full page holds ${p.rows} ${c.label} rows; ${percent(sh.data)} of it is data`,
       line: `Tuple headers take ${percent(sh.headers)} of the page${sh.headers > sh.data ? ', more than the data' : ''}.`,
       predict: {
@@ -181,6 +187,7 @@ export default explain({
     // ------------------------------------------------------------------ why that many
     const used = p.rows * t.perRow;
     say('why', {
+      render: paintWhy,
       title: `Row ${p.rows + 1} would need ${t.stored} bytes and a pointer; ${p.free} are left`,
       line: `Free space less a ${LINE_POINTER}-byte pointer is ${p.heapFree} bytes, too few.`,
       // hio.c:520, 553, 703 and bufpage.c:906-921 (PageGetFreeSpace subtracts one ItemIdData).
@@ -192,48 +199,70 @@ export default explain({
     // ------------------------------------------------------------------ compare
     const i4 = scenario('int4'), i4t = scenario('int4-text'), i8t = scenario('int8-text');
     say('compare', {
+      render: paintCompare,
       title: `int4 and int8 fill ${i4.pagesFor10000} pages alike; with text after them, ${i4t.pagesFor10000} and ${i8t.pagesFor10000}`,
       line: `Both integer rows take ${i4.tuple.perRow} bytes; with text, ${i4t.tuple.perRow} and ${i8t.tuple.perRow}.`,
       caption: `Each line is a table of 10 000 rows, as measured on Postgres 18.6. int4 and int8 rows both take ${i4.tuple.perRow} bytes, so both tables take ${i4.pagesFor10000} pages. Put an ${TEXT_CHARS}-character text column after the integer and the padding is used up differently: the int8 table takes ${i8t.pagesFor10000} pages to the int4 table’s ${i4t.pagesFor10000}. Whether a narrower type saves space depends on where the 8-byte boundaries fall.` });
 
-    illustrate(this, async function (s, at) {
-      const colours = s.look;
-      // ------------------------------------------------------------------ the question, on an empty page
-      // The page's outline, header and size are the same in every scenario (picture.ts).
-      const { outline, header, headerLabel, pageSize } = drawPage(colours);
-      const pageWords = () =>
-        `An 8192-byte page drawn top to bottom, not to scale: a ${PAGE_HEADER}-byte header` +
-        (this.state.row
-          ? `, a ${LINE_POINTER}-byte line pointer, ${this.state.row.upper - this.state.row.lower} bytes free, then a ${this.state.row.stored}-byte tuple at the end of the page.`
-          : `, then ${field(this.state, 'empty').free} bytes free.`);
-      const valueBytes = (x: Scenario) => COLUMNS[x.column].attrs.map(a => a.len).join(' + ');
-      await at('page');
-      this.state.empty = { lower: PAGE_HEADER, upper: BLCKSZ, free: BLCKSZ - PAGE_HEADER };
+    const { scene: canvas, stage: s } = studio(this);
+    const colours = s.look;
+    // ------------------------------------------------------------------ the question, on an empty page
+    // The page's outline, header and size are the same in every scenario (picture.ts).
+    const { outline, header, headerLabel, pageSize } = drawPage(colours);
+    const pageWords = () =>
+      `An 8192-byte page drawn top to bottom, not to scale: a ${PAGE_HEADER}-byte header` +
+      (canvas.state.row
+        ? `, a ${LINE_POINTER}-byte line pointer, ${canvas.state.row.upper - canvas.state.row.lower} bytes free, then a ${canvas.state.row.stored}-byte tuple at the end of the page.`
+        : `, then ${field(canvas.state, 'empty').free} bytes free.`);
+    const valueBytes = (x: Scenario) => COLUMNS[x.column].attrs.map(a => a.len).join(' + ');
+    let freeLabel: View<Text, PgState, PgShown>;
+    let calloutOf: (draw: (st: PgState) => Group) => Promise<View<Group, PgState, PgShown>>;
+    let lowerAt: ([x, y]: readonly [number, number], value: (st: PgState) => number) => Promise<View<Group, PgState, PgShown>>;
+    let upperAt: ([x, y]: readonly [number, number], value: (st: PgState) => number) => Promise<View<Group, PgState, PgShown>>;
+    let emptyMarks: View<Group, PgState, PgShown>[];
+    let question: View<Card, PgState, PgShown>;
+    let GX: number;
+    let GY: number;
+    let LX: number;
+    let RX: number;
+    let TOP: number;
+    let row: View<Group, PgState, PgShown>;
+    let mine: View<Group, PgState, PgShown>;
+    let keys: View<Group, PgState, PgShown>;
+    let byte: (v: View, x: TupleState, i: number) => Mobject;
+    let rowMarks: View<Group, PgState, PgShown>[];
+    let hoffMark: View<Group, PgState, PgShown>;
+    let source: string;
+
+    async function paintPage() {
+      canvas.state.empty = { lower: PAGE_HEADER, upper: BLCKSZ, free: BLCKSZ - PAGE_HEADER };
       // The two value sizes the question compares, narrow integer first.
-      this.state.pair = [narrow, wide].map((x) => ({ label: x.label, valueBytes: valueBytes(x) }));
+      canvas.state.pair = [narrow, wide].map((x) => ({ label: x.label, valueBytes: valueBytes(x) }));
       // The free space the empty page records, said in it.
-      const [, , , freeLabel] = await s.action({ add: [outline, header, headerLabel,
+      [, , , freeLabel] = await s.action({ add: [outline, header, headerLabel,
         (state: PgState) => drawEmptyFree(field(state, 'empty').free, colours), pageSize], describe: pageWords });
       /** A callout drawn from the state, drawn in and kept. */
-      const calloutOf = async (draw: (st: PgState) => Group) => {
+      calloutOf = async (draw: (st: PgState) => Group) => {
         const v = await s.action({ add: draw, runTime: 0 });
-        await this.play(new Create(v, { runTime: 0.6, lagRatio: 0.15 }));
+        await canvas.play(new Create(v, { runTime: 0.6, lagRatio: 0.15 }));
         return v;
       };
       // pd_lower and pd_upper, said where they point: the free space's top and bottom edges.
-      const lowerAt = ([x, y]: readonly [number, number], value: (st: PgState) => number) =>
+      lowerAt = ([x, y]: readonly [number, number], value: (st: PgState) => number) =>
         calloutOf((st) => callout(s.drawing, [x, y], `pd_lower ${value(st)}`, { side: 'below', gap: 0.35, size: SMALL }));
-      const upperAt = ([x, y]: readonly [number, number], value: (st: PgState) => number) =>
+      upperAt = ([x, y]: readonly [number, number], value: (st: PgState) => number) =>
         calloutOf((st) => callout(s.drawing, [x, y], `pd_upper ${value(st)}`, { side: 'above', gap: 0.45, size: SMALL }));
-      const emptyMarks = [await lowerAt(AT.emptyLower, (st) => field(st, 'empty').lower), await upperAt(AT.emptyUpper, (st) => field(st, 'empty').upper)];
-      const question = await s.card(state => ({
+      emptyMarks = [await lowerAt(AT.emptyLower, (st) => field(st, 'empty').lower), await upperAt(AT.emptyUpper, (st) => field(st, 'empty').upper)];
+      question = await s.card(state => ({
         at: ROW_RIGHT, size: SIZE, title: 'Two ways to store the same rows',
         rows: [...field(state, 'pair').map(x => [`${x.label}, value bytes`, x.valueBytes] as const), ['Rows a page', '?']],
       }));
-      await at('row');
+    }
+
+    async function paintRow() {
       // The same page carries on: only the free-space label, the two offsets and the question give way.
-      await this.play(...[freeLabel, ...emptyMarks, question].map((m) => new FadeOut(m, { runTime: 0.3 })));
-      this.state.row = {
+      await canvas.play(...[freeLabel, ...emptyMarks, question].map((m) => new FadeOut(m, { runTime: 0.3 })));
+      canvas.state.row = {
         lpOff: c.page.offsets[0]!,
         lpLen: t.lpLen,
         hoff: t.hoff,
@@ -243,27 +272,28 @@ export default explain({
         upper: c.page.offsets[0]!,
       };
       // The tuple byte by byte, which the grid and its colour key draw.
-      this.state.tuple = tupleOf(c);
+      canvas.state.tuple = tupleOf(c);
       // The first row on the page, from what the row step records; a tuple byte by byte, eight to a line,
       // and its colour key (picture.ts).
-      const GX = ROW_RIGHT[0] + 0.75,
-        GY = ROW_RIGHT[3] - 0.15;
+      GX = ROW_RIGHT[0] + 0.75;
+      GY = ROW_RIGHT[3] - 0.15;
       // The answer step moves this row's grid left, to make room for the other type's; where it sits is what is shown.
-      const LX = -5.9,
-        RX = 1.7,
-        TOP = 2.35;
+      LX = -5.9;
+      RX = 1.7;
+      TOP = 2.35;
       const rowAt = (shown: PgShown): [number, number] => (shown.grid === 'left' ? [LX, TOP] : [GX, GY]);
-      const row = await s.action({ add: (state) => drawFirstRow(field(state, 'row'), colours), describe: pageWords });
-      const [mine, keys] = await s.action({ add: [
+      row = await s.action({ add: (state) => drawFirstRow(field(state, 'row'), colours), describe: pageWords });
+      const grids = await s.action({ add: [
         (state, _, shown) => drawTupleGrid(field(state, 'tuple'), ...rowAt(shown), colours),
         (state) => drawKeyGroup(field(state, 'tuple'), GX + 8 * CELL + 0.45, GY - 0.25, colours),
-      ], describe: () => gridWords(field(this.state, 'tuple')) });
+      ], describe: () => gridWords(field(canvas.state, 'tuple')) });
+      [mine, keys] = grids;
       // pageinspect on Postgres 18.6 (heap_page_items and page_header of block 0 after one insert),
       // each value said where it points: the new free-space edges, the pointer's target and the data's start.
-      const byte = (v: View, x: TupleState, i: number) => v.current.family().find((m) => m.key === `pg-byte:${x.column}:${i}`)!;
-      const rowMarks = [
+      byte = (v: View, x: TupleState, i: number) => v.current.family().find((m) => m.key === `pg-byte:${x.column}:${i}`)!;
+      rowMarks = [
         await lowerAt(AT.rowLower, (st) => field(st, 'row').lower),
-        await upperAt(AT.rowUpper(field(this.state, 'row').stored), (st) => field(st, 'row').upper),
+        await upperAt(AT.rowUpper(field(canvas.state, 'row').stored), (st) => field(st, 'row').upper),
       ];
       rowMarks.push(
         await calloutOf((state) => {
@@ -272,7 +302,7 @@ export default explain({
         }),
       );
       // Under the byte where the data starts, in the row's grid.
-      const hoffMark = await calloutOf((state) => {
+      hoffMark = await calloutOf((state) => {
         const st = having(state, 'row', 'tuple');
         const start = byte(mine, st.tuple, st.row.hoff);
         return callout(s.drawing, start, `t_hoff ${st.row.hoff}: data starts here`, {
@@ -281,25 +311,27 @@ export default explain({
           size: SMALL,
         });
       });
-      await at('swap');
+    }
+
+    async function paintSwap() {
       // The page gives way; this row's grid moves left and the other type's grid appears beside it.
-      await this.play(
+      await canvas.play(
         ...[outline, header, headerLabel, pageSize, row, keys, ...rowMarks, hoffMark].map((m) => new FadeOut(m, { runTime: 0.3 })),
       );
-      this.state.swap = {
+      canvas.state.swap = {
         from: column,
         to: w.column,
         rows: [c.page.rows, w.page.rows],
         perRow: [t.perRow, w.tuple.perRow],
       };
       // Both tuples byte by byte, this scenario's first, which the two grids and their keys draw.
-      this.state.tuples = [this.state.tuple, tupleOf(w)];
-      await this.play(mine.animate.shift([LX - GX, TOP - GY]), { runTime: 0.6 });
-      this.shown.grid = 'left';
+      canvas.state.tuples = [field(canvas.state, 'tuple'), tupleOf(w)];
+      await canvas.play(mine.animate.shift([LX - GX, TOP - GY]), { runTime: 0.6 });
+      canvas.shown.grid = 'left';
       /** The titles and keys of both tuples, with the other type's grid on the right. */
-      const pair = await s.action({ add: (state) => drawPair(field(state, 'tuples'), LX, RX, TOP, colours), describe: () => gridWords(field(this.state, 'tuples')[1]) });
+      const pair = await s.action({ add: (state) => drawPair(field(state, 'tuples'), LX, RX, TOP, colours), describe: () => gridWords(field(canvas.state, 'tuples')[1]) });
       // Where the two differ: the bytes one type uses for its value and the other leaves as padding.
-      const [ours, other] = field(this.state, 'tuples');
+      const [ours, other] = field(canvas.state, 'tuples');
       // Compare through the longer allocation. With text, one tuple ends
       // exactly where the other needs another eight-byte grid row.
       const longer = ours.stored > other.stored ? ours : other;
@@ -312,24 +344,28 @@ export default explain({
         const note = callout(s.drawing, target, text, {
           side: 'below', gap: target.box()![1] - (TOP - (tuple.stored / 8) * CELL) + 0.3, size: SMALL,
         });
-        await this.play(new Create(s.keep(note), { runTime: 0.6, lagRatio: 0.15 }));
+        await canvas.play(new Create(s.keep(note), { runTime: 0.6, lagRatio: 0.15 }));
       }
-      await at('full');
-      this.state.full = { rows: p.rows, share: sh };
+    }
+
+    async function paintFull() {
+      canvas.state.full = { rows: p.rows, share: sh };
       /** The full page's pie, from the share the full step records. */
-      const source = pie({ label: c.label, share: this.state.full.share });
+      source = pie({ label: c.label, share: canvas.state.full.share });
       // The whole stage for the pie, so its narrow slices have room for their labels.
       await s.action({ draw: s.show({ source }, { box: WIDE_PIE }) });
-      await at('why');
-      this.state.why = { used, free: p.free, lower: p.lower, upper: p.upper, heapFree: p.heapFree, needs: t.stored, unrounded: t.lpLen };
+    }
+
+    async function paintWhy() {
+      canvas.state.why = { used, free: p.free, lower: p.lower, upper: p.upper, heapFree: p.heapFree, needs: t.stored, unrounded: t.lpLen };
       const whyPie = await s.action({ draw: s.show({ source }, { box: PIE_BOX }) });
       // How the pie is shown, apart from its source: the slices it marks. That is `shown`, not the
       // model; its view draws them.
-      this.shown.pie = { marked: [] };
+      canvas.shown.pie = { marked: [] };
       s.diagramView(whyPie, (_state, sh) => ({
         marks: Object.fromEntries(field(sh, 'pie').marked.map((id) => [id, { color: whyPie.emphasis, as: 'too small for another row' }])),
       }));
-      await s.action({ shown: { ...this.shown, pie: { marked: ['slice:Free space'] } }, runTime: 0.45 });
+      await s.action({ shown: { ...canvas.shown, pie: { marked: ['slice:Free space'] } }, runTime: 0.45 });
       // The arithmetic, from the full page's row count, the row's cost and what the why step records.
       await s.card(state => {
         const { empty, full, row, why } = having(state, 'empty', 'full', 'row', 'why');
@@ -346,10 +382,12 @@ export default explain({
           ],
         };
       });
-      await at('compare');
+    }
+
+    async function paintCompare() {
       // The pie has gone, and the slice it marked with it.
-      delete this.shown.pie;
-      this.state.compare = Object.fromEntries(
+      delete canvas.shown.pie;
+      canvas.state.compare = Object.fromEntries(
         cases.map((x) => [x.column, { perRow: x.tuple.perRow, rows: x.page.rows, pages: x.pagesFor10000 }]),
       );
       // One row per column type, from what the compare step records; the scenario's own row is marked.
@@ -361,6 +399,6 @@ export default explain({
           return [label, `${x.perRow} bytes a row, ${x.rows} a page, ${x.pages} pages`];
         }),
       })) });
-    });
+    }
   },
 });

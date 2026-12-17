@@ -9,7 +9,7 @@ Each of the 54 case modules exports a Lantern scene factory, a standalone HTML e
 - [Latest search](latest-search.mjs) shows why testing the final page alone can miss a bad write. The Rayner checks compare intermediate results with real Promise completions.
 - [Sessions](poppy-sessions.mjs) separates two reasons to reject a request. Change its age while the shop’s memory stays fixed. Then change the policy. A fixed caption about expiry failed this exercise when the model’s window changed.
 
-All 54 Rayner narratives use synchronous TypeScript. Of those, 32 use the public authoring path alone. The other 22 use a repository renderer to preserve custom artwork. It still has to visit the recorded steps by name in order. Rayner rejects a missing or reordered claim and a renderer that supplies replacement words. This guards the sequence. Whether the picture tells the truth still needs separate evidence.
+All 54 Rayner narratives use synchronous TypeScript. Of those, 32 use the public authoring path alone. The other 22 use a repository renderer to preserve custom artwork. Each observation selects its own artwork. The renderer has no separate list of step names to visit. A pause needs only one edit to the narrative. Whether the picture tells the truth still needs separate evidence.
 
 The comparison engine is [Lantern at Rayner’s fork point](https://github.com/ivarvong/lantern/tree/2c7bad533be25fbd56d26a9a2b6c5651743f011e). Its scenes run in the study viewer. The HTML experiments use native browser controls. A pair can share a calculation, so agreement among the three presentations is insufficient as a model test. See the [rubric](../../docs/EXPLAINER-RUBRIC.md) for how to review the evidence.
 

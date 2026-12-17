@@ -35,7 +35,24 @@ say('frame', {
 
 The enlargement gives way to the second arrangement. Reusing `original` keeps the left picture in place. Omit `draw` to keep the current selection. Choose `draw: rearranged` to show just that picture.
 
-For a story with a common starting selection, put `draw` and `describe` on `explain`. When mixing separate examples, model changes and reader controls, put the drawings on the relevant calls to `say` instead. A selection takes one function or a nonempty list of distinct functions.
+For a story with a common starting selection, put `draw` and `describe` on `explain`. When mixing separate examples, model changes and reader controls, put the drawings on the relevant calls to `say` instead. A selection takes one drawing or a nonempty list of distinct drawings.
+
+## Composing representations
+
+Start with a drawing function. When a picture has its own explanation or way of moving, keep them together. In [Hanoi](../scenes/tutorial/hanoi/picture.ts), the board shows where the disks are. A move from A to C raises a problem. A straight line can take the disk through B. Lifting the disk clear of the pegs explains how the legal move can happen.
+
+```ts
+const board = { draw: drawTower, describe: sayTower };
+const tower = { ...board, animation: { transition: lift } };
+```
+
+Use `draw: tower` for the puzzle. To see a second account of the move, supply a drawing function for a move table and select `draw: [tower, table]`. The table follows the same events using the default keyed motion. Selecting `draw: tower` again retires the table. Keep the same object for a picture you want to retain. A fresh object introduces another picture, even if both instances use the same drawing method.
+
+An animation policy can be a plain object or an instance of a class. Its `transition(parts, change, drawing)` can use the engine's animations, combine them in an `AnimationGroup` or return a custom `Animation` subclass. Each policy gets the parts of its own picture. Read `change.before`, `change.event` and `change.after` to decide the path. The model decides the landing. Every picture shares the event's time budget. Check both the path and the resting picture.
+
+For a sunset the intermediate positions themselves are evidence. Use `stateAt(t)` for that shared physical trajectory. A policy that moves only the Sun in the street view would leave the map behind.
+
+An edit to the words should have just one home. For a pause, add a call to `say` with a title and caption and no drawing. To reuse a picture, select it where it matters. Keep step names, branches and their order in the narrative.
 
 ## Stills and motion in the same story
 

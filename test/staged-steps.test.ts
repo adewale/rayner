@@ -5,13 +5,13 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Scene, Group, Line, Text, keyed, renderFrame, toSvgString } from '../src/index.ts';
+import { Scene, Group, Line, Text, FadeIn, keyed, renderFrame, toSvgString } from '../src/index.ts';
 import { stage, TraceSink, assertStepState } from '../explain/testing.ts';
-import { illustrate, measure } from '../explain/collection.ts';
+import { measure } from '../explain/collection.ts';
 import { machinesOf } from '../explain/machine.ts';
 import { openingOf, emphasisOf } from '../explain/look.ts';
 import { production } from '../scenes/explainers/lib/production.ts';
-import { explain, Machine, refuse } from '../explain/index.ts';
+import { explain, Machine, refuse, type AnimationPolicy, type Representation } from '../explain/index.ts';
 import { afterMoves, prepareInterval } from '../explain/internal.ts';
 import { liveSteps, runLive } from '../explain/live.ts';
 import type { StagedStep, DrawContext } from '../explain/index.ts';
@@ -1298,34 +1298,85 @@ test('JavaScript cannot return a script, inject a lifecycle action or overwrite 
   await assert.rejects(run((say: Call) => say('a', { ...words, add: {} })), /unexpected add/);
 });
 
-test('collection artwork follows measured claims in order and cannot rewrite the narrative', async () => {
-  function make(fault?: 'skip' | 'rewrite' | 'swap' | 'extra') {
-    return explain({
+test('measured artwork follows its own observation through insertion, omission and reordering', async () => {
+  async function run(order: number[], rewrite?: string) {
+    const rendered: number[] = [];
+    const Lesson = explain({
       narrative(say) {
-        measure(this, async () => 2, count => {
-          for (let n = 1; n <= count; n++) say(String(n), { title: 'Count', caption: 'Now ' + n });
-          illustrate(this, async function (_stage, at) {
-            for (const n of [1, 2]) {
-              if (fault === 'skip' && n === 2) return;
-              const drawing = { example: { n }, draw: (state: { n: number }, context: DrawContext) => words(context, state.n) };
-              if (fault === 'rewrite') Object.assign(drawing, { line: 'This line was never recorded.' });
-              await at(String(fault === 'swap' ? 3 - n : n), drawing);
-            }
-            if (fault === 'extra') await at('3');
-          });
+        measure(this, async () => order, counts => {
+          for (const n of counts) {
+            if (!n) { say('pause', { title: 'Pause', caption: 'Look again.' }); continue; }
+            say(String(n), {
+              title: 'Count', caption: 'Now ' + n,
+              example: { n }, draw: (state: { n: number }, context: DrawContext) => words(context, state.n),
+              render: async () => {
+                rendered.push(n);
+                if (rewrite) return { [rewrite]: 'This was never recorded.' } as never;
+              },
+            });
+          }
         });
       },
     });
+    const sink = new TraceSink();
+    await new Lesson(sink).run();
+    assert.deepEqual(rendered, order.filter(Boolean));
+    return sink.steps().map(s => [s.step, s.meta.caption, s.state]);
   }
-  const Story = make(), sink = new TraceSink();
-  await new Story(sink).run();
-  assert.deepEqual(sink.steps().map(s => [s.step, s.meta.caption, s.state]), [['1', 'Now 1', { n: 1 }], ['2', 'Now 2', { n: 2 }]]);
-  for (const [fault, reason] of [
-    ['skip', /Missing artwork for 2/], ['rewrite', /Artwork cannot supply line for 1/],
-    ['swap', /Artwork expected 1, received 2/], ['extra', /Artwork expected the end, received 3/],
-  ] as const) {
-    const Broken = make(fault);
-    await assert.rejects(new Broken(new TraceSink()).run(), reason);
+  assert.deepEqual(await run([1, 2]), [['1', 'Now 1', { n: 1 }], ['2', 'Now 2', { n: 2 }]]);
+  assert.deepEqual(await run([2, 0, 1, 3]), [
+    ['2', 'Now 2', { n: 2 }], ['pause', 'Look again.', undefined], ['1', 'Now 1', { n: 1 }], ['3', 'Now 3', { n: 3 }],
+  ]);
+  assert.deepEqual(await run([2]), [['2', 'Now 2', { n: 2 }]]);
+  for (const key of ['id', 'title', 'line', 'caption', 'kind', 'audio', 'predict'])
+    await assert.rejects(run([1], key), /Artwork cannot return narrative details for 1/);
+});
+
+test('a representation owns its motion while other pictures follow the same events by default', async () => {
+  type State = { n: number };
+  const moved: number[] = [];
+  class Slide implements AnimationPolicy<State, 'add'> {
+    #log = moved;
+    transition(parts: Parameters<AnimationPolicy<State, 'add'>['transition']>[0], { after }: { after: State }) {
+      this.#log.push(after.n);
+      return parts.morph('value', { runTime: 0.3 });
+    }
+  }
+  class Counter implements Representation<State, 'add'> {
+    #factor: number;
+    constructor(factor: number) { this.#factor = factor; }
+    draw({ n }: State, ctx: DrawContext) {
+      return new Group(keyed(words(ctx, n * this.#factor).moveTo([n, this.#factor - 1]), 'value'));
+    }
+    describe({ n }: State) { return 'Value ' + n * this.#factor; }
+  }
+  class MovingCounter extends Counter { animation = new Slide(); }
+  for (const animated of [false, true]) {
+    const first = animated ? new MovingCounter(1) : new Counter(1), second = new Counter(2);
+    const Lesson = explain({
+      model: () => ({ n: 0 }), events: ['add'] as const, next: ({ n }) => ({ n: n + 1 }),
+      draw: [first, second], runTime: 0.4,
+      narrative(say) {
+        say('both', { title: 'Two counts', caption: 'One and twice one.', send: ['add'] });
+        say('double', { title: 'Double', caption: 'Just the pairs.', draw: second, send: ['add'] });
+        say('again', { title: 'Compare', caption: 'Three and twice three.', draw: [second, first], send: ['add'] });
+      },
+    });
+    const sink = new TraceSink();
+    const travelled = new Set<number>();
+    await new Lesson(new FanSink([sink, { async frame(scene) {
+      if (scene.currentStep?.name !== 'both') return;
+      for (const part of scene.familyMembers()) {
+        if (part.key !== 'value') continue;
+        const [x, y] = part.center();
+        if (x > 0.05 && x < 0.95) travelled.add(Math.round(y));
+      }
+    } }])).run();
+    assert.deepEqual([...travelled].sort(), [0, 1], 'both pictures move between the endpoints');
+    assert.deepEqual(sink.steps().map(s => s.after), [{ n: 1 }, { n: 2 }, { n: 3 }]);
+    assert.deepEqual(sink.steps().map(s => (s.derived!.picture as { entries: { what: string }[] }).entries.map(e => e.what)),
+      [['Value 1', 'Value 2'], ['Value 4'], ['Value 6', 'Value 3']]);
+    assert.deepEqual(moved, animated ? [1, 3] : []);
   }
 });
 
@@ -1346,4 +1397,73 @@ test('a guided demonstration keeps its testable rules without offering a second 
   assert.equal(machinesOf(scene).length, 2);
   assert.deepEqual([...liveSteps(scene).keys()], ['try']);
   assert.equal(scene.state.n, 2);
+});
+
+test('custom pictures work as local examples, retained model pictures and physical samples', async () => {
+  const samples = new Set<number>();
+  const square: Representation<{ n: number }> = {
+    draw({ n }, ctx) { samples.add(n); return keyed(words(ctx, n), 'square'); },
+    describe({ n }) { return 'Side ' + n; },
+  };
+  const Lesson = explain({
+    model: () => ({ n: 1 }),
+    narrative(say) {
+      say('example', { title: 'A separate square', caption: 'Nine.', example: { n: 9 }, draw: square });
+      say('start', { title: 'One', caption: 'Start here.', draw: square });
+      say('grow', { title: 'Double', caption: 'Double the side.', stateAt: (t: number) => ({ n: 1 + t }), runTime: 1 });
+      say('hold', { title: 'Compare', caption: 'Compare the sides.', draw: square });
+    },
+  });
+  const sink = new TraceSink();
+  await new Lesson(new FanSink([sink, { async frame() {} }])).run();
+  assert.deepEqual(sink.steps().map(s => s.after.n), [1, 1, 2, 2]);
+  assert.ok([...samples].some(n => n > 1 && n < 2));
+  assert.deepEqual(sink.steps().map(s => (s.derived!.picture as { entries: { what: string }[] }).entries[0]!.what),
+    ['Side 9', 'Side 1', 'Side 2', 'Side 2']);
+});
+
+test('reject broken or ambiguous representation policies before drawing', async () => {
+  let drawn = false;
+  const counter = { draw() { drawn = true; return new Group(); } };
+  const transition = () => { throw new Error('must not play'); };
+  for (const [spec, error] of [
+    [{ draw: [counter, counter] }, /Repeated drawing/],
+    [{ draw: { ...counter, animation: {} } }, /animation needs a transition/],
+    [{ draw: { ...counter, animation: { transition } }, transition }, /Choose one transition/],
+  ] as const) {
+    const Lesson = explain({
+      model: () => ({}), events: ['go'], next: () => ({}), ...spec,
+      narrative(say: (id: string, detail: object) => void) {
+        say('go', { title: 'Go', caption: 'Move.', send: ['go'] });
+      },
+    } as never);
+    await assert.rejects(new Lesson(new TraceSink()).run(), error);
+    assert.equal(drawn, false);
+  }
+});
+
+test('a specialist can add an engine animation to one stop without writing another narrative', async () => {
+  const Lesson = explain({
+    model: () => ({ count: 2 }),
+    narrative(say) {
+      const count = this.state.count;
+      say('show', {
+        title: 'Two units', caption: 'Count both.',
+        async render({ drawing, play, keep }) {
+          const label = keep(words(drawing, count), { describe: 'Two units together' });
+          await play(new FadeIn(label, { runTime: 0.4 }));
+        },
+      });
+      say('pause', { title: 'Compare', caption: 'The same two remain.' });
+    },
+  });
+  const sink = new TraceSink();
+  await new Lesson(sink).run();
+  const steps = sink.steps();
+  assert.deepEqual(steps.map(s => s.step), ['show', 'pause']);
+  for (const step of steps) {
+    assert.deepEqual(step.after, { count: 2 });
+    assert.deepEqual((step.derived!.picture as { entries: { what: string }[] }).entries.map(e => e.what),
+      ['Two units together']);
+  }
 });

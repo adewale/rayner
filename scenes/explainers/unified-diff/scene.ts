@@ -2,7 +2,7 @@ import type { DrawContext } from '../../../explain/index.ts';
 import { Group, Line, Brace, Create, FadeIn, FadeOut, Succession, SurroundingRectangle, Text, Transform, diffLines, keyed } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
 import { explain } from '../../../explain/index.ts';
-import { illustrate } from '../lib/production.ts';
+import { studio } from '../lib/production.ts';
 import { setting } from '../../../explain/index.ts';
 import { emphasised } from '../../../explain/drawing.ts';
 import { BEFORE, COPIES, HUNK as hunk, LOOKALIKE, NAME, PATCH, WIDE, apply, attempt, header, oldSide, sectionAt } from './model.ts';
@@ -56,14 +56,17 @@ export default explain({
     const copy = before.file, old = oldSide(hunk);
     const oldEnd = hunk.oldStart + hunk.oldLines - 1, newEnd = hunk.newStart + hunk.newLines - 1;
     say('patch', {
+      render: paintPatch,
       title: 'A patch names lines to remove, lines to add, and lines to find',
       line: 'Minus: remove. Plus: add. No mark: context, left alone.',
       caption: `A small edit in ${NAME} doubles workers from 2 to 4 under [web] and adds backlog = 64. The patch carries along two lines that stay the same, port and timeout. Those neighbours help Git locate the change. The group under @@ is called a hunk. The section name [web] is outside it.` });
     say('header', {
+      render: paintHeader,
       title: `-${hunk.oldStart},${hunk.oldLines} says: ${hunk.oldLines} lines, starting at line ${hunk.oldStart}`,
       line: 'The old side of a hunk is its context lines and its minus lines.',
       caption: `Each pair in the @@ header gives a starting line and a count. To reconstruct the old side, cover the plus lines. The unchanged context and the minus line give the ${hunk.oldLines} lines inside the brace, starting at line ${hunk.oldStart}. Now cover the minus line instead. Context and plus lines give ${hunk.newLines} lines starting at line ${hunk.newStart}, the +${hunk.newStart},${hunk.newLines} in the header. Which lines appear on both sides?` });
     say('apply', {
+      render: paintApply,
       title: 'In the author’s file the hunk is where its header says',
       line: `Lines ${hunk.oldStart} to ${oldEnd} become lines ${hunk.newStart} to ${newEnd}: +${hunk.newStart},${hunk.newLines}.`,
       caption: `Compare the ends of the brace. The port at line ${made.at} stays put. Replacing one workers line with two lines moves the timeout from line ${oldEnd} to line ${newEnd}. The header gives both ranges for the author’s file. What if your copy differs? ${this.answer}.` });
@@ -71,6 +74,7 @@ export default explain({
     const drift = diffLines(BEFORE, copy)[0]!;
     const moved = drift.oldLines === 0, changed = drift.newStart, through = changed + drift.newLines - 1;
     say('yours', {
+      render: paintYours,
       title: moved ? 'Your copy has two new lines at the top' : 'In your copy the port has changed',
       line: 'Predict: will the patch still apply, and where?',
       caption: moved
@@ -81,6 +85,7 @@ export default explain({
     // 5. The search: a frame over three lines of the file and the hunk beside them, tried place by place.
     const { tried } = search;
     say('search', {
+      render: paintSearch,
       title: yours.applied ? `Git tries lines ${listed(tried)} and finds the hunk at line ${yours.at}` : `Git tries lines ${listed(tried)}: the hunk fits nowhere`,
       line: 'From the line the header names: one down, one up, two down.',
       caption: yours.applied
@@ -92,6 +97,7 @@ export default explain({
     if (!landed.applied) throw new Error('the hunk fits the lookalike file');
     const section = sectionAt(LOOKALIKE, landed.at), target = sectionAt(BEFORE, hunk.oldStart);
     say('result', {
+      render: paintResult,
       predict: {
         prompt: 'In another copy, both sections match. [admin] starts the match at line 2, [web] at line 6. The author edited [web]. Which section will Git change?',
         options: ['[web]', '[admin]', 'Neither'],
@@ -102,85 +108,126 @@ export default explain({
       caption: yours.applied
         ? `The match starts at line ${yours.at}. Read the next two lines. You now have four workers and a backlog of 64, just as in the author’s file. The offset tells you how far the match moved. Git shows it with -v and stays silent otherwise.`
         : `Compare the outlined ports. Your file says 8081 and the hunk expects 8080. The workers line still matches, but one changed neighbour blocks the edit. Git reports the hunk’s own line, ${hunk.oldStart}, and writes nothing, even if other hunks fit.` });
+    const misplaced = { ...landed, landed: section, meant: target } satisfies PatchState;
     const wide = apply(LOOKALIKE, [WIDE]);
     say('wrong', {
-        predict: {
-          prompt: 'On the same unpatched copy with three lines of context, the patch now starts with [web] at line 1. Which section will change?',
-          options: ['[admin]', '[web]', 'Neither'],
-          answer: wide.ok ? sectionAt(LOOKALIKE, wide.placements[0]!.at) : 'Neither',
-        },
-        title: 'A patch can apply cleanly in the wrong place',
-        line: 'Git matched the lines. It cannot know which section was meant.',
-        caption: `Read the section above the outline. ${section} already matches at line ${landed.at}, so Git stops looking. ${target} still has two workers. Which line just outside the outline could distinguish these sections? Look one line above the port.` });
+      example: misplaced,
+      draw: (st: typeof misplaced, s: DrawContext) => {
+        const { at } = st;
+        const shown = fileAt(s, st.result, COPY_AT, 'copy');
+        const box = linesBox(COPY_AT, at, at + hunk.newLines - 1, WIDE_FILE, { gutter: true });
+        const mark = emphasised(keyed(new SurroundingRectangle(box, { buff: 0.03, cornerRadius: 0.1, stroke: s.look.emphasis, strokeWidth: 0.06 }), 'landed'), 'outlined: the lines the patch changed');
+        const there = st.result.findIndex((l, i) => i > at && l === st.meant) + 1;
+        return new Group(shown.code, ...shown.numbers, mark,
+          stack(s, ['The patch landed here,', `in ${st.landed}`], [box[2] + 0.5, rowY(TOP, at - 0.5)]),
+          stack(s, [`The author meant ${st.meant},`, 'which is unchanged'], [box[2] + 0.5, rowY(TOP, there - 0.5)], { soft: true }));
+      },
+      predict: {
+        prompt: 'On the same unpatched copy with three lines of context, the patch now starts with [web] at line 1. Which section will change?',
+        options: ['[admin]', '[web]', 'Neither'],
+        answer: wide.ok ? sectionAt(LOOKALIKE, wide.placements[0]!.at) : 'Neither',
+      },
+      title: 'A patch can apply cleanly in the wrong place',
+      line: 'Git matched the lines. It cannot know which section was meant.',
+      caption: `Read the section above the outline. ${section} already matches at line ${landed.at}, so Git stops looking. ${target} still has two workers. Which line just outside the outline could distinguish these sections? Look one line above the port.` });
+    if (wide.ok) throw new Error('The wider hunk must refuse this copy');
+    const widerPatch = { file: LOOKALIKE, header: header(WIDE), expected: oldSide(WIDE), tried: wide.tried, applied: wide.ok };
     say('guard', {
+      example: widerPatch,
+      draw: (st: typeof widerPatch, drawing: DrawContext) => {
+        const original = fileAt(drawing, st.file, COPY_AT, 'copy');
+        const expected = keyed(codeAt(drawing, st.expected, [CARD_X, TOP], drawing.look.emphasis), 'card');
+        const mark = emphasised(keyed(new SurroundingRectangle(
+          [COPY_AT[0] - 0.1, TOP - PITCH / 2, CARD_X + st.expected[0]!.length * CHAR + 0.1, TOP + PITCH / 2],
+          { buff: 0, cornerRadius: 0.06, stroke: drawing.look.bad, strokeWidth: 0.05 },
+        ), 'mismatch'), 'outlined: the two section headings on line 1');
+        return new Group(original.code, ...original.numbers, expected, mark,
+          wordsAt(drawing, 'Your copy', [COPY_AT[0], LABEL_Y], { soft: true }),
+          wordsAt(drawing, 'Hunk expects', [CARD_X, LABEL_Y], { soft: true }));
+      },
       title: 'Including the section heading stops the wrong edit',
       line: 'Compare the first lines. Git tries the wider hunk only at the top.',
       caption: `A wider patch changes what Git can see. The narrow hunk leaves line 1 outside its match. With three lines of context this hunk would include ${target} itself and Git would refuse it here. The old side begins at line 1, so Git requires the top of the file to match. It finds ${section} there. Even the later ${target} cannot rescue the patch. When reviewing a clean edit, check the nearest section heading outside the changed lines.` });
 
-    illustrate(this, async function (s, at) {
-      if (!made.applied) throw new Error('the patch applies to the file it was made from');
-      const ink = s.look.ink, soft = s.look.soft, accent = s.look.emphasis;
+    const { scene: canvas, stage: s } = studio(this);
+    if (!made.applied) throw new Error('the patch applies to the file it was made from');
+    const ink = s.look.ink, soft = s.look.soft, accent = s.look.emphasis;
+    let file: ReturnType<typeof fileAt>;
+    let braceOn: (from: number, to: number) => Brace;
+    let brace: Brace;
+    let from: Vec;
+    let link: Line;
+    let mine: ReturnType<typeof fileAt>;
+    let cardAt: Vec;
+    let probe: Group;
+    let expects: Text;
 
-      // 1. The patch, and the file it was made from.
-      await at('patch');
+    async function paintPatch() {
       const patch = keyed(codeAt(s.drawing, patchLines, PATCH_AT), 'patch');
-      const file = fileAt(s.drawing, BEFORE, FILE_AT, 'file');
+      file = fileAt(s.drawing, BEFORE, FILE_AT, 'file');
       const titles = [wordsAt(s.drawing, 'The patch', [PATCH_AT[0], LABEL_Y], { soft: true }), wordsAt(s.drawing, `${NAME}, as its author had it`, [FILE_AT[0], LABEL_Y], { soft: true })];
       await s.action({ add: [patch, ...titles], describe: `The patch: ${patchLines.join(' / ')}` });
-      await s.action({ add: [file.code, ...file.numbers], describe: () => `${NAME}, numbered from 1: ${(this.state.result ?? this.state.file).join(' / ')}` });
+      await s.action({ add: [file.code, ...file.numbers], describe: () => `${NAME}, numbered from 1: ${(canvas.state.result ?? canvas.state.file).join(' / ')}` });
+    }
 
-      // 2. The header's numbers: a brace on the file's lines the old side names, joined to the header at its tip.
-      await at('header');
+    async function paintHeader() {
       const outline = emphasised(keyed(new SurroundingRectangle(linesBox(PATCH_AT, 3, 3, widest(patchLines)), { buff: 0.04, cornerRadius: 0.08, stroke: accent, strokeWidth: 0.05 }), 'header:outline'), 'outlined: the hunk’s header');
-      const braceOn = (from: number, to: number) => new Brace(linesBox(FILE_AT, from, to, WIDE_FILE, { gutter: true }), [-1, 0], { stroke: ink, strokeWidth: 0.04 });
-      const brace = keyed(braceOn(hunk.oldStart, oldEnd), 'brace');
+      braceOn = (from: number, to: number) => new Brace(linesBox(FILE_AT, from, to, WIDE_FILE, { gutter: true }), [-1, 0], { stroke: ink, strokeWidth: 0.04 });
+      brace = keyed(braceOn(hunk.oldStart, oldEnd), 'brace');
       // The connector runs from the outlined header to the brace's tip: these numbers, these lines.
-      const from: Vec = [outline.box()![2], rowY(TOP, 2)];
-      const link = keyed(new Line(from, brace.tip(), { stroke: accent, strokeWidth: 0.05 }), 'link');
-      s.keep(outline, brace, link, { describe: () => `The header ${this.state.header} is outlined and joined to a brace on the file’s lines ${this.state.applied ? `${hunk.newStart} to ${newEnd}, its new side` : `${hunk.oldStart} to ${oldEnd}, its old side`}` });
-      await this.play(new Create(outline, { runTime: 0.5 }));
-      await this.play(new Create(link, { runTime: 0.4 }), new Create(brace, { runTime: 0.6 }));
+      from = [outline.box()![2], rowY(TOP, 2)];
+      link = keyed(new Line(from, brace.tip(), { stroke: accent, strokeWidth: 0.05 }), 'link');
+      s.keep(outline, brace, link, { describe: () => `The header ${canvas.state.header} is outlined and joined to a brace on the file’s lines ${canvas.state.applied ? `${hunk.newStart} to ${newEnd}, its new side` : `${hunk.oldStart} to ${oldEnd}, its old side`}` });
+      await canvas.play(new Create(outline, { runTime: 0.5 }));
+      await canvas.play(new Create(link, { runTime: 0.4 }), new Create(brace, { runTime: 0.6 }));
+    }
 
-      // 3. Applied to the author's own file: the patch's own hunk moves the lines.
-      await at('apply');
-      this.state = made;
+    async function paintApply() {
+      if (!made.applied) throw new Error("Expected the original patch to apply");
+      canvas.state = made;
       const author = file.edit(made);
       const brace2 = braceOn(hunk.newStart, newEnd);
-      await this.play(author.diff);
+      await canvas.play(author.diff);
       s.keep(author.after, ...author.extra);
-      await this.play(new Transform(brace, brace2, { runTime: 0.6 }), new Transform(link, new Line(from, brace2.tip(), { stroke: accent, strokeWidth: 0.05 }), { runTime: 0.6 }), ...author.extra.map(n => new FadeIn(n, { runTime: 0.4 })));
-      await at('yours');
-      this.state = before;
-      const mine = fileAt(s.drawing, copy, COPY_AT, 'copy');
+      await canvas.play(new Transform(brace, brace2, { runTime: 0.6 }), new Transform(link, new Line(from, brace2.tip(), { stroke: accent, strokeWidth: 0.05 }), { runTime: 0.6 }), ...author.extra.map(n => new FadeIn(n, { runTime: 0.4 })));
+    }
+
+    async function paintYours() {
+      canvas.state = before;
+      mine = fileAt(s.drawing, copy, COPY_AT, 'copy');
       const note = keyed(new Brace(linesBox(COPY_AT, changed, through, WIDE_FILE, { gutter: true }), [-1, 0], { stroke: soft, strokeWidth: 0.04 }), 'changed');
-      const noted = new Text(moved ? 'added' : 'changed', { fontSize: SIZE, color: soft, shaping: this.textShaping });
+      const noted = new Text(moved ? 'added' : 'changed', { fontSize: SIZE, color: soft, shaping: canvas.textShaping });
       note.putAtTip(noted, 0.12);
       // The hunk's old side, level with the lines the header names.
-      const cardAt: Vec = [CARD_X, rowY(TOP, hunk.oldStart - 1)];
+      cardAt = [CARD_X, rowY(TOP, hunk.oldStart - 1)];
       const card = keyed(codeAt(s.drawing, old, cardAt, accent), 'card');
       // The card and, from the next step, the frame around it and the file's lines move as one.
-      const probe = keyed(new Group(card), 'probe');
-      const expects = wordsAt(s.drawing, 'The hunk expects:', [CARD_X, rowY(TOP, hunk.oldStart - 2)], { soft: true });
-      await s.action({ draw: [mine.code, ...mine.numbers, note, noted], describe: () => `Your copy of ${NAME}, numbered from 1: ${(this.state.result ?? this.state.file).join(' / ')}. ${moved ? 'Lines 1 and 2 are marked added' : 'Line 2 is marked changed'}` });
-      await s.action({ add: [probe, expects], describe: () => `Beside the file, the three lines the hunk expects: ${old.join(' / ')}${this.state.tried ? `, framed with the file’s lines from line ${this.state.at ?? hunk.oldStart}` : `, level with line ${hunk.oldStart}`}` });
-      await at('search');
-      this.state = search;
+      probe = keyed(new Group(card), 'probe');
+      expects = wordsAt(s.drawing, 'The hunk expects:', [CARD_X, rowY(TOP, hunk.oldStart - 2)], { soft: true });
+      await s.action({ draw: [mine.code, ...mine.numbers, note, noted], describe: () => `Your copy of ${NAME}, numbered from 1: ${(canvas.state.result ?? canvas.state.file).join(' / ')}. ${moved ? 'Lines 1 and 2 are marked added' : 'Line 2 is marked changed'}` });
+      await s.action({ add: [probe, expects], describe: () => `Beside the file, the three lines the hunk expects: ${old.join(' / ')}${canvas.state.tried ? `, framed with the file’s lines from line ${canvas.state.at ?? hunk.oldStart}` : `, level with line ${hunk.oldStart}`}` });
+    }
+
+    async function paintSearch() {
+      canvas.state = search;
       const frameBox = linesBox(COPY_AT, hunk.oldStart, oldEnd, WIDE_FILE, { gutter: true });
       const frame = keyed(new SurroundingRectangle([frameBox[0], frameBox[1], CARD_X + WIDE_FILE * CHAR + 0.1, frameBox[3]], { buff: 0.03, cornerRadius: 0.1, stroke: accent, strokeWidth: 0.06 }), 'frame');
       probe.add(frame);
-      await this.play(new Create(frame, { runTime: 0.5 }), new FadeOut(expects, { runTime: 0.3 }));
+      await canvas.play(new Create(frame, { runTime: 0.5 }), new FadeOut(expects, { runTime: 0.3 }));
       // Where the search started: on a refusal the frame comes back to exactly this.
       probe.saveState();
       const moves = tried.slice(1).map((line, i) => probe.animate.shift([0, -(line - tried[i]!) * PITCH]));
-      await this.play(new Succession(moves), { runTime: 0.75 * moves.length });
-      if (!yours.applied) await this.play(new Transform(probe, 'saved', { runTime: 0.8 }));
-      await at('result');
-      this.state = yours;
+      await canvas.play(new Succession(moves), { runTime: 0.75 * moves.length });
+      if (!yours.applied) await canvas.play(new Transform(probe, 'saved', { runTime: 0.8 }));
+    }
+
+    async function paintResult() {
+      canvas.state = yours;
       if (yours.applied) {
         const { diff, after, extra } = mine.edit(yours);
         const says = stack(s.drawing, ['git apply -v says:', ...said.flatMap((l) => wrap(l, 22))], [1.3, rowY(TOP, 1)], { soft: false });
-        await this.play(new FadeOut(probe, { runTime: 0.3 }));
-        await this.play(diff, ...extra.map(n => new FadeIn(n, { runTime: 0.4 })));
+        await canvas.play(new FadeOut(probe, { runTime: 0.3 }));
+        await canvas.play(diff, ...extra.map(n => new FadeIn(n, { runTime: 0.4 })));
         s.keep(after, ...extra);
         await s.action({ add: says });
       } else {
@@ -191,40 +238,9 @@ export default explain({
         ].map((m, i) => emphasised(keyed(m, `differ:${i}`), 'outlined: the lines that differ'));
         const says = stack(s.drawing, said, [COPY_AT[0] - 1.2, rowY(TOP, copy.length + 0.6)], { mono: false });
         s.keep(differ[0]!, differ[1]!, { describe: `Outlined: ${copy[changed - 1]} in the file and ${old[row - 1]} in the hunk, the lines that differ` });
-        await this.play(...differ.map((m) => new Create(m, { runTime: 0.5 })));
+        await canvas.play(...differ.map((m) => new Create(m, { runTime: 0.5 })));
         await s.action({ add: says });
       }
-      // 7. The practical boundary: a copy where the hunk's lines occur in another section, nearer its line.
-      const misplaced = { ...landed, landed: section, meant: target } satisfies PatchState;
-      await at('wrong', {
-          example: misplaced,
-          draw: (st: typeof misplaced, s: DrawContext) => {
-            const { at } = st;
-            const shown = fileAt(s, st.result, COPY_AT, 'copy');
-            const box = linesBox(COPY_AT, at, at + hunk.newLines - 1, WIDE_FILE, { gutter: true });
-            const mark = emphasised(keyed(new SurroundingRectangle(box, { buff: 0.03, cornerRadius: 0.1, stroke: s.look.emphasis, strokeWidth: 0.06 }), 'landed'), 'outlined: the lines the patch changed');
-            const there = st.result.findIndex((l, i) => i > at && l === st.meant) + 1;
-            return new Group(shown.code, ...shown.numbers, mark,
-              stack(s, ['The patch landed here,', `in ${st.landed}`], [box[2] + 0.5, rowY(TOP, at - 0.5)]),
-              stack(s, [`The author meant ${st.meant},`, 'which is unchanged'], [box[2] + 0.5, rowY(TOP, there - 0.5)], { soft: true }));
-          } });
-
-      // 8. Replay the wider patch on the original lookalike. It now claims the top of the file.
-      if (wide.ok) throw new Error('The wider hunk must refuse this copy');
-      const widerPatch = { file: LOOKALIKE, header: header(WIDE), expected: oldSide(WIDE), tried: wide.tried, applied: wide.ok };
-      await at('guard', {
-        example: widerPatch,
-        draw: (st: typeof widerPatch, drawing: DrawContext) => {
-          const original = fileAt(drawing, st.file, COPY_AT, 'copy');
-          const expected = keyed(codeAt(drawing, st.expected, [CARD_X, TOP], drawing.look.emphasis), 'card');
-          const mark = emphasised(keyed(new SurroundingRectangle(
-            [COPY_AT[0] - 0.1, TOP - PITCH / 2, CARD_X + st.expected[0]!.length * CHAR + 0.1, TOP + PITCH / 2],
-            { buff: 0, cornerRadius: 0.06, stroke: drawing.look.bad, strokeWidth: 0.05 },
-          ), 'mismatch'), 'outlined: the two section headings on line 1');
-          return new Group(original.code, ...original.numbers, expected, mark,
-            wordsAt(drawing, 'Your copy', [COPY_AT[0], LABEL_Y], { soft: true }),
-            wordsAt(drawing, 'Hunk expects', [CARD_X, LABEL_Y], { soft: true }));
-        } });
-    });
+    }
   },
 });

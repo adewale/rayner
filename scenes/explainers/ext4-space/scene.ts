@@ -1,7 +1,10 @@
+import type { Diagram } from '../../../explain/index.ts';
+import type { Card } from '../../../explain/drawing.ts';
+import type { Group, Mobject } from '../../../src/index.ts';
 import { FadeOut } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
 import { explain } from '../../../explain/index.ts';
-import { illustrate } from '../lib/production.ts';
+import { studio } from '../lib/production.ts';
 import { regionBox, mermaid, having } from '../../../explain/index.ts';
 import type { DiagramPicture } from '../../../explain/index.ts';
 import type { View } from '../lib/production.ts';
@@ -154,6 +157,7 @@ export default explain({
     const held = sp.root + sp.kernel;
     const gib = (blocks: number) => `${((blocks * BLOCK) / 2 ** 30).toFixed(1)} GiB`;
     say('df', {
+      render: paintDf,
       title: `A new ${name} disk: users can write only ${of(sp.users)} of it`,
       line: `Predict: you haven’t added files yet. Where did ${size === '1g' ? bytesOf(gone) : gib(gone)} go?`,
       predict: { options: ['Mostly free but reserved', 'Mostly in use'], answer: held > l.metadata ? 'Mostly free but reserved' : 'Mostly in use' },
@@ -163,6 +167,7 @@ export default explain({
     const kernelDrawn = names.includes('Kernel reserve');
     const ratio = times(sp.root, l.metadata);
     say('reserve', {
+      render: paintReserve,
       title: `Answer: ${sp.percent}% is held back for root, ${ratio} all the metadata`,
       line: `Which needs more space, file records (inode tables) or the recovery log (journal)?`,
       predict: { options: ['Inode tables', 'Journal'], answer: l.inodeTables > l.journal ? 0 : 1, reveal: 'journal' },
@@ -173,6 +178,7 @@ export default explain({
     // ------------------------------------------------------------------ inode tables
     const perInode = l.inodeRatio / 1024;
     say('inodes', {
+      render: paintInodes,
       title: `Inode tables are ${ofMeta(l.inodeTables)} of the metadata`,
       line: `One ${INODE_SIZE}-byte inode per ${perInode} KiB of disk: ${grouped(l.inodes)} inodes.`,
       // mke2fs.c:1433-1443 size types; mke2fs.conf.in:7, 24-29 inode_ratio; mke2fs.c:2811-2812.
@@ -180,6 +186,7 @@ export default explain({
         l.inodes,
       )} inodes of ${INODE_SIZE} bytes, in tables set aside now: ${grouped(l.inodeTables)} blocks, ${of(l.inodeTables)} of the disk.` });
     say('journal', {
+      render: paintJournal,
       title:
         l.journal === 262144
           ? `The journal stops growing at 1 GiB`
@@ -190,6 +197,7 @@ export default explain({
         l.journal,
       )} blocks, ${bytesOf(l.journal)}: ${ofMeta(l.journal)} of the metadata and ${of(l.journal)} of the disk.` });
     say('other', {
+      render: paintOther,
       kind: 'detail',
       title: `The other ${grouped(l.other)} blocks: copies, bitmaps and the first files`,
       line: `Superblock copies in ${l.superGroups} of ${grouped(l.groups)} groups; two bitmaps in every group.`,
@@ -202,7 +210,8 @@ export default explain({
     const gained = chosen.users - sp.users;
     if (m !== DEFAULT_RESERVE) {
       say('chosen', {
-          title: `With -m ${m}, users can write ${of(chosen.users)}`,
+        render: paintChosen,
+        title: `With -m ${m}, users can write ${of(chosen.users)}`,
           line:
             m === 0
               ? `Only the kernel’s ${grouped(chosen.kernel)} blocks are held back; users gain ${bytesOf(gained)}.`
@@ -215,6 +224,7 @@ export default explain({
     // ------------------------------------------------------------------ three sizes
     const share = (x: Space, n: number) => percent(n, x.layout.blocks);
     say('sizes', {
+      render: paintSizes,
       title: `At -m ${m}, users can write ${all.map((a) => share(a.x, a.x.users)).join(', ')} of ${all.map((a) => a.label).join(', ')}`,
       line: `Metadata falls from ${all.map((a) => share(a.x, a.x.layout.metadata)).join(' to ')} of the disk as disks grow.`,
       caption: `Metadata shrinks as a share of the disk, from ${all.map((a) => share(a.x, a.x.layout.metadata)).join(' to ')}, because the journal stops at 1 GiB and larger disks get fewer inodes per byte. ${
@@ -223,26 +233,33 @@ export default explain({
           : `A ${m}% reserve grows with the disk: at 20 TiB it is ${bytesOf(all[2]!.x.root)}, ${times(all[2]!.x.root, all[2]!.x.layout.metadata)} the metadata. At -m 0 those blocks go to users. The metadata stays put.`
       }` });
 
-    illustrate(this, async function (s, at) {
-      const mark = (view: View, slice: string, as = 'this step') => {
-        return s.action({ shown: { ...this.shown, marks: { [`slice:${slice}`]: { color: s.look.emphasis, as } } }, runTime: 0.45 });
-      };
-      const whole = (slices: Slice[], label = name) => ({ source: pie(names, `Every 4 KiB block of ${label}`, slices) });
-      // The opening pie names only what df shows: what users can write, and what they cannot.
-      const openPie: Slice[] = [
-        { label: 'Not available', value: gone },
-        { label: 'Users can write', value: sp.users },
-      ];
+    const { scene: canvas, stage: s } = studio(this);
+    const mark = (view: View, slice: string, as = 'this step') => {
+      return s.action({ shown: { ...canvas.shown, marks: { [`slice:${slice}`]: { color: s.look.emphasis, as } } }, runTime: 0.45 });
+    };
+    const whole = (slices: Slice[], label = name) => ({ source: pie(names, `Every 4 KiB block of ${label}`, slices) });
+    // The opening pie names only what df shows: what users can write, and what they cannot.
+    const openPie: Slice[] = [
+      { label: 'Not available', value: gone },
+      { label: 'Users can write', value: sp.users },
+    ];
+    const answerSource = (state: Ext4State) => whole(state.reserve?.pie ?? field(state, 'df').pie, state.disk.label);
+    let disk: Diagram;
+    let answerView: View<Group, Ext4State, Ext4Shown>;
+    let side: { at: Box; size: number; };
+    let parts: View<Mobject, Ext4State, Ext4Shown>;
+    let inodeCard: View<Card, Ext4State, Ext4Shown>;
+    let journalCard: View<Card, Ext4State, Ext4Shown>;
+
+    async function paintDf() {
       const drawAnswer = await s.prepareDiagrams([whole(openPie), whole(breakdown)], { box: PIE });
-      const answerSource = (state: Ext4State) => whole(state.reserve?.pie ?? field(state, 'df').pie, state.disk.label);
-      await at('df');
-      this.state.df = { blocks: l.blocks, users: sp.users, gone, pie: openPie };
-      const disk = await s.show(answerSource(this.state), { box: PIE });
-      const answerView = await s.action({ add: (state, _, shown) => drawAnswer(answerSource(state), shown), runTime: 0 });
+      canvas.state.df = { blocks: l.blocks, users: sp.users, gone, pie: openPie };
+      disk = await s.show(answerSource(canvas.state), { box: PIE });
+      answerView = await s.action({ add: (state, _, shown) => drawAnswer(answerSource(state), shown), runTime: 0 });
       // Compare the picture the animation landed on with a fresh source selected from state.
       answerView.current.become(disk.picture());
       disk.showBy(answerView);
-      const side = { at: CARD, size: SIZE };
+      side = { at: CARD, size: SIZE };
       await s.card(state => {
         const { disk, df } = having(state, 'df');
         return { ...side, title: 'statfs after mkfs.ext4', rows: [
@@ -252,9 +269,11 @@ export default explain({
           ['Not available', `${grouped(df.gone)} blocks`],
         ] };
       });
-      await at('reserve');
+    }
+
+    async function paintReserve() {
       await s.action({ draw: disk });
-      this.state.reserve = {
+      canvas.state.reserve = {
         root: sp.root,
         kernel: sp.kernel,
         metadata: l.metadata,
@@ -265,11 +284,11 @@ export default explain({
       // Not available splits into its three parts, re-coloured from the answer's own config.
       s.liveDiagram(disk);
       await disk.morph(
-        answerSource(this.state),
+        answerSource(canvas.state),
         {
           ops: [
             { kind: 'rename_slice', from: 'Not available', to: 'Metadata' },
-            { kind: 'set_slice_value', label: 'Metadata', value: this.state.reserve.metadata },
+            { kind: 'set_slice_value', label: 'Metadata', value: field(canvas.state, 'reserve').metadata },
             ...breakdown.slice(2)
               .map((x) => ({ kind: 'add_slice', label: x.label, value: x.value })),
           ],
@@ -291,22 +310,24 @@ export default explain({
           ['Root / metadata', times(reserve.root, reserve.metadata)],
         ] };
       });
-      await at('inodes');
-      this.state.inodes = {
+    }
+
+    async function paintInodes() {
+      canvas.state.inodes = {
         type: l.type,
         inodeRatio: l.inodeRatio,
         inodes: l.inodes,
         inodeTables: l.inodeTables,
         pie: metadataPie(l),
       };
-      this.shown = {};
-      const slices = this.state.inodes.pie;
+      canvas.shown = {};
+      const slices = canvas.state.inodes.pie;
       const metadata = await s.action({ draw: s.show({
-        source: pie(slices.map(x => x.label), `The ${grouped(this.state.reserve.metadata)} metadata blocks`, slices),
+        source: pie(slices.map(x => x.label), `The ${grouped(field(canvas.state, 'reserve').metadata)} metadata blocks`, slices),
       }, { box: PIE }) });
-      const parts = s.diagramView(metadata, (_, shown) => shown);
+      parts = s.diagramView(metadata, (_, shown) => shown);
       await mark(parts, 'Inode tables');
-      const inodeCard = await s.card(state => {
+      inodeCard = await s.card(state => {
         const { inodes, df } = having(state, 'inodes', 'df');
         return { ...side, title: 'Inode tables', rows: [
           ['Size type', inodes.type],
@@ -317,29 +338,29 @@ export default explain({
           ['Of the disk', percent(inodes.inodeTables, df.blocks)],
         ] };
       });
+    }
 
-      // ------------------------------------------------------------------ journal
-      await at('journal');
+    async function paintJournal() {
       // The last card goes (the pie, shown by its view, stays), and the pie marks this step's slice.
-      await this.play(new FadeOut(inodeCard, { runTime: 0.3 }));
+      await canvas.play(new FadeOut(inodeCard, { runTime: 0.3 }));
       await mark(parts, 'Journal');
       // The table's rows from the model: each step's first disk size and its journal.
       const steps = JOURNAL_STEPS.map((b) => [`From ${bytesOf(b)}`, bytesOf(journalBlocks(b))] as [string, string]);
-      this.state.journal = { journal: l.journal };
+      canvas.state.journal = { journal: l.journal };
       // The table is the same in every scenario; its lit row, in `shown`, is the step this disk's blocks reach.
-      const journalCard = await s.card((state, shown) => ({
+      journalCard = await s.card((state, shown) => ({
         ...side, title: 'Journal by disk size', rows: steps, key: 'journal',
         lit: shown.journalRow ? { row: shown.journalRow, as: state.disk.label } : null,
       }));
-      await s.action({ shown: { ...this.shown, journalRow: steps[JOURNAL_STEPS.findLastIndex(b => b <= l.blocks)]![0] }, runTime: 0.4 });
+      await s.action({ shown: { ...canvas.shown, journalRow: steps[JOURNAL_STEPS.findLastIndex(b => b <= l.blocks)]![0] }, runTime: 0.4 });
+    }
 
-      // ------------------------------------------------------------------ the rest
-      await at('other');
-      await this.play(new FadeOut(journalCard, { runTime: 0.3 }));
+    async function paintOther() {
+      await canvas.play(new FadeOut(journalCard, { runTime: 0.3 }));
       await mark(parts, 'Other metadata');
       // The descriptor blocks in each copy, which the card's "Blocks a copy" row adds up.
-      this.state.descBlocks = l.descBlocks;
-      this.state.other = {
+      canvas.state.descBlocks = l.descBlocks;
+      canvas.state.other = {
         groups: l.groups,
         superGroups: l.superGroups,
         superCopies: l.superCopies,
@@ -360,25 +381,24 @@ export default explain({
           ['Of the disk', percent(other.other, df.blocks)],
         ] };
       });
+    }
 
-      // ------------------------------------------------------------------ the chosen reserve
-      if (m !== DEFAULT_RESERVE) {
-        await at('chosen');
-        this.shown = {};
+    async function paintChosen() {
+        canvas.shown = {};
         const adjusted = await s.action({ draw: s.show(whole(breakdown), { box: PIE }) });
-        this.state.chosen = {
+        canvas.state.chosen = {
           percent: m,
           root: chosen.root,
           users: chosen.users,
           gained,
           pie: wholePie(chosen, 'users'),
         };
-        this.state.chosenKernel = chosen.kernel;
+        canvas.state.chosenKernel = chosen.kernel;
         const users = { kind: 'set_slice_value', label: 'Users can write', value: chosen.users };
         const ops = m === 0
           ? [{ kind: 'remove_slice', label: 'Root reserve' }, users]
           : [users, { kind: 'set_slice_value', label: 'Root reserve', value: chosen.root }];
-        await adjusted.morph(whole(this.state.chosen.pie), { ops });
+        await adjusted.morph(whole(canvas.state.chosen.pie), { ops });
         await mark(s.diagramView(adjusted, (_, shown) => shown), 'Users can write', 'changed');
         await s.card(state => {
           const { chosen, chosenKernel, df, reserve } = having(state, 'chosen', 'chosenKernel', 'df', 'reserve');
@@ -392,14 +412,15 @@ export default explain({
             ['Gained', bytesOf(chosen.gained)],
           ] };
         });
-      }
-      await at('sizes');
-      this.shown = {};
-      this.state.sizes = Object.fromEntries(
+    }
+
+    async function paintSizes() {
+      canvas.shown = {};
+      canvas.state.sizes = Object.fromEntries(
         all.map((a) => [a.k, { metadata: a.x.layout.metadata, root: a.x.root, users: a.x.users }]),
       );
       // Each disk's blocks, the whole its shares are of.
-      this.state.sizeBlocks = Object.fromEntries(all.map((a) => [a.k, a.x.layout.blocks]));
+      canvas.state.sizeBlocks = Object.fromEntries(all.map((a) => [a.k, a.x.layout.blocks]));
       await s.action({ draw: s.card(state => {
         const { sizes, sizeBlocks, disk } = having(state, 'sizes', 'sizeBlocks');
         return {
@@ -412,6 +433,6 @@ export default explain({
           }),
         };
       }) });
-    });
+    }
   },
 });

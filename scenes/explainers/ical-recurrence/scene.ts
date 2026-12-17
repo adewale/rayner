@@ -1,6 +1,9 @@
+import type { View } from '../lib/production.ts';
+import type { Diagram } from '../../../explain/index.ts';
+import type { CodeBlock } from '../../../explain/drawing.ts';
 import { Group, Text, diffLines } from '../../../src/index.ts';
 import type { Box, MatchKey, Mobject } from '../../../src/index.ts';
-import { illustrate } from '../lib/production.ts';
+import { studio } from '../lib/production.ts';
 import { explain, setting } from '../../../explain/index.ts';
 import { card, code } from '../../../explain/drawing.ts';
 import type { DrawContext, DiagramPicture } from '../../../explain/index.ts';
@@ -106,6 +109,7 @@ export default explain({
 
     // ------------------------------------------------------------------ series
     say('series', {
+      render: paintSeries,
       title: 'A weekly stand-up is stored as one VEVENT',
       line: 'DTSTART is the first meeting; RRULE with COUNT=6 makes six.',
       // RFC 5545 §3.3.10, lines 2272–2274: COUNT; DTSTART counts as the first occurrence.
@@ -114,6 +118,7 @@ export default explain({
 
     // ------------------------------------------------------------------ invite
     say('invite', {
+      render: paintInvite,
       title: 'Inviting Bob to one meeting stores a second VEVENT',
       line: `RECURRENCE-ID ${GUEST_MEETING} ties Bob’s invitation to an existing date.`,
       // RFC 5545 §3.8.4.4, lines 6294–6306: UID names the set, RECURRENCE-ID one instance, by its original start.
@@ -123,6 +128,7 @@ export default explain({
     // ------------------------------------------------------------------ change
     const guestMeeting = bob.meetings.find(m => m.slot === GUEST_MEETING);
     say('change', {
+      render: paintChange,
       predict: {
         prompt: 'Rebuild week three using only what Bob received. What remains on this server?',
         options: ['Meeting', 'Cancelled meeting', 'No entry'],
@@ -189,6 +195,7 @@ export default explain({
     };
     const schemaStep = () => {
       say('schema', {
+        render: paintSchema,
         kind: 'detail' as const,
         title: 'One UID: at most one master, any number of overrides',
         line: 'At a line’s end, a bar is one, a circle zero, a crow’s foot many.',
@@ -208,6 +215,7 @@ export default explain({
       copiesStep();
       schemaStep();
       say('copy', {
+        render: paintCopy,
         title: `Alice’s copy: ${counted(n.vevents, 'VEVENT', { words: true })}, one UID`,
         line: `${n.masters ? 'One master' : 'No master'} and ${counted(n.overrides, 'override', { words: true })}; her calendar shows ${numberWord(copyState.meetings.length)} meetings.`,
         caption: `The server stores Alice’s object as her app saved it: ${parts}, ${n.vevents > 1 ? 'all ' : ''}with UID standup. The notes on the schema count each part, and parts her copy lacks are dimmed. Bob’s copy is different: ${answer}.`,
@@ -258,6 +266,7 @@ export default explain({
     }
 
     say('server', {
+      render: paintServer,
       kind: 'detail' as const,
       title: 'The server refuses a second master or a second RRULE',
       line: 'It answers 415, though RFC 5545 says just that RRULE SHOULD NOT repeat.',
@@ -267,12 +276,17 @@ export default explain({
         'Baïkal, running sabre/dav, checks each object saved to it and answers 415 to two VEVENTs without RECURRENCE-ID or to two RRULEs in one VEVENT. RFC 5545 recommends against a repeated RRULE, saying it SHOULD NOT occur, but does not forbid it; sabre is stricter, so the RRULE line now allows at most one. Bob’s copy, with no master, is accepted.',
     });
 
-    illustrate(this, async function (s, at) {
-      await at('series');
-      this.state.series = calendarObject(SERIES);
-      const masterLength = lines(SERIES).length;
+    const { scene: canvas, stage: s } = studio(this);
+    let masterLength: number;
+    let codeView: View<CodeBlock, IcalState, DiagramPicture>;
+    let updateCalendar: (state: IcalState, runTime: number) => PromiseLike<void>;
+    let drawn: Diagram;
+
+    async function paintSeries() {
+      canvas.state.series = calendarObject(SERIES);
+      masterLength = lines(SERIES).length;
       // Only the latest edit contributes added lines.
-      const codeView = await s.code(st => {
+      codeView = await s.code(st => {
         const history = [field(st, 'series'), st.invite, st.change].filter(v => v !== undefined);
         const versions = history.map(v => lines(v.components));
         const current = versions.at(-1)!;
@@ -300,26 +314,27 @@ export default explain({
         };
       });
       // A single edit changes both the stored object and the six-week projection.
-      const updateCalendar = (state: IcalState, runTime: number) =>
+      updateCalendar = (state: IcalState, runTime: number) =>
         s.action({ state, runTime, match: sameWords, staged: false });
+    }
 
-      await at('invite');
-      await updateCalendar({ ...this.state, invite: calendarObject(INVITED) }, 0.45);
-      await at('change');
-      await updateCalendar({ ...this.state, change: { ...alice, change } }, change === 'none' ? 0.3 : 0.45);
+    async function paintInvite() {
+      await updateCalendar({ ...canvas.state, invite: calendarObject(INVITED) }, 0.45);
+    }
+
+    async function paintChange() {
+      await updateCalendar({ ...canvas.state, change: { ...alice, change } }, change === 'none' ? 0.3 : 0.45);
       if (change === 'none') s.opening(...codeView.current.code.lines.slice(0, masterLength));
+    }
 
-      // Only the organiser's copy counts VEVENTs on the schema. The guest
-      // first needs a separate view of the one stored override.
-      if (copy === 'guest') await at('copy');
-      await at('copies');
-      await at('schema');
-      const drawn = await s.action({ draw: s.show({ source: erSource('rfc') }, { box: FULL }) });
-      this.state.schema = { relations: schema('rfc') };
+    async function paintSchema() {
+      drawn = await s.action({ draw: s.show({ source: erSource('rfc') }, { box: FULL }) });
+      canvas.state.schema = { relations: schema('rfc') };
       s.diagramView(drawn, (_st, shown) => shown);
-      if (copy === 'organiser') {
-        await at('copy');
-        this.state.copy = copyState;
+    }
+
+    async function paintCopy() {
+        canvas.state.copy = copyState;
         const entities = [
           ['MASTER', n.masters, 'master'], ['OVERRIDE', n.overrides, 'override'],
           ['RRULE', n.rrules, 'RRULE'], ['EXDATE', n.exdates, 'EXDATE'],
@@ -330,9 +345,9 @@ export default explain({
             id: 'entity:' + id, text: k ? counted(k, word) : `no ${word}`, side: 'above' as const,
           })),
         } });
-      }
+    }
 
-      await at('server');
+    async function paintServer() {
       const refused = Object.fromEntries(
         (['two masters', 'two RRULEs', 'override only'] as const).map((k) => [
           k,
@@ -344,7 +359,7 @@ export default explain({
       const rule = relations.find(r => r.to === 'RRULE')!;
       const ops = [
         // erSource puts the RRULE relationship last.
-        { kind: 'remove_relation', index: field(this.state, 'schema').relations.length - 1 },
+        { kind: 'remove_relation', index: field(canvas.state, 'schema').relations.length - 1 },
         { kind: 'add_relation', from: rule.from, to: rule.to, leftCard: rule.left, rightCard: rule.right, label: rule.label },
       ] as const;
       // The notes and dimming go first, since the live schema the morph moves shows neither; it takes the edit, then its view shows it again.
@@ -356,7 +371,7 @@ export default explain({
           { id: 'entity:RRULE', text: 'a second one: 415', side: 'above' as const },
         ],
       } });
-      this.state.server = { relations, refused };
-    });
+      canvas.state.server = { relations, refused };
+    }
   },
 });

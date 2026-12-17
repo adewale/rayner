@@ -77,6 +77,8 @@ To [change one assumption](docs/VIEWS.md#change-one-assumption), the analemma us
 
 For a [sunset](docs/VIEWS.md#one-clock-several-pictures), pick the street, map and graph once. The next step can advance the clock with `stateAt` or let readers control it with `events` and `next`. Give a change its own link when a reader will want to pause, compare or revisit it.
 
+A drawing can travel between explanations. In [Hanoi](scenes/tutorial/hanoi/picture.ts), `tower` draws the pegs, describes their contents and knows how to lift a disk over a peg. The [narrative](scenes/tutorial/hanoi/scene.ts) just selects `draw: tower` and sends legal moves. Remove the lift and the same argument still plays. [Composing representations](docs/VIEWS.md#composing-representations) shows how to replace the path or add another viewpoint.
+
 ## Start with what you have
 
 **State → operation → new state → observable difference.** For a first picture, give each step a stable link name, a title, a caption and the values the reader needs. To try a shorter version of the [sorting starter](scenes/tutorial/sort/scene.ts), keep everything through the line that sets `numeric` in `narrative(say, options)` and replace the rest of that method with this code.

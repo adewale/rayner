@@ -5,6 +5,7 @@ export type { FollowSpec } from './state.ts';
 export { Machine, refuse, isRefusal } from './machine.ts';
 export type { MachineSpec, MotionRule, Transition, Refusal } from './machine.ts';
 export type { Choreography } from './choreograph.ts';
+export type { Representation, AnimationPolicy } from './representation.ts';
 export { explain } from './stage.ts';
 export type { DrawContext } from './draw-context.ts';
 export type { StageOptions, StageRegion, Describe, StagedStep, DiagramPicture } from './stage.ts';

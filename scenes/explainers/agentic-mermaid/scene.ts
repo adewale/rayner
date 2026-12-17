@@ -1,7 +1,8 @@
+import type { CodeBlock } from '../../../explain/drawing.ts';
 import { Group, Text, keyed } from '../../../src/index.ts';
 import type { Box, Mobject } from '../../../src/index.ts';
 import { explain } from '../../../explain/index.ts';
-import { illustrate } from '../lib/production.ts';
+import { studio } from '../lib/production.ts';
 import { setting, regionBox, having } from '../../../explain/index.ts';
 import type { Diagram, DiagramPicture, PictureNote } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
@@ -108,6 +109,7 @@ export default explain({
       missing = edit === 'missing',
       swapped = edit === 'swapped';
     say('source', {
+      render: paintSource,
       title: swapped
         ? 'This diagram sends a cache hit to the database'
         : missing
@@ -131,6 +133,7 @@ export default explain({
       ['Database is reachable', 'C[Database]'],
     ] as const;
     say('verify', {
+      render: paintVerify,
       predict: {
         prompt: 'Two diagrams differ only in which arrow says yes. Which test catches a hit going to Database?',
         options: assertions.map(([label]) => label),
@@ -147,138 +150,144 @@ export default explain({
         ? `${UNLABELED}. ${NAMING} Both arrows still render. ${answer}.`
         : `Both exits carry labels and the diagram renders. Follow yes to ${swapped ? 'Database, even though a cache hit should go straight to Reply' : 'Reply, exactly where a cache hit should go'}. Look at the last line of the report. ${answer}.` });
     say('broken', {
-        kind: 'detail',
-        title: 'Cut the end off an edge, and verify returns ok: false',
-        line: 'With no node at the end of its last arrow, can this source be drawn at all?',
-        caption: `Compare the last line with the original edge to Database. Its arrow has no destination. This pinned renderer cannot draw it, so RENDER_FAILED makes ok false. UNSUPPORTED_SYNTAX identifies the dangling edge. The failure establishes a rendering problem without needing to know what a cache should do.` });
+      example: { broken: { source: BROKEN[edit], ...BROKEN_REPORT } }, draw: brokenPicture,
+      kind: 'detail',
+      title: 'Cut the end off an edge, and verify returns ok: false',
+      line: 'With no node at the end of its last arrow, can this source be drawn at all?',
+      caption: `Compare the last line with the original edge to Database. Its arrow has no destination. This pinned renderer cannot draw it, so RENDER_FAILED makes ok false. UNSUPPORTED_SYNTAX identifies the dangling edge. The failure establishes a rendering problem without needing to know what a cache should do.` });
     if (swapped) {
       say('flagged', {
-          kind: 'detail',
-          title: 'Two arrows without labels produce two warnings',
-          line: 'Both arrows have destinations. Can the renderer draw them without labels?',
-          caption: `${UNLABELED}. ${NAMING} The warnings identify the unlabelled paths to Reply and Database. The diagram still renders, so ok stays true. A missing label is structural information the verifier can detect. Choosing the correct label needs task knowledge.` });
+        render: paintFlagged,
+        kind: 'detail',
+        title: 'Two arrows without labels produce two warnings',
+        line: 'Both arrows have destinations. Can the renderer draw them without labels?',
+        caption: `${UNLABELED}. ${NAMING} The warnings identify the unlabelled paths to Reply and Database. The diagram still renders, so ok stays true. A missing label is structural information the verifier can detect. Choosing the correct label needs task knowledge.` });
     }
     if (missing) {
       say('repair', {
-          kind: 'detail',
-          title: 'Two set_label operations clear both warnings',
-          line: 'Each operation names the edge it changes by its id.',
-          caption: 'With both destinations intact, set_label changes the label of a named edge. Here yes goes on A->B#0 and no on A->C#0, removing the missing-label warnings. The warning disappears as soon as the arrows have names. Swapping those names will show how much the check understood.' });
+        render: paintRepair,
+        kind: 'detail',
+        title: 'Two set_label operations clear both warnings',
+        line: 'Each operation names the edge it changes by its id.',
+        caption: 'With both destinations intact, set_label changes the label of a named edge. Here yes goes on A->B#0 and no on A->C#0, removing the missing-label warnings. The warning disappears as soon as the arrows have names. Swapping those names will show how much the check understood.' });
     }
     say('meaning', {
+      render: paintMeaning,
       title: 'Two clean reports. Which diagram handles a hit?',
       line: 'Follow yes. Only one path takes a hit straight to Reply.',
       caption: `${edit === 'complete' ? NAMING + ' ' : ''}The endpoints match. The two labels trade places. Both get ok: true with no warnings. Follow yes one arrow. It ends at Database on the left and Reply on the right. Only the right passes the hit test. Imagine sending both paths to Reply. The hit test still passes. Trace no as well. A miss must reach Database.` });
     say('history', {
+      render: paintHistory,
       kind: 'detail',
       title: 'The saved report still says the task was not checked',
       line: 'Three commits in order, the last with the verifier’s findings.',
       caption: `The history keeps source, edit and checked snapshot as separate commits. The snapshot records what this renderer drew and the findings it returned, including taskCorrectness: not-checked. To decide whether a cache hit really bypasses the database, we still have to follow the yes arrow.` });
 
-    illustrate(this, async function (s, at) {
-      const first = FIRST[edit],
-        broken = BROKEN[edit];
-      /** A code panel; `lit` puts its bar on line i or lines [a, b]. */
-      const block = (lines: readonly string[], fontSize = 0.3, at: Box = SIDE, lit?: number | [number, number]) =>
-        code(s.drawing, lines, { at, size: fontSize, ...(lit != null ? { lit: { lines: lit } } : {}) });
-      /** Side panels share one left edge and one gap, stacked and centred beside the diagram. */
-      const stack = (...panels: Mobject[]) => {
-        const total = panels.reduce((h, p) => h + p.height(), 0) + GAP * (panels.length - 1);
-        let top = (SIDE[1] + SIDE[3]) / 2 + total / 2;
-        for (const p of panels) {
-          p.moveTo([SIDE[0], top], [-1, 1]);
-          top -= p.height() + GAP;
-        }
-        return panels;
-      };
+    const { scene: canvas, stage: s } = studio(this);
+    const first = FIRST[edit];
+    /** A code panel; `lit` puts its bar on line i or lines [a, b]. */
+    const block = (lines: readonly string[], fontSize = 0.3, at: Box = SIDE, lit?: number | [number, number]) =>
+      code(s.drawing, lines, { at, size: fontSize, ...(lit != null ? { lit: { lines: lit } } : {}) });
+    /** Side panels share one left edge and one gap, stacked and centred beside the diagram. */
+    const stack = (...panels: Mobject[]) => {
+      const total = panels.reduce((h, p) => h + p.height(), 0) + GAP * (panels.length - 1);
+      let top = (SIDE[1] + SIDE[3]) / 2 + total / 2;
+      for (const p of panels) {
+        p.moveTo([SIDE[0], top], [-1, 1]);
+        top -= p.height() + GAP;
+      }
+      return panels;
+    };
 
-      // Bind a diagram to its source once. Only the two simultaneous pictures need separate key spaces.
-      const annotate = (d: Diagram, slot: Slot = 'main') => {
-        this.state.sources[slot] = d.spec.source;
-        this.shown[slot] = slot === 'wrong' || slot === 'right' ? { prefix: slot + ':' } : {};
-        s.diagramView(d, (state, shown) => {
-          if (state.sources[slot] !== d.spec.source) throw new Error(`Unexpected source for ${slot}`);
-          return shown[slot]!;
-        });
-        return async (change: DiagramPicture, runTime = 0.45) => {
-          await s.action({ shown: { ...this.shown, [slot]: { ...this.shown[slot], ...change } }, staged: false, runTime });
-        };
+    // Bind a diagram to its source once. Only the two simultaneous pictures need separate key spaces.
+    const annotate = (d: Diagram, slot: Slot = 'main') => {
+      canvas.state.sources[slot] = d.spec.source;
+      canvas.shown[slot] = slot === 'wrong' || slot === 'right' ? { prefix: slot + ':' } : {};
+      s.diagramView(d, (state, shown) => {
+        if (state.sources[slot] !== d.spec.source) throw new Error(`Unexpected source for ${slot}`);
+        return shown[slot]!;
+      });
+      return async (change: DiagramPicture, runTime = 0.45) => {
+        await s.action({ shown: { ...canvas.shown, [slot]: { ...canvas.shown[slot], ...change } }, staged: false, runTime });
       };
-      const reportLines = (r: ReturnType<typeof reportOf>) => [
-        `verify(flow).ok: ${r.ok}`,
-        `warnings: ${r.warnings.length}`,
-        ...r.warnings.flatMap((w) => [`  ${w.code}`, `    edge ${w.edge}`]),
-        `taskCorrectness: ${r.taskCorrectness}`,
-      ];
-      /** Each edge's name, said on the edge: the one to Reply above, the one to Database below. */
-      const edgeNames = (d: Diagram): PictureNote[] =>
-        d.snapshot.parts.filter((p) => p.role === 'edge').map((p) => ({ id: p.id, text: p.id.replace(/^edge:/, ''), side: p.to === 'B' ? 'above' : 'below' }));
+    };
+    const reportLines = (r: ReturnType<typeof reportOf>) => [
+      `verify(flow).ok: ${r.ok}`,
+      `warnings: ${r.warnings.length}`,
+      ...r.warnings.flatMap((w) => [`  ${w.code}`, `    edge ${w.edge}`]),
+      `taskCorrectness: ${r.taskCorrectness}`,
+    ];
+    /** Each edge's name, said on the edge: the one to Reply above, the one to Database below. */
+    const edgeNames = (d: Diagram): PictureNote[] =>
+      d.snapshot.parts.filter((p) => p.role === 'edge').map((p) => ({ id: p.id, text: p.id.replace(/^edge:/, ''), side: p.to === 'B' ? 'above' : 'below' }));
 
-      const mark = (parts: string[], as: string) =>
-        Object.fromEntries(parts.map(part => [part, { color: s.look.emphasis, as }]));
-      const showWarnings = async (d: Diagram, update: ReturnType<typeof annotate>, report: ReturnType<typeof reportOf>) => {
-        await update({ notes: edgeNames(d) }, 0.35);
-        await update({ marks: mark(['A', ...report.warnings.map(w => w.part)], 'flagged') });
-      };
-      const follow = async (d: Diagram, update: ReturnType<typeof annotate>, hit: ReturnType<typeof hitOf>) => {
-        await d.walk([[hit.from, hit.to]]);
-        const color = hit.node === 'Reply' ? s.look.good : s.look.bad;
-        await update({ marks: { [hit.edge]: { color, as: `yes, to ${hit.node}` } } });
-      };
+    const mark = (parts: string[], as: string) =>
+      Object.fromEntries(parts.map(part => [part, { color: s.look.emphasis, as }]));
+    const showWarnings = async (d: Diagram, update: ReturnType<typeof annotate>, report: ReturnType<typeof reportOf>) => {
+      await update({ notes: edgeNames(d) }, 0.35);
+      await update({ marks: mark(['A', ...report.warnings.map(w => w.part)], 'flagged') });
+    };
+    const follow = async (d: Diagram, update: ReturnType<typeof annotate>, hit: ReturnType<typeof hitOf>) => {
+      await d.walk([[hit.from, hit.to]]);
+      const color = hit.node === 'Reply' ? s.look.good : s.look.bad;
+      await update({ marks: { [hit.edge]: { color, as: `yes, to ${hit.node}` } } });
+    };
+    let d: Diagram;
+    let main: (change: DiagramPicture, runTime?: number) => Promise<void>;
+    let sourceAt: (st: MermaidState) => CodeBlock;
+    let pair: NonNullable<MermaidState['comparison']>;
 
-      await at('source');
-      const d = await s.show({ source: first }, { box: 'main' });
-      const main = annotate(d);
+    // A source the renderer cannot draw: its text, the pinned verifier's report on it, the line that breaks it.
+    function brokenPicture(st: { broken: typeof BROKEN_REPORT & { source: string } }) {
+      // The line that breaks it in focus.
+      const source = block(st.broken.source.split('\n'), 0.42, regionBox('main'), 2);
+      const report = block([
+        `verify(flow).ok: ${st.broken.ok}`,
+        `warnings: ${st.broken.warnings.length}`,
+        ...st.broken.warnings.map((w) => `  ${w.code} (${w.severity})`),
+        `renderability: ${st.broken.checks.renderability}`,
+        `taskCorrectness: ${st.broken.checks.taskCorrectness}`,
+      ]);
+      const note = new Text('The renderer cannot draw this source: no picture', { fontSize: 0.28, color: s.look.soft, shaping: canvas.textShaping }).moveTo([-3.2, -2.6]);
+      return new Group(source, ...stack(report), note);
+    }
+
+    async function paintSource() {
+      d = await s.show({ source: first }, { box: 'main' });
+      main = annotate(d);
       // The source beside it, near the top of the side, leaving room under it for the report the next step adds.
-      const sourceAt = (st: MermaidState) => {
+      sourceAt = (st: MermaidState) => {
         const source = block(st.sources.main!.split('\n'));
         return source.moveTo([SIDE[0], SIDE[3] - 0.5], [-1, 1]);
       };
       await s.action({ add: (st) => keyed(sourceAt(st), 'mermaid-source'), runTime: 0.35 });
-      await at('verify');
-      this.state.report = reportOf(d);
-      if (this.state.report.warnings.length) await showWarnings(d, main, this.state.report);
+    }
+
+    async function paintVerify() {
+      canvas.state.report = reportOf(d);
+      if (canvas.state.report.warnings.length) await showWarnings(d, main, canvas.state.report);
       else await follow(d, main, hitOf(d));
       // The verifier's report sits under the source it checked.
       await s.action({ add: (st) => {
         const report = block(reportLines(having(st, 'report').report));
         return keyed(report.moveTo([SIDE[0], sourceAt(st).box()![1] - GAP], [-1, 1]), 'mermaid-report');
       }, runTime: 0.35 });
+    }
 
-      // A source the renderer cannot draw: its text, the pinned verifier's report on it, the line that breaks it.
-      const brokenPicture = (st: { broken: typeof BROKEN_REPORT & { source: string } }) => {
-        // The line that breaks it in focus.
-        const source = block(st.broken.source.split('\n'), 0.42, regionBox('main'), 2);
-        const report = block([
-          `verify(flow).ok: ${st.broken.ok}`,
-          `warnings: ${st.broken.warnings.length}`,
-          ...st.broken.warnings.map((w) => `  ${w.code} (${w.severity})`),
-          `renderability: ${st.broken.checks.renderability}`,
-          `taskCorrectness: ${st.broken.checks.taskCorrectness}`,
-        ]);
-        const note = new Text('The renderer cannot draw this source: no picture', { fontSize: 0.28, color: s.look.soft, shaping: this.textShaping }).moveTo([-3.2, -2.6]);
-        return new Group(source, ...stack(report), note);
-      };
-      await at('broken', {
-          example: { broken: { source: broken, ...BROKEN_REPORT } },
-          draw: brokenPicture });
-
-      if (swapped) {
-        await at('flagged');
+    async function paintFlagged() {
         const flagged = await s.action({ draw: s.show({ source: BAD }, { box: 'main' }) });
-        this.state.report = reportOf(flagged);
-        await showWarnings(flagged, annotate(flagged), this.state.report);
+        canvas.state.report = reportOf(flagged);
+        await showWarnings(flagged, annotate(flagged), canvas.state.report);
         await s.action({ add: st => {
           const source = block(st.sources.main!.split('\n'));
           const report = block(reportLines(having(st, 'report').report));
           return keyed(new Group(...stack(source, report)), 'mermaid-flagged-column');
         }, runTime: 0.35 });
-      }
+    }
 
-      if (missing) {
-        await at('repair');
+    async function paintRepair() {
         const repaired = await s.action({ draw: s.show({ source: BAD }, { box: 'main' }) });
-        this.state.ops = OPS;
+        canvas.state.ops = OPS;
         /** The edits as code, in the side column, all in focus. */
         const opsBlock = (st: MermaidState) => {
           const ops = having(st, 'ops').ops;
@@ -286,18 +295,18 @@ export default explain({
         };
         await s.action({ add: (st) => keyed(opsBlock(st), 'mermaid-ops'), runTime: 0.35 });
         // The edits are replayed through Agentic Mermaid at build time, and must give the labelled source.
-        await repaired.morph({ source: GOOD }, { ops: this.state.ops });
-        this.state.report = reportOf(repaired);
-        await annotate(repaired)({ marks: mark(this.state.ops.map(op => `edge:${op.target}`), 'marked') });
+        await repaired.morph({ source: GOOD }, { ops: canvas.state.ops });
+        canvas.state.report = reportOf(repaired);
+        await annotate(repaired)({ marks: mark(canvas.state.ops.map(op => `edge:${op.target}`), 'marked') });
         await s.action({ add: (st) => {
           const panel = block(reportLines(having(st, 'report').report).slice(0, 2));
           return keyed(panel.moveTo([SIDE[0], opsBlock(st).box()![1] - GAP], [-1, 1]), 'mermaid-rerun');
         }, runTime: 0.35 });
-      }
+    }
 
-      await at('meaning');
-      this.state = { sources: {} };
-      this.shown = {};
+    async function paintMeaning() {
+      canvas.state = { sources: {} };
+      canvas.shown = {};
       // Compare the failed hit test on the left with the passing one on the right. The scenario's own edit makes
       // one from the other: the swapped scenario repairs the unlabelled diagram, the others swap the right one's labels.
       // Where a cache hit goes is read from each drawn snapshot (the edge labelled yes, and the node at its end); the
@@ -310,7 +319,7 @@ export default explain({
       const right = await s.show({ source: swapped ? BAD : GOOD }, { box: rightBox });
       if (swapped) await right.morph({ source: GOOD }, { ops: OPS });
       else await wrong.morph({ source: SWAPPED }, { ops: SWAP });
-      const pair = this.state.comparison = { wrong: compare(wrong), right: compare(right) };
+      pair = canvas.state.comparison = { wrong: compare(wrong), right: compare(right) };
       const leftView = annotate(wrong, 'wrong'), rightView = annotate(right, 'right');
       if (edit === 'complete') await leftView({ notes: edgeNames(wrong) }, 0.35);
       await follow(wrong, leftView, pair.wrong.hit);
@@ -327,11 +336,12 @@ export default explain({
       // On a phone the step opens on the two reports, whose first lines name where each yes path ends;
       // the diagrams and their coloured paths follow in the close-up tour.
       s.opening('mermaid-report-wrong', 'mermaid-report-right');
+    }
 
-      await at('history');
+    async function paintHistory() {
       const committed = pair.right.report;
-      this.state = { sources: {}, report: committed };
-      this.shown = {};
+      canvas.state = { sources: {}, report: committed };
+      canvas.shown = {};
       const git = await s.action({ draw: s.show({ source: 'gitGraph TB:\n commit id: "source"\n commit id: "typed edit"\n commit id: "checked snapshot"' }, { box: 'full' }) });
       const history = annotate(git, 'history');
       // Each commit's note: the file, the edit the scenario made, and the committed report's findings.
@@ -341,6 +351,6 @@ export default explain({
         { id: 'checked snapshot', text: `${committed.warnings.length} warnings; task: ${committed.taskCorrectness}`, side: 'right', size: 0.34 },
       ];
       for (const [i] of notes.entries()) await history({ notes: notes.slice(0, i + 1) }, 0.35);
-    });
+    }
   },
 });

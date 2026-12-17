@@ -45,7 +45,7 @@ export type ObserveMotion = (machine: object, event: string, rules: readonly Mot
 /** @internal Scene-local, scoped registration keeps the native checker out of the browser/player. */
 export const motionObservers = new WeakMap<Scene, ObserveMotion>();
 
-type EventTransition<S extends object, E extends string> = (t: Transition<S, E>) => Animation | AnimationGroup;
+type EventTransition<S extends object, E extends string> = (t: Transition<S, E>, seconds?: number) => Animation | AnimationGroup;
 
 interface MachineInput<S extends object, E extends string> {
   /** Pure observation the picture must distinguish; it must return a JSON value, which is checked when it runs (typed `unknown` so a value of an interface type is accepted). Omitted means the full model. Never changes exploration identity or which events are checked. */
@@ -282,7 +282,7 @@ interface GuidedRun<S extends object, E extends string> {
   readonly moves: readonly (readonly E[])[];
   matches(rules: Rules<S, E>, inputs: string): boolean;
   attach(machine: Machine<S, E>): void;
-  reframe(machine: Machine<S, E>, pictures: readonly View<Mobject, S>[]): void;
+  reframe(machine: Machine<S, E>, pictures: readonly View<Mobject, S>[], transition?: EventTransition<S, E>): void;
 }
 
 /** A model driven by events on one scene, typed by the scene's model type `S`. */
@@ -462,10 +462,10 @@ export class Machine<S extends object, E extends string> {
       moves,
       matches: (model, key) => key === inputs && model.next === next && model.bound === bound && model.end === end,
       after: after.map(state => deepFreeze(state)),
-      reframe(machine, pictures) {
+      reframe(machine, pictures, transition) {
         // Keep the prepared moves, original start and frozen snapshots for
         // earlier stops. Only the current pictures participate in the next move.
-        machine.#spec = frozenSpec(machine.spec, machine.scene, pictures);
+        machine.#spec = frozenSpec({ ...machine.spec, transition }, machine.scene, pictures);
       },
       attach(machine) {
         const spec = machine.spec;
@@ -538,7 +538,8 @@ export class Machine<S extends object, E extends string> {
     const transitions = this.spec.transition;
     const authored = transitions && Object.hasOwn(transitions, event) ? transitions[event] : undefined;
     if (!authored) return null;
-    return new WhenItsTurnComes(String(event), () => authored(this.transitionFor(event, before, after)), this.spec.views, this.runTimeOf(event, before, after));
+    const seconds = this.runTimeOf(event, before, after);
+    return new WhenItsTurnComes(String(event), () => authored(this.transitionFor(event, before, after), seconds), this.spec.views, seconds);
   }
 
   /** Events in turn, each from where the last left the state (default start: the scene's state now), as one action. */

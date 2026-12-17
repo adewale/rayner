@@ -37,6 +37,14 @@ Use `draw` to select the pictures that belong together. Rayner keeps recurring d
 
 If a drawing needs a text measurement while the narrative runs, `this.drawing` provides the drawing context. A custom event transition can take that context as its third argument. These let a layout use the same measurements as its pictures.
 
+### Custom representations
+
+`Representation<S, E, Sh>` from `rayner/explain` groups `draw(state, drawing, shown)`, optional `describe(state, shown)` and optional `animation`. Only the state type is required. Objects and ordinary functions can appear together in a model's `draw` list. A local `example` accepts one drawing. A description on the selection speaks for the group. Otherwise Rayner uses each representation's own description or its visible labels.
+
+`AnimationPolicy<S, E>` supplies `transition(parts, change, drawing)` for discrete events. Return an engine animation or group. Omit the policy for the usual keyed movement. A story-wide transition still works for one drawing. Choose one owner for its transition. See [Composing representations](VIEWS.md#composing-representations).
+
+For a one-off engine effect on a local observation, the optional asynchronous `render({ drawing, keep, play })` runs inside that stop after the words are recorded. Use `keep` to register native artwork for description and `play` for engine animations. It must finish without returning content. Put repeatable model pictures in `draw` so that Rayner can redraw them from a state and check them. The narrative itself stays synchronous.
+
 ## Scene
 
 An explainer is a Rayner `Scene` exported from a TypeScript or ESM file, preferably as the default export. A module with exactly one exported `Scene` subclass also works.

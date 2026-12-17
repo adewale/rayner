@@ -1,7 +1,7 @@
 import { frames as readerFrames } from './picture.ts';
 import { Arrow, Create } from '../../../src/index.ts';
 import { explain } from '../../../explain/index.ts';
-import { illustrate } from '../lib/production.ts';
+import { studio } from '../lib/production.ts';
 import { setting, regionBox, having } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
 import type { DiagramPicture } from '../../../explain/index.ts';
@@ -69,6 +69,7 @@ export default explain({
     say(firstId, firstDetail);
     say(secondId, secondDetail);
     say('boundary', {
+      render: paintBoundary,
       title: 'To pick a key, the agent searches titles, never values',
       kind: 'detail',
       line: `Predict: it asks for “${hitQuery}” and the typo “${missQuery}”. What comes back?`,
@@ -81,12 +82,14 @@ export default explain({
     const near = suggested[0]!, word = near.toLowerCase();
     const editWords = counted(distance(missQuery, word), 'edit');
     say('match', {
+      render: paintMatch,
       kind: 'detail',
       title: `Answer: a match for “${hitQuery}”, a suggestion for “${missQuery}”`,
       line: `${match.title} contains every word of “${hitQuery}”; ${near} is ${editWords} from “${missQuery}”.`,
       caption: `${match.title} contains every word of “${hitQuery}”, so it matches. No title contains “${missQuery}”, so find compares spellings instead: “${missQuery}” is ${editWords} from “${word}”, close enough that ${near} comes back as a suggestion. Both answers compare the query with titles; neither looks at a secret.` });
     const rotated = run('desktop', { API_KEY: ref }, ['app'], items === ITEMS ? ROTATED : ITEMS);
     say('references', {
+      render: paintReferences,
       title: 'Which reply contains the key?',
       line: `${found.opCalls.length} op calls; every sample value is searched for in the output.`,
       predict: {
@@ -97,15 +100,17 @@ export default explain({
       },
       caption: `Follow the two return arrows. The op CLI sends item details for ${found.fetched.join(' and ')} to 2password. That reply contains the values. The wrapper strips them out. The agent gets references and matching metadata. Could it detect a rotation from that reply alone?` });
     say('run', {
+      render: paintRun,
       title: 'op swaps the reference for the key as it starts the app',
       line: 'Switch the fictional key. Which environment changes?',
       caption: 'The reference from the agent’s reply appears unchanged in the command and in API_KEY on the left. The app on the right receives the value that op resolves at launch. Copy yesterday’s command and run it after rotation. The app gets today’s key. The command alone cannot tell you which key yesterday’s app received. By default op run masks secrets in terminal output. The app can still read them.' });
 
-    illustrate(this, async function (s, at) {
-      const hot = s.look.emphasis;
-      await at(firstId);
-      await at(secondId);
-      await at('boundary');
+    const { scene: canvas, stage: s } = studio(this);
+    const hot = s.look.emphasis;
+    let leaked: number;
+    let approvals: number;
+
+    async function paintBoundary() {
       const boundary = await s.action({ draw: s.show({ source: BOUNDARY }, { box: 'top' }) });
       const handled: [string, string][] = [
         ['Agent', 'Find'],
@@ -113,7 +118,7 @@ export default explain({
       ];
       await boundary.walk(handled);
       s.diagramView(boundary, (_state, shown) => shown);
-      await s.action({ shown: { ...this.shown, marks: boundary.trail(handled) } });
+      await s.action({ shown: { ...canvas.shown, marks: boundary.trail(handled) } });
       // The listing changes when find returns. Match membership and suggestion rows come from its reply.
       await s.code(({ found }) => {
         const W = 14;
@@ -137,16 +142,21 @@ export default explain({
           lit: count ? { lines: [1, count] } : null,
         };
       });
-      await at('match', { shown: { ...this.shown, dim: ['Agent', 'Find'] } });
-      await s.action({ state: { ...this.state, found } });
+    }
+
+    async function paintMatch() {
+      await s.action({ shown: { ...canvas.shown, dim: ['Agent', 'Find'] } });
+      await s.action({ state: { ...canvas.state, found } });
 
       // What reached the agent: every sample value, searched for in find's printed result.
       const values = items.flatMap((i) => i.fields.map((f) => f.value));
-      const printed = JSON.stringify(found),
-        leaked = values.filter((v) => printed.includes(v)).length;
-      const approvals = PROMPTS_PER_COMMAND.desktop;
-      await at('references');
-      this.shown = {};
+      const printed = JSON.stringify(found);
+      leaked = values.filter((v) => printed.includes(v)).length;
+      approvals = PROMPTS_PER_COMMAND.desktop;
+    }
+
+    async function paintReferences() {
+      canvas.shown = {};
       const sequence = await s.action({ draw: s.show(
         {
           source: [
@@ -172,10 +182,11 @@ export default explain({
           { id: reply, text: `secret values: ${state.leaked || 'none'}`, side: 'below' },
         ],
       });
-      await s.action({ state: { ...this.state, leaked } });
+      await s.action({ state: { ...canvas.state, leaked } });
+    }
 
-      await at('run');
-      this.state = { ...this.state, argv: launched.argv, opEnv: launched.opEnv };
+    async function paintRun() {
+      canvas.state = { ...canvas.state, argv: launched.argv, opEnv: launched.opEnv };
       const invocation = ['2password run --env API_KEY=\\', `"${ref}" \\`, '  -- app'];
       await s.action({ draw: s.code(state => ({
         lines: [...invocation, `→ ${having(state, 'argv').argv.join(' ')}`],
@@ -186,13 +197,13 @@ export default explain({
       })) });
       // A complete reference fits a phone line when it follows its name.
       const entries = (env: Record<string, string>) => Object.entries(env).flatMap(([name, value]) => [`${name}:`, `  ${value}`]);
-      const before = code(s.drawing, entries(having(this.state, 'opEnv').opEnv), {
+      const before = code(s.drawing, entries(having(canvas.state, 'opEnv').opEnv), {
         at: regionBox('full', { right: -0.75, top: 0.7 }),
         title: "op's environment",
         size: 0.26,
       });
       await s.action({ add: before });
-      const resolved = { ...this.state, childEnv: launched.childEnv };
+      const resolved = { ...canvas.state, childEnv: launched.childEnv };
       const child = code(s.drawing, entries(resolved.childEnv), {
         at: regionBox('full', { left: 0.75, top: 0.7 }),
         title: "app's environment", key: 'app-env',
@@ -205,11 +216,11 @@ export default explain({
         tipLength: 0.22,
         tipWidth: 0.18,
       });
-      await this.play(
+      await canvas.play(
         new Create(s.keep(pass, { describe: 'An arrow from op’s environment to the app’s' })),
         s.action({ add: child }),
         s.action({ state: resolved }),
       );
-    });
+    }
   },
 });

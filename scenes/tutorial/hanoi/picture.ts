@@ -1,6 +1,6 @@
 import { Group, MoveAlongPath, Rectangle, Text, keyed } from '../../../src/index.ts';
 import { route } from '../../../explain/drawing.ts';
-import type { Choreography, DrawContext } from '../../../explain/index.ts';
+import type { Choreography, DrawContext, Representation } from '../../../explain/index.ts';
 import { endpoints, type Move, type Tower } from './model.ts';
 
 const colors = ['#92E1D4', '#99C6FF', '#FFD08C', '#F9A7B6', '#C8B6FF'];
@@ -34,3 +34,5 @@ export function lift(c: Choreography, { before, event }: { before: Tower; event:
 
 export const sayTower = ({ pegs }: Tower) =>
   'Bottom first. ' + pegs.map((p, i) => 'ABC'[i] + ': ' + (p.join(', ') || 'empty')).join('; ');
+
+export const tower = { draw: drawTower, describe: sayTower, animation: { transition: lift } } satisfies Representation<Tower, Move>;

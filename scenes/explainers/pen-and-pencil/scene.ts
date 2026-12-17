@@ -1,3 +1,5 @@
+import type { CodeBlock } from '../../../explain/drawing.ts';
+import type { Group } from '../../../src/index.ts';
 import {
   frames as readerFrames, SEEDS, anatomy, pathed, CONSTRUCTION, SHARPEN, MARGIN, grow, union, constructionMarks, chartObjects,
   plateLetters, drawScenery, drawTints, drawInked, drawWords, drawFirstScenery, drawSharedBoxes, freehandChart,
@@ -7,7 +9,7 @@ import type { Strokes } from './picture.ts';
 import { Create, FadeOut, LaggedStart, keyed } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
 import { explain } from '../../../explain/index.ts';
-import { illustrate, measure } from '../lib/production.ts';
+import { studio, measure } from '../lib/production.ts';
 import { setting, Diagram } from '../../../explain/index.ts';
 import type { DiagramPicture } from '../../../explain/index.ts';
 import { code, dimension, callout } from '../../../explain/drawing.ts';
@@ -132,6 +134,7 @@ export default explain({
       const misses = holders.filter(({ line, label }) => outside(drifted[line]!, label));
       const wordCountFree = holders.length;
       say('text', {
+        render: paintText,
         title: 'Why do the words escape their boxes?',
         line: 'How many words cross a box edge? Count the outlined words.',
         caption: `The words stayed where the layout placed them, but ${misses.length} of ${wordCountFree} poke out of their boxes. This simulated hand chained imperfect moves, every line setting off from where the previous one stopped. A displaced endpoint became the next line’s starting point. To keep a shaky stroke from moving the next box, we can settle the positions before drawing a single line.` });
@@ -141,15 +144,18 @@ export default explain({
       say(firstId, firstDetail);
       say(secondId, secondDetail);
       say('layout', {
+        render: paintLayout,
         kind: 'detail',
         title: 'For the real timeline, Agentic Mermaid fixes every box first',
         line: 'Every box, marker and label has its place before any ink.',
         caption: 'Agentic Mermaid measures the words in Inter to size the boxes. Then it places every period box, marker and event box. The hand receives those positions rather than deciding them while it draws. rough.js uses the same separation in its rectangle API: the caller supplies the corner and size, while roughness affects the strokes.' });
       say('marks', {
+        render: paintMarks,
         title: 'The hand is given the layout’s marks and nothing else',
         line: 'Blue pencil: the route the chart’s ink follows.',
         caption: `Match Midnight’s marker on the timeline to the blue ring. The words have gone, but their ${wordCount} boxes and the ring keep their positions. They are the same in both drawings.` });
       say('hand', {
+        render: paintHand,
         predict: {
           prompt: 'Only the rail ends off target. Chain exact moves from there. How far does Dawn shift compared with Dusk?',
           options: ['Less', 'The same distance', 'More'],
@@ -159,6 +165,7 @@ export default explain({
         line: 'Pale blue band: the ring as laid out. Dark line: the spring hand’s ink.',
         caption: `Imagine a trembling point travelling round the pale ring. A spring pulls the pen towards it. The pen lags behind and wobbles as the point changes direction, but the next stroke starts at its own fixed mark. The dark ink strays at most ${fmt(ringStray)} units here and ${fmt(chartStray)} across the chart.` });
       say('plate', {
+        render: paintPlate,
         kind: 'detail',
         title:
           which === 'first'
@@ -170,49 +177,54 @@ export default explain({
             : 'Grey: the first drawing’s sea and gulls. Dashed red: the shared boxes.',
         caption: which === 'first' ? `The planks, hanging tags and rope follow the fixed marks; the words fit the boxes those marks define. The drawing seed also places sea strokes and gulls, which can move without changing the chart’s geometry. This visual treatment follows the credited pele-art-diagrams examples. Which of these marks would a second drawing move?` : `The sea strokes and gulls move with the seed, and the ink wobbles differently. The construction stays fixed, so every plank, tag and word lands in the dashed boxes the first drawing used. The decorative strokes can change without deciding where a label belongs. The planks, tags and rope follow the credited pele-art-diagrams examples.` });
       say('freehand', {
+        render: paintFreehand,
         title: `Traced on fixed marks, all ${wordCountFree} words stay in their boxes`,
         line: 'Top: the opening’s drawing. Bottom: the same chart traced on its marks.',
         caption: `Above, every error rode along into the lines after it. Keep just the rail error and each later box shifts ${fmt(offsets[0]!)} units. Dawn and Dusk would still be the right distance apart. Both miss their marks by the same amount. That leaves ${escaped} of ${wordCountFree} labels outside. Below, each stroke starts at a fixed mark. The ink still wobbles, but the rail can no longer drag Dawn along with it.` });
 
-      illustrate(this, async function (s, at) {
-        const drop = (...mobs: Mobject[]) => this.play(...mobs.map((m) => new FadeOut(m, { runTime: 0.3 })));
-        const construction = constructionMarks(parts, rail);
-        const dots = parts.map((p) => p.dot);
+      const { scene: canvas, stage: s } = studio(this);
+      const drop = (...mobs: Mobject[]) => canvas.play(...mobs.map((m) => new FadeOut(m, { runTime: 0.3 })));
+      const construction = constructionMarks(parts, rail);
+      const dots = parts.map((p) => p.dot);
 
-        // Words last: Hershey letters fitted into each label's box, and the plate's title in the sky.
-        const letters = plateLetters(parts, titleBox);
-        const letterCount = letters.reduce((n, l) => n + l.length, 0);
+      // Words last: Hershey letters fitted into each label's box, and the plate's title in the sky.
+      const letters = plateLetters(parts, titleBox);
+      const letterCount = letters.reduce((n, l) => n + l.length, 0);
 
-        // The scenery takes the first pencils and pressures, the chart the rest.
-        const strokes: Strokes = { pencil: 0, pressure: 0 };
-        const sceneGroups = drawScenery(layers, sceneInk, pressure, strokes);
-        const scenePoints = [...sceneInk.flat(2), ...layers.flatMap((l) => l.pencil.flat())];
-        const trespass = scenePoints.filter((p) => owned.some((b) => inside(p, grow(b, -MARGIN)))).length;
+      // The scenery takes the first pencils and pressures, the chart the rest.
+      const strokes: Strokes = { pencil: 0, pressure: 0 };
+      const sceneGroups = drawScenery(layers, sceneInk, pressure, strokes);
+      const scenePoints = [...sceneInk.flat(2), ...layers.flatMap((l) => l.pencil.flat())];
+      const trespass = scenePoints.filter((p) => owned.some((b) => inside(p, grow(b, -MARGIN)))).length;
 
-        // The chart in pencil and ink, then the words.
-        const tints = drawTints(chartPencil, strokes);
-        const inked = drawInked(chartInk, dots, pressure, strokes, twistsFrom);
-        const wordGroup = drawWords(letters);
-        const sharpenings = Math.floor(strokes.pencil / SHARPEN);
-        const objects = parts.length * 3 + 1;
-        // The second drawing is laid over the first's: the first's scenery in grey, and the boxes both were drawn in.
-        // Only the sea's pencil strokes and the gulls are placed by chance; the hills, rock and lighthouse are fixed.
-        const firstScenery = which === 'first' ? null : drawFirstScenery(drawPlate(SEEDS.first));
-        const sharedBoxes = drawSharedBoxes(parts);
-        // How far each laid-out corner of a box ended up, and which words poke out of the box drawn round them.
-        const maxOff = Math.max(
-          ...holders.map(({ line }) =>
-            Math.max(...meant[line]!.map((q, i) => Math.hypot(drifted[line]![i]![0] - q[0], drifted[line]![i]![1] - q[1]))),
-          ),
-        );
-        if (holders.some(({ line, label }) => outside(meant[line]!, label)))
-          throw new Error('Every laid-out word must sit inside its laid-out box; the first and last steps say so');
-        const chartWords = letters.slice(0, -1);
-        // Both charts at one scale, the free one above the traced one.
-        const freeAt = (y: number) => freeDrawing(freeInk, chartWords, misses, chart, y);
+      // The chart in pencil and ink, then the words.
+      const tints = drawTints(chartPencil, strokes);
+      const inked = drawInked(chartInk, dots, pressure, strokes, twistsFrom);
+      const wordGroup = drawWords(letters);
+      const sharpenings = Math.floor(strokes.pencil / SHARPEN);
+      const objects = parts.length * 3 + 1;
+      // The second drawing is laid over the first's: the first's scenery in grey, and the boxes both were drawn in.
+      // Only the sea's pencil strokes and the gulls are placed by chance; the hills, rock and lighthouse are fixed.
+      const firstScenery = which === 'first' ? null : drawFirstScenery(drawPlate(SEEDS.first));
+      const sharedBoxes = drawSharedBoxes(parts);
+      // How far each laid-out corner of a box ended up, and which words poke out of the box drawn round them.
+      const maxOff = Math.max(
+        ...holders.map(({ line }) =>
+          Math.max(...meant[line]!.map((q, i) => Math.hypot(drifted[line]![i]![0] - q[0], drifted[line]![i]![1] - q[1]))),
+        ),
+      );
+      if (holders.some(({ line, label }) => outside(meant[line]!, label)))
+        throw new Error('Every laid-out word must sit inside its laid-out box; the first and last steps say so');
+      const chartWords = letters.slice(0, -1);
+      // Both charts at one scale, the free one above the traced one.
+      const freeAt = (y: number) => freeDrawing(freeInk, chartWords, misses, chart, y);
+      let corner: CodeBlock;
+      let d: Diagram;
+      let width: Group;
+      let traced: Mobject;
+      let tally: Group;
 
-        // 1. The failure on the real timeline: a hand that places its own strokes pushes words out of their boxes.
-        await at('text');
+      async function paintText() {
         const source = code(s.drawing, WORLD.split('\n'), { at: [-7.55, 1.2, -2.95, 2.75], size: 0.3 });
         const opening = freeAt(-1.5);
         const tally0 = tallyLine(misses.length, wordCountFree, s.look.ink);
@@ -220,31 +232,27 @@ export default explain({
           describe: `The timeline’s four lines of text, and below them the timeline drawn by a hand that sets off each line from where the last stopped: its boxes, rings and strings wander from left to right, and ${misses.length} of the ${wordCountFree} words, outlined in red, stick out of their boxes.`,
         });
         s.opening(opening);
-        this.state.periods = facts.length;
+        canvas.state.periods = facts.length;
+      }
 
-        // 2. Why the boxes wander, and the fix in miniature: the route is fixed first, and the hand only follows it.
-        await at(firstId);
-        await at(secondId);
-
-        // 3. For the real timeline, the layout comes first.
-
-        await at('layout');
+      async function paintLayout() {
         // The timeline's text stays in view in a corner while the layout it became arrives.
-        const corner = code(s.drawing, WORLD.split('\n'), { at: [-7.55, 1.5, -2.95, 2.75], size: 0.3 });
+        corner = code(s.drawing, WORLD.split('\n'), { at: [-7.55, 1.5, -2.95, 2.75], size: 0.3 });
         await s.action({ draw: corner });
-        const d = await s.show({ source: WORLD }, { box: CHART_BOX });
+        d = await s.show({ source: WORLD }, { box: CHART_BOX });
         s.diagramView(d, (_, shown) => shown);
-        await s.action({ shown: { ...this.shown, marks: { [`period:period-${FOCUS}`]: { color: d.emphasis, as: 'measured' } } }, runTime: 0.45 });
+        await s.action({ shown: { ...canvas.shown, marks: { [`period:period-${FOCUS}`]: { color: d.emphasis, as: 'measured' } } }, runTime: 0.45 });
         const [ex0, ey0, ex1] = focus.event.box;
-        const width = s.keep(dimension(s.drawing, [ex0, ey0], [ex1, ey0], `${fmt(ex1 - ex0, 2)} units`, { offset: -0.3 }));
-        await this.play(new Create(width, { runTime: 0.6, lagRatio: 0.1 }));
+        width = s.keep(dimension(s.drawing, [ex0, ey0], [ex1, ey0], `${fmt(ex1 - ex0, 2)} units`, { offset: -0.3 }));
+        await canvas.play(new Create(width, { runTime: 0.6, lagRatio: 0.1 }));
+      }
 
-        await at('marks');
+      async function paintMarks() {
         await drop(width);
         // The mark goes first, then the diagram fades; hide fades the view that shows it.
         await s.action({ shown: {}, runTime: 0.3 });
         await d.hide();
-        const traced = await s.sketch(construction, {
+        traced = await s.sketch(construction, {
           tool: 'pencil',
           color: CONSTRUCTION,
           runTime: 3,
@@ -254,12 +262,13 @@ export default explain({
         const count = keyed(callout(s.drawing, parts[2]!.period.box, `${outlineCount} outlines · ${filledCount} filled shapes · ${wordCount} words`, { side: 'above', gap: 0.45 }), 'construction:tally');
         // The tally stands on blank paper: keep its leader, dot and words without another paper rectangle.
         count.remove(...count.children.filter(child => child.role === 'backing'));
-        const tally = s.keep(count);
-        await this.play(new Create(tally, { runTime: 0.6, lagRatio: 0.15 }));
+        tally = s.keep(count);
+        await canvas.play(new Create(tally, { runTime: 0.6, lagRatio: 0.15 }));
         s.opening(traced, tally);
-        this.state.marks = { outlines: outlineCount, filled: filledCount, words: wordCount };
+        canvas.state.marks = { outlines: outlineCount, filled: filledCount, words: wordCount };
+      }
 
-        await at('hand');
+      async function paintHand() {
         await drop(corner, tally);
         // Midnight's marker stays in blue; the rest of the construction is set aside so no line crosses the heading.
         // The ring as a pale band several ink widths wide, so the blue still shows either side of the ink.
@@ -268,23 +277,24 @@ export default explain({
           runTime: 0.2,
           describe: 'Midnight’s marker in blue construction pencil: its ring as a pale band, the dot inside and the string below',
         });
-        await this.play(traced.animate.setOpacity(0), { runTime: 0.3 });
+        await canvas.play(traced.animate.setOpacity(0), { runTime: 0.3 });
         await s.focus(ring, { margin: 0.55 });
         await s.sketch(ringInkLine(ringInk), {
           tool: 'pen',
           runTime: 2,
           describe: 'Close on the Midnight marker: the pen’s ink lying on the blue ring it follows',
         });
-        this.state.hand = { stray: Number(fmt(ringStray)) };
+        canvas.state.hand = { stray: Number(fmt(ringStray)) };
+      }
 
-        await at('plate');
+      async function paintPlate() {
         await s.focus('all');
-        await this.play(traced.animate.setOpacity(1), { runTime: 0.3 });
+        await canvas.play(traced.animate.setOpacity(1), { runTime: 0.3 });
         s.keep(sceneGroups[0]!, ...sceneGroups.slice(1), {
           describe:
             'Around the blue construction lines, a world drawn far to near: hatched hills on the left, a sea of short blue strokes, a rock and a striped lighthouse on the right with a yellow beam, and three gulls; the paper the chart and the title own is left bare',
         });
-        await this.play(
+        await canvas.play(
           new LaggedStart(
             sceneGroups.map((g) => new Create(g, { runTime: 2.2, lagRatio: 0.03 })),
             { lagRatio: 0.55 },
@@ -293,7 +303,7 @@ export default explain({
         s.keep(tints, {
           describe: `Light pencil tints on the chart: ochre on the ${facts.length} period planks, blue on the ${facts.length} event tags, every word’s box left clear`,
         });
-        await this.play(new Create(tints, { runTime: 1.2, lagRatio: 0.02 }));
+        await canvas.play(new Create(tints, { runTime: 1.2, lagRatio: 0.02 }));
         await s.sketch(inked, {
           tool: 'pen',
           runTime: 3.2,
@@ -318,18 +328,19 @@ export default explain({
           s.opening(firstScenery, sharedBoxes);
         }
         s.opening(tints, inked, wordGroup, ...sceneGroups);
-        this.state.scene = { layers: layers.map((l) => l.name), trespass };
-        this.state.plate = { objects, stray: Number(fmt(chartStray)), letters: letterCount, sharpenings };
+        canvas.state.scene = { layers: layers.map((l) => l.name), trespass };
+        canvas.state.plate = { objects, stray: Number(fmt(chartStray)), letters: letterCount, sharpenings };
 
+      }
+
+      async function paintFreehand() {
         const freePanel = freeAt(1.15);
         const tracedPanel = tracedChart(tints, inked, ringInk, chartWords, chart, -2.6);
         const heads = panelHeads(s.look.ink);
-        await at('freehand', {
-          draw: [heads, freePanel, tracedPanel],
-          describe: `Two drawings of the timeline. Above, drawn by a hand that sets off each line from where the last stopped: the boxes, rings and strings wander from left to right, and ${misses.length} of the ${wordCountFree} words, outlined in red, stick out of their boxes. Below, the same chart traced on the layout’s marks, every word inside its box.` });
+        await s.action({ draw: [heads, freePanel, tracedPanel], describe: `Two drawings of the timeline. Above, drawn by a hand that sets off each line from where the last stopped: the boxes, rings and strings wander from left to right, and ${misses.length} of the ${wordCountFree} words, outlined in red, stick out of their boxes. Below, the same chart traced on the layout’s marks, every word inside its box.` });
         s.opening(freePanel, tracedPanel);
-        this.state.freehand = { singleMisses: escaped, singleOffsets: offsets, misses: misses.length, words: wordCountFree, maxOff: Number(fmt(maxOff)) };
-      });
+        canvas.state.freehand = { singleMisses: escaped, singleOffsets: offsets, misses: misses.length, words: wordCountFree, maxOff: Number(fmt(maxOff)) };
+      }
     });
   },
 });

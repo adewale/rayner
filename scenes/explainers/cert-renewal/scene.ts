@@ -1,6 +1,8 @@
+import type { View } from '../lib/production.ts';
+import type { Group } from '../../../src/index.ts';
 import { Text, FadeOut, Create } from '../../../src/index.ts';
 import { explain } from '../../../explain/index.ts';
-import { illustrate } from '../lib/production.ts';
+import { studio } from '../lib/production.ts';
 import { regionBox } from '../../../explain/index.ts';
 import { callout } from '../../../explain/drawing.ts';
 import type { Diagram, DiagramPicture } from '../../../explain/index.ts';
@@ -266,6 +268,7 @@ export default explain({
     // --------------------------------------------------------------- old-rule
     const ninety = key === '90d' ? f30 : summarize('fixed30', '90d');
     say('old-rule', {
+      render: paintOldRule,
       title: `When does a ${adjective} certificate first qualify for renewal?`,
       line: 'Under Certbot 3.3’s 30-day rule, how far into its life is it first due?',
       // Measure eligibility independently of the next scheduled job.
@@ -289,6 +292,7 @@ export default explain({
     const lifeLeft = (share: number) =>
       Math.abs(share - 1 / 3) < 1e-9 ? 'a third' : Math.abs(share - 2 / 3) < 1e-9 ? 'two thirds' : pct(share);
     say('margin', {
+      render: paintMargin,
       ...(short ? { predict: {
         prompt: 'If renewal becomes due at hour 80 and checks run every 12 hours, which run tries first?',
         options: ['Hour 72', 'Hour 80', 'Hour 84'],
@@ -330,6 +334,7 @@ export default explain({
       return `${hours}h → ${Math.floor(minutes / 60)}h${minutes % 60 ? `${minutes % 60}m` : ''}`;
     });
     say('new-rule', {
+      render: paintNewRule,
       title: `Certbot 4.1 renews ${short ? 'half way' : 'two thirds of the way'} through a ${adjective} certificate`,
       line: both
         ? `${upperFirst(share)} of ${life.label} is ${at(frac.due, short)}, where the 30-day rule renews too.`
@@ -362,6 +367,7 @@ export default explain({
       return lengths.length ? [Math.min(...lengths), Math.max(...lengths)] : null;
     })();
     say('year', {
+      render: paintYear,
       predict: {
         prompt: `Switch to ${RULES[other].short} for the same ${span}. How many successful renewals compared with this rule?`,
         options: ['More', 'Fewer', 'The same'],
@@ -386,6 +392,7 @@ export default explain({
         ? `every run renews until, at hour ${theirs.firstRefused}, Let’s Encrypt starts refusing most runs (the short marks under the strip, counted as refused)`
         : `each certificate is ${dueWords(other)} and ${replacedBy(other)} replaces it`;
     say('other-rule', {
+      render: paintOtherRule,
       title: same
         ? `${RULES[other].name}: the same ${altCount} renewals`
         : `${RULES[other].name}: ${altCount} renewals instead`,
@@ -400,6 +407,7 @@ export default explain({
     // ------------------------------------------------------------------ slack
     const limited = rule === 'fixed30' && mine.firstRefused != null;
     say('slack', {
+      render: paintSlack,
       title: limited
         ? `Renewing at every run, Let’s Encrypt refuses at hour ${mine.firstRefused}`
         : `A failed renewal leaves ${length(mine.slack, short)} to retry`,
@@ -410,6 +418,7 @@ export default explain({
         ? `Let’s Encrypt allows ${LIMIT.burst} certificates for the same names in 7 days and gives one back every ${EMISSION} hours. After ${run.issued.filter((t) => t < mine.firstRefused!).length - 1} renewals the run at hour ${mine.firstRefused} is refused; in 365 days ${mine.refusedPerYear} runs are refused and ${mine.renewalsPerYear} renew.`
         : `When a renewal falls due the certificate still has ${length(mine.slack, short)} to run, time for ${mine.retries} twice-daily runs to try again if the CA or the challenge fails. ${upperFirst(RULES[other].short)} leaves ${length(theirs.slack, short)}${theirs.firstRefused != null ? `, but renews at every run until Let’s Encrypt refuses it at hour ${theirs.firstRefused}` : ''}.` });
     say('replaces', {
+      render: paintReplaces,
       kind: 'detail' as const,
       title: 'Certbot’s renewals still count against the limit',
       line: 'Certbot’s order names no predecessor, so the limit check runs.',
@@ -427,6 +436,7 @@ export default explain({
     const firstRun = at(ari.runs[0]!.at, short);
     const yearly = ([low, high]: [number, number]) => low === high ? `${low}` : `${low} ${high - low === 1 ? 'or' : 'to'} ${high}`;
     say('ari', {
+      render: paintAri,
       kind: 'detail' as const,
       title: `Let’s Encrypt’s ARI window: ${when(ari.start)} to ${when(ari.end)}`,
       line: settingFirst
@@ -442,33 +452,44 @@ export default explain({
             : `Each run draws a random time in it and renews once that time has passed: ${runs}.`
       }` });
     say('limit', {
+      render: paintLimit,
       kind: 'detail' as const,
       title: 'Public certificates shrink from 398 days to 47',
       line: `${BR_PHASES[0].days} days, then ${BR_PHASES[1].days} from ${BR_PHASES[1].from.slice(0, 4)}, ${BR_PHASES[2].days} from ${BR_PHASES[2].from.slice(0, 4)} and ${BR_PHASES[3].days} from ${BR_PHASES[3].from.slice(0, 4)}.`,
       caption: `Shorter certificates make the choice of margin matter more. The CA/Browser Forum is lowering the maximum lifetime for public TLS certificates. ${BR_PHASES[0].days} days until 15 March 2026, ${BR_PHASES[1].days} from then, ${BR_PHASES[2].days} from March 2027 and ${BR_PHASES[3].days} from March 2029. These are upper limits. An issuer can offer a shorter lifetime.` });
     say('letsencrypt', {
+      render: paintLetsencrypt,
       kind: 'detail' as const,
       title: 'Let’s Encrypt’s default reaches 45 days in 2028',
       line: `The classic profile: 90 days, then ${LE_DATES[1].days} from ${LE_DATES[1].date.slice(0, 4)} and ${LE_DATES[2].days} from ${LE_DATES[2].date.slice(0, 4)}.`,
       caption:
         'The same timeline, edited to Let’s Encrypt’s schedule. The opt-in tlsserver profile has issued 45-day certificates since May 2026; the default classic profile moves from 90 days to 64 in February 2027 and to 45 in February 2028. Its opt-in shortlived profile issues 160-hour certificates.' });
 
-    illustrate(this, async function (s, showStep) {
-      const colours = s.look;
-      // One diagram at a time. Each annotation is the complete picture at rest.
-      const annotate = (d: Diagram, picture: DiagramPicture) => {
-        this.shown.diagram = {};
-        s.diagramView(d, (_, shown) => field(shown, 'diagram'));
-        return s.action({ shown: { ...this.shown, diagram: picture } });
-      };
-      const chosenRule = { marks: { [`task:${rule}`]: { color: colours.emphasis, as: 'the chosen rule' } } };
-      const oneRenewal = gantt('90-day', [
-        { label: 'First', id: 'c1', start: 0, hours: ninety.lifetime },
-        { label: 'Replacement', id: 'c2', start: ninety.renewsAt, hours: ninety.lifetime },
-      ]);
-      await showStep('old-rule');
-      const chart = await s.show({ source: oneRenewal }, { box: regionBox('top', { bottom: -0.25 }) });
-      this.shown.code = { version: 'old' as const, focus: [2, 3] };
+    const { scene: canvas, stage: s } = studio(this);
+    const colours = s.look;
+    // One diagram at a time. Each annotation is the complete picture at rest.
+    const annotate = (d: Diagram, picture: DiagramPicture) => {
+      canvas.shown.diagram = {};
+      s.diagramView(d, (_, shown) => field(shown, 'diagram'));
+      return s.action({ shown: { ...canvas.shown, diagram: picture } });
+    };
+    const chosenRule = { marks: { [`task:${rule}`]: { color: colours.emphasis, as: 'the chosen rule' } } };
+    const oneRenewal = gantt('90-day', [
+      { label: 'First', id: 'c1', start: 0, hours: ninety.lifetime },
+      { label: 'Replacement', id: 'c2', start: ninety.renewsAt, hours: ninety.lifetime },
+    ]);
+    let chart: Diagram;
+    let marginView: View<Group, CertState, CertShown>;
+    let replacements: string;
+    let words: (run: YearRun) => string;
+    let yearRun: (st: CertState) => YearRun & { renewalsPerYear: number; };
+    let otherRun: (st: CertState) => { rule: Rule; issued: number[]; refused: number[]; renewalsPerYear: number; lifetime: LifetimeKey; window: number; };
+    let windows: string;
+    let line: Diagram;
+
+    async function paintOldRule() {
+      chart = await s.show({ source: oneRenewal }, { box: regionBox('top', { bottom: -0.25 }) });
+      canvas.shown.code = { version: 'old' as const, focus: [2, 3] };
       for (const side of columns) {
         await s.code((_, shown) => {
           const { version, focus, titles } = field(shown, 'code');
@@ -478,44 +499,48 @@ export default explain({
         });
       }
       await annotate(chart, { notes: [{ id: 'task:c2', text: `replaced at day ${days(ninety.renewsAt)}`, side: 'right' }] });
-      this.state.oldRule = { due: ninety.due, renewsAt: ninety.renewsAt };
-      await showStep('margin');
+      canvas.state.oldRule = { due: ninety.due, renewsAt: ninety.renewsAt };
+    }
+
+    async function paintMargin() {
       // The chart's view fades out, its note with it.
       await chart.hide();
-      delete this.shown.diagram;
-      await s.action({ shown: { ...this.shown, code: { version: 'old' as const, focus: [7, 8] as [number, number], titles: { left: 'The 30-day default', right: 'The expiry test' } } } });
+      delete canvas.shown.diagram;
+      await s.action({ shown: { ...canvas.shown, code: { version: 'old' as const, focus: [7, 8] as [number, number], titles: { left: 'The 30-day default', right: 'The expiry test' } } } });
       // The rows' state first: the picture is a view of it.
-      this.state.margin = { rows, renewsAt: renewsHere };
+      canvas.state.margin = { rows, renewsAt: renewsHere };
       const marginState = (st: CertState) => field(st, 'margin');
-      const marginView = await s.action({ add: (st) => drawMargin(marginState(st).rows, colours),
+      marginView = await s.action({ add: (st) => drawMargin(marginState(st).rows, colours),
         describe: () => {
-          const marginRows = marginState(this.state).rows;
+          const marginRows = marginState(canvas.state).rows;
           return `${marginRows.length === 1 ? 'One certificate' : 'Two certificates'} drawn to one time scale and lined up at expiry, each with a red 30-day bracket counted back from its right-hand end: ${marginRows
             .map((r) => `a ${named(r.lifetime)}, ${marginWords(r)}, 30 days being ${ofLife(r.share, r.lifetime)}`)
             .join('; ')}.`;
         },
       });
-      s.opening(...marginState(this.state).rows.map((r) => `margin:${r.lifetime}`));
-      const replacements = gantt(adjective, [
+      s.opening(...marginState(canvas.state).rows.map((r) => `margin:${r.lifetime}`));
+      replacements = gantt(adjective, [
         { label: 'First', id: 'c1', start: 0, hours: life.hours },
         { label: `30-day rule, ${at(f30.renewsAt, short)}`, id: 'fixed30', start: f30.renewsAt, hours: life.hours },
         { label: `Default, ${at(frac.renewsAt, short)}`, id: 'fraction', start: frac.renewsAt, hours: life.hours },
       ]);
-      await showStep('new-rule');
+    }
+
+    async function paintNewRule() {
       // The margin picture gives way to the replacements each rule makes, in the chart's place above the code.
-      await this.play(new FadeOut(marginView, { runTime: 0.3 }));
+      await canvas.play(new FadeOut(marginView, { runTime: 0.3 }));
       const replaced = await s.show({ source: replacements }, { box: regionBox('top', { bottom: -0.25 }) });
-      await s.action({ shown: { ...this.shown, code: { version: 'new' as const, focus: [6, 9] as [number, number] } } });
+      await s.action({ shown: { ...canvas.shown, code: { version: 'new' as const, focus: [6, 9] as [number, number] } } });
       // Each replacement's row names its rule and when it starts; the chosen rule's row is marked.
       await annotate(replaced, chosenRule);
-      this.state.newRule = {
+      canvas.state.newRule = {
         lifetime: key,
         fixed30: { due: f30.due, renewsAt: f30.renewsAt },
         fraction: { due: frac.due, renewsAt: frac.renewsAt },
       };
       // The strips are views of the year's runs: each step's state holds the run its strip draws, and the
       // lifetime and window the axis is drawn to.
-      const words = (run: YearRun) => {
+      words = (run: YearRun) => {
         const renewals = run.issued.slice(1),
           isShort = run.lifetime === '160h';
         return `${RULES[run.rule].name}: a first certificate on 1 March, then ${renewals.length} renewals in ${isShort ? 'two weeks' : 'a year'}, at ${renewals
@@ -525,11 +550,13 @@ export default explain({
           run.refused.length ? `; ${run.refused.length} runs refused, the first at hour ${run.refused[0]}` : ''
         }`;
       };
-      const yearRun = (st: CertState) => field(st, 'year'),
-        otherRun = (st: CertState) => ({ ...yearRun(st), ...field(st, 'otherRule') });
-      await showStep('year');
-      this.shown = {};
-      this.state.year = {
+      yearRun = (st: CertState) => field(st, 'year');
+      otherRun = (st: CertState) => ({ ...yearRun(st), ...field(st, 'otherRule') });
+    }
+
+    async function paintYear() {
+      canvas.shown = {};
+      canvas.state.year = {
         rule,
         ...run,
         renewalsPerYear: mine.renewalsPerYear,
@@ -541,26 +568,30 @@ export default explain({
         (st: CertState) => drawStrip(yearRun(st), 1.2, RULES[yearRun(st).rule].name, colours),
       ],
         describe: () =>
-          `A ${yearRun(this.state).lifetime === '160h' ? 'two weeks' : 'a year'} axis from 1 March 2028 with one strip of ticks. ${words(yearRun(this.state))}`,
+          `A ${yearRun(canvas.state).lifetime === '160h' ? 'two weeks' : 'a year'} axis from 1 March 2028 with one strip of ticks. ${words(yearRun(canvas.state))}`,
       });
-      await showStep('other-rule');
-      this.state.otherRule = {
+    }
+
+    async function paintOtherRule() {
+      canvas.state.otherRule = {
         rule: other,
         ...alternative,
         renewalsPerYear: theirs.renewalsPerYear,
       };
       // The lower strip is drawn to the year's axis: the lifetime and window come from the year step's run.
-      await s.action({ add: (st) => drawStrip(otherRun(st), -0.55, RULES[otherRun(st).rule].name, colours), describe: () => `A second strip. ${words(otherRun(this.state))}` });
+      await s.action({ add: (st) => drawStrip(otherRun(st), -0.55, RULES[otherRun(st).rule].name, colours), describe: () => `A second strip. ${words(otherRun(canvas.state))}` });
       // The step compares the two rules, so a phone's tour reads both strips, not only the new one.
-      s.opening('strip:' + rule, 'strip:' + otherRun(this.state).rule);
-      const windows = gantt(adjective, [
+      s.opening('strip:' + rule, 'strip:' + otherRun(canvas.state).rule);
+      windows = gantt(adjective, [
         { label: 'Valid', id: 'life', start: 0, hours: life.hours },
         ...(['fraction', 'fixed30'] as const).map(r => {
           const start = Math.round(byRule[r].due);
           return { label: `Retry window, ${RULES[r].short}`, id: r, start, hours: life.hours - start };
         }),
       ]);
-      await showStep('slack');
+    }
+
+    async function paintSlack() {
       const margin = await s.action({ draw: s.show({ source: windows }, { box: 'full' }) });
       await annotate(margin, chosenRule);
       // Each retry window says what it leaves, just left of its bar, in the row it belongs to.
@@ -579,7 +610,7 @@ export default explain({
             ? { side: 'left', gap: 0.2, color: s.look.emphasis, size: 0.22 }
             : { side: 'below', gap: 0.8, color: s.look.emphasis, size: 0.22 },
         );
-        return this.play(new Create(s.keep(note), { runTime: 0.6, lagRatio: 0.15 }));
+        return canvas.play(new Create(s.keep(note), { runTime: 0.6, lagRatio: 0.15 }));
       };
       // Renewing at every run, the 30-day rule's window is the whole life, so its words go under the chart.
       if (limited) {
@@ -598,28 +629,27 @@ export default explain({
             size: 0.22,
           },
         );
-        await this.play(new Create(s.keep(refused), { runTime: 0.6, lagRatio: 0.15 }));
+        await canvas.play(new Create(s.keep(refused), { runTime: 0.6, lagRatio: 0.15 }));
       } else
         for (const [r, m] of [
           [rule, mine],
           [other, theirs],
         ] as const)
           await say(r, `${length(m.slack, short)} to retry, ${m.retries} runs`);
-      this.state.slack = {
+      canvas.state.slack = {
         fraction: frac.slack,
         fixed30: f30.slack,
         retries: mine.retries,
         firstRefused: mine.firstRefused,
         refused: mine.refusedPerYear,
       };
+    }
 
-      // --------------------------------------------------------------- replaces
-      // The two functions occupy separate phone views, with each source line whole.
-      await showStep('replaces');
+    async function paintReplaces() {
       await s.action({ draw: s.code(EXEMPT_CODE, { at: [-7.55, -0.65, -0.1, 3.25], size: 0.22 }) });
       await s.code(ORDER_LIMIT_CODE, { at: [0.1, -0.65, 7.55, 3.25], size: 0.22 });
-      this.state.replaces = { replacesSent: false, burst: LIMIT.burst, emissionHours: EMISSION };
-      this.shown = {};
+      canvas.state.replaces = { replacesSent: false, burst: LIMIT.burst, emissionHours: EMISSION };
+      canvas.shown = {};
       await s.card(state => ({
         at: regionBox('full', { top: -1.5 }), width: 11,
         rows: [
@@ -629,8 +659,10 @@ export default explain({
           ['Issued certificate', 'takes a token if one is left'],
         ],
       }));
-      await showStep('ari');
-      this.shown.settingFirst = settingFirst;
+    }
+
+    async function paintAri() {
+      canvas.shown.settingFirst = settingFirst;
       for (const side of columns) {
         const column = s.code((_, shown) => {
           const panel = field(shown, 'settingFirst')
@@ -641,7 +673,7 @@ export default explain({
         if (side === columns[0]) await s.action({ draw: column });
         else await column;
       }
-      this.state.ari = { ...ari, lifetime: key, withoutAnswer: mine.renewalsPerYear };
+      canvas.state.ari = { ...ari, lifetime: key, withoutAnswer: mine.renewalsPerYear };
       await s.card(state => {
         const a = field(state, 'ari'), isShort = a.lifetime === '160h';
         return { at: regionBox('full', { top: -1.25 }), width: 11, rows: [
@@ -651,17 +683,17 @@ export default explain({
           ['Renewals in 365 days', `${yearly(a.perYear)} (${a.withoutAnswer} with no answer)`],
         ] };
       });
+    }
 
-      // ------------------------------------------------------------------ limit
-      await showStep('limit');
-      const line = await s.action({ draw: s.show({ source: BR_SOURCE }, { box: regionBox('full', { top: 3.1 }) }) });
-      this.state.limits = BR_PHASES.map((p) => p.days);
+    async function paintLimit() {
+      line = await s.action({ draw: s.show({ source: BR_SOURCE }, { box: regionBox('full', { top: 3.1 }) }) });
+      canvas.state.limits = BR_PHASES.map((p) => p.days);
+    }
 
-      // ------------------------------------------------------------ letsencrypt
-      await showStep('letsencrypt');
+    async function paintLetsencrypt() {
       await line.morph({ source: LE_SOURCE }, { ops: LE_OPS });
       await annotate(line, { dim: [`period:period-${LE_DATES.length - 1}`] });
-      this.state.letsEncrypt = LE_DATES.map((d) => [d.date, d.profile, d.days]);
-    });
+      canvas.state.letsEncrypt = LE_DATES.map((d) => [d.date, d.profile, d.days]);
+    }
   },
 });
