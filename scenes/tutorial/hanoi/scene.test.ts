@@ -31,6 +31,9 @@ test('each offered size plays the shortest route and asks where the smaller towe
     assert.deepEqual(steps.slice(1).map(step => step.meta.predict), [undefined, undefined, undefined]);
     assert.match(steps[0]!.meta.caption!, /one top disk.*empty peg or onto a larger disk/);
     assert.match(steps[1]!.meta.caption!, /C must be empty.*leaves B/);
+    // The reader can reconstruct both transfers from the words alone.
+    for (const [index, expected] of [[1, route.slice(0,half)], [3, route.slice(half+1)]] as const)
+      assert.deepEqual(steps[index]!.meta.caption!.match(/[ABC]→[ABC]/g), expected);
     assert.equal(steps[3]!.meta.title, `${half} + 1 + ${half} = ${route.length} moves`);
     assert.equal(taller.length, 2 * route.length + 1);
     assert.notEqual(taller[0]!.at(-1), route[0]!.at(-1));

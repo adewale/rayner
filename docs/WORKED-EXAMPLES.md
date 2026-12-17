@@ -427,20 +427,20 @@ export default explain({
     return [
       {
         id: 'start', title: 'Move the tower from A to C',
-        caption: 'Move one top disk at a time, onto an empty peg or onto a larger disk. The biggest disk sits at the bottom of A. Before it can move, every smaller disk needs somewhere else to go.',
+        caption: 'Move one top disk at a time, onto an empty peg or onto a larger disk. Plan around the bottom disk. It has to reach C, but every disk above it is in the way.',
         predict: { prompt: `Where must the smaller disks wait so disk ${n} can go straight to C?`, options: pegs, answer: spare },
       },
       {
         id: 'clear', title: 'Park the smaller tower on B', send: clear, live: true,
-        caption: `Disk ${n} needs a clear path from A to C. Nothing can stay on top of it. C must be empty because even the smallest disk would block the landing. That leaves B for all ${n - 1} smaller disks. We can borrow C along the way.`,
+        caption: `To move disk ${n}, clear the top of A. C must be empty too. Even the smallest disk would block the landing. That leaves B. Getting the smaller tower there is a puzzle in its own right. Borrow C as the spare peg and follow these moves in order. ${clear.join(', ')}.`,
       },
       {
         id: 'largest', title: `Disk ${n} goes to C`, send: [largest], live: true,
-        caption: `Disk ${n} moves ${largest}. Now the tower on B faces the same problem on a smaller scale. A is free to help. Every disk on B fits on the big disk, so we can treat C as an empty peg.`,
+        caption: `Disk ${n} moves ${largest}. Every smaller disk fits on it, so C works like an empty peg again. Look at B. We have the same smaller puzzle to solve a second time. The goal is now C and the spare peg is A.`,
       },
       {
         id: 'solved', title: `${half} + 1 + ${half} = ${total} moves`, send: rebuild, live: true,
-        caption: `The smaller tower moves twice and the largest disk once. From A to B, then from B to C, the smaller tower takes ${transfer} each time. The same plan works inside each of those journeys. Move the pile above the bottom disk out of its way, move that disk, then put the pile back on top. Eventually the pile is just one disk.`,
+        caption: `From B to C the moves are ${rebuild.join(', ')}. The smaller tower moves twice and the largest disk once. Each smaller trip takes ${transfer}. For any taller tower, use the same plan. Park all but the bottom disk on the spare peg, move the bottom disk home, then bring the smaller tower home. Each time you reach a single disk, just move it.`,
       },
     ];
   },
