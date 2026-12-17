@@ -6,6 +6,8 @@ This is the first release meant for authors; 0.1.0 and 0.1.1 were previews. It r
 
 ### Breaking changes to authoring
 
+- The check report replaces `script.problems` with `script.notes`. Holds, wording matches, long captions and unlabelled colour references invite review. They no longer prevent a successful check. Authors can include more than six end questions.
+
 - The offline page now opens directly into one player. Removed the print layout and separate transcript, including `PictureWords.transcript`. The current picture retains its summary and full description.
 - Removed `answerOf`, `tweenState` and `TweenStateOptions` from `rayner/explain`. Read the script’s answer as `s.answer` inside `narrative(s)`. A step’s `change` with `runTime` or its `stateAt` now serves all drawings in the narrative.
 - Use `s.present({ add: picture })` in place of `s.enter(picture)` and `s.present({ state })` in place of `s.change({ state })`. Omit the ID to continue the current step. Pass the drawing directly to let Rayner bind it to the model.

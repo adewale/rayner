@@ -25,7 +25,7 @@
         "check": "Routes over labels, Legibility: an imported connector over label ink, or an imported label under 14 px in its viewport, fails"
       },
       "stage": {
-        "check": "Words, Step change: a kept drawing with no text and no describe, or a step whose resting picture equals the previous step's, fails"
+        "check": "Words: a kept drawing needs text or a description. A held picture can accompany a new inference."
       },
       "having": {
         "check": "Views: a draw that reads a state of another shape throws, which counts as reading its state, so a draw that narrows with having is held to the state it draws"
@@ -97,7 +97,7 @@
         "check": "Keys: two parts on the stage with one key at the end of a step fail"
       },
       "legend": {
-        "check": "Looks: a caption or line naming a colour or pattern that no word on the stage says fails; a legend that keys the look answers it"
+        "check": "Text: legend labels must fit without collisions. Naming a colour in a caption without a matching label invites editorial review."
       },
       "pass": {
         "guide": "docs/REFERENCE.md#drawing-kit",

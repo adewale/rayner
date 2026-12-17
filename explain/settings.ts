@@ -67,13 +67,11 @@ export interface ExplainerMeta {
     readonly label: string;
   }[];
   /**
-   * The script's answer to the reader's question, in one sentence. `check` fails when no teaching
-   * step's title, line or caption contains it, and reports the step where it first appears; it
-   * should come before the explanation elaborates.
+   * The intended takeaway. The check report locates its first occurrence if quoted.
    */
   answer?: string;
   /**
-   * Questions a reader should be able to answer afterwards, each with its answer (at most six): the
+   * Questions a reader should be able to answer afterwards, each with its answer: the
    * script's `## Check yourself` list. The player asks them after the last step, with each answer
    * behind a disclosure; `describeExplainer` carries them too.
    */

@@ -143,7 +143,9 @@ export async function main(args: string[], io: CommandIO): Promise<void> {
     const directory = flags.out ?? resolve('out/checks', slug);
     const report = await checkProject(project, directory);
     if (flags.json) print(JSON.stringify(report, null, 2));
-    const scenarios = report.scenarios as {steps: number; machines?: {states: number; sampled?: boolean; phoneWarnings?: string[]}[]; legibility: {minLabelPx1280: number | null; minLabelPx390: number | null; minLabelPx390WholeStage: number | null}}[];
+    const scenarios = report.scenarios as {steps: number; script: {notes: string[]}; machines?: {states: number; sampled?: boolean; phoneWarnings?: string[]}[]; legibility: {minLabelPx1280: number | null; minLabelPx390: number | null; minLabelPx390WholeStage: number | null}}[];
+    const notes = new Set(scenarios.flatMap(s => s.script.notes));
+    for (const note of [...notes].slice(0, 5)) warn(`Editorial note: ${note}`);
     const warnings = scenarios.flatMap(s => (s.machines ?? []).flatMap(m => m.phoneWarnings ?? []));
     for (const warning of [...new Set(warnings)].slice(0, 5)) warn(`Phone warning: ${warning}`);
     const min = (key: keyof typeof scenarios[number]['legibility']) => {

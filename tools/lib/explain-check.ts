@@ -1093,19 +1093,7 @@ export async function checkProject(project: Project, out: string): Promise<Recor
         && canonicalJson(step.after) === canonicalJson(previous.after)
         && logStart(live.machine, step.after)?.from === 'rest');
     });
-    assert.deepEqual(
-      still.map((s) => s.step),
-      [],
-      `Each step must change the picture or give the reader control of the same state. These end exactly as the step before ${where}`,
-    );
     assert.deepEqual([...new Set(collisions)], [], `Resting frames have colliding or cut-off text ${where}`);
-    // A colour or line style the words name must be named on the stage too, so the picture teaches with its caption hidden.
-    const unnamed = [...new Set(looks.problems)];
-    assert.deepEqual(
-      unnamed,
-      [],
-      `Captions name a look the stage does not ${where}: ${unnamed.join('; ')}. Label it, or key it with a legend (rayner/drawing's legend)`,
-    );
     const staticSmall = [...staticLabels.values()]
       .filter((label) => label.px < MIN_PX)
       .map(({ text, px }) => ({ text, px }));
@@ -1126,7 +1114,9 @@ export async function checkProject(project: Project, out: string): Promise<Recor
     assert.deepEqual(bare.trace, JSON.parse(JSON.stringify(v.trace)), disagrees);
     assert.equal(bare.svg, finalSvg, `${disagrees}: its last frame draws differently`);
     const script = scriptReport(project.Scene.meta, v.trace.steps);
-    assert.deepEqual(script.problems, [], `Script ${where}: ${script.problems.join('; ')}`);
+    for (const step of still)
+      script.notes.push(`Step "${step.step}" holds the preceding picture. What can the reader see in it now?`);
+    for (const look of new Set(looks.problems)) script.notes.push(look);
     // Each prediction a step asks the reader to commit to: its answer one of its options, revealed by a later step.
     const predicted = predictionsOf(v.trace.steps);
     assert.deepEqual(predicted.problems, [], `Predictions ${where}: ${predicted.problems.join('; ')}`);
@@ -1149,8 +1139,6 @@ export async function checkProject(project: Project, out: string): Promise<Recor
       completedStepLabels: staticLabels.size,
       // What a reader sees: the labels at 1280 px, and on a 390 px phone in each step's close-up.
       legibility: legibilityReport([...labels.values(), ...staticLabels.values()]),
-      // The script gate (explain/script.ts): a declared meta.answer stated by some step (where, reported), and how many
-      // reader questions the page asks. Undeclared parts are reported as missing.
       script,
       // Each prediction (meta.predict): the step that asks it, its options, the answer and the step that reveals it.
       ...(predicted.predictions.length

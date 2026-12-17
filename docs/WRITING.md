@@ -114,7 +114,7 @@ Open `sort-as-text/script.md`. Its header is a list of labelled lines, and this 
 The blank script asks for a reader, an answer, evidence, grounding and scope. Here we add optional notes about a comparison and a short exercise. You can leave out items 3, 4, 6 and 7 below for a linear story.
 
 1. **Reader.** Say what the reader already understands. If a plausible mistake drives the story, name it. Here the reader expects `sort()` to order numbers by size, and that belief becomes the wrong option, "Last", in the prediction.
-2. **Answer.** Write the one sentence that answers the question. Some step must say it: `check` fails until one does, and reports which step says it first. The scene will put this sentence inside its captions, so this one is written to read in the middle of a sentence, with no capital letter and no full stop.
+2. **Answer.** Write the one sentence that answers the question. If a step quotes it, `check` reports where. A different wording can also make the point. The scene will put this sentence inside its captions, so this one is written to read in the middle of a sentence, with no capital letter and no full stop.
 3. **Changed condition.** Name the input, both of its values and the outcome under each, and say what stays the same. You write the outcomes now, before any drawing, so that the picture has to match a prediction you made in advance.
 4. **Reader's own work.** List what the page lets the reader do, and promise only what it will do. This line is also your plan for the steps: here a prediction (the first step), a setting to switch, and buttons that add numbers (the last step).
 5. **Leaves out.** Say where the claim stops. This one has two parts: what `sort()` does that the explainer does not cover, and the limit of its last step, which adds 2, 25 and 100, each once. The model will enforce that limit.
@@ -516,9 +516,7 @@ Save the file. To watch the page while you work on it, run `npx rayner preview s
 
 ## 8. Fix what check reports
 
-With these files as printed, `check` passes. A first draft rarely does. This section shows four failures and how to read them. The first is the one this explainer's first draft ran into. The other three are mistakes as easy to make, made here on purpose. Each is the finished explainer with one thing wrong: the diff shows the draft (`-`) and the fix (`+`), and the output is what `check` printed for that draft.
-
-The outputs share a shape. The first line names the check that failed and the scenario it failed in. Where a list follows, between `+ [` and `- []`, it holds the problems found, and `- []` is the empty list `check` expected.
+With these files as printed, `check` passes. The drafts below illustrate three failures and one editorial note. Each diff compares a draft (`-`) with the revision (`+`). The caption example prints the first scenario’s notes. For the others, the failure message identifies the affected scenario and the evidence for the defect.
 
 ### Text running into the heading
 
@@ -591,16 +589,10 @@ The first answer caption tried to say everything:
 
 <!-- check: caption -->
 ```text
-rayner: Script in Compare function: none: Step "answer" has a caption of 82 words, over 80; keep its point in the first sentence and cut the rest, or give it a step of its own
-+ actual - expected
-
-+ [
-+   'Step "answer" has a caption of 82 words, over 80; keep its point in the first sentence and cut the rest, or give it a step of its own'
-+ ]
-- []
+Step "answer" has a caption of 82 words. Check the pacing on a phone.
 ```
 
-The old caption repeated the result the reader could see. It also skipped a question. Why does "1" come before "10" when both begin with the same character? The shorter caption walks through both comparisons. The numeric rule has its own scenario.
+This draft passes. The note above comes from `script.notes` in the first scenario’s report. The old caption repeated the result the reader could see. It also skipped a question. Why does "1" come before "10" when both begin with the same character? The shorter caption walks through both comparisons. The numeric rule has its own scenario.
 
 ### Motion a reader cannot follow
 
@@ -643,7 +635,7 @@ With every fix in, `check` passes. It prints its report as JSON and saves it in 
     },
     "questions": 2,
     "missing": [],
-    "problems": []
+    "notes": []
   },
   "predictions": [
     {

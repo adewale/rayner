@@ -37,7 +37,11 @@ for (const stage of STAGES)
     try {
       await buildStage(doc, stage, folder);
       const run = check(doc, folder);
-      if (stage === 'done') {
+      if (stage === 'caption') {
+        assert.equal(run.status, 0, run.stderr);
+        assert.equal(JSON.parse(run.stdout).scenarios[0].script.notes.join('\n') + '\n', printed.get(stage));
+        assert.match(run.stderr, /Editorial note: .*82 words/);
+      } else if (stage === 'done') {
         assert.equal(run.status, 0, run.stderr);
         assert.equal(reportExcerpt(run.stdout), printed.get(stage));
       } else {

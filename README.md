@@ -1,6 +1,6 @@
 # Rayner
 
-Rayner turns a working model into a story people can follow, pause and explore. Each step shows what changed and explains why it matters.
+Rayner turns a working model into a story people can follow, pause and explore. Sometimes the picture should stay still while the reader sees a second reason in it.
 
 Test a TypeScript model against the system you’re explaining. Rayner draws its state and animates what changes. Readers can follow the story, try their own moves and share the moment that surprised them. The result is one interactive HTML page, with no runtime network requests.
 
@@ -14,7 +14,7 @@ Drag through the story in either direction or share the moment you stopped on. R
 
 In the [Pythagoras proof](recipes/how-rayner-works/scene.ts), four triangles enclose a square. Slide the same triangles inside an identical frame and two smaller squares appear. The frame and the pieces keep their areas, so the gaps must cover the same amount of space. That is the argument the reader should be able to follow even with the motion turned off.
 
-Write each step as a title and a caption beside the evidence. Add a question, a setting or a live control when it helps someone see a relationship. [Review the story](docs/EXPLAINER-RUBRIC.md) once without those extras. For a blank project, use `npm run rayner -- init --blank my-story`.
+Write the argument in ordinary prose. Sketch the smallest picture that carries each inference. Then decide where readers should watch something move, compare two views or stop and look again. Add a question, a setting or a live control when it helps someone see a relationship. [Review the story](docs/EXPLAINER-RUBRIC.md) once without those extras. For a blank project, use `npm run rayner -- init --blank my-story`.
 
 Change the short leg from 3 to 2. The squared areas now add up to 20. The same rearrangement still explains why.
 

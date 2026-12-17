@@ -40,7 +40,24 @@ test('a clean scene passes every gate', async () => {
   assert.equal((report.scenarios as unknown[]).length, 1);
 });
 
-test('a held picture can hand control to the reader once, but repeating the same controls adds nothing', async () => {
+async function notes(source: string) {
+  const { scenarios } = await checked(await write(source));
+  return (scenarios as {script: {notes: string[]}}[])[0]!.script.notes;
+}
+
+test('editorial note only when a step ends unchanged', async () => {
+  const result = await notes(`import{Scene,Text,FadeIn}from'rayner';import{stage}from'rayner/explain';export default class Same extends Scene{async construct(){const s=stage(this);await this.step('one',{title:'One'});await this.play(new FadeIn(new Text('hello',{color:s.look.ink})));await this.step('two',{title:'Two',caption:'Nothing new is drawn.'});await this.wait(.5);}}`);
+  assert.equal(result.length, 1);
+  assert.match(result[0]!, /two.*holds the preceding picture/);
+});
+
+test('editorial note only when a caption names a colour absent from the key', async () => {
+  const result = await notes(scene(`await this.step('one',{caption:'The red dot is the answer.'});await s.present({ add: new Dot({color:s.look.bad}), describe:'A dot' });`));
+  assert.equal(result.length, 1);
+  assert.match(result[0]!, /one: the caption names “red”/);
+});
+
+test('a held picture with new controls passes silently and repeated controls get an editorial note', async () => {
   const held = (repeat: boolean) => scene(`
     await s.present([
       { id:'one', title:'A switch', caption:'Look at the lamp.' },
@@ -51,8 +68,8 @@ test('a held picture can hand control to the reader once, but repeating the same
       draw: state => new Text(state.on ? 'Lit' : 'Dark', {fontSize:0.65})
     });
   `, '', 'state={on:false};');
-  await checked(await write(held(false)));
-  await assert.rejects(checked(await write(held(true))), /Each step must change the picture[^]*three/);
+  assert.deepEqual(await notes(held(false)), []);
+  assert.match((await notes(held(true)))[0]!, /three.*holds the preceding picture/);
 });
 
 test('view fidelity compares rendered paint, paths and clips, with clean and position controls', async (t) => {
@@ -180,11 +197,6 @@ const gates: { gate: string; source: string; message: RegExp; snapshots?: () => 
     message: /runs into the heading's "A line under the title\."/,
   },
   {
-    gate: 'step change: a step that ends on the same picture',
-    source: `import{Scene,Text,FadeIn}from'rayner';import{stage}from'rayner/explain';export default class Same extends Scene{async construct(){const s=stage(this);await this.step('one',{title:'One'});await this.play(new FadeIn(new Text('hello',{color:s.look.ink})));await this.step('two',{title:'Two',caption:'Nothing new is drawn.'});await this.wait(.5);}}`,
-    message: /Each step must change the picture[^]*two/,
-  },
-  {
     gate: 'text collision',
     source: scene(`await this.step('one');${label('first label')}${label('second label', '[0.2,0.05]')}`),
     message: /Resting frames have colliding or cut-off text/,
@@ -297,12 +309,6 @@ const gates: { gate: string; source: string; message: RegExp; snapshots?: () => 
     gate: 'a meta.id that is not one path segment',
     source: `import{Scene}from'rayner';export default class Bad extends Scene{static meta={id:'../escape'};async construct(){await this.step('one');await this.wait(.5);}}`,
     message: /meta\.id: "\.\.\/escape" is not a page id; an id is one path segment of lowercase letters, digits and -/,
-  },
-  {
-    // The caption keys a colour the stage never names: hidden, the caption takes the key with it.
-    gate: 'a caption names a colour no word on the stage says',
-    source: scene(`await this.step('one',{caption:'The red dot is the answer.'});await s.present({ add: new Dot({color:s.look.bad}), describe:'A dot' });`),
-    message: /Captions name a look the stage does not in the scene: one: the caption names “red”/,
   },
   {
     // Built by a function, where the ExplainerMeta type does not reach: collection still refuses the key.

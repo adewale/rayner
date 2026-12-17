@@ -1,7 +1,7 @@
-// The script gate: meta.answer stated by some teaching step, where reported; meta.questions well formed (explain/script.ts).
+// Locate answer wording when present and check the structure of meta.questions (explain/script.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { answerStep, captionWords, checkScriptMeta, normalise, scriptReport, CAPTION_WORDS_MAX, QUESTIONS_MAX } from '../explain/script.ts';
+import { answerStep, captionWords, checkScriptMeta, normalise, scriptReport } from '../explain/script.ts';
 
 const step = (name: string, meta: Record<string, unknown>) => ({ step: name, meta });
 const steps = [
@@ -23,20 +23,20 @@ test('reference steps are not teaching steps: the answer is counted among the st
   assert.deepEqual(answerStep('LRU evicts the item used longest ago', withDetail), { step: 'rule', at: 2 });
 });
 
-test('the gate fails an answer no step states, reports where a stated one first appears, and reports what is undeclared', () => {
+test('the report flags an answer no step quotes, reports where a stated one first appears, and reports what is undeclared', () => {
   assert.deepEqual(scriptReport({ answer: 'LRU evicts the item used longest ago', questions: [{ question: 'Q?', answer: 'A.' }] }, steps), {
     answer: { step: 'rule', at: 2 },
     questions: 1,
     missing: [],
-    problems: [],
+    notes: [],
   });
   // A late answer is reported, not failed: whether it comes before the elaboration is a reader's call.
   const late = scriptReport({ answer: 'And so on' }, steps);
-  assert.deepEqual(late.problems, []);
+  assert.deepEqual(late.notes, []);
   assert.deepEqual(late.answer, { step: 'more', at: 3 });
   assert.deepEqual(late.missing, ['questions']);
-  assert.match(scriptReport({ answer: 'Never said' }, steps).problems[0]!, /No step states meta.answer/);
-  assert.deepEqual(scriptReport(undefined, steps), { questions: 0, missing: ['answer', 'questions'], problems: [] });
+  assert.match(scriptReport({ answer: 'Never said' }, steps).notes[0]!, /exact answer wording is absent/);
+  assert.deepEqual(scriptReport(undefined, steps), { questions: 0, missing: ['answer', 'questions'], notes: [] });
 });
 
 test('a caption is counted as a reader counts words: runs between spaces holding a letter or a digit', () => {
@@ -50,15 +50,14 @@ test('a caption is counted as a reader counts words: runs between spaces holding
   assert.equal(captionWords('les mêmes 65 673,88 € à 30 %'), 6);
 });
 
-test('the gate fails a step whose caption runs over the limit, naming the step and the count, detail steps included', () => {
-  assert.equal(CAPTION_WORDS_MAX, 80);
+test('an editorial note flags a long caption, naming the step and the count, detail steps included', () => {
   const words = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`).join(' ') + '.';
-  const at = (n: number, meta: Record<string, unknown> = {}) => scriptReport(undefined, [step('long', { caption: words(n), ...meta })]).problems;
+  const at = (n: number, meta: Record<string, unknown> = {}) => scriptReport(undefined, [step('long', { caption: words(n), ...meta })]).notes;
   assert.deepEqual(at(80), []);
-  assert.deepEqual(at(81), ['Step "long" has a caption of 81 words, over 80; keep its point in the first sentence and cut the rest, or give it a step of its own']);
+  assert.deepEqual(at(81), ['Step "long" has a caption of 81 words. Check the pacing on a phone.']);
   assert.equal(at(120, { kind: 'detail' }).length, 1);
   // Punctuation standing alone is not a word: 80 words with dashes between them pass.
-  assert.deepEqual(scriptReport(undefined, [step('dashes', { caption: words(80).split(' ').join(' — ') })]).problems, []);
+  assert.deepEqual(scriptReport(undefined, [step('dashes', { caption: words(80).split(' ').join(' — ') })]).notes, []);
 });
 
 test('malformed script meta is refused', () => {
@@ -66,6 +65,6 @@ test('malformed script meta is refused', () => {
   assert.throws(() => checkScriptMeta({ questions: [] }), /list of/);
   assert.throws(() => checkScriptMeta({ questions: [{ question: 'Q?' }] }), /has no answer/);
   assert.throws(() => checkScriptMeta({ questions: [{ answer: 'A' }] }), /has no question/);
-  assert.throws(() => checkScriptMeta({ questions: Array.from({ length: QUESTIONS_MAX + 1 }, () => ({ question: 'Q', answer: 'A' })) }), /at most/);
+  assert.doesNotThrow(() => checkScriptMeta({ questions: Array.from({ length: 7 }, () => ({ question: 'Q', answer: 'A' })) }));
   assert.doesNotThrow(() => checkScriptMeta({ answer: 'Yes.', questions: [{ question: 'Q?', answer: 'A.' }] }));
 });

@@ -14,6 +14,12 @@ In [Pythagoras’s theorem](../recipes/how-rayner-works/scene.ts), a right trian
 
 Start with the relationship a reader could use in a new case. A single picture may be enough. A model can also be a recording or a table of observations. In [GNOME Files](https://github.com/adewale/rayner/blob/main/scenes/explainers/gnome-files/scene.ts), six people’s attempts let readers compare tasks. Deciding whether a new button would help needs a new experiment.
 
+## Direct a performance
+
+Write the argument before choosing the timing. A new inference can use the same evidence. In the [two experimental studies](../bench/argument/README.md), the proof holds four triangles in place while the reader checks a corner. The sunset holds the last image while the reader reconsiders the assumed skyline.
+
+A reader should be able to stop partway through the descent. The street, the angular plot and the measurement must all refer to one instant. A different camera should change none of the astronomy. This gives us a way to test the division of labour. Replace one view, change the pace, then change the date. Each edit belongs in one place. If a date changes which explanation is true, the author must of course revise the argument too.
+
 ## Keep the vocabulary small
 
 Try changing one thing at a time. Keep the model and take a different route through it. Keep the narrative and exchange a street view for a map. Keep the drawing and feed it a different input. Each swap should leave the other decisions alone wherever their meaning still holds.
