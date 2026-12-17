@@ -3,7 +3,7 @@ import type { Mobject, Vec } from '../../../src/index.ts';
 import { hand, HAND, FREEHAND, freehand, rng, deviation, boxPolygon, boundsOf, hatch, unowned, tag, hershey, fit, pencilWidth, TITLE } from './model.ts';
 import type { Pt, Box, Layer } from './model.ts';
 import { TYPE, label } from '../../../explain/drawing.ts';
-import type { Diagram, Stage } from '../../../explain/index.ts';
+import type { Diagram, DrawContext } from '../../../explain/index.ts';
 
 // Only these two seeds are pictured. The layout's construction is shared between them; the
 // decorative marks (sea strokes, gulls) depend on the seed. The magnifier compares each drawing's
@@ -89,7 +89,7 @@ const path = (points: readonly Pt[], color: string, width: number, opacity = 1, 
   return vm;
 };
 
-export function* frames(stage: Stage, seed: number) {
+export function* frames(seed: number) {
   // The failure: both drawings place their own boxes, and the boxes drift apart.
   const free = { first: freeBoxes(SEEDS.first), second: freeBoxes(SEEDS.second) };
   const apart = NAMES.map((_, i) => offset(free.first[i]!, free.second[i]!));
@@ -111,8 +111,9 @@ export function* frames(stage: Stage, seed: number) {
   // The picture shows the dark line inside the wide grey one everywhere; refuse to draw it otherwise.
   if (between > 0.06 - 0.0175) throw new Error(`The two drawings are ${between} apart, wider than the grey line shows`);
   const worst = Math.max(...apart);
-  yield stage.step({
-    kind: 'short', id: 'reader-drift',
+  const seedComparison = { seeds: { first: SEEDS.first, second: SEEDS.second }, apart: apart.map((d) => Number(d.toFixed(3))), fromLayout: fromLayout.map((d) => Number(d.toFixed(3))) };
+  yield {
+    kind: 'short' as const, id: 'reader-drift',
     title: 'If the hand places the boxes, a second drawing moves them',
     line: 'Grey: the first drawing. Dark: the second. Dashed: where the boxes belong.',
     caption: `Each imperfect move changes where the next one begins, so every error is carried into every later corner. Across four boxes the small deviations accumulate: two seeds place the same box as much as ${worst.toFixed(2)} units apart. Could the pen wobble without deciding the next box’s position?`,
@@ -121,8 +122,8 @@ export function* frames(stage: Stage, seed: number) {
       options: ['Identical strokes', 'Different strokes on the same route'],
       answer: between > 0 ? 1 : 0,
     },
-    example: { seeds: { first: SEEDS.first, second: SEEDS.second }, apart: apart.map((d) => Number(d.toFixed(3))), fromLayout: fromLayout.map((d) => Number(d.toFixed(3))) },
-    draw: (st, s) =>
+    example: seedComparison,
+    draw: (st: typeof seedComparison, s: DrawContext) =>
       new Group(
         ...laid.map((b) => path([...boxPolygon(b), boxPolygon(b)[0]!], DASHED, 0.03, 0.8, '0.12 0.1')),
         ...freeInk(st.seeds.first).map((l) => path(l, GREY, 0.045, 0.9)),
@@ -130,14 +131,15 @@ export function* frames(stage: Stage, seed: number) {
         ...NAMES.map((n, i) => label(s, n, { at: [(laid[i]![0] + laid[i]![2]) / 2, (laid[i]![1] + laid[i]![3]) / 2], size: TYPE.small })),
         label(s, `Up to ${Math.max(...st.apart).toFixed(2)} units apart: the boxes moved`, { at: [0, -2.3], size: 0.56 }),
       ),
-  });
-  yield stage.step({
-    kind: 'short', id: 'reader-separate',
+  };
+  const separation = { seed, seeds: { first: SEEDS.first, second: SEEDS.second }, stray, between, target, ink: seed === SEEDS.first ? ink.first : ink.second };
+  yield {
+    kind: 'short' as const, id: 'reader-separate',
     title: 'With the route fixed first, two drawings stay on it',
     line: 'Blue band: the route the layout fixed. Grey and dark: two drawings of it.',
     caption: `The largest gap between matching box corners is ${worst.toFixed(2)} units. Trace a fixed route with the same two seeds and the largest gap between strokes is about ${between.toFixed(3)} units. Look inside the magnifier. A damped spring pulls the pen toward the route. The fix is to lay the chart out first and let the hand only trace it, so a new drawing changes each stroke’s wobble and leaves every box where the layout put it.`,
-    example: { seed, seeds: { first: SEEDS.first, second: SEEDS.second }, stray, between, target, ink: seed === SEEDS.first ? ink.first : ink.second },
-    draw: (st, s) => {
+    example: separation,
+    draw: (st: typeof separation, s: DrawContext) => {
       const { ink, far, lensed } = traced(st.target, st.seeds);
       const lens = new Circle({ radius: LENS * ZOOM, stroke: s.look.soft, strokeWidth: 0.025, fill: s.look.paper, fillOpacity: 1 }).moveTo(INSET as Vec);
       const spot = new Circle({ radius: 0.09, stroke: s.look.soft, strokeWidth: 0.025 }).moveTo(far.p as Vec);
@@ -158,7 +160,7 @@ export function* frames(stage: Stage, seed: number) {
         label(s, `Two drawings, within ${st.stray.toFixed(3)} units of it`, { at: [0, -2.9], size: 0.62 }),
       );
     },
-  });
+  };
 }
 
 // The real timeline's marks, read back from the laid-out diagram, and the polylines every plate stroke is drawn as.

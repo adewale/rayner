@@ -11,7 +11,7 @@ This is the first release meant for authors; 0.1.0 and 0.1.1 were previews. It r
 - Use `s.present({ add: picture })` in place of `s.enter(picture)` and `s.present({ state })` in place of `s.change({ state })`. Omit the ID to continue the current step. Pass the drawing directly to let Rayner bind it to the model.
 - The drawing passed to `s.view` now takes `(state, context, shown)`, the same order as `draw`. The lower-level standalone `view(scene, draw)` still passes presentation state second.
 
-- Give `explain` a narrative list or return the list from a function. For a custom sequence, `s.present` replaces both `s.step` and `s.steps`. Reuse a drawing function across selections to keep a picture on stage.
+- Removed `s.step`. Replace `yield s.step({ … })` with `yield { … }`. The same step can appear in a narrative list. Keep `s.steps` for lists that share a drawing, a forecast or a default path. The engine’s `Scene.step` is unchanged.
 - A step's `example` is local. A `state` snapshot always advances the model. Change local `state` fields in old illustrations to `example`, including in `StagedStep`.
 - `settingsOf` has left `rayner/explain`. Read options in `model(options)` or `narrative(s, options)`.
 - `MoveAlongPath` and `PulseAlongPath` take `AnimationOptions`. The `fromCurrent` option and `MoveAlongPathOptions` are gone. To travel exactly on a curve, place the object at its start before showing it.

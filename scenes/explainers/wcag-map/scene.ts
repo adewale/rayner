@@ -163,7 +163,7 @@ export default explain({
     const { v20: t20, v21: { tally: t21, change: c21 }, v22: { tally: t22, change: c22 } } = versions;
 
     // ------------------------------------------------------------------ 2.0
-    yield* readerFrames(s, versions, open, s.answer);
+    yield* readerFrames(versions, open, s.answer);
     let topics = mapTopics(t20);
     yield { id: 'v20',
       kind: 'detail' as const,

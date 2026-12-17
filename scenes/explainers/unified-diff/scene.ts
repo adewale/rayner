@@ -1,3 +1,4 @@
+import type { DrawContext } from '../../../explain/index.ts';
 import { Group, Line, Brace, Create, FadeIn, FadeOut, Succession, SurroundingRectangle, Text, Transform, diffLines, keyed } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
 import { explain, setting } from '../../../explain/index.ts';
@@ -181,7 +182,8 @@ export default explain({
 
     const wide = apply(LOOKALIKE, [WIDE]);
     // 7. The practical boundary: a copy where the hunk's lines occur in another section, nearer its line.
-    yield s.step({
+    const misplaced = { ...landed, landed: section, meant: target } satisfies PatchState;
+    yield {
         id: 'wrong',
         predict: {
           prompt: 'On the same unpatched copy with three lines of context, the patch now starts with [web] at line 1. Which section will change?',
@@ -191,8 +193,8 @@ export default explain({
         title: 'A patch can apply cleanly in the wrong place',
         line: 'Git matched the lines. It cannot know which section was meant.',
         caption: `Read the section above the outline. ${section} already matches at line ${landed.at}, so Git stops looking. ${target} still has two workers. Which line just outside the outline could distinguish these sections? Look one line above the port.`,
-        example: { ...landed, landed: section, meant: target } satisfies PatchState,
-        draw: (st, s) => {
+        example: misplaced,
+        draw: (st: typeof misplaced, s: DrawContext) => {
           const { at } = st;
           const shown = fileAt(s, st.result, COPY_AT, 'copy');
           const box = linesBox(COPY_AT, at, at + hunk.newLines - 1, WIDE_FILE, { gutter: true });
@@ -202,17 +204,18 @@ export default explain({
             stack(s, ['The patch landed here,', `in ${st.landed}`], [box[2] + 0.5, rowY(TOP, at - 0.5)]),
             stack(s, [`The author meant ${st.meant},`, 'which is unchanged'], [box[2] + 0.5, rowY(TOP, there - 0.5)], { soft: true }));
         },
-      });
+      };
 
     // 8. Replay the wider patch on the original lookalike. It now claims the top of the file.
     if (wide.ok) throw new Error('The wider hunk must refuse this copy');
-    yield s.step({
+    const widerPatch = { file: LOOKALIKE, header: header(WIDE), expected: oldSide(WIDE), tried: wide.tried, applied: wide.ok };
+    yield {
       id: 'guard',
       title: 'Including the section heading stops the wrong edit',
       line: 'Compare the first lines. Git tries the wider hunk only at the top.',
       caption: `A wider patch changes what Git can see. The narrow hunk leaves line 1 outside its match. With three lines of context this hunk would include ${target} itself and Git would refuse it here. The old side begins at line 1, so Git requires the top of the file to match. It finds ${section} there. Even the later ${target} cannot rescue the patch. When reviewing a clean edit, check the nearest section heading outside the changed lines.`,
-      example: { file: LOOKALIKE, header: header(WIDE), expected: oldSide(WIDE), tried: wide.tried, applied: wide.ok },
-      draw: (st, drawing) => {
+      example: widerPatch,
+      draw: (st: typeof widerPatch, drawing: DrawContext) => {
         const original = fileAt(drawing, st.file, COPY_AT, 'copy');
         const expected = keyed(codeAt(drawing, st.expected, [CARD_X, TOP], drawing.look.emphasis), 'card');
         const mark = emphasised(keyed(new SurroundingRectangle(
@@ -223,6 +226,6 @@ export default explain({
           wordsAt(drawing, 'Your copy', [COPY_AT[0], LABEL_Y], { soft: true }),
           wordsAt(drawing, 'Hunk expects', [CARD_X, LABEL_Y], { soft: true }));
       },
-    });
+    };
   },
 });

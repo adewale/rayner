@@ -123,18 +123,19 @@ its own `example` and optional `draw`, leaving the model alone. For example, aft
 request above, the model still has two tokens while this step shows an empty bucket:
 
 ```ts
-yield s.step({
+const empty = { tokens: 0 };
+yield {
   id: 'empty-example',
   title: 'An empty bucket cannot supply a token',
   line: 'Compare a bucket with no tokens left.',
   caption: 'This is a separate example. The request above left two tokens.',
-  example: { tokens: 0 },
-  draw: (state) => new Text(`${state.tokens} tokens`, { font: 'mono' }),
-  describe: (state) => `A separate bucket with ${state.tokens} tokens`,
-});
+  example: empty,
+  draw: (state: typeof empty) => new Text(`${state.tokens} tokens`, { font: 'mono' }),
+  describe: (state: typeof empty) => `A separate bucket with ${state.tokens} tokens`,
+};
 ```
 
-Use this fragment inside `async *narrative(s)` after the request. Its trace keeps
+Use this fragment inside `async *narrative()` after the request. A drawing that already accepts the right input needs no new type. For an inline drawing, `typeof empty` lets TypeScript check the local fields. Its trace keeps
 `before.tokens === 2`, `after.tokens === 2` and `state.tokens === 0`. The first two
 are the persistent model; the third is the local `StepRecord.state`. A field called
 `tokens` can legitimately occur in both. Combining them would lose information.

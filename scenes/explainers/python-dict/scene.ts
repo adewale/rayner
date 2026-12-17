@@ -1,3 +1,4 @@
+import type { DrawContext } from '../../../explain/index.ts';
 import { keyed, Text } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
 import { setting, explain, Machine } from '../../../explain/index.ts';
@@ -54,14 +55,15 @@ export default explain({
     const offRoute = missingRoute.passedOver[0],
       overHop = offRoute === undefined ? -1 : m.missing.slots.findIndex((b, i) => i > 0 && Math.min(b, m.missing.slots[i - 1]!) < offRoute && offRoute < Math.max(b, m.missing.slots[i - 1]!));
 
-    yield s.step({
+    const originalLookup = { dict: m.original, result: m.before, key, policy: 'prediction' };
+    yield {
         id: 'question',
         title: 'Two keys share a starting slot',
         line: `Predict: if del d[0] just empties slot 0, what does d[${key}] give?`,
         caption: `The value ${value} sits in entry ${entry}. Slot ${home} points to it. But the search for key ${key} starts at slot 0, where key 0 got there first. Deleting key 0 seems harmless until we follow the route back to ${value}.`,
-        example: { dict: m.original, result: m.before, key, policy: 'prediction' },
+        example: originalLookup,
         predict: { options: [value, 'KeyError'], answer: m.broken.found ? m.broken.value! : 'KeyError' },
-        draw: ({ dict, result }, drawing) => picture(drawing, {
+        draw: ({ dict, result }: typeof originalLookup, drawing: DrawContext) => picture(drawing, {
           dict,
           path: null,
           ask: `d[${result.key}]`,
@@ -71,7 +73,7 @@ export default explain({
           bad: [0],
           note: '– marks a slot that has never been used.',
         }),
-      });
+      };
 
     // Replay identical events under both policies. Keep the second machine for the missing-key lookup.
     const play = async (policy: DictPolicy) => {
@@ -118,14 +120,15 @@ export default explain({
     await cpython.send('d[24]');
     cpython.offer();
 
-    yield s.step({
+    const startSlot = { ...originalLookup, policy: 'CPython marker' };
+    yield {
       id: 'hash',
       kind: 'detail',
       title: 'Why slot 0: all three keys start there',
       line: 'An eight-slot index keeps only the hash’s low three bits.',
       caption: `For these keys, Python uses the integer itself as its hash, so the hashes are ${m.starts.map((h) => h.hash).join(', ')}. With eight slots, Python keeps only the last three bits of the hash, and all three end in 000 in binary, so all three keys start at slot 0. Key 0 was stored first and took it.`,
-      example: { dict: m.original, result: m.before, key, policy: 'CPython marker' },
-      draw: ({ dict, result }, drawing) => picture(drawing, {
+      example: startSlot,
+      draw: ({ dict, result }: typeof startSlot, drawing: DrawContext) => picture(drawing, {
         dict,
         path: null,
         ask: `d[${result.key}]`,
@@ -137,21 +140,22 @@ export default explain({
         note: 'Start slot: the last three bits of the hash.',
         hashes: m.starts,
       }),
-    });
-    yield s.step({
+    };
+    const nextProbe = { dict: m.original, result: sixteen, key: sixteen.key, policy: 'CPython marker', route: route(m.original, sixteen) };
+    yield {
       id: 'collision',
       kind: 'detail',
       title: 'A taken slot sends the search on',
       line: `Key 16 passes taken slots ${listed(sixteen.slots.slice(0, -1).map(String))} to reach slot ${sixteen.slots.at(-1)}.`,
       caption: `When a key’s slot is taken, Python works out the next slot from the hash and tries again. Storing 8, it found slot 0 taken and used slot ${eight.slots.at(-1)}; storing 16, it found ${listed(sixteen.slots.slice(0, -1).map(String))} taken and used slot ${sixteen.slots.at(-1)}. A lookup retraces the same path, checking the key in each taken slot, until the key matches or it reads a never-used slot. That is why an emptied slot 0 stops the search for 8 and for 16.`,
-      example: { dict: m.original, result: sixteen, key: sixteen.key, policy: 'CPython marker', route: route(m.original, sixteen) },
-      draw: ({ dict, result }, drawing) => picture(drawing, {
+      example: nextProbe,
+      draw: ({ dict, result }: typeof nextProbe, drawing: DrawContext) => picture(drawing, {
         dict, path: result, ask: `d[${result.key}]`, middle: visit(result),
         outcome: result.value!,
         found: result.found,
         bad: [],
         note: `Key 16 visits ${result.slots.join(' > ')}; key 8 visits ${eight.slots.join(' > ')}.`,
       }),
-    });
+    };
   },
 });

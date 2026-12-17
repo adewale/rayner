@@ -202,7 +202,7 @@ explain({
 });
 explain({
   async narrative(s) {
-    // @ts-expect-error plain narration is yielded directly, never played by awaiting s.step
+    // @ts-expect-error the stage no longer has a separate step builder
     await s.step({ id: 'one', title: 'One', caption: 'One.' });
     // A prepared list is data for the narrative. Constructing it cannot start playback.
     // @ts-expect-error a group of steps is not an imperative playback promise
@@ -217,14 +217,35 @@ void illustration;
 
 explain({
   model: () => ({ count: 1 }),
-  async *narrative(s) {
+  async *narrative() {
     const simple = { id: 'one', title: 'One', caption: 'A single bar.' };
-    yield s.step({ ...simple, draw: bar });
-    yield s.step({ ...simple, stateAt: t => ({ count: 1 + t }) });
-    yield s.step({ ...simple, events: ['more'], next: st => ({ count: st.count + 1 }) });
-    // @ts-expect-error a step cannot invent the outcome of a reader action
-    yield s.step({ ...simple, events: ['more'], next: () => ({ count: 2 }), state: { count: 3 } });
-    // @ts-expect-error sample and drawing must agree about the input
-    yield s.step({ ...simple, example: { label: 'value' }, draw: bar });
+    yield { ...simple, draw: st => new Rectangle({ width: st.count }) };
+    yield { ...simple, stateAt: t => ({ count: 1 + t }) };
+    yield { ...simple, events: ['more'], next: st => ({ count: st.count + 1 }) };
+    yield { ...simple, example: { count: 2 }, draw: bar };
   },
+});
+explain({
+  model: () => ({ count: 1 }),
+  // @ts-expect-error a step cannot invent the outcome of a reader action
+  async *narrative() {
+    yield { id: 'try', title: 'Try', caption: 'Choose.', events: ['more'], next: () => ({ count: 2 }), state: { count: 3 } };
+  },
+});
+explain({
+  // @ts-expect-error sample and drawing must agree about the input
+  async *narrative() {
+    yield { id: 'bad', title: 'Bad', caption: 'Missing count.', example: { label: 'value' }, draw: bar };
+  },
+});
+explain({
+  model: () => ({ count: 1 }),
+  // @ts-expect-error a control can only send events defined at that stop
+  async *narrative() {
+    yield { id: 'try', title: 'Try', caption: 'Choose.', events: ['more'] as const, next: st => st, send: ['less'] as const };
+  },
+});
+explain({
+  // @ts-expect-error the same input check applies to a mixed list
+  narrative: [{ id: 'bad', title: 'Bad', caption: 'Missing count.', example: { label: 'value' }, draw: bar }],
 });

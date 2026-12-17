@@ -13,7 +13,7 @@ function orbit(turn: 'sampled' | 'morphed'): SceneClass {
   return explain({
     heading: false,
     model: () => ({ angle: 0 }),
-    async *narrative(s) {
+    async *narrative() {
       const dotAt = (angle: number) => keyed(new Dot({ radius: 0.12 }).moveTo([RADIUS * Math.cos(angle), RADIUS * Math.sin(angle)]), 'orbit:dot');
       // Read by key, changing nothing: a message when it fails, true when it held, nothing
       // when the part is not there to check. An invariant that never holds is reported as vacuous.
@@ -26,7 +26,7 @@ function orbit(turn: 'sampled' | 'morphed'): SceneClass {
       });
       const caption = 'The dot starts on the right and ends on the left. Both positions lie on the circle. Halfway through, the distance from the centre tells us which route it took.';
       if (turn === 'sampled') {
-        yield s.step({ id: 'turn', title: 'Half a turn', caption, change: { angle: Math.PI }, runTime: 1, draw: [() => new Circle({ radius: RADIUS }), st => dotAt(st.angle)] });
+        yield { id: 'turn', title: 'Half a turn', caption, change: { angle: Math.PI }, runTime: 1, draw: [() => new Circle({ radius: RADIUS }), st => dotAt(st.angle)] };
       } else {
         const dot = dotAt(0);
         this.add(new Circle({ radius: RADIUS }), dot);

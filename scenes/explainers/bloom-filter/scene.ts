@@ -1,3 +1,4 @@
+import type { DrawContext } from '../../../explain/index.ts';
 import { setting, explain } from '../../../explain/index.ts';
 import { bloomStory, locations, owners, saturation, ROW_EVENTS, rowStart, rowNext } from './model.ts';
 import type { Row } from './model.ts';
@@ -37,7 +38,7 @@ export default explain({
   settings: [setting('bits', 'Filter memory', [['16', '16 bits'], ['32', '32 bits']])],
   style: 'github-light', headingSize: 0.6,
   model: (options): Row => rowStart(Number(options.bits) as 16 | 32),
-  async *narrative(s) {
+  async *narrative() {
     const { size } = this.state;
     const m = bloomStory(size),
       other = bloomStory(size === 16 ? 32 : 16),
@@ -63,21 +64,21 @@ export default explain({
     const skipped = m.queries.filter((q) => !q.maybe).length,
       wasted = m.queries.filter((q) => q.maybe && !q.stored).length;
 
-    yield s.step({
+    yield {
       id: 'question',
       title: 'A shortcut for checking usernames',
       line: `cat and dog are taken. ${size} bits in memory will try to answer first.`,
       caption: `A sign-up form needs to know whether a name is free. The database has the list, but reading it for every attempt costs time. A row of ${size} bits can spare us some of those trips. It starts empty.`,
       example: empty, draw: drawInsertion,
-    });
-    yield s.step({
+    };
+    yield {
       id: 'insert',
       title: `Taking cat sets bits ${listed(cat)}`,
       line: 'Three hash functions each turn the name into a position.',
       caption: `Each hash gives a number. Divide it by ${size} and use the remainder as a position, counting from zero. Set those bits to 1. Purple helps us follow cat, but the row itself stores only the 1s and keeps no trace of the name. Change the row size. Which positions change?`,
       example: inserted, draw: drawInsertion,
-    });
-    yield s.step({
+    };
+    yield {
       id: 'shared',
       title: shared.length
         ? `dog sets ${listed(dog)}. Bit ${listed(shared)} was already set by cat`
@@ -87,31 +88,32 @@ export default explain({
         ? `dog’s bits ${listed(dog)} take its brown fill. Bit ${listed(shared)} was already 1 from cat, so it stays 1; its fill shows both names, but the row records only the 1. When a name finds all its bits set, other names may have set every one of them, so the filter can only say maybe.`
         : `dog’s bits ${listed(dog)} take its brown fill, and none of them was already set by cat. The fills tell the names apart for us; the row itself holds ${m.setBits} identical 1s, and nothing in it says which name set bit ${dog[0]} or bit ${cat[0]}. When a name finds all its bits set, other names may have set every one of them, so the filter can only say maybe.`,
       example: both, draw: drawInsertion,
-    });
-    yield s.step({
+    };
+    yield {
       id: 'absent',
       title: `${absent.word} finds a 0: definitely not taken`,
       line: `No database read: had ${absent.word} been taken, all three of its bits would be 1.`,
       caption: `Looking up ${absent.word} uses the same hashes as insertion. If the name had been inserted, its three bits would be set. It finds a 0, so it cannot have been inserted and the database read is skipped. This is an insert-only Bloom filter: taking names sets bits, and nothing clears them.`,
       example: { ...both, query: absent, exactLookups: reads(1) }, draw: drawLookup,
-    });
-    yield s.step({
+    };
+    yield {
       id: 'present',
       title: `${present.word} finds three 1s: maybe, so ask the database`,
       line: `The row stays fixed. ${absent.word} hit a zero, but ${present.word} needs a database read.`,
       caption: `${present.word}’s bits ${listed(present.locations)} are all set. A taken name always finds its bits set, so the filter never wrongly says “not taken”. But three 1s could have been set by other names, so it can only say maybe and passes the check on; the database confirms ${present.word} is taken.`,
       example: checked, draw: drawLookup,
-    });
-    yield s.step({
+    };
+    yield {
       id: 'predict',
       title: 'An unused name follows a familiar route',
       line: `Predict: ${probe.word} hashes to ${listed(probe.locations)}. Maybe, or definitely not?`,
       caption: `Only cat and dog are taken. The next name, ${probe.word}, leads to bits ${listed(probe.locations)}. The row remembers that a position was used but has forgotten who used it. That missing detail matters when different names share positions.`,
       // The reader commits before the next step answers; the answer is the model's lookup.
       predict: { options: ['Maybe', 'Definitely not'], answer: probe.maybe ? 'Maybe' : 'Definitely not' },
-      example: probeState, draw: (st, s) => drawLookup(st, s, 'predict'),
-    });
-    yield s.step({
+      example: probeState, draw: (st: typeof probeState, s: DrawContext) => drawLookup(st, s, 'predict'),
+    };
+    const falsePositive = { ...probeState, exactLookups };
+    yield {
       id: 'false-positive',
       title: probe.maybe
         ? `Maybe: cat and dog set all of ${probe.word}’s bits`
@@ -122,9 +124,10 @@ export default explain({
       caption: probe.maybe
         ? `Read the fills: bit ${listed(sources(m.owners, probe.locations))}. The filter sees three 1s with no names attached, so it says maybe; the database is asked and answers not taken. That wasted read is a false positive: a maybe for a name that is not taken. With ${other.size} bits, ${probe.word} lands on ${listed(otherProbe.locations)}, and bit ${listed(otherProbe.locations.filter((j) => other.bits[j] === 0))} is still 0.`
         : `With ${size} bits, ${probe.word} lands on ${listed(probe.locations)}: bit ${listed(sources(m.owners, probe.locations))}. No name set bit ${listed(zeros)}, so ${probe.word} is definitely free and the database is not asked. ${m.setBits} of these ${size} bits are set, against ${other.setBits} of ${other.size} in the shorter row, so an untaken name is more likely to land on a 0 here.`,
-      example: { ...probeState, exactLookups }, draw: (st, s) => drawLookup(st, s, 'sources'),
-    });
-    yield s.step({
+      example: falsePositive, draw: (st: typeof falsePositive, s: DrawContext) => drawLookup(st, s, 'sources'),
+    };
+    const queryCosts = { ...both, queries, exactLookups, setBits, passChance, sampleSize, sampleFalsePositives, sizes };
+    yield {
       id: 'pipeline',
       predict: {
         prompt: `Wolf needs bits ${listed(probe.locations)}. ${zeros.length ? 'Still missing ' + listed(zeros) + '.' : 'All are set.'} Add eel at ${listed(locations('eel', size))}. What will wolf get?`,
@@ -135,21 +138,21 @@ export default explain({
       title: `The filter skips ${counted(skipped, 'read', { words: true, zero: 'none' })} and wastes ${count(wasted)}`,
       line: `Over ${grouped(m.sampleSize)} untaken names, ${pct(s16.sampleFalsePositives / s16.sampleSize)} pass at 16 bits and ${pct(s32.sampleFalsePositives / s32.sampleSize)} at 32.`,
       caption: `The upper table follows each lookup: a 0 skips the database; maybe sends the question on. An untaken name gets through only when all three of its bits are already set. A longer row leaves more empty positions, making that harder. The lower table tries both rows on the same ${grouped(m.sampleSize)} untaken names: fewer pass the larger row, so fewer reads are wasted. These are measured results for this sample and these hashes.`,
-      example: { ...both, queries, exactLookups, setBits, passChance, sampleSize, sampleFalsePositives, sizes }, draw: (st, s) => drawPipeline(s, st),
-    });
-    yield s.step({
+      example: queryCosts, draw: (st: typeof queryCosts, s: DrawContext) => drawPipeline(s, st),
+    };
+    yield {
       id: 'full', kind: 'detail',
       title: `After ${full.words.length} names, all ${size} bits are 1: always maybe`,
       line: `Keep taking names and the row only fills: ${absent.word}, ruled out earlier, now gets maybe too.`,
       caption: `Each name taken can fill more of the remaining zeros, and the ${ordinal(full.words.length)} name fills the last. From then on every name finds three 1s: the filter says maybe and sends every check to the database, saving no reads. The zeros were its only evidence. With these names the ${size}-bit row fills after ${full.words.length} and the ${other.size}-bit row after ${otherFull.words.length}; how long more memory helps depends on where the names’ bits land.`,
       example: { ...empty, ...filled, stored: words, ruledOut: absent.word, exactLookups: full.lookups.filter(Boolean).length }, draw: drawFull,
-    });
+    };
 
-    yield s.step({
-      id: 'try', title: 'One bit can belong to several names', send: ['take eel'],
+    yield {
+      id: 'try', title: 'One bit can belong to several names', send: ['take eel'] as const,
       line: 'Clearing dog’s bits also clears shared positions.',
       caption: `Taking eel sets bits ${listed(locations('eel', size))}. ${probe.maybe ? 'Wolf still gets through.' : `Wolf depends on the gap at ${listed(zeros)}.`} An extra lookup for a free name costs time. Losing a shared bit is worse. Clearing dog’s bits can make a taken name look free, so the database never gets a chance to correct the mistake.`, events: ROW_EVENTS, next: rowNext, draw: (state, context) => drawRow(context, state), describe: describeRow,
       labels: { 'take eel': 'Take eel', 'take owl': 'Take owl', 'check wolf': 'Check wolf', 'check owl': 'Check owl', 'check cat': 'Check cat', 'check eel': 'Check eel', 'clear dog': 'Clear dog’s bits' }
-    });
+    };
   },
 });

@@ -1,3 +1,4 @@
+import type { DrawContext } from '../../../explain/index.ts';
 import { Group, Text, FadeOut, SurroundingRectangle, keyed, Transform } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
 import { explain } from '../../../explain/index.ts';
@@ -39,13 +40,13 @@ export default explain({
     const big = (text: string, at: [number, number], size = 1.3) => new Text(text, { fontSize: size, color: s.look.ink, shaping: this.textShaping }).moveTo(at);
 
     // 1. The question, and the three answers side by side on one scale.
-    yield s.step({
+    yield {
         id: 'question',
         title: `One word, three lengths: ${hi.bytes}, ${hi.points} and ${hi.characters}`,
         line: 'The form accepts this name. Why might storage reject it?',
         caption: `A name field accepts ten characters. The database allows ten bytes. Someone enters ${hi.text}, namaste. We can count ${hi.bytes} bytes, ${hi.points} code points, or the ${hi.characters} characters a reader sees. The name fits the form but overflows the database field. ${s.answer}.`,
         example: whole,
-        draw: (st, s) => {
+        draw: (st: typeof whole, s: DrawContext) => {
           const chart = bars(s, [
             { label: 'Bytes, in UTF-8', value: st.bytes, display: String(st.bytes) },
             { label: 'Code points', value: st.points, display: String(st.points) },
@@ -58,7 +59,7 @@ export default explain({
             chart,
           );
         },
-      });
+      };
 
     // 2. The code points: one cell each, with its number and what it is.
     yield { id: 'points',
@@ -151,7 +152,8 @@ export default explain({
     // 7 and 8. Five greetings and two spellings of café, then the cut: where a limit lands inside a character.
     const rows = WORDS.map((w) => ({ id: w.id, text: w.text, ...lengths(w.text) }));
     const cuts = ([['bytes', 10], ['points', 4], ['characters', 2]] as const).map(([unit, n]) => cutStory(hi.text, n, unit));
-    yield s.step({
+    const measurements = { ...whole, table: rows };
+    yield {
       id: 'table',
       predict: {
         prompt: 'Back to namaste. Each code point takes three bytes. How many bytes can you keep in ten without splitting a character?',
@@ -161,20 +163,21 @@ export default explain({
       title: 'Why does café take more bytes in the last row?',
       line: 'Only hello has one length.',
       caption: `The mismatch hides in hello, where all three counts give ${rows[0]!.bytes}. Even two copies of café can take different amounts of space. The first uses a single é (U+00E9). The second uses e (U+0065) followed by an acute accent (U+0301). That adds one code point and one UTF-8 byte. Both still have four characters.`,
-      example: { ...whole, table: rows },
-      draw: (st, s) =>
+      example: measurements,
+      draw: (st: typeof measurements, s: DrawContext) =>
         new Group(table(s, ['Example', 'Word', 'Bytes', 'Code points', 'Characters'],
           // The embedded face has é. Compose only for display, after counting the original input.
           st.table.map((r) => ({ key: r.id, cells: [WORDS.find((w) => w.id === r.id)!.label, r.text.normalize('NFC'), r.bytes, r.points, r.characters] })),
           { key: 'greetings', columns: { left: -7.4, right: 7.4 }, at: [0, 2.5], gap: 0.88, size: 0.62 })),
-    });
-    yield s.step({
+    };
+    const prefixes = { ...whole, cuts };
+    yield {
       id: 'cut',
       title: 'Cut by bytes or code points and a character can be cut in half',
       line: 'A ten-byte field must store whole characters. Which cut preserves them?',
       caption: `Keep ${cuts[0]!.n} bytes and the first nine give three complete code points. The tenth starts the virama, so this cut drops it and leaves three bare letters. Keep ${cuts[1]!.n} code points and the virama has no following consonant to join. Keep ${cuts[2]!.n} characters and both are whole. They take six bytes. The next character needs twelve, so a ten-byte field has to leave four bytes unused to preserve whole characters.`,
-      example: { ...whole, cuts },
-      draw: (st, s) =>
+      example: prefixes,
+      draw: (st: typeof prefixes, s: DrawContext) =>
         new Group(...st.cuts.flatMap((c, i) => {
           const y = 1.9 - i * 2.1, unit = { bytes: 'bytes', points: 'code points', characters: 'characters' }[c.unit];
           return [
@@ -183,6 +186,6 @@ export default explain({
             keyed(new Text(c.text, { fontSize: 1.3, color: s.look.ink, shaping: s.shaping }).moveTo([3.6, y]), `cut:${c.unit}`),
           ];
         })),
-    });
+    };
   },
 });

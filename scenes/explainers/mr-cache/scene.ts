@@ -58,7 +58,7 @@ export default explain({
     const hunks = diffLines(BEFORE_CODE, AFTER_CODE), edit = hunks[0];
     if (hunks.length !== 1 || edit?.oldLines !== 1) throw new Error('Expected a single edit replacing the D1 query');
     const first = edit.newStart - 1, last = first + edit.newLines - 1;
-    yield* readerFrames(s, which, s.answer);
+    yield* readerFrames(which, s.answer);
     yield { id: 'before',
       kind: 'detail',
       title: 'Before: every request reads D1',

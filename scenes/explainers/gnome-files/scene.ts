@@ -148,7 +148,7 @@ export default explain({
     }
     this.state.giveUps = { mine, others: Object.fromEntries(mine.map((n) => [n, others(n)])), total: all.length };
 
-    yield s.step({ ...trial(), kind: 'short' });
+    yield { ...trial(), kind: 'short' };
 
     // ------------------------------------------------------------------ the whole heat map
     {

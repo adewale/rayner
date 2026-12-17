@@ -1142,13 +1142,13 @@ test('transition keys select one owning picture across both ends, even for enter
 test('one drawing flows from a recorded state through two seekable intervals into reader control', async () => {
   const Story = explain({
     model: () => ({ n: 0 }),
-    async *narrative(s) {
+    async *narrative() {
       yield { id: 'start', title: 'One', caption: 'The first unit.', state: { n: 1 },
         draw: st => keyed(new Line([0, 0], [st.n, 0]), 'length') };
-      yield s.step({ id: 'double', title: 'Two', caption: 'Double the length.', change: { n: 2 }, runTime: 1 });
-      yield s.step({ id: 'bend', title: 'Three', caption: 'Speed up.', stateAt: t => ({ n: 2 + t * t }), runTime: 1 });
-      yield s.step({ id: 'try', title: 'Your turn', caption: 'Add another unit.',
-        events: ['add'], next: st => ({ n: st.n + 1 }), send: ['add'] });
+      yield { id: 'double', title: 'Two', caption: 'Double the length.', change: { n: 2 }, runTime: 1 };
+      yield { id: 'bend', title: 'Three', caption: 'Speed up.', stateAt: t => ({ n: 2 + t * t }), runTime: 1 };
+      yield { id: 'try', title: 'Your turn', caption: 'Add another unit.',
+        events: ['add'], next: st => ({ n: st.n + 1 }), send: ['add'] };
       assert.equal(this.state.n, 4);
       assert.equal(this.find('length')!.center()[0], 2);
       await this.wait(0.1);
@@ -1175,13 +1175,13 @@ test('a reveal joins the clock and a replacement preserves the common reference'
   const reference = mark('reference'), first = mark('first'), second = mark('second');
   const Story = explain({
     model: () => ({ n: 1 }),
-    async *narrative(s) {
+    async *narrative() {
       yield { id: 'see', title: 'One', caption: 'Compare both marks.', draw: reference };
       yield { add: first };
-      yield s.step({ id: 'grow', title: 'Two', caption: 'Both move.', change: { n: 2 }, runTime: 0.2 });
+      yield { id: 'grow', title: 'Two', caption: 'Both move.', change: { n: 2 }, runTime: 0.2 };
       assert.equal(this.find('first')!.center()[0], 1);
       const held = this.find('reference');
-      yield s.step({ id: 'replace', title: 'Compare', caption: 'Keep the reference.', draw: [reference, second] });
+      yield { id: 'replace', title: 'Compare', caption: 'Keep the reference.', draw: [reference, second] };
       assert.equal(this.find('reference'), held);
       assert.equal(this.find('first'), undefined);
       assert.equal(this.find('second')!.center()[0], 1);
@@ -1191,4 +1191,45 @@ test('a reveal joins the clock and a replacement preserves the common reference'
     },
   });
   await new Story(new TraceSink()).run();
+});
+
+test('a list and a generator carry the same picture through controls and back into motion', async () => {
+  const model = () => ({ n: 1 });
+  const bar = (st: { n: number }) => keyed(new Line([0, 0], [st.n, 0]), 'length');
+  const start = { id: 'start', title: 'A unit', caption: 'Measure one unit.', draw: bar };
+  const add = { id: 'try', title: 'Add one', caption: 'Now there are two.',
+    events: ['add'], next: (st: { n: number }) => ({ n: st.n + 1 }), send: ['add'] };
+  const sweep = { id: 'stretch', title: 'Stretch', caption: 'Double the length.',
+    stateAt: (t: number) => ({ n: 2 + 2 * t }), runTime: 1 };
+  const aside = { id: 'aside', title: 'Compare', caption: 'Nine units on another ruler.', example: { units: 9 } };
+  const back = { id: 'back', title: 'Return', caption: 'Our ruler still shows four.', draw: bar };
+  for (const Story of [
+    explain({ model, narrative: [start, add, sweep, aside, back] }),
+    explain({ model, async *narrative() { yield start; yield add; yield sweep; yield aside; yield back; } }),
+  ]) {
+    const sink = new TraceSink();
+    const result = await new Story(sink).run();
+    assert.deepEqual(sink.steps().map(row => [row.step, row.after, row.state]), [
+      ['start', { n: 1 }, undefined], ['try', { n: 2 }, undefined], ['stretch', { n: 4 }, undefined],
+      ['aside', { n: 4 }, { units: 9 }], ['back', { n: 4 }, undefined],
+    ]);
+    assert.equal(result.find('length')?.width(), 4);
+    const sample = await prepareInterval(Story, 'stretch');
+    assert.equal(sample(sample(0).fps / 2).find('length')?.width(), 3);
+    const { scene } = await runLive(Story, 'try', liveSteps(result).get('try')!, ['add']);
+    assert.equal(scene.find('length')?.width(), 3);
+  }
+});
+
+test('an invalid yielded move cannot smuggle in a model result or leave a partial step', async () => {
+  const sink = new TraceSink();
+  const Story = explain({
+    model: () => ({ n: 1 }),
+    async *narrative() {
+      yield { id: 'wrong', title: 'Wrong', caption: 'Two answers.',
+        events: ['grow'], next: () => ({ n: 2 }), state: { n: 3 } } as never;
+    },
+  });
+  await assert.rejects(new Story(sink).run(), /move gets its state from the model/);
+  assert.deepEqual(sink.steps(), []);
 });

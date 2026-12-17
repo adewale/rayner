@@ -48,7 +48,7 @@ export default explain({
     const calls: SocketEvent[] = which === 'connecting' ? ['send()'] : ['close()', 'send()'];
     const asked = socketReplay(calls, start);
     if (!asked.branch) throw new Error('The reader’s program must end in send()');
-    yield* frames(s, which, { options: Object.values(OPTIONS), answer: OPTIONS[asked.branch] });
+    yield* frames(which, { options: Object.values(OPTIONS), answer: OPTIONS[asked.branch] });
 
     const said = s.answer;
     yield { id: 'answer',

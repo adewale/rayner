@@ -1,3 +1,4 @@
+import type { DrawContext } from '../../../explain/index.ts';
 import { Scene } from '../../../src/index.ts';
 import { table } from '../../../explain/drawing.ts';
 import { having } from '../../../explain/index.ts';
@@ -163,15 +164,16 @@ export default explain({
       links,
     };
     // The scenarios the setting makes, the slot a 0.1 scenario would fill, and where each link lands: all from the choice the state records.
-    yield s.step({
+    const decision = { choice };
+    yield {
         id: 'choice',
         title: `The build made ${RATES.length} scenarios, and a link opens one of them`,
         line: `?rate=${listed} opens ${perSecond(Number(listed))}. ?rate=${UNBUILT} opens ${byDefault}.`,
         caption: `${answer}. ?rate=${UNBUILT} opens the default row, where R10 gets ${choice.scenarios.find(row => row.default)!.r10}. To offer ${UNBUILT}, add that option, rebuild and check the new row. The caption “R10 is accepted at every rate shown” would then be false. A new setting changes the scope of that sentence.`,
-        example: { choice },
-        draw: ({ choice }) => drawChoice(choice, colours),
+        example: decision,
+        draw: ({ choice }: typeof decision) => drawChoice(choice, colours),
         opening: ['fork-choice-scenarios', 'fork-choice-fallback'],
-      });
+      };
 
     // 4. Where the live page went: Lantern rendered whatever was asked; Rayner offers what it built.
     // The diagram, its mark and the settings listing are the same in every scenario: Lantern's
@@ -195,15 +197,16 @@ export default explain({
     await s.code(SETTINGS, { at: BELOW, size: 0.24 });
 
     // 5. An example of the cost: every combination of settings is a scenario to build and check.
-    yield s.step({
+    const alternatives = { scenarios: { count: SCENARIOS, policies: POLICIES, pods: PODS } };
+    yield {
         id: 'scenarios',
         kind: 'detail',
         title: `${PODS.length} pod placements × ${POLICIES.length} traffic policies make ${SCENARIOS} scenarios to build`,
         line: 'Every combination of options is a scenario the build makes and rayner check tests.',
         caption: `Prepared inputs have a cost: settings multiply. ${POLICIES.length} policies combined with ${PODS.length} pod placements produce ${SCENARIOS} scenarios, and another setting multiplies that collection again. Finite review becomes more work as the number of combinations grows.`,
-        example: { scenarios: { count: SCENARIOS, policies: POLICIES, pods: PODS } },
+        example: alternatives,
         // A row per pod placement and a column per policy, each cell the scenario that combination makes.
-        draw: ({ scenarios: { policies, pods } }, st) =>
+        draw: ({ scenarios: { policies, pods } }: typeof alternatives, st: DrawContext) =>
           table(
             st,
             ['Pods per node', ...policies],
@@ -211,7 +214,7 @@ export default explain({
             { columns: [-5, 0, 5], at: [0, 2.2], gap: 1.45, key: 'fork-scenarios' },
           ),
         opening: ['fork-scenarios'],
-      });
+      };
 
     // Details after the ending: what the build does for each scenario, and what replaced Lantern's live parts.
     // The two architectures, what the fork deleted and the path a page takes are fixed facts of the

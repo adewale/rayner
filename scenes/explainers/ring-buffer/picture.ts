@@ -2,7 +2,7 @@ import { Group, Arrow, Circle, Text, SurroundingRectangle, VMobject, keyed } fro
 import type { Vec } from '../../../src/index.ts';
 import { keyedParts } from '../../../explain/drawing.ts';
 import { TYPE, label, tile, emphasised } from '../../../explain/drawing.ts';
-import type { Stage, DrawContext, Look } from '../../../explain/index.ts';
+import type { DrawContext, Look } from '../../../explain/index.ts';
 import { LAST_PUSH, queueOrder, ringBound, type RingState } from './model.ts';
 
 /**
@@ -18,7 +18,7 @@ export function arrayQueue(values: readonly number[]) {
   return { before: [...values], after, popped, moved: after.length };
 }
 
-export function* frames(stage: Stage) {
+export function* frames() {
   const q = arrayQueue([1, 2, 3, 4, 5]),
     big = arrayQueue(Array.from({ length: 1000 }, (_, i) => i + 1));
   const x = (i: number) => (i - 2) * 2.3,
@@ -26,13 +26,13 @@ export function* frames(stage: Stage) {
     BOTTOM = -1.0,
     W = 2.0,
     H = 1.05;
-  yield stage.step({
-    kind: 'short', id: 'shift',
+  yield {
+    kind: 'short' as const, id: 'shift',
     title: 'A queue in an array: each pop moves every value left',
     line: `Predict: how could pop take ${q.popped} without moving the other ${q.moved}?`,
     caption: `The simplest queue keeps its values in order in an array. Push writes at the end; pop takes the front, then copies every other value one slot left, as the language’s definition of Array.prototype.shift does. Popping from five values moves ${q.moved}; from a thousand, ${big.moved}. Engines may store some arrays differently, but these are the copies the definition describes. The order stays right because every pop pays for every value left behind.`,
-    example: { before: q.before, after: q.after, popped: q.popped, moved: q.moved },
-    draw: (st, s) => {
+    example: q,
+    draw: (st: typeof q, s: DrawContext) => {
       const g = new Group();
       st.before.forEach((v, i) =>
         g.add(
@@ -59,7 +59,7 @@ export function* frames(stage: Stage) {
       );
       return g;
     },
-  });
+  };
 }
 
 // ---------------------------------------------------------------- the ring, drawn from the machine's state

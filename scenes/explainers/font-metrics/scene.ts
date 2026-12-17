@@ -75,7 +75,7 @@ export default explain({
     const endOfInk = SAMPLE.indexOf(' ');
     const inkError = measuredStops[endOfInk]! - drawnStops[endOfInk]!;
     const correction = measuredEnd - drawnEnd;
-    yield s.step({
+    yield {
       id: 'layout',
       title: `Measure the wrong face and the marker lands ${(wrong - actual).toFixed(2)} units too far`,
       line: `Same phrase, size and ${GAP}-unit gap; only the measurement changes.`,
@@ -87,8 +87,8 @@ export default explain({
       },
       example: layout,
       draw: drawLayout,
-    });
-    yield s.step({
+    };
+    yield {
       id: 'advance',
       predict: {
         prompt: `Move the opening’s JetBrains Mono marker left by ${correction.toFixed(2)} units. If we shorten the label to “Ink”, will that same correction work?`,
@@ -99,21 +99,21 @@ export default explain({
       line: `Ticks: where each glyph hands the pen to the next. Dashed: the ${advance.pen.spaces.length} spaces.`,
       caption: `Each glyph moves the pen on by its advance, and the next glyph starts where the pen stopped. The dashed cells are spaces. They move the pen and the marker without adding ink. The ${advance.pen.starts.length} advances total ${advance.advance.toFixed(2)} units. Add the ${GAP} gap to locate the lower marker in the opening. Measure the face you draw: each face and cut gives the same text its own advances.`,
       example: advance,
-      describe: (st) => `A tick under “${SAMPLE}” at each of its ${st.pen.starts.length - 1} pen positions, and dashed cells around its ${st.pen.spaces.length} spaces`,
+      describe: (st: typeof advance) => `A tick under “${SAMPLE}” at each of its ${st.pen.starts.length - 1} pen positions, and dashed cells around its ${st.pen.spaces.length} spaces`,
       draw: drawAdvance,
-    });
-    yield s.step({
+    };
+    yield {
       id: 'rulers',
       title: `The upper marker went ${GAP} past a JetBrains Mono ruler`,
       line: 'Upper ticks: Garamond’s advances, as drawn. Lower: JetBrains Mono’s, as measured.',
       caption: `At the end of “Ink” only part of the error has accumulated. The rulers differ by ${inkError.toFixed(2)} there. Shifting by ${correction.toFixed(2)} would overshoot by ${(correction - inkError).toFixed(2)}. Every Garamond glyph here advances less than Mono’s ${monoRun.glyphs[0]!.ax.toFixed(2)}, so the error grows as you add letters. At the full length that same shift takes the solid dot exactly to the ring.`,
       example: rulers,
-      describe: (st) => {
+      describe: (st: typeof rulers) => {
         const { drawn, measured, markers } = st.rulers;
         return `“${SAMPLE}” in Garamond, as in the opening’s upper row, with its filled marker ${markers.measured.toFixed(2)} units from the start. Under it, two rulers from the same start: Garamond’s ${drawn.length - 1} advances, ending at ${drawn.at(-1)!.toFixed(2)}, and JetBrains Mono’s, ending at ${measured.at(-1)!.toFixed(2)}; thin lines join matching pen stops and spread apart glyph by glyph. A filled marker ${(markers.measured - measured.at(-1)!).toFixed(1)} past the Mono ruler’s end, a ring ${(markers.drawn - drawn.at(-1)!).toFixed(1)} past Garamond’s`;
       },
       draw: drawRulers,
-    });
+    };
 
     // 4. Within one family, every cut is its own face. The rows are a view of the advances the state
     // records, and are described from them.

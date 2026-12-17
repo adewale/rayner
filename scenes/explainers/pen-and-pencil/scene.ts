@@ -185,7 +185,7 @@ export default explain({
     this.state.periods = facts.length;
 
     // 2. Why the boxes wander, and the fix in miniature: the route is fixed first, and the hand only follows it.
-    yield* readerFrames(s, seed);
+    yield* readerFrames(seed);
 
     // 3. For the real timeline, the layout comes first.
 

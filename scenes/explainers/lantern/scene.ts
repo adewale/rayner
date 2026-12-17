@@ -246,20 +246,26 @@ export default explain({
     const total = run.matches.length,
       moveStarts = runs.nudge.playedX.findIndex((x) => x !== START[0]) + 1;
 
-    yield s.step({
+    const playedFrame = { at, played };
+    yield {
       id: 'played',
       title: `Played, the dot is halfway at t = ${t} s`,
       line: `A still at t = ${SEEK_T} s skips computing frames 1–${run.seekAt - 1}. Where is its dot?`,
       caption: `You ask Rayner for a still at the instant the dot reaches halfway. ${how} To reach frame ${run.seekAt}, Rayner counts frames 1–${run.seekAt - 1} without computing them. The shortcut depends on how the dot got there. A position calculated from the clock can survive a skipped frame. A position built from the previous one may need that frame.`,
       // The played frame, and where the still will be taken; what the still shows is not yet known.
-      example: { at, played },
+      example: playedFrame,
       // Where the seeked dot lands, from the two runs: as played when they match, else short of it.
       predict: { options: ['Halfway, as played', 'Short of halfway', 'Past halfway'], answer: seeked.frame.dot === played.frame.dot ? 0 : seeked.frame.dot < played.frame.dot ? 1 : 2 },
-      describe: (st) =>
+      describe: (st: typeof playedFrame) =>
         `Left: the tiny scene ${playedLabel(st.at)}, the dot halfway along its track, fingerprint ${st.played.svg}. Right: an empty frame marked with a question mark, ${seekedLabel(st.at)}.`,
-      draw: (st) => playedPicture(st, c),
-    });
-    yield s.step({
+      draw: (st: typeof playedFrame) => playedPicture(st, c),
+    };
+    const pairedFrames = {
+      seek: { motion, match, played: print, seeked: seekPrint, playedMoves: run.playedMoves, seekedMoves: run.seekedMoves },
+      at,
+      stills: { played, seeked },
+    };
+    yield {
       id: 'seek',
       predict: {
         prompt: `The fade ends at frame ${moveStarts - 1}. Which frame first exposes the nudge bug?`,
@@ -273,19 +279,15 @@ export default explain({
         ? `At frame ${run.seekAt}, the dot and box both match playback.`
         : `Played, the dot made ${run.playedMoves} nudges by t = ${SEEK_T} s; seeked, it made ${run.seekedMoves}.`,
       caption: match ? `The pictures match because animate.moveTo calculates position from elapsed time and fixed endpoints. It does not need the earlier dot positions. ${answer}.` : `After ${moveStarts - 1} fade-in frames, playback adds ${run.playedMoves} nudges. Jump to frame ${run.seekAt} and the dot gets just ${run.seekedMoves}. The box grows from fixed endpoints. ${answer}.`,
-      example: {
-        seek: { motion, match, played: print, seeked: seekPrint, playedMoves: run.playedMoves, seekedMoves: run.seekedMoves },
-        at,
-        stills: { played, seeked },
-      },
-      describe: (st) =>
+      example: pairedFrames,
+      describe: (st: typeof pairedFrames) =>
         st.seek.match
           ? `Two frames of the tiny scene at t = ${st.at.t.toFixed(2)} s, played and seeked, both with the dot halfway and the fingerprint ${st.seek.played}.`
           : `Two frames of the tiny scene at t = ${st.at.t.toFixed(2)} s: played, with the dot halfway (${st.seek.played}); seeked, with the dot near the start of its track and an outline where playback has it (${st.seek.seeked}).`,
       // The two frames, the still's with an outline where playback has the dot when they differ.
-      draw: (st) => seekPicture(st, c),
-    });
-    yield s.step({
+      draw: (st: typeof pairedFrames) => seekPicture(st, c),
+    };
+    yield {
       id: 'timeline',
       title: 'Seeked frame by frame, the nudged dot never passes its first step',
       line: 'Line: where playback has the dot. Dots: a still taken at each frame.',
@@ -302,11 +304,11 @@ export default explain({
         seek: at,
         nudges: { played: runs.nudge.playedMoves, seeked: runs.nudge.seekedMoves },
       } satisfies TimelineState,
-      describe: (st) =>
+      describe: (st: TimelineState) =>
         `Two plots of the dot’s place on its track, start to end, against frames 1 to ${st.timeline.frames}. Each has a line for playback and a dot for a still seeked to each frame. Blending fixed endpoints: every dot sits on the line. A nudge each frame: the dots follow the line through frame ${st.timeline.moveStarts}, then stay one nudge from the start while the line climbs to the end; at frame ${st.seek.frame} playback has made ${st.nudges.played} nudges and the still ${st.nudges.seeked}.`,
-      draw: (st) => timelinePicture(st, c),
+      draw: (st: TimelineState) => timelinePicture(st, c),
       opening: ['lantern-timeline-nudge-played', 'lantern-timeline-nudge-seeked'],
-    });
+    };
 
     // The pipeline spans the stage above the timeline, which starts at RULER_TOP. Canvas and box
     // extents in pixels are the snapshot's.
@@ -386,7 +388,7 @@ export default explain({
 
     // Every frame of the tiny scene, seeked and compared with playback, for both kinds of motion.
     const count = (m: Motion) => runs[m].matches.filter(Boolean).length;
-    yield s.step({
+    yield {
         id: 'check',
         title: `Seeked frame by frame: ${count('blend')} of ${total} match with blending, ${count('nudge')} with the nudge`,
         line: 'Would a three-frame sample catch a glitch that lasts one frame?',
@@ -397,12 +399,12 @@ export default explain({
           matches: { blend: runs.blend.matches, nudge: runs.nudge.matches },
           seek: at,
         } satisfies CheckState,
-        describe: (st) => {
+        describe: (st: CheckState) => {
           const { frames, matched } = st.check,
             miss = st.matches.nudge.indexOf(false) + 1;
           return `Two rows of ${frames} cells, one per frame of the tiny scene, each comparing the seeked frame with the played one. Blending: ${matched.blend === frames ? `all ${frames}` : `${matched.blend} of ${frames}`} match. A nudge each frame: frames 1 to ${miss - 1} match, frames ${miss} to ${frames} differ. A line marks frame ${st.seek.frame}, the still at t = ${st.seek.t.toFixed(2)} s.`;
         },
-        draw: (st) => checkPicture(st, c),
-      });
+        draw: (st: CheckState) => checkPicture(st, c),
+      };
   },
 });

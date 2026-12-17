@@ -73,7 +73,7 @@ export default explain({
       return { view, note, walk };
     };
     // ── command: a line of text and a shell value ──────────────────────
-    yield* readerFrames(s, s.answer);
+    yield* readerFrames(s.answer);
     const echo = PIPELINE[0].join(' '), tr = PIPELINE[1].join(' ');
     const parts: [string, string][] = [
       [echo, 'command'],

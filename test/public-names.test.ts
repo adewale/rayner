@@ -225,6 +225,7 @@ test('examples leave presentation to the narrative driver', () => {
     if (file.endsWith('.test.ts')) continue;
     const source = readFileSync(join(ROOT, file), 'utf8');
     assert.doesNotMatch(source, /\.present\s*\(/, file);
+    assert.doesNotMatch(source, /\b(?:s|stage)\.step\s*\(/, file);
     assert.doesNotMatch(source, /\b(?:s|stage)\.clear(?:Overlays)?\s*\(|\bdraw\s*:\s*\[\s*\]/, file);
   }
 });

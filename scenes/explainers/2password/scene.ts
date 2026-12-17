@@ -63,7 +63,7 @@ export default explain({
 
     const ref = match.ref;
     const launched = run('desktop', { API_KEY: ref }, ['app'], items);
-    yield* readerFrames(s, s.answer, launched);
+    yield* readerFrames(s.answer, launched);
     yield { id: 'boundary',
       title: 'To pick a key, the agent searches titles, never values',
       kind: 'detail',

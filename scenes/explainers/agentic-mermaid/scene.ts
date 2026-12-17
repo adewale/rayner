@@ -228,7 +228,7 @@ export default explain({
       const note = new Text('The renderer cannot draw this source: no picture', { fontSize: 0.28, color: s.look.soft, shaping: this.textShaping }).moveTo([-3.2, -2.6]);
       return new Group(source, ...stack(report), note);
     };
-    yield s.step({
+    yield {
         id: 'broken',
         kind: 'detail',
         title: 'Cut the end off an edge, and verify returns ok: false',
@@ -236,7 +236,7 @@ export default explain({
         caption: `Compare the last line with the original edge to Database. Its arrow has no destination. This pinned renderer cannot draw it, so RENDER_FAILED makes ok false. UNSUPPORTED_SYNTAX identifies the dangling edge. The failure establishes a rendering problem without needing to know what a cache should do.`,
         example: { broken: { source: broken, ...BROKEN_REPORT } },
         draw: brokenPicture,
-      });
+      };
 
     if (swapped) {
       yield { id: 'flagged',

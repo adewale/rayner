@@ -377,7 +377,7 @@ export default explain({
     const emptyWords = empties.length === 1 ? `${longDate(empties[0]!)} is the week’s one empty column` : empties.length ? `the week has ${numberWord(empties.length)} empty columns` : 'no column of the week is empty';
     // A staged step: the stage is cleared and the grid drawn from `week` and `date`, the date it frames.
     // A phone opens on the date asked about, with its neighbours either side as room allows.
-    yield s.step({
+    yield {
         id: 'week',
       title:
         grid.trips[col] === 0 && empties.length === 1
@@ -397,7 +397,7 @@ export default explain({
         example: { week: grid, date },
         draw: drawWeek,
         opening: ['gtfs-week:day'],
-      });
+      };
 
     // ------------------------------------------------------------------ trip-stops
     const ab1 = stopTimesOf(FEED, 'AB1'),
@@ -447,7 +447,7 @@ export default explain({
     const usual = leaving.length ? null : stopDay(FEED, stopId, date, { byCalendar: true });
     // A staged step: the stage is cleared and the card drawn from the stop's day, the calendar-only day when that
     // is empty, and the date the card is titled with.
-    yield s.step({
+    yield {
         id: 'departures',
       title: !leaving.length
         ? `Nothing leaves ${name} on ${shortDate(date)}`
@@ -474,6 +474,6 @@ export default explain({
           : `A departure is a stop_times row at the stop that is not its trip’s last. On ${shortDate(date)} ${listed(at.departures.map((d) => `${d.tripId} leaves at ${clock(d.time)}`))}.${ending}`,
         example: { departures: at, usual, date },
         draw: departuresPicture(FEED),
-      });
+      };
   },
 });

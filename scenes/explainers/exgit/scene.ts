@@ -400,20 +400,21 @@ export default explain({
     Object.assign(this.state, { shared: reused });
 
     const entry = treeOf(renamed.repo, renamed.t2).entries[0]!;
-    yield s.step({
+    const renamedFiles = {
+      rows: [
+        { file: 'hello.txt', blob: hello, tree: t1, commit: c1 },
+        { file: entry.name, blob: entry.id, tree: renamed.t2, commit: renamed.c2 },
+      ],
+    };
+    yield {
       id: 'rename',
       title: 'A rename writes a tree and a commit',
       line: 'Which column keeps the same id?',
       caption: `Renaming hello.txt to greeting.txt brings us back to the six bytes we began with. The same six bytes still give ${short(hello)}. The new tree names that blob, and the new commit records the new tree. An edit to the contents would also require a new blob here.`,
-      example: {
-        rows: [
-          { file: 'hello.txt', blob: hello, tree: t1, commit: c1 },
-          { file: entry.name, blob: entry.id, tree: renamed.t2, commit: renamed.c2 },
-        ],
-      },
-      draw: (st, drawing) => table(drawing, ['File', 'Blob', 'Tree', 'Commit'],
+      example: renamedFiles,
+      draw: (st: typeof renamedFiles, drawing: DrawContext) => table(drawing, ['File', 'Blob', 'Tree', 'Commit'],
         st.rows.map(r => ({ key: r.file, cells: [r.file, short(r.blob), short(r.tree), short(r.commit)] })),
         { key: 'rename-ids', columns: { left: -7.5, right: 7.5 }, at: [0, 1.5], gap: 1.5, size: 0.58 }),
-    });
+    };
   },
 });

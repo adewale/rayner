@@ -223,7 +223,7 @@ export default explain({
         opening: ['copies-weeks'],
       };
     };
-    if (copy === 'organiser') yield s.step(copiesStep());
+    if (copy === 'organiser') yield copiesStep();
 
     // ------------------------------------------------------------------ schema
     // A detail step: before Alice's copy, which counts its parts on the schema, or after Bob's.
@@ -309,10 +309,10 @@ export default explain({
         example: { copy: copyState, messages: sent },
         draw: bobsCopy,
       };
-      yield s.step(copyStep);
+      yield copyStep;
     }
     // Bob's copy comes first, then the two copies side by side, then the schema as a detail; Alice's copy was drawn on it.
-    if (copy === 'guest') yield s.step(copiesStep());
+    if (copy === 'guest') yield copiesStep();
     const er = schemaView ?? (yield* schemaStep.call(this));
 
     // ------------------------------------------------------------------ server

@@ -242,20 +242,20 @@ export default explain({
       // Where each of the lineup sits among the sets, by its numeric type.
       lineup: lineup.lineup.map(({ char, type }) => ({ char, type })),
     };
-    yield s.step({
+    yield {
         id: 'lineup',
         title: 'Eight numerals; int() accepts only the first four',
         line: `isdigit() is True for the first four and for ${CHARS.super.char} too.`,
         // UnicodeData.txt lines 52, 1598, 2337, 16765, 179, 190, 7719; Unihan_NumericValues.txt line 29.
         caption: `Unicode gives each a numeric value: four ways to write 3, superscript two, one half, Roman twelve and Chinese three. Brackets above show which each string check accepts; below, what int() does. int() and isdecimal() accept only the first four, isdigit() adds ${CHARS.super.char}, and isnumeric() takes all eight. So the answer is ${scriptAnswer[0]!.toLowerCase()}${scriptAnswer.slice(1)}. ${c.char}, circled, is this scenario’s character. All eight have numeric values, so what does each check look up?`,
         example: lineup,
-        describe: (st) => {
+        describe: (st: typeof lineup) => {
           const parses = st.lineup.filter((x) => 'value' in x.int).length,
             returned = [...new Set(st.lineup.slice(0, parses).map((x) => (x.int as { value: number }).value))];
           return `Eight characters in a row: ${st.lineup.map((x) => x.char).join(' ')}. Brackets above span what each check accepts: isdecimal() the first ${st.accepted.isdecimal}, isdigit() the first ${st.accepted.isdigit}, isnumeric() all ${st.accepted.isnumeric}; the ${st.guard}() bracket is heavier. Brackets below: int() returns ${returned.join(' or ')} for the first ${parses} and raises ValueError for the rest. ${st.char} is circled. Under them: ${sup} passes isdigit() and int('${sup}') raises ValueError.`;
         },
         draw: drawLineup,
-      });
+      };
 
     // ------------------------------------------------------------------ its row in the database
     yield { id: 'ucd',
@@ -319,7 +319,7 @@ export default explain({
     });
 
     // ------------------------------------------------------------------ the nested sets
-    yield s.step({
+    yield {
         id: 'outcome',
         predict: {
           prompt: 'Test isdigit() twice. Which input does it reject even though int() succeeds?',
@@ -348,14 +348,14 @@ export default explain({
               : `The check fails on ${c.char}, so int() is never called; it would have raised ValueError too.`
         }`,
         example: outcome,
-        describe: (st) => {
+        describe: (st: typeof outcome) => {
           const inside = (t: string) => st.lineup.filter((x) => x.type === t).map((x) => x.char).join(' ');
           const label = (p: Predicate) => `${p}(): ${grouped(st.counts[p])}`;
           const as = st.outcome === 'raised' ? 'marked as passing the check and failing int()' : st.outcome === 'parsed' ? 'marked as parsed' : 'marked as turned away';
           return `Three nested boxes. ${label('isnumeric')} holds ${label('isdigit')}, which holds ${label('isdecimal')}. Inside the innermost: ${inside('Decimal')}. In isdigit() but not isdecimal(): ${inside('Digit')}. Only in isnumeric(): ${inside('Numeric')}. The ${st.guard}() box, the check's, is drawn heavier. ${st.char} is circled, ${as}.`;
         },
         draw: drawSets,
-      });
+      };
 
     // ------------------------------------------------------------------ the check that matches int()
     yield { id: 'match',

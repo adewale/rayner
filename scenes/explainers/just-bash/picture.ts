@@ -3,20 +3,21 @@ import type { Mobject } from '../../../src/index.ts';
 import { exec, FILE, PIPELINE, sessionOfShells } from './model.ts';
 import type { Shell, ShellSession } from './model.ts';
 import { flow, keyedParts, label, table, emphasised } from '../../../explain/drawing.ts';
-import type { Stage, DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/index.ts';
 
 export const files = (sh: Shell) => Object.keys(sh.fs).join(', ') || 'none';
 /** What cat's stdout amounts to, in words. */
 export const prints = (out: string) => (out ? `prints ${out.trim()}` : 'prints nothing');
 
 
-export function* frames(s: Stage, answer: string) {
+export function* frames(answer: string) {
   const original = sessionOfShells().shells[0]!;
   const run = exec(original, PIPELINE, FILE);
   const old = exec(original, [['cat', FILE]]).stdout,
     next = exec(run.shell, [['cat', FILE]]).stdout;
-  yield s.step({
-    kind: 'short', id: 'reader-pipeline',
+  const redirect = { file: run.shell.fs[FILE]!, stdout: run.stdout, startingCat: old };
+  yield {
+    kind: 'short' as const, id: 'reader-pipeline',
     title: 'You kept both shells. Where did HELLO go?',
     line: 'Predict: which shell can read HELLO back?',
     predict: {
@@ -24,8 +25,8 @@ export function* frames(s: Stage, answer: string) {
       answer: old ? next ? 'Both' : 'Original' : next ? 'Returned' : 'Neither',
     },
     caption: `Start with an empty shell, s0. Keep the shell returned by exec as s1. The redirect sends HELLO to ${FILE}, but cat on s0 ${prints(old)}. This model prints nothing for a missing file or an empty one. What would you check on each shell to tell those cases apart?`,
-    example: { file: run.shell.fs[FILE]!, stdout: run.stdout, startingCat: old },
-    draw: (st, s) =>
+    example: redirect,
+    draw: (st: typeof redirect, s: DrawContext) =>
       new Group(
         flow(s, ['echo hello', `tr → ${st.file.trim()}`, 'shout.txt'], { key: 'reader-flow' }),
         label(s, 'hello', { at: [-2.55, 2.25], color: s.look.emphasis, size: 0.65 }),
@@ -33,9 +34,10 @@ export function* frames(s: Stage, answer: string) {
         label(s, 'cat shout.txt on the starting shell:', { at: [0, -1.15], size: 0.62 }),
         label(s, prints(st.startingCat), { at: [0, -2.05], color: s.look.bad, size: 0.7 }),
       ),
-  });
-  yield s.step({
-    kind: 'short', id: 'reader-values',
+  };
+  const bothShells = { old, next, file: run.shell.fs[FILE]! };
+  yield {
+    kind: 'short' as const, id: 'reader-values',
     predict: {
       prompt: 'Which shell should start a second write to keep both files together?',
       options: ['Original', 'Returned', 'Either'],
@@ -44,8 +46,8 @@ export function* frames(s: Stage, answer: string) {
     title: 'Answer: the file is in the shell exec returned',
     line: 'Same command, two shell values: only the returned one holds shout.txt.',
     caption: `Check each file list. The original has no entry for ${FILE}. The returned shell has an entry and cat reads HELLO from it. The shells diverge at the write because ${answer}. Which file list should a second write copy?`,
-    example: { old, next, file: run.shell.fs[FILE]! },
-    draw: (st, s) =>
+    example: bothShells,
+    draw: (st: typeof bothShells, s: DrawContext) =>
       table(
         s,
         ['Shell', 'shout.txt', 'cat prints'],
@@ -55,7 +57,7 @@ export function* frames(s: Stage, answer: string) {
         ],
         { key: 'comparison', columns: [-5, 0, 5], at: [0, 2], gap: 1.6 },
       ),
-  });
+  };
 }
 
 // ---- the session's picture ------------------------------------------------------------------

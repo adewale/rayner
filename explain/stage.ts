@@ -138,7 +138,10 @@ export interface StagedStepsOptions { kind?: StepKind }
 // recorded states or from running the model. An event cannot also supply its result.
 type Story = Pick<StepInput<object>, 'id' | 'title' | 'line' | 'caption' | 'audio' | 'kind' | 'predict'>;
 type Draw<S, Sh, M extends Mobject = Mobject> = (state: S, context: DrawContext, shown: Sh) => M;
-type WithinStep = { id?: never; title?: never; caption?: never; line?: never; predict?: never };
+type WithinStep = {
+  id?: never; title?: never; caption?: never; line?: never; predict?: never;
+  example?: never; stateAt?: never; events?: never; next?: never; send?: never;
+};
 type Timing = Pick<SyncOptions, 'runTime' | 'match' | 'staged'>;
 type Reveal<Part> = { add: Part | readonly Part[]; state?: never; change?: never; shown?: never; draw?: never } & Describe & FadeOptions;
 type SelectionOf<Part> = WithinStep & Describe & FadeOptions & {
@@ -150,7 +153,8 @@ type Update<S, Sh> = Timing & { add?: never; draw?: never } & (
   | { change: Partial<S>; shown?: Sh; state?: never }
   | { shown: Sh; state?: never; change?: never }
 );
-type Moment<S, Sh, Part = Draw<S, Sh>> = Story & Describe & Timing & {
+type Moment<S, Sh, Part = Draw<S, Sh>> = Story & Timing & {
+  describe?: string | ((state: S, shown: Sh) => string); events?: never; next?: never;
   opening?: readonly string[]; shown?: Sh; stateAt?: never; example?: never; send?: never; live?: never;
 } & ({ state?: S; change?: never } | { change: Partial<S>; state?: never }) & (
   | { draw?: Part | readonly Part[]; add?: never }
@@ -853,7 +857,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
   type Select = {
     /** Select pictures by identity. A retained drawing keeps its place and reads the new model. */
     <M extends Mobject>(step: Selection & { draw: Draw<S, Sh, M> }): Promise<View<M, S, Sh>>;
-    (step: Selection): Promise<void>;
+    <Y>(step: Selection | (InputStep<S, Sh> & Y & Checked<Y>)): Promise<void>;
     /** Build a replacement diagram or panel after closing the previous step. */
     <T>(step: Selection & { draw?: never; add?: never }, picture: () => Action<T>): Promise<T>;
   }
@@ -862,38 +866,39 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
   const steps: Lists<S, Sh, Section> = (list: readonly (Story | Move<string, string, Sh, unknown>)[], input: StagedStepsOptions = {}) =>
     () => sequence(list, input);
 
-  // A local specimen infers its own state. A live step infers event names
-  // from its controls. Neither requires the author to construct a list.
-  function step<T extends object>(cue: Still<T> & { events?: never; send?: never; stateAt?: never; change?: never }): Section;
-  function step<const E extends string>(cue: Story & (GuidedOptions<S, Sh, E> | (Rules<S, E> & { draw?: never })) & {
-    send?: readonly NoInfer<E>[]; opening?: readonly string[];
-    example?: never; state?: never; change?: never; stateAt?: never;
-  }): Section;
-  function step(cue: Story & { opening?: readonly string[]; shown?: Sh; example?: never; events?: never; send?: never } & (
-    | (Partial<Picture<S, Sh>> & ((Interval<S> & { change?: never }) | Vary<S> | { state: S; change?: never; stateAt?: never }))
-    | (Picture<S, Sh> & { state?: never; change?: never; stateAt?: never; runTime?: never })
-  )): Section;
-  function step(cue: Story): Section {
-    if ('events' in cue && ('state' in cue || 'change' in cue || 'stateAt' in cue || 'example' in cue))
-      throw new TypeError('s.step(): a move gets its state from the model');
-    if ('example' in cue) return () => sequence([cue], {});
-    const { draw, describe, ...row } = cue as Story & Partial<Picture<S, Sh>>;
-    return () => {
-      const [first, ...rest] = activeDrawings().keys();
-      const selected = draw ?? (first && (rest.length ? [first, ...rest] as const : first));
-      if (!selected) throw new TypeError(`s.step(): select a drawing for ${row.id} first`);
-      const picture: Picture<S, Sh> = { draw: selected, describe: describe ?? (draw ? undefined : description) };
-      if (!('events' in row)) return sequence([row], picture);
-      const { id, title, line, caption, kind, audio, predict, opening, send, ...rules } =
-        row as Story & { events: unknown; opening?: readonly string[]; send?: readonly string[] };
-      const move = { id, title, line, caption, kind, audio, predict, opening, send };
-      return sequence([move], { ...rules, ...picture });
-    };
+  // Read the selection at the moment of playback. The author can cross from a
+  // recorded state to continuous time and then hand those pictures to the reader.
+  async function advance(cue: Story) {
+    if (('events' in cue || 'next' in cue) && ('state' in cue || 'change' in cue || 'stateAt' in cue || 'example' in cue))
+      throw new TypeError('A move gets its state from the model');
+    if ('add' in cue || 'match' in cue || 'staged' in cue)
+      throw new TypeError('Use a separate reveal or transition inside the step');
+    if ('example' in cue) return sequence([cue], {});
+    const { draw, describe, ...row } = cue as Story & { draw?: Picture<S, Sh>['draw']; describe?: string | Picture<S, Sh>['describe'] };
+    const [first, ...rest] = activeDrawings().keys();
+    const selected = draw ?? (first && (rest.length ? [first, ...rest] as const : first));
+    if (!selected) throw new TypeError(`Select a drawing for ${row.id} first`);
+    const picture: Picture<S, Sh> = { draw: selected,
+      describe: typeof describe === 'string' ? () => describe : describe ?? (draw ? undefined : description) };
+    if (!('events' in row) && !('next' in row)) {
+      await sequence([row], picture);
+      if (typeof draw === 'function') return active.get(draw);
+      return;
+    }
+    const { id, title, line, caption, kind, audio, predict, opening, send, ...rules } =
+      row as Story & { events: unknown; opening?: readonly string[]; send?: readonly string[] };
+    const move = { id, title, line, caption, kind, audio, predict, opening, send };
+    return sequence([move], { ...rules, ...picture }, 'single');
   }
 
   function dispatch(list: readonly (Story | Move<string, string, Sh, unknown>)[] | Selection | Reveal<Entry> | Update<S, Sh>,
     input: StagedStepsOptions | (() => Action<unknown>) = {}): Promise<unknown> | Action<unknown> {
-    if ('id' in list) return select(list, typeof input === 'function' ? input : undefined);
+    if ('id' in list) {
+      if ('example' in list || 'stateAt' in list || 'events' in list || 'next' in list ||
+          ('change' in list && list.runTime !== undefined && !('staged' in list || 'match' in list || 'add' in list) && typeof input !== 'function'))
+        return advance(list);
+      return select(list, typeof input === 'function' ? input : undefined);
+    }
     if ('title' in list || 'caption' in list || 'line' in list || 'predict' in list)
       throw new TypeError('s.present(): give a named step an id');
     if (!Array.isArray(list)) return inline(list as WithinStep & (Reveal<Entry> | Update<S, Sh>));
@@ -929,9 +934,10 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
   }
 
   async function select(step: Selection | SelectionOf<Entry>, build?: () => Action<unknown>) {
-    if ('example' in step || 'stateAt' in step || 'send' in step || 'live' in step)
-      throw new TypeError('s.present(): Use a list for examples, timed states or model events');
-    const { id, draw, add, describe, runTime } = step;
+    if ('send' in step || 'live' in step)
+      throw new TypeError('s.present(): supply events and next for a reader move');
+    const { id, draw, add, describe: wordsFor, runTime } = step;
+    const describe = typeof wordsFor === 'function' ? () => wordsFor(scene.state, scene.shown) : wordsFor;
     const { opening, state: snapshot, change, shown, match, staged } = step as Selection;
     if ((draw !== undefined && add !== undefined) || (build && (draw !== undefined || add !== undefined)))
       throw new TypeError('s.present(): Choose one drawing for ' + id);
@@ -978,8 +984,8 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
       const added = entries.filter(e => !active.has(e));
       if (added.length) {
         if (step.id === undefined) {
-          const { draw, ...options } = step;
-          await reveal({ ...options, add: added });
+          const { draw, describe: _, ...options } = step;
+          await reveal({ ...options, describe, add: added });
         } else await reveal({ add: added, describe, runTime });
       }
       // A group description belongs to the whole selection. Discard it when a
@@ -994,7 +1000,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     return typeof draw === 'function' ? active.get(draw) : built;
   }
 
-  async function sequence(list: readonly (Story | Move<string, string, Sh, unknown>)[], input: StagedStepsOptions) {
+  async function sequence(list: readonly (Story | Move<string, string, Sh, unknown>)[], input: StagedStepsOptions, scope: 'single' | 'list' = 'list') {
     let selected = input;
     // A separate example never advances the model. Moving its drawing has no effect on history.
     const local = list.some(step => 'example' in step);
@@ -1042,6 +1048,9 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     if ('draw' in options || 'events' in options || 'next' in options) {
       const spec = options as Picture<S, Sh> | GuidedOptions<S, Sh, string>;
       const live = 'events' in spec;
+      // Only planned lists bind drawings to a fourth argument (the forecast).
+      // An individual reader step keeps the ordinary model bindings.
+      const scoped = live && scope === 'list';
       if (live !== ('next' in spec) || (live && typeof spec.next !== 'function'))
         throw new TypeError('s.present(): supply a drawing and either recorded states or both events and next');
       if (live && spec.motion !== undefined && typeof spec.motion !== 'function')
@@ -1102,7 +1111,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         const first = !visible.size;
         const chosen = selections[index]!;
         const previous = first ? activeDrawings() : undefined;
-        const continuing = previous && live && spec.start === undefined && step.shown === undefined &&
+        const continuing = previous && scoped && spec.start === undefined && step.shown === undefined &&
           chosen.length === previous.size && [...previous.keys()].every((draw, i) => draw === chosen[i]);
         if (continuing) {
           // Rebind to the new forecast without a frame between bindings.
@@ -1113,7 +1122,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
             active.delete(draw);
           }
         } else if (first || step.draw !== undefined) {
-          if (previous && !live) for (const [draw, picture] of previous) visible.set(draw, picture);
+          if (previous && !scoped) for (const [draw, picture] of previous) visible.set(draw, picture);
           for (const f of visible.keys()) if (!chosen.includes(f)) visible.delete(f);
           await clearExcept(new Set(visible.values()), 0.18);
         }
@@ -1133,7 +1142,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         if (added.length) {
           // A forecast is scoped to this run. Ordinary drawings use their
           // original binding even when a narrative moves into a timed step.
-          const entries = live ? added.map(f => pictureForDraw((state, ctx, shown) => f(state, ctx, shown, stops), f))
+          const entries = scoped ? added.map(f => pictureForDraw((state, ctx, shown) => f(state, ctx, shown, stops), f))
             : added as readonly Draw<S, Sh>[];
           await reveal({ add: entries, runTime: continuing ? 0 : 0.35 });
           added.forEach((f, i) => visible.set(f, active.get(entries[i]!) as View<Mobject, S, Sh>));
@@ -1167,7 +1176,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         if (step.live) machine!.offer();
         frame(pictures, step.opening);
       }
-      description = live ? undefined : spec.describe;
+      description = scoped ? undefined : spec.describe;
       // A reader can still try the model if the story leaves every move to them.
       if (machine && machine.lastPlayedIn === null && !sequence.some(step => step.live)) machine.offer();
       return;
@@ -1529,7 +1538,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         };
       });
     },
-    step, steps, action: inline, present,
+    steps, action: inline, present,
 
   };
   return api;
@@ -1560,28 +1569,53 @@ interface Lists<S extends object, Sh extends object, Result> {
   /** A snapshot advances the model even if the drawing is supplied inline. */
   <T extends readonly object[] | []>(list: { readonly [K in keyof T]: Illustrated<T[K], S> & (T[K] extends S ? unknown : never) }, options?: StagedStepsOptions & { draw?: never; events?: never; next?: never }): Result;
 }
-type Cue<S, Sh, Part = Mobject | Draw<S, Sh>> =
-  | Moment<S, Sh, Part>
+type Local = Story & {
+  example: object; draw?: object; describe?: object; opening?: readonly string[];
+  events?: never; next?: never; send?: never; stateAt?: never; change?: never; state?: never; shown?: never; live?: never;
+};
+// Different stops may offer different events. Contextualize each handler here
+// and check it against its own event list once the generator has been inferred.
+type Controls<S extends object, Sh extends object> = Omit<Rules<S, string>, 'next'> & {
+  next(state: S, event: string): ReturnType<Rules<S, string>['next']>;
+  send?: readonly string[];
+  stateAt?: never;
+} & (Partial<Picture<S, Sh>> & { transition?: never; motion?: never } | Motion<S, string, Draw<S, Sh>> & Picture<S, Sh>);
+type InputStep<S extends object, Sh extends object> =
+  | Local
+  | (Story & { opening?: readonly string[]; example?: never; state?: never; change?: never; add?: never; live?: never } & (
+    | (Interval<S> & Partial<Picture<S, Sh>> & { shown?: Sh; events?: never; next?: never; send?: never })
+    | Controls<S, Sh>
+  ));
+// The generator can yield unrelated illustrations. Check each against its own
+// input, independently of the model and the other steps in the same story.
+type Checked<Y> =
+  Y extends { example: infer T extends object } ? (Y extends Example<T> ? Y : never) :
+  Y extends { events: readonly (infer E)[] } ? (Y extends { send?: readonly E[]; next: (state: never, event: E) => unknown } ? Y : never) :
+  Y;
+type Named<S extends object, Sh extends object, Part> = InputStep<S, Sh> | Moment<S, Sh, Part>;
+type Cue<S extends object, Sh extends object, Part = Mobject | Draw<S, Sh>> =
+  | Named<S, Sh, Part>
   | SelectionOf<Part>
   | (WithinStep & (Reveal<Part> | Update<S, Sh>))
   | Section;
 type Narrative<S extends object, Sh extends object, D extends readonly Setting[], T, Extra = never> =
   T | ((this: SceneInputs<S, Sh>, s: Stage<S, Sh>, settings: Settings<D>) => T | Extra);
-type Content<S extends object, Sh extends object, D extends readonly Setting[], E extends string, Id extends string, T extends readonly object[]> =
+type Content<S extends object, Sh extends object, D extends readonly Setting[], E extends string, Id extends string, T extends readonly object[], Y, A> =
   | (Picture<S, Sh> & { narrative: Narrative<S, Sh, D, readonly Recorded<S, Sh>[]>; events?: never; next?: never })
   | (WithStops<S, Sh, E, NoInfer<Id>> & { narrative: Narrative<S, Sh, D, readonly Told<S, NoInfer<E>, Id, Sh>[]> })
-  | { narrative: Narrative<S, Sh, D, Rows<T, S> | readonly Moment<S, Sh>[], Promise<void> | Section | AsyncGenerator<Cue<S, Sh>, void, void>>; draw?: never; events?: never; next?: never };
+  | { narrative: Narrative<S, Sh, D, Rows<T, S> | (readonly Named<S, Sh, Draw<S, Sh>>[] & readonly A[] & readonly Checked<A>[]),
+    Promise<void> | Section | (AsyncGenerator<Cue<S, Sh>, void, void> & AsyncGenerator<Y & Checked<Y>, void, void>)>; draw?: never; events?: never; next?: never };
 
 /** Give a reader a sequence of observations or moves. Each run gets its own model. */
 export function explain<const D extends readonly Setting[] = [], S extends object = object, Sh extends object = object,
-  const E extends string = string, const Id extends string = string, T extends readonly object[] | [] = []>(
+  const E extends string = string, const Id extends string = string, T extends readonly object[] | [] = [], Y = unknown, const A = unknown>(
   spec: Omit<StageOptions, 'direction'> & {
     direction?: LayoutDirection | ((settings: Settings<D>) => LayoutDirection);
     settings?: D;
     meta?: ExplainerMeta;
     model?: (settings: Settings<D>) => S;
     shown?: Sh;
-  } & Content<S, Sh, D, E, Id, T>,
+  } & Content<S, Sh, D, E, Id, T, Y, A>,
 ): SceneClass<SceneInputs<S, Sh>> & Pick<typeof Scene, 'captionWpm'> & { settings: D; meta: ExplainerMeta & Record<string, unknown> } {
   return class Explanation extends Scene {
     static settings = (spec.settings ?? []) as D;
@@ -1603,13 +1637,17 @@ export function explain<const D extends readonly Setting[] = [], S extends objec
         // Pull only after the previous animation and model update have settled.
         for await (const cue of rows) {
           if (typeof cue === 'function') await cue();
-          else if (cue.id !== undefined) await story.present(cue);
+          else if (cue.id !== undefined) await story.present<Y>(cue);
           else await story.action(cue);
         }
         return;
       }
-      if (rows.some(row => 'example' in row || 'stateAt' in row)) return story.present<T>(rows as Rows<T, S>);
-      for (const row of rows as readonly Moment<S, Sh>[]) await story.present(row);
+      // Consecutive illustrations share card layout and transitions. A mixed
+      // list advances just like the same steps yielded by a generator.
+      const steps = rows as readonly (Named<S, Sh, Draw<S, Sh>> & A & Checked<A>)[];
+      if (steps.every(row => 'example' in row || ('stateAt' in row && typeof row.draw === 'function')))
+        return story.present<T>(rows as Rows<T, S>);
+      for (const row of steps) await story.present<A>(row);
     }
   };
 }

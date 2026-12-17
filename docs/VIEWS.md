@@ -2,7 +2,7 @@
 
 Give `explain({ model, narrative, draw })` one drawing or a list of drawings for the same model. [The bucket](DOMAIN-MODEL.md#state-presentation-and-a-picture) shows how an author can change the count or the label independently. [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle) sends moves and lets the model compute the new state.
 
-A list is enough for most stories. When you need to inspect the result of a change or mix it with other animations, let `async *narrative(s)` yield the steps one by one. Rayner finishes each change before the next line runs. The fragments with `yield` below belong inside that method.
+A list is enough for most stories. When you need to inspect the result of a change or mix it with other animations, let `async *narrative()` yield the same steps one by one. Rayner finishes each change before the next line runs. Take the stage argument only when you use it, for example to focus on a detail. The fragments with `yield` below belong inside that method.
 
 ## What should a reader be able to stop on?
 
@@ -51,14 +51,14 @@ In [Manhattanhenge](https://github.com/adewale/rayner/blob/main/scenes/explainer
 const interval = (from: number, to: number) =>
   (t: number) => ({ utc: Math.round(from + t * (to - from)) });
 
-yield s.step({ id: 'descent', title: 'In the gap', caption: 'The Sun lines up while still above the horizon.',
-  stateAt: interval(start, aligned), runTime: 4.5, draw: [street, map, graph], describe });
-yield s.step({ id: 'horizon', title: 'At the horizon', caption: 'The Sun has kept moving to the right.',
-  stateAt: interval(aligned, sunset), runTime: 4 });
-yield s.step({ id: 'inspect', title: 'Which sunset?',
+yield { id: 'descent', title: 'In the gap', caption: 'The Sun lines up while still above the horizon.',
+  stateAt: interval(start, aligned), runTime: 4.5, draw: [street, map, graph], describe };
+yield { id: 'horizon', title: 'At the horizon', caption: 'The Sun has kept moving to the right.',
+  stateAt: interval(aligned, sunset), runTime: 4 };
+yield { id: 'inspect', title: 'Which sunset?',
   caption: 'Compare alignment with the instant the Sun touches the horizon.',
   events: ['alignment', 'horizon'],
-  next: (_st, event) => ({ utc: event === 'alignment' ? aligned : sunset }) });
+  next: (_st, event) => ({ utc: event === 'alignment' ? aligned : sunset }) };
 ```
 
 Here `start`, `aligned` and `sunset` are times in the model. `runTime` is playback time in seconds. Rayner samples `stateAt(t)` on a linear clock from 0 to 1, redraws all three views together and keeps the last sample. The state here is just `{ utc: number }` in milliseconds. Each drawing computes its geometry from that instant. Keep the same parts throughout each interval. The player provides pause, resume and replay.
@@ -76,12 +76,12 @@ For a controlled comparison, let the reader change one input. The skyline event 
 In the [analemma](https://github.com/adewale/rayner/blob/main/scenes/explainers/analemma/scene.ts) the reader has just seen a year of photographs at noon. Is the orbit’s oval shape responsible for the figure eight? Leave the camera, clock, dates and tilt alone.
 
 ```ts
-yield s.step({ id: 'round', title: 'Give Earth a circular orbit',
+yield { id: 'round', title: 'Give Earth a circular orbit',
   caption: 'The two loops become equal. Why are there still two?',
-  change: { eccentricity: 0 }, runTime: 2.6, draw: [camera, clock] });
-yield s.step({ id: 'still', title: 'Take away the tilt too',
+  change: { eccentricity: 0 }, runTime: 2.6, draw: [camera, clock] };
+yield { id: 'still', title: 'Take away the tilt too',
   caption: 'Every noon now lands in the same place.',
-  change: { tilt: 0 }, runTime: 2.5 });
+  change: { tilt: 0 }, runTime: 2.5 };
 ```
 
 Both pictures read the same model. A step with `change` starts from the preceding state. With a duration, Rayner interpolates the named numeric fields from that fixed start, even when the reader scrubs backwards. Omit the duration for a discrete change. Use `stateAt(t)` when the model defines the path, such as a falling ball, or `send` for a legal move in a puzzle.
@@ -97,9 +97,9 @@ When changing representations also changes an assumption, say so at the transiti
 In the [proof](../recipes/how-rayner-works/scene.ts), change the length of a to resize the triangles in both pictures. Now scrub through the first slide. Only the right arrangement moves. Both drawings receive the same facts, but the reference always draws the starting positions.
 
 ```ts
-yield s.step({ id: 'square', title: 'Equal frames', caption: 'Each frame contains four triangles.', draw: [original, rearranged] });
-yield s.step({ id: 'slide', title: 'One rectangle', change: { slide: 1 }, runTime: 2,
-  caption: 'Compare the area covered with the area revealed.' });
+yield { id: 'square', title: 'Equal frames', caption: 'Each frame contains four triangles.', draw: [original, rearranged] };
+yield { id: 'slide', title: 'One rectangle', change: { slide: 1 }, runTime: 2,
+  caption: 'Compare the area covered with the area revealed.' };
 ```
 
 Each drawing takes `(state, context, shown)`. In a shared drawing list, `describe(state, shown)` can explain what is visible even when the geometry stays fixed. In the proof, the same triangle appears first with its two acute angles marked and then in a second frame. Use just `state` when that alone determines the description. For [a puzzle with legal moves](WORKED-EXAMPLES.md#explore-a-puzzle), supply `events` and `next`, give a step its `send` list and set `live: true` where readers can try their own move. For a custom transition that controls the paths of several independent pictures, use [Machine](MACHINES.md).

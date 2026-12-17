@@ -45,14 +45,14 @@ export default explain({
     // 1. The author's input: a layout that names logical places, and a prediction. The code panel is
     // drawn from the layout the step's state records: the stage's direction and each card's options.
     const layout = { direction, start: { at: 'start' }, end: { at: 'end', direction: 'ltr' } } as const;
-    yield s.step({
+    yield {
         id: 'code',
         title: `One layout on a ${reading} stage: which side is Start?`,
         line: `Which side of ${INITIAL} will the Start card put Field on?`,
         caption: 'A card can move across a page while its own columns stay in the same order. This layout never says left or right when placing the cards. The “at” option names a position on the stage. Start is where reading begins. The “direction” inside the card orders its columns. Start inherits the stage direction. End sets its own columns to ltr, left to right.',
         predict: { prompt: 'Will both field names appear on the same side?', options: ['Same side', 'Opposite sides'], answer: direction === layout.end.direction ? 0 : 1 },
         example: layout,
-        draw: (st, s) =>
+        draw: (st: typeof layout, s: DrawContext) =>
           code(
             s,
             [
@@ -63,7 +63,7 @@ export default explain({
             ],
             { at: 'full', size: 0.56, key: 'layout' },
           ),
-      });
+      };
 
     // 2. The output: placement from the stage, columns from the stage unless the card overrides them.
     yield { id: 'columns',

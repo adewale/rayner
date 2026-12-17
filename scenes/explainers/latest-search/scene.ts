@@ -1,3 +1,4 @@
+import type { DrawContext } from '../../../explain/index.ts';
 import { keyed, Group, Transform, AnimationGroup, Succession, Cross } from '../../../src/index.ts';
 import { rushInto } from '../../../extras/index.ts';
 import type { Choreography, Transition } from '../../../explain/index.ts';
@@ -120,7 +121,7 @@ export default explain({
         throw new Error('the race machine and the promise run disagree');
     };
 
-    yield s.step({ ...race, kind: 'short' });
+    yield { ...race, kind: 'short' };
     await played(overwrite, false);
     yield s.steps(middle, { kind: 'short' });
     await played(guard, true);
@@ -129,13 +130,14 @@ export default explain({
     const current = arrivals.find(r => r.ticket === arrivals.length)!;
     const stale = arrivals.find(r => r.byText !== r.byTicket);
     if (!stale) throw new Error('Repeat the latest query with different hit counts so the two checks visibly disagree');
-    yield s.step({
+    const arrivalOrder = { arrivals };
+    yield {
       id: 'repeat',
       title: `Two checks for the same query, “${current.query}”`,
       line: `Tickets arrive in order ${arrivals.map(r => r.ticket).join(', ')}. Can checking the query alone keep the freshest count?`,
       caption: `The tickets record typing order. The rows record arrival order. Ticket ${current.ticket} started last. ${arrivals.some(r => r.byTicket === null) ? 'A dash means nothing has been published. ' : ''}Ticket ${stale.ticket} also searched for “${current.query}”, so the text check shows its older count of ${stale.hits}. The ticket check ${stale.byTicket === null ? 'waits for the current reply' : `keeps the newer count of ${stale.byTicket}`}. The same words can name two different requests.`,
-      example: { arrivals },
-      draw: (st, s) => {
+      example: arrivalOrder,
+      draw: (st: typeof arrivalOrder, s: DrawContext) => {
         const last = st.arrivals.at(-1)!;
         return new Group(
           table(s, ['Ticket', 'Query', 'Hits', 'By text', 'By ticket'],
@@ -147,7 +149,7 @@ export default explain({
             { at: [0, -3.1], size: 0.64 }), 'repeat-outcome'),
         );
       }, kind: 'short'
-    });
+    };
 
     yield { id: 'page-only',
       title: 'A blank page can hide a running search',

@@ -1,3 +1,4 @@
+import type { DrawContext } from '../../../explain/index.ts';
 import { Group, Brace, MathTex, Create, FadeIn, MoveAlongPath, Transform, keyed } from '../../../src/index.ts';
 import { ArcBetweenPoints } from '../../../extras/index.ts';
 import type { Vec } from '../../../src/index.ts';
@@ -52,7 +53,7 @@ export default explain({
     const upper = m.rounded.chosen === m.rounded.above;
 
     // 1. The result that needs explaining, as a language prints it.
-    yield s.step({
+    yield {
         id: 'surprise',
         title: m.equal ? `${sum} == ${expected} is true, but not because the sum is exact` : `${sum} is not ${expected}`,
         line: 'Rounding begins before the addition.',
@@ -62,13 +63,13 @@ export default explain({
         },
         caption: `JavaScript prints ${m.prints} for ${sum}. Now try ${expression(other)}. It prints ${other.prints}, so comparing it with ${other.expected} gives ${other.equal}. Both calculations use the same arithmetic. The first rounding happens as soon as JavaScript reads the numbers.`,
         example: this.state,
-        draw: (st, s) =>
+        draw: (st: SumState, s: DrawContext) =>
           new Group(table(s, ['You type', 'It prints'], [
             { key: 'sum', cells: [`${st.a} + ${st.b}`, st.prints] },
             { key: 'expected', cells: [st.expected, st.expectedPrints] },
             { key: 'equal', cells: [`${st.a} + ${st.b} == ${st.expected}`, String(st.equal)] },
           ], { key: 'printed', columns: { left: -6.9, gap: 1 }, at: [0, 1.9], gap: 1.2, size: 0.64 })),
-      });
+      };
 
     // 2. What is kept for a typed decimal: the digits grow out of the ones typed.
     yield { id: 'stored',
@@ -172,7 +173,8 @@ export default explain({
 
     // 7. Other sums: which way the last rounding goes decides what a reader sees.
     const list = others();
-    yield s.step({
+    const equalSums = { ...comparison, others: list.filter(row => row.equal) };
+    yield {
       id: 'passing',
       title: 'Two ways to get a true comparison',
       line: 'Remove the rounding after addition. Keep the stored inputs.',
@@ -182,20 +184,21 @@ export default explain({
         options: [...list.filter(row => row.equal).map(row => row.sum), 'Both'],
         answer: list.find(row => row.equal && row.where === 'exact')!.sum,
       },
-      example: { ...comparison, others: list.filter(row => row.equal) },
-      draw: (st, s) => new Group(table(s, ['Sum', 'Compare with', 'Result'],
+      example: equalSums,
+      draw: (st: typeof equalSums, s: DrawContext) => new Group(table(s, ['Sum', 'Compare with', 'Result'],
         st.others.map((row, i) => ({ key: String(i), cells: [row.sum, row.expected, String(row.equal)] })),
         { key: 'passing', columns: { left: -6.3, gap: 0.7 }, at: [0, 1.5], gap: 1.2, size: 0.62 })),
-    });
-    yield s.step({
+    };
+    const allSums = { ...comparison, others: list };
+    yield {
       id: 'others',
       title: 'Whether a sum looks right depends on where it falls',
       line: 'Four sums, what each prints as, and whether that is the decimal expected.',
       caption: `Two rows pass the equality test for different reasons. ${list[1]!.sum} rounds onto the double for ${list[1]!.expected}. Of these sums, only ${list[3]!.sum} is exact. Two quarters plus one quarter give exactly three quarters. The stored tenths need one more rounding after addition. ${list[2]!.sum} lands one tick below ${list[2]!.expected}’s double. For prices in whole cents, try adding 10 and 20 and comparing with 30. For measurements, choose a tolerance that fits the precision you need.`,
-      example: { ...comparison, others: list },
-      draw: (st, s) =>
+      example: allSums,
+      draw: (st: typeof allSums, s: DrawContext) =>
         new Group(table(s, ['Sum', 'Prints as', 'Against'], st.others.map((o) => ({ key: o.sum.replace(/[^0-9]+/g, '-'), cells: [o.sum, o.prints, `${o.equal ? 'equals' : 'not'} ${o.expected}`] })),
           { key: 'others', columns: { left: -7.1, gap: 0.7 }, at: [0, 2.3], gap: 1.15, size: 0.58 })),
-    });
+    };
   },
 });
