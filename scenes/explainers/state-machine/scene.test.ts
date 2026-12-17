@@ -1,5 +1,5 @@
 import { test } from 'node:test';
-import type { View as StateView } from '../../../explain/index.ts';
+import type { View as StateView } from '../../../explain/testing.ts';
 import assert from 'node:assert/strict';
 import { loadProject, assertViewFollowsState as viewFollowsState } from '../../../explain/testing.ts';
 import StateMachine from './scene.ts';

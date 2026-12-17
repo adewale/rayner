@@ -95,7 +95,7 @@ test('every adoption starts from the declared metadata: withIntent and loadProje
 
 test('a script is optional until a caption asks for its answer', async () => {
   const { Scene } = await import('../src/index.ts');
-  const { stage } = await import('../explain/index.ts');
+  const { stage } = await import('../explain/testing.ts');
   class NoScript extends Scene {}
   const s = stage(new NoScript({ async frame() {} }));
   assert.throws(() => s.answer, /NoScript has no answer.*script\.md.*meta\.answer/);
@@ -103,7 +103,7 @@ test('a script is optional until a caption asks for its answer', async () => {
 
 test('independent project loads retain their own script and inherited declarations when their bound scenes run again', async () => {
   const { Scene } = await import('../src/index.ts');
-  const { stage } = await import('../explain/index.ts');
+  const { stage } = await import('../explain/testing.ts');
   const { settingsOf } = await import('../explain/testing.ts');
   const { loadProject, traceScene, withIntent, withSettings } = await import('../explain/testing.ts');
   class Base extends Scene {

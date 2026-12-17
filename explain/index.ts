@@ -1,16 +1,15 @@
 // Model, narrative and representations. Rayner owns the drawings' lifetime.
 export { having } from './view.ts';
-export type { View, Having } from './view.ts';
+export type { Having } from './view.ts';
 export type { FollowSpec } from './state.ts';
 export { Machine, refuse, isRefusal } from './machine.ts';
 export type { MachineSpec, MotionRule, Transition, Refusal } from './machine.ts';
 export type { Choreography } from './choreograph.ts';
-export { explain, stage } from './stage.ts';
+export { explain } from './stage.ts';
 export type { DrawContext } from './draw-context.ts';
-export type { StageOptions, Stage, StageRegion, Describe, StagedStep, StagedStepsOptions, DiagramPicture } from './stage.ts';
+export type { StageOptions, StageRegion, Describe, StagedStep, DiagramPicture } from './stage.ts';
 export type { LayoutDirection } from './layout-direction.ts';
 export { Diagram } from './diagrams.ts';
-export type { Action } from './action.ts';
 export type { ShowOptions, Side, PictureNote, DiagramPresentation } from './diagrams.ts';
 export type { ToolKind } from './annotate.ts';
 export type { Description, DescriptionPart } from './trace.ts';

@@ -89,7 +89,7 @@ export async function assertPinnedCommandInputs(run: Run, folder: string): Promi
   await mkdir(join(source, 'scene.snapshots'), { recursive: true });
   await writeFile(join(source, 'scene.snapshots/unused.json'), '{"retain":"unused pinned asset"}\n');
   await writeFile(join(source, 'scene.lettering.json'), '{"retain":"unused lettering"}\n');
-  const module = (body: string, meta = '') => `import{Scene,Text}from'rayner';import{stage}from'rayner/explain';export default class Pinned extends Scene{static meta={id:'cli-pinned',title:'Pinned inputs'${meta}};async construct(){const s=stage(this);await this.step('one',{caption:'One view.'});${body}}}`;
+  const module = (body: string, meta = '') => `import{Scene,Text}from'rayner';import{stage}from'rayner/testing';export default class Pinned extends Scene{static meta={id:'cli-pinned',title:'Pinned inputs'${meta}};async construct(){const s=stage(this);await this.step('one',{caption:'One view.'});${body}}}`;
   await writeFile(scene, module(`await s.present({ add: new Text('hello',{color:s.look.ink}), describe:'hello' });`));
   let before = await tree(source);
   for (const args of [['see', scene], ['describe', scene], ['contact-sheet', scene, '--out', join(folder, 'sheet.png')], ['build', scene, '--out', join(folder, 'page.html')]]) {

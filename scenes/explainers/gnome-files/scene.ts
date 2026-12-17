@@ -1,7 +1,8 @@
 import { frames as readerFrames, trial, colourKey, giveUpTable, heatMap, KEY_TOP, KEY_PITCH } from './picture.ts';
 import { Create, keyed } from '../../../src/index.ts';
 import { callout } from '../../../explain/drawing.ts';
-import { explain, setting } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting } from '../../../explain/index.ts';
 import {
   COLOURS,
   GROUPS,
@@ -74,7 +75,7 @@ type FilesState = {
   journey?: [number, number][];
 };
 
-export default explain({
+export default production({
   meta: {
     sources: [REPORT, ARTICLE, 'https://technicallywewrite.com/images/2025/01/gnome3.png'],
     claims: checkedBy(
@@ -86,7 +87,7 @@ export default explain({
   settings: [setting('participant', 'Participant', PARTICIPANTS, 'P1')],
   style: STYLE, headingSize: 0.6,
   model: (): FilesState => ({}),
-  async *narrative(s, options) {
+  async *construct(s, options) {
     const answer = s.answer;
     const p = options.participant;
 

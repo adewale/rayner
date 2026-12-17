@@ -1,7 +1,8 @@
 import { Group, Create } from '../../../src/index.ts';
 import { callout, code } from '../../../explain/drawing.ts';
 import type { CardRow } from '../../../explain/drawing.ts';
-import { explain, setting, regionBox, mermaid, having } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting, regionBox, mermaid, having } from '../../../explain/index.ts';
 import type { Diagram } from '../../../explain/index.ts';
 import { impot, bareme, tranche, repartition, BAREME, PARAMS, euros, pourcent, partsTexte, NNBSP } from './model.ts';
 import type { Impot } from './model.ts';
@@ -104,7 +105,7 @@ type FlowShown = { current: string[]; walked: [string, string][]; dim: string[] 
 /** The pipeline, each chart's marked bars, and which year's thresholds file is shown. */
 type QfShown = { flow?: FlowShown; barsMarked?: string[]; capMarked?: string[]; bareme?: 2024 | 2025 };
 
-export default explain({
+export default production({
   meta: {
     lang: 'fr',
     watch: [{ source: 'model', key: "rni", label: 'Revenu net imposable' }, { source: 'model', key: "parts", label: 'Parts' }, { source: 'model', key: "quotient", label: 'Quotient' }, { source: 'model', key: "impot", label: 'Impôt' }] as const,
@@ -140,7 +141,7 @@ export default explain({
   style: STYLE, headingSize: 0.6,
   model: (options): QfState => ({ rni: Number(options.revenu), enfants: Number(options.enfants) }),
   shown: {} as QfShown,
-  async *narrative(s) {
+  async *construct(s) {
     const { enfants, rni } = this.state;
     const r: Impot = impot(rni, enfants),
       tous = [0, 1, 2, 3].map((n) => impot(rni, n)),

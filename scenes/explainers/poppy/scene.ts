@@ -1,5 +1,6 @@
 import { AnimationGroup } from '../../../src/index.ts';
-import { setting, explain } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting } from '../../../explain/index.ts';
 import { POPPY_STAGE, beats, carry, flight, pass } from '../lib/poppy-kit.ts';
 import { POPPY_EVENTS, STEPS, agentRequest, answer, next, start } from './model.ts';
 import type { Scope, World } from './model.ts';
@@ -29,7 +30,7 @@ const APPROVALS: Record<string, readonly Scope[]> = { 'read-write': ['orders:rea
 // network. The answer appears only once the ticket has landed. Each is an authored transition, so
 // a reader's own presses at the live step move as the story's do, and rayner check plays every one
 // from every state.
-export default explain({
+export default production({
   meta: {
     sources: [
       'https://personalagentprotocol.org/docs/1.0/spec',
@@ -46,7 +47,7 @@ export default explain({
   ],
   ...POPPY_STAGE,
   model: (options): World => start(APPROVALS[options.approve]!),
-  narrative(s) {
+  construct(s) {
     const scopes = this.state.approves.join(' and ');
     // No heading on the stage: the picture takes the stage's full height, so its words read on a
     // phone; the page prints each step's title and line under the picture.

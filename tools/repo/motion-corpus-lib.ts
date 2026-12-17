@@ -131,7 +131,13 @@ export async function buildVariantWithEdits(entry: Variant, root = ROOT, { from 
   for (const f of POPPY_FOLDERS) await cp(join(root, poppySource(from), f), join(dir, f), { recursive: true });
   const files = new Map<string, string>();
   const edits: Edit[] = [];
-  for (const original of entry.edits) {
+  // Adapt the harness import only on the runnable copy, for both baselines and defects.
+  const substitutions = from === 'current' ? entry.edits : [{
+    file: `${entry.chapter}/scene.ts`,
+    find: "import { isRefusal, stage, Machine } from '../../../explain/index.ts';",
+    replace: "import { isRefusal, Machine } from '../../../explain/index.ts';\nimport { stage } from '../../../explain/testing.ts';",
+  }, ...entry.edits];
+  for (const original of substitutions) {
     const file = original.file, where = `${entry.id}, ${file}`;
     const text = files.get(file) ?? await readFile(join(dir, file), 'utf8');
     const translated = from === 'current' ? currentEdit(original) : original;

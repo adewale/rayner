@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { Text } from '../src/index.ts';
 import type { Scene, Mobject, VMobject } from '../src/index.ts';
 import { loadProject } from '../explain/testing.ts';
-import type { View } from '../explain/index.ts';
+import type { View } from '../explain/testing.ts';
 import { afterMoves, prepareInterval } from '../explain/internal.ts';
 import Hanoi from '../scenes/tutorial/hanoi/scene.ts';
 import { shortest } from '../scenes/tutorial/hanoi/oracle/shortest.ts';

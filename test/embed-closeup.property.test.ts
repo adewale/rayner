@@ -7,10 +7,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fc, params } from './lib/pbt.ts';
 import { Group, Rectangle, Scene, Text } from '../src/index.ts';
-import { stage } from '../explain/index.ts';
+import { stage } from '../explain/testing.ts';
 import { view } from '../explain/view.ts';
 import { card as cardPicture, code as codePicture } from '../explain/drawing.ts';
-import type { View } from '../explain/index.ts';
+import type { View } from '../explain/testing.ts';
 import { explainer, labelsSaying, restingBox, wordsOutsideCards } from './lib/scenes.ts';
 import type { Box } from '../src/index.ts';
 import { clampZoom, ZOOM_MAX } from '../app/embed-zoom.ts';
@@ -632,7 +632,7 @@ test('stepLayouts leaves the undrawn stage heading out of narrow framing metadat
 });
 
 test('a taller phone stage shows the full picture height when it fits, with no extra zoom and fewer views than a 16:9 stage needs', async () => {
-  const { stage } = await import('../explain/index.ts');
+  const { stage } = await import('../explain/testing.ts');
   class Wide extends Scene {
     override async construct() {
       const s = stage(this);

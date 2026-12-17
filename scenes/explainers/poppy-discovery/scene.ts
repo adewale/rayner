@@ -1,6 +1,7 @@
 import { AnimationGroup, Succession, Text } from '../../../src/index.ts';
 import type { Animation, Mobject } from '../../../src/index.ts';
-import { explain, Machine } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { Machine } from '../../../explain/index.ts';
 import type { Choreography, Transition } from '../../../explain/index.ts';
 import { POPPY_STAGE, storyPlayer, beats, pass, sheet } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
@@ -35,7 +36,7 @@ const runParts = (c: Choreography) =>
 // issuer fills its rows, and an arrow is drawn back from the row that lists the shop, closing the
 // loop. The agent's line extends to each stop a check passes, and a barrier drops before the one
 // that refuses. The verdict comes last, once its check has run.
-export default explain({
+export default production({
   meta: {
     sources: ['https://personalagentprotocol.org/docs/1.0/spec', 'https://www.rfc-editor.org/rfc/rfc9728', 'https://www.rfc-editor.org/rfc/rfc8414'],
     claims: [
@@ -46,7 +47,7 @@ export default explain({
   },
   ...POPPY_STAGE,
   model: (): World => start(),
-  async *narrative(s) {
+  async *construct(s) {
 
     /** Parts only the new picture has, brought in one after another in this order, where present. */
     const bring = (c: Choreography, keys: readonly string[], create: readonly string[] = []): Beat[] =>

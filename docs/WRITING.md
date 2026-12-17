@@ -65,7 +65,7 @@ npx rayner init --blank sort-as-text --question "How does sort() order [10, 9, 1
 npx rayner check sort-as-text/scene.ts --json
 ```
 
-The first command makes a folder, `sort-as-text`, holding `script.md`, `model.ts`, `model.test.ts` and `scene.ts`. The question is the script's heading. Each `TODO:` says what to write. Start with a single function that returns the values to show. The starter draws one row for each field. In the step that reveals the answer, include the script’s Answer sentence. The script-backed example in section 7 uses `s.answer` to read that sentence.
+The first command makes a folder, `sort-as-text`, holding `script.md`, `model.ts`, `model.test.ts` and `scene.ts`. The question is the script's heading. Each `TODO:` says what to write. Start with a single function that returns the values to show. The starter draws one row for each field. In the step that reveals the answer, include the script’s Answer sentence. The script-backed example in section 7 uses `this.answer` to read that sentence.
 
 The second command is the one you will run after every change. `check` runs the model's test, then plays every step of every scenario and tests the result. While placeholders remain it fails, and lists them in the order to write them:
 
@@ -223,7 +223,7 @@ The script already says what the page will show, so read the model's parts off i
 
 - The **Changed condition** has two values. They are the type `Compare`: `'none'` or `'numbers'`.
 - The **Answer** is a rule about order. It is the function `sorted(values, compare)`, which returns the values in the order `sort()` gives them. The rule itself is one line, `before`: as strings with no compare function, as numbers with `a - b`.
-- The first step asks for a prediction before it shows the result, so the picture needs to know whether to show the sorted row yet. That is the `sorted` flag in `State`, beside the array and the compare function.
+- The **question** supplies the array. `State` keeps that array and the comparison rule. The reader can predict the result and then see it without changing either input.
 - **Reader's own work** promises buttons that add 2, 25 or 100. Each button press is an **event**. `EVENTS` lists them, and `next(state, event)` gives the state after one: the same array with the number on its end.
 - **Leaves out** says each number is added once. `bound(state, event)` enforces it. It returns `undefined` when the event may go ahead, and otherwise the reason it may not, in words the page can show.
 
@@ -243,8 +243,8 @@ export const ADDS = [2, 25, 100] as const;
 export type SortEvent = `add ${(typeof ADDS)[number]}`;
 export const EVENTS: readonly SortEvent[] = ADDS.map((n) => `add ${n}` as const);
 
-/** The array as written, and whether the picture shows what sort() makes of it yet. */
-export type State = { values: number[]; compare: Compare; sorted: boolean };
+/** The array as written and the comparison rule. */
+export type State = { values: number[]; compare: Compare };
 
 /** Whether `a` goes before `b` when sort() compares as `compare` says. */
 const before = (a: number, b: number, compare: Compare) => (compare === 'none' ? String(a) < String(b) : a - b < 0);
@@ -261,7 +261,7 @@ export function sorted(values: readonly number[], compare: Compare): number[] {
 }
 
 /** The reader's array before the sort. */
-export const start = (compare: Compare): State => ({ values: [10, 9, 1], compare, sorted: false });
+export const start = (compare: Compare): State => ({ values: [10, 9, 1], compare });
 
 /** The array with `event`'s number put on its end: what the live step's buttons do. */
 export const next = (state: State, event: SortEvent): State => ({ ...state, values: [...state.values, Number(event.slice(4))] });
@@ -350,7 +350,7 @@ rayner: This explainer still has placeholders, each marked TODO:. To do, in orde
 
 ## 6. Draw the picture
 
-A picture is a function from the model's state to shapes. `check` redraws it from the state at every step, so anything the picture shows has to be in the state.
+The first two steps use the same array. How can one hide the answer and the other reveal it? Give the drawing a flag called `shown.sorted`. Rayner records `shown` alongside the model state at each step, so `check` can redraw both pictures.
 
 ### What the picture has to show
 
@@ -387,27 +387,27 @@ const row = (count: number) => (i: number) => (i - (count - 1) / 2) * (WIDTH + S
 const numberBox = (s: DrawContext, text: string, at: [number, number], key: string) => tile(s, text, { at, key, width: WIDTH, raised: true, size: TYPE.small });
 
 /**
- * The array as written, and under it what sort() makes of it once the state says it is sorted. With
+ * The array as written, and under it what sort() makes of it once the answer is revealed. With
  * no compare function the sorted row shows each number as the string sort() compares, in quotes.
  * Every box is keyed by its number, so when a number joins, the boxes it passes slide aside.
  */
-export function drawSort(st: State, s: DrawContext): Group {
+export function drawSort(st: State, s: DrawContext, shown: { sorted: boolean }): Group {
   const parts = keyedParts(), t = tones(s);
   const across = row(st.values.length);
   parts.add(label(s, 'The array', { at: [0, 1.5], color: t.soft }), 'array:name');
   st.values.forEach((n, i) => parts.add(numberBox(s, String(n), [across(i), 0.6], `array:${n}`), `array:${n}`));
   const asText = st.compare === 'none';
   const call = asText ? 'sort()' : 'sort((a, b) => a - b)';
-  const how = st.sorted ? `${call} compares them as ${asText ? 'text' : 'numbers'}` : call;
+  const how = shown.sorted ? `${call} compares them as ${asText ? 'text' : 'numbers'}` : call;
   parts.add(label(s, how, { at: [0, -3], color: t.soft }), 'sorted:name');
-  if (st.sorted)
+  if (shown.sorted)
     sorted(st.values, st.compare).forEach((n, i) =>
       parts.add(numberBox(s, asText ? `"${n}"` : String(n), [across(i), -1.9], `sorted:${n}`), `sorted:${n}`));
   return parts.group();
 }
 ```
 
-Read `drawSort` from the top: the row's name, one box per value in the order written, the line naming the comparison, and, only when `st.sorted` is true, one box per value in the order the model's `sorted` gives. The picture calls the model for that order. It never works one out itself.
+Read `drawSort` from the top. It draws the row's name, one box per value in the order written, and the line naming the comparison. When `shown.sorted` is true it adds a second row of boxes in the order the model's `sorted` function gives.
 
 ## 7. Write the steps
 
@@ -417,10 +417,10 @@ The scene is the explanation: the steps, their words, and which state each one s
 
 The script's Reader's own work line already lists them. Give each step one thing for the reader to conclude:
 
-| Step | State it shows | What the reader does or concludes |
+| Step | What the reader sees | What the reader does or concludes |
 | --- | --- | --- |
 | `ask` | The array, not yet sorted | Predicts where 10 goes |
-| `answer` | The array and the sorted row | Sees where 10 went, and reads why |
+| `answer` | The array and the sorted row | Checks the prediction and predicts where 100 will go |
 | `add` | The same, after 100 is added | Tests the rule on 2 and 25 |
 
 The **title** names the question or finding. Add a short **line** under it when a reader needs help finding the relevant detail. The **caption** connects what is visible to what follows from it, and it must hold for the scenario it is shown in. This explainer has two scenarios, so most of its text is written twice, once for each.
@@ -431,9 +431,9 @@ Replace `sort-as-text/scene.ts` with this:
 
 <!-- sort-as-text/scene.ts -->
 ```ts
-import { Machine, setting, explain } from 'rayner/explain';
+import { explain, setting } from 'rayner/explain';
 import { beats, flight } from 'rayner/drawing';
-import { EVENTS, bound, next, sorted, start, type State } from './model.ts';
+import { EVENTS, bound, next, sorted, start } from './model.ts';
 import { drawSort } from './picture.ts';
 
 export default explain({
@@ -441,24 +441,35 @@ export default explain({
     sources: ['https://tc39.es/ecma262/2025/#sec-sortcompare'],
   },
   settings: [setting('compare', 'Compare function', [['none', 'none'], ['numbers', '(a, b) => a - b']])],
-  model: (options): State => start(options.compare),
-  async *narrative(s) {
-    const { compare, values } = this.state;
+  model: options => start(options.compare),
+  shown: { sorted: false },
+  draw: drawSort,
+  describe: ({ values, compare }, shown) => {
+    const input = `Input ${values.join(', ')}.`;
+    return shown.sorted ? `${input} As ${compare === 'none' ? 'text' : 'numbers'}: ${sorted(values, compare).join(', ')}.` : input;
+  },
+  events: EVENTS, next, bound,
+  // Make room first, then fly the new box along the gap between the rows and down into place.
+  transition(c, { event }) {
+    const n = event.slice(4);
+    const [x] = c.to(`array:${n}`).center();
+    const [to] = c.to(`sorted:${n}`).center();
+    return beats(c, flight(c, `sorted:${n}`, [[x!, -0.2], [to!, -0.2]]), { fresh: [`sorted:${n}`], lead: ['array:', 'sorted:'] });
+  },
+  runTime: 2.2,
+  narrative(say, options) {
+    const { values } = this.state;
+    const { compare } = options;
     const asText = compare === 'none';
-    yield { id: 'ask',
+    say('ask', {
       title: 'One array, two meanings of order',
       line: 'Predict where 10 lands relative to 1 and 9.',
       caption: `You call [${values.join(', ')}].sort(${asText ? '' : '(a, b) => a - b'}). The number 10 is larger than 9, but the first digit of 10 is smaller. That makes this little array a good way to see what the comparison uses.`,
       predict: { options: ['First', 'Between 1 and 9', 'Last'], answer: sorted(values, compare).indexOf(10) },
-      draw: drawSort,
-      describe: () => {
-        const { values, compare, sorted: visible } = this.state;
-        const input = `Input ${values.join(', ')}.`;
-        return visible ? `${input} As ${compare === 'none' ? 'text' : 'numbers'}: ${sorted(values, compare).join(', ')}.` : input;
-      },
-    };
+    });
 
-    yield { id: 'answer', change: { sorted: true },
+    say('answer', {
+      shown: { sorted: true },
       title: 'How 10 and 9 compare',
       predict: {
         prompt: 'Now add 100. Where will it land?',
@@ -467,31 +478,17 @@ export default explain({
       },
       line: asText ? '10 stays ahead of 9. 1 passes them both.' : '10 starts ahead of 9 and finishes behind it.',
       caption: asText
-        ? `With no compare function, ${s.answer}. The string "1" comes first because it is a prefix of "10". Comparing "10" with "9" stops at the first digit. The "1" in "10" puts it ahead of "9". A longer string can come earlier.`
-        : `With no compare function, ${s.answer}, and 10 would go before 9. (a, b) => a - b compares them as numbers: 9 minus 10 is negative, so 9 comes before 10. A positive result would put 9 after 10.`,
-    };
-
-    // The reader's buttons: each puts a number on the end of the array. Its sorted box flies down
-    // from just under where the number joins the array, along the gap between the rows and down into
-    // its place, over no other number, after the boxes it passes have made room.
-    const machine = new Machine(this, {
-      events: EVENTS,
-      next,
-      bound,
-      transition: t => {
-        const n = t.event.slice(4), c = t.choreograph(), [x] = c.to(`array:${n}`).center(), [to] = c.to(`sorted:${n}`).center();
-        return beats(c, flight(c, `sorted:${n}`, [[x!, -0.2], [to!, -0.2]]), { fresh: [`sorted:${n}`], lead: ['array:', 'sorted:'] });
-      },
-      runTime: 2.2,
+        ? `With no compare function, ${this.answer}. The string "1" comes first because it is a prefix of "10". Comparing "10" with "9" stops at the first digit. The "1" in "10" puts it ahead of "9". A longer string can come earlier.`
+        : `With no compare function, ${this.answer}, and 10 would go before 9. (a, b) => a - b compares them as numbers: 9 minus 10 is negative, so 9 comes before 10. A positive result would put 9 after 10.`,
     });
 
-    yield { id: 'add',
+    say('add', {
+      send: ['add 100'],
       title: 'Add 100 and sort again',
       line: 'Press add: where will each number land?',
       caption: (asText ? '100 joins the end of the input. In the sorted row, "100" follows its prefix "10" but comes before "9". So 9 stays last even with a longer key in the row.' : '100 joins the end of both rows. As a number it belongs after 10, so the first three results keep their places.')
         + ' Adding digits on the right can make a number ten times larger without changing its first digit. That is why the two orders can keep drifting apart.',
-    };
-    await machine.send('add 100');
+    });
   },
 });
 ```
@@ -500,17 +497,15 @@ Read it from the top.
 
 **Sources and the setting.** `meta` names the sources, which the page lists. `settings` declares the changed condition as a setting with two options. `setting` keeps their literal names, and `options.compare` is typed as `'none' | 'numbers'`, with no cast or repeated union. The `model` function calls `start` with that setting, so each scenario begins with its selected comparison even at frame zero. The reader can switch between them, and `check` and `review` visit both. Inside `narrative`, `asText` selects the captions for that comparison.
 
-Why control the drawing directly here? Readers can add numbers only after the two rows appear, and each addition travels between the rows. For one drawing that follows the same rules throughout, use [the shorter Hanoi approach](WORKED-EXAMPLES.md#explore-a-puzzle).
+**Drawing the array.** `drawSort` and `describe` both read the model and the flag `shown.sorted`. The flag starts at `false`, so both the picture and its text description leave the answer for later.
 
-**Drawing the array.** `drawSort` takes the current array and drawing context. The first step returns a handle because the later custom animation needs the positions of individual numbers. Rayner updates their positions when the model changes.
+**Reader controls.** Give `explain` the model’s `EVENTS`, `next` and `bound`. Rayner uses the same rules for moves in the story and moves the reader tries. One `transition` handles every addition. For `add 100`, the keys `array:100` and `sorted:100` locate the two new boxes. The existing boxes make room first. Then the new sorted box travels along the gap between the rows and drops into place. The drawing kit’s `beats` and `flight` plan that trip. Section 8 shows why it needs `runTime: 2.2`.
 
-**The machine.** A `Machine` is what makes the last step live. Create it once the sorted row appears. The machine uses that state as its starting point. Give it the model’s `EVENTS`, `next` and `bound` and Rayner updates the pictures on stage. One `transition` handles every press. The new number's sorted box flies down from where the number joined the array, along the gap between the rows, after the boxes it passes have made room. `beats` and `flight` are the kit's functions for that. `runTime: 2.2` is the transition's length in seconds, and section 8 shows what happens without it.
+**The three steps.** In `narrative(say, options)`, each call to `say` gives one step an ID and its words. Rayner collects the steps before playing them. Here `this.state` supplies the starting array and `options.compare` tells us which comparison the reader selected.
 
-**A step.** In `async *narrative(s)`, `yield { id, title, line, caption }` begins a step. Rayner plays it before the next line runs. Only a new id creates a new reader stop.
-
-- **`ask`** introduces the picture with `draw`. Its `predict` gives the reader the three buttons. The `answer` is computed from the model, the zero-based position `sorted(values, compare).indexOf(10)`, and never typed, so it changes with the setting: "Between 1 and 9" with no compare function, "Last" with `a - b`. The next step reveals it. `check` fails a prediction whose answer is not one of its options, or that no later step reveals.
-- **`answer`** sets `change: { sorted: true }`, and the sorted row appears. Its caption takes the script's Answer through `s.answer`, so the sentence is written in one place. Both scenarios' captions say it, which is what `check` looks for.
-- **`add`** plays `machine.send('add 100')`: the scene presses the first button itself, so the reader sees one number land before they try. A machine is live at the step where it last plays, so this is the step where the page shows a button for each event. `check` explores every state those buttons can reach, 16 here, and draws and tests each one.
+- **`ask`** gives the reader three choices. The prediction’s answer is the zero-based position `sorted(values, compare).indexOf(10)`. That picks “Between 1 and 9” with no compare function and “Last” with `a - b`. The next step reveals it. `check` fails if an answer falls outside the options or no later step reveals it.
+- **`answer`** sets `shown: { sorted: true }` to reveal the second row. Its caption reads the script’s Answer with `this.answer`, so both scenarios include that sentence. The next prediction asks where 100 will go.
+- **`add`** plays `send: ['add 100']`. The reader sees one number land before trying 2 or 25. By default, the last step that sends a move gets the reader controls. Starting from the original array, `check` explores all 16 states the three events can reach.
 
 Save the file. To watch the page while you work on it, run `npx rayner preview sort-as-text/scene.ts --watch` in a second terminal and open http://127.0.0.1:5174/. It rebuilds when you save.
 
@@ -583,8 +578,8 @@ The first answer caption tried to say everything:
 
 <!-- draft: caption sort-as-text/scene.ts -->
 ```diff
--        ? `With no compare function, ${s.answer}: it turns each element into a string, then orders the strings by their UTF-16 code units, comparing them one character at a time from the left. "10" begins with "1", which comes before "9", so 10 goes between 1 and 9, whatever the numbers are worth. That is why [10, 9, 1].sort() gives [1, 10, 9], and why sorting numbers by size needs a compare function such as (a, b) => a - b.`
-+        ? `With no compare function, ${s.answer}. The string "1" comes first because it is a prefix of "10". Comparing "10" with "9" stops at the first digit. The "1" in "10" puts it ahead of "9". A longer string can come earlier.`
+-        ? `With no compare function, ${this.answer}: it turns each element into a string, then orders the strings by their UTF-16 code units, comparing them one character at a time from the left. "10" begins with "1", which comes before "9", so 10 goes between 1 and 9, whatever the numbers are worth. That is why [10, 9, 1].sort() gives [1, 10, 9], and why sorting numbers by size needs a compare function such as (a, b) => a - b.`
++        ? `With no compare function, ${this.answer}. The string "1" comes first because it is a prefix of "10". Comparing "10" with "9" stops at the first digit. The "1" in "10" puts it ahead of "9". A longer string can come earlier.`
 ```
 
 <!-- check: caption -->
@@ -600,8 +595,8 @@ The authored transition takes about 2.2 seconds: the boxes make room, the number
 
 <!-- draft: motion sort-as-text/scene.ts -->
 ```diff
-       },
-+      runTime: 2.2,
+   },
++  runTime: 2.2,
 ```
 
 <!-- check: motion -->
@@ -742,7 +737,7 @@ These are this repository's own numbers, from its Git history and pull requests.
 
 | Explainer | Grounding | script.md | model.ts | model.test.ts | scene.ts | picture.ts | Whole folder |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| sort-as-text (this guide) | live | 21 | 40 | 24 | 63 | 31 | 179 |
+| sort-as-text (this guide) | live | 21 | 40 | 24 | 60 | 31 | 176 |
 | galton-board | live | 30 | 115 | 140 | 175 | 140 | 765 |
 | float-sum | live | 30 | 177 | 175 | 181 | 58 | 794 |
 | unified-diff | live | 28 | 152 | 196 | 191 | 46 | 745 |

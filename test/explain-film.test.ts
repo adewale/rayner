@@ -9,7 +9,7 @@ import {filmProject, midplayFrames, reviewContactSheet} from '../tools/lib/expla
 test('film visits every scenario and reachable accepted/refused press, preserving comma labels', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'rayner-film-'));
   try {
-    await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Group,keyed}from'rayner';import { Machine, stage, refuse } from 'rayner/explain';
+    await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Group,keyed}from'rayner';import { Machine, refuse } from 'rayner/explain';import { stage } from 'rayner/testing';
 export default class Film extends Scene{static meta={id:"film"};static settings=[{id:'case',label:'Case',default:'a',options:[{value:'a',label:'A'},{value:'b',label:'B'}]}];state={on:false};async construct(){const s=stage(this,{heading:false});await this.step('try');const v=await s.present({add:st=>new Group(keyed(new Text(st.on?'On':'Off',{fontSize:.6}),'word')),runTime:0});s.keep(v);const m=new Machine(this,{start:{on:false},events:['go','blocked'],labels:{'go':'Go, now'},next:(st,e)=>e==='blocked'?refuse('No permission'):{on:true},views:[v],runTime:.2});await m.send('go');}}`);
     const project = await collectProject(dir, {write:false});
     const output = join(dir, 'output');

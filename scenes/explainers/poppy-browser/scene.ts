@@ -1,7 +1,8 @@
 import { clearRoute } from '../lib/clear-route.ts';
 import { AnimationGroup, Group, Rectangle, Text } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import { setting, explain, Machine } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting, Machine } from '../../../explain/index.ts';
 import type { DrawContext, Transition } from '../../../explain/index.ts';
 import { POPPY_STAGE, storyPlayer, together, TONE, beats, carry, codeSlip, cookie, flight, pass } from '../lib/poppy-kit.ts';
 import { ATTACK_CODE, JOIN_EVENTS, PHISH_CODE, bound, end, newBrowser, next, start, stepsOf, submit, websiteAllows } from './model.ts';
@@ -44,7 +45,7 @@ const ISSUE_FRESH = [...FRESH, 'rack:none'];
 // together and the half seats against the Company's stub; the Session's cookie comes back to the
 // shelf. The attacker's stub comes from its own browser through yours; its cookie half comes from its
 // own shelf; its message stops beside your agent and goes no further.
-export default explain({
+export default production({
   meta: {
     sources: [
       'https://personalagentprotocol.org/docs/1.0/spec',
@@ -72,7 +73,7 @@ export default explain({
   ...POPPY_STAGE,
   model: (options): World => start(SIGN_INS[options.signin]!),
   shown: { ...SHOWN_START } as Shown,
-  async *narrative(s) {
+  async *construct(s) {
     const { signIn } = this.state;
 
     const codeOf = (t: Pick<Transition<World, JoinEvent>, 'event' | 'after'>) => {

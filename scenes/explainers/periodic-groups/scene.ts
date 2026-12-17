@@ -1,5 +1,5 @@
 import { keyed } from '../../../src/index.ts';
-import { explain } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
 import {
   POSITIONS,
   CAPACITY,
@@ -36,7 +36,7 @@ function rowSum(jump: number): string {
   return `${jump} = ${runs.map(run => run.sub.electrons).join(' + ')}`;
 }
 
-export default explain({
+export default production({
   meta: {
     player: { minStageWidth: 880 },
     sources: [
@@ -65,7 +65,7 @@ export default explain({
     const z = atomicNumber(symbol);
     return { element: symbol, z, group: POSITIONS[z - 1]!.group!, note: 'column' };
   },
-  async *narrative(s) {
+  async *construct(s) {
     const answer = s.answer;
     const symbol = ELEMENTS.find(s => s === this.state.element)!;
     const { z, group } = this.state;

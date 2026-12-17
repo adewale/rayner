@@ -1,5 +1,5 @@
 import { Scene, Text } from '../../../src/index.ts';
-import { stage } from '../../../explain/index.ts';
+import { stage } from '../../../explain/testing.ts';
 export default class Comparison extends Scene {
   static meta = { id: 'reading-comparison', title: 'Compare two values, then inspect the implementation' };
   override async construct() {

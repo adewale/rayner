@@ -1,5 +1,5 @@
 import {Scene,Text,DecimalNumber,Transform} from 'rayner';
-import {stage} from 'rayner/explain';
+import {stage} from 'rayner/testing';
 export default class Example extends Scene {
   static meta = {id: 'lettering-styles', title: 'Bold and italic', lettering: {styles: ['bold', 'italic'], scripts: ['Arab']}};
   override async construct() {

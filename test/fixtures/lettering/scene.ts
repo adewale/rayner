@@ -2,8 +2,7 @@
 // draws Greek letters in Inter (a card and free text) and in JetBrains Mono (code).
 // Its cut faces are pinned beside it in scene.lettering.json.
 import { Scene, Text } from '../../../src/index.ts';
-import { stage } from '../../../explain/index.ts';
-import { settingsOf } from '../../../explain/testing.ts';
+import { stage, settingsOf } from '../../../explain/testing.ts';
 import type { LetteringRequest } from '../../../src/index.ts';
 
 const WORDS: Record<string, { word: string; meaning: string }> = {

@@ -1,6 +1,7 @@
 import { AnimationGroup, Succession, Text } from '../../../src/index.ts';
 import type { Animation } from '../../../src/index.ts';
-import { explain, Machine } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { Machine } from '../../../explain/index.ts';
 import type { Choreography } from '../../../explain/index.ts';
 import { POPPY_STAGE, storyPlayer, beats, flight } from '../lib/poppy-kit.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
@@ -39,7 +40,7 @@ function sameTurn(before: World, after: World): boolean {
 // the right edge; the invitation crosses the table from the Company's end to your agent, not to you;
 // and when the Direct Conversation opens, you move from the big table to the small one, and back
 // when it closes. Words that change are replaced, never morphed.
-export default explain({
+export default production({
   meta: {
     sources: ['https://personalagentprotocol.org/docs/1.0/spec'],
     claims: [
@@ -57,7 +58,7 @@ export default explain({
   ...POPPY_STAGE,
   model: (): World => start(),
   shown: {} as Shown,
-  async *narrative(s) {
+  async *construct(s) {
 
     /**
      * What a turn brings with it: the turn, and changed values under "On the table" that say who

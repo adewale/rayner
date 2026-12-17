@@ -2,7 +2,7 @@ import type { DrawContext } from '../../../explain/index.ts';
 import { Group, Brace, MathTex, Create, FadeIn, MoveAlongPath, Transform, keyed } from '../../../src/index.ts';
 import { ArcBetweenPoints } from '../../../extras/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import { explain } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
 import { table } from '../../../explain/drawing.ts';
 import { SUMS, others, sumStory } from './model.ts';
 import type { Sum, SumState } from './model.ts';
@@ -18,7 +18,7 @@ const fraction = (x: number) => ({ 0.2: 'a fifth', 0.4: 'two fifths', 0.5: 'half
 
 const sums = choices.map(input => ({ choice: input.value, result: sumStory(input) }));
 
-export default explain({
+export default production({
   meta: {
     // The fraction a double holds, and the gap between doubles, are typeset once by rayner snapshots.
     lettering: { math: true },
@@ -43,7 +43,7 @@ export default explain({
     const { a, b, expected, equal, prints, expectedPrints } = sums.find(s => s.choice === sum)!.result;
     return { a, b, expected, equal, prints, expectedPrints, stored: [], ticks: [] };
   },
-  async *narrative(s, { sum: choice }) {
+  async *construct(s, { sum: choice }) {
     const m = sums.find(s => s.choice === choice)!.result;
     const { a, b, expected } = m, sum = expression(m);
     const other = sums.find(s => s.choice !== choice)!.result;

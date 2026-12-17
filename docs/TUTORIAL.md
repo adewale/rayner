@@ -53,7 +53,7 @@ export function ordered(values: readonly number[], numeric: boolean) {
 
 ## Draw the result
 
-The scene uses one model result for both the prediction and the answer. Rayner draws a row for each field in `example`. To customise one step, give it a [drawing function](REFERENCE.md#stage). Keep its `id` stable so links survive edits.
+The scene uses one model result for both the prediction and the answer. Each call to `say` names a step and gives it a title, a caption and an example. Rayner draws a row for each field in `example`. To customise one step, give it a [drawing function](WRITING.md#6-draw-the-picture). Keep the first argument to `say` stable so links survive edits.
 
 <details>
 <summary>sort/scene.ts · prediction and result</summary>
@@ -66,7 +66,7 @@ import { input, ordered } from './model.ts';
 export default explain({
   meta: { sources: ['https://tc39.es/ecma262/#sec-comparearrayelements'] },
   settings: [setting('order', 'Compare function', [['default', 'None'], ['numeric', '(a, b) => a - b']])],
-  narrative(_, options) {
+  narrative(say, options) {
     if (!Array.isArray(input) || input.length < 2 || input.length > 6 || ![...input].every(Number.isFinite))
       throw new Error('Choose 2 to 6 finite numbers, one per prediction button.');
 
@@ -88,29 +88,27 @@ export default explain({
     const choices = [8, 10].map(n => ({ n, ...compare([...sample, n]) }));
     const test = choices.find(row => row.Text !== row.Numbers);
 
-    return [
-      {
-        id: 'sample', title: 'Two rules give the same order',
-        caption: 'Text compares digits from the left. Numbers compare by size. For single digits the two rules agree, so this first result conceals which rule did the sorting. A second digit gives them room to disagree.',
-        predict: test && { prompt: 'Which number makes the orders differ?', options: choices.map(row => String(row.n)), answer: String(test.n) },
-        example: { Input: sample.join(', '), ...compare(sample) },
-      },
-      {
-        id: 'predict', title: `Where will ${largest} first appear?`,
-        line: test ? `With ${test.n}, text gives [${test.Text}] and numbers give [${test.Numbers}].` : 'Both rules gave the same order for both additions.',
-        caption: `Text puts "10" before "4" because 1 precedes 4. Numbers put 10 after 4 because ten is larger. Both rules agree on 8. The same distinction decides the position of ${largest} in the input below.`,
-        predict: { options: places, answer: place },
-        example: { Input },
-      },
-      {
-        id: 'result', title: `Where did ${largest} first appear? ${place}.`, line: `Track ${largest} from position ${input.indexOf(largest) + 1} in Input to position ${first + 1} in Result.`,
-        caption: `By default, sort() compares strings. ${copies}${numeric
-          ? 'The unquoted keys are numbers. When a - b is negative, a comes first. Equal numbers tie.'
-          : 'Read two quoted keys from the left. At the first difference, the earlier character goes first, even if it begins a much larger number. If one key starts with the other, the shorter key comes first.'
-        } The order comes from the keys used for comparison.`,
-        example: { Input, Keys, Result: result.join(', ') },
-      },
-    ];
+    say('sample', {
+      title: 'Two rules give the same order',
+      caption: 'Text compares digits from the left. Numbers compare by size. For single digits the two rules agree, so this first result conceals which rule did the sorting. A second digit gives them room to disagree.',
+      predict: test && { prompt: 'Which number makes the orders differ?', options: choices.map(row => String(row.n)), answer: String(test.n) },
+      example: { Input: sample.join(', '), ...compare(sample) },
+    });
+    say('predict', {
+      title: `Where will ${largest} first appear?`,
+      line: test ? `With ${test.n}, text gives [${test.Text}] and numbers give [${test.Numbers}].` : 'Both rules gave the same order for both additions.',
+      caption: `Text puts "10" before "4" because 1 precedes 4. Numbers put 10 after 4 because ten is larger. Both rules agree on 8. The same distinction decides the position of ${largest} in the input below.`,
+      predict: { options: places, answer: place },
+      example: { Input },
+    });
+    say('result', {
+      title: `Where did ${largest} first appear? ${place}.`, line: `Track ${largest} from position ${input.indexOf(largest) + 1} in Input to position ${first + 1} in Result.`,
+      caption: `By default, sort() compares strings. ${copies}${numeric
+        ? 'The unquoted keys are numbers. When a - b is negative, a comes first. Equal numbers tie.'
+        : 'Read two quoted keys from the left. At the first difference, the earlier character goes first, even if it begins a much larger number. If one key starts with the other, the shorter key comes first.'
+      } The order comes from the keys used for comparison.`,
+      example: { Input, Keys, Result: result.join(', ') },
+    });
   },
 });
 ```

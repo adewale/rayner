@@ -55,7 +55,7 @@ before(async () => {
   const legendDir = join(folder, 'src', 'legend');
   await mkdir(legendDir, {recursive: true});
   await writeFile(join(legendDir, 'scene.ts'), `import {Scene, Text, Rectangle, keyed} from 'rayner';
-import {stage} from 'rayner/explain';
+import {stage} from 'rayner/testing';
 export default class Legend extends Scene {
   async construct(){
     const s=stage(this,{heading:false});await this.step('legend');

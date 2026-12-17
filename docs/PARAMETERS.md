@@ -2,7 +2,7 @@
 
 **Status: built as a view's tween and a transition's follow ([following one number](CHOREOGRAPHY.md#following-one-number)).** This
 note records the survey, taken on 2026-11-03 across the 40 explainers the collection then held (a dated survey figure, not a current count), that fixed its
-size, and the larger design it turned down. The [continuous recipe](../recipes/continuous.ts)
+size, and the larger design it turned down. The [continuous recipe](https://github.com/adewale/rayner/blob/main/recipes/continuous.ts)
 shows the same idea written by hand as an ordinary `Animation`.
 
 ## The problem

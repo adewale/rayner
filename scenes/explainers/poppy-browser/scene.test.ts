@@ -23,10 +23,9 @@ test('frame zero starts in the selected browser sign-in world before the guided 
 
 // These assertions name the chapter's choreography rather than prohibiting ordinary movement.
 // Native glyph/occlusion evidence belongs to this chapter's fidelity.ts.
-import { loadFonts, loadProject } from '../../../explain/testing.ts';
+import { stage, loadFonts, loadProject } from '../../../explain/testing.ts';
 import { Scene, Text, VMobject } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
-import { stage } from '../../../explain/index.ts';
 import { drawWorld, shortCode } from './picture.ts';
 import { next } from './model.ts';
 import type { World } from './model.ts';

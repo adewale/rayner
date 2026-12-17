@@ -1,11 +1,11 @@
 # Machines: a model driven by events
 
-What happens if a reader tries to put a big disk on a smaller one? In [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle), the same rule that guides the solution refuses the move and says why. For a single picture, give `steps` the drawing, legal event names and `next`, the rule that returns the new state or a refusal. Add `live: true` to any steps where readers should take over. Use a separate `Machine` for multiple drawings or bounded exploration.
+What happens if a reader tries to put a big disk on a smaller one? In [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle), the same rule that guides the solution refuses the move and says why. For a single picture, give `explain` the drawing, legal event names and `next`, the rule that returns the new state or a refusal. Add `live: true` to any steps where readers should take over. Use a separate `Machine` for multiple drawings or bounded exploration.
 
 A `Machine` is a scene's model driven by events. The scene replays events through it as one
 schedule, `rayner check` draws and checks states up to the machine's exploration limit (256 per origin by default), and the
 player gives the reader a button per event at each step where the author offers the machine. The default is its last played step
-([the player](#the-player)). Nineteen explainers use machines, including the eight chapters
+([the player](#the-player)). Eighteen catalog lessons use machines, including the eight chapters
 of the Poppy series. [Explainers with machines](#explainers-with-machines)
 
 ## Test the model before drawing
@@ -33,10 +33,10 @@ Run `rayner init --machine <directory>`. The [starter](../scenes/tutorial/door) 
 
 Give `explain` the starting model `doorStart`, the events, the rule `doorNext` and a drawing. The opening step asks what turning the key will do. The next two steps give the reader a way to find out.
 
-- `{ id: 'locked', live: true, … }` leaves the picture still and lets the reader experiment. A refusal explains why the door stayed put.
-- `{ id: 'rule', send: ['unlock'], … }` plays the author's move from the original locked state. The answer is the same even for someone who opened the door during the experiment.
+- `say('locked', { live: true, … })` leaves the picture still and lets the reader experiment. A refusal explains why the door stayed put.
+- `say('rule', { send: ['unlock'], … })` plays the author's move from the original locked state. The answer is the same even for someone who opened the door during the experiment.
 
-Where does the answer come from? The starter names the move once, in `rule`. In `words: ({ rule }) => …`, `rule.door` is the position of the door **after** that move. The opening prediction and the later explanation both read it. Rayner uses the same result to move the bolt when the reader reaches `rule`. Only the custom motion for closing the panel needs a transition.
+Where does the answer come from? The starter names the move once, in `rule`. In `words: ({ rule }) => …`, `rule.door` is the position of the door **after** that move. The opening prediction and the later explanation both read it. Rayner uses the same result to move the bolt when the reader reaches `rule`. The keys in `drawDoor` let Rayner follow the panel and bolt as they move.
 
 Try changing only the result of unlocking a locked door in
 `model.ts` from `closed` to `open`. The two steps agree about the automatic opener.
@@ -50,18 +50,24 @@ Write a title and caption directly on a step when you know what to say. When the
 ```ts
 export default explain({
   model: doorStart, events: DOOR_EVENTS, next: doorNext, draw: drawDoor,
-  narrative: [
-    { id: 'door', words: ({ rule }) => ({
-      title: 'What will unlock do?',
-      caption: 'If you turn the key once, can you walk through?',
-      predict: { options: Object.values(outcomes), answer: answer(rule.door), reveal: 'rule' },
-    }) },
-    { id: 'rule', send: ['unlock'], title: 'Turn the key', caption: 'Watch the bolt and the panel.' },
-  ],
+  narrative(say) {
+    say('door', {
+      words: ({ rule }) => ({
+        title: 'What will unlock do?',
+        caption: 'If you turn the key once, can you walk through?',
+        predict: { options: Object.values(outcomes), answer: answer(rule), reveal: 'rule' },
+      }),
+    });
+    say('rule', {
+      send: ['unlock'],
+      title: 'Turn the key',
+      caption: 'Watch the bolt and the panel.',
+    });
+  },
 });
 ```
 
-Rayner prepares the moves in order, then gives `words` the read-only state after each named step. Keep `next` pure. A step without a move keeps the preceding state. Looking ahead changes neither the current picture nor the reader’s controls. If you already have a list of moves from the model, put a single `words` function in the options instead. It returns the text keyed by step ID. Use one placement per list.
+Rayner prepares the moves in order, then gives `words` the read-only state after each named step. Keep `next` pure. A step without a move keeps the preceding state. Looking ahead changes neither the current picture nor the reader’s controls.
 
 [Ring Buffer](https://github.com/adewale/rayner/blob/main/scenes/explainers/ring-buffer/scene.ts) puts an empty ring beside a full one. Both pointers are at zero in both rings. The fourth argument to `draw(state, context, shown, stops)` lets the opening picture put `stops.fill` beside the current state. The prediction compares `stops.slots` and `stops.fill` to ask which field gives the difference away.
 
@@ -71,21 +77,35 @@ The walkthrough then shows the same operations with code visible. Both calls sha
 
 ### When the model needs its own machine
 
-For example, with a drawing called `drawDoor` and an **open** starting state, this sequence reaches the same locked door as the starter.
+Start with an open door. Closing it takes one move. Sliding the bolt into place takes another. Give both moves to `send` to let the reader take over with the door locked.
 
 ```ts
-import { Machine, stage } from 'rayner/explain';
+import { explain } from 'rayner/explain';
+import { DOOR_EVENTS, doorNext, type DoorState } from './model.ts';
+import { drawDoor } from './picture.ts';
 
-await stage(this).action({ add: drawDoor });
-const machine = new Machine(this, { events: DOOR_EVENTS, next: doorNext });
-const toLock = ['close', 'lock'] as const;
-await machine.sendSequence(toLock);
+export default explain({
+  model: (): DoorState => ({ door: 'open' }),
+  events: DOOR_EVENTS, next: doorNext, draw: drawDoor,
+  narrative(say) {
+    say('open', {
+      title: 'Start with the door open',
+      caption: 'What must happen before the bolt can slide into place?',
+    });
+    say('locked', {
+      send: ['close', 'lock'],
+      title: 'Close it, then lock it',
+      caption: 'The panel has to be shut before it can lock. Try opening it again.',
+    });
+  },
+});
 ```
 
-Here a reader who takes over after the sequence starts with the door locked. Exploration starts with it open.
-Build the machine when the scene reaches the state where exploration should begin.
-[Sort as Text](../scenes/tutorial/sort-as-text/scene.ts) creates it after sorting, when readers
-can add numbers to the sorted row. Supply `start` only for a different exploration origin.
+Rayner explores from the open door. The reader gets the controls after the last move, with the door locked.
+
+[Sort as Text](../scenes/tutorial/sort-as-text/scene.ts) gives `explain` the rules from the start.
+The answer step reveals the sorted row with `shown: { sorted: true }`. The array stays the same
+until the last step sends `add 100`. Exploration starts with three numbers and readers take over with four.
 
 `machine.spec` contains the resolved rules. It keeps frozen copies of the event list, views list,
 labels and transition map. Each read of `machine.spec.start` returns a fresh copy.
@@ -116,7 +136,7 @@ the reader’s link and the explorer see the same JSON fields. An optional field
 
 In the [door example](../scenes/tutorial/door/scene.ts), TypeScript infers the state and
 event types from the initialized scene, the event list and the model’s `next` function.
-TypeScript catches `machine.send('unlok')` before playback. Keep explicit types
+TypeScript catches `send: ['unlok']` before playback. Keep explicit types
 when a model leaves an input unconstrained, for example when `next` ignores its event.
 
 To reuse one motion rule, type its argument as `Transition<S, E>`. You can choose
@@ -196,10 +216,10 @@ player says the story stops there rather than that the model refuses. A bound on
 `rayner check` fails one placed on an event the model refuses anyway, since that is a refusal.
 
 When every event follows the same motion rule, pass one function to the machine.
-For instance, every command in [Just Bash](https://github.com/adewale/rayner/blob/main/scenes/explainers/just-bash/scene.ts) runs on the same chain.
+For instance, [Latest Search](https://github.com/adewale/rayner/blob/main/scenes/explainers/latest-search/scene.ts) uses one function to choose the motion for starting a request or receiving its response.
 
 ```ts
-transition: t => commandRuns(t.choreograph()),
+transition: t => (t.event.startsWith('start') ? start : land)(t, t.choreograph()),
 ```
 
 Rayner supplies `t.event`, `t.before` and `t.after` when that event plays. The model's
@@ -573,7 +593,7 @@ for another step than the one live, or for a log not on show, is closed, not hel
 run's every frame is the fresh run's, and `test/browser/explain-live.test.ts` that pictures
 reached by pressing, through held runs, are the ones a fresh load of the link draws.
 
-`node tools/repo/live-cost.ts [--cpu 4]` measures it on the built pages: for each live step of the
+`node tools/repo/live-cost.ts [--cpu 4]` builds its own pages, including the `just-bash` test fixture. For each live step of the
 default scenario it presses six events in Chromium at 1280 × 900 (after one unmeasured press),
 each press extending the log, with Reset where no event goes on, and times each from the click to
 the first new picture on the stage (the animation starting), to the end picture, and to the end
@@ -609,7 +629,7 @@ afresh (oauth-pkce's sign-in runs to its end first). The finish takes the event'
 
 ## Explainers with machines
 
-Eleven explainers outside the Poppy series use machines.
+Ten catalog lessons outside the Poppy series use machines.
 
 | Explainer | Live at | State | Events | What is drawn from state | Explored |
 | --- | --- | --- | --- | --- | --- |
@@ -621,7 +641,6 @@ Eleven explainers outside the Poppy series use machines.
 | `monty-hall` | `choice` | `Round`: what the reader knows (the pick, the door opened and what it showed, stay or switch, where the car was shown) | `pick X`, `open X: goat` or `car`, `stay`, `switch`, `car behind X`; the rules refuse a second pick, the host opening your door or opening twice, the informed host opening the car, and a decision after the car is shown | The three doors | 46 rounds with the informed host, 52 with the random one; every round is a cell of the strip, with its winner |
 | `latest-search` | `overwrite`, `reader-guard`, `page-only` | `RaceState`: tickets, the event log, what the page shows and every write | `start A`, `start B`, `A lands`, `B lands` (B starts after A; a response lands once, after its search started) | The timeline: search bars, landings and the page's spans, a stale span outlined | 10 states per machine, unguarded and guarded: every interleaving; the guarded page never shows a stale result (an invariant), the unguarded one does after two orders |
 | `oauth-pkce` | `any-order` | `SignIn`: the request and its challenge, who holds the code, each app's answer, whether the code is spent | `AUTHORIZE`, `AUTHORIZE_S256`, `REDIRECT`, `INTERCEPT`, `CLIENT_REDEEMS`, `APP_REDEEMS`; a code is used once (RFC 6749 §4.1.2) | Three lifelines across the browser and TLS lanes, each message in its slot with a refusal's reason | 20 states; with a challenge the malicious app gets no token in any order (an invariant, and a deliberate defect that sends the real verifier fails it) |
-| `just-bash` | `lesson` | `ShellSession`: the shells the caller holds and what `cat` printed on each | The script's lines: the pipeline on the newest shell, `cat` on the newest or on s0, `ls` (refused, as `exec` refuses it); a second write is past the script's bound | s0 and s1, the write's arrow, each cat's output, the kept shell outlined | 6 states; s0 stays the empty shell through every transition |
 | `bloom-filter` | `try` | `Row`: the bits, the names that set each one (the fills), the names taken and cleared, and the last check with the filter's answer | `take eel`, `take owl`, `check wolf`, `check owl`, `check cat`, `check eel`, `clear dog` (through the model's `take`, `check` and `clearBits`); taking a name twice and clearing dog twice are refused | The row with each name's fill, the legend of names taken, the check's bits outlined (a 0 in red) and its answer beside the truth: a false positive, or after clearing dog a false negative for cat at 16 bits or eel at 32 | 65 rows per scenario, from cat and dog taken |
 | `python-dict` | `broken`, `marker`, `missing` | `DictState`: the eight-slot index and the entries, how a deletion leaves its slot (CPython's D, or the counterfactual that empties it), and the last event's search | `del d[0]`, `del d[8]`, `del d[16]` (refused when the key's search cannot find it, as Python raises KeyError), `d[0]`, `d[8]`, `d[16]`, `d[24]` (a missing key is an answer, not a refusal) | The slot row, the search's arrows, the entry table with [keyed cells](REFERENCE.md#drawing-kit), the panel and the note | 40 states with emptying (`broken`), 45 with CPython's marker (`marker` and `missing`); the staged keyed morph writes D (or a dash) into the slot and dashes into the entry row in place |
 
@@ -652,8 +671,6 @@ What each refuses, in its model's words (the tests pin each reason):
   redirect has brought the code to the client already", "the malicious app has caught the redirect
   already", "the malicious app has no code to redeem: no redirect has brought it one", "the client
   has redeemed the code already, and the server answered Access token".
-- `just-bash`: ls: "exec throws “Unknown model command: ls”, since the model runs only echo, tr and
-  cat". A second write is past the script's bound.
 - `bloom-filter`: "eel is taken already, and its bits 23, 20 and 1 are set" (at 32 bits), and
   "dog’s bits are cleared already: dog has left".
 - `python-dict`: a deletion whose search cannot find its key: "the search for 0 stops at

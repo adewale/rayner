@@ -53,11 +53,13 @@ test('the model agrees with the real system', () => {
 import { start } from './model.ts';
 
 export default explain({
-  narrative: [{
-    id: 'start', example: start(),
-    title: 'TODO: what this picture shows',
-    caption: 'TODO: explain what changed and why. Include the Answer from script.md when it follows.',
-  }],
+  narrative(say) {
+    say('start', {
+      example: start(),
+      title: 'TODO: what this picture shows',
+      caption: 'TODO: explain what changed and why.',
+    });
+  },
 });
 `,
   };

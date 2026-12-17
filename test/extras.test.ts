@@ -60,7 +60,7 @@ test('the rule rejects an internal module, another entry point, rayner/testing, 
   const seeded = [
     "import { families } from '../src/animation.ts';",
     "import type { Vec } from '../src/vec.ts';",
-    "import { stage } from '../explain/index.ts';",
+    "import { explain } from '../explain/index.ts';",
     "import { traceScene } from '../explain/testing.ts';",
     "import { Scene } from 'rayner';",
     "const look = await import('../explain/look.ts');",

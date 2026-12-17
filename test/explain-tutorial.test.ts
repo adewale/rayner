@@ -10,9 +10,11 @@ import { parseIntent } from '../explain/intent.ts';
 import { collectProject, ROOT } from '../tools/lib/explain-project.ts';
 import { DOCS, docBlocks } from '../tools/repo/lib/docs-code.ts';
 import type { Picture } from '../explain/trace.ts';
-import { assertStepState, assertSteps, pictureWordsAt } from '../explain/testing.ts';
+import { assertStepState, assertSteps, pictureWordsAt, loadFonts, loadSnapshots, traceScene } from '../explain/testing.ts';
 import { run } from '../scenes/tutorial/lru-mru/model.ts';
-import { Code, renderFrame } from '../src/index.ts';
+import { Code, Text, renderFrame, TransformDiff, type SceneClass } from '../src/index.ts';
+import { bindSnapshots } from '../explain/internal.ts';
+import { production } from '../scenes/explainers/lib/production.ts';
 import { scriptReport } from '../explain/script.ts';
 import { withoutNodeWarnings } from './lib/writing-guide.ts';
 // The tutorials' own model tests (Wikipedia's worked LRU and MRU examples, every door event from every
@@ -163,7 +165,7 @@ test('`rayner init --blank` writes an explainer to write: an unfilled intent hea
     // The oracle test fails, saying what to do; the scene imports the package and draws the model's state.
     assert.match(read('model.test.ts'), /assert\.fail\('TODO: replace this placeholder with the expected state from an independent source/);
     assert.match(read('scene.ts'), /^import \{ explain \} from 'rayner\/explain';\nimport \{ start \} from '\.\/model\.ts';/);
-    assert.match(read('scene.ts'), /id: 'start', example: start\(\)/);
+    assert.match(read('scene.ts'), /say\('start', \{\s*example: start\(\)/);
     assert.doesNotMatch(read('scene.ts'), /\bline:/, 'the starter needs only a title and caption');
     assert.match(read('scene.ts'), /caption: 'TODO: explain what changed and why/);
     // Keep the same test for a fixed result with no input export and then for a
@@ -434,7 +436,6 @@ test('the three short starts and their suggested edits change the recorded answe
   const folder = await mkdtemp(join(tmpdir(), 'rayner-starts-'));
   try {
     await cp('scenes/explainers/token-bucket/fixtures/token-bucket-xtime.json', join(folder, 'calls.json'));
-    await cp('scenes/explainers/mr-cache/scene.snapshots', join(folder, 'route.snapshots'), { recursive: true });
     const run = async (name: string, edit?: [string, string]) => {
       const source = snippets.get(name);
       assert.ok(source, name);
@@ -464,40 +465,104 @@ test('the three short starts and their suggested edits change the recorded answe
     assertStepState(shifted, 'r7', { Status: 429, 'Tokens left': 0.5 });
 
     for (const hit of [true, false]) {
-      const { Scene, trace: route } = await run('route', hit ? undefined : ["const hop = [['KV', 'Reply']] as const;", "const hop = [['KV', 'D1']] as const;"]);
-      const walks = route.steps.flatMap(s => s.evidence ?? []).filter(e => e.kind === 'diagram-walk');
-      assert.deepEqual(walks.map(e => [e.from, e.to]), [['Request', 'H'], ['H', 'KV'], ['KV', hit ? 'Reply' : 'D1']]);
-      // A mark added after the final frame can appear in the trace but never reach a reader.
-      const frame = await renderFrame(Scene, route.steps.at(-1)!.frame1);
-      const travelled = [hit ? 'KV cache → Reply: hit' : 'KV cache → D1: miss'];
-      assert.partialDeepStrictEqual(frame.derivedJson().picture, { entries: [{ marked: { travelled } }] });
+      const { Scene, trace } = await run('route', hit ? undefined : ['const hit = true', 'const hit = false']);
+      const path = ['Request', 'Handler', 'KV cache'];
+      const next = hit ? 'Reply' : 'Database';
+      assertSteps(trace, ['lookup', 'next']);
+      assertStepState(trace, 'lookup', { path });
+      assertStepState(trace, 'next', { path: [...path, next] });
+      assert.equal(trace.steps[0]!.meta.predict?.answer, next);
+      const frame = await renderFrame(Scene, trace.steps[1]!.frame1);
+      assert.ok(frame.familyMembers().some(m => m instanceof Text && m.text === next));
+      assert.ok(pictureWordsAt(trace, 'next').full.includes([...path, next].join(' → ')));
     }
-    for (const [n, limit, oldResult, newResult, edit] of [
-      [5, 5, false, true, undefined],
-      [4, 5, true, true, ['const n = 5', 'const n = 4']],
-      [5.5, 5, false, true, ['const n = 5', 'const n = 5.5']],
-      [6, 5, false, false, ['const n = 5', 'const n = 6']],
-      [5, 7, true, true, ['const limit = 5', 'const limit = 7']],
-    ] as const) {
+    for (const [n, limit, oldResult, newResult, edit] of comparisons) {
       const { trace: diff, Scene } = await run('diff', edit && [...edit]);
-      assert.ok(diff.steps[1]!.evidence?.some(e => e.kind === 'diff'));
-      const before = `n < ${limit}  // ${oldResult}`, after = `n < ${limit + 1}  // ${newResult}`;
-      assert.ok(pictureWordsAt(diff, 'before').full.includes(before));
-      assert.ok(pictureWordsAt(diff, 'after').full.includes(after));
-      const frame = await renderFrame(Scene, diff.steps[1]!.frame1);
-      const code = frame.mobjects.filter(m => m instanceof Code);
-      assert.equal(code.length, 1);
-      assert.deepEqual(code[0]!.lines.map(line => line.text), [`const n = ${n}`, after]);
-      const initial = await renderFrame(Scene, diff.steps[0]!.frame1);
-      const original = initial.mobjects.filter(m => m instanceof Code);
-      assert.equal(original.length, 1);
-      assert.deepEqual(original[0]!.lines.map(line => line.text), [`const n = ${n}`, before]);
-      const [x, y] = original[0]!.lines[0]!.anchorPoint();
-      const [u, v] = code[0]!.lines[0]!.anchorPoint();
-      assert.ok(Math.hypot(u - x, v - y) < 1e-8, `unchanged input moved from ${x},${y} to ${u},${v}`);
+      assertStepState(diff, 'before', { n, limit });
+      assertStepState(diff, 'after', { n, limit: limit + 1 });
+      await verifyComparison(Scene, diff, n, limit, oldResult, newResult, false);
     }
   } finally {
     await rm(folder, { recursive: true, force: true });
+  }
+});
+
+const comparisons = [
+  [5, 5, false, true, undefined],
+  [4, 5, true, true, ['const n = 5', 'const n = 4']],
+  [5.5, 5, false, true, ['const n = 5', 'const n = 5.5']],
+  [6, 5, false, false, ['const n = 5', 'const n = 6']],
+  [5, 7, true, true, ['const limit = 5', 'const limit = 7']],
+] as const;
+
+async function verifyComparison(Scene: SceneClass, diff: Awaited<ReturnType<typeof traceScene>>,
+  n: number, limit: number, oldResult: boolean, newResult: boolean, standalone: boolean) {
+  const before = `n < ${limit}  // ${oldResult}`, after = `n < ${limit + 1}  // ${newResult}`;
+  assert.ok(pictureWordsAt(diff, 'before').full.includes(before));
+  assert.ok(pictureWordsAt(diff, 'after').full.includes(after));
+  const frame = await renderFrame(Scene, diff.steps[1]!.frame1);
+  const code = (standalone ? frame.mobjects : frame.familyMembers()).filter(m => m instanceof Code);
+  assert.equal(code.length, 1);
+  assert.deepEqual(code[0]!.lines.map(line => line.text), [`const n = ${n}`, after]);
+  const initial = await renderFrame(Scene, diff.steps[0]!.frame1);
+  const original = (standalone ? initial.mobjects : initial.familyMembers()).filter(m => m instanceof Code);
+  assert.equal(original.length, 1);
+  assert.deepEqual(original[0]!.lines.map(line => line.text), [`const n = ${n}`, before]);
+  const [x, y] = original[0]!.lines[0]!.anchorPoint();
+  const [u, v] = code[0]!.lines[0]!.anchorPoint();
+  assert.ok(Math.hypot(u - x, v - y) < 1e-8, `unchanged input moved from ${x},${y} to ${u},${v}`);
+}
+
+// The public examples now use a flow and a code panel. Keep the original
+// diagram walk and standalone code replacement as independent rendering checks.
+test('a Mermaid walk records each hop and keeps the selected final link marked', async () => {
+  await loadFonts();
+  const snapshots = await loadSnapshots('scenes/explainers/mr-cache');
+  for (const hit of [true, false]) {
+    const Scene = bindSnapshots(production({
+      style: 'hand-drawn',
+      async *construct(s) {
+        yield { id: 'lookup', title: 'Cache lookup', caption: 'Where does the request go?' };
+        const d = await s.show({ source: `graph LR
+Request[Request] --> H[Handler]
+H --> KV[KV cache]
+KV -->|miss| D1[(D1)]
+KV -->|hit| Reply[Reply]
+D1 --> Reply` });
+        await d.walk([['Request', 'H'], ['H', 'KV']]);
+        yield { id: 'next', title: 'The next hop', caption: 'Which link did the token take?' };
+        const hop = [['KV', hit ? 'Reply' : 'D1']] as const;
+        await d.walk(hop);
+        s.diagramView(d, () => ({ marks: d.trail(hop) }));
+      },
+    }), snapshots);
+    const route = await traceScene(Scene);
+    const walks = route.steps.flatMap(s => s.evidence ?? []).filter(e => e.kind === 'diagram-walk');
+    assert.deepEqual(walks.map(e => [e.from, e.to]), [['Request', 'H'], ['H', 'KV'], ['KV', hit ? 'Reply' : 'D1']]);
+    // A mark added after the final frame can appear in the trace but never reach a reader.
+    const frame = await renderFrame(Scene, route.steps.at(-1)!.frame1);
+    const travelled = [hit ? 'KV cache → Reply: hit' : 'KV cache → D1: miss'];
+    assert.partialDeepStrictEqual(frame.derivedJson().picture, { entries: [{ marked: { travelled } }] });
+  }
+});
+
+test('TransformDiff records the edit and replaces one code block without moving its unchanged input', async () => {
+  await loadFonts();
+  for (const [n, limit, oldResult, newResult] of comparisons) {
+    const Scene = production({
+      async *construct() {
+        const code = (bound: number) => new Code([
+          `const n = ${n}`, `n < ${bound}  // ${n < bound}`,
+        ], { fontSize: 0.6 });
+        const before = code(limit), after = code(limit + 1).alignTo(before, [-1, 0]);
+        yield { id: 'before', draw: before, title: 'Does the input pass?', caption: 'Would a higher limit help?' };
+        yield { id: 'after', title: 'Raise the limit', caption: 'Which inputs now pass?' };
+        await this.play(new TransformDiff(before, after));
+      },
+    });
+    const diff = await traceScene(Scene);
+    assert.ok(diff.steps[1]!.evidence?.some(e => e.kind === 'diff'));
+    await verifyComparison(Scene, diff, n, limit, oldResult, newResult, true);
   }
 });
 

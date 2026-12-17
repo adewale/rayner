@@ -2,8 +2,10 @@ import type { Scene } from '../../../src/index.ts';
 import type { Evidence, Box } from '../../../src/index.ts';
 import { table } from '../../../explain/drawing.ts';
 import { FadeOut } from '../../../src/index.ts';
-import { explain, setting, regionBox, having } from '../../../explain/index.ts';
-import type { DiagramPicture, DrawContext, Side, View } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting, regionBox, having } from '../../../explain/index.ts';
+import type { DiagramPicture, DrawContext, Side } from '../../../explain/index.ts';
+import type { View } from '../lib/production.ts';
 import { type Repo, parseTree } from './model.ts';
 import { objectLines, secondCommit } from './objects.ts';
 import { short, blobCells, blobIdRow, rowWords, hashArrow, abbrevBrace, commitRows, sharedBlob, idLabel, changedId, pairCounts } from './picture.ts';
@@ -69,7 +71,7 @@ const lastMatches = (scene: Scene, n: number): Evidence[] => {
 const samePlace = (a: string, b: string) => [...a].filter((c, i) => b[i] === c).length;
 
 
-export default explain({
+export default production({
   meta: {
     sources: [
       'https://git-scm.com/book/en/v2/Git-Internals-Git-Objects',
@@ -85,7 +87,7 @@ export default explain({
   headingSize: 0.6, style: STYLE,
   model: (): GitState => ({}),
   shown: {} as GitShown,
-  async *narrative(s, options) {
+  async *construct(s, options) {
     const answer = s.answer;
     const which = options.change,
       add = which === 'add',

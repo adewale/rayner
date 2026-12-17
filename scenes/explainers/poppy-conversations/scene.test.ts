@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { Resvg, renderAsync } from '@resvg/resvg-js';
 import { Scene as NativeScene, Text, VMobject, toSvgString } from '../../../src/index.ts';
 import type { Mobject, Scene, Vec } from '../../../src/index.ts';
-import type { View } from '../../../explain/index.ts';
+import type { View } from '../../../explain/testing.ts';
 import { isRefusal } from '../../../explain/index.ts';
 import { loadFonts, loadProject } from '../../../explain/testing.ts';
 import { routeInkCheck } from '../lib/route-ink/fidelity.ts';

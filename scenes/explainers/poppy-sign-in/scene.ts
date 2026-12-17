@@ -1,6 +1,7 @@
 import { AnimationGroup, Succession, Text, linear } from '../../../src/index.ts';
 import type { Animation, Mobject } from '../../../src/index.ts';
-import { setting, explain, Machine } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting, Machine } from '../../../explain/index.ts';
 import type { Choreography, Transition } from '../../../explain/index.ts';
 import { POPPY_STAGE, MARGIN, beats, flight, pass, route, storyPlayer } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
@@ -30,7 +31,7 @@ const PAGE = ['window:frame', 'window:host', 'window:page', 'page:title', 'page:
 // signature to the counter's desk, and the key and the tag come back from there; a poll runs to the
 // desk and back; a swapped code and a thief's copy come from outside, not from the page or the agent,
 // and stop before a barrier or apart; at sign-out the tag goes back to the desk.
-export default explain({
+export default production({
   meta: {
     sources: [
       'https://personalagentprotocol.org/docs/1.0/spec',
@@ -58,7 +59,7 @@ export default explain({
   ...POPPY_STAGE,
   model: (options): World => start(options.flow),
   shown: { password: true } as Shown,
-  async *narrative(s) {
+  async *construct(s) {
     const { flow } = this.state, device = flow === 'device', story = stepsOf(flow);
 
 

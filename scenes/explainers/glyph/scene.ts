@@ -1,7 +1,8 @@
 import { frames as readerFrames, ruler, pairLines, NAME, measure, measuredRows, advanceCells, letterRow, letterTargets } from './picture.ts';
 import { Create, FadeIn, Transform } from '../../../src/index.ts';
 import type { MatchSummary, FontName } from '../../../src/index.ts';
-import { explain, setting } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting } from '../../../explain/index.ts';
 import { card, callout } from '../../../explain/drawing.ts';
 import { listed } from '../lib/format.ts';
 import { field } from '../lib/field.ts';
@@ -22,7 +23,7 @@ type GlyphState = {
   shapePairs?: { sameFont: number; otherFont: number };
 };
 
-export default explain({
+export default production({
   meta: {
     sources: ['https://github.com/ivarvong/lantern/blob/2c7bad5/src/text.ts'],
     claims: [
@@ -41,7 +42,7 @@ export default explain({
   style: STYLE, headingSize: 0.6,
   model: (options): GlyphState | { font: FontName } => ({ font: options.font }),
   shown: {} as { lit?: string },
-  async *narrative(s) {
+  async *construct(s) {
     const font = this.state.font,
       ink = s.look.ink,
       hot = s.look.emphasis,

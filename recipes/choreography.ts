@@ -1,6 +1,6 @@
 import { Scene, Rectangle, Dot, Line } from 'rayner';
 import { GrowFromEdge, PulseAlongPath } from 'rayner/extras';
-import { stage } from 'rayner/explain';
+import { stage } from 'rayner/testing';
 import { card } from 'rayner/drawing';
 
 export default class ChoreographyScene extends Scene {

@@ -12,9 +12,9 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT } from '../tools/lib/roots.ts';
 import { entryPoints } from '../tools/lib/entry-points.ts';
-import { stage } from '../explain/index.ts';
 import { view } from '../explain/view.ts';
-import type { DrawContext, Stage } from '../explain/index.ts';
+import type { DrawContext } from '../explain/index.ts';
+import type { Stage } from '../explain/testing.ts';
 import { choreograph } from '../explain/choreograph.ts';
 import { MARGIN, PLATE_HEIGHT, RADIUS, SPACE, STROKE, TYPE, addAll, beats, connector, flight, keyedParts, label, pass, plate, route, tile, tones } from '../explain/drawing.ts';
 import * as poppy from '../scenes/explainers/lib/poppy-kit.ts';
@@ -25,7 +25,7 @@ import { StringSink, toSvgString } from '../src/svg.ts';
 import { embeddedShaperFor } from '../src/fonts.ts';
 import { bindTextContext, withTextContext } from '../src/text-context.ts';
 import type { TextShaping } from '../src/text-context.ts';
-import { loadFonts } from '../explain/testing.ts';
+import { stage, loadFonts } from '../explain/testing.ts';
 
 test('rayner/drawing exports exactly the kit, and package.json publishes it', () => {
   assert.deepEqual(Object.keys(drawing).sort(), [
@@ -104,7 +104,7 @@ test('detached and embedded lettering keep their own glyph metrics under a diffe
 test('a keyed composite keys its parts under its own key, and an unkeyed one keys none', async () => {
   const { Scene } = await import('../src/index.ts'); const { NullSink } = await import('../src/timeline.ts'); const { loadFonts } = await import('../explain/testing.ts');
   await loadFonts();
-  const { stage } = await import('../explain/index.ts');
+  const { stage } = await import('../explain/testing.ts');
   const s = stage(new Scene(new NullSink()));
   const node = drawing.tile(s.drawing, 'A', { width: 1, height: 1, key: 'node:A' });
   assert.equal(node.key, 'node:A');

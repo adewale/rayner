@@ -12,9 +12,11 @@ export default explain({
     state => keyed(new Line([0, 0], tip(state)), 'orbit:radius'),
     state => keyed(new Dot({ radius: 0.16 }).moveTo(tip(state)), 'orbit:point'),
   ],
-  narrative: [
-    { id: 'start', title: 'One angle', caption: 'A dot sits at the tip of a line. The line turns about the centre of the circle.' },
-    { id: 'end', title: 'Half a turn', change: { angle: Math.PI }, runTime: 1,
-      caption: 'The dot traces a semicircle. It stays on the tip because the same angle locates both.' },
-  ],
+  narrative(say) {
+    say('start', {
+      title: 'One angle', caption: 'A dot sits at the tip of a line. The line turns about the centre of the circle.' });
+    say('end', {
+      title: 'Half a turn', change: { angle: Math.PI }, runTime: 1,
+      caption: 'The dot traces a semicircle. It stays on the tip because the same angle locates both.' });
+  },
 });

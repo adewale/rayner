@@ -1,5 +1,4 @@
 import { test } from 'node:test';
-import { stage } from '../explain/index.ts';
 import { view } from '../explain/view.ts';
 import { SetState } from '../explain/state.ts';
 import { card } from '../explain/drawing.ts';
@@ -10,7 +9,7 @@ import { GrowFromEdge, PulseAlongPath } from '../extras/index.ts';
 import { StringSink, toSvgString } from '../src/svg.ts';
 import { NullSink, renderFrame } from '../src/timeline.ts';
 import { SnapshotSink } from '../src/svg.ts';
-import { TraceSink, traceScene, loadFonts } from '../explain/testing.ts';
+import { stage, TraceSink, traceScene, loadFonts } from '../explain/testing.ts';
 import type { Mobject, Vec } from '../src/index.ts';
 import { fc, params } from './lib/pbt.ts';
 import { beginAnimation, interpolateAnimation, finishAnimation, sampleAnimation } from '../src/animation.ts';

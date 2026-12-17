@@ -1,7 +1,8 @@
 import type { DrawContext } from '../../../explain/index.ts';
 import { Text, Group, keyed } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
-import { explain, regionBox, having } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { regionBox, having } from '../../../explain/index.ts';
 import type { DiagramPicture } from '../../../explain/index.ts';
 import { card, code, legend } from '../../../explain/drawing.ts';
 import {
@@ -149,7 +150,7 @@ type TrustState = {
 };
 type TrustShown = { network?: DiagramPicture; columnsMarked?: number };
 
-export default explain({
+export default production({
   meta: {
     sources: [
       GUIDE + '#L26-L31',
@@ -211,7 +212,7 @@ export default explain({
   style: STYLE, headingSize: 0.6,
   model: (options): TrustState => ({ table: {}, addresses: { ...ADDR }, setting: { ...options } }),
   shown: {} as TrustShown,
-  async *narrative(s) {
+  async *construct(s) {
     const scriptAnswer = s.answer;
     const values = this.state.setting,
       trustKey = values.trust,

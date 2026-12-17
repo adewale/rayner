@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import type { Model3D, Part, Viewpoint, Vec3, SeenPiece } from '../explain/geo.ts';
-import { seenFrom, seenPictures, depthOrder, project, latLon, circleOn, greatArc, between } from '../explain/geo.ts';
+import { seenFrom, seenPictures, depthOrder, project, latLon, toLatLon, circleOn, greatArc, between } from '../explain/geo.ts';
 import assert from 'node:assert/strict';
 import { Scene, Transform, VMobject, Dot } from '../src/index.ts';
 import { Follow } from '../explain/state.ts';
@@ -24,6 +24,15 @@ const ortho = (yaw: number, pitch: number): Viewpoint => ({ kind: 'orthographic'
 const seen = (m: Mobject) => (m as Mobject & { seen: SeenPiece }).seen;
 const points = (m: Mobject) => (m as VMobject).subpaths.flatMap((a) => Array.from({ length: (a.length - 2) / 6 + 1 }, (_, i) => [a[6 * i]!, a[6 * i + 1]!]));
 const viewpoints = fc.record({ yaw: fc.double({ min: -180, max: 180, noNaN: true }), pitch: fc.double({ min: -89, max: 89, noNaN: true }) });
+
+test('toLatLon recovers latitude and longitude in degrees independently of radius', () => {
+  assert.deepEqual(toLatLon([0, -2, 0]), { lat: 0, lon: -90 });
+  fc.assert(fc.property(viewpoints, fc.double({ min: 0.01, max: 100, noNaN: true }), ({ pitch, yaw }, radius) => {
+    const { lat, lon } = toLatLon(latLon(pitch, yaw, radius));
+    assert.ok(Math.abs(lat - pitch) < 1e-9);
+    assert.ok(Math.abs(lon - yaw) < 1e-9);
+  }), params(300));
+});
 
 test('seenFrom is pure: the same model and viewpoint draw the same picture', () => {
   const a = seenFrom(model, ortho(-40, 30)), b = seenFrom(model, ortho(-40, 30));

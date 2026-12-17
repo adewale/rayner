@@ -4,7 +4,7 @@
 
 When seeing a change helps someone follow a reason. In the [Pythagoras proof](recipes/how-rayner-works/scene.ts), the reader can stop four triangles halfway through a rearrangement. The gap has changed shape, yet every piece still fits inside the same frame. The area left over must be the same. That argument works even if the reader never touches a control.
 
-Sometimes it helps to vary an input. A cache hit and a cache miss take different paths through the same code, so the [cache explainer](https://oshineye.dev/projects/rayner/mr-cache?request=hit&step=request) lets the reader switch between them and see zero D1 reads become one. If one picture already tells the whole story, publish the picture.
+Sometimes it helps to vary an input. In the [Git merge explainer](https://oshineye.dev/projects/rayner/git-branches), keep the change on the feature branch and vary what happened on main. Follow the parent arrows to see when moving the branch label would lose part of the history. If one picture already tells the whole story, publish the picture.
 
 ## Does a passing `rayner check` or `rayner review` mean my explanation is correct?
 

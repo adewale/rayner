@@ -1,5 +1,5 @@
 import { test } from 'node:test';
-import type { View } from '../../../explain/index.ts';
+import type { View } from '../../../explain/testing.ts';
 import assert from 'node:assert/strict';
 import { Rectangle, Text } from '../../../src/index.ts';
 import { loadFonts, loadProject, pictureWordsAt, withIntent, withSettings, assertViewFollowsState } from '../../../explain/testing.ts';

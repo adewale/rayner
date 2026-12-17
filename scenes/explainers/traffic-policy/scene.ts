@@ -1,7 +1,8 @@
 import type { DrawContext } from '../../../explain/index.ts';
 import { Group, keyed } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
-import { explain, setting, regionBox, mermaid, having } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting, regionBox, mermaid, having } from '../../../explain/index.ts';
 import { card } from '../../../explain/drawing.ts';
 import type { DiagramPicture, PictureNote, Having } from '../../../explain/index.ts';
 import {
@@ -118,7 +119,7 @@ interface TrafficState {
 const BELOW: Box = [-7.55, -4.25, 7.55, -1.45];
 const SIZE = 0.24;
 
-export default explain({
+export default production({
   meta: {
     sources: [
       K8S + 'pkg/proxy/iptables/proxier.go#L390-L392',
@@ -168,7 +169,7 @@ export default explain({
   style: STYLE, headingSize: 0.6,
   model: (options): TrafficState => ({ policy: options.policy, placement: [...PLACEMENTS[options.pods]], client: CLIENT_IP }),
   shown: {} as DiagramPicture,
-  async *narrative(s) {
+  async *construct(s) {
     const answer = s.answer;
     const { policy, placement: counts } = this.state;
     const pods = podsOf(counts), n = pods.length;

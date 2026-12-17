@@ -1,5 +1,5 @@
 import {Scene,Text} from 'rayner';
-import {stage} from 'rayner/explain';
+import {stage} from 'rayner/testing';
 export default class Example extends Scene {
   static meta = {id: 'lettering-style', title: "Serif", lettering: {faces:{sans:'eb-garamond'}}};
   override async construct() {

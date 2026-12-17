@@ -1,7 +1,9 @@
 import { FadeOut } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
-import { explain, regionBox, mermaid, having } from '../../../explain/index.ts';
-import type { DiagramPicture, View } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { regionBox, mermaid, having } from '../../../explain/index.ts';
+import type { DiagramPicture } from '../../../explain/index.ts';
+import type { View } from '../lib/production.ts';
 import {
   BLOCK,
   DEFAULT_RESERVE,
@@ -77,7 +79,7 @@ const CARD: Box = [1.35, -4.25, 7.55, 3.25];
 // Only one pie is on stage at a time. Its marks survive the transition between cards.
 type Ext4Shown = DiagramPicture & { journalRow?: string };
 
-export default explain({
+export default production({
   meta: {
     sources: [
       E2FS + 'misc/mke2fs.conf.in#L1-L29',
@@ -133,7 +135,7 @@ export default explain({
   style: STYLE, headingSize: 0.6,
   model: (options): Ext4State => ({ disk: { size: options.size, label: SIZES[options.size].label, reserve: Number(options.reserve) } }),
   shown: {} as Ext4Shown,
-  async *narrative(s) {
+  async *construct(s) {
     const answer = s.answer;
     const { size, label: name, reserve: m } = this.state.disk;
 

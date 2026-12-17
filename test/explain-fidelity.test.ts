@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { EXPLAINERS } from '../scenes/explainers/catalog.ts';
+import { TEST_SCENES } from './lib/scene-inventory.ts';
 import { collectProject, ROOT } from '../tools/lib/explain-project.ts';
 import type { FidelityCheck, Walk } from './lib/fidelity.ts';
 
 // Each explainer's fidelity check lives in its folder (scenes/explainers/<id>/fidelity.ts) and holds every
 // authored scenario's steps to the program the explainer explains. This test collects each explainer
 // once, checks what every explainer shares, and calls the folder's check for every scenario.
-for (const entry of EXPLAINERS)
+for (const entry of TEST_SCENES)
   test(`${entry.id}: every authored scenario exposes the program's answers at step boundaries`, async () => {
     const file = join(ROOT, 'scenes/explainers', entry.id, 'fidelity.ts');
     assert.ok(existsSync(file), `${entry.id} has no fidelity oracle: compare its step state with the program it explains in scenes/explainers/${entry.id}/fidelity.ts`);

@@ -171,7 +171,7 @@ test('checkWatch validates sources, literal keys, unique reader labels, limits a
 
 // A two-scenario scene whose state differs by scenario: `only` exists only in the "b" scenario.
 const scene = (watch: string) =>
-  `import{Scene,Text}from'rayner';import { stage } from 'rayner/explain';import { settingsOf } from 'rayner/testing';export default class W extends Scene{static meta={id:'watch',title:'Watch',watch:${watch}};static settings=[{id:'c',label:'Case',default:'a',options:[{value:'a',label:'A'},{value:'b',label:'B'}]}];async construct(){const s=stage(this);await this.step('one',{title:'One',caption:'One.'});await s.present({ add: new Text('one') });this.state.count=1;this.state.box={x:1};await this.step('two',{title:'Two',caption:'Two.'});await s.present({ add: new Text('two').moveTo([0,-1]) });this.state.count=2;this.state.box={x:2};if(settingsOf(this).c==='b')this.state.only=true;}}`;
+  `import{Scene,Text}from'rayner';import { stage, settingsOf } from 'rayner/testing';export default class W extends Scene{static meta={id:'watch',title:'Watch',watch:${watch}};static settings=[{id:'c',label:'Case',default:'a',options:[{value:'a',label:'A'},{value:'b',label:'B'}]}];async construct(){const s=stage(this);await this.step('one',{title:'One',caption:'One.'});await s.present({ add: new Text('one') });this.state.count=1;this.state.box={x:1};await this.step('two',{title:'Two',caption:'Two.'});await s.present({ add: new Text('two').moveTo([0,-1]) });this.state.count=2;this.state.box={x:2};if(settingsOf(this).c==='b')this.state.only=true;}}`;
 async function collect(name: string, watch: string) {
   const file = join(folder, name + '.ts');
   await writeFile(file, scene(watch));
@@ -188,7 +188,7 @@ test('collection refuses an unknown watched key, naming it, and accepts a key pr
 test('collection accepts a watched model key beside consecutive staged specimens', async () => {
   const file = join(folder, 'hidden.ts');
   await writeFile(file, `import { Scene, Text } from 'rayner';
-import { stage } from 'rayner/explain';
+import { stage } from 'rayner/testing';
 export default class Hidden extends Scene {
   static meta = { watch:[{source:'model',key:'completed',label:'Completed'}] };
   async construct() {
@@ -253,7 +253,7 @@ test('token-bucket\'s burst step: Tokens left 5 → 0, Accepted 0 → 5 and Reje
 test('model watches agree in describe, player, and check beside a conflicting local specimen', async () => {
   const file = join(folder, 'mixed.ts');
   await writeFile(file, `import { Scene, Text } from 'rayner';
-import { stage } from 'rayner/explain';
+import { stage } from 'rayner/testing';
 export default class Mixed extends Scene {
   static meta = { watch:[{source:'model',key:'count',label:'Requests accepted'}] };
   state = { count: 7 };
@@ -354,7 +354,7 @@ test('qualified watch projection keeps independently generated same-key values i
 
 test('mixed readouts use a neutral localized heading and ship only selected formatted values', async () => {
   const file = join(folder, 'qualified.ts');
-  await writeFile(file, `import {Scene,Text} from 'rayner';import {stage} from 'rayner/explain';
+  await writeFile(file, `import {Scene,Text} from 'rayner';import {stage} from 'rayner/testing';
 export default class Qualified extends Scene {
  state={n:7};shown={n:false};static meta={lang:'fr',watch:[{source:'model',key:'n',label:'Modèle'},{source:'local',key:'n',label:'Exemple'},{source:'shown',key:'n',label:'Surligné'},{source:'derived',key:'n',label:'Mesuré'}]};
  async construct(){const s=stage(this);this.addJson(()=>({n:42,privateNotes:'never ship'}));await s.present([{id:'one',title:'Un exemple',line:'Un compteur.',caption:'Un exemple distinct.',example:{n:100},draw:st=>new Text(String(st.n))}]);this.state.n=8;}
@@ -393,7 +393,8 @@ test('direct public description rejects arbitrary source channels even for an em
 
 test('an empty kept log resets on its first event and matches a fresh start-origin replay and readouts', async () => {
   const { Scene } = await import('../src/index.ts');
-  const { stage, Machine, refuse } = await import('../explain/index.ts');
+  const { Machine, refuse } = await import('../explain/index.ts');
+  const { stage } = await import('../explain/testing.ts');
   const { view } = await import('../explain/view.ts');
   const { card } = await import('../explain/drawing.ts');
   const { traceRun } = await import('../src/trace.ts');

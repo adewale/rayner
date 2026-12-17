@@ -1,5 +1,5 @@
 import { Scene, Text, Transform } from 'rayner';
-import {stage} from 'rayner/explain';
+import {stage} from 'rayner/testing';
 export default class Example extends Scene {
   static meta = {id: 'lettering-matching', title: 'Clusters', lettering: {scripts: ['Deva', 'Arab']}};
   override async construct() {

@@ -6,9 +6,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene, Group, Line, Text, keyed, renderFrame, toSvgString } from '../src/index.ts';
-import { TraceSink, assertStepState } from '../explain/testing.ts';
+import { stage, TraceSink, assertStepState } from '../explain/testing.ts';
 import { openingOf, emphasisOf } from '../explain/look.ts';
-import { explain, Machine, refuse, stage } from '../explain/index.ts';
+import { production } from '../scenes/explainers/lib/production.ts';
+import { explain, Machine, refuse } from '../explain/index.ts';
 import { afterMoves, prepareInterval } from '../explain/internal.ts';
 import { liveSteps, runLive } from '../explain/live.ts';
 import type { StagedStep, DrawContext } from '../explain/index.ts';
@@ -897,9 +898,9 @@ test('extracting a drawing cannot change the next model state or turn an example
   const initial = { count: 0, unit: 'tokens' };
   const draw = ({ count }: { count: number }, ctx: DrawContext) => words(ctx, count);
   for (const shared of [false, true]) {
-    const Example = explain({
+    const Example = production({
       model: () => initial,
-      async narrative(s) {
+      async construct(s) {
         const one = { id: 'one', title: 'One', caption: 'One token.', state: { ...initial, count: 1 } };
         const nine = { id: 'nine', title: 'Another bucket', caption: 'Nine in a different bucket.', example: { count: 9 } };
         if (shared) {
@@ -927,8 +928,8 @@ test('extracting a drawing cannot change the next model state or turn an example
 });
 
 test('an example cannot silently override a move', async () => {
-  const Invalid = explain({
-    async narrative(s) {
+  const Invalid = production({
+    async construct(s) {
       const both = { id: 'mixed', title: 'Mixed', caption: 'Which count?', example: { count: 1 }, state: { count: 2 } };
       await s.present([both] as never);
     },
@@ -942,11 +943,11 @@ test('a shared drawing survives a change of neighbours and follows the same move
   const left = label('left', -4), middle = label('middle', 0), right = label('right', 4);
   const Counter = explain({
     model: () => ({ count: 1 }),
-    narrative: [
-      { id: 'one', title: 'One', caption: 'Two readings.', draw: [left, middle] },
-      { id: 'two', title: 'Two', caption: 'Keep the middle reading.', draw: [middle, right], change: { count: 2 } },
-      { id: 'three', title: 'Three', caption: 'Both count up.', change: { count: 3 } },
-    ],
+    narrative(say) {
+      say('one', { title: 'One', caption: 'Two readings.', draw: [left, middle] });
+      say('two', { title: 'Two', caption: 'Keep the middle reading.', draw: [middle, right], change: { count: 2 } });
+      say('three', { title: 'Three', caption: 'Both count up.', change: { count: 3 } });
+    },
   });
   const scene = new Counter(new TraceSink());
   const root = () => scene.mobjects.find(m => m.family().some(part => part.key === 'middle'));
@@ -965,7 +966,7 @@ test('a shared drawing survives a change of neighbours and follows the same move
 
 test('selecting the same drawing twice is ambiguous', async () => {
   const draw = (_: object, ctx: DrawContext) => words(ctx, 1);
-  const Repeated = explain({ narrative: [{ id: 'one', title: 'One', caption: 'One.', draw: [draw, draw] }] });
+  const Repeated = explain({ narrative(say) {say('one', { title: 'One', caption: 'One.', draw: [draw, draw] });} });
   await assert.rejects(new Repeated(new TraceSink()).run(), /Repeated drawing in one/);
 });
 
@@ -991,11 +992,11 @@ test('a timed step selects its drawings before sampling, retains the reference a
   };
   const Example = explain({
     model: () => ({ n: 1 }), draw: [reference, old],
-    narrative: [
-      { id: 'start', title: 'Reference', caption: 'Two lines.' },
-      { id: 'stretch', title: 'Stretch', caption: 'Double the length.', draw: [reference, detail], change: { n: 2 }, runTime: 1, opening: ['detail:'] },
-      { id: 'hold', title: 'Both', caption: 'Return to the pair.' },
-    ],
+    narrative(say) {
+      say('start', { title: 'Reference', caption: 'Two lines.' });
+      say('stretch', { title: 'Stretch', caption: 'Double the length.', draw: [reference, detail], change: { n: 2 }, runTime: 1, opening: ['detail:'] });
+      say('hold', { title: 'Both', caption: 'Return to the pair.' });
+    },
   });
   const sample = await prepareInterval(Example, 'stretch');
   const fps = sample(0).fps;
@@ -1021,12 +1022,12 @@ test('changing the pictures keeps one forecast and earlier live links replay wit
   const Example = explain({
     model: () => ({ n: 1 }), draw: count,
     events: ['up'], next: ({ n }) => { calls++; return { n: n + 1 }; },
-    narrative: [
-      { id: 'first', title: 'One', caption: 'Add one.', live: true },
-      { id: 'pair', draw: [count, (st, _, _shown, stops) => keyed(new Text(String(st.n - stops.first.n)), 'difference')],
-        words: stops => ({ title: 'Difference', caption: String(stops.pair.n) }), send: ['up'], live: true },
-      { id: 'again', title: 'Again', caption: 'Add one again.', send: ['up'] },
-    ],
+    narrative(say) {
+      say('first', { title: 'One', caption: 'Add one.', live: true });
+      say('pair', { draw: [count, (st, _, _shown, stops) => keyed(new Text(String(st.n - stops.first!.n)), 'difference')],
+        words: stops => ({ title: 'Difference', caption: String(stops.pair!.n) }), send: ['up'], live: true });
+      say('again', { title: 'Again', caption: 'Add one again.', send: ['up'] });
+    },
   });
   const finished = await new Example(new TraceSink()).run();
   assert.equal(calls, 2);
@@ -1042,9 +1043,9 @@ test('changing the pictures keeps one forecast and earlier live links replay wit
 test('the narrative resumes after each change, with one stop per idea and a steady reference', async () => {
   const left = (st: { count: number }, ctx: DrawContext) => keyed(words(ctx, st.count).shift([-3, 0]), 'fixed');
   const right = (st: { count: number }, ctx: DrawContext) => keyed(words(ctx, st.count).shift([3, 0]), 'copy');
-  const Counter = explain({
+  const Counter = production({
     model: () => ({ count: 1 }),
-    async *narrative() {
+    async *construct() {
       yield { id: 'start', title: 'One', caption: 'Watch the left number.', draw: left };
       const fixed = this.find('fixed');
       yield { add: right };
@@ -1065,9 +1066,9 @@ test('the narrative resumes after each change, with one stop per idea and a stea
 test('handing the same drawing to the reader keeps it visible and binds the new forecast', async () => {
   const draw = (st: { x: number }, _ctx: DrawContext, _shown: object, stops?: { inspect?: { x: number } }) =>
     keyed(new Line([0, 0], [st.x, stops?.inspect?.x ?? 0]), 'line');
-  const Story = explain({
+  const Story = production({
     model: () => ({ x: 1 }),
-    async *narrative(s) {
+    async *construct(s) {
       yield s.steps([{ id: 'move', title: 'Move', caption: 'Extend the line.', change: { x: 2 }, runTime: 1 }], { draw });
       yield s.steps([{ id: 'inspect', title: 'Inspect', caption: 'Try another length.' }], {
         draw, events: ['extend'], next: st => ({ x: st.x + 1 }),
@@ -1087,9 +1088,9 @@ test('handing the same drawing to the reader keeps it visible and binds the new 
 
 test('a replacement keeps the selected picture, retires its neighbour and reconnects a returning machine', async () => {
   const line = (st: { n: number }) => keyed(new Line([0, 0], [st.n, 0]), 'length');
-  const Story = explain({
+  const Story = production({
     model: () => ({ n: 1 }),
-    async *narrative(s) {
+    async *construct(s) {
       yield { id: 'one', title: 'A line', caption: 'Start at one.', draw: line };
       const first = this.find('length');
       assert.ok(first);
@@ -1114,9 +1115,9 @@ test('a replacement keeps the selected picture, retires its neighbour and reconn
 });
 
 test('transition keys select one owning picture across both ends, even for enters and exits', async () => {
-  const Story = explain({
+  const Story = production({
     model: () => ({ open: false }),
-    async *narrative() {
+    async *construct() {
       yield { id: 'door', title: 'Door', caption: 'The sign changes.', draw: [
         st => keyed(new Text('sign'), st.open ? 'inside' : 'outside'),
         keyed(() => keyed(new Text('wall'), 'wall'), 'house'),
@@ -1140,9 +1141,9 @@ test('transition keys select one owning picture across both ends, even for enter
 });
 
 test('one drawing flows from a recorded state through two seekable intervals into reader control', async () => {
-  const Story = explain({
+  const Story = production({
     model: () => ({ n: 0 }),
-    async *narrative() {
+    async *construct() {
       yield { id: 'start', title: 'One', caption: 'The first unit.', state: { n: 1 },
         draw: st => keyed(new Line([0, 0], [st.n, 0]), 'length') };
       yield { id: 'double', title: 'Two', caption: 'Double the length.', change: { n: 2 }, runTime: 1 };
@@ -1173,9 +1174,9 @@ test('one drawing flows from a recorded state through two seekable intervals int
 test('a reveal joins the clock and a replacement preserves the common reference', async () => {
   const mark = (key: string) => (state: { n: number }) => keyed(new Line([0, 0], [state.n, 0]), key);
   const reference = mark('reference'), first = mark('first'), second = mark('second');
-  const Story = explain({
+  const Story = production({
     model: () => ({ n: 1 }),
-    async *narrative() {
+    async *construct() {
       yield { id: 'see', title: 'One', caption: 'Compare both marks.', draw: reference };
       yield { add: first };
       yield { id: 'grow', title: 'Two', caption: 'Both move.', change: { n: 2 }, runTime: 0.2 };
@@ -1193,7 +1194,7 @@ test('a reveal joins the clock and a replacement preserves the common reference'
   await new Story(new TraceSink()).run();
 });
 
-test('a list and a generator carry the same picture through controls and back into motion', async () => {
+test('narrative calls and the engine fixture carry the same picture through controls and back into motion', async () => {
   const model = () => ({ n: 1 });
   const bar = (st: { n: number }) => keyed(new Line([0, 0], [st.n, 0]), 'length');
   const start = { id: 'start', title: 'A unit', caption: 'Measure one unit.', draw: bar };
@@ -1204,8 +1205,12 @@ test('a list and a generator carry the same picture through controls and back in
   const aside = { id: 'aside', title: 'Compare', caption: 'Nine units on another ruler.', example: { units: 9 } };
   const back = { id: 'back', title: 'Return', caption: 'Our ruler still shows four.', draw: bar };
   for (const Story of [
-    explain({ model, narrative: [start, add, sweep, aside, back] }),
-    explain({ model, async *narrative() { yield start; yield add; yield sweep; yield aside; yield back; } }),
+    explain({ model, narrative(say) {
+      const { id: first, ...a } = start, { id: second, ...b } = add, { id: third, ...c } = sweep;
+      const { id: fourth, ...d } = aside, { id: last, ...e } = back;
+      say(first, a); say(second, b); say(third, c); say(fourth, d); say(last, e);
+    } }),
+    production({ model, async *construct() { yield start; yield add; yield sweep; yield aside; yield back; } }),
   ]) {
     const sink = new TraceSink();
     const result = await new Story(sink).run();
@@ -1223,13 +1228,70 @@ test('a list and a generator carry the same picture through controls and back in
 
 test('an invalid yielded move cannot smuggle in a model result or leave a partial step', async () => {
   const sink = new TraceSink();
-  const Story = explain({
+  const Story = production({
     model: () => ({ n: 1 }),
-    async *narrative() {
+    async *construct() {
       yield { id: 'wrong', title: 'Wrong', caption: 'Two answers.',
         events: ['grow'], next: () => ({ n: 2 }), state: { n: 3 } } as never;
     },
   });
   await assert.rejects(new Story(sink).run(), /^TypeError: narrative: .*wrong.*move gets its state from the model/);
   assert.deepEqual(sink.steps(), []);
+});
+
+test('narrative code captures each observation before a loop reuses its input and exposes no playback', async () => {
+  let late: (() => void) | undefined;
+  const Story = explain({
+    narrative(say) {
+      assert.equal('play' in this, false);
+      assert.equal('present' in say, false);
+      const sample = { count: 0 };
+      for (const count of [1, 2, 3]) {
+        if (count === 2) continue;
+        sample.count = count;
+        const show = () => say('count-' + count, { title: 'Counter', caption: String(count), example: sample });
+        show();
+        late = show;
+      }
+      sample.count = 99;
+    },
+  });
+  for (let run = 0; run < 2; run++) {
+    const trace = new TraceSink();
+    await new Story(trace).run();
+    assert.deepEqual(trace.steps().map(s => [s.step, s.state]), [['count-1', { count: 1 }], ['count-3', { count: 3 }]]);
+    assert.throws(() => late!(), /during the narrative/);
+  }
+});
+
+test('an author directs attention and revisits a model without managing any drawing', async () => {
+  const draw = (st: { n: number }, ctx: DrawContext) => words(ctx, st.n);
+  const Story = explain({
+    model: () => ({ n: 1 }),
+    narrative(say) {
+      say('one', { title: 'One', caption: 'Start here.', draw });
+      say('two', { title: 'Two', caption: 'Double it.', change: { n: 2 } });
+      say('again', { title: 'Again', caption: 'The same number.' });
+    },
+  });
+  const trace = new TraceSink(), views = new ViewSink();
+  await new Story(new FanSink([trace, views])).run();
+  assert.deepEqual(trace.steps().map(s => s.after), [{ n: 1 }, { n: 2 }, { n: 2 }]);
+  assert.deepEqual(views.problems, []);
+  assert.ok(views.checked >= 3);
+});
+
+test('JavaScript cannot return a script, inject a lifecycle action or overwrite a step link', async () => {
+  const words = { title: 'Start', caption: 'One.', example: { n: 1 } };
+  const run = async (narrative: unknown) => {
+    const Story = explain({ narrative: narrative as never });
+    await new Story(new TraceSink()).run();
+  };
+  type Call = (id: string, detail: object) => void;
+  await assert.rejects(run([words]), /write narrative/);
+  await assert.rejects(run(() => [words]), /synchronously/);
+  await assert.rejects(run(function* () { yield words; }), /synchronously/);
+  await assert.rejects(run((say: Call) => { say('a', words); say('a', words); }), /unique/);
+  await assert.rejects(run((say: Call) => say('a', { ...words, id: 'b' })), /unexpected id/);
+  await assert.rejects(run((say: Call) => say('a', { ...words, add: {} })), /unexpected add/);
 });

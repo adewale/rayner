@@ -1,6 +1,6 @@
 import { Scene, Rectangle, renderFrame } from 'rayner';
-import { explain, stage } from 'rayner/explain';
-import { traceScene, loadProject } from 'rayner/testing';
+import { explain } from 'rayner/explain';
+import { stage, traceScene, loadProject } from 'rayner/testing';
 import type { TraceOf } from 'rayner/testing';
 import type { SceneClass } from 'rayner';
 
@@ -174,78 +174,60 @@ const raw = new Scene({ async frame() {} });
 raw.state.count;
 void [MissingState, IncompleteShown, Uninitialized, dictionary, raw];
 
-// A standalone observation can have any shape. A snapshot must still fit
-// the model if the author moves the drawing onto a single step.
-explain({
-  model: () => ({ count: 1, unit: 'tokens' }),
-  async narrative(s) {
-    const words = { id: 'one', title: 'One', caption: 'One token.' };
-    await s.present([{ ...words, example: { note: 'separate' } }]);
-    await s.present([{ ...words, state: { count: 2, unit: 'tokens' }, draw: st => new Rectangle({ width: st.count }) }]);
-    // @ts-expect-error a replacement still needs the unit
-    await s.present([{ ...words, state: { count: 3 } }]);
-    // @ts-expect-error a pin cannot silently replace a model field
-    await s.present({ ...words, change: { pin: 'new' } });
-    await s.present({ ...words, change: { count: 3 } });
-  },
-});
-
-// The same drawing can survive its neighbours changing, with no view handle.
+// A standalone illustration is independent. Replacing state still needs every field.
 const bar = (state: { count: number }) => new Rectangle({ width: state.count });
 const mark = (state: { count: number }) => new Rectangle({ height: state.count });
+const words = { title: 'One', caption: 'One token.' };
 explain({
-  model: () => ({ count: 1 }),
-  narrative: [
-    { id: 'one', title: 'One', caption: 'One bar.', draw: bar },
-    { id: 'two', title: 'Two', caption: 'Compare width and height.', draw: [bar, mark], change: { count: 2 } },
-  ],
-});
-explain({
-  async narrative(s) {
-    // @ts-expect-error the stage no longer has a separate step builder
-    await s.step({ id: 'one', title: 'One', caption: 'One.' });
-    // A prepared list is data for the narrative. Constructing it cannot start playback.
-    // @ts-expect-error a group of steps is not an imperative playback promise
-    const playing: Promise<void> = s.steps([]);
-    void playing;
+  model: () => ({ count: 1, unit: 'tokens' }),
+  narrative(say) {
+    say('aside', { ...words, example: { note: 'separate' } });
+    say('two', { ...words, state: { count: 2, unit: 'tokens' }, draw: st => new Rectangle({ width: st.count }) });
+    // @ts-expect-error a replacement still needs the unit
+    say('three', { ...words, state: { count: 3 } });
+    // @ts-expect-error a pin cannot silently replace a model field
+    say('pin', { ...words, change: { pin: 'new' } });
+    say('four', { ...words, change: { count: 3 } });
+    // @ts-expect-error playback belongs to the player
+    this.play();
+    // @ts-expect-error no separate step builder
+    say.step(words);
+    // @ts-expect-error the author cannot schedule a group
+    say.steps([]);
+    // @ts-expect-error the author cannot obtain a drawing handle
+    say.present(words);
   },
 });
 const illustration: import('rayner/explain').StagedStep<{ count: number }> = {
   id: 'count', title: 'A sample', caption: 'One bar.', example: { count: 1 }, draw: bar,
 };
 void illustration;
+explain({
+  model: () => ({ count: 1 }),
+  narrative(say) {
+    say('one', { ...words, draw: bar });
+    say('two', { ...words, draw: [bar, mark], change: { count: 2 } });
+    say('slide', { ...words, stateAt: t => ({ count: 1 + t }) });
+    say('more', { ...words, events: ['more'], next: (st: { count: number }) => ({ count: st.count + 1 }) });
+    say('aside', { ...words, example: { count: 2 }, draw: bar });
+    // @ts-expect-error a step cannot invent the outcome of a reader action
+    say('try', { ...words, events: ['more'], next: () => ({ count: 2 }), state: { count: 3 } });
+    // @ts-expect-error sample and drawing must agree even in a mixed narrative
+    say('bad', { ...words, example: { label: 'value' }, draw: bar });
+    // @ts-expect-error a control can only send events defined at that stop
+    say('try', { ...words, events: ['more'] as const, next: st => st, send: ['less'] as const });
+  },
+});
+explain({
+  // @ts-expect-error narratives are functions
+  narrative: [{ id: 'bad', ...words, example: { label: 'value' }, draw: bar }],
+});
 
 explain({
-  model: () => ({ count: 1 }),
-  async *narrative() {
-    const simple = { id: 'one', title: 'One', caption: 'A single bar.' };
-    yield { ...simple, draw: st => new Rectangle({ width: st.count }) };
-    yield { ...simple, stateAt: t => ({ count: 1 + t }) };
-    yield { ...simple, events: ['more'], next: st => ({ count: st.count + 1 }) };
-    yield { ...simple, example: { count: 2 }, draw: bar };
-  },
+  // @ts-expect-error returning data would silently discard the argument
+  narrative() { return [{ id: 'one', ...words }]; },
 });
 explain({
-  model: () => ({ count: 1 }),
-  // @ts-expect-error a step cannot invent the outcome of a reader action
-  async *narrative() {
-    yield { id: 'try', title: 'Try', caption: 'Choose.', events: ['more'], next: () => ({ count: 2 }), state: { count: 3 } };
-  },
-});
-explain({
-  // @ts-expect-error sample and drawing must agree about the input
-  async *narrative() {
-    yield { id: 'bad', title: 'Bad', caption: 'Missing count.', example: { label: 'value' }, draw: bar };
-  },
-});
-explain({
-  model: () => ({ count: 1 }),
-  // @ts-expect-error a control can only send events defined at that stop
-  async *narrative() {
-    yield { id: 'try', title: 'Try', caption: 'Choose.', events: ['more'] as const, next: st => st, send: ['less'] as const };
-  },
-});
-explain({
-  // @ts-expect-error the same input check applies to a mixed list
-  narrative: [{ id: 'bad', title: 'Bad', caption: 'Missing count.', example: { label: 'value' }, draw: bar }],
+  // @ts-expect-error a generator is not an executable synchronous narrative
+  *narrative() { yield { id: 'one', ...words }; },
 });

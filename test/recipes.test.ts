@@ -157,7 +157,7 @@ test('invariant recipe: the sampled orbit holds its claim on every frame, the mo
 
 test('a claim that reads a misspelt key finds nothing on every frame: it is reported as vacuous, not as held', async () => {
   const { Scene, Dot } = await import('rayner');
-  const { stage } = await import('rayner/explain');
+  const { stage } = await import('rayner/testing');
   class Misspelt extends Scene {
     override state = { angle: 0 };
     override async construct() {

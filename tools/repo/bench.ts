@@ -44,10 +44,10 @@ if (!Number.isFinite(cpu) || cpu < 1) throw new Error('--cpu must be finite and 
 // Playwright waits through Node timers, which reset an overflowing delay to 1 ms.
 if (!Number.isFinite(readMs) || readMs < 0 || readMs > 2_147_483_647) throw new Error('--read-ms must be finite and between 0 and 2147483647');
 // Reject malformed options before loading the catalogue and its rendering dependencies.
-const invalidSelection = '--explainers must name distinct catalog entries';
+const invalidSelection = '--explainers must name distinct lessons or test fixtures';
 if (new Set(ids).size !== ids.length || ids.some(id => !id || id.includes('/'))) throw new Error(invalidSelection);
-const { EXPLAINERS } = await import('../../scenes/explainers/catalog.ts');
-if (ids.some(id => !EXPLAINERS.some(e => e.id === id))) throw new Error(invalidSelection);
+const { TEST_SCENES } = await import('../../test/lib/scene-inventory.ts');
+if (ids.some(id => !TEST_SCENES.some(e => e.id === id))) throw new Error(invalidSelection);
 const [{ launch }, { ROOT }, { serve }, { measure }, { PHONE_VIEWPORT: VIEWPORT }] = await Promise.all([
   import('../lib/browser.ts'), import('../lib/explain-project.ts'), import('../lib/explain-serve.ts'),
   import('./lib/bench-measure.ts'), import('../lib/review-sizes.ts'),

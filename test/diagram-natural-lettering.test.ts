@@ -146,7 +146,7 @@ test('requested natural faces and rich cuts use independent HarfBuzz advances th
   const directory = await mkdtemp(join(tmpdir(), 'rayner-natural-fonts-'));
   try {
     const source = 'graph LR\nA[WWWWWWWWWWWW] -->|sends| B[iiiiiiiiiiii]\nB --> C["<b>Bold</b> <i>Italic</i>"]\nC --> D[Ink]\nD --> E[Paper]';
-    const scene = `import{Scene}from'rayner';import{stage}from'rayner/explain';export default class Natural extends Scene{static meta={id:'natural',lettering:{faces:{sans:'eb-garamond'},styles:['bold','italic']}};async construct(){const s=stage(this,{heading:false});await this.step('one');await s.show({source:${JSON.stringify(source)},style:'pen-and-ink',lettering:'natural'});}}`;
+    const scene = `import{Scene}from'rayner';import{stage}from'rayner/testing';export default class Natural extends Scene{static meta={id:'natural',lettering:{faces:{sans:'eb-garamond'},styles:['bold','italic']}};async construct(){const s=stage(this,{heading:false});await this.step('one');await s.show({source:${JSON.stringify(source)},style:'pen-and-ink',lettering:'natural'});}}`;
     await writeFile(join(directory, 'scene.ts'), scene);
     const captured = await collectProject(directory, { refresh: true });
     const snapshot = Object.values(captured.store)[0]!;

@@ -1,8 +1,8 @@
 # Rayner
 
-Rayner turns a working model into a story people can follow, pause and explore. Sometimes the picture should stay still while the reader sees a second reason in it.
+Rayner turns a tested model into an animated explanation. Readers can step, scrub and try a move in one embeddable player.
 
-Test a TypeScript model against the system you’re explaining. Rayner draws its state and animates what changes. Readers can follow the story, try their own moves and share the moment that surprised them. The result is one interactive HTML page, with no runtime network requests.
+Write the narrative as TypeScript. Choose the pictures and what to notice. Rayner keeps them in sync. A machine-readable trace records what happened at each stop, so a test can challenge a claim independently of the animation. The result is one interactive HTML page, with no runtime network requests.
 
 **Why does Python leave a marker when you delete a dictionary entry?** Without it, a search for key 8 would stop at slot 0 and miss the pear in slot 1. [Try the lookup](https://oshineye.dev/projects/rayner/python-dict) and switch to key 16. The [model test](https://github.com/adewale/rayner/blob/main/scenes/explainers/python-dict/model.test.ts) compares the model with CPython’s actual storage.
 
@@ -69,22 +69,20 @@ The author directs attention. At the corner of the gap, the story pairs the orig
 
 To [change one assumption](docs/VIEWS.md#change-one-assumption), the analemma uses `change: { eccentricity: 0 }`. Earth’s orbit becomes circular. Its axis keeps the same tilt. Which part of the figure eight survives?
 
-To [introduce a second picture later](docs/VIEWS.md#selecting-pictures), go from `draw: original` to `draw: [original, rearranged]`. Reuse the original function to keep its picture on screen. For a [reveal within a single step](docs/VIEWS.md#between-other-animations), use `yield { add: rearranged }` inside `async *narrative()`. To return to the first picture, `yield { draw: original }`. Rayner keeps the original in place and retires its neighbour. For a [sunset](docs/VIEWS.md#one-clock-several-pictures), pick the street, map and graph once. The next step can advance the clock with `stateAt` or let readers control it with `events` and `next`. Give a change its own `id` when a reader will want to pause, compare or link to it.
+For a [sunset](docs/VIEWS.md#one-clock-several-pictures), pick the street, map and graph once. The next step can advance the clock with `stateAt` or let readers control it with `events` and `next`. Give a change its own link when a reader will want to pause, compare or revisit it.
 
 ## Start with what you have
 
-**State → operation → new state → observable difference.** For a first picture, give each step a stable link name, a title, a caption and the values the reader needs. To try a shorter version of the [sorting starter](scenes/tutorial/sort/scene.ts), keep everything through the line that sets `numeric` in `narrative()` and replace the rest of that method with this code.
+**State → operation → new state → observable difference.** For a first picture, give each step a stable link name, a title, a caption and the values the reader needs. To try a shorter version of the [sorting starter](scenes/tutorial/sort/scene.ts), keep everything through the line that sets `numeric` in `narrative(say, options)` and replace the rest of that method with this code.
 
 ```ts
 const { result } = ordered(input, numeric);
 const Input = input.join(', ');
-return [
-  { id: 'predict', title: 'Sort these numbers', caption: 'Where will the largest number first appear?',
-    example: { Input } },
-  { id: 'result', title: 'Read the new order',
-    caption: 'By default, sort() compares strings. Switch the comparison rule. Where does the largest number first appear?',
-    example: { Input, Result: result.join(', ') } },
-];
+say('predict', { title: 'Sort these numbers', caption: 'Where will the largest number first appear?',
+  example: { Input } });
+say('result', { title: 'Read the new order',
+  caption: 'By default, sort() compares strings. Switch the comparison rule. Where does the largest number first appear?',
+  example: { Input, Result: result.join(', ') } });
 ```
 
 Rayner draws and describes the rows and updates the card between steps. The full starter adds the comparison keys and prediction buttons. Keep both IDs so existing step links still work.
@@ -97,8 +95,8 @@ Use `example` for a self-contained illustration. When one moment affects the nex
 | --- | --- | --- |
 | A function and example inputs | Predict the result. Change one argument and compare. | [JavaScript sorting](scenes/tutorial/sort) |
 | [A recorded execution trace](docs/WORKED-EXAMPLES.md#recorded-trace) | Replay three requests. Which one changes at twice the refill rate? | [A burst of requests](https://github.com/adewale/rayner/blob/main/scenes/explainers/token-bucket/fixtures/token-bucket-xtime.json) and [the rate limiter](https://github.com/adewale/rayner/tree/main/scenes/explainers/token-bucket) |
-| [A Mermaid diagram and a sequence of changes](docs/WORKED-EXAMPLES.md#mermaid-route) | Follow a request, then change one hop in the [captured diagram](docs/REFERENCE.md#diagrams). | [Cache hits and misses](https://github.com/adewale/rayner/blob/main/scenes/explainers/mr-cache/scene.ts) |
-| [A before-and-after code diff](docs/WORKED-EXAMPLES.md#code-diff) | Change a limit. Which input gets a different answer? | [A cache changes the request path](https://github.com/adewale/rayner/tree/main/scenes/explainers/mr-cache) |
+| [A route through a cache](docs/WORKED-EXAMPLES.md#cache-route) | Follow a request, then change one hop. | [Git branches](https://github.com/adewale/rayner/blob/main/scenes/explainers/git-branches/scene.ts) |
+| [A before-and-after code diff](docs/WORKED-EXAMPLES.md#code-diff) | Change a limit. Which input gets a different answer? | [A unified diff](https://github.com/adewale/rayner/tree/main/scenes/explainers/unified-diff) |
 
 ## What can a reader do?
 
@@ -106,7 +104,7 @@ In [Latest Search](https://oshineye.dev/projects/rayner/latest-search), can a pa
 
 **How do you move a tower when you can only move one disk at a time?** In [Hanoi](docs/WORKED-EXAMPLES.md#explore-a-puzzle), start with the biggest disk. It needs an empty landing spot on C. To uncover it on A, where must the other disks go? Follow the smaller tower on its two trips, then try your own route.
 
-The [scene](scenes/tutorial/hanoi/scene.ts) gives `steps` one [drawing](scenes/tutorial/hanoi/picture.ts) and the moves to play. The same [rules](scenes/tutorial/hanoi/model.ts) decide what happens when you take over. Drag the slider through the seven moves of the three-disk puzzle. Previous and Next take you between the four main stops. [See how Rayner chooses what a reader can stop on](docs/VIEWS.md#what-should-a-reader-be-able-to-stop-on). [From a card to an animated model](docs/DOMAIN-MODEL.md)
+The [scene](scenes/tutorial/hanoi/scene.ts) gives Rayner one [drawing](scenes/tutorial/hanoi/picture.ts) and the moves to play. The same [rules](scenes/tutorial/hanoi/model.ts) decide what happens when you take over. Drag the slider through the seven moves of the three-disk puzzle. Previous and Next take you between the four main stops. [See how Rayner chooses what a reader can stop on](docs/VIEWS.md#what-should-a-reader-be-able-to-stop-on). [From a card to an animated model](docs/DOMAIN-MODEL.md)
 
 ## How are you working?
 
@@ -136,4 +134,4 @@ Run `npm run check` and `npm test`. See [testing](docs/TESTING.md) for browser a
 
 ## License and attribution
 
-Rayner is [MIT](LICENSE), maintained by [Ade Oshineye](https://github.com/adewale), and forked from Ivar Vong’s [Lantern](https://github.com/ivarvong/lantern) at `2c7bad5`. [Upstream](docs/UPSTREAM.md) records the engine changes. Embedded font and glyph notices ship in `vendor/licenses/`. Neither Lantern nor Agentic Mermaid endorses this fork.
+Rayner is [MIT](LICENSE), maintained by [Ade Oshineye](https://github.com/adewale), and forked from Ivar Vong’s [Lantern](https://github.com/ivarvong/lantern) at `2c7bad5`. [Compare the two approaches](docs/UPSTREAM.md#directing-a-performance-in-rayner-and-lantern). Embedded font and glyph notices ship in `vendor/licenses/`. Neither Lantern nor Agentic Mermaid endorses this fork.

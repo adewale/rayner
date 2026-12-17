@@ -17,7 +17,7 @@ after(() => rm(folder, { recursive: true, force: true }));
 async function watchingProject() {
   const dir = join(folder, 'watching');
   await mkdir(dir);
-  await writeFile(join(dir, 'scene.ts'), `import{Scene,Text}from'rayner';import { stage } from 'rayner/explain';import { settingsOf } from 'rayner/testing';
+  await writeFile(join(dir, 'scene.ts'), `import{Scene,Text}from'rayner';import { stage, settingsOf } from 'rayner/testing';
 export default class Watching extends Scene{static meta={watch:[{source:'model',key:'count',label:'Count'}]};
 static settings=[{id:'size',label:'Size',default:'small',options:[{value:'small',label:'Small'},{value:'large',label:'Large'}]}];
 async construct(){const s=stage(this);const size=settingsOf(this).size;this.state.count=0;this.state.points=[[0,0],[1,1]];

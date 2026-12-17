@@ -1,6 +1,7 @@
 import { frames as readerFrames } from './picture.ts';
 import { Arrow, Create } from '../../../src/index.ts';
-import { explain, setting, regionBox, having } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting, regionBox, having } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
 import type { DiagramPicture } from '../../../explain/index.ts';
 import {
@@ -29,7 +30,7 @@ type PasswordState = {
   childEnv?: Record<string, string>;
 };
 
-export default explain({
+export default production({
   meta: {
     sources: [
       `${SOURCE}/src/discover.ts`,
@@ -53,7 +54,7 @@ export default explain({
   headingSize: 0.6, style: STYLE,
   model: (): PasswordState => ({}),
   shown: {} as DiagramPicture,
-  async *narrative(s, options) {
+  async *construct(s, options) {
     const hot = s.look.emphasis;
     const items = options.credential === 'rotated' ? ROTATED : ITEMS;
     const found = find(QUERIES, items),

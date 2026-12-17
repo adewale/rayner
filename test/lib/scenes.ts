@@ -12,7 +12,7 @@ import type { Box, Mobject, SceneClass } from '../../src/index.ts';
 import { labelOf } from '../../explain/labels.ts';
 import { Card } from '../../explain/panels.ts';
 import { toView } from '../../app/embed-closeup.ts';
-import { EXPLAINERS } from '../../scenes/explainers/catalog.ts';
+import { TEST_SCENES } from './scene-inventory.ts';
 import { collectProject, defaultScenario, loadScene, readSnapshots, ROOT } from '../../tools/lib/explain-project.ts';
 import {adoptExplainer, bindSnapshots, resolveSettings} from '../../explain/internal.ts';
 import {withSettings} from '../../explain/testing.ts';
@@ -85,7 +85,7 @@ export const explainer = (id: string): Promise<SceneClass> => {
 // began before lettering was installed; test/lettering-race.test.ts.)
 export const explainers = async (): Promise<[string, SceneClass][]> => {
   const all: [string, SceneClass][] = [];
-  for (const { id } of EXPLAINERS) all.push([id, await explainer(id)]);
+  for (const { id } of TEST_SCENES) all.push([id, await explainer(id)]);
   return all;
 };
 

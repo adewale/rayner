@@ -4,8 +4,8 @@ import { shaperFor, Text } from '../../../src/index.ts';
 import { loadFonts } from '../../../explain/testing.ts';
 import GlyphExplainer from './scene.ts';
 import { readFileSync } from 'node:fs';
-import { withIntent } from '../../../explain/testing.ts';
-import { stage, type ExplainerMeta } from '../../../explain/index.ts';
+import { stage, withIntent } from '../../../explain/testing.ts';
+import type { ExplainerMeta } from '../../../explain/index.ts';
 import { frames } from './picture.ts';
 
 // The scene's metadata with its script's intent adopted, as the command adopts it.

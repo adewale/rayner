@@ -3,12 +3,12 @@
 // anchor, registers no updater (so seeks skip its frames), and the picture at
 // every step is what the state renders (the fidelity helper).
 import { test } from 'node:test';
-import type { Stage } from '../explain/index.ts';
+import type { Stage } from '../explain/testing.ts';
 import type { SyncOptions } from '../explain/view.ts';
 import { ViewSync } from '../explain/view.ts';
-import { having, stage } from '../explain/index.ts';
+import { having } from '../explain/index.ts';
 import { view } from '../explain/view.ts';
-import type { View } from '../explain/index.ts';
+import type { View } from '../explain/testing.ts';
 import { card, described, emphasised } from '../explain/drawing.ts';
 import { emphasisOf, partsSeen } from '../explain/look.ts';
 import type { Card } from '../explain/drawing.ts';
@@ -17,7 +17,7 @@ import { Scene, Group, Text, DecimalNumber, Rectangle, Circle, Animation, FadeIn
 import { StringSink } from '../src/svg.ts';
 import { renderFrame } from '../src/timeline.ts';
 import { SnapshotSink } from '../src/svg.ts';
-import { loadFonts, assertViewFollowsState } from '../explain/testing.ts';
+import { stage, loadFonts, assertViewFollowsState } from '../explain/testing.ts';
 import { viewMismatch } from '../explain/internal.ts';
 import { MotionSink, analyzeMotion } from '../src/internal.ts';
 import { perf } from '../src/perf.ts';

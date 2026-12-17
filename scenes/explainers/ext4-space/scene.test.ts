@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { diagramOf, loadProject, loadSnapshots } from '../../../explain/testing.ts';
-import type { DiagramSnapshot, View } from '../../../explain/index.ts';
+import type { DiagramSnapshot } from '../../../explain/index.ts';
+import type { View } from '../../../explain/testing.ts';
 import Ext4Space from './scene.ts';
 import { TiB, space } from './model.ts';
 

@@ -4,7 +4,7 @@ Read this to draw, animate, inspect or extend a scene without the publishing
 workflow. The [tutorial](TUTORIAL.md) covers authoring an explainer, and
 [extension recipes](EXTENDING.md) give runnable examples. Every name below is a
 public export of `rayner` unless another entry point is shown: traces and sampling an
-animation are `rayner/testing`, and `view` is `rayner/explain`.
+animation are in `rayner/testing`.
 
 ## The model
 
@@ -161,7 +161,7 @@ find them, so code compiled to emulate `#` members another way still fails at th
 static `#` member lives on the class and is copied with nothing. The engine's own mobject classes keep
 theirs in ordinary fields or under symbols, and `test/core.test.ts` copies each exported one, plays
 the copy and finds it drawn as the original, and the original unchanged by a change to the copy. A custom composite should expose its
-parts through getters into its own children, as [StatusBadge](../recipes/extensions.ts)
+parts through getters into its own children, as [StatusBadge](https://github.com/adewale/rayner/blob/main/recipes/extensions.ts)
 does. If it stores named child references, override the protected hook
 `rebindReferences(source, map)` so the clone names its children, not the original's.
 Override `copyData(source)`, also protected, for mutable data inside a field (its own points,
@@ -188,6 +188,9 @@ animation extends to animate its `mobject`; `ScheduledAnimation` names either.
 `new Transform(m, target, { replace })` morphs `m` into its `target`: each frame
 sets it between the two with `m.interpolate(start, end, alpha)`, each point travelling in a
 straight line, and with `replace: true` the scene holds `target` in `m`'s place afterwards.
+
+Use `rateFunc: linear` when equal time intervals should cover equal fractions of a move.
+Use `rateFunc: smooth` to accelerate out of one resting position and slow down at the next.
 
 A custom animation extends `Animation`. Its `mobject` is what it animates, and `runTime`,
 `rateFunc` (a `RateFunc`, from the fraction of the run time elapsed to progress), `lagRatio`
@@ -286,7 +289,7 @@ waiting last member of no run time begins and finishes as the play finishes.
 Capture starting values when an animation **begins**, not when it is constructed.
 Earlier members of a `Succession` may change them. Define intermediate geometry
 from that captured start and alpha rather than adding a per-frame displacement.
-[FollowAngle](../recipes/continuous.ts) demonstrates the extension contract.
+[FollowAngle](https://github.com/adewale/rayner/blob/main/recipes/continuous.ts) demonstrates the extension contract.
 
 The default frame rate, `scene.fps`, is 30, and the constructor refuses one outside
 (0, 240]: a trace keeps times to 1 ms, and up to 240 fps that still finds the frame.

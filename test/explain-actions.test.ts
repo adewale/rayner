@@ -6,8 +6,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene, Succession, FadeIn, FadeOut, Circle, Rectangle, AnimationGroup } from '../src/index.ts';
 import { NullSink } from '../src/timeline.ts';
-import { loadFonts } from '../explain/testing.ts';
-import { stage, Diagram, having } from '../explain/index.ts';
+import { stage, loadFonts } from '../explain/testing.ts';
+import { Diagram, having } from '../explain/index.ts';
 import type { DiagramSnapshot } from '../explain/index.ts';
 import { diagramKey, snapshotResolver, useDiagrams } from '../explain/diagram-snapshot.ts';
 import { fixedSnapshot, square } from './lib/random-snapshot.ts';
@@ -170,7 +170,7 @@ test('opening and closing listeners can plan and play actions in their named ste
   class Listeners extends Scene {
     override async construct() {
       const s = stage(this, { heading: false });
-      let enter: import('../explain/index.ts').Action | undefined;
+      let enter: import('../explain/testing.ts').Action | undefined;
       this.onStep(() => { enter = s.present({ add: circle }); });
       await s.clear(); // Begin tracking before the first named step.
       await this.step('one');

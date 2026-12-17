@@ -1,24 +1,6 @@
-// The export rule as data (docs/ENGINE.md, "Public names" and "What stays in the public API"). Every
-// public name of every entry point needs a reason to be public, and the reason is computed where it can be:
-//
-//   used      an explainer, a tutorial scene, the worked examples’ printed kit example or a recipe imports
-//             it and uses it, found from their imports. Nothing is written down.
-//   tooling   it lives in rayner/testing, and test/public-names.json says who outside a scene
-//             uses it and for what (`tooling`): an author's tests and tools. Every name in that entry
-//             point needs this written reason, and no other name may have one: living in the tooling
-//             entry point is not by itself a reason to be public.
-//   kept      nothing above uses it, and test/public-names.json
-//             says why it stays public all the same (`reason`) and names a
-//             guide section that teaches it and a test that runs it (`guide` and `test`), which must
-//             exist and mention the name. docs/ENGINE.md renders these exceptions as a table.
-//
-// So the ledger lists only names that say something no import can: a `tooling` reason, a `reason`
-// with its `guide` and `test` for an unused name, optional rationale for a used name, or a `check`, what
-// `rayner check` verifies about the name, led by the check's name in the
-// reference's Checks table ("Views: ..."). The same file holds the rows of the reference's engine
-// features table, the skill's examples table and the feature index (docs/FEATURE-TOUR.md), which are
-// rendered from it, with what their scenes use computed from the same usage, so none can go stale
-// (test/public-names.test.ts).
+// Author purpose and example usage answer separate questions (docs/ENGINE.md, "Public names").
+// Every exported value needs a written reason, independent of which examples happen to use it.
+// Imports and code patterns provide the evidence for example links in the generated tables.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -30,11 +12,7 @@ import { ROOT } from '../../lib/roots.ts';
 export { ROOT };
 export const LEDGER = 'test/public-names.json';
 
-/**
- * What the ledger says about a name: who uses it as tooling and for what (only in the tooling entry
- * point), its design rationale (`reason`, required when no example uses it), where it
- * is taught (a guide section and a test), and what check verifies it.
- */
+/** The author task, guide and test for a value, or the external test or tool that needs it. */
 export interface NameEntry { tooling?: string; reason?: string; guide?: string; test?: string; check?: string }
 const KEYS = ['tooling', 'reason', 'guide', 'test', 'check'];
 
@@ -100,9 +78,13 @@ export async function publicNames(root = ROOT): Promise<Map<string, string[]>> {
  */
 export function users(root = ROOT): Map<string, string[]> {
   const out = new Map<string, string[]>();
-  for (const [dir, prefix] of [['scenes/explainers', ''], ['scenes/tutorial', 'tutorial/']] as const)
-    for (const id of readdirSync(join(root, dir)).sort())
-      if (existsSync(join(root, dir, id, 'scene.ts'))) out.set(prefix + id, closure(join(root, dir, id, 'scene.ts'), join(root, 'scenes')));
+  // Retired explainers may still be present as fixtures. Only catalogued scenes supply public examples.
+  const scene = (dir: string, id: string, key: string) => {
+    const file = join(root, 'scenes', dir, id, 'scene.ts');
+    if (existsSync(file)) out.set(key, closure(file, join(root, 'scenes')));
+  };
+  for (const id of EXPLAINERS.map((e) => e.id).sort()) scene('explainers', id, id);
+  for (const id of readdirSync(join(root, 'scenes/tutorial')).sort()) scene('tutorial', id, `tutorial/${id}`);
   const printed = [...readFileSync(join(root, WORKED_EXAMPLES), 'utf8').matchAll(PRINTED)].map(([, code], i) => {
     const file = join(root, `${WORKED_EXAMPLES}#example-${i + 1}.ts`);
     parsed.set(file, ts.createSourceFile(file, code!, ts.ScriptTarget.Latest, true));
@@ -265,47 +247,37 @@ export function classOf(u: Usage, entry: string, name: string): NameClass {
   return usersOf(u, name, entry).length ? 'used' : 'unused';
 }
 
-/** Why `name` in `entry` is public: tooling (with its written reason), used (by whom), kept (with a written reason), or nothing. */
-export function reasonOf(ledger: Ledger, u: Usage, entry: string, name: string): 'tooling' | 'used' | 'kept' | 'NONE' {
+/** Which task needs this export? Its users are deliberately absent from this decision. */
+export function reasonOf(ledger: Ledger, entry: string, name: string): string | undefined {
   const r = ledger.names[entry]?.[name];
-  if (TOOLING.has(entry)) return r?.tooling?.trim() ? 'tooling' : 'NONE';
-  if (usersOf(u, name, entry).length) return 'used';
-  return r?.reason?.trim() ? 'kept' : 'NONE';
+  const reason = TOOLING.has(entry) ? r?.tooling : r?.reason;
+  return typeof reason === 'string' ? reason.trim() || undefined : undefined;
 }
 
-/**
- * Everything wrong with the ledger, as sentences: an empty list when every public name has a live reason.
- * `exports` stands in for what the entry points export, as a test of a new export does.
- */
-export async function problems(ledger: Ledger, root = ROOT, u: Usage = usage(root), exports?: Map<string, string[]>): Promise<string[]> {
+// Export admission takes only the written ledger and the package surface. Usage belongs to the
+// separate example checks below, so it cannot provide an alternate path to admission.
+function exportProblems(ledger: Ledger, root: string, exported: Map<string, string[]>): string[] {
   const out: string[] = [];
-  const exported = exports ?? await publicNames(root);
+  const sections = new Map<string, string | undefined>();
   const sources = entryPoints(root);
   const checks = checkNames(root);
   for (const [entry, names] of exported)
     for (const name of names) {
-      if (reasonOf(ledger, u, entry, name) !== 'NONE') continue;
-      const stop = `or stop exporting it from ${sources.get(entry)}`;
-      out.push(TOOLING.has(entry)
-        ? `${name} (${entry}) has no reason to be public: ${entry} is tooling, and ${LEDGER} gives it no tooling reason (who uses it outside a scene, and for what); add one there, ${stop}`
-        : `${name} (${entry}) has no reason to be public: no explainer, tutorial scene or recipe uses it; use it in one, give it a reason in ${LEDGER} with the guide and test that teach it, ${stop}`);
+      if (reasonOf(ledger, entry, name)) continue;
+      const what = TOOLING.has(entry) ? 'which test or tool needs it and why' : 'what an author needs it for, independently of examples';
+      out.push(`${name} (${entry}) has no reason to be public: record ${what} in ${LEDGER}, or stop exporting it from ${sources.get(entry)}`);
     }
   for (const [entry, names] of Object.entries(ledger.names)) {
     if (!exported.has(entry)) { out.push(`${LEDGER} lists ${entry}, which is not an entry point`); continue; }
     for (const [name, r] of Object.entries(names)) {
       const at = `${name} (${entry})`;
       if (!exported.get(entry)!.includes(name)) { out.push(`${at} is in ${LEDGER} but ${entry} does not export it`); continue; }
-      // Users are computed; a written rationale may remain after a name gains users.
       for (const key of Object.keys(r)) if (!KEYS.includes(key)) out.push(`${at}: ${key} is not part of a ledger entry (${KEYS.join(', ')})`);
-      if (r.tooling !== undefined && !TOOLING.has(entry))
-        out.push(`${at}: only a name in ${[...TOOLING].join(' or ')} is tooling; a name in ${entry} is used by a scene or kept with a reason`);
-      else if (r.tooling !== undefined && !r.tooling.trim())
-        out.push(`${at}: its tooling reason must not be empty`);
-      if (r.reason !== undefined) {
-        const who = usersOf(u, name, entry);
-        if (TOOLING.has(entry)) out.push(`${at}: a tooling name says why it is public in its tooling reason, not a reason`);
-        else if (!r.reason.trim()) out.push(`${at}: its reason must not be empty`);
-        if (!TOOLING.has(entry) && !who.length && (r.guide === undefined || r.test === undefined)) out.push(`${at}: a name kept with a reason is taught by a guide section and run by a test; name both`);
+      if (TOOLING.has(entry)) {
+        if (r.reason !== undefined) out.push(`${at}: a tooling name needs a tooling reason instead of an author reason`);
+      } else {
+        if (r.tooling !== undefined) out.push(`${at}: only a name in ${[...TOOLING].join(' or ')} is tooling`);
+        if (r.guide === undefined && r.test === undefined) out.push(`${at}: name a guide section and a test for this author task`);
       }
       if ((r.guide === undefined) !== (r.test === undefined)) out.push(`${at}: a name is taught by a guide section and a test, both`);
       if (r.guide !== undefined && r.test !== undefined) {
@@ -313,7 +285,8 @@ export async function problems(ledger: Ledger, root = ROOT, u: Usage = usage(roo
         const path = join(root, doc);
         if (!anchor || !existsSync(path)) out.push(`${at}: its guide ${r.guide} does not exist`);
         else {
-          const text = section(readFileSync(path, 'utf8'), anchor);
+          if (!sections.has(r.guide)) sections.set(r.guide, section(readFileSync(path, 'utf8'), anchor));
+          const text = sections.get(r.guide);
           if (text === undefined) out.push(`${at}: ${doc} has no section #${anchor}`);
           else if (!word(name).test(text)) out.push(`${at}: ${r.guide} does not mention it`);
         }
@@ -329,10 +302,17 @@ export async function problems(ledger: Ledger, root = ROOT, u: Usage = usage(roo
       }
     }
   }
-  // The camera on a stage moves by s.focus, which keeps the heading on screen; frame.animate moves the picture and leaves the heading behind.
-  const staged = ['stage', 'explain'].flatMap(name => [...usersOf(u, name, 'rayner/explain')]);
-  for (const who of new Set(staged))
-    if (/\bframe\.animate\b/.test(u.code.get(who) ?? '')) out.push(`${who} moves the camera with frame.animate on a stage; use s.focus, which keeps the heading on screen (docs/CAMERA.md)`);
+  return out;
+}
+
+export async function problems(ledger: Ledger, root = ROOT, u: Usage = usage(root), exports?: Map<string, string[]>): Promise<string[]> {
+  const exported = exports ?? await publicNames(root);
+  const out = exportProblems(ledger, root, exported);
+  // A direct camera move would leave the heading behind, including in custom catalog productions.
+  const authors = new Set(usersOf(u, 'explain', 'rayner/explain'));
+  const staged = new Set([...authors, ...usersOf(u, 'stage', 'rayner/testing'), ...matching(u, '\\bproduction\\(')]);
+  for (const who of staged)
+    if (/\bframe\.animate\b/.test(u.code.get(who) ?? '')) out.push(`${who} moves the camera with frame.animate on a stage; keep the heading visible (docs/CAMERA.md)`);
   const scenes = new Set(u.code.keys());
   /** What a row of the examples or the feature index claims its scenes show, checked against what they use. */
   const claims = (at: string, row: { scenes: string[]; names: string[]; patterns?: Record<string, string> }, words: string) => {
@@ -348,7 +328,13 @@ export async function problems(ledger: Ledger, root = ROOT, u: Usage = usage(roo
       if ([...exported.values()].some((n) => n.includes(token!)) && !row.names.includes(token!) && !Object.keys(row.patterns ?? {}).some((l) => l.startsWith(token!)))
         out.push(`${at}: it names ${token} but does not list it in names, so nothing checks it`);
   };
-  for (const row of ledger.examples) claims(`examples "${row.explaining}"`, row, `${row.start} ${row.shows}`);
+  for (const row of ledger.examples) {
+    const at = `examples "${row.explaining}"`;
+    claims(at, row, `${row.start} ${row.shows}`);
+    if (!row.scenes.length) out.push(`${at}: name a working example`);
+    for (const s of row.scenes)
+      if (scenes.has(s) && !authors.has(s)) out.push(`${at}: ${s} does not use the public explain entry point`);
+  }
   const catalogued = new Set(EXPLAINERS.map((e) => e.id));
   for (const row of ledger.lookup) {
     const at = `lookup "${row.feature}"`;
@@ -398,7 +384,6 @@ function showing(u: Usage, row: LookupRow, scene: string): { name?: string; patt
 export const MARK = {
   features: ['<!-- generated from test/public-names.json by `node tools/repo/public-names.ts --write`: engine features -->', '<!-- end of generated engine features -->'],
   examples: ['<!-- generated from test/public-names.json by `node tools/repo/public-names.ts --write`: examples -->', '<!-- end of generated examples -->'],
-  exceptions: ['<!-- generated from test/public-names.json by `node tools/repo/public-names.ts --write`: kept with a reason -->', '<!-- end of generated kept names -->'],
   lookup: ['<!-- generated from test/public-names.json by `node tools/repo/public-names.ts --write`: feature index -->', '<!-- end of generated feature index -->'],
 } as const;
 
@@ -449,20 +434,6 @@ export function lookupTable(ledger: Ledger, u: Usage, root = ROOT): string {
   ].join('\n');
 }
 
-/** The names kept public with a written reason, each with why it stays and where it is taught. */
-export function exceptionsTable(ledger: Ledger, u: Usage): string {
-  const rows: string[] = [];
-  for (const [entry, names] of Object.entries(ledger.names))
-    for (const [name, r] of Object.entries(names))
-      if (r.reason !== undefined && reasonOf(ledger, u, entry, name) === 'kept') {
-        const [doc, anchor] = r.guide?.split('#') ?? [];
-        const guide = doc ? `[${doc.replace(/^docs\//, '')}${anchor ? `#${anchor}` : ''}](${doc.startsWith('docs/') ? doc.slice(5) : `../${doc}`}${anchor ? `#${anchor}` : ''})` : '';
-        rows.push(`| ${tick(name)} | ${tick(entry)} | ${r.reason.trim()} | ${guide}, ${tick(r.test ?? '')} |`);
-      }
-  if (!rows.length) return 'None: every public name outside `rayner/testing` has a user.';
-  return ['| Name | Entry point | Why it stays public | Taught and run by |', '| --- | --- | --- | --- |', ...rows].join('\n');
-}
-
 /** `markdown` with the region between `marks` replaced by `body`; throws when the marks are missing. */
 export function replaceRegion(markdown: string, marks: readonly [string, string], body: string): string {
   const a = markdown.indexOf(marks[0]), b = markdown.indexOf(marks[1]);
@@ -473,10 +444,9 @@ export function replaceRegion(markdown: string, marks: readonly [string, string]
 /** The documents the ledger renders into, as they should read. */
 export function rendered(ledger: Ledger, root = ROOT, u: Usage = usage(root)): Map<string, string> {
   const out = new Map<string, string>();
-  const reference = join(root, 'docs/REFERENCE.md'), skill = join(root, 'skills/rayner-explainers/SKILL.md'), engine = join(root, 'docs/ENGINE.md'), index = join(root, 'docs/FEATURE-TOUR.md');
+  const reference = join(root, 'docs/REFERENCE.md'), skill = join(root, 'skills/rayner-explainers/SKILL.md'), index = join(root, 'docs/FEATURE-TOUR.md');
   out.set(reference, replaceRegion(readFileSync(reference, 'utf8'), MARK.features, featuresTable(ledger, u)));
   out.set(skill, replaceRegion(readFileSync(skill, 'utf8'), MARK.examples, examplesTable(ledger)));
-  out.set(engine, replaceRegion(readFileSync(engine, 'utf8'), MARK.exceptions, exceptionsTable(ledger, u)));
   out.set(index, replaceRegion(readFileSync(index, 'utf8'), MARK.lookup, lookupTable(ledger, u, root)));
   return out;
 }

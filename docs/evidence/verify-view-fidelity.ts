@@ -24,7 +24,7 @@ for (const [damage, change] of Object.entries(changes)) {
   const folder = join(root, damage.toLowerCase());
   await mkdir(folder);
   await writeFile(join(folder, 'scene.ts'), `import {Scene,Group,Text,Polygon,toSvgString} from 'rayner';
-import { stage } from 'rayner/explain';
+import { stage } from 'rayner/testing';
 export default class Example extends Scene {
   state={n:1};
   async construct(){

@@ -1552,7 +1552,6 @@ type Example<T> = T extends object
   ? Still<T> | (T extends Record<keyof T, string | number | boolean | undefined> ? Omit<Still<T>, 'draw'> & { draw?: never } : never)
   : never;
 type Illustration<T, S> = (Example<T> & { stateAt?: never; runTime?: never }) | ([T] extends [S & object] ? Timed<T> : never);
-type Rows<T extends readonly object[], S> = { readonly [K in keyof T]: Illustration<T[K], S> };
 type Section = () => Promise<void>;
 interface Lists<S extends object, Sh extends object, Result> {
   /** Read named outcomes alongside the moves they explain. */
@@ -1598,25 +1597,55 @@ type Cue<S extends object, Sh extends object, Part = Mobject | Draw<S, Sh>> =
   | SelectionOf<Part>
   | (WithinStep & (Reveal<Part> | Update<S, Sh>))
   | Section;
-type Narrative<S extends object, Sh extends object, D extends readonly Setting[], T, Extra = never> =
-  T | ((this: SceneInputs<S, Sh>, s: Stage<S, Sh>, settings: Settings<D>) => T | Extra);
-type Content<S extends object, Sh extends object, D extends readonly Setting[], E extends string, Id extends string, T extends readonly object[], Y, A> =
-  | (Picture<S, Sh> & { narrative: Narrative<S, Sh, D, readonly Recorded<S, Sh>[]>; events?: never; next?: never })
-  | (WithStops<S, Sh, E, NoInfer<Id>> & { narrative: Narrative<S, Sh, D, readonly Told<S, NoInfer<E>, Id, Sh>[]> })
-  | { narrative: Narrative<S, Sh, D, Rows<T, S> | (readonly Named<S, Sh, Draw<S, Sh>>[] & readonly A[] & readonly Checked<A>[]),
-    Promise<void> | Section | (AsyncGenerator<Cue<S, Sh>, void, void> & AsyncGenerator<Y & Checked<Y>, void, void>)>; draw?: never; events?: never; next?: never };
+// Type for the repository's low-level rendering fixtures. A yielded command
+// is checked against its local illustration or event vocabulary.
+export type EngineFixture<S extends object, Sh extends object, D extends readonly Setting[], Y> =
+  (this: SceneInputs<S, Sh>, s: Stage<S, Sh>, settings: Settings<D>) =>
+    Promise<void> | Section | (AsyncGenerator<Cue<S, Sh>, void, void> & AsyncGenerator<Y & Checked<Y>, void, void>);
 
-/** Give a reader a sequence of observations or moves. Each run gets its own model. */
-export function explain<const D extends readonly Setting[] = [], S extends object = object, Sh extends object = object,
-  const E extends string = string, const Id extends string = string, T extends readonly object[] | [] = [], Y = unknown, const A = unknown>(
-  spec: Omit<StageOptions, 'direction'> & {
+// These are instructions to the compiler. The callback cannot reach a Scene,
+// a stage, a drawing handle or a clock. Each call names one addressable moment.
+type Detail<T> = T extends unknown ? Omit<T, 'id'> & { id?: never } : never;
+type Say<T> = (id: string, detail: Detail<T>) => void;
+type Speak<S extends object, Sh extends object> = {
+  <T extends S>(id: string, detail: Detail<Timed<T>>): void;
+  <T extends object>(id: string, detail: Detail<Still<T>>): void;
+  <T extends Record<keyof T, string | number | boolean | undefined>>(id: string, detail: Detail<Omit<Still<T>, 'draw'>> & { draw?: never }): void;
+  (id: string, detail: Detail<Story & Partial<Picture<S, Sh>> & { shown?: Sh; opening?: readonly string[] } &
+    (Interval<S> | Vary<S> | { state?: S; change?: never; stateAt?: never; runTime?: never })>): void;
+  <const E extends string>(id: string, detail: Detail<Story & Rules<S,E> & Partial<Picture<S, Sh>> &
+    { send?: readonly NoInfer<E>[]; opening?: readonly string[]; state?: never; change?: never; stateAt?: never }>): void;
+};
+type Author<S extends object, Sh extends object, D extends readonly Setting[], Tell> = {
+  narrative(this: { readonly state: Readonly<S>; readonly shown: Readonly<Sh>; readonly answer: string;
+    observe: Stage<S,Sh>['observe']; addInvariant: Scene['addInvariant'] }, say: Tell, settings: Settings<D>): undefined;
+};
+type Setup<D extends readonly Setting[], S extends object, Sh extends object> = Omit<StageOptions, 'direction'> & {
     direction?: LayoutDirection | ((settings: Settings<D>) => LayoutDirection);
     settings?: D;
     meta?: ExplainerMeta;
     model?: (settings: Settings<D>) => S;
     shown?: Sh;
-  } & Content<S, Sh, D, E, Id, T, Y, A>,
-): SceneClass<SceneInputs<S, Sh>> & Pick<typeof Scene, 'captionWpm'> & { settings: D; meta: ExplainerMeta & Record<string, unknown> } {
+  };
+type Performance<D extends readonly Setting[], S extends object, Sh extends object> = SceneClass<SceneInputs<S, Sh>> & Pick<typeof Scene, 'captionWpm'> & { settings: D; meta: ExplainerMeta & Record<string, unknown> };
+
+/** Direct one performance. Rayner records the argument before it prepares any motion. */
+export function explain<const D extends readonly Setting[] = [], S extends object = object, Sh extends object = object, const E extends string = string>(
+  spec: Setup<D, S, Sh> & WithStops<S, Sh, E, string> & Author<S, Sh, D, Say<Told<S, NoInfer<E>, string, Sh>>>,
+): Performance<D, S, Sh>;
+export function explain<const D extends readonly Setting[] = [], S extends object = object, Sh extends object = object>(
+  spec: Setup<D, S, Sh> & Picture<S, Sh> & Author<S, Sh, D, Say<Recorded<S, Sh>>> & { events?: never; next?: never },
+): Performance<D, S, Sh>;
+export function explain<const D extends readonly Setting[] = [], S extends object = object, Sh extends object = object>(
+  spec: Setup<D, S, Sh> & Author<S, Sh, D, Speak<S, Sh>> & { draw?: never; events?: never; next?: never },
+): Performance<D, S, Sh>;
+export function explain<const D extends readonly Setting[] = [], S extends object = object, Sh extends object = object, const E extends string = string>(
+  spec: Setup<D, S, Sh> &
+    (WithStops<S, Sh, E, string> & Author<S, Sh, D, Say<Told<S, NoInfer<E>, string, Sh>>>
+    | Picture<S, Sh> & Author<S, Sh, D, Say<Recorded<S, Sh>>> & { events?: never; next?: never }
+    | Author<S, Sh, D, Speak<S, Sh>> & { draw?: never; events?: never; next?: never }),
+): Performance<D, S, Sh> {
+  if (typeof spec.narrative !== 'function') throw new TypeError('explain(): write narrative(say) { say(id, details) }');
   return class Explanation extends Scene {
     static settings = (spec.settings ?? []) as D;
     static meta = { ...spec.meta };
@@ -1626,28 +1655,45 @@ export function explain<const D extends readonly Setting[] = [], S extends objec
       const settings = settingsOf(this, Explanation);
       const direction = typeof spec.direction === 'function' ? spec.direction(settings) : spec.direction;
       const story = stage<S, Sh>(this, { ...spec, direction });
-      const read = <T extends readonly unknown[]>(narrative: Narrative<S, Sh, D, T>): T =>
-        typeof narrative === 'function' ? narrative.call(this, story, settings) : narrative;
-      if (spec.events !== undefined) return story.present<E, Id>(read(spec.narrative), spec);
-      if (spec.draw !== undefined) return story.present(read(spec.narrative), spec);
-      const rows = typeof spec.narrative === 'function' ? await spec.narrative.call(this, story, settings) : spec.narrative;
-      if (!rows) return;
-      if (typeof rows === 'function') return rows();
-      if (Symbol.asyncIterator in rows) {
-        // Pull only after the previous animation and model update have settled.
-        for await (const cue of rows) {
-          if (typeof cue === 'function') await cue();
-          else if (cue.id !== undefined) await story.present<Y>(cue);
-          else await story.action(cue);
+      const rows: Story[] = [];
+      const ids = new Set<string>();
+      let open = true;
+      function say(id: string, detail: object) {
+        if (!open) throw new Error('narrative: say must be called during the narrative');
+        if (typeof id !== 'string' || !id.trim() || ids.has(id))
+          throw new TypeError('narrative: expected a unique, nonempty step id, got ' + String(id));
+        if (!detail || typeof detail !== 'object' || Array.isArray(detail))
+          throw new TypeError('narrative: expected details for ' + id);
+        for (const key of ['id', 'add', 'match', 'staged', 'play', 'clear'])
+          if (key in detail) throw new TypeError('narrative: unexpected ' + key + ' in ' + id);
+        ids.add(id);
+        // A loop may reuse a mutable model or an accumulating list of moves.
+        // Capture that input now, retaining the identity of drawing functions.
+        const row: Record<string, unknown> = { ...detail, id };
+        for (const key of ['example', 'state', 'change', 'shown', 'start', 'predict', 'audio', 'labels', 'send', 'events', 'opening']) {
+          if (row[key] !== undefined) row[key] = cloneJson({ value: row[key] }, 'narrative', id).value;
         }
-        return;
+        if (Array.isArray(row.draw)) row.draw = row.draw.slice();
+        rows.push(row as Story);
       }
-      // Consecutive illustrations share card layout and transitions. A mixed
-      // list advances just like the same steps yielded by a generator.
-      const steps = rows as readonly (Named<S, Sh, Draw<S, Sh>> & A & Checked<A>)[];
-      if (steps.every(row => 'example' in row || ('stateAt' in row && typeof row.draw === 'function')))
-        return story.present<T>(rows as Rows<T, S>);
-      for (const row of steps) await story.present<A>(row);
+      const inputs = {
+        state: cloneJson(this.state, 'narrative', 'state') as S,
+        shown: cloneJson(this.shown, 'narrative', 'shown') as Sh,
+        get answer() { return story.answer; },
+        observe: story.observe, addInvariant: this.addInvariant.bind(this),
+      };
+      try {
+        const result = spec.narrative.call(inputs, say, settings);
+        if (result !== undefined) throw new TypeError('narrative: call say(id, details) synchronously instead of returning steps');
+      } finally { open = false; }
+      if (!rows.length) throw new TypeError('narrative: say what the reader should notice at least once');
+      if (spec.events !== undefined) return story.present<E, string>(rows as Told<S,E,string,Sh>[], spec);
+      if (spec.draw !== undefined) return story.present(rows as Recorded<S,Sh>[], spec);
+      // Consecutive examples share the card layout. Mixed chapters can select
+      // new drawings or hand control to the reader at an existing drawing.
+      if (rows.every(row => 'example' in row || ('stateAt' in row && 'draw' in row && typeof row.draw === 'function')))
+        return story.present(rows as StagedStep[]);
+      for (const row of rows) await story.present(row as Moment<S,Sh>);
     }
   };
 }

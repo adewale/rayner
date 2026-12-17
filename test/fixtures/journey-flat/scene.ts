@@ -1,5 +1,5 @@
 import { Scene } from '../../../src/index.ts';
-import { stage } from '../../../explain/index.ts';
+import { stage } from '../../../explain/testing.ts';
 import { journey, source } from '../../../scenes/explainers/gnome-files/model.ts';
 
 /**

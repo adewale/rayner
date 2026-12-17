@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { checkedAgainstFiles, compareAnswers, namedPaths, runModelTest } from '../tools/lib/explain-evidence.ts';
 import { intentMeta, parseIntent } from '../explain/intent.ts';
-import { EXPLAINERS } from '../scenes/explainers/catalog.ts';
+import { TEST_SCENES } from './lib/scene-inventory.ts';
 
 async function folder(files: Record<string, string>): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'rayner-evidence-'));
@@ -213,7 +213,7 @@ test('evidence resolves inside the canonical folder, including internal symlinks
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-const dirs = [...EXPLAINERS.map((e) => `scenes/explainers/${e.id}`), 'scenes/tutorial/door', 'scenes/tutorial/hanoi', 'scenes/tutorial/lru-mru', 'scenes/tutorial/sort', 'scenes/tutorial/sort-as-text'];
+const dirs = [...TEST_SCENES.map((e) => `scenes/explainers/${e.id}`), 'scenes/tutorial/door', 'scenes/tutorial/hanoi', 'scenes/tutorial/lru-mru', 'scenes/tutorial/sort', 'scenes/tutorial/sort-as-text'];
 
 test('every explainer’s Checked against line names its evidence by files in its own folder, each there', async () => {
   const named: string[] = [];

@@ -1,7 +1,8 @@
 import { FadeOut, Create } from '../../../src/index.ts';
 import type { Box, Group } from '../../../src/index.ts';
-import { explain, setting, regionBox, mermaid, having } from '../../../explain/index.ts';
-import type { View } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting, regionBox, mermaid, having } from '../../../explain/index.ts';
+import type { View } from '../lib/production.ts';
 import { callout } from '../../../explain/drawing.ts';
 import {
   BLCKSZ,
@@ -77,7 +78,7 @@ const ROW_RIGHT: Box = [-0.9, -4.1, 7.55, 3.1];
 /** Where the tuple's grid sits: left, beside the other type's, from the answer step on. */
 type PgShown = { grid?: 'left'; pie?: { marked: string[] } };
 
-export default explain({
+export default production({
   meta: {
     sources: [
       PG + 'include/storage/bufpage.h#L158-L218',
@@ -111,7 +112,7 @@ export default explain({
   style: STYLE, headingSize: 0.6,
   model: (options): PgState => ({ column: options.column }),
   shown: {} as PgShown,
-  async *narrative(s) {
+  async *construct(s) {
     const answer = s.answer;
     const { column } = this.state;
 

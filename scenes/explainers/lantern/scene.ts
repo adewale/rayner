@@ -1,7 +1,8 @@
 import { Scene } from '../../../src/index.ts';
 import { Rectangle, Dot, FadeIn, Transform, Animation, toSvgString, renderFrame, StringSink } from '../../../src/index.ts';
 import type { Box, Mobject, Vec } from '../../../src/index.ts';
-import { explain, regionBox, setting } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { regionBox, setting } from '../../../explain/index.ts';
 import type { Diagram, DiagramPicture } from '../../../explain/index.ts';
 import { START, END, tiny, timelinePicture, checkPicture, playedLabel, seekedLabel, playedPicture, seekPicture, rulerPicture, sinkNote } from './picture.ts';
 import type { Ink, Motion, TinyFrame, Still, Seek, TimelineState, CheckState } from './picture.ts';
@@ -160,7 +161,7 @@ function dotX(s: Scene): number {
 /** After the staged steps: the frame the still seeks to, and the scene time of each frame. */
 type LanternState = { frameAtSeek?: number; ruler?: { fps: number; times: number[] } };
 
-export default explain({
+export default production({
   meta: {
     sources: [
       'https://github.com/ivarvong/lantern',
@@ -210,7 +211,7 @@ export default explain({
   headingSize: 0.6, style: STYLE,
   model: (): LanternState => ({}),
   shown: {} as DiagramPicture,
-  async *narrative(s, options) {
+  async *construct(s, options) {
     const answer = s.answer;
     const motion = options.motion;
 

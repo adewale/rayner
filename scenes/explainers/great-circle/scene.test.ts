@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { Resvg } from '@resvg/resvg-js';
 import { renderFrame, Text, toSvgString } from '../../../src/index.ts';
-import type { View } from '../../../explain/index.ts';
+import type { View } from '../../../explain/testing.ts';
 import assert from 'node:assert/strict';
 import { loadProject, assertViewFollowsState } from '../../../explain/testing.ts';
 import GreatCircle from './scene.ts';

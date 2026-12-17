@@ -1,7 +1,6 @@
 // The Rayner arm: only rendering and stepping live here; subjects and words are shared.
 import { Scene, Group, Rectangle, Text, keyed } from '../../src/index.ts';
-import { stage } from '../../explain/index.ts';
-import { settingsOf } from '../../explain/testing.ts';
+import { stage, settingsOf } from '../../explain/testing.ts';
 import { PACKETS, cells, summary } from './shared.ts';
 import type { Model } from './shared.ts';
 const copy = (state: Model): Model => JSON.parse(JSON.stringify(state)) as Model;

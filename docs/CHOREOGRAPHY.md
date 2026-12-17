@@ -25,13 +25,7 @@ npm run build:lib
 npm run recipes -- --scene choreography --frame 15 --out out/choreography
 ```
 
-After installation, use the compiled runner:
-
-```sh
-node node_modules/rayner/dist/recipes/render.js --scene choreography --out out/choreography
-```
-
-[The full recipe](../recipes/choreography.ts) shows parallel growth and route travel,
+[The full recipe](https://github.com/adewale/rayner/blob/main/recipes/choreography.ts) shows parallel growth and route travel,
 then two state changes, each reflected in the readout. The runner also writes its state
 and trace; `--step result` gives the final readout. These are raw engine examples: a published explainer also needs a model,
 descriptions, a script and a reader review.
@@ -119,15 +113,15 @@ authored transition.
 For a uniform half turn, change the angle and give the motion a duration. For a nonuniform turn, use `stateAt(t)` to give the angle at each fraction of the motion. All visible drawings sample the same model.
 
 ```ts
-yield { id: 'turn', title: 'Half a turn', change: { angle: Math.PI }, runTime: 1,
-    caption: 'The dot stays the same distance from the centre.', draw: st => drawOrbit(st.angle) };
+say('turn', { title: 'Half a turn', change: { angle: Math.PI }, runTime: 1,
+    caption: 'The dot stays the same distance from the centre.', draw: st => drawOrbit(st.angle) });
 ```
 
-In the [orbit](../recipes/shared-orbit.ts), the radius and the dot use the same angle. Give both drawings to `draw` and change the angle once in the narrative.
+In the [orbit](https://github.com/adewale/rayner/blob/main/recipes/shared-orbit.ts), the radius and the dot use the same angle. Give both drawings to `draw` and change the angle once in the narrative.
 
 ```ts
-{ id: 'turn', title: 'Half a turn', change: { angle: Math.PI }, runTime: 1,
-  caption: 'The dot stays on the tip because the same angle locates both.' }
+say('turn', { title: 'Half a turn', change: { angle: Math.PI }, runTime: 1,
+  caption: 'The dot stays on the tip because the same angle locates both.' });
 ```
 
 Rayner samples the angle once per frame. For a path that needs a physical law, supply `stateAt(t)` on that step instead of a linear change.

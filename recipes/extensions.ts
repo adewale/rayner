@@ -1,6 +1,6 @@
 import { VMobject, Group, Text, Scene, Transform, keyed } from 'rayner';
 import type { Style } from 'rayner';
-import { stage } from 'rayner/explain';
+import { stage } from 'rayner/testing';
 import { described } from 'rayner/drawing';
 
 /** Use VMobject's public path builder; copies own their point buffers. */

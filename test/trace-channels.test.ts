@@ -1,8 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene, Text } from '../src/index.ts';
-import { stage } from '../explain/index.ts';
-import { traceScene, describeExplainer } from '../explain/testing.ts';
+import { stage, traceScene, describeExplainer } from '../explain/testing.ts';
 import { playerTrace } from '../app/embed-trace.ts';
 
 class Channels extends Scene {

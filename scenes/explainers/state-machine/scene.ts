@@ -1,6 +1,7 @@
 import { frames, RING, drawSocketCard, branchSpans, drawTrails, drawRing, drawBranch, walkToken, SEND_LINES } from './picture.ts';
 import { Create, AnimationGroup, Succession, keyed } from '../../../src/index.ts';
-import { explain, setting, regionBox, Machine } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting, regionBox, Machine } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
 import { BRANCH_LINES, SOCKET_EVENTS, socketNext, socketBound, socketReplay, socketStart } from './model.ts';
 import type { SocketState, SocketEvent } from './model.ts';
@@ -18,7 +19,7 @@ const DIAGRAM = regionBox('top', { left: -7.9, right: 7.9, bottom: 0.85 }),
   CARD = regionBox('full', { left: 2.35, top: 0.7 });
 const OPTIONS = { throw: 'It throws an error', queue: 'It sends the message', return: 'It returns, sends nothing' };
 
-export default explain({
+export default production({
   meta: {
     sources: [
       'https://websockets.spec.whatwg.org/#dom-websocket-send',
@@ -40,7 +41,7 @@ export default explain({
   ],
   headingSize: 0.6, style: 'dracula',
   model: (): SocketState => socketStart(),
-  async *narrative(s, options) {
+  async *construct(s, options) {
     const which = options.when;
     // Where the page's machine starts: a new socket, or one whose open handler has sent "hi".
     const start: SocketState = which === 'connecting' ? socketStart() : { ...socketReplay(['server accepts', 'send()']), event: null, result: null, branch: null };

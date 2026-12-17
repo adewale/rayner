@@ -4,7 +4,8 @@ import { table } from '../../../explain/drawing.ts';
 import { having } from '../../../explain/index.ts';
 import { Text } from '../../../src/index.ts';
 import type { EndedStep } from '../../../src/index.ts';
-import { explain, regionBox } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { regionBox } from '../../../explain/index.ts';
 import type { DiagramPicture } from '../../../explain/index.ts';
 import { RATE_SETTING, RATES, TIMES, runAt } from '../token-bucket/example.ts';
 import { PLACEMENTS } from '../traffic-policy/model.ts';
@@ -53,7 +54,7 @@ type ForkState = Partial<SentenceState> & {
   families?: number;
   timing?: Timing;
 };
-export default explain({
+export default production({
   meta: {
     sources: [
       'https://github.com/ivarvong/lantern/blob/2c7bad5/README.md',
@@ -82,7 +83,7 @@ export default explain({
   headingSize: 0.6, style: STYLE,
   model: (): ForkState => ({}),
   shown: {} as DiagramPicture,
-  async *narrative(s, options) {
+  async *construct(s, options) {
     const answer = s.answer;
 
     /** The colours the pictures are drawn in. */

@@ -1,5 +1,6 @@
 import { Text, Group } from '../../../src/index.ts';
-import { explain, setting } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting } from '../../../explain/index.ts';
 import { callout, card, code } from '../../../explain/drawing.ts';
 import {
   CHARS,
@@ -58,7 +59,7 @@ type DigitState = {
   accepts?: Record<string, number>;
 };
 
-export default explain({
+export default production({
   meta: {
     sources: [
       CPY + 'Doc/builtins/stdtypes.rst#L2432-L2523',
@@ -111,7 +112,7 @@ export default explain({
   ] as const,
   style: STYLE, headingSize: 0.6,
   model: (): DigitState => ({}),
-  async *narrative(s, options) {
+  async *construct(s, options) {
     const scriptAnswer = s.answer;
     const { char: id, guard } = options;
     const c = CHARS[id];

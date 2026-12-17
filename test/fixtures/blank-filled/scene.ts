@@ -1,18 +1,15 @@
-import { Scene, Text } from '../../../src/index.ts';
-import { stage } from '../../../explain/index.ts';
-import { start, type State } from './model.ts';
+import { Text } from '../../../src/index.ts';
+import { explain } from '../../../explain/index.ts';
+import { start } from './model.ts';
 
-// rayner init --blank's scene, filled in: one step, the reader's array and what sort() makes of it.
-export default class Explainer extends Scene {
-  override state: State = start();
-
-  override async construct() {
-    const s = stage(this);
-    await this.step('start', {
+export default explain({
+  narrative(say) {
+    say('start', {
       title: 'Ten sorts before nine',
       line: 'Read each number as text: "1", "10", "9".',
       caption: 'With no compare function, sort() compares the elements as strings. As text, "10" begins with "1", so it comes before "9", whatever the numbers are worth.',
+      example: start(),
+      draw: (st, c) => new Text(`${st.input} sorts to ${st.sorted}`, { fontSize: 0.7, color: c.look.ink }),
     });
-    await s.present({ add: st => new Text(`${st.input} sorts to ${st.sorted}`, { fontSize: 0.7, color: s.look.ink }) });
-  }
-}
+  },
+});

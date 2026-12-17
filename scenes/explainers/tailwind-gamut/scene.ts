@@ -2,7 +2,8 @@ import { frames as readerFrames, radar, sideLines, radarKey, CHROMA, SHARE, SIDE
 import type { Curve } from './picture.ts';
 import { Group } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
-import { explain, setting } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting } from '../../../explain/index.ts';
 import type { DiagramPicture, Side } from '../../../explain/index.ts';
 import { SHADES, summarize } from './model.ts';
 import type { Row } from './model.ts';
@@ -35,7 +36,7 @@ type GamutState = {
   srgbOfP3?: Row['srgbOfP3'][];
 };
 
-export default explain({
+export default production({
   meta: {
     sources: [
       THEME + '#L10-L323',
@@ -59,7 +60,7 @@ export default explain({
   style: STYLE, headingSize: 0.6,
   model: (): GamutState => ({}),
   shown: {} as DiagramPicture,
-  async *narrative(s, options) {
+  async *construct(s, options) {
     const { shade, screen } = options;
     const sum = summarize(shade), all = sum.rows;
 

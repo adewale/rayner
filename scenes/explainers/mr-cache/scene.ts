@@ -1,6 +1,7 @@
 import { Code, Group, Create, FadeIn, FadeOut, Transform, TransformDiff, diffLines, SurroundingRectangle, Circumscribe } from '../../../src/index.ts';
 import type { Box, Mobject } from '../../../src/index.ts';
-import { explain, setting } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting } from '../../../explain/index.ts';
 import type { Side } from '../../../explain/index.ts';
 // The merge request: the two texts TransformDiff animates, which
 // fidelity.ts holds to the real git diff.
@@ -32,7 +33,7 @@ type FlowState = { walked: readonly (readonly [string, string])[]; notes: { id: 
 /** How many database reads the change leaves, then the request followed and its reads. */
 type CacheState = { databaseReads?: string; request?: Request; reads?: number };
 
-export default explain({
+export default production({
   meta: {
     sources: [
       'https://github.com/ivarvong/lantern/blob/2c7bad5/scenes/mr-cache.ts',
@@ -50,7 +51,7 @@ export default explain({
   headingSize: 0.6, style: 'hand-drawn',
   model: (): CacheState => ({}),
   shown: {} as { flow?: FlowState },
-  async *narrative(s, options) {
+  async *construct(s, options) {
     const which = options.request;
 
     const path = PATH[which], reads = readCount(which);

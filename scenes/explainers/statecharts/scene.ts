@@ -1,6 +1,7 @@
 import { Group, Dot, AnimationGroup, Succession, CurvedArrow } from '../../../src/index.ts';
 import type { Match, Box, Mobject, Arrow } from '../../../src/index.ts';
-import { explain, regionBox, having, Machine } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { regionBox, having, Machine } from '../../../explain/index.ts';
 import { CONTROLS, RUNS, player, coffee, coffeeWithFrother, flatten, playerRun, activeStates, chartCounts, flatCounts, send, drivenStart, drivenNext, events as chartEvents } from './model.ts';
 import type { StateNode, Driven } from './model.ts';
 import { SUBTITLES, cellKey, cellOf, FLAT, CHART, TRACE, COFFEE, fit, scaleFor, coffeeLayout, coffeePicture, flatPicture, chartPicture, tracePicture } from './picture.ts';
@@ -16,7 +17,7 @@ type Chapter = 'machine' | 'copies' | 'parent' | 'multiply' | 'grid' | 'regions'
 type Model = Driven | { current: string[] | null };
 type Shown = { chapter: Chapter };
 
-export default explain({
+export default production({
   meta: {
     sources: [
       'https://x.com/DavidKPiano/status/2116523008323981315',
@@ -39,7 +40,7 @@ export default explain({
   style: 'github-light', heading: false,
   model: (): Model => ({ current: null }),
   shown: { chapter: 'machine' } as Shown,
-  async *narrative(s) {
+  async *construct(s) {
     const comparison = playerRun(), playerChart = comparison.chart;
     const brew = coffee(), frother = coffeeWithFrother(),
       flatCoffee = flatten(brew),

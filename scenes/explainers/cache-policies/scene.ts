@@ -1,11 +1,12 @@
 import { keyed } from '../../../src/index.ts';
-import { Machine, setting, explain, type DrawContext } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { Machine, setting, type DrawContext } from '../../../explain/index.ts';
 import { initial, request, KEYS, REQUESTS, SLOTS } from './model.ts';
 import type { Comparison, Policy } from './model.ts';
 import { listed, numberWord } from '../lib/format.ts';
 import { drawCache, drawRequests } from './picture.ts';
 
-export default explain({
+export default production({
   meta: { sources: ['https://en.wikipedia.org/wiki/Cache_replacement_policies', 'https://www.vldb.org/conf/1985/P127.PDF'] },
   settings: [setting('pattern', `After ${KEYS.join(' ')}`, [
     ['loop', `${REQUESTS.loop.slice(SLOTS + 1).join(' ')} again`],
@@ -13,7 +14,7 @@ export default explain({
   ])],
   style: 'github-light', headingSize: 0.55,
   model: (): Comparison => initial(),
-  async *narrative(s, options) {
+  async *construct(s, options) {
     const pattern = options.pattern;
     const requests = REQUESTS[pattern], incoming = requests[SLOTS]!;
     // One run gives both predictions and every picture before the reader takes control.

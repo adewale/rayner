@@ -6,7 +6,7 @@ import { Resvg } from '@resvg/resvg-js';
 import { Text, toSvgString } from '../../../src/index.ts';
 import type { Box, Scene } from '../../../src/index.ts';
 import type { Sink } from '../../../src/index.ts';
-import type { View } from '../../../explain/index.ts';
+import type { View } from '../../../explain/testing.ts';
 import { TYPE } from '../../../explain/drawing.ts';
 import { loadFonts } from '../../../explain/testing.ts';
 import { coffee, coffeeWithFrother, activeStates } from './model.ts';

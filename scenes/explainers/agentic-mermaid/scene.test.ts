@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { diagramFindings, loadProject, loadSnapshots, withIntent } from '../../../explain/testing.ts';
-import type { ExplainerMeta, View } from '../../../explain/index.ts';
+import type { ExplainerMeta } from '../../../explain/index.ts';
+import type { View } from '../../../explain/testing.ts';
 import { verifyMermaid, WARNING_SEVERITY } from 'agentic-mermaid/agent';
 import MermaidExplainer, { BROKEN, BROKEN_REPORT } from './scene.ts';
 import { readFileSync } from 'node:fs';

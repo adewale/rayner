@@ -1,5 +1,6 @@
 import { Text, FadeOut, Create } from '../../../src/index.ts';
-import { explain, regionBox } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { regionBox } from '../../../explain/index.ts';
 import { callout } from '../../../explain/drawing.ts';
 import type { Diagram, DiagramPicture } from '../../../explain/index.ts';
 import {
@@ -183,7 +184,7 @@ type CertShown = {
   settingFirst?: boolean;
 };
 
-export default explain({
+export default production({
   meta: {
     sources: [
       'https://github.com/cabforum/servercert/blob/3574ae809e5f909b58ee4c26b7bac4a3b9e78421/docs/BR.md#632-certificate-operational-periods-and-key-pair-usage-periods',
@@ -247,7 +248,7 @@ export default explain({
   style: STYLE, headingSize: 0.6,
   model: (): CertState => ({}),
   shown: {} as CertShown,
-  async *narrative(s, options) {
+  async *construct(s, options) {
     const answer = s.answer;
     const values = options,
       key = values.lifetime,

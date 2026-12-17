@@ -13,13 +13,13 @@ import type { Mobject } from '../src/index.ts';
 import { Diagram } from '../explain/diagrams.ts';
 import { dimOpacity } from '../explain/look.ts';
 import type { DiagramSnapshot } from '../explain/index.ts';
-import { EXPLAINERS } from '../scenes/explainers/catalog.ts';
+import { TEST_SCENES } from './lib/scene-inventory.ts';
 
 await loadFonts();
 
 const corpus: { id: string; s: DiagramSnapshot }[] = [];
 
-for (const { id } of EXPLAINERS)
+for (const { id } of TEST_SCENES)
   for (const s of Object.values(await loadSnapshots(`scenes/explainers/${id}`))) corpus.push({ id, s });
 
 const where = ({ id, s }: (typeof corpus)[number]) => `${id}: ${s.spec.source.split('\n')[0]}`;

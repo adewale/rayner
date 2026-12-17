@@ -9,8 +9,8 @@ import { Group, Rectangle, Scene, Text, Line, Succession, keyed } from '../src/i
 import { choreograph } from '../explain/choreograph.ts';
 import type { Vec } from '../src/index.ts';
 import { KeyedMotionSink, keyedMotionLine } from '../src/internal.ts';
-import { loadFonts } from '../explain/testing.ts';
-import { Machine, stage } from '../explain/index.ts';
+import { stage, loadFonts } from '../explain/testing.ts';
+import { Machine } from '../explain/index.ts';
 import { view } from '../explain/view.ts';
 import type { Transition } from '../explain/index.ts';
 import { beats, flight, label } from '../explain/drawing.ts';

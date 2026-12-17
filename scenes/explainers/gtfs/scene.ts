@@ -1,5 +1,6 @@
 import type { Box } from '../../../src/index.ts';
-import { explain, setting, mermaid } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting, mermaid } from '../../../explain/index.ts';
 import type { DiagramPicture } from '../../../explain/index.ts';
 import { SAMPLE_FEED } from './feed.ts';
 import {
@@ -131,7 +132,7 @@ type GtfsState = {
     bands: Record<'STBA' | 'CITY1', Band[]>;
   };
 };
-export default explain({
+export default production({
   meta: {
     sources: [
       TRANSIT + 'reference.md#L120-L121',
@@ -159,7 +160,7 @@ export default explain({
   style: STYLE, headingSize: 0.6,
   model: (): GtfsState => ({}),
   shown: {} as DiagramPicture,
-  async *narrative(s, options) {
+  async *construct(s, options) {
     const answer = s.answer;
     const { date: selected, stop } = options;
     const date = selected.replace(/-/g, ''), before = addDays(date, -1), stopId = STOPS[stop];

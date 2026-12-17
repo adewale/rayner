@@ -1,5 +1,6 @@
 import { Text, keyed } from '../../../src/index.ts';
-import { explain, setting, having } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting, having } from '../../../explain/index.ts';
 import { drawContext, label } from '../../../explain/drawing.ts';
 import { SAMPLE, GAP, SIZE, CUTS, phrase, drawLayout, drawAdvance, drawRulers, drawCuts } from './picture.ts';
 import type { CutsState } from './picture.ts';
@@ -14,7 +15,7 @@ const DIAGRAM = 'graph LR\n' + WORDS.map(([id, text]) => `${id}[${JSON.stringify
 /** The cuts' advances, and each diagram word's stretch once the layout is measured. */
 type FontState = CutsState & { stretch?: Record<string, number> };
 
-export default explain({
+export default production({
   meta: {
     sources: ['https://github.com/googlefonts/ebgaramond'],
     textContext: 'explicit' as const,
@@ -33,7 +34,7 @@ export default explain({
   ],
   headingSize: 0.6, style: 'pen-and-ink',
   model: (): FontState | { phase: 'unmeasured' } => ({ phase: 'unmeasured' }),
-  async *narrative(s, options) {
+  async *construct(s, options) {
     const widths = options.widths;
 
     const drawing = s.drawing;

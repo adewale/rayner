@@ -1,6 +1,7 @@
 import { Group, Text, diffLines } from '../../../src/index.ts';
 import type { Box, MatchKey, Mobject } from '../../../src/index.ts';
-import { explain, setting } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting } from '../../../explain/index.ts';
 import { card, code } from '../../../explain/drawing.ts';
 import type { DrawContext, DiagramPicture } from '../../../explain/index.ts';
 import {
@@ -60,7 +61,7 @@ type IcalState = {
   server?: { relations: Relation[]; refused: Record<string, string[]> };
 };
 
-export default explain({
+export default production({
   meta: {
     sources: [
       'https://www.rfc-editor.org/rfc/rfc5545#section-3.6.1',
@@ -95,7 +96,7 @@ export default explain({
   style: STYLE, headingSize: 0.6,
   model: (): IcalState => ({}),
   shown: {} as DiagramPicture,
-  async *narrative(s, options) {
+  async *construct(s, options) {
     const answer = s.answer;
     const { change, copy } = options;
 

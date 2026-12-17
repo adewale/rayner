@@ -3,7 +3,7 @@
 // which assertViewFollowsState (rayner/testing) compares the picture with (a render that
 // pairs a label with the wrong field agrees with itself).
 import { test } from 'node:test';
-import type { View } from '../explain/index.ts';
+import type { View } from '../explain/testing.ts';
 import assert from 'node:assert/strict';
 import { type Scene, Text } from '../src/index.ts';
 import { TraceSink, loadFonts } from '../explain/testing.ts';

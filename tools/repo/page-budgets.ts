@@ -15,12 +15,12 @@ import { sha256 } from '../lib/hash.ts';
 
 const root = 'out/explainers', cpu = 4, repetitions = 3, readyLimitMs = 8000;
 const current = await buildInputs(process.cwd());
-const server = await serve(root, 0, 'mr-cache.html');
+const server = await serve(root, 0, 'oauth-pkce.html');
 const browser = await launch();
 try {
   const rows = [];
   // Requested lettering exercises a separate startup path and is currently the largest page.
-  for (const id of ['mr-cache', 'token-bucket', 'tailwind-gamut', 'font-metrics']) {
+  for (const id of ['oauth-pkce', 'token-bucket', 'tailwind-gamut', 'font-metrics']) {
     const inputs = JSON.parse(await readFile(join(root, id, 'inputs.json'), 'utf8'));
     assert.equal(inputs.buildHash, current.hash, `${id}: run demos:check after changing build inputs`);
     const html = await readFile(join(root, id + '.html'), 'utf8');

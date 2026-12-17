@@ -8,8 +8,7 @@ import { Scene, Rectangle, Group, Text, DecimalNumber, FadeIn, keyed } from '../
 import { NullSink, renderFrame } from '../src/timeline.ts';
 import { toSvgString } from '../src/svg.ts';
 import { SnapshotSink } from '../src/svg.ts';
-import { traceScene, loadFonts } from '../explain/testing.ts';
-import { stage } from '../explain/index.ts';
+import { stage, traceScene, loadFonts } from '../explain/testing.ts';
 import { view } from '../explain/view.ts';
 import { described } from '../explain/drawing.ts';
 import { bindSnapshots } from '../explain/internal.ts';

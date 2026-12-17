@@ -1,5 +1,6 @@
 import { AnimationGroup, Text } from '../../../src/index.ts';
-import { setting, explain, Machine } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting, Machine } from '../../../explain/index.ts';
 import type { Choreography, Transition } from '../../../explain/index.ts';
 import { clearRoute } from '../lib/clear-route.ts';
 import { POPPY_STAGE, storyPlayer, together, beats, carry, flight, pass } from '../lib/poppy-kit.ts';
@@ -26,7 +27,7 @@ const LEAD = LANES.flatMap((name) => [`lane:${name}:line`, `lane:${name}:name`, 
 // back out of the box into the model. A note or a skill card is torn into strips in the model: the
 // strips the agent follows stay on its side, the rest go over to the shop's side of the counter,
 // and only then does a ticket leave the station, sealed and keyed. Paper never becomes the ticket.
-export default explain({
+export default production({
   meta: {
     sources: [
       'https://personalagentprotocol.org/docs/1.0/spec',
@@ -40,7 +41,7 @@ export default explain({
   settings: [setting('company', 'The Company is', [['hostile', 'Hostile'], ['honest', 'Honest']])],
   ...POPPY_STAGE,
   model: (options): World => start(options.company),
-  async *narrative(s) {
+  async *construct(s) {
     const { company } = this.state, hostile = company === 'hostile';
 
 

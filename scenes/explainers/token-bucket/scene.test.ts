@@ -1,16 +1,15 @@
 import { test } from 'node:test';
-import type { View } from '../../../explain/index.ts';
+import type { View } from '../../../explain/testing.ts';
 import assert from 'node:assert/strict';
 import { describeExplainer, withSettings, loadFonts, assertViewFollowsState } from '../../../explain/testing.ts';
 import TokenBucketExplainer from './scene.ts';
 import { RATES, TIMES } from './example.ts';
 import { TokenBucket } from './model.ts';
 import { readFileSync } from 'node:fs';
-import { withIntent } from '../../../explain/testing.ts';
+import { stage, withIntent } from '../../../explain/testing.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 
 import {Scene, Rectangle, Transform, linear} from '../../../src/index.ts';
-import {stage} from '../../../explain/index.ts';
 import {drawAxes, drawLevel, drawShell, SHELL_X} from './picture.ts';
 import {paintedPixels} from '../lib/native-ink.ts';
 

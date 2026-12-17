@@ -1,6 +1,5 @@
 import { Scene, keyed } from '../../../src/index.ts';
-import { stage } from '../../../explain/index.ts';
-import { settingsOf } from '../../../explain/testing.ts';
+import { stage, settingsOf } from '../../../explain/testing.ts';
 import { Diagram } from '../../../explain/diagrams.ts';
 import { labelOf } from '../../../explain/labels.ts';
 import snapshot from '../../../scenes/explainers/font-metrics/scene.snapshots/4ee0d75a90dc9b78.json' with { type: 'json' };

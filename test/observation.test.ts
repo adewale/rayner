@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene, Text } from '../src/index.ts';
-import { stage } from '../explain/index.ts';
 import { ViewSink } from '../tools/lib/explain-check.ts';
-import { loadFonts } from '../explain/testing.ts';
+import { stage, loadFonts } from '../explain/testing.ts';
 
 await loadFonts();
 

@@ -1,7 +1,5 @@
-// The collection is written with the public API only: what a scene under scenes/ imports from the
-// library is one of the package's entry points (package.json "exports"), reached by a relative path
-// into the checkout. An outside author can then write anything the collection writes. rayner/testing
-// is the one entry point a scene may not import: it is for an author's tests and tools.
+// The collection uses public entry points. Only the test harness and the adapter for older
+// custom engine scenes import rayner/testing. All imports use paths relative to the checkout.
 //
 // One style, relative paths: in the checkout they resolve to the same source for tsc, for Node
 // running a test that imports a scene, and for the bundler. The package names ('rayner',
@@ -55,7 +53,7 @@ function violations(file: string, source: string): string[] {
   if (isRepositoryTest(file)) return out;
   const { importedFiles } = ts.preProcessFile(source, true, true);
   for (const { fileName: spec } of importedFiles) {
-    if (isTest(file) && (spec === 'rayner/testing' || relative(ROOT, resolve(ROOT, dirname(file), spec)) === 'explain/testing.ts')) continue;
+    if ((isTest(file) || file === 'scenes/explainers/lib/production.ts') && (spec === 'rayner/testing' || relative(ROOT, resolve(ROOT, dirname(file), spec)) === 'explain/testing.ts')) continue;
     if (spec === 'rayner/testing') {
       out.push(`${file}: ${spec} (author tooling, for tests and tools: a scene is written with rayner, rayner/explain, rayner/drawing, rayner/geo and rayner/extras)`);
       continue;
@@ -123,7 +121,7 @@ test('the rule rejects an internal module, a package name and a dynamic import, 
   assert.ok(found.some((v) => v.includes(': rayner (use the relative path to src/index.ts')));
   const allowed = [
     "import { Scene } from '../../../src/index.ts';",
-    "import { stage, Card } from '../../../explain/index.ts';",
+    "import { explain, Diagram } from '../../../explain/index.ts';",
     "import { table } from '../../../explain/drawing.ts';",
     "import type { LetteringRequest } from '../../../src/index.ts';",
     "import { renderFrame } from '../../../src/index.ts';",

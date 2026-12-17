@@ -91,7 +91,6 @@
     "dist/explain",
     "dist/extras",
     "dist/vendor",
-    "dist/recipes",
     "dist/tools",
     "src",
     "explain",
@@ -110,7 +109,7 @@
     "FAQ.md",
     "skills",
     "scenes/tutorial",
-    "recipes",
+    "recipes/how-rayner-works",
     "LICENSE",
     "CHANGELOG.md"
   ],

@@ -48,7 +48,7 @@ Engine tests that request an explainer's default scene replay its pinned snapsho
 | --- | --- |
 | Domain values | Each explainer folder's own evidence (below); `view-readouts.test.ts` pins reader values |
 | Engine geometry and animation | Seeded properties, Manim/raster references, native SVG and seek/cache tests |
-| Public extension recipes | `recipes.test.ts` checks model/picture/trace agreement, copy ownership, intermediate geometry, seeking and schedule conflicts; package smoke runs the shipped recipes from a fresh install |
+| Public extension recipes | `recipes.test.ts` checks model/picture/trace agreement, copy ownership, intermediate geometry, seeking and schedule conflicts; package smoke runs the checkout’s probes against a fresh install |
 | Staged steps | Each local example’s picture is a view of its local `StepRecord.state`, separate from the persistent model's `before` and `after`. `rayner check` redraws that input and draws other states; `staged-steps.test.ts` shows counter and captured-constant defects failing, and verifies the typed model during frames and callbacks |
 | Shared sampled state | `tween-state.test.ts` rejects competing model writers before sampling, checks two dependent views against one model at every frame, and compares seeks with full frames after preceding syncs |
 | Machines | `rayner check` inventories bounded durable states and distinct incoming presentations, reports truncation, and checks each picture, its labels at 1280 px included, and at a live step on a 390 px phone; `machine.test.ts` checks replay, seeking, shortest paths, a picture that cannot tell states apart, and a live step whose note reads under 12 px on the phone |
@@ -79,6 +79,8 @@ A scheduled failure is evidence to investigate even when the fixed-seed PR check
 The unified-diff regression in `scenes/explainers/unified-diff/model.test.ts` preserves the repeated-context, overlapping-hunk case found by campaign [43872787322](https://github.com/adewale/rayner/actions/runs/43872787322), seed `698884227`.
 
 ## An explainer's own evidence
+
+The [catalog](https://github.com/adewale/rayner/blob/main/scenes/explainers/catalog.ts) lists the lessons that `demos:check` builds and `demos:review` verifies. The [test inventory](https://github.com/adewale/rayner/blob/main/test/lib/scene-inventory.ts) adds six fixtures at their original paths so their source oracles, recorded diagrams and benchmark inputs still work. These cover code diffs and embeds (`mr-cache`), shell state (`just-bash`), journey diagrams (`gnome-files`), maps and raster comparisons (`wcag-map`), right-to-left panel layout (`layout-direction`) and Lantern’s original source (`fork`). The shared fidelity test runs every scenario in both sets. `test/explain-gallery.test.ts` checks that each folder belongs to exactly one set.
 
 Each explainer folder (`scenes/explainers/<id>/`, `scenes/tutorial/<id>/`) holds the evidence for what it says, and its script's **Checked against** line names those files, which `rayner check` requires to be there:
 

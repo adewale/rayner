@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { Text } from '../../../src/index.ts';
-import type { View } from '../../../explain/index.ts';
+import type { View } from '../../../explain/testing.ts';
 import { having } from '../../../explain/index.ts';
 import assert from 'node:assert/strict';
 import { loadFonts, loadProject, withSettings, assertStepState, assertViewFollowsState, describeExplainer, pictureWordsAt } from '../../../explain/testing.ts';
@@ -59,6 +59,7 @@ test('the public story compares both rules and shows each ticket decision in bot
       assert.deepEqual(matches[0]!.family().filter(m => m instanceof Text).map(m => m.text), [text], key);
     };
     if (['race', 'overwrite', 'reader-guard'].includes(step.name)) {
+      assert.equal(members.filter(m => m.key === 'reader-picture').length, 1, step.name + ' exposes one full timeline for phone review');
       for (let tick = 0; tick < 4; tick++) expectText(`event:${tick}`, String(tick + 1));
       expectText('timeline-search:A:label', a);
       expectText('timeline-search:B:label', b);

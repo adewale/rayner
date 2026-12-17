@@ -1,6 +1,7 @@
 import { Group, Text, keyed } from '../../../src/index.ts';
 import type { Box, Mobject } from '../../../src/index.ts';
-import { explain, setting, regionBox, having } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting, regionBox, having } from '../../../explain/index.ts';
 import type { Diagram, DiagramPicture, PictureNote } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
 // This explainer has no model of its own: its reports are agentic-mermaid 0.5.1's, for small three-node
@@ -82,7 +83,7 @@ function compare(d: Diagram) {
 }
 
 // scene.test.ts runs the pinned verifier on each check question's diagram.
-export default explain({
+export default production({
   meta: {
     sources: [
       'https://github.com/adewale/agentic-mermaid',
@@ -100,7 +101,7 @@ export default explain({
   headingSize: 0.6, style: STYLE,
   model: (): MermaidState => ({ sources: {} }),
   shown: {} as Partial<Record<Slot, DiagramPicture>>,
-  async *narrative(s, options) {
+  async *construct(s, options) {
     const answer = s.answer;
     const edit = options.edit,
       missing = edit === 'missing',

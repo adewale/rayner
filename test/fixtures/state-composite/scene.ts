@@ -1,5 +1,5 @@
 import { Scene } from '../../../src/index.ts';
-import { stage } from '../../../explain/index.ts';
+import { stage } from '../../../explain/testing.ts';
 
 /** A composite state with one transition leaving it, drawn by Mermaid. */
 export const COMPOSITE = `stateDiagram-v2

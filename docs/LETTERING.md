@@ -2,26 +2,32 @@
 
 A scene that requests no lettering draws with the embedded Inter and JetBrains Mono and needs no font download or capture. Plain `Latn`, `Grek` and `Cyrl` requests use the subset workflow in [the reference](REFERENCE.md#lettering-on-request). A request with `faces`, `styles`, `math` or another script uses the outline snapshot workflow described here. Do not regenerate `src/font-data.ts` to add a language to one scene.
 
-Request the work on the scene class:
+Request the lettering in the explanation’s metadata.
 
 ```ts
-import { Scene, MathTex, Text } from 'rayner';
-import { stage } from 'rayner/explain';
+import { MathTex, Text } from 'rayner';
+import { explain } from 'rayner/explain';
 
-export default class Example extends Scene {
-  static meta = {
+export default explain({
+  meta: {
     id: 'joining', title: 'Arabic and maths',
-    textContext: 'explicit' as const,
+    textContext: 'explicit',
     lettering: { scripts: ['Arab'], math: true },
-  };
-  override async construct() {
-    const s = stage(this, { heading: false });
-    await this.step('joining', { caption: 'Arabic joining and vowel marks.' });
-    await s.action({ draw: new Text('السَّلَامُ عَلَيْكُمْ', { color: s.look.ink, shaping: this.textShaping }) });
-    await this.step('fraction', { caption: 'A fraction and a superscript.' });
-    await s.action({ draw: new MathTex('\\frac{1}{2}+x^2', {color: s.look.ink, shaping: this.textShaping}) });
-  }
-}
+  },
+  heading: false,
+  narrative(say) {
+    say('joining', {
+      title: 'Joined letters', caption: 'Arabic joining and vowel marks.',
+      example: { text: 'السَّلَامُ عَلَيْكُمْ' },
+      draw: (st, c) => new Text(st.text, { color: c.look.ink, shaping: c.shaping }),
+    });
+    say('fraction', {
+      title: 'Above and below the line', caption: 'A fraction and a superscript.',
+      example: { formula: '\\frac{1}{2}+x^2' },
+      draw: (st, c) => new MathTex(st.formula, { color: c.look.ink, shaping: c.shaping }),
+    });
+  },
+});
 ```
 
 `Text`, `Code`, native stage panels, headings and diagram labels use the requested faces. The browser and resvg draw the same stored paths: there is no browser font request, system-font lookup, HarfBuzz or TeX at runtime. `MathTex` is laid out at build time by glyph's TeX subset and OpenType MATH; `{ display: true }` selects display layout. Invalid TeX, unavailable glyphs, and `MathTex` without `math: true` fail the build.

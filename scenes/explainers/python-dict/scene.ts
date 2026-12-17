@@ -1,7 +1,8 @@
 import type { DrawContext } from '../../../explain/index.ts';
 import { keyed, Text } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
-import { setting, explain, Machine } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting, Machine } from '../../../explain/index.ts';
 import { dictStory, route, lookup, DICT_EVENTS, dictStart, dictNext } from './model.ts';
 import type { DictState, DictEvent, DictPolicy } from './model.ts';
 import { picture, stateView, visit } from './picture.ts';
@@ -11,7 +12,7 @@ import { checkedBy } from '../lib/claims.ts';
 /** A picture's words, in drawing order: what the stage says it shows. */
 const words = (m: Mobject) => m.family().filter((t): t is Text => t instanceof Text).map((t) => t.text).filter(Boolean).join('. ');
 
-export default explain({
+export default production({
   meta: {
     watch: [{source:'model',key:'policy',label:'Active deletion rule'}, {source:'local',key:'policy',label:'Rule in this example'}] as const,
     sources: [
@@ -38,7 +39,7 @@ export default explain({
   settings: [setting('key', 'Look up key', [['8', '8: pear'], ['16', '16: plum']])],
   style: 'github-light', headingSize: 0.6,
   model: (): DictState => dictStart('incorrect-clear'),
-  async *narrative(s, options) {
+  async *construct(s, options) {
     const key = Number(options.key),
       m = dictStory(key),
       sixteen = key === 16 ? m.before : lookup(m.original, 16),

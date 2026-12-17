@@ -29,13 +29,17 @@ const first = 6;
 const calls = log.runs[rate].slice(first - 1, first + 2);
 
 export default explain({
-  narrative: calls.map(({ at, status, tokens }, i) => ({
-    id: `r${first + i}`, title: `Request ${first + i} at ${at} s`,
-    example: { Status: status, 'Tokens left': tokens },
-    caption: i === 0 && calls[1]
-      ? `With a refill rate of ${rate} per second, will the next request pass after ${calls[1].at - at} s?`
-      : status === 200 ? 'Spent a token.' : 'Less than one token was available.',
-  })),
+  narrative(say) {
+    for (const [i, { at, status, tokens }] of calls.entries()) {
+      say(`r${first + i}`, {
+        title: `Request ${first + i} at ${at} s`,
+        example: { Status: status, 'Tokens left': tokens },
+        caption: i === 0 && calls[1]
+          ? `With a refill rate of ${rate} per second, will the next request pass after ${calls[1].at - at} s?`
+          : status === 200 ? 'Spent a token.' : 'Less than one token was available.',
+      });
+    }
+  },
 });
 ```
 
@@ -45,53 +49,46 @@ Request 7 has only half a token. Change `const rate = 1` to `const rate = 2`. At
 
 </details>
 
-### Mermaid route
+### Cache route
 
 <details>
 <summary>Which link lets a request avoid the database?</summary>
 
-The first preview uses [Chromium](REFERENCE.md#finding-chromium) to capture the diagram.
+A cache hit can return a reply immediately. A miss adds a trip to the database. Draw the path up to the cache, then reveal the next hop.
 
 <!-- try route -->
 ```ts
 import { explain } from 'rayner/explain';
+import { flow } from 'rayner/drawing';
+
+const hit = true;
+const destination = hit ? 'Reply' : 'Database';
+const path = ['Request', 'Handler', 'KV cache'];
 
 export default explain({
-  style: 'hand-drawn',
-  async *narrative(s) {
-    yield { id: 'lookup',
+  model: () => ({ path }),
+  draw: (state, s) => flow(s, state.path, { key: 'request', at: [0, 0] }),
+  describe: state => state.path.join(' → '),
+  narrative(say) {
+    say('lookup', {
       title: 'What happens at the cache?',
       caption: 'Which link would let a request skip the database?',
-    };
-    const d = await s.show({ source: `graph LR
-Request[Request] --> H[Handler]
-H --> KV[KV cache]
-KV -->|miss| D1[(D1)]
-KV -->|hit| Reply[Reply]
-D1 --> Reply` });
-    await d.walk([['Request', 'H'], ['H', 'KV']]);
-    yield { id: 'next',
+      predict: { options: ['Reply', 'Database'], answer: destination },
+    });
+    say('next', {
       title: 'Follow the next hop',
-      caption: 'A cache hit goes straight to Reply. A miss goes to D1 first. Which link did the token take?',
-    };
-    const hop = [['KV', 'Reply']] as const;
-    await d.walk(hop);
-    s.diagramView(d, () => ({ marks: d.trail(hop) }));
+      change: { path: [...path, destination] },
+      caption: hit
+        ? 'A hit means the cache already holds the value. The handler can reply immediately.'
+        : 'On a miss the handler has to fetch the value from the database before it can reply.',
+    });
   },
 });
 ```
 
-In a checked explanation, take the path from the model and test which store the request actually reads. Pass the same path segment to `walk` and `trail`.
+Change `const hit = true` to `const hit = false`. Replay the same step with `npm run --silent rayner -- see try --link '?step=next'`. Look at the last box and the caption. Both follow the changed input.
 
-In `const hop`, change only `Reply` to `D1`. Keep the list around the pair.
-
-```ts
-const hop = [['KV', 'D1']] as const;
-```
-
-Preview captures the diagram. If you’re working entirely in the terminal, run `npm run rayner -- snapshots try` once before `see`. Changing the hop reuses the same diagram.
-
-Replay the same step with `npm run --silent rayner -- see try --link '?step=next'`. Look for `Travelled: KV cache → D1: miss`. The trail keeps that link marked after the token disappears. The diagram alone cannot establish which path a real request took. [Diagram capture](REFERENCE.md#diagrams)
+For a checked explanation, take the path from the model and test which store the request actually reads.
 
 </details>
 
@@ -102,37 +99,38 @@ Replay the same step with `npm run --silent rayner -- see try --link '?step=next
 
 <!-- try diff -->
 ```ts
-import { Code, TransformDiff } from 'rayner';
 import { explain } from 'rayner/explain';
+import { code } from 'rayner/drawing';
+
+const n = 5;
+const limit = 5;
 
 export default explain({
-  async *narrative() {
-    const n = 5;
-    const limit = 5;
-    const code = (bound: number) => new Code([
-      `const n = ${n}`, `n < ${bound}  // ${n < bound}`,
-    ], { fontSize: 0.6 });
-    const before = code(limit), after = code(limit + 1).alignTo(before, [-1, 0]);
-    yield { id: 'before', draw: before,
+  model: () => ({ n, limit }),
+  draw: ({ n, limit }, s) => code(s, [
+    `const n = ${n}`, `n < ${limit}  // ${n < limit}`,
+  ], { key: 'test', width: 8, size: 0.6 }),
+  narrative(say) {
+    say('before', {
       title: 'Does the input pass?',
       caption: 'Would raising the limit by one change the answer?',
-    };
-    yield { id: 'after',
+    });
+    say('after', {
       title: 'Raise the limit by one',
+      change: { limit: limit + 1 },
       caption: 'Which inputs now pass? Try one just below the old limit and one just below the new limit.',
-    };
-    await this.play(new TransformDiff(before, after));
+    });
   },
 });
 ```
 
-In a checked explanation, put the comparison in `model.ts` and test the values below, at and above the old limit. When the diff replaces a plain code block supplied as `draw`, the stage reads the new lines automatically.
+In a checked explanation, put the comparison in `model.ts` and test values below, at and above the old limit.
 
 At 5 the result flips from false to true. Set `n` to 4. Both rules accept it. At 6 both reject it. Does that mean only 5 changes? Try 5.5. Every number from 5 up to, but excluding, 6 now passes. Change `limit` to 7 and predict where that interval moves.
 
 To compare the two results in a terminal, run `npm run --silent rayner -- see try --link '?step=before'` and repeat with `?step=after`. Append `--json` to compare the lines in `step.derived.picture.entries[0].items`.
 
-The comments come from evaluating each comparison. `TransformDiff` animates the edit. Aligning the left edges keeps the unchanged first line still as `false` becomes `true`.
+The comments come from evaluating each comparison. Giving the panel a key lets Rayner match the lines. A fixed width keeps the first line still as `false` becomes `true`.
 
 </details>
 
@@ -289,7 +287,7 @@ export default explain({
     ['Slots', FILL.length],
     ...Object.entries(rows).map(([label, values]) => [label, ...values] as const),
   ], { columns: ['LRU', 'MRU'], width: 6.8, size: 0.3, lit: sh.lit === null ? null : { row: sh.lit }, key: 'cache' }),
-  narrative(_, options) {
+  narrative(say, options) {
     const next = options.next;
     const requests = [...FIRST, ...NEXT[next]];
     const lru = run('lru', FILL.length, requests), mru = run('mru', FILL.length, requests);
@@ -308,50 +306,48 @@ export default explain({
     const lastLru = run('lru', FILL.length, [catchUp], lru), lastMru = run('mru', FILL.length, [catchUp], mru);
     const final = comparison(lastLru, lastMru);
     const lost = (ahead === lru ? lastLru : lastMru).at(-1)!.evicted!;
-    return [
-      {
-        id: 'full', state: after(FILL.length),
-        title: 'Same items, same order', line: `${INCOMING} needs a slot. Which item will LRU drop?`,
-        caption: `Both caches filled in the same order. The items are ${full.join(', ')}, from newest to oldest. An item already here would give us a hit. ${INCOMING} is missing, and there is no spare space. Keeping it means giving up something we might soon need.`,
-        predict: { options: full, answer: lruOut },
+    say('full', {
+      state: after(FILL.length),
+      title: 'Same items, same order', line: `${INCOMING} needs a slot. Which item will LRU drop?`,
+      caption: `Both caches filled in the same order. The items are ${full.join(', ')}, from newest to oldest. An item already here would give us a hit. ${INCOMING} is missing, and there is no spare space. Keeping it means giving up something we might soon need.`,
+      predict: { options: full, answer: lruOut },
+    });
+    say('evict', {
+      state: after(FIRST.length), shown: { lit: 'Evicted' },
+      title: `${INCOMING} evicts opposite ends`,
+      line: `LRU drops ${lruOut}, the oldest; MRU drops ${mruOut}, the newest.`,
+      caption: `Both columns put ${INCOMING} first. LRU evicts the item used longest ago, ${lruOut}. MRU evicts the most recent one, ${mruOut}. That choice makes the two caches hold different histories. The cost appears on the next request, ${NEXT[next][0]}.`,
+    });
+    say('rest', {
+      state: after(requests.length), shown: { lit: 'Hits' },
+      predict: {
+        prompt: `Try ${alternate.join(' ')} instead. The second ${again} is a hit. Which item does MRU drop for ${INCOMING}?`,
+        options: replay[FILL.length - 1]!.cache,
+        answer: victim,
       },
-      {
-        id: 'evict', state: after(FIRST.length), shown: { lit: 'Evicted' },
-        title: `${INCOMING} evicts opposite ends`,
-        line: `LRU drops ${lruOut}, the oldest; MRU drops ${mruOut}, the newest.`,
-        caption: `Both columns put ${INCOMING} first. LRU evicts the item used longest ago, ${lruOut}. MRU evicts the most recent one, ${mruOut}. That choice makes the two caches hold different histories. The cost appears on the next request, ${NEXT[next][0]}.`,
+      title: `LRU ${lruHits} hits, MRU ${mruHits}`,
+      caption: next === 'loop'
+        ? 'The loop asks for A, B, C and D again. LRU dropped A for D. Getting A back costs B, the next request. The pattern repeats and all eight requests miss. MRU dropped C, so A, B and D hit and only C misses on the second pass.'
+        : 'C and D now alternate. LRU still holds both after evicting A, so all four repeats hit. MRU dropped C for D. Putting C back costs D, then putting D back costs C, so all four repeats miss.',
+    });
+    say('verdict', {
+      shown: { lit: 'Newest first' },
+      predict: {
+        prompt: 'After the eight requests on the card, which single request would narrow the hit gap?',
+        options: FIRST, answer: catchUp,
       },
-      {
-        id: 'rest', state: after(requests.length), shown: { lit: 'Hits' },
-        predict: {
-          prompt: `Try ${alternate.join(' ')} instead. The second ${again} is a hit. Which item does MRU drop for ${INCOMING}?`,
-          options: replay[FILL.length - 1]!.cache,
-          answer: victim,
-        },
-        title: `LRU ${lruHits} hits, MRU ${mruHits}`,
-        caption: next === 'loop'
-          ? 'The loop asks for A, B, C and D again. LRU dropped A for D. Getting A back costs B, the next request. The pattern repeats and all eight requests miss. MRU dropped C, so A, B and D hit and only C misses on the second pass.'
-          : 'C and D now alternate. LRU still holds both after evicting A, so all four repeats hit. MRU dropped C for D. Putting C back costs D, then putting D back costs C, so all four repeats miss.',
-      },
-      {
-        id: 'verdict', shown: { lit: 'Newest first' },
-        predict: {
-          prompt: 'After the eight requests on the card, which single request would narrow the hit gap?',
-          options: FIRST, answer: catchUp,
-        },
-        line: `Imagine ${alternate.join(' ')} instead. The hit gives ${changed.cache.join(' ')}. MRU now drops ${victim}.`,
-        title: next === 'loop' ? 'A loop favours MRU' : 'Reuse favours LRU',
-        caption: next === 'loop'
-          ? `On the card’s original loop MRU hits ${mruHits} times and LRU ${lruHits}. Four items do not fit in three slots, which is when Chou and DeWitt recommend MRU for a repeated scan; a file that fits should stay in memory. The counts leave out what tracking recency costs.`
-          : `On the card’s original pattern LRU hits ${lruHits} times and MRU ${mruHits}, because the items just used are the next ones requested. The counts cover eight requests through three slots and leave out what tracking recency costs.`,
-      },
-      {
-        id: 'next', state: final, shown: { lit: 'Hits' },
-        title: `Request ${catchUp} narrows the gap`,
-        line: `Only ${lruHits < mruHits ? 'LRU' : 'MRU'} still held ${catchUp} after eight requests.`,
-        caption: `Both columns now start with ${catchUp}. The trailing cache gets a hit. The leader misses and evicts ${lost}. The lead falls from ${Math.abs(lruHits - mruHits)} to ${Math.abs(lruHits - mruHits) - 1}. Repeating ${catchUp} would now give both caches a hit, leaving the gap unchanged.`,
-      },
-    ];
+      line: `Imagine ${alternate.join(' ')} instead. The hit gives ${changed.cache.join(' ')}. MRU now drops ${victim}.`,
+      title: next === 'loop' ? 'A loop favours MRU' : 'Reuse favours LRU',
+      caption: next === 'loop'
+        ? `On the card’s original loop MRU hits ${mruHits} times and LRU ${lruHits}. Four items do not fit in three slots, which is when Chou and DeWitt recommend MRU for a repeated scan; a file that fits should stay in memory. The counts leave out what tracking recency costs.`
+        : `On the card’s original pattern LRU hits ${lruHits} times and MRU ${mruHits}, because the items just used are the next ones requested. The counts cover eight requests through three slots and leave out what tracking recency costs.`,
+    });
+    say('next', {
+      state: final, shown: { lit: 'Hits' },
+      title: `Request ${catchUp} narrows the gap`,
+      line: `Only ${lruHits < mruHits ? 'LRU' : 'MRU'} still held ${catchUp} after eight requests.`,
+      caption: `Both columns now start with ${catchUp}. The trailing cache gets a hit. The leader misses and evicts ${lost}. The lead falls from ${Math.abs(lruHits - mruHits)} to ${Math.abs(lruHits - mruHits) - 1}. Repeating ${catchUp} would now give both caches a hit, leaving the gap unchanged.`,
+    });
   },
 });
 ```
@@ -381,7 +377,7 @@ export function drawSlots(s: DrawContext, policy: string, cache: readonly string
 - `tile` with `raised: true` draws a slot as a structure's body, in use when `active`. Given a `key`, it keys its two parts, the box and its label, and `addAll` adds them under their own keys. A slot is keyed by its item, so when C moves from newest to second, Rayner slides it there instead of fading one C out and another in.
 - `connector` draws a line through points, with rounded corners when there are any. It is a `Line`, so `rayner check` fails one that crosses a label.
 
-To draw these rows, give `steps` one drawing that calls `drawSlots` for each policy. Use the item as its key within a row. On a cache hit you can then follow the same item to the front. For a request travelling between the rows, see [transitions in beats](REFERENCE.md#transitions-in-beats).
+To draw these rows, give `explain` one drawing that calls `drawSlots` for each policy. Use the item as its key within a row. On a cache hit you can then follow the same item to the front. For a request travelling between the rows, see [transitions in beats](REFERENCE.md#transitions-in-beats).
 
 ## Explore a puzzle
 
@@ -416,7 +412,7 @@ export default explain({
   model: (options) => start(Number(options.disks)),
   events: MOVES, next, end: t => finished(t, t.pegs.flat().length) ? 'the tower is on C' : undefined,
   draw: drawTower, describe: sayTower, transition: lift, runTime: 1,
-  narrative() {
+  narrative(say) {
     const n = this.state.pegs[0]!.length;
     const [clear, largest, rebuild] = plan(n);
     const pegs = ['A', 'B', 'C'];
@@ -424,25 +420,23 @@ export default explain({
     const half = clear.length, total = half + 1 + rebuild.length;
     const transfer = `${half} ${half === 1 ? 'move' : 'moves'}`;
 
-    return [
-      {
-        id: 'start', title: 'Move the tower from A to C',
-        caption: 'Move one top disk at a time, onto an empty peg or onto a larger disk. Plan around the bottom disk. It has to reach C, but every disk above it is in the way.',
-        predict: { prompt: `Where must the smaller disks wait so disk ${n} can go straight to C?`, options: pegs, answer: spare },
-      },
-      {
-        id: 'clear', title: 'Park the smaller tower on B', send: clear, live: true,
-        caption: `To move disk ${n}, clear the top of A. C must be empty too. Even the smallest disk would block the landing. That leaves B. Getting the smaller tower there is a puzzle in its own right. Borrow C as the spare peg and follow these moves in order. ${clear.join(', ')}.`,
-      },
-      {
-        id: 'largest', title: `Disk ${n} goes to C`, send: [largest], live: true,
-        caption: `Disk ${n} moves ${largest}. Every smaller disk fits on it, so C works like an empty peg again. Look at B. We have the same smaller puzzle to solve a second time. The goal is now C and the spare peg is A.`,
-      },
-      {
-        id: 'solved', title: `${half} + 1 + ${half} = ${total} moves`, send: rebuild, live: true,
-        caption: `From B to C the moves are ${rebuild.join(', ')}. The smaller tower moves twice and the largest disk once. Each smaller trip takes ${transfer}. For any taller tower, use the same plan. Park all but the bottom disk on the spare peg, move the bottom disk home, then bring the smaller tower home. Each time you reach a single disk, just move it.`,
-      },
-    ];
+    say('start', {
+      title: 'Move the tower from A to C',
+      caption: 'Move one top disk at a time, onto an empty peg or onto a larger disk. Plan around the bottom disk. It has to reach C, but every disk above it is in the way.',
+      predict: { prompt: `Where must the smaller disks wait so disk ${n} can go straight to C?`, options: pegs, answer: spare },
+    });
+    say('clear', {
+      title: 'Park the smaller tower on B', send: clear, live: true,
+      caption: `To move disk ${n}, clear the top of A. C must be empty too. Even the smallest disk would block the landing. That leaves B. Getting the smaller tower there is a puzzle in its own right. Borrow C as the spare peg and follow these moves in order. ${clear.join(', ')}.`,
+    });
+    say('largest', {
+      title: `Disk ${n} goes to C`, send: [largest], live: true,
+      caption: `Disk ${n} moves ${largest}. Every smaller disk fits on it, so C works like an empty peg again. Look at B. We have the same smaller puzzle to solve a second time. The goal is now C and the spare peg is A.`,
+    });
+    say('solved', {
+      title: `${half} + 1 + ${half} = ${total} moves`, send: rebuild, live: true,
+      caption: `From B to C the moves are ${rebuild.join(', ')}. The smaller tower moves twice and the largest disk once. Each smaller trip takes ${transfer}. For any taller tower, use the same plan. Park all but the bottom disk on the spare peg, move the bottom disk home, then bring the smaller tower home. Each time you reach a single disk, just move it.`,
+    });
   },
 });
 ```

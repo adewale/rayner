@@ -6,7 +6,8 @@ import {
 import type { Strokes } from './picture.ts';
 import { Create, FadeOut, LaggedStart, keyed } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
-import { explain, setting, Diagram } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting, Diagram } from '../../../explain/index.ts';
 import type { DiagramPicture } from '../../../explain/index.ts';
 import { code, dimension, callout } from '../../../explain/drawing.ts';
 import {
@@ -42,7 +43,7 @@ type PenState = {
   freehand?: { singleMisses: number; singleOffsets: number[]; misses: number; words: number; maxOff: number };
 };
 
-export default explain({
+export default production({
   meta: {
     sources: [
       'https://pele-art-diagrams.vercel.app/',
@@ -83,7 +84,7 @@ export default explain({
   style: STYLE, headingSize: 0.6,
   model: (): PenState => ({}),
   shown: {} as DiagramPicture,
-  async *narrative(s, options) {
+  async *construct(s, options) {
     const which = options.hand,
       seed = SEEDS[which];
     const facts = timelineFacts(WORLD);

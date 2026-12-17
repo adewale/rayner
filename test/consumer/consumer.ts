@@ -135,8 +135,10 @@ import type { LetteringRequest as OutlineRequest } from 'rayner';
 export const outlineRequest = { scripts: ['Arab'], math: true, faces: { sans: 'inter' } } satisfies OutlineRequest;
 export const formula = () => new MathTex('x^2');
 
-import { stage } from 'rayner/explain';
-import type { View } from 'rayner/explain';
+import { stage, type Stage } from 'rayner/testing';
+// @ts-expect-error Only the testing entry point exposes the low-level harness type.
+import type { Stage as AuthorStage } from 'rayner/explain';
+import type { View } from 'rayner/testing';
 import type {LayoutDirection, StageRegion, DiagramSpec} from 'rayner/explain';
 export async function authorLayout(scene: Scene): Promise<void> {
   const direction: LayoutDirection = 'rtl', at: StageRegion = 'start';
@@ -237,7 +239,7 @@ import type { Box, Vec, SceneState, ScheduledAnimation, MatchKey, FadeOptions, F
 import { callout, dimension, pin, legend, keyedParts } from 'rayner/drawing';
 import { Machine, refuse, isRefusal, regionBox, mermaid } from 'rayner/explain';
 import { settingsOf } from 'rayner/testing';
-import type { Refusal, Transition, MachineSpec, Choreography, Side, PictureNote, DiagramPicture, Stage, ExplainerClass, ExplainerMeta, Setting, StepKind, Description } from 'rayner/explain';
+import type { Refusal, Transition, MachineSpec, Choreography, Side, PictureNote, DiagramPicture, ExplainerClass, ExplainerMeta, Setting, StepKind, Description } from 'rayner/explain';
 import { MoveAlongPath } from 'rayner';
 import { seenFrom, seenPictures, depthOrder, latLon, toLatLon, greatArc, circleOn, between, project } from 'rayner/geo';
 import type { Model3D, Part, SeenPiece, SeenOptions, SeenPicture, Vec3, Viewpoint } from 'rayner/geo';
@@ -419,7 +421,7 @@ export async function authorTest(Explainer: SceneClass, folder: string): Promise
   return `${project.scenarios.length} ${Object.keys(project.snapshots).length} ${words.summary} ${words.full} ${findings.length}`;
 }
 
-import type { Action } from 'rayner/explain';
+import type { Action } from 'rayner/testing';
 
 /** Stage and diagram actions: awaited one by one, or composed into one play or a Succession, with what each gives typed. */
 export class Composed extends Scene {

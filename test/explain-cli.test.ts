@@ -7,7 +7,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { build } from 'esbuild';
 import { traceScene } from '../explain/testing.ts';
 import { collectProject, defaultScenario, ROOT } from '../tools/lib/explain-project.ts';
-import { EXPLAINERS } from '../scenes/explainers/catalog.ts';
+import { TEST_SCENES } from './lib/scene-inventory.ts';
 import { seeStep, seeText } from '../tools/lib/explain-see.ts';
 import { describeExplainer } from '../explain/testing.ts';
 import { describeScenario } from '../explain/describe.ts';
@@ -61,7 +61,7 @@ test('a local explainer absent from its catalog warns before reporting individua
 test('external source and compiled ESM scenes share the CLI engine; source hashes ignore checkout paths', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'rayner-command-'));
   try {
-    const source = `import{Scene,Text,FadeIn}from'rayner';import{stage}from'rayner/explain';export default class Author extends Scene{static meta={id:'author',title:'External author'};async construct(){const s=stage(this);await this.step('one',{caption:'A real native scene.'});await this.play(new FadeIn(new Text('hello',{color:s.look.ink})));this.state.answer=42;}}`;
+    const source = `import{Scene,Text,FadeIn}from'rayner';import{stage}from'rayner/testing';export default class Author extends Scene{static meta={id:'author',title:'External author'};async construct(){const s=stage(this);await this.step('one',{caption:'A real native scene.'});await this.play(new FadeIn(new Text('hello',{color:s.look.ink})));this.state.answer=42;}}`;
     const a = join(folder, 'a', 'scene.ts'),
       b = join(folder, 'b', 'scene.ts');
     await mkdir(join(folder, 'a'));
@@ -181,7 +181,7 @@ test(
   '`rayner see` prints what the whole description gives: each scenario\'s last step, and the first step by name in other scenarios, for every explainer',
   { skip: !process.env.FULL && 'set FULL=1 (npm run test:full): it describes every scenario of every explainer' },
   async () => {
-    for (const { id } of EXPLAINERS) {
+    for (const { id } of TEST_SCENES) {
       const project = await collectProject(join(ROOT, 'scenes/explainers', id), { write: false });
       for (const v of project.scenarios) {
         const c = await describeScenario(project.Scene, v.values, { snapshots: project.store });
@@ -257,7 +257,7 @@ test('preview --watch adopts script.md afresh on every rebuild: a changed line, 
   const errors: string[] = [];
   const io = { stdout: (_text: string) => {}, stderr: (text: string) => { errors.push(text); } };
   // The scene's code never changes, so every rebuild loads the same module and the same class.
-  await writeFile(join(folder, 'scene.ts'), `import{Scene,Text}from'rayner';import{stage}from'rayner/explain';export default class Watched extends Scene{static meta={sources:[{label:'own',url:'https://example.org'}]};async construct(){const s=stage(this);await this.step('one',{caption:'A label.'});await s.present({ add: new Text('hi',{fontSize:.4}), describe:'hi' });}}`);
+  await writeFile(join(folder, 'scene.ts'), `import{Scene,Text}from'rayner';import{stage}from'rayner/testing';export default class Watched extends Scene{static meta={sources:[{label:'own',url:'https://example.org'}]};async construct(){const s=stage(this);await this.step('one',{caption:'A label.'});await s.present({ add: new Text('hi',{fontSize:.4}), describe:'hi' });}}`);
   const script = (question: string, answer: string, check = '') => `# ${question}\n\n- **Answer:** ${answer}.\n- **Checked against:** a test.\n${check}`;
   await writeFile(join(folder, 'script.md'), script('Why?', 'because', '\n## Check yourself\n\n1. Really?\n   Yes.\n'));
   let seen: { meta: Record<string, unknown> | undefined; Scene: unknown }[] = [], built: (() => void) | undefined;

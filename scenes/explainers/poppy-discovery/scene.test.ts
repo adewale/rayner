@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { loadFonts, loadProject } from '../../../explain/testing.ts';
+import { stage, loadFonts, loadProject } from '../../../explain/testing.ts';
 import Discovery from './scene.ts';
 import { AnimationGroup, Scene, Succession, Text, VMobject, toSvgString } from '../../../src/index.ts';
 import type { Box, Mobject } from '../../../src/index.ts';
-import { Machine, stage } from '../../../explain/index.ts';
-import type { View } from '../../../explain/index.ts';
+import { Machine } from '../../../explain/index.ts';
+import type { View } from '../../../explain/testing.ts';
 import { Resvg } from '@resvg/resvg-js';
 import { routeInkCheck } from '../lib/route-ink/fidelity.ts';
 import { POPPY_STAGE } from '../lib/poppy-kit.ts';

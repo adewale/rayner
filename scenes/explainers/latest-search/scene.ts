@@ -3,7 +3,8 @@ import { keyed, Group, Transform, AnimationGroup, Succession, Cross } from '../.
 import { rushInto } from '../../../extras/index.ts';
 import type { Choreography, Transition } from '../../../explain/index.ts';
 import type { ScheduledAnimation } from '../../../src/index.ts';
-import { explain, setting, Machine, having } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting, Machine, having } from '../../../explain/index.ts';
 import { story, raceTimeline, raceTracks, raceWords, tickX, trackY } from './picture.ts';
 import type { RaceStep, LatestSearchState } from './picture.ts';
 import { TYPED, raceStart, raceNext, raceShowsStale, repeatSearch, RACE_EVENTS } from './model.ts';
@@ -16,7 +17,7 @@ import { checkedBy } from '../lib/claims.ts';
 // B is the latest search. The two timelines that show the page are
 // machines: each event is a search starting or its response landing, through the same handler
 // createSearch runs, so `rayner check` explores every interleaving under each rule.
-export default explain({
+export default production({
   meta: {
     sources: [
       'https://github.com/adewale/rayner/blob/main/scenes/explainers/latest-search/model.ts',
@@ -41,7 +42,7 @@ export default explain({
   ],
   style: 'github-dark', headingSize: 0.6,
   model: (): LatestSearchState => raceStart(false),
-  async *narrative(s, options) {
+  async *construct(s, options) {
     const order = options.order;
 
     const { race, overwrite, middle, guard, events, writes } = await story(order, s.answer);
@@ -107,14 +108,14 @@ export default explain({
     const played = async ({ id, ...words }: RaceStep, guarded: boolean) => {
       await this.step(id, { ...words, kind: 'short' });
       this.state = raceStart(guarded);
-      await s.action({ draw: (st, drawing) => keyed(raceTimeline(drawing, raceOf(st)), 'race'),
+      await s.action({ draw: (st, drawing) => raceTimeline(drawing, raceOf(st)),
         runTime: 0.24, describe: () => raceWords(raceOf(this.state)) });
       const machine = new Machine(this, {
         ...rules,
         transition: t => (t.event.startsWith('start') ? start : land)(t, t.choreograph()),
         runTime: ({ event }) => (event.startsWith('start') ? 0.8 : 1.86),
       });
-      s.opening('race');
+      s.opening('reader-picture');
       await machine.sendSequence(events);
       // Check the path the reader actually saw against the independent promise run.
       if (JSON.stringify(raceOf(this.state).writes) !== JSON.stringify(guarded ? writes.on : writes.off))

@@ -40,7 +40,7 @@ export default explain({
     ['Slots', FILL.length],
     ...Object.entries(rows).map(([label, values]) => [label, ...values] as const),
   ], { columns: ['LRU', 'MRU'], width: 6.8, size: 0.3, lit: sh.lit === null ? null : { row: sh.lit }, key: 'cache' }),
-  narrative(_, options) {
+  narrative(say, options) {
     const next = options.next;
     const requests = [...FIRST, ...NEXT[next]];
     const lru = run('lru', FILL.length, requests), mru = run('mru', FILL.length, requests);
@@ -59,49 +59,47 @@ export default explain({
     const lastLru = run('lru', FILL.length, [catchUp], lru), lastMru = run('mru', FILL.length, [catchUp], mru);
     const final = comparison(lastLru, lastMru);
     const lost = (ahead === lru ? lastLru : lastMru).at(-1)!.evicted!;
-    return [
-      {
-        id: 'full', state: after(FILL.length),
-        title: 'Same items, same order', line: `${INCOMING} needs a slot. Which item will LRU drop?`,
-        caption: `Both caches filled in the same order. The items are ${full.join(', ')}, from newest to oldest. An item already here would give us a hit. ${INCOMING} is missing, and there is no spare space. Keeping it means giving up something we might soon need.`,
-        predict: { options: full, answer: lruOut },
+    say('full', {
+      state: after(FILL.length),
+      title: 'Same items, same order', line: `${INCOMING} needs a slot. Which item will LRU drop?`,
+      caption: `Both caches filled in the same order. The items are ${full.join(', ')}, from newest to oldest. An item already here would give us a hit. ${INCOMING} is missing, and there is no spare space. Keeping it means giving up something we might soon need.`,
+      predict: { options: full, answer: lruOut },
+    });
+    say('evict', {
+      state: after(FIRST.length), shown: { lit: 'Evicted' },
+      title: `${INCOMING} evicts opposite ends`,
+      line: `LRU drops ${lruOut}, the oldest; MRU drops ${mruOut}, the newest.`,
+      caption: `Both columns put ${INCOMING} first. LRU evicts the item used longest ago, ${lruOut}. MRU evicts the most recent one, ${mruOut}. That choice makes the two caches hold different histories. The cost appears on the next request, ${NEXT[next][0]}.`,
+    });
+    say('rest', {
+      state: after(requests.length), shown: { lit: 'Hits' },
+      predict: {
+        prompt: `Try ${alternate.join(' ')} instead. The second ${again} is a hit. Which item does MRU drop for ${INCOMING}?`,
+        options: replay[FILL.length - 1]!.cache,
+        answer: victim,
       },
-      {
-        id: 'evict', state: after(FIRST.length), shown: { lit: 'Evicted' },
-        title: `${INCOMING} evicts opposite ends`,
-        line: `LRU drops ${lruOut}, the oldest; MRU drops ${mruOut}, the newest.`,
-        caption: `Both columns put ${INCOMING} first. LRU evicts the item used longest ago, ${lruOut}. MRU evicts the most recent one, ${mruOut}. That choice makes the two caches hold different histories. The cost appears on the next request, ${NEXT[next][0]}.`,
+      title: `LRU ${lruHits} hits, MRU ${mruHits}`,
+      caption: next === 'loop'
+        ? 'The loop asks for A, B, C and D again. LRU dropped A for D. Getting A back costs B, the next request. The pattern repeats and all eight requests miss. MRU dropped C, so A, B and D hit and only C misses on the second pass.'
+        : 'C and D now alternate. LRU still holds both after evicting A, so all four repeats hit. MRU dropped C for D. Putting C back costs D, then putting D back costs C, so all four repeats miss.',
+    });
+    say('verdict', {
+      shown: { lit: 'Newest first' },
+      predict: {
+        prompt: 'After the eight requests on the card, which single request would narrow the hit gap?',
+        options: FIRST, answer: catchUp,
       },
-      {
-        id: 'rest', state: after(requests.length), shown: { lit: 'Hits' },
-        predict: {
-          prompt: `Try ${alternate.join(' ')} instead. The second ${again} is a hit. Which item does MRU drop for ${INCOMING}?`,
-          options: replay[FILL.length - 1]!.cache,
-          answer: victim,
-        },
-        title: `LRU ${lruHits} hits, MRU ${mruHits}`,
-        caption: next === 'loop'
-          ? 'The loop asks for A, B, C and D again. LRU dropped A for D. Getting A back costs B, the next request. The pattern repeats and all eight requests miss. MRU dropped C, so A, B and D hit and only C misses on the second pass.'
-          : 'C and D now alternate. LRU still holds both after evicting A, so all four repeats hit. MRU dropped C for D. Putting C back costs D, then putting D back costs C, so all four repeats miss.',
-      },
-      {
-        id: 'verdict', shown: { lit: 'Newest first' },
-        predict: {
-          prompt: 'After the eight requests on the card, which single request would narrow the hit gap?',
-          options: FIRST, answer: catchUp,
-        },
-        line: `Imagine ${alternate.join(' ')} instead. The hit gives ${changed.cache.join(' ')}. MRU now drops ${victim}.`,
-        title: next === 'loop' ? 'A loop favours MRU' : 'Reuse favours LRU',
-        caption: next === 'loop'
-          ? `On the card’s original loop MRU hits ${mruHits} times and LRU ${lruHits}. Four items do not fit in three slots, which is when Chou and DeWitt recommend MRU for a repeated scan; a file that fits should stay in memory. The counts leave out what tracking recency costs.`
-          : `On the card’s original pattern LRU hits ${lruHits} times and MRU ${mruHits}, because the items just used are the next ones requested. The counts cover eight requests through three slots and leave out what tracking recency costs.`,
-      },
-      {
-        id: 'next', state: final, shown: { lit: 'Hits' },
-        title: `Request ${catchUp} narrows the gap`,
-        line: `Only ${lruHits < mruHits ? 'LRU' : 'MRU'} still held ${catchUp} after eight requests.`,
-        caption: `Both columns now start with ${catchUp}. The trailing cache gets a hit. The leader misses and evicts ${lost}. The lead falls from ${Math.abs(lruHits - mruHits)} to ${Math.abs(lruHits - mruHits) - 1}. Repeating ${catchUp} would now give both caches a hit, leaving the gap unchanged.`,
-      },
-    ];
+      line: `Imagine ${alternate.join(' ')} instead. The hit gives ${changed.cache.join(' ')}. MRU now drops ${victim}.`,
+      title: next === 'loop' ? 'A loop favours MRU' : 'Reuse favours LRU',
+      caption: next === 'loop'
+        ? `On the card’s original loop MRU hits ${mruHits} times and LRU ${lruHits}. Four items do not fit in three slots, which is when Chou and DeWitt recommend MRU for a repeated scan; a file that fits should stay in memory. The counts leave out what tracking recency costs.`
+        : `On the card’s original pattern LRU hits ${lruHits} times and MRU ${mruHits}, because the items just used are the next ones requested. The counts cover eight requests through three slots and leave out what tracking recency costs.`,
+    });
+    say('next', {
+      state: final, shown: { lit: 'Hits' },
+      title: `Request ${catchUp} narrows the gap`,
+      line: `Only ${lruHits < mruHits ? 'LRU' : 'MRU'} still held ${catchUp} after eight requests.`,
+      caption: `Both columns now start with ${catchUp}. The trailing cache gets a hit. The leader misses and evicts ${lost}. The lead falls from ${Math.abs(lruHits - mruHits)} to ${Math.abs(lruHits - mruHits) - 1}. Repeating ${catchUp} would now give both caches a hit, leaving the gap unchanged.`,
+    });
   },
 });

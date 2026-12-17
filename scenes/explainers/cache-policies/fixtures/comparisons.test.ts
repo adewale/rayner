@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { Text } from '../../../../src/index.ts';
 import type { Mobject, Scene } from '../../../../src/index.ts';
-import type { View } from '../../../../explain/index.ts';
+import type { View } from '../../../../explain/testing.ts';
 import type { Cache, Comparison, Key } from '../model.ts';
 
 // Hand-worked vectors, independent of request(), run(), REQUESTS and the model's Map oracle.
@@ -50,7 +50,8 @@ export const continued: Record<'loop' | 'reuse', readonly Row[]> = {
 const cache = ([order, hits, misses, evicted, hit]: CacheVector): Cache => ({ order: [...order] as Key[], hits, misses, evicted, hit });
 export const state = ([history, lru, mru]: Row): Comparison => ({ history: [...history] as Key[], lru: cache(lru), mru: cache(mru) });
 
-export function namedViews(scene: Pick<Scene, 'familyMembers'>): Record<'lru' | 'mru' | 'stream', View> {
+type Reading = Pick<View<Mobject, Comparison, object>, 'draw' | 'current'>;
+export function namedViews(scene: Pick<Scene, 'familyMembers'>): Record<'lru' | 'mru' | 'stream', Reading> {
   const find = (name: string) => {
     const found = scene.familyMembers().filter(m => m.key === `cache:${name}`);
     assert.equal(found.length, 1, `one named ${name} view`);
@@ -58,7 +59,7 @@ export function namedViews(scene: Pick<Scene, 'familyMembers'>): Record<'lru' | 
     assert.ok('draw' in candidate && typeof candidate.draw === 'function', `${name} has a view draw`);
     assert.ok('sync' in candidate && typeof candidate.sync === 'function', `${name} has a view sync`);
     assert.ok('current' in candidate && candidate.current !== undefined, `${name} has a current picture`);
-    return candidate as View;
+    return candidate as Reading;
   };
   return { lru: find('lru'), mru: find('mru'), stream: find('stream') };
 }

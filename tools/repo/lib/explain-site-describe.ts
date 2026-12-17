@@ -16,7 +16,7 @@ import { llmsMarkers, markedSection, replaceSection } from './site-headers.ts';
 export interface SiteItem {
   id: string;
   group: 'topic' | 'toolchain';
-  /** A coverage-tier explainer keeps its page and JSON but is not listed (scenes/explainers/catalog.ts). */
+  /** When reading an older catalog, keep its coverage entries out of llms.txt. */
   tier?: 'showcase' | 'gallery' | 'coverage';
 }
 

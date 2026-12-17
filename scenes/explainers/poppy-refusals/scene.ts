@@ -1,5 +1,6 @@
 import { AnimationGroup, Text, linear } from '../../../src/index.ts';
-import { explain, Machine } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { Machine } from '../../../explain/index.ts';
 import type { Transition } from '../../../explain/index.ts';
 import { clearRoute } from '../lib/clear-route.ts';
 import { POPPY_STAGE, storyPlayer, beats, flight, pass, seal } from '../lib/poppy-kit.ts';
@@ -31,7 +32,7 @@ const RAIL_MARKS = RAIL.flatMap((fix) => [`rail:${fix}:mark`, `rail:${fix}:strik
 // first, then the remedy's product comes from where it really comes from (a key from the Company's
 // sign-in stop, a delegation from the agent's own systems, a fresh poppy.json from the counter, a
 // fresh seal pressed at the agent), and then the same request sets off again and docks.
-export default explain({
+export default production({
   meta: {
     sources: [
       'https://personalagentprotocol.org/docs/1.0/spec',
@@ -47,7 +48,7 @@ export default explain({
   ...POPPY_STAGE,
   model: (): World => start(),
   shown: {} as Shown,
-  async *narrative(s) {
+  async *construct(s) {
     this.shown = {};
 
     const fresh = ['slip', 'ticket', 'barrier', 'outcome', 'panel', ...RAIL_MARKS];

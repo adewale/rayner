@@ -1,7 +1,8 @@
 // Machines: a model driven by events as an ordinary schedule, and rayner check's exploration of
 // every state the events reach.
 import { test } from 'node:test';
-import type { Transition, View } from '../explain/index.ts';
+import type { Transition } from '../explain/index.ts';
+import type { View } from '../explain/testing.ts';
 import { ViewSync } from '../explain/view.ts';
 import assert from 'node:assert/strict';
 import { Scene, Text, Group, Rectangle, Transform, Animation, AnimationGroup, Succession, keyed } from '../src/index.ts';
@@ -9,9 +10,9 @@ import type { KeyMatch, Mobject } from '../src/index.ts';
 import { NullSink, renderFrame } from '../src/timeline.ts';
 import { StringSink } from '../src/svg.ts';
 import { SnapshotSink } from '../src/svg.ts';
-import { exploreModel, TraceSink, traceScene, loadFonts } from '../explain/testing.ts';
+import { stage, exploreModel, TraceSink, traceScene, loadFonts } from '../explain/testing.ts';
 import { machinesOf } from '../explain/internal.ts';
-import { stage, having, Machine, refuse, isRefusal } from '../explain/index.ts';
+import { having, Machine, refuse, isRefusal } from '../explain/index.ts';
 import { view } from '../explain/view.ts';
 import { SetState } from '../explain/state.ts';
 import { exploreMachines } from '../tools/lib/explain-check.ts';

@@ -24,7 +24,7 @@ How to put a built page on a website. The contracts it relies on (URL parameters
 
 ## Export the collection
 
-Run `npm run demos:check` and `npm run demos:review` to build and review the complete collection. Each explainer in `scenes/explainers/catalog.ts` has a tier from its verdict under the [rubric](EXPLAINER-RUBRIC.md): the gallery leads with the `showcase` tier (selected exemplars), lists the `gallery` tier behind "More", and gives the `coverage` tier (kept as the only scene exercising some feature, or until it is rebuilt) no card and no `llms.txt` line, though its page is still built and checked. The exported catalog records each explainer's `tier`.
+Run `npm run demos:check` and `npm run demos:review` to build and review the complete collection in `scenes/explainers/catalog.ts`. The gallery leads with the `showcase` tier and lists the `gallery` tier behind “More”. Both tiers appear in `llms.txt`. The exported catalog records each lesson’s `tier`. Scenes retained solely as [test fixtures](TESTING.md#an-explainers-own-evidence) have no catalog entry. They cannot be selected with `--only`.
 
 Prepare all pages with `npm run site:export -- <site-root>`. To prepare only the showcase, use:
 
@@ -42,7 +42,7 @@ npm run demos:review -- --from out/showcase
 npm run site:export -- <site-root> --from out/showcase --only python-dict,bloom-filter --entry python-dict
 ```
 
-Each page is written as `<id>.html`, so the build and the export refuse two catalog ids that are equal ignoring case (on a case-insensitive host one page would replace the other), and a scene whose `meta.id` is not its catalog id. The exporter checks shared files and selected page bytes against their build pins. Unselected pages need not exist. Full catalog CI still requires every source lesson, scenario, resting step and reading width.
+Each page is written as `<id>.html`, so the build and the export refuse two catalog ids that are equal ignoring case (on a case-insensitive host one page would replace the other), and a scene whose `meta.id` is not its catalog id. The exporter checks shared files and selected page bytes against their build pins. Unselected pages need not exist. Full catalog CI still requires every catalog lesson, scenario, resting step and reading width.
 
 `--entry` must name a selected lesson. If omitted, export keeps the catalog entry when selected, otherwise it uses the first requested id. No particular subject is mandatory. The exported catalog, evidence and `llms.txt` report only the selected lessons; complete collection checks remain separate.
 

@@ -121,9 +121,7 @@ base colour by default, as GitHub's themes do (and see the cost below).
 
 ### Build time only
 
-Spans are computed once, by a tool, and checked in as a literal array
-(the KV-cache explainer, [`scenes/explainers/mr-cache/scene.ts`](https://github.com/adewale/rayner/blob/main/scenes/explainers/mr-cache/scene.ts),
-is the example). Nothing in `src/` or the browser bundle imports shiki or the lexer:
+Run `node tools/repo/tokens.ts example.ts --theme light --engine shiki` once for your source file. Check in the resulting array and pass it to `new Code(lines, { spans })`. Nothing in `src/` or the browser bundle imports shiki or the lexer:
 
 - **zero runtime dependencies**: the engine and anything a page loads stay
   dependency-free; shiki is a devDependency of the checkout, used only by
@@ -161,11 +159,6 @@ default) costs a fraction of one that colours it.
 
 ## In the explainers
 
-- [mr-cache](https://github.com/adewale/rayner/blob/main/scenes/explainers/mr-cache/scene.ts): both blocks of the merge
-  request are `new Code(lines, { spans })`, with spans that
-  `node tools/repo/tokens.ts --theme light --engine shiki` generated and that are
-  checked in beside the scene (`scenes/explainers/mr-cache/code.ts`);
-  `TransformDiff` morphs one into the other.
 - [state-machine](https://github.com/adewale/rayner/blob/main/scenes/explainers/state-machine/scene.ts): takes `code.span`
   of each line of the branch of Node's own `send()` the socket ran, from its first
   word to its end, and rings them with a `SurroundingRectangle` built from the

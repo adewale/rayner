@@ -2,7 +2,8 @@ import { frames as readerFrames, files, prints, shellsPicture, shellsWords, comm
 import type { Choreography, Diagram, DiagramPicture, PictureNote } from '../../../explain/index.ts';
 import { Text, Transform, AnimationGroup, Succession } from '../../../src/index.ts';
 import type { Animation } from '../../../src/index.ts';
-import { explain, regionBox, Machine, having } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { regionBox, Machine, having } from '../../../explain/index.ts';
 import type { CardRow } from '../../../explain/drawing.ts';
 import { exec, FILE, PIPELINE } from './model.ts';
 import type { Shell } from './model.ts';
@@ -38,7 +39,7 @@ type BashShown = DiagramPicture & {
   returned?: { row: string };
 };
 
-export default explain({
+export default production({
   meta: {
     sources: [
       'https://github.com/elixir-ai-tools/just_bash',
@@ -52,7 +53,7 @@ export default explain({
   headingSize: 0.6, style: STYLE,
   model: (): BashState => ({}),
   shown: {} as BashShown,
-  async *narrative(s) {
+  async *construct(s) {
     const ink = s.look.ink,
       accent = s.look.emphasis;
     const old: Shell = { fs: {}, steps: 0 };

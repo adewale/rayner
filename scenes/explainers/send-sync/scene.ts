@@ -1,5 +1,5 @@
 import { Group } from '../../../src/index.ts';
-import { explain } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
 import { card } from '../../../explain/drawing.ts';
 import type { DiagramPicture } from '../../../explain/index.ts';
 import { SINGLES, WRAPS, INNERS, OPENING, OPENING_TYPE, build, nameOf, layer, threads } from './model.ts';
@@ -39,7 +39,7 @@ interface SendSyncState {
 // At any one stop there is a chart or a code panel, never two of either.
 type SendSyncShown = DiagramPicture & { focus?: { lines: [number, number]; as: string } };
 
-export default explain({
+export default production({
   meta: {
     sources: [
       RUST + 'alloc/src/sync.rs#L284-L286',
@@ -81,7 +81,7 @@ export default explain({
   style: 'hand-drawn', headingSize: 0.6,
   model: (): SendSyncState => ({}),
   shown: {} as SendSyncShown,
-  async *narrative(s, options) {
+  async *construct(s, options) {
     const answer = s.answer;
     const values = options;
     const wrapper = values.wrapper,

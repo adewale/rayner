@@ -1,5 +1,5 @@
 import { Scene, Text, Rectangle } from '../../../src/index.ts';
-import { stage } from '../../../explain/index.ts';
+import { stage } from '../../../explain/testing.ts';
 
 /** An explicit author-camera move, independent of any catalog scene's layout. */
 export default class CameraComposition extends Scene {

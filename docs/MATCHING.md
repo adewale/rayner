@@ -202,7 +202,7 @@ await this.play(new TransformDiff(before, after, { hunks: parseUnifiedDiff(patch
 
 If you use a stage, `await s.action({ add: before })` is enough for a plain code block.
 After a replacing diff, the stage describes the new lines. When you move on,
-select the next picture with `yield { draw: nextPicture }` and the code will leave.
+select the next picture with `draw: nextPicture` and the code will leave.
 If you wrote a custom description, keep the new block
 with `s.keep(after, { describe })` to choose its words. Captions and diagrams in
 a larger drawing still belong to that drawing.
@@ -263,16 +263,11 @@ begins ([fundamentals](ENGINE-FUNDAMENTALS.md#steps-state-and-evidence)):
 `{ kind: 'diff', hunks, lines: { unchanged, changed, removed, added }, matched,
 morphed, removed, added }`. A view's sync records its morph's `match` counts, with
 the view's key as `view`. The trace carries evidence per step, and a step's
-picture drawn as text (`rayner see`, `describeExplainer`) prints a one-line summary under it. The KV-cache explainer morphs its merge request's two texts with
-`TransformDiff`, and its `fidelity.ts` (`scenes/explainers/mr-cache/`) holds the hunks it
-records, in both of its scenarios, to `git diff --no-index --unified=0`, with its
-line counts git's. The same file checks the match evidence behind the counts
-the glyph and git explainers put on screen.
+picture drawn as text (`rayner see`, `describeExplainer`) prints a one-line summary under it. The [unified diff test](https://github.com/adewale/rayner/blob/main/scenes/explainers/unified-diff/fidelity.ts) checks that the recorded hunk moves to line four when the patch applies two lines later in the reader’s copy.
 
 ## In the explainers
 
-- [`scenes/explainers/mr-cache/scene.ts`](https://github.com/adewale/rayner/blob/main/scenes/explainers/mr-cache/scene.ts): `TransformDiff`
-  on coloured `Code`, with tinted bars placed from `diff.plan`.
+- [Unified diff](https://github.com/adewale/rayner/blob/main/scenes/explainers/unified-diff/picture.ts) passes the hunk at its actual position to `TransformDiff`. Watch the text move while the existing line numbers stay in place.
 - [`scenes/explainers/glyph/scene.ts`](https://github.com/adewale/rayner/blob/main/scenes/explainers/glyph/scene.ts): `match: 'shapes'`
   pairing glyphs by outline across sizes and fonts, with lines drawn between `pairs`
   and counts from `summary()`. It uses no `match: 'text'`.

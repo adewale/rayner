@@ -10,8 +10,8 @@ export const ADDS = [2, 25, 100] as const;
 export type SortEvent = `add ${(typeof ADDS)[number]}`;
 export const EVENTS: readonly SortEvent[] = ADDS.map((n) => `add ${n}` as const);
 
-/** The array as written, and whether the picture shows what sort() makes of it yet. */
-export type State = { values: number[]; compare: Compare; sorted: boolean };
+/** The array as written and the comparison rule. */
+export type State = { values: number[]; compare: Compare };
 
 /** Whether `a` goes before `b` when sort() compares as `compare` says. */
 const before = (a: number, b: number, compare: Compare) => (compare === 'none' ? String(a) < String(b) : a - b < 0);
@@ -28,7 +28,7 @@ export function sorted(values: readonly number[], compare: Compare): number[] {
 }
 
 /** The reader's array before the sort. */
-export const start = (compare: Compare): State => ({ values: [10, 9, 1], compare, sorted: false });
+export const start = (compare: Compare): State => ({ values: [10, 9, 1], compare });
 
 /** The array with `event`'s number put on its end: what the live step's buttons do. */
 export const next = (state: State, event: SortEvent): State => ({ ...state, values: [...state.values, Number(event.slice(4))] });

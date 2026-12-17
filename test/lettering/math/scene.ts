@@ -1,5 +1,5 @@
 import { Scene, MathTex, Group, Transform } from 'rayner';
-import {stage} from 'rayner/explain';
+import {stage} from 'rayner/testing';
 export default class Example extends Scene {
   static meta = {id: 'lettering-math', title: "Math", lettering: {math:true}};
   override async construct() {

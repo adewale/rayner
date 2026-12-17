@@ -8,8 +8,7 @@ import { NullSink, renderFrame } from '../src/timeline.ts';
 import { StringSink, toSvgString } from '../src/svg.ts';
 import { MotionSink, analyzeMotion } from '../src/internal.ts';
 import type { Box, Mobject, Vec } from '../src/index.ts';
-import { stage } from '../explain/index.ts';
-import { loadFonts } from '../explain/testing.ts';
+import { stage, loadFonts } from '../explain/testing.ts';
 import { dimension, pin, callout } from '../explain/drawing.ts';
 import { oneStrokeEach } from '../explain/annotate.ts';
 import { restingTextProblems } from '../tools/lib/explain-check.ts';
@@ -222,7 +221,7 @@ test("the player gets the literal line and distinguishes a missing line", async 
   const folder = await mkdtemp(join(tmpdir(), 'explain-line-'));
   await writeFile(
     join(folder, 'lined.ts'),
-    `import{Scene,Rectangle}from'rayner';import{stage}from'rayner/explain';export default class L extends Scene{static meta={id:'lined',title:'Lined'};async construct(){const s=stage(this);
+    `import{Scene,Rectangle}from'rayner';import{stage}from'rayner/testing';export default class L extends Scene{static meta={id:'lined',title:'Lined'};async construct(){const s=stage(this);
 await this.step('one',{title:'First',line:'A line & a <tag>.',caption:'The first caption.'});await s.present({ add: new Rectangle(), describe:'a box' });
 await this.step('two',{title:'Second',caption:'No line here.'});await s.present({ add: new Rectangle().shift([3,0]), describe:'another box' });}}`,
   );

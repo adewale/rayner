@@ -18,18 +18,11 @@ npm run build:lib
 npm run recipes -- --scene document --step result --out out/document
 ```
 
-In a separate ESM author project after installing `rayner`:
-
-```sh
-node node_modules/rayner/dist/recipes/render.js --scene document --step result --out out/document
-```
-
-These recipes ship in the package built from this source. A previously published
-version may not contain them. The runner writes `document.svg`, `document.state.json`
+This engine probe lives in the checkout. The runner writes `document.svg`, `document.state.json`
 and `document.trace.json`. Add `--frames` to write the full SVG frame sequence as
 `document.frames.json`.
 
-[The scene](../recipes/document.ts) explains a request's cache/database decision.
+[The scene](https://github.com/adewale/rayner/blob/main/recipes/document.ts) explains a request's cache/database decision.
 `requestScene({ cached: true })` binds data to a Scene class; `false` gives the
 database path. Its `route()` function supplies the result,
 and the state-derived readout follows it. The input is read when binding the class
@@ -71,7 +64,7 @@ const state = scene.stateJson();            // the model at this frame; shownJso
 ```
 
 Copy `recipes/document.ts` beside this code, or import your own Scene class instead.
-[The runnable runner](../recipes/render.ts) uses these same public APIs. A published
+[The runnable runner](https://github.com/adewale/rayner/blob/main/recipes/render.ts) uses these same public APIs. A published
 player combines captions and explanatory descriptions for a reader who
 cannot see the picture.
 

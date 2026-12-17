@@ -17,7 +17,8 @@
 // scene passes.
 import { AnimationGroup, Group, Rectangle, Scene, Succession, keyed } from '../../../src/index.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
-import { stage, Machine } from '../../../explain/index.ts';
+import { Machine } from '../../../explain/index.ts';
+import { stage } from '../../../explain/testing.ts';
 import { view } from '../../../explain/view.ts';
 import type { DrawContext, Transition } from '../../../explain/index.ts';
 import { TYPE, beats, flight, tile, label } from '../../../explain/drawing.ts';

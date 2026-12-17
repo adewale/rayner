@@ -1,7 +1,7 @@
 import type { DrawContext } from '../../../explain/index.ts';
 import { Group, Text, FadeOut, SurroundingRectangle, keyed, Transform } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
-import { explain } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
 import { bars, table } from '../../../explain/drawing.ts';
 import { WORDS, apart, byteHex, cutStory, lengths, word } from './model.ts';
 import type { LengthState } from './model.ts';
@@ -13,7 +13,7 @@ const Count = (n: number) => numberWord(n, { capital: true });
 
 const hindi = word('namaste').text;
 
-export default explain({
+export default production({
   meta: {
     // Devanagari, Hebrew, Arabic and Chinese are drawn from their own faces, and bold from real Bold cuts.
     lettering: { scripts: ['Deva', 'Hebr', 'Arab', 'Hani'], styles: ['bold'] },
@@ -32,7 +32,7 @@ export default explain({
   },
   style: 'github-light', headingSize: 0.6,
   model: (): LengthState => ({ text: hindi, ...lengths(hindi), view: 'whole' }),
-  async *narrative(s) {
+  async *construct(s) {
     const whole = this.state;
     const hi = apart(whole.text), he = apart(word('shalom').text);
     const shown = (w: typeof hi) => w.parts.map((p) => ({ hex: p.hex, bytes: p.bytes.map(byteHex), cluster: p.cluster }));

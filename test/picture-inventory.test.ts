@@ -5,14 +5,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Scene, Rectangle, Group, keyed } from '../src/index.ts';
 import { NullSink } from '../src/timeline.ts';
-import { Machine, stage } from '../explain/index.ts';
+import { Machine } from '../explain/index.ts';
 import { view } from '../explain/view.ts';
 import { pictureInventory, picturePath } from '../tools/lib/explain-picture-inventory.ts';
 import { exploreMachines } from '../tools/lib/explain-check.ts';
 import { collectProject } from '../tools/lib/explain-project.ts';
 import { filmProject } from '../tools/lib/explain-film.ts';
 import { liveSubjects } from '../tools/lib/explain-live-review.ts';
-import { loadFonts } from '../explain/testing.ts';
+import { stage, loadFonts } from '../explain/testing.ts';
 import { keyedMotionFindings, type Found } from '../tools/repo/motion-corpus-lib.ts';
 import { rasterize } from '../tools/lib/explain-raster.ts';
 
@@ -60,7 +60,7 @@ test('public checker enumerates bounded pictures without replaying result histor
   assert.equal(calls, 255);
 });
 
-const responseScene = (fails: boolean) => `import{Scene,Group,Rectangle,keyed}from'rayner';import { Machine, stage } from 'rayner/explain';
+const responseScene = (fails: boolean) => `import{Scene,Group,Rectangle,keyed}from'rayner';import { Machine } from 'rayner/explain';import { stage } from 'rayner/testing';
 export default class Responses extends Scene{static meta={id:'responses'};state={ready:true};shown={result:{color:'#00ff00'}};
 async construct(){const s=stage(this,{heading:false});const picture=await s.present({add:(_st,_,sh)=>new Group(keyed(new Rectangle({width:2,height:2,fill:sh.result?.color??'#00ff00',stroke:'none'}),'mark')),runTime:0});
 s.keep(picture,{describe:()=> 'response'});const machine=new Machine(this,{start:this.state,views:[picture],events:['red','blue'],next:st=>({...st}),runTime:.2,

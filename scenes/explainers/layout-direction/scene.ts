@@ -1,5 +1,6 @@
 import type { DrawContext } from '../../../explain/index.ts';
-import { explain, setting, having } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting, having } from '../../../explain/index.ts';
 import { card, code } from '../../../explain/drawing.ts';
 import type { Card } from '../../../explain/drawing.ts';
 
@@ -24,7 +25,7 @@ function layoutOf(card: Card) {
 /** The cards' value, and where each card landed, measured from the card on the stage. */
 type LayoutState = { field?: number; cards?: Record<string, ReturnType<typeof layoutOf>> };
 
-export default explain({
+export default production({
   meta: {
     sources: ['https://github.com/adewale/rayner/blob/main/docs/REFERENCE.md#stage'],
     watch: [{ source: 'derived', key: 'startLabelSide', label: 'Field name on Start' }],
@@ -35,7 +36,7 @@ export default explain({
   style: 'nord', direction: options => options.direction, headingSize: 0.6,
   model: (): LayoutState => ({}),
   shown: {} as { lit?: string | null },
-  async *narrative(s, options) {
+  async *construct(s, options) {
     const answer = s.answer;
     const direction = options.direction,
       rtl = direction === 'rtl';

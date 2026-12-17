@@ -1,6 +1,6 @@
 import { FadeIn, FadeOut, Create, keyed } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
-import { explain } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
 import { stat, emphasised, dimension, callout } from '../../../explain/drawing.ts';
 import { sunlight, daylightYear, noonShare, noonPatch, sunDistance, declinationOn, MID_MONTH } from './model.ts';
 import {
@@ -38,7 +38,7 @@ const EVENTS = [
   { day: 365 - 10, name: 'Dec solstice' },
 ] as const;
 
-export default explain({
+export default production({
   meta: {
     sources: [
       'https://spaceplace.nasa.gov/seasons/en/',
@@ -67,7 +67,7 @@ export default explain({
     const { name, lat, june } = places.find(p => p.value === place)!;
     return { place: name, latitude: lat, june: { ...june } };
   },
-  async *narrative(s) {
+  async *construct(s) {
     const place = places.find(p => p.name === this.state.place)!, june = this.state.june, december = { ...place.december };
     const flat = place.swing <= 0.05;
 

@@ -1,12 +1,11 @@
 import { test } from 'node:test';
-import type { View as StateView } from '../../../explain/index.ts';
+import type { View as StateView } from '../../../explain/testing.ts';
 import assert from 'node:assert/strict';
-import { describeExplainer, loadFonts as loadViewFonts, withIntent, withSettings as viewSettings, assertViewFollowsState as viewFollowsState } from '../../../explain/testing.ts';
+import { stage, describeExplainer, loadFonts as loadViewFonts, withIntent, withSettings as viewSettings, assertViewFollowsState as viewFollowsState } from '../../../explain/testing.ts';
 import RingBufferScene from './scene.ts';
 import { readFileSync } from 'node:fs';
 import { renderAsync } from '@resvg/resvg-js';
 import { Scene, Cross, Text, VMobject, toSvgString } from '../../../src/index.ts';
-import { stage } from '../../../explain/index.ts';
 import { drawOverview, drawRing, pointerAt, sayOverview, sayRing } from './picture.ts';
 import { ringBound, ringNext, ringStart } from './model.ts';
 import type { RingState, RingEvent } from './model.ts';

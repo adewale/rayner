@@ -17,7 +17,7 @@ import { fc, params } from './lib/pbt.ts';
 import { hexColor } from './lib/random-snapshot.ts';
 import { view } from '../explain/view.ts';
 import { ViewSync } from '../explain/view.ts';
-import type { View } from '../explain/index.ts';
+import type { View } from '../explain/testing.ts';
 
 await loadFonts();
 
@@ -676,7 +676,7 @@ test('a row whose value count matches neither one nor the columns is refused', (
 });
 
 test('the stage’s card and code panel are the kit’s card and code, entered: the same picture and words', async () => {
-  const { stage } = await import('../explain/index.ts');
+  const { stage } = await import('../explain/testing.ts');
   const kit = await import('../explain/drawing.ts');
   const { pictureFingerprint } = await import('../explain/stage.ts');
   const sc = scene();

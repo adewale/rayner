@@ -93,7 +93,7 @@ End with one of these, and the one change that would help most:
 
 - **Good.** The story holds together without prompts, the presentation supports its reasoning and it has no fix-first failure.
 - **Improve.** The subject and the model are worth it, and a rewrite of the script, a reordering of steps or a few pictures would make it good. Say whether that is easy (the existing pictures can be reused) or a rebuild.
-- **Keep for coverage.** As a lesson it is weak or redundant, but it is the only scene exercising an engine feature, diagram family, language or check, so it stays in the collection as a test, out of the gallery.
+- **Keep for coverage.** If a scene only earns its place by exercising an engine feature, diagram family, language or check, retain it as a test fixture outside the published catalog.
 - **Delete.** Weak as a lesson, and anything it covers is covered elsewhere.
 
 For an explainer about Rayner itself (its checks, its player, its lettering), the reader is someone writing explainers: judge motivation and novelty for that reader, or keep it for coverage.

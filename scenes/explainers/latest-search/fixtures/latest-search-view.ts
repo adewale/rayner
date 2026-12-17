@@ -1,6 +1,7 @@
 // Retained chart/state oracle; the public lesson uses one ticket-based story.
 import { Group, Text, Axes, FadeIn } from '../../../../src/index.ts';
-import { explain, having } from '../../../../explain/index.ts';
+import { production } from '../../lib/production.ts';
+import { having } from '../../../../explain/index.ts';
 import { code } from '../../../../explain/drawing.ts';
 import { runSearch, SEARCH_CODE } from '../model.ts';
 import type { CompletionOrder, Query, SearchSnapshot } from '../model.ts';
@@ -20,7 +21,7 @@ type ChartState = SearchSnapshot & {
   guardedHistory?: (Query | null)[];
 };
 
-export default explain({
+export default production({
   style: 'github-dark', headingSize: 0.6,
   model: (): ChartState | { phase: 'idle' } => ({ phase: 'idle' }),
   shown: {} as { codeFocus?: { lines: [number, number]; as: string } },
@@ -52,7 +53,7 @@ export default explain({
       ],
     },
   ] as const,
-  async *narrative(s, values) {
+  async *construct(s, values) {
     const guarded = values.guard === 'on';
     const order = values.order;
     // The displayed states come from resolving real JavaScript promises in an

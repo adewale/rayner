@@ -6,8 +6,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, Scene, Rectangle, Text } from '../src/index.ts';
 import { NullSink } from '../src/timeline.ts';
-import { traceScene, loadFonts } from '../explain/testing.ts';
-import { stage, regionBox } from '../explain/index.ts';
+import { stage, traceScene, loadFonts } from '../explain/testing.ts';
+import { regionBox } from '../explain/index.ts';
 import { view, isView } from '../explain/view.ts';
 import { label } from '../explain/drawing.ts';
 import { paletteOf, paperOf } from '../explain/stage.ts';
@@ -993,13 +993,13 @@ test('the regions meant to sit side by side never overlap', () => {
 
 test('the explain entry point exports exactly its documented names', async () => {
   assert.deepEqual(Object.keys(await import('../explain/index.ts')).sort(), [
-    'Diagram', 'Machine', 'explain', 'having', 'isRefusal', 'mermaid', 'refuse', 'regionBox', 'setting', 'stage',
+    'Diagram', 'Machine', 'explain', 'having', 'isRefusal', 'mermaid', 'refuse', 'regionBox', 'setting',
   ]);
   // The tooling went to rayner/testing.
   assert.deepEqual(Object.keys(await import('../explain/testing.ts')).sort(), [
     'TraceSink', 'assertStepState', 'assertSteps', 'assertViewFollowsState', 'describeExplainer',
     'diagramFindings', 'diagramOf', 'exploreModel', 'loadFonts',
-    'loadProject', 'loadSnapshots', 'pictureWordsAt', 'sampleAnimation', 'settingsOf', 'traceScene', 'withIntent', 'withSettings',
+    'loadProject', 'loadSnapshots', 'pictureWordsAt', 'sampleAnimation', 'settingsOf', 'stage', 'traceScene', 'withIntent', 'withSettings',
   ]);
 });
 

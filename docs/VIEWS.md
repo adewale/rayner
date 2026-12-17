@@ -1,163 +1,148 @@
 # Views: the picture as a function of state
 
-Give `explain({ model, narrative, draw })` one drawing or a list of drawings for the same model. [The bucket](DOMAIN-MODEL.md#state-presentation-and-a-picture) shows how an author can change the count or the label independently. [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle) sends moves and lets the model compute the new state.
+In [Pythagoras’s theorem](../recipes/how-rayner-works/scene.ts), the left picture always shows the original square. The right picture shows the same pieces after a slide. A reader can drag backwards and compare both gaps at any point. Each drawing can reconstruct its picture from the same facts.
 
-A list is enough for most stories. When you need to inspect the result of a change or mix it with other animations, let `async *narrative()` yield the same steps one by one. Rayner finishes each change before the next line runs. Take the stage argument only when you use it, for example to focus on a detail. The fragments with `yield` below belong inside that method.
+Write a synchronous `narrative(say)` inside `explain`. Each call to `say` names a moment the reader can revisit. Rayner collects all the calls before it plays the story. Inside the narrative, `this.state` and `this.shown` give the initial inputs. Inside a drawing, use the arguments `(state, context, shown)` to get the inputs for the current picture.
+
+The [bucket example](DOMAIN-MODEL.md#state-presentation-and-a-picture) is a complete scene. The calls below are excerpts for use inside a narrative.
 
 ## What should a reader be able to stop on?
 
-Try dragging backwards to the instant before something changes. What can the reader compare? Make the difference visible from both directions.
+- **A conclusion.** In [Git branches](https://github.com/adewale/rayner/blob/main/scenes/explainers/git-branches/scene.ts), two checkouts can have identical files and different histories. The narrative computes both cases and supplies each as a separate `example`. The reader can go back to the parent arrows to find the difference.
+- **A completed move.** In [Hanoi](../scenes/tutorial/hanoi/scene.ts), clearing the largest disk takes several moves. One `send` array gives the player every legal landing. Readers can inspect them individually, then try their own moves at the authored stop.
+- **An instant.** In [Manhattanhenge](https://github.com/adewale/rayner/blob/main/scenes/explainers/henge/scene.ts), a reader can stop during sunset to compare the Sun’s height with its position between two buildings. The model gives the instant with `stateAt(t)`.
 
-- In [Git branches](https://github.com/adewale/rayner/blob/main/scenes/explainers/git-branches/scene.ts) the branch name moves. The old commits keep their places. Two adjacent stops let readers tell the difference between creating a commit and moving a name.
-- In [Hanoi](../scenes/tutorial/hanoi/scene.ts) a single instruction to clear the largest disk takes several legal moves. Give a guided step its ordinary `send` array. The player lets readers inspect each completed move without requiring a caption per disk. The larger story still has four stops. The next stop offers its live controls after the smaller tower is in place.
-- In [Great Circle](https://github.com/adewale/rayner/blob/main/scenes/explainers/great-circle/scene.ts) the route stays fixed while the viewpoint turns. A reader can stop halfway to see how one line bends on the screen. Here the intermediate states are part of the explanation, so the step supplies `stateAt(t)`.
+A fade between two examples helps readers follow a change. An intermediate frame of that fade need not represent a possible state of the system. Give readers a continuous path when those intermediate states have meaning.
 
-A fade, a moving label or a cut can help someone follow a change. It does not by itself establish an intermediate state of the system. The step bar snaps to the authored stops for these transitions. Custom animation sequences keep the stops their author chose.
-
-**Check the comparison in both directions.** Open a link to the later state in a fresh player. Go back and return. The words, highlights, counts and pictures should agree with the direct link. Give a trail its own extent when the date being studied can move back along it. Clear a highlight if its subject disappears. Recompute descriptions from the same facts as the drawing.
+**Check both directions.** Open a link to the later picture in a fresh player. Step back and return. The counts, words, highlights and geometry should agree with the direct link.
 
 ## Selecting pictures
 
-Suppose you want to show the original square in [Pythagoras’s theorem](../recipes/how-rayner-works/scene.ts) before bringing in a second frame. Start with four copies and `slide: 0`. Reuse the first drawing so the reader keeps a fixed reference.
+To introduce a comparison, choose both drawings at the moment the reader needs them. In the proof, the same `original` function appears in two successive selections.
 
 ```ts
-const narrative = [
-  { id: 'gap', title: 'One square', caption: 'Each edge has length c.', draw: original },
-  { id: 'copy', title: 'Two equal frames', caption: 'Compare the gaps.', draw: [original, rearranged] },
-  { id: 'slide', title: 'The first rectangle', caption: 'The gap changes shape.',
-    change: { slide: 1 } },
-];
+say('square', {
+  title: 'Four copies frame the tilted square',
+  caption: 'The two acute angles together make a right angle.',
+  draw: [original, angles], shown: { focus: 'angles' },
+});
+say('frame', {
+  title: 'Two copies of the same square',
+  caption: 'Keep the left copy still. Watch the triangles on the right.',
+  draw: [original, rearranged], shown: { focus: 'pieces' },
+});
 ```
 
-Omitting `draw` keeps the current selection. To remove the reference, select `draw: rearranged`. The proof starts with the three squares and the two competing calculations. It later pairs the original with an enlarged triangle, then with the rearrangement. The same selection works in a timed passage or alongside reader controls.
+The enlargement gives way to the second arrangement. Reusing `original` keeps the left picture in place. Omit `draw` to keep the current selection. Choose `draw: rearranged` to show just that picture.
 
-In the [Pythagoras construction](../recipes/how-rayner-works/picture.ts), follow the bottom corner of the gap as the angle arcs disappear. The two strokes marking the right angle stay put. When a shared drawing updates through a discrete `shown`, `state` or `change` step, Rayner keeps identical unkeyed vector marks at the same coordinates by default. You can leave those strokes anonymous. Give the moving triangle a key so the reader can follow it to a different place. Text and explicit `match` policies keep their own matching rules.
+For a story with a common starting selection, put `draw` and `describe` on `explain`. When mixing separate examples, model changes and reader controls, put the drawings on the relevant calls to `say` instead. A selection takes one function or a nonempty list of distinct functions.
 
 ## Stills and motion in the same story
 
-In [Galton Board](https://github.com/adewale/rayner/blob/main/scenes/explainers/galton-board/scene.ts) a reader can trace three different routes into one bin. Later they can drag back through the falling balls and see exactly which landing increased a pile. Each step needs only the facts that explain its picture.
+Use `example` for an independent case. A few named strings, numbers or booleans make a labelled card automatically. For a diagram, provide `draw(example, context)` with the example. A local example leaves the persistent model alone. When returning to the model, select its drawing again.
 
-- In `explain`, a local illustration takes `example` and an optional `draw`. A full `state` changes what subsequent steps inherit. Moving the drawing between the step and the list leaves that choice intact.
-- A moving picture takes `stateAt(t)` and `draw`. The sample at `t = 1` becomes the scene’s state. With inline TypeScript functions, annotate the parameter as `(t: number)` so the drawing can infer the returned fields.
-- Across a timed step, use the same key for the same subject, such as the board. Give distinct projections their own outer keys. Rayner can then cut from a globe to a chart without inventing positions between the two.
+A complete `state` replaces the model for subsequent steps. A `change` updates only existing fields. For a continuous journey, `stateAt(t)` gives the complete model at each sample and the value at `t = 1` becomes the resting state. An inline function can annotate its parameter as `(t: number)`.
 
-For a changing count, compute the count and the bars from the same arrivals. A good test seeks to an instant twice, once from each direction, and counts the balls independently.
+Keep the same subject identifiable throughout an interval. Give different projections their own keys. A globe can give way to a chart at a stop without suggesting that a location moved across the Earth.
 
 ## One clock, several pictures
 
-In [Manhattanhenge](https://github.com/adewale/rayner/blob/main/scenes/explainers/henge/scene.ts) a sunset passes through the middle of a street. The Sun continues to move. By the time its centre reaches the horizon, it is already behind part of a building. Give the street, map and graph the **same instant**. To make the alignment legible at any reading speed, end a step there.
+In [Manhattanhenge](https://github.com/adewale/rayner/blob/main/scenes/explainers/henge/scene.ts), the Sun lines up with the street while still above the horizon. By the time its centre reaches the horizon it has moved right, behind part of a building. Stop at both instants. Draw the street, map and graph from the same time.
 
 ```ts
-const interval = (from: number, to: number) =>
+const between = (from: number, to: number) =>
   (t: number) => ({ utc: Math.round(from + t * (to - from)) });
 
-yield { id: 'descent', title: 'In the gap', caption: 'The Sun lines up while still above the horizon.',
-  stateAt: interval(start, aligned), runTime: 4.5, draw: [street, map, graph], describe };
-yield { id: 'horizon', title: 'At the horizon', caption: 'The Sun has kept moving to the right.',
-  stateAt: interval(aligned, sunset), runTime: 4 };
-yield { id: 'inspect', title: 'Which sunset?',
-  caption: 'Compare alignment with the instant the Sun touches the horizon.',
-  events: ['alignment', 'horizon'],
-  next: (_st, event) => ({ utc: event === 'alignment' ? aligned : sunset }) };
+say('descent', {
+  title: 'In the gap', caption: 'The Sun lines up while still above the horizon.',
+  stateAt: between(start, aligned), runTime: 4.5, draw: [street, map, graph], describe,
+});
+say('horizon', {
+  title: 'At the horizon', caption: 'The Sun has kept moving to the right.',
+  stateAt: between(aligned, sunset), runTime: 4,
+});
+say('inspect', {
+  title: 'Which sunset?', caption: 'Compare alignment with the centre reaching the horizon.',
+  events: ['alignment', 'horizon'] as const,
+  next: (_state: { utc: number }, event: 'alignment' | 'horizon') =>
+    ({ utc: event === 'alignment' ? aligned : sunset }),
+});
 ```
 
-Here `start`, `aligned` and `sunset` are times in the model. `runTime` is playback time in seconds. Rayner samples `stateAt(t)` on a linear clock from 0 to 1, redraws all three views together and keeps the last sample. The state here is just `{ utc: number }` in milliseconds. Each drawing computes its geometry from that instant. Keep the same parts throughout each interval. The player provides pause, resume and replay.
+Here the model holds `{ utc: number }` in milliseconds. The three named times come from the sunset calculation. The first interval ends where the second begins. Rayner samples each interval on a linear clock from 0 to 1. The `runTime` values specify playback seconds. Playing the first interval more slowly would give the reader longer to look at the same sunset.
 
-**Next** plays to the next stop. From inside an interval it finishes at that stop. **Previous** jumps to the preceding one. When the main story includes timed motion, drag the slider in either direction to examine the same instant in all the pictures. Focus it and use the arrow keys to move a frame at a time, or Home and End to reach the ends of the story. Copying a link after scrubbing preserves the selected frame. A plain step link opens at the stop. With reduced motion, Next jumps too and the slider still works.
+The final call gives readers two choices. Each returns a time to the same drawings. The full lesson also lets readers raise the skyline while holding date, time and Sun position fixed. Derive the visible fraction and its description from that changed input.
 
-Start each interval at the preceding stop when the motion is continuous. If the story cuts to a different view or starting state, scrubbing uses that new starting point. Ordinary stills stay discrete and optional details stay off the main path.
-
-[The analemma](https://github.com/adewale/rayner/blob/main/scenes/explainers/analemma/scene.ts) uses this for a linear journey through a year of noons. The first half builds a trail. Later, the pointer goes back to May while the entire trail stays visible. The model keeps the day being examined and the last day included in the trail. Both drawings can reconstruct any stop from those values and the orbit. Store observations at intervals that mean something for the subject, independent of playback speed.
-
-For a controlled comparison, let the reader change one input. The skyline event returns `{ ...night, skyline: night.skyline ? 0 : 0.5 }`. The time, date and position of the Sun stay fixed. The visible fraction and description change together. Undo and a link to the changed case come from the ordinary event history.
+**Next** finishes the current interval or plays to the next stop. **Previous** returns to the preceding stop. A timed main story has a slider. Drag in either direction, use arrow keys for individual frames or press Home and End. A copied link preserves the selected frame. A plain step link opens at rest. With reduced motion, Next jumps to the stop and readers can still use the slider.
 
 ## Change one assumption
 
-In the [analemma](https://github.com/adewale/rayner/blob/main/scenes/explainers/analemma/scene.ts) the reader has just seen a year of photographs at noon. Is the orbit’s oval shape responsible for the figure eight? Leave the camera, clock, dates and tilt alone.
+In [the analemma](https://github.com/adewale/rayner/blob/main/scenes/explainers/analemma/scene.ts), the camera and clock have already recorded a year of noons. Could the oval orbit explain the figure eight? Leave the camera, dates and tilt alone.
 
 ```ts
-yield { id: 'round', title: 'Give Earth a circular orbit',
+say('round', {
+  title: 'Give Earth a circular orbit',
   caption: 'The two loops become equal. Why are there still two?',
-  change: { eccentricity: 0 }, runTime: 2.6, draw: [camera, clock] };
-yield { id: 'still', title: 'Take away the tilt too',
+  change: { eccentricity: 0 }, runTime: 2.6,
+});
+say('still', {
+  title: 'Take away the tilt too',
   caption: 'Every noon now lands in the same place.',
-  change: { tilt: 0 }, runTime: 2.5 };
+  change: { tilt: 0 }, runTime: 2.5,
+});
 ```
 
-Both pictures read the same model. A step with `change` starts from the preceding state. With a duration, Rayner interpolates the named numeric fields from that fixed start, even when the reader scrubs backwards. Omit the duration for a discrete change. Use `stateAt(t)` when the model defines the path, such as a falling ball, or `send` for a legal move in a puzzle.
+A positive `runTime` on `change` sweeps the named numeric fields linearly from the preceding state. Omit the duration for a discrete change. For a curved or piecewise path, use `stateAt`. For a legal move, use `send`.
 
-The Sun and the history of exposures are different readings of that model. Write `const exposure = s.observe(observations)` once and use `exposure(state)` in both pictures. The calculation reads the final exposure date, tilt and eccentricity. Moving the cursor to May changes the dot while the completed history stays put. Changing the tilt rebuilds the history. Derive it from the inputs so a reader who jumps straight to May sees the same year.
+The model keeps the day under inspection separate from the last day included in the trail. The cursor can return to May while December’s photograph stays visible. The lesson defines `const exposure = this.observe(observations)` once inside the narrative. Both drawings use `exposure(state)` to recover the same history. Changing the tilt changes that history too.
 
-Give the same subject a stable name across pictures. For instance, key the two marks `sun:camera` and `sun:clock`. A step can use `opening: ['sun:', 'date', 'reading']` to keep the two marks with their readings on a phone. Use `shown` to draw a guide when the reader needs it and remove it afterwards. The guide changes what the reader sees while the orbit remains the same.
-
-When changing representations also changes an assumption, say so at the transition. In Manhattanhenge, the ideal dome stops at the geometric horizon. The annual plot allows for the atmosphere bending sunlight. Half the Sun is still visible a little later, so the predicted peak moves. The street direction stays fixed and both models give two crossings.
+When a change of picture also changes an assumption, tell readers. In Manhattanhenge the ideal dome uses the geometric horizon. The annual plot allows for atmospheric refraction. The street direction stays fixed, but the predicted peak moves.
 
 ## One change, several pictures
 
-In the [proof](../recipes/how-rayner-works/scene.ts), change the length of a to resize the triangles in both pictures. Now scrub through the first slide. Only the right arrangement moves. Both drawings receive the same facts, but the reference always draws the starting positions.
+Continue the proof with the two frames selected.
 
 ```ts
-yield { id: 'square', title: 'Equal frames', caption: 'Each frame contains four triangles.', draw: [original, rearranged] };
-yield { id: 'slide', title: 'One rectangle', change: { slide: 1 }, runTime: 2,
-  caption: 'Compare the area covered with the area revealed.' };
+say('slide', {
+  title: 'One pair makes a rectangle',
+  caption: 'The moving triangle uncovers exactly as much as it covers.',
+  change: { slide: 1 }, runTime: 2,
+});
 ```
 
-Each drawing takes `(state, context, shown)`. In a shared drawing list, `describe(state, shown)` can explain what is visible even when the geometry stays fixed. In the proof, the same triangle appears first with its two acute angles marked and then in a second frame. Use just `state` when that alone determines the description. For [a puzzle with legal moves](WORKED-EXAMPLES.md#explore-a-puzzle), supply `events` and `next`, give a step its `send` list and set `live: true` where readers can try their own move. For a custom transition that controls the paths of several independent pictures, use [Machine](MACHINES.md).
+Both drawings receive the same leg lengths and slide progress. The reference uses the starting positions for any progress. The second uses the current positions. A single `describe(state, shown)` can explain the relationship between them. Give a geometric picture a description when its visible words alone would leave out the point.
 
 ### Between other animations
 
-Keep the first frame fixed. Let the second appear beside it. Move just one pair of triangles, then give the reader a chance to account for the space it uncovered.
-
-```ts
-yield { id: 'frame', title: 'Two equal frames', draw: original,
-  caption: 'Both copies start with the same tilted square.' };
-yield { add: rearranged };
-yield { id: 'slide', title: 'One pair makes a rectangle',
-  caption: 'The triangle uncovers exactly as much as it covers.' };
-yield { change: { slide: 1 }, runTime: 2 };
-```
-
-Without an `id`, each change continues the same step. Supply a complete `state`, a complete `shown`, or both. An omitted input keeps its value. For example, `yield { shown: {} }` clears optional emphasis. To retain other fields when changing one, use `yield { change: { a: 2 } }`.
-
-Rayner copies the supplied inputs before playing each change. When it plays, it applies them together and redraws the scene's attached model pictures, including cards, code and diagrams drawn from state. An unchanged picture stays still. Give a moving part a stable key so the reader can follow it. Static objects, removed pictures and a step’s local example stay independent. Enter at least one model drawing first.
+A reader may need time to check a corner between two slides. Give that observation a name, title and caption. Leave the drawings and inputs unchanged to let readers inspect the same evidence. If the intermediate position matters only as part of a continuous motion, calculate it in `stateAt(t)` within one named interval.
 
 ## Changing what is shown
 
-A reader has just seen four triangles fit inside a square. Before moving anything, the story needs to establish why the gap itself is square. [Pythagoras](../recipes/how-rayner-works/scene.ts) keeps the original on the left while it changes the evidence on the right.
+The proof labels the two gaps only after both rectangles are complete. At this point the geometry stays fixed.
 
 ```ts
-{ id: 'square', title: 'Four copies frame the tilted square',
-  draw: [original, angles], shown: { focus: 'angles' },
-  caption: 'The two acute angles together make a right angle.' },
-{ id: 'frame', title: 'Two copies of the same square',
-  draw: [original, rearranged], shown: { focus: 'pieces' },
-  caption: 'Keep the left copy still. Watch the triangles on the right.' },
-{ id: 'slide', title: 'One pair makes a rectangle',
-  change: { slide: 1 }, runTime: 2,
-  caption: 'The moving triangle uncovers exactly as much as it covers.' },
+say('equal', {
+  title: 'Two squares fill the same area',
+  caption: 'The two gaps cover a² and b². Together they cover the original c².',
+  shown: { focus: 'areas' },
+});
 ```
 
-The author chooses which pictures belong together. Inside a stop, `yield { draw: original }` takes away the comparison. To take away notes around a diagram while keeping its geometry, select the diagram with `yield { draw: diagram }`. To replace it with a panel, select `yield { draw: s.card(rows) }`. Reuse a function to keep its picture. A new drawing sees the current inputs. A departing drawing never has to handle a later state. Omit `draw` to continue with the same selection.
-
-- `shown` is your own JSON for lighting a row, labelling a gap or highlighting a route. Each drawing reads it as its third argument. A new value replaces it. Omitting it carries the last cue forward.
-- `opening: ['copy:2']` frames the keyed triangle for one step. A prefix such as `opening: ['sun:']` follows the same subject across several drawings. The next step returns to the whole selection unless it names another opening.
-- `change`, `stateAt` and `send` change the system. Showing a comparison or revisiting a diagram costs no extra model move.
+- `shown` supplies the complete presentation to the drawing’s third argument. Omit it to carry the previous value forward.
+- `opening: ['copy:2']` frames the keyed triangle for this stop. A prefix such as `opening: ['sun:']` can follow the Sun across several drawings. The next step returns to the whole selection unless it names another opening.
+- A model change belongs in `state`, `change`, `stateAt` or a model event. Adding labels or enlarging a corner leaves the model intact.
 
 ## How a change plays
 
-When [Manhattanhenge](https://github.com/adewale/rayner/blob/main/scenes/explainers/henge/scene.ts) hands the same street, map and graph to the reader at sunset, the Sun stays visible. Reuse the drawings in order and carry forward the current state and emphasis to keep that continuity.
+Rayner applies the inputs for each moment to its selected drawings. Timed drawings share one clock. Reader events run the same model rules as guided moves. A link restores the selection and inputs for that stop.
 
-Rayner closes the preceding step, retires pictures that leave, applies the inputs together and draws any newcomers. For a timed change it samples all the selected drawings from one clock. In an event story the current selection also responds to the reader's moves. Replaying a link restores the selection at that stop.
+For a whole story of moves, put `events`, `next` and `draw` on `explain`. Use `send` for the guided sequence and `live: true` at the stops where readers can try the rules. A custom `transition` takes a single drawing and the move’s before and after states. See [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle). For one experiment in a longer story, supply `events` and `next` at that moment as in [the sunset](#one-clock-several-pictures).
 
-For a close-up use `s.opening('triangle')`. Name a whole drawing with `keyed(drawTable, 'table')` or a single part inside it with `keyed(triangle, 'triangle')`. The key follows the triangle through redraws. A machine with one picture can use `t.choreograph()`. With several, use `t.choreograph('triangle')` to select the picture containing that object before or after the move. Keep `await s.action({ add: draw })` for custom movement. A list returns the handles in the same order. Use `runTime: 0` to place the drawing immediately, for example before tracing a line with `Create`. Update all visible drawings together with `yield { change: { count: 3 } }`. For simultaneous movement, use `await this.play(s.action({ change: { count: 3 } }), d.walk(hops))`.
-
-For inspection, the returned `View` handle gives you `view.current` for the current artwork and `view.texts` for the words in drawing order. When a model changes shape between chapters, `having(state, 'count')` verifies the field exists and returns the narrowed type `Having<S, 'count'>`. Prefer selecting the drawing only for the chapter in which the field exists.
+When a model changes shape across chapters, `having(state, 'utc')` checks that the field exists and narrows the type. Select the sunset drawings only in the chapter with a clock.
 
 ## Comparing independent models
 
-The [LRU/MRU comparison](https://github.com/adewale/rayner/blob/main/scenes/explainers/cache-policies/scene.ts) sends the same request to
-two independent caches. Each policy reads only its own cache. The explanation stores both results
-and their shared request history in one explicit product state:
+The [LRU/MRU comparison](https://github.com/adewale/rayner/blob/main/scenes/explainers/cache-policies/model.ts) sends each request to two independent caches. Keep both caches and their shared request history together.
 
 ```ts
 function request(before: Comparison, key: Key): Comparison {
@@ -167,89 +152,65 @@ function request(before: Comparison, key: Key): Comparison {
     history: [...before.history, key],
   };
 }
-
-yield { state: request(this.state, 'D') };
 ```
 
-The three named views (`cache:lru`, `cache:mru`, `cache:stream`) project the same committed input.
-The live `Machine` uses this same `request` function; Undo and Reset replay one request log and
-restore both caches together. The [owning tests](https://github.com/adewale/rayner/blob/main/scenes/explainers/cache-policies/scene.test.ts)
-check every guided request against hand-worked results and each view's input. The
-[player integration test](https://github.com/adewale/rayner/blob/main/test/cache-comparison-live.test.ts)
-checks Send, Undo and Reset against those same independent expectations.
-
-This composition fits models that share an input sequence and checkpoints. The author defines the
-complete next state, so no registry or automatic merging of partial writes is needed. Independence
-of the two policy calculations does not imply independent clocks: this comparison intentionally
-advances both on each request.
+Use `request` as the model’s `next` function. Draw each cache from its part of the result and the stream from `history`. One event updates all three pictures. Undo can now restore both policies to the same request. The [scene tests](https://github.com/adewale/rayner/blob/main/scenes/explainers/cache-policies/scene.test.ts) compare the results with hand-worked examples. The [player test](https://github.com/adewale/rayner/blob/main/test/cache-comparison-live.test.ts) checks Send, Undo and Reset.
 
 ## Match
 
-Rayner pairs parts by key, keeps stationary geometry in place and treats changed words as whole words. Give a moving part a stable key. Give different projections distinct keys such as `sun:street` and `sun:map` so each can move independently. For a custom sequence, `match` and `staged` on a change control how parts enter and leave. See [Matching](MATCHING.md).
+Give moving parts stable names with `keyed(triangle, 'triangle')`. Use separate names such as `sun:street` and `sun:map` for two projections of the same object. Rayner keeps identical unkeyed vector marks at the same coordinates during a discrete redraw and treats changed words as whole words. In the [proof](../recipes/how-rayner-works/picture.ts), the right-angle strokes can stay anonymous while a moving triangle needs a key. See [Matching](MATCHING.md).
 
 ## Placement
 
-Return the coordinates you want readers to see. Put each representation in its own region and calculate positions from the model. To keep a changing number on the right edge of a column, align its right edge to the same point each time. To show displacement, draw the new position directly.
+Give each drawing its own region. Calculate positions from the model. Align the right edge of a changing number to the same point each time. When displacement matters, derive the new position directly from the current sample so a backward seek lands in the same place.
 
 ## The fidelity check: the picture side
 
-`specs/rayner.md` asks for a named pattern: "a scene's state at each step must
-equal the program's". `assertStepState` in `rayner/testing` checks the state side.
-A View adds the picture side with `assertViewFollowsState`, also in `rayner/testing`.
-**At the end of every step, the View shows what its state input and the scene's
-authored shown fields draw.** Helpers can add derived data to the recorded trace with
-`addJson(part)`, traced as `derived` and never a draw input; evidence uses `record()`. The check redraws with the same inputs the View receives.
+Test the model against an independent expectation. For the bucket, check that one request spends one token and relabelling keeps the balance. In a test beside the [bucket scene](DOMAIN-MODEL.md#state-presentation-and-a-picture), use the public testing helpers.
 
 ```ts
-import { assertViewFollowsState } from 'rayner/testing';
+import { assertStepState, traceScene } from 'rayner/testing';
+import Bucket from './scene.ts';
 
-await assertViewFollowsState(Ring, (scene) => (scene as Ring).readout);
+const trace = await traceScene(Bucket);
+assertStepState(trace, 'request', { tokens: 2 });
+assertStepState(trace, 'left', { tokens: 2 });
 ```
 
-This compares the visible text with a fresh draw at the end of each step.
-It catches stale text when the model changes. A draw that reads
-the wrong field every time can still agree with itself. To check the choice of
-field, supply an independent drawing function as the third argument.
+For a step with an `example`, `assertStepState` reads that local example. To check what carried forward, inspect the trace’s `before` and `after` separately.
 
-```ts
-await assertViewFollowsState(
-  Ring,
-  scene => (scene as Ring).readout,
-  state => new Text(`len ${state.len}  head ${state.head}`),
-);
-```
-
-Both uses of `assertViewFollowsState` compare text in family order.
-At step boundaries `rayner check` also compares the structure and rendered
-geometry with a fresh drawing. It explores what a [machine](MACHINES.md)
-can reach, which can reveal dependencies outside the recorded state.
+At step boundaries `rayner check` compares the displayed picture with a fresh drawing from the recorded inputs, including structure and rendered geometry. A drawing that always reads the wrong field can reproduce the same mistake. Test what the reader should see independently. For a falling ball, count the landed balls at a chosen instant and compare that count with the height of the pile.
 
 ## Cards, code, annotations and notes from state
 
-For a readout, describe the rows and their emphasis together. This example assumes `model` starts with a count and `shown` has a boolean `highlight`.
+A drawing can return a card from `rayner/drawing`. Let the count come from the model and the highlight from the presentation.
 
 ```ts
-await s.card((state, shown) => ({
-  rows: [['Count', state.count]],
-  lit: shown.highlight ? { row: 'Count', as: 'updated' } : null,
-}));
-yield { change: { count: 3 }, shown: { highlight: true } };
+import { card } from 'rayner/drawing';
+import { explain } from 'rayner/explain';
+
+export default explain({
+  model: () => ({ count: 2 }),
+  shown: { highlight: false },
+  draw: (state, context, shown) => card(context, [['Count', state.count]], {
+    lit: shown.highlight ? { row: 'Count', as: 'updated' } : null,
+  }),
+  narrative(say) {
+    say('before', { title: 'Two arrivals', caption: 'Each arrival adds one to the count.' });
+    say('after', {
+      title: 'A third arrival', caption: 'The highlighted row includes the new arrival.',
+      change: { count: 3 }, shown: { highlight: true },
+    });
+  },
+});
 ```
 
-A code panel works the same way. Project the lines and their highlights with `s.code((state, shown) => …)`. To add a note derived from the model, use `yield { add: st => d.notePicture('Capture', String(st.families)) }`. See [the drawing kit](REFERENCE.md#drawing-kit) for cards, labelled parts and annotations in a larger drawing.
+Similarly, `code(context, lines, options)` can draw the lines and highlight the branch the model took. Derive any note from the same input. See [the drawing kit](REFERENCE.md#drawing-kit).
 
 ## Other readouts
 
-Use a timed change for a continuous counter. Derive a rounded label from the current sample when it represents whole items. Use `send` for a count that changes only when an event happens.
+For a continuous counter, derive the label from the current sample. If the value counts completed items, round only when the model says an item is complete. Use a model event for a count that changes only on a discrete arrival.
 
 ### Diagram sources selected from state
 
-Prepare the finite set of sources once. Then choose the source from the model in the drawing function.
-
-```ts
-const draw = await s.prepareDiagrams(sources);
-yield { add: state => draw(sources[state.branch]!) };
-yield { change: { branch: 1 } };
-```
-
-The sources are pinned at build time. The offline player only needs the prepared pictures.
+For a small fixed set of alternatives, use one drawing per case and select the one that illustrates the current question. Keep the facts that distinguish the cases in the model or local example. A reader who follows a direct link should see the same labels and route as someone who reached it in order.

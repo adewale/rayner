@@ -34,7 +34,7 @@ export default explain({
   },
   style: 'github-light', headingSize: 0.6,
   model: (): BoardState => ({ rows: ROWS, dropped: 0, counts: Array<number>(ROWS + 1).fill(0), routes: [] }),
-  narrative(s) {
+  narrative(say) {
     const m = boardStory(), { rows, most, counts: totals, total } = m;
     const all = routes(rows), rights = binOf(FIRST);
     if (rows !== 6 || FIRST.length !== rows || rights !== most || FIRST[0] === FIRST[1]) {
@@ -42,7 +42,6 @@ export default explain({
     }
     const peak = totals[most]!, edgeCount = totals[0]!;
     const middleLabel = `Middle bin: ${peak}/${total}`;
-    const ink = s.look.ink, accent = s.look.emphasis;
     const empty = this.state;
     const pct = (x: number, digits = 1) => percent(x, { digits });
 
@@ -54,8 +53,10 @@ export default explain({
     const landed = { ...single, dropped: 1, counts: empty.counts.map((_, k) => k === rights ? 1 : 0) };
     const compare = { ...empty, routes: [[...FIRST], swapped] };
     const full: BoardState = { rows, dropped: total, counts: totals, routes: [] };
-    const axes = binAxes(s.drawing, rows);
-    const lattice = drawLattice(s.drawing, rows);
+    // These shapes stay fixed for a run. Wait for the drawing context to supply their style.
+    let axes: ReturnType<typeof binAxes> | undefined;
+    let lattice: Group | undefined;
+    const scale = (d: DrawContext) => axes ??= binAxes(d, rows);
     const paths = all.map(route => routePath(route));
     // One launch every 3% of a flight. Each arrival adds a chip, then its colour settles.
     const flight = 1.5, settle = 0.12;
@@ -76,7 +77,7 @@ export default explain({
     const estimate = m.edgeCurve > m.edgeExact ? 'More' : m.edgeCurve < m.edgeExact ? 'Less' : 'Exactly the same';
     const fit = { ...full, span: { lo: m.lo, hi: m.hi, middle: m.middle, exact: m.exact, curve: m.curve } };
 
-    const trail = (route: Turn[]) => keyed(routePath(route, { stroke: s.look.soft, strokeWidth: 0.04 }), 'trail');
+    const trail = (d: DrawContext, route: Turn[]) => keyed(routePath(route, { stroke: d.look.soft, strokeWidth: 0.04 }), 'trail');
     const firstBall = (st: BoardState, d: DrawContext) => {
       const route = st.routes[0]!, rights = binOf(route);
       const firstHops = hops(route);
@@ -95,7 +96,7 @@ export default explain({
           { text: route.join(' '), size: 0.8, bold: true, mono: true },
           { text: `${rights} right, ${st.rows - rights} left` },
         ]),
-        trail(route).setStyle({ drawFraction: traversed / distance }),
+        trail(d, route).setStyle({ drawFraction: traversed / distance }),
       );
     };
     const prediction = (st: BoardState, d: DrawContext) => {
@@ -105,7 +106,7 @@ export default explain({
       arcs.children.forEach((arc, i) => arc.setStyle({
         drawFraction: smooth(elapsed / 1.2 * (1 + 0.02 * (arcs.children.length - 1)) - i * 0.02),
       }));
-      const other = keyed(routePath(swapped, { stroke: accent, strokeWidth: 0.055 }), 'swapped');
+      const other = keyed(routePath(swapped, { stroke: d.look.emphasis, strokeWidth: 0.055 }), 'swapped');
       other.style.drawFraction = Math.min(1, Math.max(0, (elapsed - 1.2) / 1.2));
       const asked = sideWords(d, [
         { text: route.join(' '), mono: true },
@@ -114,9 +115,9 @@ export default explain({
         { text: `${2 ** st.rows} routes, one ball each.` },
         { text: 'Which bin fills highest?', bold: true },
       ]);
-      return new Group(drawBoard(d, st.rows), trail(route), arcs, other, new Group(...asked).setOpacity(smooth(elapsed - 2.4)));
+      return new Group(drawBoard(d, st.rows), trail(d, route), arcs, other, new Group(...asked).setOpacity(smooth(elapsed - 2.4)));
     };
-    const pile = (st: BoardState, d: DrawContext) => drawPile(d, axes, st.counts, bins, st.elapsed, settle);
+    const pile = (st: BoardState, d: DrawContext) => drawPile(d, scale(d), st.counts, bins, st.elapsed, settle);
     const stream = (st: BoardState, d: DrawContext) => {
       const elapsed = st.elapsed ?? pileTime;
       const beads = paths.map((path, i) => {
@@ -127,11 +128,11 @@ export default explain({
         { text: `of ${total} balls landed` }, { text: 'One ball per route' },
       ], 0.45)), 'landing-unit');
       const count = keyed(new Text(String(st.dropped).padStart(String(total).length, '0'), {
-        fontSize: 1.6, color: ink, font: 'mono', shaping: d.shaping,
+        fontSize: 1.6, color: d.look.ink, font: 'mono', shaping: d.shaping,
       }).moveTo([unit.center()[0], 1.5]), 'dropped');
       const readout = new Group(count, unit).setOpacity(smooth(elapsed / 0.35));
       const opacity = smooth((elapsed - reveal) / 0.4);
-      return new Group(drawBoard(d, rows), lattice.copy(), pile(st, d), readout,
+      return new Group(drawBoard(d, rows), (lattice ??= drawLattice(d, rows)).copy(), pile(st, d), readout,
         ...beads, drawCounts(d, rows, totals).setOpacity(opacity),
         ...sideWords(d, [{ text: middleLabel, bold: true }], -1.6).map(word => word.setOpacity(opacity)));
     };
@@ -139,7 +140,7 @@ export default explain({
       const elapsed = st.elapsed ?? 2.6;
       const edge = st.routes[0]!, middle = st.routes.slice(1);
       const lines = st.routes.map((route, i) => {
-        const path = routePath(route, { stroke: i ? accent : ink, strokeWidth: i ? 0.05 : 0.08 });
+        const path = routePath(route, { stroke: i ? d.look.emphasis : d.look.ink, strokeWidth: i ? 0.05 : 0.08 });
         path.style.drawFraction = smooth((elapsed - Math.max(0, i - 1) * 0.4) / 0.8);
         return keyed(path, i ? 'route:' + route.join('') : 'route:edge');
       });
@@ -154,7 +155,7 @@ export default explain({
     };
     const bell = (st: BoardState, d: DrawContext) => {
       const elapsed = st.elapsed ?? 2.7;
-      const { curve, area, brace, held } = drawBell(d, axes, m);
+      const { curve, area, brace, held } = drawBell(d, scale(d), m);
       const shares = sideWords(d, [
         { text: 'Counted in the bins', soft: true, gap: 0.14 },
         { text: pct(m.exact), size: 0.8, bold: true, gap: 0.55 },
@@ -167,95 +168,99 @@ export default explain({
         new Group(brace, held, ...shares).setOpacity(smooth(elapsed - 1.7)));
     };
 
-    return s.steps([
-      { id: 'three',
-        title: 'Three turns. Find every way to reach the second bin.',
-        line: 'Trace a route with your finger. L means left and R means right.',
-        caption: 'A ball turns left or right at each peg. Three left turns carry it to the edge. The next bin takes two left turns and one right. The path shown takes its right turn last. The bin records how many turns went right, but it forgets when they happened.',
-        predict: { prompt: 'How many routes finish in that bin?', options: ['1', '2', '3', '4'], answer: String(short.length) },
-        example: { ...small, routes: [short[0]!] },
-        draw: (st, d) => new Group(drawBoard(d, st.rows), drawLattice(d, st.rows),
-          keyed(routePath(st.routes[0]!, { stroke: accent, strokeWidth: 0.055 }), 'example'),
-          ...sideWords(d, [{ text: st.routes[0]!.join(' '), mono: true }, { text: 'One right turn.' }, { text: 'Where else can it go?' }])),
-        describe: () => 'LLR ends in the second of four bins. Faint arcs show the available turns.' },
-      { id: 'orders',
-        title: `${short.length} routes, one destination`,
-        line: 'Move R one place earlier each time.',
-        caption: 'LLR, LRL and RLL all reach the second bin. In LRL and RLL the paths meet again after two turns. From there the ball has the same choices. On a deeper board those little reunions give each bin a whole family of routes.',
-        example: small,
-        draw: (st, d) => new Group(drawBoard(d, st.rows),
-          ...st.routes.map(route => keyed(routePath(route, { stroke: accent, strokeWidth: 0.055 }), route.join(''))),
-          ...sideWords(d, st.routes.map(route => ({ text: route.join(' '), mono: true })))),
-        describe: () => 'LLR, LRL and RLL all end in the second bin.' },
-      { id: 'drop',
-        title: 'One ball, six coin flips',
-        line: 'At every peg the ball goes left or right.',
-        predict: {
-          prompt: `Swap the first two turns of ${FIRST.join('')}. Where does the ball land?`,
-          options: ['Same bin', 'Different bin'],
-          answer: binOf(swapped) === rights ? 'Same bin' : 'Different bin',
-        },
-        caption: `At each peg a ball is equally likely to turn left or right. Follow its six turns down to one of seven bins. This ball went right ${rights} times and left ${rows - rights} times. It landed in the middle.`,
-        stateAt: t => t === 1 ? landed : { ...single, elapsed: t * dropTime }, runTime: dropTime, draw: firstBall,
-        describe: st => st.dropped
-          ? `${st.routes[0]!.join('')} ends in bin ${binOf(st.routes[0]!) + 1} of ${st.rows + 1}.`
-          : `The ball is following ${st.routes[0]!.join('')}.` },
-      { id: 'predict',
-        title: 'One ball down every route: which bin fills highest?',
-        line: 'Predict: an edge bin, the middle bin, or all the same?',
-        caption: `One left and one right cancel in either order. Each turn doubles the possible routes. Six turns give ${total}, each as likely as any other. The arcs show every hop a ball could make. Drop exactly one ball down each of the ${total} routes. Which bin fills highest?`,
-        // The reader commits before the balls drop; the answer is the model's fullest bin.
-        predict: {
-          options: ['An edge bin', 'The middle bin', 'All bins the same'],
-          answer: new Set(totals).size === 1 ? 'All bins the same' : most === rows / 2 ? 'The middle bin' : 'An edge bin',
-        },
-        stateAt: t => t === 1 ? compare : { ...compare, elapsed: t * 3.4 }, runTime: 3.4, draw: prediction,
-        describe: st => (st.elapsed ?? Infinity) < 1.2
-          ? `The arcs show the possible turns around ${st.routes[0]!.join('')}.`
-          : `${st.routes[0]!.join('')} and ${st.routes[1]!.join('')} meet after two turns and end in bin ${binOf(st.routes[1]!) + 1} of ${st.rows + 1}.` },
-      { id: 'pile',
-        title: `The middle bin gets ${peak} balls, each edge bin ${edgeCount}`,
-        line: `${s.answer}.`,
-        caption: `A random drop can repeat a route or miss one. Here we count routes exactly. One ball took each of the ${total} routes. ${peak} of those routes end in the middle bin while only ${edgeCount} ends in each edge bin. ${s.answer}, and since every route is equally likely, a ball is ${peak / edgeCount} times as likely to finish in the middle as at the far left.`,
-        stateAt: arrivals, runTime: pileTime, draw: stream,
-        describe: st => `${st.dropped} balls landed. Bins filled to ${st.counts.join(', ')} balls, left to right.` },
-      { id: 'paths',
-        title: `One way to reach the edge, ${peak} ways to reach the middle`,
-        line: 'Make another route to the middle. Can you do the same at the edge?',
-        caption: `Swapping a left and a right changes a route but leaves its destination alone. The middle bin has ${peak} such routes. At the edge there is just one, six lefts. Changing any one of those turns gives six ways into the next bin. The growing pile in the middle starts with that freedom to change the order.`,
-        stateAt: t => t === 1 ? examples : { ...examples, elapsed: t * 2.6 }, runTime: 2.6, draw: comparison,
-        describe: st => (st.elapsed ?? Infinity) < 1.6
-          ? 'The left edge route goes left at every peg. Trace the other routes to the middle.'
-          : 'The one route to the left edge bin and three of the routes to the middle bin.' },
-      { id: 'bell',
-        title: 'A bell curve fits the pile',
-        line: `Bins inside the brace: ${pct(m.exact)} counted, ${pct(m.curve)} under the curve.`,
-        predict: {
-          prompt: 'At the left edge, does the curve give more or less than the one route we counted?',
-          options: ['More', 'Less', 'Exactly the same'],
-          answer: estimate,
-        },
-        caption: `The smooth line is the normal curve, the bell curve, drawn with the pile’s own middle and spread. It was not used to make the pile; it is laid over it. The three bins inside the brace hold ${m.middle} of the ${total} balls, ${pct(m.exact)}. The shaded area under the curve across the same three bins is ${pct(m.curve)} of the curve’s whole area: the same share to within a quarter of a percentage point.`,
-        stateAt: t => t === 1 ? fit : { ...fit, elapsed: t * 2.7 }, runTime: 2.7, draw: bell,
-        describe: st => (st.elapsed ?? Infinity) < 1.7
-          ? 'The normal curve follows the outline of the pile.'
-          : `The brace spans ${st.span!.middle} of ${st.dropped} balls, ${pct(st.span!.exact)} counted and ${pct(st.span!.curve)} under the curve.` },
-      {
-        id: 'edges',
-        title: 'At the edges the curve drifts from the count',
-        line: 'The board ends at its last bin; the curve runs on past it.',
-        caption: `${estimate}. The curve is an approximation. One route in ${total} reaches the left edge bin, ${pct(m.edgeExact, 2)} of the balls; the curve gives that bin ${pct(m.edgeCurve, 2)}. The curve also keeps going past the last bin, putting ${pct(m.beyond, 2)} of its area on each side where the board has no bins at all. Use the curve for the middle of a pile like this, and count routes at its edges.`,
-        example: { ...full, tails: { beyond: m.beyond, edgeCurve: m.edgeCurve, edgeExact: m.edgeExact } } satisfies BoardState,
-        draw: (st, s) => {
-          const t = st.tails, total = st.dropped;
-          const rows = [
-            { label: `Left edge bin: ${st.counts[0]} route in ${total}`, value: t.edgeExact * 100, display: pct(t.edgeExact, 2) },
-            { label: 'Left edge bin, under the curve', value: t.edgeCurve * 100, display: pct(t.edgeCurve, 2) },
-            { label: 'Past the last bin, under the curve', value: t.beyond * 100, display: pct(t.beyond, 2) },
-          ];
-          return new Group(bars(s, rows, 2, { at: [-3.2, 2.1], key: 'edges' }));
-        },
+    say('three', {
+      title: 'Three turns. Find every way to reach the second bin.',
+      line: 'Trace a route with your finger. L means left and R means right.',
+      caption: 'A ball turns left or right at each peg. Three left turns carry it to the edge. The next bin takes two left turns and one right. The path shown takes its right turn last. The bin records how many turns went right, but it forgets when they happened.',
+      predict: { prompt: 'How many routes finish in that bin?', options: ['1', '2', '3', '4'], answer: String(short.length) },
+      example: { ...small, routes: [short[0]!] },
+      draw: (st, d) => new Group(drawBoard(d, st.rows), drawLattice(d, st.rows),
+        keyed(routePath(st.routes[0]!, { stroke: d.look.emphasis, strokeWidth: 0.055 }), 'example'),
+        ...sideWords(d, [{ text: st.routes[0]!.join(' '), mono: true }, { text: 'One right turn.' }, { text: 'Where else can it go?' }])),
+      describe: () => 'LLR ends in the second of four bins. Faint arcs show the available turns.',
+    });
+    say('orders', {
+      title: `${short.length} routes, one destination`,
+      line: 'Move R one place earlier each time.',
+      caption: 'LLR, LRL and RLL all reach the second bin. In LRL and RLL the paths meet again after two turns. From there the ball has the same choices. On a deeper board those little reunions give each bin a whole family of routes.',
+      example: small,
+      draw: (st, d) => new Group(drawBoard(d, st.rows),
+        ...st.routes.map(route => keyed(routePath(route, { stroke: d.look.emphasis, strokeWidth: 0.055 }), route.join(''))),
+        ...sideWords(d, st.routes.map(route => ({ text: route.join(' '), mono: true })))),
+      describe: () => 'LLR, LRL and RLL all end in the second bin.',
+    });
+    say('drop', {
+      title: 'One ball, six coin flips',
+      line: 'At every peg the ball goes left or right.',
+      predict: {
+        prompt: `Swap the first two turns of ${FIRST.join('')}. Where does the ball land?`,
+        options: ['Same bin', 'Different bin'],
+        answer: binOf(swapped) === rights ? 'Same bin' : 'Different bin',
       },
-    ]);
+      caption: `At each peg a ball is equally likely to turn left or right. Follow its six turns down to one of seven bins. This ball went right ${rights} times and left ${rows - rights} times. It landed in the middle.`,
+      stateAt: t => t === 1 ? landed : { ...single, elapsed: t * dropTime }, runTime: dropTime, draw: firstBall,
+      describe: st => st.dropped
+        ? `${st.routes[0]!.join('')} ends in bin ${binOf(st.routes[0]!) + 1} of ${st.rows + 1}.`
+        : `The ball is following ${st.routes[0]!.join('')}.`,
+    });
+    say('predict', {
+      title: 'One ball down every route: which bin fills highest?',
+      line: 'Predict: an edge bin, the middle bin, or all the same?',
+      caption: `One left and one right cancel in either order. Each turn doubles the possible routes. Six turns give ${total}, each as likely as any other. The arcs show every hop a ball could make. Drop exactly one ball down each of the ${total} routes. Which bin fills highest?`,
+      // The reader commits before the balls drop; the answer is the model's fullest bin.
+      predict: {
+        options: ['An edge bin', 'The middle bin', 'All bins the same'],
+        answer: new Set(totals).size === 1 ? 'All bins the same' : most === rows / 2 ? 'The middle bin' : 'An edge bin',
+      },
+      stateAt: t => t === 1 ? compare : { ...compare, elapsed: t * 3.4 }, runTime: 3.4, draw: prediction,
+      describe: st => (st.elapsed ?? Infinity) < 1.2
+        ? `The arcs show the possible turns around ${st.routes[0]!.join('')}.`
+        : `${st.routes[0]!.join('')} and ${st.routes[1]!.join('')} meet after two turns and end in bin ${binOf(st.routes[1]!) + 1} of ${st.rows + 1}.`,
+    });
+    say('pile', {
+      title: `The middle bin gets ${peak} balls, each edge bin ${edgeCount}`,
+      line: `${this.answer}.`,
+      caption: `A random drop can repeat a route or miss one. Here we count routes exactly. One ball took each of the ${total} routes. ${peak} of those routes end in the middle bin while only ${edgeCount} ends in each edge bin. ${this.answer}, and since every route is equally likely, a ball is ${peak / edgeCount} times as likely to finish in the middle as at the far left.`,
+      stateAt: arrivals, runTime: pileTime, draw: stream,
+      describe: st => `${st.dropped} balls landed. Bins filled to ${st.counts.join(', ')} balls, left to right.`,
+    });
+    say('paths', {
+      title: `One way to reach the edge, ${peak} ways to reach the middle`,
+      line: 'Make another route to the middle. Can you do the same at the edge?',
+      caption: `Swapping a left and a right changes a route but leaves its destination alone. The middle bin has ${peak} such routes. At the edge there is just one, six lefts. Changing any one of those turns gives six ways into the next bin. The growing pile in the middle starts with that freedom to change the order.`,
+      stateAt: t => t === 1 ? examples : { ...examples, elapsed: t * 2.6 }, runTime: 2.6, draw: comparison,
+      describe: st => (st.elapsed ?? Infinity) < 1.6
+        ? 'The left edge route goes left at every peg. Trace the other routes to the middle.'
+        : 'The one route to the left edge bin and three of the routes to the middle bin.',
+    });
+    say('bell', {
+      title: 'A bell curve fits the pile',
+      line: `Bins inside the brace: ${pct(m.exact)} counted, ${pct(m.curve)} under the curve.`,
+      predict: {
+        prompt: 'At the left edge, does the curve give more or less than the one route we counted?',
+        options: ['More', 'Less', 'Exactly the same'],
+        answer: estimate,
+      },
+      caption: `The smooth line is the normal curve, the bell curve, drawn with the pile’s own middle and spread. It was not used to make the pile; it is laid over it. The three bins inside the brace hold ${m.middle} of the ${total} balls, ${pct(m.exact)}. The shaded area under the curve across the same three bins is ${pct(m.curve)} of the curve’s whole area: the same share to within a quarter of a percentage point.`,
+      stateAt: t => t === 1 ? fit : { ...fit, elapsed: t * 2.7 }, runTime: 2.7, draw: bell,
+      describe: st => (st.elapsed ?? Infinity) < 1.7
+        ? 'The normal curve follows the outline of the pile.'
+        : `The brace spans ${st.span!.middle} of ${st.dropped} balls, ${pct(st.span!.exact)} counted and ${pct(st.span!.curve)} under the curve.`,
+    });
+    say('edges', {
+      title: 'At the edges the curve drifts from the count',
+      line: 'The board ends at its last bin; the curve runs on past it.',
+      caption: `${estimate}. The curve is an approximation. One route in ${total} reaches the left edge bin, ${pct(m.edgeExact, 2)} of the balls; the curve gives that bin ${pct(m.edgeCurve, 2)}. The curve also keeps going past the last bin, putting ${pct(m.beyond, 2)} of its area on each side where the board has no bins at all. Use the curve for the middle of a pile like this, and count routes at its edges.`,
+      example: { ...full, tails: { beyond: m.beyond, edgeCurve: m.edgeCurve, edgeExact: m.edgeExact } } satisfies BoardState,
+      draw: (st, s) => {
+        const t = st.tails, total = st.dropped;
+        const rows = [
+          { label: `Left edge bin: ${st.counts[0]} route in ${total}`, value: t.edgeExact * 100, display: pct(t.edgeExact, 2) },
+          { label: 'Left edge bin, under the curve', value: t.edgeCurve * 100, display: pct(t.edgeCurve, 2) },
+          { label: 'Past the last bin, under the curve', value: t.beyond * 100, display: pct(t.beyond, 2) },
+        ];
+        return new Group(bars(s, rows, 2, { at: [-3.2, 2.1], key: 'edges' }));
+      },
+    });
   },
 });

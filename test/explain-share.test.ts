@@ -8,7 +8,7 @@ import type { ShareManifest } from '../tools/lib/explain-share.ts';
 import { cardPng } from '../tools/lib/explain-shots.ts';
 import { rasterize } from '../tools/lib/explain-raster.ts';
 import { Scene, Text, FadeIn } from '../src/index.ts';
-import { stage } from '../explain/index.ts';
+import { stage } from '../explain/testing.ts';
 
 const manifest: ShareManifest = {
   id: 'token-bucket',

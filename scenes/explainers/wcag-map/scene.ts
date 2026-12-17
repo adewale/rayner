@@ -1,6 +1,7 @@
 import { frames as readerFrames } from './picture.ts';
 
-import { explain, setting } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting } from '../../../explain/index.ts';
 import type { DiagramPicture } from '../../../explain/index.ts';
 import {
   GUIDELINES,
@@ -118,7 +119,7 @@ type WcagState = Partial<ReturnType<typeof compareVersions>> & {
   opened?: Criterion[];
 };
 
-export default explain({
+export default production({
   meta: {
     sources: [
       'https://www.w3.org/WAI/WCAG22/wcag.json',
@@ -156,7 +157,7 @@ export default explain({
   style: STYLE, headingSize: 0.6,
   model: (): WcagState => ({}),
   shown: {} as DiagramPicture,
-  async *narrative(s, options) {
+  async *construct(s, options) {
     const { level, guideline: open } = options;
 
     const versions = compareVersions(level);

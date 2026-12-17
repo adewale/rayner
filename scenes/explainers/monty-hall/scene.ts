@@ -1,7 +1,8 @@
 import { Group, Text, Transform, AnimationGroup, Succession, keyed } from '../../../src/index.ts';
 import type { Choreography, Transition } from '../../../explain/index.ts';
 import type { ScheduledAnimation, Mobject, Match } from '../../../src/index.ts';
-import { explain, setting, Machine, having } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting, Machine, having } from '../../../explain/index.ts';
 import { monty, montyExample, threeDoorWorlds, threeDoorCells, oddsAfter, roundStart, roundNext, roundDoor, roundResult, ROUND_EVENTS } from './model.ts';
 import type { Host, Round, RoundEvent } from './model.ts';
 import { label, tile, stat, emphasised } from '../../../explain/drawing.ts';
@@ -38,7 +39,7 @@ type MontyFacts = {
 /** The round a reader plays (the machine's), then the facts the strips are drawn from. */
 type MontyState = Round | MontyFacts;
 
-export default explain({
+export default production({
   meta: {
     sources: ['https://mathigon.org/course/probability/monty-hall', 'https://doi.org/10.1080/00031305.1975.10479121'],
     // Sentences that reach past the strip on screen, and the test that holds each over every first pick.
@@ -64,7 +65,7 @@ export default explain({
   style: 'github-light', headingSize: 0.6,
   model: ({ host }): MontyState => roundStart(host),
   shown: {} as { chapter?: Chapter },
-  async *narrative(s, options) {
+  async *construct(s, options) {
     const host = options.host,
       // The first pick is A: picking B or C only relabels the doors.
       choice = 0,

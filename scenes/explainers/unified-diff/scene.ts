@@ -1,7 +1,8 @@
 import type { DrawContext } from '../../../explain/index.ts';
 import { Group, Line, Brace, Create, FadeIn, FadeOut, Succession, SurroundingRectangle, Text, Transform, diffLines, keyed } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import { explain, setting } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting } from '../../../explain/index.ts';
 import { emphasised } from '../../../explain/drawing.ts';
 import { BEFORE, COPIES, HUNK as hunk, LOOKALIKE, NAME, PATCH, WIDE, apply, attempt, header, oldSide, sectionAt } from './model.ts';
 import type { PatchState } from './model.ts';
@@ -21,7 +22,7 @@ const WIDE_FILE = widest([...BEFORE, ...hunk.lines, ...Object.values(COPIES).fla
 const wrap = (text: string, width: number): string[] =>
   text.split(' ').reduce<string[]>((lines, word) => (lines.length && (lines.at(-1)! + ' ' + word).length <= width ? [...lines.slice(0, -1), `${lines.at(-1)} ${word}`] : [...lines, word]), []);
 
-export default explain({
+export default production({
   meta: {
     sources: [
       'https://git-scm.com/docs/git-apply/2.43.0',
@@ -47,7 +48,7 @@ export default explain({
   ],
   style: 'github-light', headingSize: 0.6,
   model: (): PatchState => ({ file: [...BEFORE], header: header(hunk) }),
-  async *narrative(s, options) {
+  async *construct(s, options) {
     const which = options.copy;
     const made = attempt(BEFORE).final;
     if (!made.applied) throw new Error('the patch applies to the file it was made from');

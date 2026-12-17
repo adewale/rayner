@@ -151,7 +151,7 @@ export function publicSurface(root = ROOT): Surface {
         }
       }
       // The stage: the object stage() returns, which the Stage type names.
-      if (exported.name === 'Stage' && entry === 'rayner/explain') {
+      if (exported.name === 'Stage') {
         const type = checker.getDeclaredTypeOfSymbol(target);
         for (const p of checker.getPropertiesOfType(type)) {
           const d = p.declarations?.[0];

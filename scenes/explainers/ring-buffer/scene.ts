@@ -1,7 +1,8 @@
 import { AnimationGroup, Succession, Text, Group, keyed, Transform, linear } from '../../../src/index.ts';
 import type { Choreography } from '../../../explain/index.ts';
 import type { ScheduledAnimation, Vec, Mobject, Arrow } from '../../../src/index.ts';
-import { explain, setting } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting } from '../../../explain/index.ts';
 import { TYPE, code } from '../../../explain/drawing.ts';
 import { queueOrder, ringStart, ringNext, ringBound } from './model.ts';
 import type { RingState, RingEvent } from './model.ts';
@@ -31,7 +32,7 @@ const turnBetween = (from: number, to: number) => {
 /** Animations side by side in group time that does not ease, so each member's own easing is not compounded. */
 const together = (anims: ScheduledAnimation[]) => new AnimationGroup(anims, { rateFunc: linear });
 
-export default explain({
+export default production({
   meta: {
     sources: [
       'https://github.com/ivarvong/lantern/blob/2c7bad5/scenes/ring-buffer.doc.json',
@@ -43,7 +44,7 @@ export default explain({
   ],
   headingSize: 0.6, style: 'dusk',
   model: (): RingState => ringStart(SLOTS),
-  async *narrative(s, options) {
+  async *construct(s, options) {
     const which = options.operations,
       look = s.look;
 

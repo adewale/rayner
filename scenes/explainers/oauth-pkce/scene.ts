@@ -1,7 +1,9 @@
 import { Text, Arrow, Dot, AnimationGroup, Succession } from '../../../src/index.ts';
-import type { Choreography, DiagramPicture, View } from '../../../explain/index.ts';
+import type { Choreography, DiagramPicture } from '../../../explain/index.ts';
+import type { View } from '../lib/production.ts';
 import type { ScheduledAnimation } from '../../../src/index.ts';
-import { explain, setting, regionBox, Machine, having } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting, regionBox, Machine, having } from '../../../explain/index.ts';
 import { card } from '../../../explain/drawing.ts';
 import { pkceChallenge, sha256 } from './model.ts';
 import { pkceFlow, theftFlow, lanes, readable, signInStart, signInNext, SIGN_IN_EVENTS, VERIFIER, type Message, type SignIn, type SignInEvent } from './model.ts';
@@ -51,7 +53,7 @@ function numbered(messages: Message[]) {
     return { ...m, id: `message:${pair}#${n}` };
   });
 }
-export default explain({
+export default production({
   meta: {
     sources: ['https://www.rfc-editor.org/rfc/rfc7636', 'https://www.rfc-editor.org/rfc/rfc6749'],
     claims: [
@@ -71,7 +73,7 @@ export default explain({
   headingSize: 0.6, style: STYLE,
   model: (): OAuthState => signInStart(),
   shown: {} as OAuthShown,
-  async *narrative(s, options) {
+  async *construct(s, options) {
     const attacker = options.attacker === 'yes';
 
     const flow = numbered(pkceFlow(attacker));

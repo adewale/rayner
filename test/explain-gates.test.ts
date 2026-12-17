@@ -18,7 +18,7 @@ import { fixedSnapshot, square } from './lib/random-snapshot.ts';
 const folder = await mkdtemp(join(tmpdir(), 'rayner-gates-'));
 after(() => rm(folder, { recursive: true, force: true }));
 
-const HEAD = `import{Scene,Text,Dot,Rectangle,Line,FadeIn,keyed}from'rayner';import { stage } from 'rayner/explain';import { settingsOf } from 'rayner/testing';`;
+const HEAD = `import{Scene,Text,Dot,Rectangle,Line,FadeIn,keyed}from'rayner';import { stage, settingsOf } from 'rayner/testing';`;
 /** A scene module: `pre` at module level, `body` inside construct() after `const s=stage(this)`. */
 const scene = (body: string, pre = '', statics = '') =>
   `${HEAD}${pre}export default class Seeded extends Scene{${statics}async construct(){const s=stage(this);${body}}}`;
@@ -46,7 +46,7 @@ async function notes(source: string) {
 }
 
 test('editorial note only when a step ends unchanged', async () => {
-  const result = await notes(`import{Scene,Text,FadeIn}from'rayner';import{stage}from'rayner/explain';export default class Same extends Scene{async construct(){const s=stage(this);await this.step('one',{title:'One'});await this.play(new FadeIn(new Text('hello',{color:s.look.ink})));await this.step('two',{title:'Two',caption:'Nothing new is drawn.'});await this.wait(.5);}}`);
+  const result = await notes(`import{Scene,Text,FadeIn}from'rayner';import{stage}from'rayner/testing';export default class Same extends Scene{async construct(){const s=stage(this);await this.step('one',{title:'One'});await this.play(new FadeIn(new Text('hello',{color:s.look.ink})));await this.step('two',{title:'Two',caption:'Nothing new is drawn.'});await this.wait(.5);}}`);
   assert.equal(result.length, 1);
   assert.match(result[0]!, /two.*holds the preceding picture/);
 });
@@ -228,7 +228,7 @@ const gates: { gate: string; source: string; message: RegExp; snapshots?: () => 
   },
   {
     gate: 'imported legibility: a label readable only mid-sweep',
-    source: `import{Scene}from'rayner';import{stage}from'rayner/explain';export default class Camera extends Scene{async construct(){const s=stage(this);await this.step('one',{caption:'Read the label.'});const d=await s.show(${JSON.stringify(spec)});await d.enlarge(['B']);await this.wait(.5);await d.enlarge('all');await this.wait(.5);}}`,
+    source: `import{Scene}from'rayner';import{stage}from'rayner/testing';export default class Camera extends Scene{async construct(){const s=stage(this);await this.step('one',{caption:'Read the label.'});const d=await s.show(${JSON.stringify(spec)});await d.enlarge(['B']);await this.wait(.5);await d.enlarge('all');await this.wait(.5);}}`,
     snapshots: () => ({ [diagramKey(spec)]: smallLabel() }),
     message: /Imported labels need a readable completed-step view/,
   },
@@ -320,7 +320,7 @@ const gates: { gate: string; source: string; message: RegExp; snapshots?: () => 
     // The authored run never draws the diagram (the box grows to 2 wide); a reader's second press does,
     // so the page, built without diagram code since no scenario made a diagram, could not draw it.
     gate: "a diagram only a reader's event draws",
-    source: `import{Scene,Rectangle,keyed}from'rayner';import { stage, Machine, Diagram } from 'rayner/explain';const snap=${JSON.stringify(smallLabel())};export default class Reader extends Scene{async construct(){const s=stage(this);this.state={n:0};const v=await s.present({add:(st)=>st.n>1?new Diagram(this,snap.spec,snap).root:keyed(new Rectangle({width:1+st.n,height:1}), 'box'),runTime:0});const m=new Machine(this,{start:{n:0},events:['UP'],next:(st)=>({n:Math.min(2,st.n+1)}),views:[v]});await this.step('one',{caption:'Press up.'});s.keep(v,{describe:'box'});await this.play(m.sendSequence(['UP']));}}`,
+    source: `import{Scene,Rectangle,keyed}from'rayner';import { Machine, Diagram } from 'rayner/explain';import { stage } from 'rayner/testing';const snap=${JSON.stringify(smallLabel())};export default class Reader extends Scene{async construct(){const s=stage(this);this.state={n:0};const v=await s.present({add:(st)=>st.n>1?new Diagram(this,snap.spec,snap).root:keyed(new Rectangle({width:1+st.n,height:1}), 'box'),runTime:0});const m=new Machine(this,{start:{n:0},events:['UP'],next:(st)=>({n:Math.min(2,st.n+1)}),views:[v]});await this.step('one',{caption:'Press up.'});s.keep(v,{describe:'box'});await this.play(m.sendSequence(['UP']));}}`,
     message: /Diagrams .*: a reader's event draws a diagram no scenario draws, so the page, built without diagram code, cannot draw it; draw the diagram in a scenario too/,
   },
   {
@@ -331,7 +331,7 @@ const gates: { gate: string; source: string; message: RegExp; snapshots?: () => 
   {
     // finish() recolours the box after the last frame drew it: a link, describe and the shots would show another picture.
     gate: 'a step that ends on a different picture from its last frame',
-    source: `import{Scene,Rectangle,Animation}from'rayner';import{stage}from'rayner/explain';class Recolour extends Animation{override doFinish(){super.doFinish();this.mobject.setFill('#ff0000',1);}}export default class Bad extends Scene{async construct(){const s=stage(this);await this.step('one');await this.play(new Recolour(new Rectangle({width:1,height:1})));await this.step('two');await this.wait(.5);}}`,
+    source: `import{Scene,Rectangle,Animation}from'rayner';import{stage}from'rayner/testing';class Recolour extends Animation{override doFinish(){super.doFinish();this.mobject.setFill('#ff0000',1);}}export default class Bad extends Scene{async construct(){const s=stage(this);await this.step('one');await this.play(new Recolour(new Rectangle({width:1,height:1})));await this.step('two');await this.wait(.5);}}`,
     message: /These steps end on a different picture from their last frame in the scene/,
   },
   {
@@ -365,7 +365,7 @@ for (const { gate, source, message, snapshots } of gates)
 test('the key check names every key held twice, with no exception for the stage, whose chrome has a role instead', async () => {
   const { KeySink } = await import('../tools/lib/explain-check.ts');
   const { Scene, Text, keyed } = await import('../src/index.ts');
-  const { stage } = await import('../explain/index.ts');
+  const { stage } = await import('../explain/testing.ts');
   const keys = new KeySink();
   class Twice extends Scene {
     override async construct() {
@@ -400,7 +400,7 @@ test('rayner check exits 1 and names the failing gate on stderr', async () => {
 
 // A scene with two settings (2 × 3 scenarios) and three steps; `nudgeIn` names the one scenario whose last
 // step moves its dot by a nudge each frame instead of by blending, as the lantern explainer's tiny scene does.
-const CASES_HEAD = `import{Scene,Text,Dot,Animation}from'rayner';import { stage } from 'rayner/explain';import { settingsOf } from 'rayner/testing';`;
+const CASES_HEAD = `import{Scene,Text,Dot,Animation}from'rayner';import { stage, settingsOf } from 'rayner/testing';`;
 const scenariosScene = (nudgeIn?: { motion: string; size: string }) =>
   `${CASES_HEAD}class Nudge extends Animation{constructor(m){super(m,{runTime:1});this.live=false}doBegin(){super.doBegin();this.live=true}doInterpolate(){if(this.live)this.mobject.shift([0.1,0])}doFinish(){}}` +
   `export default class Scenarios extends Scene{static settings=[` +

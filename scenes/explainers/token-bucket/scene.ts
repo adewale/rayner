@@ -1,7 +1,8 @@
 import { Create, Transform, AnimationGroup, Succession, keyed } from '../../../src/index.ts';
 import { rushFrom, thereAndBack } from '../../../extras/index.ts';
 import type { ScheduledAnimation, VMobject } from '../../../src/index.ts';
-import { explain, Machine } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { Machine } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
 import type { CodeBlock } from '../../../explain/drawing.ts';
 import { RATES, RATE_SETTING, TIMES } from './example.ts';
@@ -31,7 +32,7 @@ const perSecond = (r: number) => `${r} token${r > 1 ? 's' : ''} a second`;
 
 const START = startOf(CAPACITY);
 
-export default explain({
+export default production({
   meta: {
     sources: [
       'https://github.com/ivarvong/lantern/blob/2c7bad5/scenes/token-bucket.ts',
@@ -50,7 +51,7 @@ export default explain({
   settings: [RATE_SETTING],
   headingSize: 0.6, style: 'github-dark',
   model: (options) => bucketStart(Number(options.rate)),
-  async *narrative(s) {
+  async *construct(s) {
     const { rate } = this.state;
 
     const colours = s.look;

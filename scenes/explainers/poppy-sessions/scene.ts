@@ -1,6 +1,7 @@
 import { AnimationGroup } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import { setting, explain, Machine } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting, Machine } from '../../../explain/index.ts';
 import type { Transition } from '../../../explain/index.ts';
 import { POPPY_STAGE, beats, flight, storyPlayer, storyStates } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
@@ -18,7 +19,7 @@ import type { Shown } from './picture.ts';
 // punches it check by check, in the order 5.2 and 5.3 give: down the chain, then down the claims,
 // until one check breaks. The answer appears only after the punching. Each tamper is an authored
 // transition, so the reader's own presses move as the story's do.
-export default explain({
+export default production({
   meta: {
     watch: [{source:'model',key:'sent',label:'Request sent'}, {source:'shown',key:'links',label:'Links on the ticket'}] as const,
     sources: [
@@ -40,7 +41,7 @@ export default explain({
   ...POPPY_STAGE,
   model: (options): SealWorld => start(options.company),
   shown: { links: 0 } as Shown,
-  async *narrative(s) {
+  async *construct(s) {
     const { policy } = this.state, remembers = policy === 'remembers';
 
     const showTicket = (shown: Shown) => {
