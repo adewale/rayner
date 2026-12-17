@@ -22,7 +22,11 @@ test('token-bucket: the state readout shows scene.state at the end of every step
   for (const rate of RATES.map(String)) {
     const checked = await assertViewFollowsState(
       withSettings(TokenBucketExplainer, { rate }),
-      (scene) => (scene as unknown as { readout: View | null }).readout,
+      scene => {
+        const picture = scene.find('bucket:picture');
+        assert.ok(picture?.find('bucket:readout'), 'the checked picture includes the readout');
+        return picture?.parent as View | undefined;
+      },
     );
     assert.equal(checked, 5, `rate ${rate}: the readout is checked at all five steps`);
   }

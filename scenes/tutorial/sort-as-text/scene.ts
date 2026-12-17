@@ -54,7 +54,7 @@ export default explain({
       title: 'Add 100 and sort again',
       line: 'Press add: where will each number land?',
       caption: (asText ? '100 joins the end of the input. In the sorted row, "100" follows its prefix "10" but comes before "9". So 9 stays last even with a longer key in the row.' : '100 joins the end of both rows. As a number it belongs after 10, so the first three results keep their places.')
-        + ' Adding digits on the right can make a number ten times larger without changing its first digit. That is why the two orders can keep drifting apart.',
+        + ' Add 25, then 2. Switch the comparison and repeat those additions. Watch two pairs. Do 2 and 25 trade places? Do 25 and 9?',
     });
   },
 });

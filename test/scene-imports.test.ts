@@ -1,5 +1,5 @@
-// The collection uses public entry points. Only the test harness and the adapter for older
-// custom engine scenes import rayner/testing. All imports use paths relative to the checkout.
+// The collection uses public entry points. Only the test harness imports
+// rayner/testing. The repository artwork adapter has a separate internal boundary. All imports use paths relative to the checkout.
 //
 // One style, relative paths: in the checkout they resolve to the same source for tsc, for Node
 // running a test that imports a scene, and for the bundler. The package names ('rayner',
@@ -34,6 +34,8 @@ const NOT_FOR_SCENES = new Set(['explain/testing.ts']);
  * from the player so the two cannot disagree.
  */
 const EXEMPT: Record<string, readonly string[]> = {
+  // The adapter can import exactly the collection integration, never the full testing barrel.
+  'scenes/explainers/lib/production.ts': ['explain/collection.ts'],
   'scenes/explainers/catalog.ts': ['app/embed-share.ts'],
 };
 
@@ -53,7 +55,7 @@ function violations(file: string, source: string): string[] {
   if (isRepositoryTest(file)) return out;
   const { importedFiles } = ts.preProcessFile(source, true, true);
   for (const { fileName: spec } of importedFiles) {
-    if ((isTest(file) || file === 'scenes/explainers/lib/production.ts') && (spec === 'rayner/testing' || relative(ROOT, resolve(ROOT, dirname(file), spec)) === 'explain/testing.ts')) continue;
+    if (isTest(file) && (spec === 'rayner/testing' || relative(ROOT, resolve(ROOT, dirname(file), spec)) === 'explain/testing.ts')) continue;
     if (spec === 'rayner/testing') {
       out.push(`${file}: ${spec} (author tooling, for tests and tools: a scene is written with rayner, rayner/explain, rayner/drawing, rayner/geo and rayner/extras)`);
       continue;
@@ -147,4 +149,13 @@ test('a folder’s tests may use rayner/testing and nothing else a scene may not
   }
   assert.equal(violations('scenes/explainers/example/answers.ts', imports).length, 4, 'answers.ts is not a test');
   assert.deepEqual(violations('scenes/explainers/example/fidelity.ts', imports), []);
+});
+
+test('only the collection adapter can consume specialised artwork hooks', () => {
+  const adapter = 'scenes/explainers/lib/production.ts';
+  const internal = "import { illustrate } from '../../../explain/collection.ts';";
+  assert.deepEqual(violations(adapter, internal), []);
+  assert.equal(violations('scenes/explainers/x/scene.ts', internal).length, 1);
+  assert.equal(violations(adapter, "import { stage } from '../../../explain/testing.ts';").length, 1);
+  assert.equal(violations(adapter, "import { stage } from '../../../explain/stage.ts';").length, 1);
 });

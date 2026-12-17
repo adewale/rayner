@@ -14,18 +14,10 @@ export const PROGRAMS = {
 export type When = keyof typeof PROGRAMS;
 
 /** The opening step: the reader's program, the line asked about lit, and what the server has done. */
-export function* frames(which: When, predict: { options: string[]; answer: string }) {
+export function programExample(which: When) {
   const program = PROGRAMS[which];
   const programListing = { lines: [...program.lines], ask: program.ask, server: program.server };
-  yield {
-    id: 'ask',
-    title: 'What does this send() do?',
-    line: 'Predict what happens to "bye", then try the other timing.',
-    caption:
-      which === 'connecting'
-        ? 'You create a WebSocket and, on the very next line, call ws.send("bye"). The server has not answered the handshake yet. Does send() throw, send the message, or return without sending it?'
-        : 'Your socket opens, and its open handler sends "hi", calls ws.close(), then calls ws.send("bye") on the next line. Does that last send() throw, send the message, or return without sending it?',
-    predict,
+  return {
     example: programListing,
     draw: (st: typeof programListing, s: DrawContext) => {
       // The program, and right under it what the server has done, so a phone's opening holds both.

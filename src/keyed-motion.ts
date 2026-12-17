@@ -76,7 +76,7 @@ export interface KeyedMotionFinding {
 }
 
 /** The thresholds, each one what a reader perceives, in stage units (16 wide) and seconds. */
-export const KEYED_MOTION_LIMITS = {
+const KEYED_MOTION_LIMITS = {
   /** A single authored transition may move for at most five seconds; trailing caption holds do not count. */
   duration: 5,
   /** A part redrawn as new mobjects whose boxes overlap by this much (intersection over union) is handed off in place, not moved. */

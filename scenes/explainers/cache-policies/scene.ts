@@ -1,12 +1,11 @@
 import { keyed } from '../../../src/index.ts';
-import { production } from '../lib/production.ts';
-import { Machine, setting, type DrawContext } from '../../../explain/index.ts';
+import { explain, setting, type DrawContext } from '../../../explain/index.ts';
 import { initial, request, KEYS, REQUESTS, SLOTS } from './model.ts';
 import type { Comparison, Policy } from './model.ts';
 import { listed, numberWord } from '../lib/format.ts';
 import { drawCache, drawRequests } from './picture.ts';
 
-export default production({
+export default explain({
   meta: { sources: ['https://en.wikipedia.org/wiki/Cache_replacement_policies', 'https://www.vldb.org/conf/1985/P127.PDF'] },
   settings: [setting('pattern', `After ${KEYS.join(' ')}`, [
     ['loop', `${REQUESTS.loop.slice(SLOTS + 1).join(' ')} again`],
@@ -14,7 +13,7 @@ export default production({
   ])],
   style: 'github-light', headingSize: 0.55,
   model: (): Comparison => initial(),
-  async *construct(s, options) {
+  narrative(say, options) {
     const pattern = options.pattern;
     const requests = REQUESTS[pattern], incoming = requests[SLOTS]!;
     // One run gives both predictions and every picture before the reader takes control.
@@ -29,7 +28,18 @@ export default production({
     const policies = ['lru', 'mru'] as const;
     const runTime = 0.3;
     const full = fill.at(-1)!, order = full.lru.order;
-    yield { id: 'full',
+    const rules = {
+      events: KEYS, next: request, runTime,
+      draw: [
+        keyed((st: Comparison, drawing: DrawContext) => drawCache(drawing, 'lru', st.lru), 'cache:lru'),
+        keyed((st: Comparison, drawing: DrawContext) => drawCache(drawing, 'mru', st.mru), 'cache:mru'),
+        keyed((st: Comparison, drawing: DrawContext) => drawRequests(drawing, st), 'cache:stream'),
+      ] as const,
+      describe: (st: Comparison) => policies.map(p => `${p.toUpperCase()}: ${st[p].order.join(', ')}, ${st[p].hits} hits.`).join(' ')
+        + ` Requests: ${st.history.join(', ')}.`,
+    };
+    say('full', {
+      ...rules, send: full.history, live: false,
       title: 'Same requests, two independent caches',
       line: `${incoming} arrives next. Which item will each cache drop?`,
       caption: `${listed(full.history)} filled both caches. The leftmost item was used most recently. Each hit brings an item back to that end. Now ${incoming} needs a slot. Both caches have the same contents and the same history. Their first disagreement will be over which end to sacrifice.`,
@@ -37,33 +47,20 @@ export default production({
         options: [`LRU drops ${order.at(-1)}; MRU drops ${order[0]}`, `Both drop ${order.at(-1)}`, `Both drop ${order[0]}`],
         answer,
       },
-    };
-    yield { add: [
-      keyed((st: Comparison, drawing: DrawContext) => drawCache(drawing, 'lru', st.lru), 'cache:lru'),
-      keyed((st: Comparison, drawing: DrawContext) => drawCache(drawing, 'mru', st.mru), 'cache:mru'),
-      keyed((st: Comparison, drawing: DrawContext) => drawRequests(drawing, st), 'cache:stream'),
-    ],
-      describe: () => policies.map(p => `${p.toUpperCase()}: ${this.state[p].order.join(', ')}, ${this.state[p].hits} hits.`).join(' ')
-        + ` Requests: ${this.state.history.join(', ')}.`,
-    };
-    for (const state of fill) yield { state, runTime };
-    yield { id: 'evict',
+    });
+    say('evict', {
+      ...rules, send: [incoming], live: true,
+      // Every prefix of the reader's four requests, including the empty one.
+      limit: 1 + 4 + 16 + 64 + 256,
+      bound: st => st.history.length >= requests.length ? 'Reset to compare another four requests' : undefined,
       title: `${incoming} evicts opposite ends`, line: `${answer}.`,
-      caption: `${s.answer}. Both caches still have ${eviction.lru.hits} hits. The cost comes later. Each missing key survived in the other cache, so the next request can reward either decision.`,
+      caption: `${this.answer}. Both caches still have ${eviction.lru.hits} hits. Request ${eviction.lru.evicted} and see which cache scores. Reset to just after ${incoming}, then request ${eviction.mru.evicted} instead. Each key survived in only one cache. Can you find a request that gives both a hit?`,
       predict: {
         prompt: `Who gets more hits over ${repeat.join(' ')}?`,
         options: ['LRU', 'MRU', 'Tie'],
         answer: winner,
       },
-      state: eviction, runTime,
-    };
-
-    new Machine(this, {
-      events: KEYS, next: request, runTime,
-      // Check every prefix of the reader's four requests, including the empty one.
-      limit: 1 + 4 + 16 + 64 + 256,
-      bound: st => st.history.length >= requests.length ? 'Reset to compare another four requests' : undefined,
-    }).offer();
+    });
 
     const hits = (p: Policy) => repeat.filter((_, i) => rest[i]![p].hit);
     const evictsNext = (p: Policy) => repeat.every((key, i) => states[SLOTS + i]![p].evicted === key);
@@ -75,17 +72,13 @@ export default production({
         ? `${incoming} displaced ${eviction.mru.evicted} in MRU. On ${repeat.join(' ')}, LRU keeps both items and hits ${numberWord(repeat.length)} times. MRU evicts the one it needs next and misses each time.`
         : `On ${repeat.join(' ')}, ${policies.map(p => `${p.toUpperCase()} hits on ${listed(hits(p)) || 'no requests'}`).join('. ')}.`;
     const limit = requests.length + 3;
-    yield { id: 'try',
+    say('try', {
+      ...rules, send: repeat, live: true,
+      bound: st => st.history.length >= limit ? `This comparison stops after ${numberWord(limit)} requests; Undo or Reset to try another continuation` : undefined,
       title: winner === 'Tie' ? 'Both policies have the same number of hits'
         : loop ? `Repeating the loop favours ${winner}` : `Reusing ${listed(items)} favours ${winner}`,
       line: `${numberWord(requests.length, { capital: true })} requests: LRU ${lru.hits} hits, MRU ${mru.hits}.`,
       caption: `${explanation} The two policies read the same past differently. Reuse of a recent key favours keeping it. A return to the older key can reverse the advantage.`,
-    };
-    for (const state of rest) yield { state, runTime };
-    // Offer again after the guided run. Undo and Reset return to this comparison.
-    new Machine(this, {
-      events: KEYS, next: request, runTime,
-      bound: st => st.history.length >= limit ? `This comparison stops after ${numberWord(limit)} requests; Undo or Reset to try another continuation` : undefined,
-    }).offer();
+    });
   },
 });

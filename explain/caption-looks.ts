@@ -49,7 +49,7 @@ export function looksNamed(text: string): string[] {
   return found;
 }
 /** Every look word in a stage's words, for comparison: the same normalising, nothing removed. */
-export function stageLooks(texts: Iterable<string>): Set<string> {
+function stageLooks(texts: Iterable<string>): Set<string> {
   const out = new Set<string>();
   for (const text of texts) for (const word of text.match(/\p{L}+/gu) ?? []) {
     const w = normal(word);

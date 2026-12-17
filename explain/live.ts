@@ -12,7 +12,7 @@ import { stopAt, stepStateOf } from '../src/scene.ts';
 import { canonicalJson } from '../src/json.ts';
 import { machinesOf } from './machine.ts';
 import type { Machine } from './machine.ts';
-import { offeredMachine } from './machine-offers.ts';
+import { guidedOnly, offeredMachine } from './machine-offers.ts';
 import { watchedReadings } from './trace.ts';
 import type { WatchReading } from './trace.ts';
 import type { ExplainerClass } from './settings.ts';
@@ -46,7 +46,7 @@ export function liveSteps(scene: Scene): Map<string, Live> {
     const steps = offers.filter((o) => o.owner === machine);
     const place = { index, identity: machine.identity, machine };
     if (steps.length) for (const { path } of steps) explicit.set(path, { ...place, offered: true });
-    else if (machine.lastPlayedIn !== null) implicit.set(machine.lastPlayedIn, { ...place, offered: false });
+    else if (!guidedOnly.has(machine) && machine.lastPlayedIn !== null) implicit.set(machine.lastPlayedIn, { ...place, offered: false });
   }
   return new Map([...implicit, ...explicit]);
 }
@@ -73,7 +73,7 @@ export function liveMachine(scene: Scene, step: string | null, place: LivePlace)
       throw new Error(`runLive(): the run did not offer the same machine at step ${JSON.stringify(step)}; offer the same controls on every run`);
     // Another machine may play here and later move to a new step. The completed run chose the
     // implicit winner. At this boundary it must have played here and no explicit offer may supersede it.
-    if (!place.offered && (!here || owner || machine.lastPlayedIn !== step))
+    if (!place.offered && (guidedOnly.has(machine) || !here || owner || machine.lastPlayedIn !== step))
       throw new Error(`runLive(): step ${JSON.stringify(step)} no longer has the same inferred controls; keep the same machine active on every run`);
   }
   return machine;

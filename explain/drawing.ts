@@ -212,7 +212,7 @@ export function tile(
 }
 
 /** Options for `plate`. */
-export type PlateOptions = Omit<LabelOptions, 'at'> & {
+type PlateOptions = Omit<LabelOptions, 'at'> & {
   /** Where the words stand, as `label` places them, but from their start unless `align` says otherwise. */
   at: Vec;
   /** Prefix of the parts' keys: `<key>:plate` and `<key>:label`. */
@@ -236,7 +236,7 @@ export function plate(s: DrawContext, text: string, { at, key, padding = 0.18, a
 }
 
 /** Options for `connector`. */
-export type ConnectorOptions = {
+type ConnectorOptions = {
   /** The line in use: ink at `STROKE.bold`. Otherwise idle at `STROKE.line`. */
   active?: boolean;
   /** Overrides the colour `active` chooses. */

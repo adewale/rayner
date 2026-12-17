@@ -2,7 +2,8 @@ import type { Scene } from '../../../src/index.ts';
 import type { Evidence, Box } from '../../../src/index.ts';
 import { table } from '../../../explain/drawing.ts';
 import { FadeOut } from '../../../src/index.ts';
-import { production } from '../lib/production.ts';
+import { explain } from '../../../explain/index.ts';
+import { illustrate } from '../lib/production.ts';
 import { setting, regionBox, having } from '../../../explain/index.ts';
 import type { DiagramPicture, DrawContext, Side } from '../../../explain/index.ts';
 import type { View } from '../lib/production.ts';
@@ -71,7 +72,7 @@ const lastMatches = (scene: Scene, n: number): Evidence[] => {
 const samePlace = (a: string, b: string) => [...a].filter((c, i) => b[i] === c).length;
 
 
-export default production({
+export default explain({
   meta: {
     sources: [
       'https://git-scm.com/book/en/v2/Git-Internals-Git-Objects',
@@ -87,29 +88,14 @@ export default production({
   headingSize: 0.6, style: STYLE,
   model: (): GitState => ({}),
   shown: {} as GitShown,
-  async *construct(s, options) {
-    const answer = s.answer;
+  narrative(say, options) {
+    const answer = this.answer;
     const which = options.change,
-      add = which === 'add',
-      emphasis = s.look.emphasis,
-      colours = s.look;
-    // A panel owns its highlight. Its key, recorded focus and view share one name.
-    const codePanel = (name: string, at: Box, lines: (g: GitState) => string[]) => {
-      const enter = s.code((state, shown) => {
-        const lit = shown.focus?.[name];
-        return { lines: lines(state), at, key: `exgit-${name}`, lit: lit ? { lines: lit } : null };
-      });
-      const focus = (first: number, last = first) => {
-        const focus = { ...this.shown.focus, [name]: [first, last] as [number, number] };
-        return s.action({ shown: { ...this.shown, focus }, match: 'index', runTime: 0.4 });
-      };
-      return { enter, focus };
-    };
-
+      add = which === 'add';
     // ── blob: the bytes that are hashed ────────────────────────────────
     const { repo, hello, t1, c1, nextBlob, t2, c2, written } = secondCommit(which);
-    if (!nextBlob) throw new Error('Both illustrated changes must write a blob');
     // Derive names, links, row labels and the prediction from the stored entries.
+    if (!nextBlob) throw new Error('Both illustrated changes must write a blob');
     const trees = { [t1]: treeOf(repo, t1), [t2]: treeOf(repo, t2) };
     const first = trees[t1]!, second = trees[t2]!;
     const shared = second.entries.find(e => e.id === hello)?.name ?? null;
@@ -117,106 +103,15 @@ export default production({
     const object = repo.objects[hello]!,
       header = new TextEncoder().encode(`${object.type} ${object.bytes.length}\0`),
       all = [...header, ...object.bytes];
-    yield { id: 'blob',
+    say('blob', {
       title: `Git hashes ${all.length} bytes to name this blob`,
       line: 'Does a complete snapshot require another copy of the files?',
-      caption: `A blob holds a file’s contents. Count the five letters of hello and the newline. That explains the length in the header “blob ${object.bytes.length}”. A zero byte separates it from the contents. Git feeds all ${all.length} bytes to SHA-1 to get the id starting ${short(hello)}. The name hello.txt is missing. Git needs another object to connect this content to a name.`,
-    };
-    this.state.hello = hello;
-    // The bytes Git hashes: the header's and the content's, and the id they hash to.
-    this.state.blob = { id: hello, bytes: all, header: header.length };
-    const body = await s.action({ add: (state) => blobCells(field(state, 'blob'), 'content', colours),
-      runTime: 0.5,
-      describe: `The content bytes ${JSON.stringify(repo.text(hello))}, one cell each with its hex value`,
-    });
-    const head = await s.action({ add: (state) => blobCells(field(state, 'blob'), 'header', colours),
-      runTime: 0.6,
-      shift: [0.6, 0],
-      describe: `The header bytes “${new TextDecoder().decode(header.slice(0, -1))}” and a zero byte, in front of the content`,
-    });
-    const { arrow, how } = hashArrow(s.look.soft);
-    yield { add: [arrow, how], runTime: 0.4, describe: 'An arrow labelled SHA-1 from the bytes to their id' };
-    const idView = await s.action({ add: (state) => blobIdRow(field(state, 'blob').id, colours), runTime: 0.6, describe: `The blob id ${hello}, its first seven digits highlighted` });
-    // The short name every later picture uses is this prefix of the real id.
-    const abbrev = await s.action({ add: (state) => abbrevBrace(field(state, 'blob').id, colours),
-      runTime: 0.4,
-      describe: `A brace under the first seven digits, ${short(hello)}: the name later pictures give the blob`,
-    });
-
-    // The diagram of the objects, from the source the state records, built from the model's ids. It is laid out
-    // from its pinned snapshot by the live diagram, which builds and morphs it; between morphs a view draws it
-    // with the marks the state records, and the live diagram, off the stage, keeps its geometry and description.
-    const picture = (_state: GitState, shown: GitShown) => {
-      const g = field(shown, 'diagram');
-      if (d.spec.source !== g.source) throw new Error('The diagram on show is not the one the state records');
-      return { marks: g.marks };
-    };
-    const mark = async (marks: NonNullable<DiagramPicture['marks']>) => {
-      const diagram = { ...field(this.shown, 'diagram'), marks };
-      await s.action({ shown: { ...this.shown, diagram }, match: 'index', runTime: 0.45 });
-    };
-    const highlighted = (...parts: string[]) => Object.fromEntries(parts.map(part => [part, { color: emphasis, as: 'marked' }]));
-    // Notes beside the diagram's parts, each its own view of the state, as Diagram.note draws and places one;
-    // each describes itself and says what it emphasises.
-    const notes: View[] = [];
-    const notePicture = (id: string) => (_state: GitState, _: DrawContext, shown: GitShown) => {
-      const n = field(shown, 'notes').find((x) => x.id === id)!;
-      return d.notePicture(n.part, n.text, { side: n.side, color: emphasis, key: `exgit-note:${id}` });
-    };
-    const note = async (id: string, part: string, text: string, side: Side) => {
-      this.shown.notes = [...(this.shown.notes ?? []), { id, part, text, side }];
-      const v = await s.action({ add: notePicture(id), runTime: 0.35, shift: [0, -0.06] });
-      notes.push(v);
-    };
-    /** The marks go and the notes fade, then the live diagram, back in the view's place, morphs to `next`. */
-    const morph = async (next: string) => {
-      const going = notes.splice(0);
-      if (going.length || Object.keys(field(this.shown, 'diagram').marks).length) {
-        if (going.length) await this.play(...going.map(v => new FadeOut(v, { runTime: 0.4 })));
-        await s.action({ shown: { ...this.shown, diagram: { ...field(this.shown, 'diagram'), marks: {} }, notes: [] },
-          match: 'index', runTime: 0.4 });
-      }
-      await s.liveDiagram(d, async () => {
-        await d.morph({ source: next });
-        this.shown.diagram = { source: next, marks: {} };
-      });
-    };
-    const walk = async (hops: [string, string][]) => {
-      await d.walk(hops);
-      await mark(d.trail(hops));
-    };
-
-    // ── tree: names live in the tree ────────────────────────────────────
-    yield { id: 'tree',
+      caption: `A blob holds a file’s contents. Count the five letters of hello and the newline. That explains the length in the header “blob ${object.bytes.length}”. A zero byte separates it from the contents. Git feeds all ${all.length} bytes to SHA-1 to get the id starting ${short(hello)}. The name hello.txt is missing. Git needs another object to connect this content to a name.` });
+    say('tree', {
       title: 'A tree gives those bytes a name',
       line: 'The name hello.txt is in the tree entry, not in the blob.',
-      caption: 'Git stores mode 100644, the name hello.txt, a zero byte and the blob’s 20-byte id. Different trees can name the same blob without copying it. The labels “blob” and “sha1” identify the blob’s id and the tree’s own hash. Read each as seven hex digits followed by 33 on the next line.',
-    };
-    // The bytes go; their id is carried into the tree entry that names it, where the tree's bytes take it up.
-    await this.play(...[head, body, arrow, how, abbrev].map((m) => new FadeOut(m, { runTime: 0.4 })));
-    this.state.t1 = t1;
-    this.state.trees = { [t1]: first };
-    const treeCode = codePanel('tree', BOTTOM, (g) => {
-      const { trees, t1 } = having(g, 'trees', 't1');
-      return treeLines(trees[t1]!, t1);
-    });
-    const tree = treeCode.enter.value;
-    // Carry the two existing pieces to their matching digits, preserving the highlighted prefix.
-    const digits = idView.texts;
-    await this.play(...idView.current.children.map((part, i) =>
-      s.carry(part, tree.current.code.token(2 + i, digits[i]!).box()!)));
-    await this.play(treeCode.enter, new FadeOut(idView, { runTime: 0.4 }));
-    const B1 = `Hello["blob<br/>${short(hello)}"]`;
-    const T1 = `T1["tree ${short(t1)}<br/>${first.entries[0]!.name}"]`;
-    const TREE = `graph LR\n${T1}\n${B1}\nT1 --> Hello`;
-    const d = await s.show({ source: TREE }, { box: DIAGRAM });
-    this.shown.diagram = { source: TREE, marks: {} };
-    const diagramView = s.diagramView(d, picture);
-    s.keep(diagramView);
-    await treeCode.focus(1, 3);
-
-    // ── commit: a commit names a tree; a branch names a commit ─────────
-    yield { id: 'commit',
+      caption: 'Git stores mode 100644, the name hello.txt, a zero byte and the blob’s 20-byte id. Different trees can name the same blob without copying it. The labels “blob” and “sha1” identify the blob’s id and the tree’s own hash. Read each as seven hex digits followed by 33 on the next line.' });
+    say('commit', {
       title: 'A commit names a tree; a branch names a commit',
       line: 'main → commit → tree → blob: each holds the next one’s id.',
       predict: {
@@ -224,28 +119,10 @@ export default production({
         options: ['Yes', 'No'],
         answer: reused ? 'Yes' : 'No',
       },
-      caption: 'The branch main holds a commit’s id, and that commit names a tree. Following the references reaches the snapshot’s file names and contents. The commit describes the whole snapshot by naming objects that other commits can name too, without holding any file’s bytes itself.',
-    };
-    repo.refs['refs/heads/main'] = c1;
-    const C1 = `C1["commit<br/>${short(c1)}"]`;
-    const COMMIT = `graph LR\nMain([main])\n${C1}\n${T1}\n${B1}\nMain --> C1\nC1 --> T1\nT1 --> Hello`;
-    Object.assign(this.state, { c1, head: repo.resolve('refs/heads/main'), commits: { [c1]: objectLines(repo, c1) } });
-    const commitCode = codePanel('commit', BOTTOM, (g) => {
-      const { commits, c1 } = having(g, 'commits', 'c1');
-      return commits[c1]!;
-    });
-    await this.play(new FadeOut(tree), commitCode.enter, { runTime: 1 });
-    await morph(COMMIT);
-    await walk([
-      ['Main', 'C1'],
-      ['C1', 'T1'],
-      ['T1', 'Hello'],
-    ]);
-    await commitCode.focus(0);
-
+      caption: 'The branch main holds a commit’s id, and that commit names a tree. Following the references reaches the snapshot’s file names and contents. The commit describes the whole snapshot by naming objects that other commits can name too, without holding any file’s bytes itself.' });
     // ── change: a second commit writes only what is new ────────────────
     const mainMove = `${short(c1)} → ${short(c2)}`;
-    yield { id: 'change',
+    say('change', {
       title: reused
         ? `Answer: yes. Tree two names blob ${short(hello)} again`
         : `Answer: no. A new blob, a new tree and a new commit`,
@@ -254,169 +131,291 @@ export default production({
         : 'Changed bytes change every id above them.',
       caption: reused
         ? `${answer}. Compare hello.txt in the two rows. Both point to ${short(hello)}. The new tree adds world.txt, so Git writes its blob, the new tree and the new commit. Both snapshots share the original hello blob. The arrow from main still points to ${short(c1)}.`
-        : `${answer}. Compare hello.txt in the two rows. The name stays the same, but the blob changes from ${short(hello)} to ${short(nextBlob)}. The new blob id changes the tree, and its id changes the commit. The arrow from main still points to ${short(c1)}.`,
-    };
-    const B2 = `New["blob<br/>${short(nextBlob)}"]`,
-      T2 = `T2["tree ${short(t2)}<br/>${second.entries.map(e => e.name).join(', ')}"]`,
-      C2 = `C2["commit<br/>${short(c2)}"]`;
-    const objects =
-      `${C2}\n${C1}\n${T2}\n${T1}\n${B2}\n${B1}\n` +
-      `C1 --> T1\nT1 --> Hello\nC2 --> C1\nC2 --> T2\n` +
-      second.entries.map(e => `T2 --> ${e.id === hello ? 'Hello' : 'New'}`).join('\n');
-    const CHANGE = `graph LR\nMain([main])\n${objects}\nMain --> C1`;
-    Object.assign(this.state, { nextBlob, t2, c2 });
-    this.shown.focus = {};
-    await this.play(new FadeOut(commitCode.enter.value, { runTime: 0.3 }));
-    await morph(CHANGE);
-    await note('parent', 'edge:C2->C1#0', 'parent', 'below');
-    // Below the graph, each commit's row as native boxes with the model's ids:
-    // the commit, then its tree holding each entry's blob, as the state records them from the stored bytes.
-    const rowOf = (label: string, commit: string): RowState => {
-      const text = objectLines(repo, commit),
-        tree = text.find((l) => l.startsWith('tree '))!.slice(5);
-      return {
-        label,
-        commit,
-        tree,
-        parents: text.filter((l) => l.startsWith('parent ')).map((l) => l.slice(7)),
-        entries: trees[tree]!.entries.map(({ name: file, id: blob }) => ({ file, blob, text: repo.text(blob) })),
-      };
-    };
-    // The rows the state records: commit one's alone, then both, with the blob they share outlined in each.
-    const original = rowOf('commit one', c1);
-    this.state.rows = { commits: [original], shared: null };
-    const rowsInWords = () => {
-      const r = field(this.state, 'rows');
-      return r.commits.length === 1
-        ? `The row of ${rowWords(r.commits[0]!)}`
-        : `Two rows, ${rowWords(r.commits[0]!)}; under it, ${rowWords(r.commits[1]!)}` +
-            (r.shared ? `. The ${r.shared} blob ${short(r.commits[0]!.entries.find((e) => e.file === r.shared)!.blob)} is outlined in both trees: one object, named twice` : '');
-    };
-    const rows = await s.action({ add: (state) => commitRows(field(state, 'rows'), colours), runTime: 0.5, describe: rowsInWords });
-    // Redrawn with commit two's row under it, morphed by shape: what is the same stays, the rest grows in.
-    yield { change: { rows: { commits: [original, rowOf('commit two', c2)], shared } }, match: 'shapes', staged: false, runTime: 1.2 };
-    const [grown] = lastMatches(this, 1);
-    if (grown!.removed !== 0 || grown!.morphed !== 0) throw new Error('The morph did not keep commit one’s row whole');
-    // The diagram's marks come first, so commit one's redrawn row has settled before anything copies from it.
-    if (reused) {
-      await mark(highlighted('Hello', 'edge:T1->Hello#0', 'edge:T2->Hello#0'));
-      await note('shared', 'Hello', 'one blob, two trees', 'above');
-    } else {
-      await mark(highlighted('C2', 'T2', 'New'));
-      await note('new', 'New', 'new bytes, new id', 'below');
-    }
-    let same: View | null = null;
-    if (shared) {
-      // Tree two names the very object tree one names: the same box moves across, id and all.
-      // Drawn first over commit one's box, then in tree two's row: a copy of the box, moved across.
-      this.shown.copied = false;
-      same = await s.action({ add: (state, _, shown) => sharedBlob(field(state, 'rows'), shown.copied ? 1 : 0, colours),
-        describe: rowsInWords, runTime: 0 });
-      yield { shown: { ...this.shown, copied: true }, match: 'index', runTime: 0.9 };
-    }
-
+        : `${answer}. Compare hello.txt in the two rows. The name stays the same, but the blob changes from ${short(hello)} to ${short(nextBlob)}. The new blob id changes the tree, and its id changes the commit. The arrow from main still points to ${short(c1)}.` });
     // ── head: the branch moves; HEAD follows it ─────────────────────────
     const renamed = secondCommit('rename');
-    yield { id: 'head',
+    say('head', {
       predict: {
         prompt: 'Start from commit one. Rename hello.txt to greeting.txt. How many new objects does that commit need?',
         options: ['1', '2', '3'], answer: String(renamed.written.length), reveal: 'rename',
       },
       title: 'Moving main to commit two changes one reference',
       line: `main moves ${mainMove}. Both commit rows stay the same.`,
-      caption: `Commit two already existed while main named commit one. Follow HEAD through main to ${short(c2)}. The branch now selects the second snapshot without copying a file. Its parent link still reaches ${short(c1)}. Compression on disk is a separate question.`,
-    };
-    repo.refs['refs/heads/main'] = c2;
-    repo.refs.HEAD = { symbolic: 'refs/heads/main' };
-    this.state.head = repo.resolve('HEAD');
-    const HEADS = `graph LR\nHEAD([HEAD])\nMain([main])\n${objects}\nHEAD --> Main\nMain --> C2`;
-    // Only the references change: each says what it holds, and both commits' rows stay below, untouched.
-    await morph(HEADS);
-    await note('head', 'HEAD', 'ref: refs/heads/main', 'above');
-    await note('main', 'Main', mainMove, 'below');
-    await walk([
-      ['HEAD', 'Main'],
-      ['Main', 'C2'],
-      ['C2', 'T2'],
-      ['T2', 'New'],
-    ]);
-    await note('parent', 'edge:C2->C1#0', 'parent', 'below');
-
+      caption: `Commit two already existed while main named commit one. Follow HEAD through main to ${short(c2)}. The branch now selects the second snapshot without copying a file. Its parent link still reaches ${short(c1)}. Compression on disk is a separate question.` });
     // ── hashes: every id covers the ids beneath it ──────────────────────
     // Positions where the new id holds the old id's digit: the coloured digits, counted place for place.
     const inPlace = { tree: samePlace(t1, t2), commit: samePlace(c1, c2) },
       kept = inPlace.tree + inPlace.commit;
-    yield { id: 'hashes',
+    say('hashes', {
       kind: 'detail',
       title: 'Commit two’s bytes hold its tree’s and parent’s ids',
       line: `${kept} of 80 digits match in place, about the ${80 / 16} chance gives.`,
-      caption: `The tree and parent ids are part of the commit’s bytes, and a tree’s bytes hold its blobs’ ids in turn, so a change to any file below changes the commit’s id even when most of its text stays the same. The new ids share digits with the old ones about as often as random digits would, so the matches say nothing about how similar the files are.`,
-    };
-    this.record('samePlace', inPlace);
-    this.state.samePlace = inPlace;
-    // Everything but the diagram goes: the rows, the shared blob and the notes.
-    const leaving = [rows, ...(same ? [same] : []), ...notes];
-    this.shown.notes = [];
-    await this.play(...leaving.map((m) => new FadeOut(m, { runTime: 0.3 })));
-    this.state.commits = { ...this.state.commits, [c2]: objectLines(repo, c2) };
-    const bodyCode = codePanel('body', LEFT, (g) => {
-      const { commits, c2 } = having(g, 'commits', 'c2');
-      return commits[c2]!;
-    });
-    await bodyCode.enter;
-    // The two ids above the change: each old id stays, and a copy of it morphs, glyph by glyph,
-    // into the new id under it. The morph pairs equal digits wherever they sit, longest runs
-    // first, so a paired digit may fly in from another column; the coloured digits are the
-    // ones equal place for place, which the morph does not single out.
-    const idX = RIGHT[0] + 0.3,
-      label = (text: string, y: number) => idLabel(text, idX, y, s.look.soft);
-    const idLabels = [label('Ids that changed, old above new', -1.35), label('tree one', -1.8), label('tree two', -2.1), label('commit one', -2.6), label('commit two', -2.9)];
-    /** One id of the state, old or new, coloured where it agrees with the other place for place. */
-    const idView2 = (kind: 'tree' | 'commit', age: 'old' | 'new') =>
-      (state: GitState, _: DrawContext, shown: GitShown) => {
-        const g = having(state, 't1', 't2', 'c1', 'c2');
-        const [old, now] = kind === 'tree' ? [g.t1, g.t2] : [g.c1, g.c2];
-        return changedId({ old, now }, kind, age, !!shown.idsChanged, idX, colours);
-      };
-    this.shown.idsChanged = false;
-    const ids = { treeOld: idView2('tree', 'old'), commitOld: idView2('commit', 'old'), treeNew: idView2('tree', 'new'), commitNew: idView2('commit', 'new') };
-    yield { add: [...idLabels, ids.treeOld, ids.commitOld],
-      runTime: 0.4,
-      describe: () => `Tree one’s id ${this.state.t1} and commit one’s id ${this.state.c1}, each with a line left under it for the id that replaced it`,
-    };
-    yield { add: [ids.treeNew, ids.commitNew], runTime: 0,
-      describe: () => `Tree two’s id ${this.state.t2} under tree one’s, and commit two’s id ${this.state.c2} under commit one’s; each digit equal to the old id’s in the same place is coloured`,
-    };
-    yield { shown: { ...this.shown, idsChanged: true }, match: 'text', staged: false, runTime: 1.5 };
-    const [treeMatch, commitMatch] = lastMatches(this, 2);
-    // What the two morphs paired, recorded with what the coloured digits show.
-    this.state.paired = { tree: treeMatch!.matched as number, commit: commitMatch!.matched as number };
-    yield { add: (state, drawing) => {
-      const g = having(state, 'paired', 'samePlace');
-      return pairCounts(g.paired, g.samePlace, idX, drawing.look.soft);
-    }, runTime: 0.4 };
-    await mark({});
-    await mark(highlighted('C2', 'T2', 'C1', 'edge:C2->T2#0', 'edge:C2->C1#0'));
-    await note('parent', 'edge:C2->C1#0', 'parent', 'below');
-    await bodyCode.focus(0, 1);
-    Object.assign(this.state, { shared: reused });
-
-    const entry = treeOf(renamed.repo, renamed.t2).entries[0]!;
-    const renamedFiles = {
-      rows: [
-        { file: 'hello.txt', blob: hello, tree: t1, commit: c1 },
-        { file: entry.name, blob: entry.id, tree: renamed.t2, commit: renamed.c2 },
-      ],
-    };
-    yield {
-      id: 'rename',
+      caption: `The tree and parent ids are part of the commit’s bytes, and a tree’s bytes hold its blobs’ ids in turn, so a change to any file below changes the commit’s id even when most of its text stays the same. The new ids share digits with the old ones about as often as random digits would, so the matches say nothing about how similar the files are.` });
+    say('rename', {
       title: 'A rename writes a tree and a commit',
       line: 'Which column keeps the same id?',
-      caption: `Renaming hello.txt to greeting.txt brings us back to the six bytes we began with. The same six bytes still give ${short(hello)}. The new tree names that blob, and the new commit records the new tree. An edit to the contents would also require a new blob here.`,
-      example: renamedFiles,
-      draw: (st: typeof renamedFiles, drawing: DrawContext) => table(drawing, ['File', 'Blob', 'Tree', 'Commit'],
-        st.rows.map(r => ({ key: r.file, cells: [r.file, short(r.blob), short(r.tree), short(r.commit)] })),
-        { key: 'rename-ids', columns: { left: -7.5, right: 7.5 }, at: [0, 1.5], gap: 1.5, size: 0.58 }),
-    };
+      caption: `Renaming hello.txt to greeting.txt brings us back to the six bytes we began with. The same six bytes still give ${short(hello)}. Look for the first object whose bytes change. The new name changes the tree, so Git writes two objects, the tree and its commit. Changing “hello” to “hello again” changes the blob first, so the count rises to three.` });
+
+    illustrate(this, async function (s, at) {
+      const emphasis = s.look.emphasis;
+      const colours = s.look;
+      // A panel owns its highlight. Its key, recorded focus and view share one name.
+      const codePanel = (name: string, at: Box, lines: (g: GitState) => string[]) => {
+        const enter = s.code((state, shown) => {
+          const lit = shown.focus?.[name];
+          return { lines: lines(state), at, key: `exgit-${name}`, lit: lit ? { lines: lit } : null };
+        });
+        const focus = (first: number, last = first) => {
+          const focus = { ...this.shown.focus, [name]: [first, last] as [number, number] };
+          return s.action({ shown: { ...this.shown, focus }, match: 'index', runTime: 0.4 });
+        };
+        return { enter, focus };
+      };
+      await at('blob');
+      this.state.hello = hello;
+      // The bytes Git hashes: the header's and the content's, and the id they hash to.
+      this.state.blob = { id: hello, bytes: all, header: header.length };
+      const body = await s.action({ add: (state) => blobCells(field(state, 'blob'), 'content', colours),
+        runTime: 0.5,
+        describe: `The content bytes ${JSON.stringify(repo.text(hello))}, one cell each with its hex value`,
+      });
+      const head = await s.action({ add: (state) => blobCells(field(state, 'blob'), 'header', colours),
+        runTime: 0.6,
+        shift: [0.6, 0],
+        describe: `The header bytes “${new TextDecoder().decode(header.slice(0, -1))}” and a zero byte, in front of the content`,
+      });
+      const { arrow, how } = hashArrow(s.look.soft);
+      await s.action({ add: [arrow, how], runTime: 0.4, describe: 'An arrow labelled SHA-1 from the bytes to their id' });
+      const idView = await s.action({ add: (state) => blobIdRow(field(state, 'blob').id, colours), runTime: 0.6, describe: `The blob id ${hello}, its first seven digits highlighted` });
+      // The short name every later picture uses is this prefix of the real id.
+      const abbrev = await s.action({ add: (state) => abbrevBrace(field(state, 'blob').id, colours),
+        runTime: 0.4,
+        describe: `A brace under the first seven digits, ${short(hello)}: the name later pictures give the blob`,
+      });
+
+      // The diagram of the objects, from the source the state records, built from the model's ids. It is laid out
+      // from its pinned snapshot by the live diagram, which builds and morphs it; between morphs a view draws it
+      // with the marks the state records, and the live diagram, off the stage, keeps its geometry and description.
+      const picture = (_state: GitState, shown: GitShown) => {
+        const g = field(shown, 'diagram');
+        if (d.spec.source !== g.source) throw new Error('The diagram on show is not the one the state records');
+        return { marks: g.marks };
+      };
+      const mark = async (marks: NonNullable<DiagramPicture['marks']>) => {
+        const diagram = { ...field(this.shown, 'diagram'), marks };
+        await s.action({ shown: { ...this.shown, diagram }, match: 'index', runTime: 0.45 });
+      };
+      const highlighted = (...parts: string[]) => Object.fromEntries(parts.map(part => [part, { color: emphasis, as: 'marked' }]));
+      // Notes beside the diagram's parts, each its own view of the state, as Diagram.note draws and places one;
+      // each describes itself and says what it emphasises.
+      const notes: View[] = [];
+      const notePicture = (id: string) => (_state: GitState, _: DrawContext, shown: GitShown) => {
+        const n = field(shown, 'notes').find((x) => x.id === id)!;
+        return d.notePicture(n.part, n.text, { side: n.side, color: emphasis, key: `exgit-note:${id}` });
+      };
+      const note = async (id: string, part: string, text: string, side: Side) => {
+        this.shown.notes = [...(this.shown.notes ?? []), { id, part, text, side }];
+        const v = await s.action({ add: notePicture(id), runTime: 0.35, shift: [0, -0.06] });
+        notes.push(v);
+      };
+      /** The marks go and the notes fade, then the live diagram, back in the view's place, morphs to `next`. */
+      const morph = async (next: string) => {
+        const going = notes.splice(0);
+        if (going.length || Object.keys(field(this.shown, 'diagram').marks).length) {
+          if (going.length) await this.play(...going.map(v => new FadeOut(v, { runTime: 0.4 })));
+          await s.action({ shown: { ...this.shown, diagram: { ...field(this.shown, 'diagram'), marks: {} }, notes: [] },
+            match: 'index', runTime: 0.4 });
+        }
+        await s.liveDiagram(d, async () => {
+          await d.morph({ source: next });
+          this.shown.diagram = { source: next, marks: {} };
+        });
+      };
+      const walk = async (hops: [string, string][]) => {
+        await d.walk(hops);
+        await mark(d.trail(hops));
+      };
+
+      // ── tree: names live in the tree ────────────────────────────────────
+      await at('tree');
+      // The bytes go; their id is carried into the tree entry that names it, where the tree's bytes take it up.
+      await this.play(...[head, body, arrow, how, abbrev].map((m) => new FadeOut(m, { runTime: 0.4 })));
+      this.state.t1 = t1;
+      this.state.trees = { [t1]: first };
+      const treeCode = codePanel('tree', BOTTOM, (g) => {
+        const { trees, t1 } = having(g, 'trees', 't1');
+        return treeLines(trees[t1]!, t1);
+      });
+      const tree = treeCode.enter.value;
+      // Carry the two existing pieces to their matching digits, preserving the highlighted prefix.
+      const digits = idView.texts;
+      await this.play(...idView.current.children.map((part, i) =>
+        s.carry(part, tree.current.code.token(2 + i, digits[i]!).box()!)));
+      await this.play(treeCode.enter, new FadeOut(idView, { runTime: 0.4 }));
+      const B1 = `Hello["blob<br/>${short(hello)}"]`;
+      const T1 = `T1["tree ${short(t1)}<br/>${first.entries[0]!.name}"]`;
+      const TREE = `graph LR\n${T1}\n${B1}\nT1 --> Hello`;
+      const d = await s.show({ source: TREE }, { box: DIAGRAM });
+      this.shown.diagram = { source: TREE, marks: {} };
+      const diagramView = s.diagramView(d, picture);
+      s.keep(diagramView);
+      await treeCode.focus(1, 3);
+
+      // ── commit: a commit names a tree; a branch names a commit ─────────
+      await at('commit');
+      repo.refs['refs/heads/main'] = c1;
+      const C1 = `C1["commit<br/>${short(c1)}"]`;
+      const COMMIT = `graph LR\nMain([main])\n${C1}\n${T1}\n${B1}\nMain --> C1\nC1 --> T1\nT1 --> Hello`;
+      Object.assign(this.state, { c1, head: repo.resolve('refs/heads/main'), commits: { [c1]: objectLines(repo, c1) } });
+      const commitCode = codePanel('commit', BOTTOM, (g) => {
+        const { commits, c1 } = having(g, 'commits', 'c1');
+        return commits[c1]!;
+      });
+      await this.play(new FadeOut(tree), commitCode.enter, { runTime: 1 });
+      await morph(COMMIT);
+      await walk([
+        ['Main', 'C1'],
+        ['C1', 'T1'],
+        ['T1', 'Hello'],
+      ]);
+      await commitCode.focus(0);
+      await at('change');
+      const B2 = `New["blob<br/>${short(nextBlob)}"]`,
+        T2 = `T2["tree ${short(t2)}<br/>${second.entries.map(e => e.name).join(', ')}"]`,
+        C2 = `C2["commit<br/>${short(c2)}"]`;
+      const objects =
+        `${C2}\n${C1}\n${T2}\n${T1}\n${B2}\n${B1}\n` +
+        `C1 --> T1\nT1 --> Hello\nC2 --> C1\nC2 --> T2\n` +
+        second.entries.map(e => `T2 --> ${e.id === hello ? 'Hello' : 'New'}`).join('\n');
+      const CHANGE = `graph LR\nMain([main])\n${objects}\nMain --> C1`;
+      Object.assign(this.state, { nextBlob, t2, c2 });
+      this.shown.focus = {};
+      await this.play(new FadeOut(commitCode.enter.value, { runTime: 0.3 }));
+      await morph(CHANGE);
+      await note('parent', 'edge:C2->C1#0', 'parent', 'below');
+      // Below the graph, each commit's row as native boxes with the model's ids:
+      // the commit, then its tree holding each entry's blob, as the state records them from the stored bytes.
+      const rowOf = (label: string, commit: string): RowState => {
+        const text = objectLines(repo, commit),
+          tree = text.find((l) => l.startsWith('tree '))!.slice(5);
+        return {
+          label,
+          commit,
+          tree,
+          parents: text.filter((l) => l.startsWith('parent ')).map((l) => l.slice(7)),
+          entries: trees[tree]!.entries.map(({ name: file, id: blob }) => ({ file, blob, text: repo.text(blob) })),
+        };
+      };
+      // The rows the state records: commit one's alone, then both, with the blob they share outlined in each.
+      const original = rowOf('commit one', c1);
+      this.state.rows = { commits: [original], shared: null };
+      const rowsInWords = () => {
+        const r = field(this.state, 'rows');
+        return r.commits.length === 1
+          ? `The row of ${rowWords(r.commits[0]!)}`
+          : `Two rows, ${rowWords(r.commits[0]!)}; under it, ${rowWords(r.commits[1]!)}` +
+              (r.shared ? `. The ${r.shared} blob ${short(r.commits[0]!.entries.find((e) => e.file === r.shared)!.blob)} is outlined in both trees: one object, named twice` : '');
+      };
+      const rows = await s.action({ add: (state) => commitRows(field(state, 'rows'), colours), runTime: 0.5, describe: rowsInWords });
+      // Redrawn with commit two's row under it, morphed by shape: what is the same stays, the rest grows in.
+      await s.action({ change: { rows: { commits: [original, rowOf('commit two', c2)], shared } }, match: 'shapes', staged: false, runTime: 1.2 });
+      const [grown] = lastMatches(this, 1);
+      if (grown!.removed !== 0 || grown!.morphed !== 0) throw new Error('The morph did not keep commit one’s row whole');
+      // The diagram's marks come first, so commit one's redrawn row has settled before anything copies from it.
+      if (reused) {
+        await mark(highlighted('Hello', 'edge:T1->Hello#0', 'edge:T2->Hello#0'));
+        await note('shared', 'Hello', 'one blob, two trees', 'above');
+      } else {
+        await mark(highlighted('C2', 'T2', 'New'));
+        await note('new', 'New', 'new bytes, new id', 'below');
+      }
+      let same: View | null = null;
+      if (shared) {
+        // Tree two names the very object tree one names: the same box moves across, id and all.
+        // Drawn first over commit one's box, then in tree two's row: a copy of the box, moved across.
+        this.shown.copied = false;
+        same = await s.action({ add: (state, _, shown) => sharedBlob(field(state, 'rows'), shown.copied ? 1 : 0, colours),
+          describe: rowsInWords, runTime: 0 });
+        await s.action({ shown: { ...this.shown, copied: true }, match: 'index', runTime: 0.9 });
+      }
+      await at('head');
+      repo.refs['refs/heads/main'] = c2;
+      repo.refs.HEAD = { symbolic: 'refs/heads/main' };
+      this.state.head = repo.resolve('HEAD');
+      const HEADS = `graph LR\nHEAD([HEAD])\nMain([main])\n${objects}\nHEAD --> Main\nMain --> C2`;
+      // Only the references change: each says what it holds, and both commits' rows stay below, untouched.
+      await morph(HEADS);
+      await note('head', 'HEAD', 'ref: refs/heads/main', 'above');
+      await note('main', 'Main', mainMove, 'below');
+      await walk([
+        ['HEAD', 'Main'],
+        ['Main', 'C2'],
+        ['C2', 'T2'],
+        ['T2', 'New'],
+      ]);
+      await note('parent', 'edge:C2->C1#0', 'parent', 'below');
+      await at('hashes');
+      this.record('samePlace', inPlace);
+      this.state.samePlace = inPlace;
+      // Everything but the diagram goes: the rows, the shared blob and the notes.
+      const leaving = [rows, ...(same ? [same] : []), ...notes];
+      this.shown.notes = [];
+      await this.play(...leaving.map((m) => new FadeOut(m, { runTime: 0.3 })));
+      this.state.commits = { ...this.state.commits, [c2]: objectLines(repo, c2) };
+      const bodyCode = codePanel('body', LEFT, (g) => {
+        const { commits, c2 } = having(g, 'commits', 'c2');
+        return commits[c2]!;
+      });
+      await bodyCode.enter;
+      // The two ids above the change: each old id stays, and a copy of it morphs, glyph by glyph,
+      // into the new id under it. The morph pairs equal digits wherever they sit, longest runs
+      // first, so a paired digit may fly in from another column; the coloured digits are the
+      // ones equal place for place, which the morph does not single out.
+      const idX = RIGHT[0] + 0.3,
+        label = (text: string, y: number) => idLabel(text, idX, y, s.look.soft);
+      const idLabels = [label('Ids that changed, old above new', -1.35), label('tree one', -1.8), label('tree two', -2.1), label('commit one', -2.6), label('commit two', -2.9)];
+      /** One id of the state, old or new, coloured where it agrees with the other place for place. */
+      const idView2 = (kind: 'tree' | 'commit', age: 'old' | 'new') =>
+        (state: GitState, _: DrawContext, shown: GitShown) => {
+          const g = having(state, 't1', 't2', 'c1', 'c2');
+          const [old, now] = kind === 'tree' ? [g.t1, g.t2] : [g.c1, g.c2];
+          return changedId({ old, now }, kind, age, !!shown.idsChanged, idX, colours);
+        };
+      this.shown.idsChanged = false;
+      const ids = { treeOld: idView2('tree', 'old'), commitOld: idView2('commit', 'old'), treeNew: idView2('tree', 'new'), commitNew: idView2('commit', 'new') };
+      await s.action({ add: [...idLabels, ids.treeOld, ids.commitOld],
+        runTime: 0.4,
+        describe: () => `Tree one’s id ${this.state.t1} and commit one’s id ${this.state.c1}, each with a line left under it for the id that replaced it`,
+      });
+      await s.action({ add: [ids.treeNew, ids.commitNew], runTime: 0,
+        describe: () => `Tree two’s id ${this.state.t2} under tree one’s, and commit two’s id ${this.state.c2} under commit one’s; each digit equal to the old id’s in the same place is coloured`,
+      });
+      await s.action({ shown: { ...this.shown, idsChanged: true }, match: 'text', staged: false, runTime: 1.5 });
+      const [treeMatch, commitMatch] = lastMatches(this, 2);
+      // What the two morphs paired, recorded with what the coloured digits show.
+      this.state.paired = { tree: treeMatch!.matched as number, commit: commitMatch!.matched as number };
+      await s.action({ add: (state, drawing) => {
+        const g = having(state, 'paired', 'samePlace');
+        return pairCounts(g.paired, g.samePlace, idX, drawing.look.soft);
+      }, runTime: 0.4 });
+      await mark({});
+      await mark(highlighted('C2', 'T2', 'C1', 'edge:C2->T2#0', 'edge:C2->C1#0'));
+      await note('parent', 'edge:C2->C1#0', 'parent', 'below');
+      await bodyCode.focus(0, 1);
+      Object.assign(this.state, { shared: reused });
+
+      const entry = treeOf(renamed.repo, renamed.t2).entries[0]!;
+      const renamedFiles = {
+        rows: [
+          { file: 'hello.txt', blob: hello, tree: t1, commit: c1 },
+          { file: entry.name, blob: entry.id, tree: renamed.t2, commit: renamed.c2 },
+        ],
+      };
+      await at('rename', {
+        example: renamedFiles,
+        draw: (st: typeof renamedFiles, drawing: DrawContext) => table(drawing, ['File', 'Blob', 'Tree', 'Commit'],
+          st.rows.map(r => ({ key: r.file, cells: [r.file, short(r.blob), short(r.tree), short(r.commit)] })),
+          { key: 'rename-ids', columns: { left: -7.5, right: 7.5 }, at: [0, 1.5], gap: 1.5, size: 0.58 }) });
+    });
   },
 });

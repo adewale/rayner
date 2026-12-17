@@ -31,6 +31,22 @@ Keep the profiles separate. Use **?** for unavailable evidence. Cite a passage f
 
 For a second reading, hide the scores. Have someone reconstruct the reasoning from the same segment and identify the first unsupported inference. Resolve disagreements against what the artifact actually shows. For evidence of learning, ask newcomers for a prediction **and a reason** on a fresh case, then another without the picture after a delay. Record which misconception survives. A reviewer rating predicts where to look.
 
+### Could a convincing picture be wrong?
+
+In the [54 three-way comparisons](https://github.com/adewale/rayner/tree/main/bench/three-ways), each team built a short Lantern scene and an independent browser experiment around a particular claim. Use their differences to challenge the argument before scoring it.
+
+| Review | What the comparison exposed | Revision to try |
+| --- | --- | --- |
+| Which plausible rule gives the same answer here? | In Hanoi a disk can be uncovered and still have nowhere legal to land on the target. | Keep the big disk exposed and move the obstruction. Show why the destination matters. |
+| Where do the accounts first disagree? | Two search pages can end with eight results after displaying different intermediate replies. | Compare each write against its request ticket. Keep the earlier write visible. |
+| What changes if we move the boundary? | A shop can reject a copied request because the timestamp expired or because it remembers the earlier copy. | Hold age fixed while changing memory, then vary age. Derive the verdict and the caption from the chosen window. |
+| What is continuous and what was sampled? | A street direction can touch a smooth sunset curve once at its peak. A table of daily sunsets need never contain that exact bearing. | Label the approximation. Keep the sky fixed while changing the street. |
+| What must hold between the endpoints? | Four triangles can look right at both ends while stretching or overlapping in transit. | Inspect the moving shapes as well as the final areas. Explain why the corners are right angles. |
+
+**Check the facts separately.** Name an independent observation or derivation and an input where the wrong rule fails. Compare that result to the model, the recorded state and the visible consequence. A trace can faithfully reproduce a wrong model. A contradicted claim is a defect. Missing evidence leaves a claim unverified.
+
+**Then make an editorial judgment.** Which version made the decisive relationship easiest to see? A slider might reveal the boundary more clearly than a sequence of stops. A fixed reference beside a moving shape might explain more than free exploration. Keep the smallest device that helps the reader make the inference. These are review questions, with no new scoring categories or mandatory controls.
+
 ### Why these questions
 
 - [Schwartz and Bransford](https://aaalab.stanford.edu/papers/time_for_telling.pdf) had students differentiate cases before instruction, then predict outcomes on a later problem. Give the reader a difference worth explaining before naming the rule.

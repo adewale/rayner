@@ -1,7 +1,8 @@
 import { Scene } from '../../../src/index.ts';
 import { Rectangle, Dot, FadeIn, Transform, Animation, toSvgString, renderFrame, StringSink } from '../../../src/index.ts';
 import type { Box, Mobject, Vec } from '../../../src/index.ts';
-import { production } from '../lib/production.ts';
+import { explain } from '../../../explain/index.ts';
+import { illustrate, measure } from '../lib/production.ts';
 import { regionBox, setting } from '../../../explain/index.ts';
 import type { Diagram, DiagramPicture } from '../../../explain/index.ts';
 import { START, END, tiny, timelinePicture, checkPicture, playedLabel, seekedLabel, playedPicture, seekPicture, rulerPicture, sinkNote } from './picture.ts';
@@ -161,7 +162,7 @@ function dotX(s: Scene): number {
 /** After the staged steps: the frame the still seeks to, and the scene time of each frame. */
 type LanternState = { frameAtSeek?: number; ruler?: { fps: number; times: number[] } };
 
-export default production({
+export default explain({
   meta: {
     sources: [
       'https://github.com/ivarvong/lantern',
@@ -211,201 +212,196 @@ export default production({
   headingSize: 0.6, style: STYLE,
   model: (): LanternState => ({}),
   shown: {} as DiagramPicture,
-  async *construct(s, options) {
-    const answer = s.answer;
+  narrative(say, options) {
+    const answer = this.answer;
     const motion = options.motion;
-
-    const c = s.look;
-
-    // The tiny scene with both kinds of motion: this scenario's, and the other one the last step compares.
-    const runs = {
+    const c = this.drawing.look;
+    measure(this, async () => ({
       blend: await runDemo(c, 'blend'),
       nudge: await runDemo(c, 'nudge'),
-    };
-    const run = runs[motion];
-    const match = run.played === run.seeked;
-    // The captions below say which way each scenario comes out; refuse to say it if the engine disagrees.
-    if (runs.blend.played !== runs.blend.seeked || runs.nudge.played === runs.nudge.seeked)
-      throw new Error('Blending must match playback and the nudge must not; the seek step would be false');
-    if (runs.blend.played !== runs.nudge.played)
-      throw new Error('Played, both scenes must give the same frame at t; the first step says so');
-    if (run.seekAt !== Math.round(SEEK_T * this.fps)) throw new Error('The demonstration and ruler need the same clock');
-    const still = (frame: TinyFrame, svg: string): Still => ({ frame, svg: fingerprint(svg), chars: svg.length });
-    const played = still(run.playedFrame, run.played),
-      seeked = still(run.seekedFrame, run.seeked);
-    const print = played.svg, seekPrint = seeked.svg;
-    const t = SEEK_T.toFixed(2);
-    const how =
-      motion === 'blend'
-        ? 'Rayner’s animate.moveTo moves the dot by blending its start and end.'
-        : `A nudge, as a game loop would make it, shifts the dot 1/${FPS} of the track per computed frame.`;
-    /** Where the story takes its still: frame 30, t = 1 s. */
-    const at: Seek = { frame: run.seekAt, t: SEEK_T };
-
-    // The dot's position at every frame, played and seeked, for both kinds of motion side by side.
-    const firstMiss = runs.nudge.matches.indexOf(false) + 1;
-    const total = run.matches.length,
-      moveStarts = runs.nudge.playedX.findIndex((x) => x !== START[0]) + 1;
-
-    const playedFrame = { at, played };
-    yield {
-      id: 'played',
-      title: `Played, the dot is halfway at t = ${t} s`,
-      line: `A still at t = ${SEEK_T} s skips computing frames 1–${run.seekAt - 1}. Where is its dot?`,
-      caption: `You ask Rayner for a still at the instant the dot reaches halfway. ${how} To reach frame ${run.seekAt}, Rayner counts frames 1–${run.seekAt - 1} without computing them. The shortcut depends on how the dot got there. A position calculated from the clock can survive a skipped frame. A position built from the previous one may need that frame.`,
-      // The played frame, and where the still will be taken; what the still shows is not yet known.
-      example: playedFrame,
-      // Where the seeked dot lands, from the two runs: as played when they match, else short of it.
-      predict: { options: ['Halfway, as played', 'Short of halfway', 'Past halfway'], answer: seeked.frame.dot === played.frame.dot ? 0 : seeked.frame.dot < played.frame.dot ? 1 : 2 },
-      describe: (st: typeof playedFrame) =>
-        `Left: the tiny scene ${playedLabel(st.at)}, the dot halfway along its track, fingerprint ${st.played.svg}. Right: an empty frame marked with a question mark, ${seekedLabel(st.at)}.`,
-      draw: (st: typeof playedFrame) => playedPicture(st, c),
-    };
-    const pairedFrames = {
-      seek: { motion, match, played: print, seeked: seekPrint, playedMoves: run.playedMoves, seekedMoves: run.seekedMoves },
-      at,
-      stills: { played, seeked },
-    };
-    yield {
-      id: 'seek',
-      predict: {
-        prompt: `The fade ends at frame ${moveStarts - 1}. Which frame first exposes the nudge bug?`,
-        options: [moveStarts - 1, moveStarts, moveStarts + 1, run.seekAt].map(String),
-        answer: String(firstMiss),
-      },
-      title: match
-        ? `The still matches: the same SVG, fingerprint ${print}`
-        : `The still differs: SVG ${seekPrint}, the dot ${run.seekedMoves} nudge along`,
-      line: match
-        ? `At frame ${run.seekAt}, the dot and box both match playback.`
-        : `Played, the dot made ${run.playedMoves} nudges by t = ${SEEK_T} s; seeked, it made ${run.seekedMoves}.`,
-      caption: match ? `The pictures match because animate.moveTo calculates position from elapsed time and fixed endpoints. It does not need the earlier dot positions. ${answer}.` : `After ${moveStarts - 1} fade-in frames, playback adds ${run.playedMoves} nudges. Jump to frame ${run.seekAt} and the dot gets just ${run.seekedMoves}. The box grows from fixed endpoints. ${answer}.`,
-      example: pairedFrames,
-      describe: (st: typeof pairedFrames) =>
-        st.seek.match
-          ? `Two frames of the tiny scene at t = ${st.at.t.toFixed(2)} s, played and seeked, both with the dot halfway and the fingerprint ${st.seek.played}.`
-          : `Two frames of the tiny scene at t = ${st.at.t.toFixed(2)} s: played, with the dot halfway (${st.seek.played}); seeked, with the dot near the start of its track and an outline where playback has it (${st.seek.seeked}).`,
-      // The two frames, the still's with an outline where playback has the dot when they differ.
-      draw: (st: typeof pairedFrames) => seekPicture(st, c),
-    };
-    yield {
-      id: 'timeline',
-      title: 'Seeked frame by frame, the nudged dot never passes its first step',
-      line: 'Line: where playback has the dot. Dots: a still taken at each frame.',
-      caption: `The vertical line marks frame ${run.seekAt}. On the right, playback has ${runs.nudge.playedMoves} nudges there and a fresh still has ${runs.nudge.seekedMoves}. At frame ${moveStarts}, playback and the still each make one nudge. At ${firstMiss}, playback makes its second. The still makes one whether you arrive from a later or earlier frame. On the left, blending uses elapsed time, so each dot sits on the playback line.`,
-      example: {
-        timeline: {
-          frames: total,
-          moveStarts,
-          played: { blend: runs.blend.playedX, nudge: runs.nudge.playedX },
-          seeked: { blend: runs.blend.seekedX, nudge: runs.nudge.seekedX },
+    }), runs => {
+      const run = runs[motion];
+      const match = run.played === run.seeked;
+      const still = (frame: TinyFrame, svg: string): Still => ({ frame, svg: fingerprint(svg), chars: svg.length });
+      const played = still(run.playedFrame, run.played),
+        seeked = still(run.seekedFrame, run.seeked);
+      const print = played.svg, seekPrint = seeked.svg;
+      const t = SEEK_T.toFixed(2);
+      const how =
+        motion === 'blend'
+          ? 'Rayner’s animate.moveTo moves the dot by blending its start and end.'
+          : `A nudge, as a game loop would make it, shifts the dot 1/${FPS} of the track per computed frame.`;
+      // The dot's position at every frame, played and seeked, for both kinds of motion side by side.
+      const firstMiss = runs.nudge.matches.indexOf(false) + 1;
+      const total = run.matches.length,
+        moveStarts = runs.nudge.playedX.findIndex((x) => x !== START[0]) + 1;
+      say('played', {
+        title: `Played, the dot is halfway at t = ${t} s`,
+        line: `A still at t = ${SEEK_T} s skips computing frames 1–${run.seekAt - 1}. Where is its dot?`,
+        caption: `You ask Rayner for a still at the instant the dot reaches halfway. ${how} To reach frame ${run.seekAt}, Rayner counts frames 1–${run.seekAt - 1} without computing them. The shortcut depends on how the dot got there. A position calculated from the clock can survive a skipped frame. A position built from the previous one may need that frame.`,
+        // Where the seeked dot lands, from the two runs: as played when they match, else short of it.
+        predict: { options: ['Halfway, as played', 'Short of halfway', 'Past halfway'], answer: seeked.frame.dot === played.frame.dot ? 0 : seeked.frame.dot < played.frame.dot ? 1 : 2 } });
+      say('seek', {
+        predict: {
+          prompt: `The fade ends at frame ${moveStarts - 1}. Which frame first exposes the nudge bug?`,
+          options: [moveStarts - 1, moveStarts, moveStarts + 1, run.seekAt].map(String),
+          answer: String(firstMiss),
         },
-        // This scenario's panel has the bold title; the nudge's two runs at the still are counted beside it.
-        motion,
-        seek: at,
-        nudges: { played: runs.nudge.playedMoves, seeked: runs.nudge.seekedMoves },
-      } satisfies TimelineState,
-      describe: (st: TimelineState) =>
-        `Two plots of the dot’s place on its track, start to end, against frames 1 to ${st.timeline.frames}. Each has a line for playback and a dot for a still seeked to each frame. Blending fixed endpoints: every dot sits on the line. A nudge each frame: the dots follow the line through frame ${st.timeline.moveStarts}, then stay one nudge from the start while the line climbs to the end; at frame ${st.seek.frame} playback has made ${st.nudges.played} nudges and the still ${st.nudges.seeked}.`,
-      draw: (st: TimelineState) => timelinePicture(st, c),
-      opening: ['lantern-timeline-nudge-played', 'lantern-timeline-nudge-seeked'],
-    };
+        title: match
+          ? `The still matches: the same SVG, fingerprint ${print}`
+          : `The still differs: SVG ${seekPrint}, the dot ${run.seekedMoves} nudge along`,
+        line: match
+          ? `At frame ${run.seekAt}, the dot and box both match playback.`
+          : `Played, the dot made ${run.playedMoves} nudges by t = ${SEEK_T} s; seeked, it made ${run.seekedMoves}.`,
+        caption: match ? `The pictures match because animate.moveTo calculates position from elapsed time and fixed endpoints. It does not need the earlier dot positions. ${answer}.` : `After ${moveStarts - 1} fade-in frames, playback adds ${run.playedMoves} nudges. Jump to frame ${run.seekAt} and the dot gets just ${run.seekedMoves}. The box grows from fixed endpoints. ${answer}.` });
+      say('timeline', {
+        title: 'Seeked frame by frame, the nudged dot never passes its first step',
+        line: 'Line: where playback has the dot. Dots: a still taken at each frame.',
+        caption: `The vertical line marks frame ${run.seekAt}. On the right, playback has ${runs.nudge.playedMoves} nudges there and a fresh still has ${runs.nudge.seekedMoves}. At frame ${moveStarts}, playback and the still each make one nudge. At ${firstMiss}, playback makes its second. Seek straight to ${firstMiss} and the dot makes its first nudge there. The gap is exactly one nudge. On the left, blending uses elapsed time, so each dot sits on the playback line.` });
+      say('clock', {
+        title: `Frame ${run.seekAt} is t = ${t} s in every run`,
+        line: `Scene time is the frame number × 1/${FPS} s, however fast the frames are taken.`,
+        caption: `The receiver of a frame is called a sink. A browser sink waits between frames; a trace sink can take them immediately. That changes how fast the output arrives, not the scene’s clock: both reach t = ${SEEK_T} s at frame ${run.seekAt}. The target time therefore identifies the same frame even when earlier pictures are skipped.` });
+      say('objects', {
+        title: 'A frame is the shapes on stage, as the playing animations left them',
+        line: `Once the still reaches frame ${run.seekAt}, the playing animation decides where the dot is.`,
+        caption: `A Scene owns the shapes and text, called mobjects, and its animations change them. Rayner’s sinks only read the frame. The output cannot reconstruct missing nudges: the dot’s position must already be right when the animation hands over that frame.` });
+      say('begin', {
+        title: 'An animation fixes its endpoints when it begins',
+        line: `At t = ${SEEK_T} s the blend is halfway, however many frames ran before.`,
+        caption: `begin() copies the starting object. Each frame blends that copy with a fixed end by an amount set only by how far through its run time the animation is. Here rateFunc maps half the duration to half the distance. Try asking for that frame twice. Blending from the saved start gives the same position twice. Calling dot.shift(step) twice adds two steps.` });
+      // Every frame of the tiny scene, seeked and compared with playback, for both kinds of motion.
+      const count = (m: Motion) => runs[m].matches.filter(Boolean).length;
+      say('check', {
+          title: `Seeked frame by frame: ${count('blend')} of ${total} match with blending, ${count('nudge')} with the nudge`,
+          line: 'Would a three-frame sample catch a glitch that lasts one frame?',
+          caption: `The strips compare each of those ${total} stills with its played frame, the whole SVG. Blending agrees throughout. The nudge first differs at frame ${firstMiss}. Rayner checks a sample. In every step of every scenario it seeks three frames: one midway, then its second-last and its last. A glitch between samples can escape. In a scene with updaters, a still computes every frame before t, so it keeps the history.` });
 
-    // The pipeline spans the stage above the timeline, which starts at RULER_TOP. Canvas and box
-    // extents in pixels are the snapshot's.
-    const RULER_TOP = -1.55;
-    const flowAt: Box = [-7.35, RULER_TOP + 0.2, 7.35, 2.95];
-    yield { id: 'clock',
-      title: `Frame ${run.seekAt} is t = ${t} s in every run`,
-      line: `Scene time is the frame number × 1/${this.fps} s, however fast the frames are taken.`,
-      caption: `The receiver of a frame is called a sink. A browser sink waits between frames; a trace sink can take them immediately. That changes how fast the output arrives, not the scene’s clock: both reach t = ${SEEK_T} s at frame ${run.seekAt}. The target time therefore identifies the same frame even when earlier pictures are skipped.`,
-    };
-    const flow = await s.action({ draw: s.show({ source: FLOW }, { box: bleed(flowAt, [606.6, 222.7], [40, 40, 566.6, 182.7]) }) });
-    inside(flow, ['Author', 'Browser', 'Trace', 'PNG'], flowAt, regionBox('top', { bottom: RULER_TOP }));
-    s.diagramView(flow, (_, shown) => shown);
-    const paced: [string, string][] = [
-      ['Clock', 'Browser'],
-      ['Clock', 'Trace'],
-    ];
-    await flow.walk(paced, { parallel: true });
-    yield { shown: { ...this.shown, marks: flow.trail(paced) } };
-    // Frame times from the scene's own fps; two sinks pace the same frames differently.
-    this.state.frameAtSeek = run.seekAt;
-    this.state.ruler = { fps: this.fps, times: Array.from({ length: 9 }, (_, n) => (n * 1000) / this.fps) };
-    // The scene time of each frame the state records, and when each sink takes it.
-    yield { add: (st) => rulerPicture(field(st, 'ruler').times, RULER_TOP, c) };
+      illustrate(this, async function (s, showStep) {
+        // The captions below say which way each scenario comes out; refuse to say it if the engine disagrees.
+        if (runs.blend.played !== runs.blend.seeked || runs.nudge.played === runs.nudge.seeked)
+          throw new Error('Blending must match playback and the nudge must not; the seek step would be false');
+        if (runs.blend.played !== runs.nudge.played)
+          throw new Error('Played, both scenes must give the same frame at t; the first step says so');
+        if (run.seekAt !== Math.round(SEEK_T * this.fps)) throw new Error('The demonstration and ruler need the same clock');
+        /** Where the story takes its still: frame 30, t = 1 s. */
+        const at: Seek = { frame: run.seekAt, t: SEEK_T };
 
-    // The classes fill the stage's height, left of centre, with the sink's note beside them.
-    const classesAt: Box = [-6.1, -3.55, 1.0, 2.95];
-    yield { id: 'objects',
-      title: 'A frame is the shapes on stage, as the playing animations left them',
-      line: `Once the still reaches frame ${run.seekAt}, the playing animation decides where the dot is.`,
-      caption: `A Scene owns the shapes and text, called mobjects, and its animations change them. Rayner’s sinks only read the frame. The output cannot reconstruct missing nudges: the dot’s position must already be right when the animation hands over that frame.`,
-    };
-    const classes = await s.action({ draw: s.show({ source: CLASSES }, { box: bleed(classesAt, [397.786, 370.7], [40, 40, 358, 331]) }) });
-    inside(classes, ['Scene', 'Mobject', 'Animation', 'Sink'], classesAt, regionBox('full', { right: classesAt[2] + 0.3 }));
-    this.shown = {};
-    s.diagramView(classes, (_, shown) => shown);
-    for (const to of ['Mobject', 'Animation', 'Sink']) {
-      const hop = [['Scene', to]] as const;
-      await classes.walk(hop);
-      yield { shown: { ...this.shown, marks: { ...this.shown.marks, ...classes.trail(hop) } } };
-    }
-    // What the sink does with a frame, beside it: it reads; it never changes a mobject.
-    const sinkBox = classes.get('Sink').box()!;
-    const reads = sinkNote(sinkBox, c.soft);
-    yield { add: reads, describe: 'Beside Sink: it reads each frame and changes nothing.' };
-    // src/animation.ts:1-3 and 79-83: begin() copies the starting mobject; every frame blends two fixed endpoints.
-    yield { id: 'begin',
-      title: 'An animation fixes its endpoints when it begins',
-      line: `At t = ${SEEK_T} s the blend is halfway, however many frames ran before.`,
-      caption: `begin() copies the starting object. Each frame blends that copy with a fixed end by an amount set only by how far through its run time the animation is. Here rateFunc maps half the duration to half the distance. Try asking for that frame twice. Blending from the saved start gives the same position twice. Calling dot.shift(step) twice adds two steps.`,
-    };
-    yield { draw: classes };
-    yield { shown: {} };
-    yield { shown: { ...this.shown, notes: [{ id: 'Animation', text: 'endpoints fixed at begin()', side: 'below' as const }] } };
-    const anim = classes.get('Animation').box()!,
-      mob = classes.get('Mobject').box()!;
-    // Beside the two boxes it is about: begin() copies a mobject, and the frames blend from that copy.
-    await s.code(
-      [
-        '// src/animation.ts',
-        'begin():',
-        '  start = mobject.copy()',
-        'each frame:',
-        '  blend(start, end,',
-        '    rateFunc(t / runTime))',
-        '',
-        '// the nudge, each frame:',
-        '  dot.shift(step)',
-      ],
-      { at: [anim[2] + 0.25, anim[1], anim[2] + 4.2, mob[3]], size: 0.19 },
-    );
-    // Scene and Sink stay as dimmed context around the two classes this step explains.
-    yield { shown: { ...this.shown, dim: ['Mobject', 'Animation'] } };
-    // Keep all four classes whole. The framed reader removes the stage heading, so it cannot
-    // conceal context cut by an authored close-up; phone tours provide the closer reading views.
-    await s.focus([-8, -4.5, 8, 4.5], { exact: true });
+        const playedFrame = { at, played };
+        await showStep('played', {
+          // The played frame, and where the still will be taken; what the still shows is not yet known.
+          example: playedFrame,
+          describe: (st: typeof playedFrame) =>
+            `Left: the tiny scene ${playedLabel(st.at)}, the dot halfway along its track, fingerprint ${st.played.svg}. Right: an empty frame marked with a question mark, ${seekedLabel(st.at)}.`,
+          draw: (st: typeof playedFrame) => playedPicture(st, c) });
+        const pairedFrames = {
+          seek: { motion, match, played: print, seeked: seekPrint, playedMoves: run.playedMoves, seekedMoves: run.seekedMoves },
+          at,
+          stills: { played, seeked },
+        };
+        await showStep('seek', {
+          example: pairedFrames,
+          describe: (st: typeof pairedFrames) =>
+            st.seek.match
+              ? `Two frames of the tiny scene at t = ${st.at.t.toFixed(2)} s, played and seeked, both with the dot halfway and the fingerprint ${st.seek.played}.`
+              : `Two frames of the tiny scene at t = ${st.at.t.toFixed(2)} s: played, with the dot halfway (${st.seek.played}); seeked, with the dot near the start of its track and an outline where playback has it (${st.seek.seeked}).`,
+          // The two frames, the still's with an outline where playback has the dot when they differ.
+          draw: (st: typeof pairedFrames) => seekPicture(st, c) });
+        await showStep('timeline', {
+          example: {
+            timeline: {
+              frames: total,
+              moveStarts,
+              played: { blend: runs.blend.playedX, nudge: runs.nudge.playedX },
+              seeked: { blend: runs.blend.seekedX, nudge: runs.nudge.seekedX },
+            },
+            // This scenario's panel has the bold title; the nudge's two runs at the still are counted beside it.
+            motion,
+            seek: at,
+            nudges: { played: runs.nudge.playedMoves, seeked: runs.nudge.seekedMoves },
+          } satisfies TimelineState,
+          describe: (st: TimelineState) =>
+            `Two plots of the dot’s place on its track, start to end, against frames 1 to ${st.timeline.frames}. Each has a line for playback and a dot for a still seeked to each frame. Blending fixed endpoints: every dot sits on the line. A nudge each frame: the dots follow the line through frame ${st.timeline.moveStarts}, then stay one nudge from the start while the line climbs to the end; at frame ${st.seek.frame} playback has made ${st.nudges.played} nudges and the still ${st.nudges.seeked}.`,
+          draw: (st: TimelineState) => timelinePicture(st, c),
+          opening: ['lantern-timeline-nudge-played', 'lantern-timeline-nudge-seeked'] });
 
-    // Every frame of the tiny scene, seeked and compared with playback, for both kinds of motion.
-    const count = (m: Motion) => runs[m].matches.filter(Boolean).length;
-    yield {
-        id: 'check',
-        title: `Seeked frame by frame: ${count('blend')} of ${total} match with blending, ${count('nudge')} with the nudge`,
-        line: 'Would a three-frame sample catch a glitch that lasts one frame?',
-        caption: `The strips compare each of those ${total} stills with its played frame, the whole SVG. Blending agrees throughout. The nudge first differs at frame ${firstMiss}. Rayner checks a sample. In every step of every scenario it seeks three frames: one midway, then its second-last and its last. A glitch between samples can escape. In a scene with updaters, a still computes every frame before t, so it keeps the history.`,
-        example: {
-          check: { frames: total, matched: { blend: count('blend'), nudge: count('nudge') } },
-          // Whether each frame's still is the played frame, for both kinds of motion: the cells.
-          matches: { blend: runs.blend.matches, nudge: runs.nudge.matches },
-          seek: at,
-        } satisfies CheckState,
-        describe: (st: CheckState) => {
-          const { frames, matched } = st.check,
-            miss = st.matches.nudge.indexOf(false) + 1;
-          return `Two rows of ${frames} cells, one per frame of the tiny scene, each comparing the seeked frame with the played one. Blending: ${matched.blend === frames ? `all ${frames}` : `${matched.blend} of ${frames}`} match. A nudge each frame: frames 1 to ${miss - 1} match, frames ${miss} to ${frames} differ. A line marks frame ${st.seek.frame}, the still at t = ${st.seek.t.toFixed(2)} s.`;
-        },
-        draw: (st: CheckState) => checkPicture(st, c),
-      };
+        // The pipeline spans the stage above the timeline, which starts at RULER_TOP. Canvas and box
+        // extents in pixels are the snapshot's.
+        const RULER_TOP = -1.55;
+        const flowAt: Box = [-7.35, RULER_TOP + 0.2, 7.35, 2.95];
+        await showStep('clock');
+        const flow = await s.action({ draw: s.show({ source: FLOW }, { box: bleed(flowAt, [606.6, 222.7], [40, 40, 566.6, 182.7]) }) });
+        inside(flow, ['Author', 'Browser', 'Trace', 'PNG'], flowAt, regionBox('top', { bottom: RULER_TOP }));
+        s.diagramView(flow, (_, shown) => shown);
+        const paced: [string, string][] = [
+          ['Clock', 'Browser'],
+          ['Clock', 'Trace'],
+        ];
+        await flow.walk(paced, { parallel: true });
+        await s.action({ shown: { ...this.shown, marks: flow.trail(paced) } });
+        // Frame times from the scene's own fps; two sinks pace the same frames differently.
+        this.state.frameAtSeek = run.seekAt;
+        this.state.ruler = { fps: this.fps, times: Array.from({ length: 9 }, (_, n) => (n * 1000) / this.fps) };
+        // The scene time of each frame the state records, and when each sink takes it.
+        await s.action({ add: (st) => rulerPicture(field(st, 'ruler').times, RULER_TOP, c) });
+
+        // The classes fill the stage's height, left of centre, with the sink's note beside them.
+        const classesAt: Box = [-6.1, -3.55, 1.0, 2.95];
+        await showStep('objects');
+        const classes = await s.action({ draw: s.show({ source: CLASSES }, { box: bleed(classesAt, [397.786, 370.7], [40, 40, 358, 331]) }) });
+        inside(classes, ['Scene', 'Mobject', 'Animation', 'Sink'], classesAt, regionBox('full', { right: classesAt[2] + 0.3 }));
+        this.shown = {};
+        s.diagramView(classes, (_, shown) => shown);
+        for (const to of ['Mobject', 'Animation', 'Sink']) {
+          const hop = [['Scene', to]] as const;
+          await classes.walk(hop);
+          await s.action({ shown: { ...this.shown, marks: { ...this.shown.marks, ...classes.trail(hop) } } });
+        }
+        // What the sink does with a frame, beside it: it reads; it never changes a mobject.
+        const sinkBox = classes.get('Sink').box()!;
+        const reads = sinkNote(sinkBox, c.soft);
+        await s.action({ add: reads, describe: 'Beside Sink: it reads each frame and changes nothing.' });
+        // src/animation.ts:1-3 and 79-83: begin() copies the starting mobject; every frame blends two fixed endpoints.
+        await showStep('begin');
+        await s.action({ draw: classes });
+        await s.action({ shown: {} });
+        await s.action({ shown: { ...this.shown, notes: [{ id: 'Animation', text: 'endpoints fixed at begin()', side: 'below' as const }] } });
+        const anim = classes.get('Animation').box()!,
+          mob = classes.get('Mobject').box()!;
+        // Beside the two boxes it is about: begin() copies a mobject, and the frames blend from that copy.
+        await s.code(
+          [
+            '// src/animation.ts',
+            'begin():',
+            '  start = mobject.copy()',
+            'each frame:',
+            '  blend(start, end,',
+            '    rateFunc(t / runTime))',
+            '',
+            '// the nudge, each frame:',
+            '  dot.shift(step)',
+          ],
+          { at: [anim[2] + 0.25, anim[1], anim[2] + 4.2, mob[3]], size: 0.19 },
+        );
+        // Scene and Sink stay as dimmed context around the two classes this step explains.
+        await s.action({ shown: { ...this.shown, dim: ['Mobject', 'Animation'] } });
+        // Keep all four classes whole. The framed reader removes the stage heading, so it cannot
+        // conceal context cut by an authored close-up; phone tours provide the closer reading views.
+        await s.focus([-8, -4.5, 8, 4.5], { exact: true });
+        await showStep('check', {
+            example: {
+              check: { frames: total, matched: { blend: count('blend'), nudge: count('nudge') } },
+              // Whether each frame's still is the played frame, for both kinds of motion: the cells.
+              matches: { blend: runs.blend.matches, nudge: runs.nudge.matches },
+              seek: at,
+            } satisfies CheckState,
+            describe: (st: CheckState) => {
+              const { frames, matched } = st.check,
+                miss = st.matches.nudge.indexOf(false) + 1;
+              return `Two rows of ${frames} cells, one per frame of the tiny scene, each comparing the seeked frame with the played one. Blending: ${matched.blend === frames ? `all ${frames}` : `${matched.blend} of ${frames}`} match. A nudge each frame: frames 1 to ${miss - 1} match, frames ${miss} to ${frames} differ. A line marks frame ${st.seek.frame}, the still at t = ${st.seek.t.toFixed(2)} s.`;
+            },
+            draw: (st: CheckState) => checkPicture(st, c) });
+      });
+    });
   },
 });

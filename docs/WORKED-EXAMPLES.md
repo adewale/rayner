@@ -316,7 +316,7 @@ export default explain({
       state: after(FIRST.length), shown: { lit: 'Evicted' },
       title: `${INCOMING} evicts opposite ends`,
       line: `LRU drops ${lruOut}, the oldest; MRU drops ${mruOut}, the newest.`,
-      caption: `Both columns put ${INCOMING} first. LRU evicts the item used longest ago, ${lruOut}. MRU evicts the most recent one, ${mruOut}. That choice makes the two caches hold different histories. The cost appears on the next request, ${NEXT[next][0]}.`,
+      caption: `Both columns put ${INCOMING} first. LRU evicts the item used longest ago, ${lruOut}. MRU evicts the most recent one, ${mruOut}. Both have zero hits. Cover the Evicted row and look for ${NEXT[next][0]}, the next request, in Newest first. Which cache can answer without giving up another item?`,
     });
     say('rest', {
       state: after(requests.length), shown: { lit: 'Hits' },
@@ -427,7 +427,7 @@ export default explain({
     });
     say('clear', {
       title: 'Park the smaller tower on B', send: clear, live: true,
-      caption: `To move disk ${n}, clear the top of A. C must be empty too. Even the smallest disk would block the landing. That leaves B. Getting the smaller tower there is a puzzle in its own right. Borrow C as the spare peg and follow these moves in order. ${clear.join(', ')}.`,
+      caption: `To move disk ${n}, clear the top of A. C must be empty too. Even the smallest disk would block the landing. That leaves B. Borrow C as the spare peg to build the smaller tower on B in this order. ${clear.join(', ')}. Try moving the top disk from B to C now. A is still clear above disk ${n}. Can it land? Move the small disk back to B and try again.`,
     });
     say('largest', {
       title: `Disk ${n} goes to C`, send: [largest], live: true,

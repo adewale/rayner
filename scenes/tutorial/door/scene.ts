@@ -27,7 +27,7 @@ export default explain({
       live: true,
       title: 'Try open twice',
       line: 'Press open, then unlock, then open again.',
-      caption: 'The first push meets the bolt, so the panel cannot move. Unlocking withdraws the bolt. From that moment the door is free to swing, even if it still looks shut.',
+      caption: 'After the first push, check the bolt. A refused push leaves it in place. Press unlock and pause before the second push. Which part moved? The two pushes test what that change allows.',
     });
     say('rule', {
       send: ['unlock'],

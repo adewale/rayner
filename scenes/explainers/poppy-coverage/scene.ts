@@ -1,9 +1,8 @@
 import { AnimationGroup, Text } from '../../../src/index.ts';
-import { production } from '../lib/production.ts';
-import { setting, Machine } from '../../../explain/index.ts';
-import type { Choreography, Transition } from '../../../explain/index.ts';
+import { setting, explain } from '../../../explain/index.ts';
+import type { Choreography, DrawContext, Transition } from '../../../explain/index.ts';
 import { clearRoute } from '../lib/clear-route.ts';
-import { POPPY_STAGE, storyPlayer, together, beats, carry, flight, pass } from '../lib/poppy-kit.ts';
+import { POPPY_STAGE, storyStates, together, beats, carry, flight, pass } from '../lib/poppy-kit.ts';
 import { COVERAGE_EVENTS, STORY, next, start, asksOf, weigh, TASKS, POPPY_JSON_WITH_TASKS } from './model.ts';
 import type { CoverageEvent, World } from './model.ts';
 import {
@@ -27,7 +26,72 @@ const LEAD = LANES.flatMap((name) => [`lane:${name}:line`, `lane:${name}:name`, 
 // back out of the box into the model. A note or a skill card is torn into strips in the model: the
 // strips the agent follows stay on its side, the rest go over to the shop's side of the counter,
 // and only then does a ticket leave the station, sealed and keyed. Paper never becomes the ticket.
-export default production({
+/** A beat's timing: short, since each tear or flight is one idea. */
+const T = { appear: 0.2, move: 0.4, leave: 0.2 };
+/**
+ * A note (or the skill card, laid on the desk first) is torn into strips. The strips the agent
+ * follows cross into its model first; then the ones it sets aside settle on the shop's side; then a
+ * strip that asks for a secret reaches toward the station on its own, and stops under the rule.
+ * Only after that does a ticket leave the station, sealed and keyed. Each group moves alone, so
+ * no strip passes over another.
+ */
+const sort = (c: Choreography, w: World, card: boolean, drawing: DrawContext) => () => {
+  // The card itself is taken down to the desk to be read (so it is never shown twice), and goes back up as the ticket lands.
+  const laid = card ? carry(c, 'skill:read', 'skill:card', [SKILL_AT, NOTE_AT], { token: cardToken(drawing), appear: 0.2, move: 0.35, leave: 0.2 }) : [];
+  const torn = stripKeys(w), group = (keep: (x: (typeof torn)[number]) => boolean) => together(torn.filter(keep).map((x) => flight(c, x.key, [noteLineAt(x.line)], T)()));
+  const kept = group((x) => x.key.startsWith('strip:used:'));
+  const left = group((x) => x.key.startsWith('strip:aside:') && !x.reveal);
+  // A strip that asks for a secret goes alone, before the rest settle: up to the corridor under the rule, across the
+  // counter toward the station, stopped there, and back down to the shop's side. It passes over no other strip.
+  const reaching = torn.filter((x) => x.reveal).flatMap((x) => {
+    const [lx, ly] = noteLineAt(x.line), corridor: [number, number] = [lx, REACH_AT[1]];
+    return flight(c, x.key, [[lx, ly], corridor, REACH_AT, corridor], { appear: 0.2, move: 1.4, leave: 0.2 })();
+  });
+  // The ticket rides the lane as a small token, under the lane's name, and gives way to the full ticket where it docks.
+  const sent = flight(c, 'ticket', [SEAL_AT, ...routeOf('api').slice(1, 3)], { ...T, scale: 0.28 })();
+  const ticket = card ? [...sent.slice(0, -1), new AnimationGroup([sent.at(-1)!, c.enter('skill:card', {}, { runTime: 0.2 })])] : sent;
+  // The strips set aside settle on the shop's desk while the ticket goes down the API lane: two places, no crossing.
+  return [...laid, ...kept, ...reaching, ...together([left, ticket])];
+};
+const motion = (c: Choreography, t: Pick<Transition<World, CoverageEvent>, 'event' | 'after'>, drawing: DrawContext) => {
+  switch (kindOf(t.event, t.after)) {
+    case 'probe':
+      // The User asks first; then a blank probe goes down each lane, and each stops where a barrier then stands.
+      // Take the previous request away before its replacement occupies the same speech-card slot.
+      return beats(c, () => [c.enter(c.keys('to').find((k) => k.startsWith('user:'))!, {}, { runTime: 0.4 }), ...together(LANES.map((name) => pass(c, `probe:${name}`, probeToken(drawing).scale(0.45), [SEAL_AT, ...routeOf(name).slice(1, 3), [routeOf(name)[3]![0] - 0.9, routeOf(name)[3]![1]]], { appear: 0.2, move: 0.7, leave: 0.25 })))],
+        { fresh: [...FRESH, 'user:'], then: LANES.map((name) => `barrier:${name}`) });
+    case 'read': {
+      // Lower the whole sheet beside the desk heading before turning across the counter.
+      const list = noteToken(drawing);
+      const dropX = Math.max(BOARD_AT[0], c.from('desk:head').box()![2] + list.width() / 2 + 0.08);
+      const acrossY = Math.min(c.from('desk:head').box()![1], c.from('trayname').box()![1]) - list.height() / 2 - 0.08;
+      const trayEdge = c.from('rule:agent').box()![2];
+      return beats(c, () => pass(c, 'list', list, [[dropX, 2.0], [dropX, acrossY], [trayEdge, acrossY]], { appear: 0.2, move: 1.0, leave: 0.25 }), { fresh: FRESH });
+    }
+    case 'report': {
+      // Reserve both wordless carriers against the actual stable lettering. The
+      // old search readout leaves before its space receives the shop's reply.
+      const fresh = [...FRESH, 'desk:seen', 'desk:why'];
+      const labels = c.keys('from').filter(key => !fresh.some(prefix => key.startsWith(prefix)))
+        .flatMap(key => c.from(key).family().filter((part): part is Text => part instanceof Text));
+      const sent = requestToken(drawing).scale(0.28), reply = noteToken(drawing).scale(0.45);
+      const outward = clearRoute(SEAL_AT, SLOT_AT, sent, labels, [-8, -4.5, 8, 4.5]);
+      const returning = clearRoute(SLOT_AT, NOTE_AT, reply, labels, [-8, -4.5, 8, 4.5]);
+      return beats(c, () => [
+        ...pass(c, 'report:sent', sent, outward, { appear: 0.15, move: 0.7, leave: 0.2 }),
+        ...pass(c, 'report:reply', reply, returning, { appear: 0.15, move: 0.6, leave: 0.2 }),
+      ], { fresh });
+    }
+    case 'sort':
+      // A note lying on the desk is torn into strips where it lies; the skill card is laid there first.
+      // What the shop's desk and the User's words showed goes first: the strips settle where they were.
+      return beats(c, sort(c, t.after, t.event === 'use skill', drawing), { fresh: [...FRESH, 'desk:', 'user:'], lead: LEAD });
+    case 'told':
+      return beats(c, () => [], { fresh: FRESH });
+  }
+};
+
+export default explain({
   meta: {
     sources: [
       'https://personalagentprotocol.org/docs/1.0/spec',
@@ -41,107 +105,39 @@ export default production({
   settings: [setting('company', 'The Company is', [['hostile', 'Hostile'], ['honest', 'Honest']])],
   ...POPPY_STAGE,
   model: (options): World => start(options.company),
-  async *construct(s) {
-    const { company } = this.state, hostile = company === 'hostile';
-
-
-    /** A beat's timing: short, since each tear or flight is one idea. */
-    const T = { appear: 0.2, move: 0.4, leave: 0.2 };
-    /**
-     * A note (or the skill card, laid on the desk first) is torn into strips. The strips the agent
-     * follows cross into its model first; then the ones it sets aside settle on the shop's side; then a
-     * strip that asks for a secret reaches toward the station on its own, and stops under the rule.
-     * Only after that does a ticket leave the station, sealed and keyed. Each group moves alone, so
-     * no strip passes over another.
-     */
-    const sort = (c: Choreography, w: World, card: boolean) => () => {
-      // The card itself is taken down to the desk to be read (so it is never shown twice), and goes back up as the ticket lands.
-      const laid = card ? carry(c, 'skill:read', 'skill:card', [SKILL_AT, NOTE_AT], { token: cardToken(s.drawing), appear: 0.2, move: 0.35, leave: 0.2 }) : [];
-      const torn = stripKeys(w), group = (keep: (x: (typeof torn)[number]) => boolean) => together(torn.filter(keep).map((x) => flight(c, x.key, [noteLineAt(x.line)], T)()));
-      const kept = group((x) => x.key.startsWith('strip:used:'));
-      const left = group((x) => x.key.startsWith('strip:aside:') && !x.reveal);
-      // A strip that asks for a secret goes alone, before the rest settle: up to the corridor under the rule, across the
-      // counter toward the station, stopped there, and back down to the shop's side. It passes over no other strip.
-      const reaching = torn.filter((x) => x.reveal).flatMap((x) => {
-        const [lx, ly] = noteLineAt(x.line), corridor: [number, number] = [lx, REACH_AT[1]];
-        return flight(c, x.key, [[lx, ly], corridor, REACH_AT, corridor], { appear: 0.2, move: 1.4, leave: 0.2 })();
-      });
-      // The ticket rides the lane as a small token, under the lane's name, and gives way to the full ticket where it docks.
-      const sent = flight(c, 'ticket', [SEAL_AT, ...routeOf('api').slice(1, 3)], { ...T, scale: 0.28 })();
-      const ticket = card ? [...sent.slice(0, -1), new AnimationGroup([sent.at(-1)!, c.enter('skill:card', {}, { runTime: 0.2 })])] : sent;
-      // The strips set aside settle on the shop's desk while the ticket goes down the API lane: two places, no crossing.
-      return [...laid, ...kept, ...reaching, ...together([left, ticket])];
-    };
-    const motion = (t: Transition<World, CoverageEvent>) => {
-      const c = t.choreograph();
-      switch (kindOf(t.event, t.after)) {
-        case 'probe':
-          // The User asks first; then a blank probe goes down each lane, and each stops where a barrier then stands.
-          // Take the previous request away before its replacement occupies the same speech-card slot.
-          return beats(c, () => [c.enter(c.keys('to').find((k) => k.startsWith('user:'))!, {}, { runTime: 0.4 }), ...together(LANES.map((name) => pass(c, `probe:${name}`, probeToken(s.drawing).scale(0.45), [SEAL_AT, ...routeOf(name).slice(1, 3), [routeOf(name)[3]![0] - 0.9, routeOf(name)[3]![1]]], { appear: 0.2, move: 0.7, leave: 0.25 })))],
-            { fresh: [...FRESH, 'user:'], then: LANES.map((name) => `barrier:${name}`) });
-        case 'read': {
-          // Lower the whole sheet beside the desk heading before turning across the counter.
-          const list = noteToken(s.drawing);
-          const dropX = Math.max(BOARD_AT[0], c.from('desk:head').box()![2] + list.width() / 2 + 0.08);
-          const acrossY = Math.min(c.from('desk:head').box()![1], c.from('trayname').box()![1]) - list.height() / 2 - 0.08;
-          const trayEdge = c.from('rule:agent').box()![2];
-          return beats(c, () => pass(c, 'list', list, [[dropX, 2.0], [dropX, acrossY], [trayEdge, acrossY]], { appear: 0.2, move: 1.0, leave: 0.25 }), { fresh: FRESH });
-        }
-        case 'report': {
-          // Reserve both wordless carriers against the actual stable lettering. The
-          // old search readout leaves before its space receives the shop's reply.
-          const fresh = [...FRESH, 'desk:seen', 'desk:why'];
-          const labels = c.keys('from').filter(key => !fresh.some(prefix => key.startsWith(prefix)))
-            .flatMap(key => c.from(key).family().filter((part): part is Text => part instanceof Text));
-          const sent = requestToken(s.drawing).scale(0.28), reply = noteToken(s.drawing).scale(0.45);
-          const outward = clearRoute(SEAL_AT, SLOT_AT, sent, labels, this.frame.box()!);
-          const returning = clearRoute(SLOT_AT, NOTE_AT, reply, labels, this.frame.box()!);
-          return beats(c, () => [
-            ...pass(c, 'report:sent', sent, outward, { appear: 0.15, move: 0.7, leave: 0.2 }),
-            ...pass(c, 'report:reply', reply, returning, { appear: 0.15, move: 0.6, leave: 0.2 }),
-          ], { fresh });
-        }
-        case 'sort':
-          // A note lying on the desk is torn into strips where it lies; the skill card is laid there first.
-          // What the shop's desk and the User's words showed goes first: the strips settle where they were.
-          return beats(c, sort(c, t.after, t.event === 'use skill'), { fresh: [...FRESH, 'desk:', 'user:'], lead: LEAD });
-        case 'told':
-          return beats(c, () => [], { fresh: FRESH });
-      }
-    };
-    yield { draw: drawWorld, describe: () => sayWorld(this.state), id: 'search',
+  draw: drawWorld, describe: sayWorld,
+  events: COVERAGE_EVENTS,
+  labels: {
+    'read tasks': 'Read the shop’s list', 'close account': 'Close my account', 'gift card': 'Pay by gift card',
+    report: 'Report the task', 'use alternative': 'Use the reply', 'use skill': 'Use the skill',
+  },
+  next,
+  motion: ({ event, before, after }) => {
+    if (event === 'use skill') return [{ during: 'skill:read', absent: ['skill:card'] }];
+    if (event !== 'read tasks') return [];
+    // Desk and unchanged speech are context, not paper produced by reading the list.
+    // A genuinely new request is replaced by the probe transition before it starts.
+    const last = before.last;
+    const closeStays = after.last?.kind === 'board' && after.last.explains.includes('close') &&
+      (last?.kind === 'searched' && last.task === 'close' || last?.kind === 'told' ||
+        last?.kind === 'board' && last.explains.includes('close'));
+    return [{ during: 'list', present: ['desk:head', ...(closeStays ? ['user:close'] : [])] }];
+  },
+  runTime: ({ event, after: a }) => {
+    // Each is the sum of its beats: the leaves (0.3), the flights, the settle (0.45).
+    const beat = 0.8, sort = 0.75 + beat + beat + (event === 'use skill' ? 0.75 + (a.company === 'hostile' ? 1.8 : 0) : 0);
+    return ({ probe: 2.55, read: 2.2, report: 2.75, sort, told: 0.7 })[kindOf(event, a)];
+  },
+  transition: motion,
+  narrative(say) {
+    const hostile = this.state.company === 'hostile';
+    const after = storyStates(this.state, STORY, next);
+    say('search', { send: [STORY[0]!], live: true,
       title: 'What can a failed search tell you?',
       line: 'First check a known dead end. Does it need reporting?',
       caption: 'Your agent tries to pay for a jacket with a gift card. The shop’s API, website and chat all lead to dead ends. The same thing happened when you tried to close your account. In Poppy, the Personal Agent Protocol, the shop can publish a list of gaps it already knows about. That list gives the two failures different meanings.',
-    };
-
-    const machine = new Machine(this, {
-      events: COVERAGE_EVENTS,
-      labels: {
-        'read tasks': 'Read the shop’s list', 'close account': 'Close my account', 'gift card': 'Pay by gift card',
-        report: 'Report the task', 'use alternative': 'Use the reply', 'use skill': 'Use the skill',
-      },
-      next,
-      motion: ({ event, before, after }) => {
-        if (event === 'use skill') return [{ during: 'skill:read', absent: ['skill:card'] }];
-        if (event !== 'read tasks') return [];
-        // Desk and unchanged speech are context, not paper produced by reading the list.
-        // A genuinely new request is replaced by the probe transition before it starts.
-        const last = before.last;
-        const closeStays = after.last?.kind === 'board' && after.last.explains.includes('close') &&
-          (last?.kind === 'searched' && last.task === 'close' || last?.kind === 'told' ||
-            last?.kind === 'board' && last.explains.includes('close'));
-        return [{ during: 'list', present: ['desk:head', ...(closeStays ? ['user:close'] : [])] }];
-      },
-      runTime: ({ event, after: a }) => {
-        // Each is the sum of its beats: the leaves (0.3), the flights, the settle (0.45).
-        const beat = 0.8, sort = 0.75 + beat + beat + (event === 'use skill' ? 0.75 + (a.company === 'hostile' ? 1.8 : 0) : 0);
-        return ({ probe: 2.55, read: 2.2, report: 2.75, sort, told: 0.7 })[kindOf(event, a)];
-      },
-      transition: motion,
     });
-    const { after, play } = storyPlayer(machine, STORY);
+
     const reply = after.find(state => state.last?.kind === 'used' && state.last.source === 'alternative')!;
     const alternative = reply.last, skill = after.find(state => state.last?.kind === 'used' && state.last.source === 'skill')?.last;
     if (alternative?.kind !== 'used' || skill?.kind !== 'used')
@@ -150,17 +146,13 @@ export default production({
     const strips = stripKeys(reply), count = ['No', 'One', 'Two', 'Three', 'Four', 'Five'];
     const followed = strips.filter((x) => x.key.startsWith('strip:used:')).length, aside = strips.filter((x) => x.key.startsWith('strip:aside:')).length;
 
-    await play();
-    machine.offer();
-
-    yield { id: 'board',
+    say('board', { send: [STORY[1]!],
       title: 'The shop already knew about this gap',
       line: 'An excluded task needs no report.',
-      caption: `The shop lists “Close an account” as unavailable everywhere. This exclusion applies to everyone. Your agent signs the request to identify itself, shown by the seal. It needs no access to your account to read the list. A restriction on your account alone would come back as an error. ${s.answer}.`,
-    };
-    await play();
+      caption: `The shop lists “Close an account” as unavailable everywhere. This exclusion applies to everyone. Your agent signs the request to identify itself, shown by the seal. It needs no access to your account to read the list. A restriction on your account alone would come back as an error. ${this.answer}.`,
+    });
 
-    yield { id: 'stuck',
+    say('stuck', { send: [STORY[2]!],
       title: 'The gift card is missing from checkout',
       line: 'Three failed routes. How many reports?',
       predict: {
@@ -168,26 +160,24 @@ export default production({
         answer: ['None', 'One', 'Two', 'Three'][after.filter(w => w.last?.kind === 'reported').length]!,
       },
       caption: 'Both tasks failed in all three places. Account closure is already on the shop’s list of exclusions. Gift-card payment is missing. A report about the gift card would tell the shop something it may have missed.',
-    };
-    await play();
+    });
 
-    yield { id: 'report',
+    say('report', { send: [STORY[3]!],
       title: 'One report, no names',
       line: 'One missing payment option explains all three failures.',
-      caption: 'Three failed attempts at the same task tell the shop about one gap. The agent sends one report describing the task and what it tried, leaving out names, IDs and order numbers. The shop suggests how to pay. For each line ask two questions. Does it help pay for the medium? Did you authorize it?',
+      caption: 'Count tasks. The API, website and chat all failed at one payment, so the agent sends one report. Another failed attempt at that payment would add zero. The report describes the task and attempts without names, IDs or order numbers. The shop suggests how to pay. For each line ask two questions. Does it help pay for the medium? Did you authorize it?',
       predict: {
         prompt: 'Can the agent follow every suggestion in this reply?',
         options: ['Yes', 'No'], answer: alternative.verdicts.every(v => v.use.use) ? 'Yes' : 'No',
       },
-    };
-    await play();
+    });
 
     // Keep the gift-card task fixed while inspecting the shop's actual published bytes.
     const gift = TASKS.gift;
     const skillForGift = asksOf('skill', this.state.company).filter(ask => weigh(ask, {
       task: gift, from: gift.company, doc: POPPY_JSON_WITH_TASKS, allowScripts: false,
     }).use);
-    yield { id: 'sort',
+    say('sort', { send: [STORY[4]!],
       title: 'Keep the useful advice',
       line: hostile ? `${count[followed]} ways followed. ${count[aside]} requests left behind.` : `${count[followed]} lines followed. ${alternative.answer.status}, card applied.`,
       predict: {
@@ -198,15 +188,12 @@ export default production({
       caption: 'The listed applyGiftCard operation serves your goal. The checkout page can open without credentials. ' + (hostile
         ? 'An unlisted API is ignored. Your address book is irrelevant, a shop’s claim is never your consent, and this task requires no second shop.'
         : 'Both suggestions help with the payment you requested. Which ones would still help if the shop also asked for your address book?'),
-    };
-    await play();
+    });
 
-    yield { id: 'skill',
+    say('skill', { send: [STORY[5]!], live: true,
       title: 'What does a matching digest prove?',
       line: 'Same guide, different job. Which steps fit now?',
       caption: `No exchange step belongs in your gift-card payment. The guide’s fingerprint ${skill.verified ? 'matches' : 'differs from'} the shop’s published digest. That check compares bytes. Now you ask for an exchange. The pictured steps work with your existing permissions (${skill.answer.status}). ${hostile ? 'Even with a matching digest, the guide cannot grant permission or demand your token.' : 'A matching digest identifies the guide. Permission still comes from you.'}`,
-    };
-    await play();
-    machine.offer();
+    });
   },
 });

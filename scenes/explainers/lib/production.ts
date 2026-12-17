@@ -1,10 +1,11 @@
-// Repository renderer for the collection's custom engine scenes. New lessons
-// use explain(). This module is outside the library and the installed package.
+// Collection-only artwork. Each renderer follows the recorded narrative.
+// Only the six retired fixtures and engine regression tests use production().
 import { Scene, type SceneClass, type SceneInputs } from '../../../src/index.ts';
 import type { ExplainerMeta, LayoutDirection, Setting, Settings, StageOptions } from '../../../explain/index.ts';
-import { settingsOf, stage, type EngineFixture } from '../../../explain/testing.ts';
+import { settingsOf, stage, type EngineFixture } from '../../../explain/collection.ts';
 
-export type { View } from '../../../explain/testing.ts';
+export { illustrate, measure } from '../../../explain/collection.ts';
+export type { View } from '../../../explain/collection.ts';
 
 export function production<const D extends readonly Setting[] = [], S extends object = object, Sh extends object = object, Y = unknown>(
   spec: Omit<StageOptions, 'direction'> & {

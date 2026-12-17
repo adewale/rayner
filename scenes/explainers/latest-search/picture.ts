@@ -1,7 +1,9 @@
-import { Group, Code, Rectangle, Line, Circle, Arrow, keyed } from '../../../src/index.ts';
-import type { Mobject } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
-import { TYPED, runSearch, raceLifetimes, racePage } from './model.ts';
+import { Group, Code, Rectangle, Line, Circle, Arrow, keyed, Transform, AnimationGroup, Succession, Cross } from '../../../src/index.ts';
+import { rushInto } from '../../../extras/index.ts';
+import { having } from '../../../explain/index.ts';
+import type { Mobject, ScheduledAnimation } from '../../../src/index.ts';
+import type { DrawContext, Choreography, Transition } from '../../../explain/index.ts';
+import { TYPED, searchSchedule, raceLifetimes, racePage } from './model.ts';
 import type { CompletionOrder, Lifetime, Query, PageSpan, RaceState, RaceEvent, SearchSnapshot } from './model.ts';
 import { label, tile, emphasised } from '../../../explain/drawing.ts';
 import type { StagedStep } from '../../../explain/index.ts';
@@ -128,7 +130,8 @@ export function raceWords(st: RaceState): string {
 }
 
 /** A step a machine plays: its words; its state and picture are the race's. */
-export interface RaceStep { id: string; title: string; line: string; caption: string; predict?: { options: string[]; answer: string } }
+type Illustration<T extends object> = Omit<StagedStep<T>, 'id'>;
+interface RaceStep { title: string; line: string; caption: string; predict?: { options: string[]; answer: string } }
 /** The opening race's state: the completion order and each search's lifetime. */
 export type RaceIntro = { order: CompletionOrder; completion: Query[]; lifetimes: Lifetime[] };
 /** The tickets step's state: each search's ticket, and the latest. */
@@ -143,31 +146,32 @@ export type LatestSearchState = RaceIntro | RaceState | Tickets | Decision;
  * decisions (staged), and the guarded race played by its machine. `events` is the order the chosen
  * case plays: A starts, B starts, then the two landings in the completion order.
  */
-export async function story(order: CompletionOrder, answer: string): Promise<{ race: StagedStep<RaceIntro>; overwrite: RaceStep; middle: [StagedStep<Tickets>, ...StagedStep<Decision>[]]; guard: RaceStep; events: RaceEvent[]; writes: { on: Query[]; off: Query[] } }> {
-  const [off, on] = await Promise.all([runSearch(false, order), runSearch(true, order)]);
-  const final = off.snapshots.at(-1)!, guarded = on.snapshots.at(-1)!;
-  const done = final.completed, [first, last] = done as [Query, Query];
-  const events: RaceEvent[] = ['start A', 'start B', `${first} lands`, `${last} lands`];
-  const [A, B] = on.lifetimes.map(life => life.start + 1);
+export function story(order: CompletionOrder, answer: string): {
+  race: Illustration<RaceIntro>; overwrite: RaceStep; numbering: Illustration<Tickets>;
+  decisions: Illustration<Decision>[]; guard: RaceStep; events: RaceEvent[];
+} {
+  const { events, done, lifetimes, off, on } = searchSchedule(order);
+  const final = off.at(-1)!, guarded = on.at(-1)!;
+  const [first, last] = done;
+  const [A, B] = lifetimes.map(life => life.start + 1);
   if (A === undefined || B === undefined) throw new Error('both searches must have started');
   const tickets = { A, B }, latest = B;
   // Pair the actual pages at each reply. A matching final page can hide a stale write.
   const replies = done.map((query, i): Decision => ({
-    query, ticket: tickets[query], latest, off: off.snapshots[i + 1]!, on: on.snapshots[i + 1]!,
-    accepted: on.snapshots[i + 1]!.writes.length > on.snapshots[i]!.writes.length,
+    query, ticket: tickets[query], latest, off: off[i]!, on: on[i]!,
+    accepted: on[i]!.writes.includes(query),
   }));
   const difference = replies.find(r => r.off.shown !== r.on.shown);
   if (!difference) throw new Error('The two rules must disagree on at least one reply');
   const staleWins = final.shown !== guarded.shown;
   const prediction = (reply: Decision) => ({ options: ['Published', 'Dropped'], answer: reply.accepted ? 'Published' : 'Dropped' });
 
-  const decisions = replies.map((reply, i): StagedStep<Decision> => {
+  const decisions = replies.map((reply, i): Illustration<Decision> => {
     const { query, ticket, accepted, off: without, on: withGuard } = reply;
     const page = reply === difference
       ? `Without the guard you see ${q(without.shown)}. With it you see ${q(withGuard.shown)}${withGuard.shown ? '' : ' yet'}. Copy this step’s link to share the moment the pages differ.`
       : `Both rules now show ${q(without.shown)}.`;
     return {
-      id: i === 0 ? 'reader-first' : 'reader-ticket',
       title: accepted
         ? `Answer: published. ${q(query)} lands with ticket ${ticket}, the latest`
         : `Answer: dropped. The guard prevents a stale ${staleWins ? 'overwrite' : 'flash'} of ${q(query)}`,
@@ -193,13 +197,12 @@ export async function story(order: CompletionOrder, answer: string): Promise<{ r
   });
 
   return {
-    events, writes: { off: final.writes, on: guarded.writes },
+    events,
     race: {
-      id: 'race',
       title: !staleWins ? 'Two final screens match. Did both pages stay current?' : `Type ${q('A')}, then ${q('B')}: two searches race`,
       line: `${q(first)} answers first and ${q(last)} last. ${staleWins ? 'Which result stays on screen?' : 'Which reply first separates the pages?'}`,
       caption: `You change the search to ${q('B')} while ${q('A')} is still running. Each bar starts when you type and ends at the reply dot. Spacing counts events. ${staleWins ? 'The page displays each reply as it arrives.' : 'Two pages finish as shown. One displays every reply. The other waits for the newest search. Which dot would you inspect for a difference?'}`,
-      example: { order, completion: done, lifetimes: off.lifetimes },
+      example: { order, completion: done, lifetimes },
       // When both final pages match, ask for the first difference instead.
       predict: { options: [q('A'), q('B')], answer: q(staleWins ? final.shown : difference.query) },
       draw: (st, s) =>
@@ -211,7 +214,6 @@ export async function story(order: CompletionOrder, answer: string): Promise<{ r
         ),
     },
     overwrite: {
-      id: 'overwrite',
       title: staleWins
         ? `Answer: ${q('A')}. The older search lands last and replaces ${q('B')}`
         : `The ${q('A')} reply briefly separates the pages`,
@@ -221,8 +223,7 @@ export async function story(order: CompletionOrder, answer: string): Promise<{ r
         : 'The outline marks a stale result. Would a final screenshot catch it?',
       caption: `${answer}. Follow the “No guard” row. It shows ${q(first)}, then ${q(last)}. When ${q('A')} appeared, you’d already typed ${q('B')}. ${staleWins ? 'The wrong result stays on screen.' : 'Even a correct final result can hide a flash of stale data.'}`,
     },
-    middle: [{
-      id: 'tickets',
+    numbering: {
       title: 'Answer: number each search, and publish only the latest',
       line: `Predict: ${q(first)} lands first with ticket ${tickets[first]}. Published or dropped?`,
       caption: `${q(difference.query)} separates the pages. Issue tickets when searches start. ${q('A')} takes ${A}, then ${q('B')} takes ${B}. Finishing a search leaves the counter at ${latest}. When a result lands, publish it only if its ticket is still the latest. Starting a newer request makes every older ticket stale.`,
@@ -239,9 +240,8 @@ export async function story(order: CompletionOrder, answer: string): Promise<{ r
           }).moveTo([0, -2.1]),
         ),
     },
-    ...decisions],
+    decisions,
     guard: {
-      id: 'reader-guard',
       title: staleWins
         ? `With the guard the page ends on ${q(guarded.shown)}. Without it you see ${q(final.shown)}.`
         : `Both rules end on ${q(final.shown)}. Only one flashed ${q(difference.off.shown)}.`,
@@ -251,4 +251,54 @@ export async function story(order: CompletionOrder, answer: string): Promise<{ r
       caption: `Compare the two tracks at ticket ${difference.ticket}’s reply. When ${q(difference.query)} lands, the unguarded page shows ${q(difference.off.shown)}. The guarded page shows ${q(difference.on.shown)}. ${staleWins ? 'That difference lasts.' : 'The next reply erases that difference. Checking only the final screen would miss it.'} Both requests finish. The guard controls which result gets published without cancelling either search.`,
     },
   };
+}
+
+type RaceMove = Pick<Transition<LatestSearchState, RaceEvent>, 'before' | 'after' | 'event'>;
+export const raceOf = (st: LatestSearchState): RaceState => having(st, 'log', 'guarded');
+
+const together = (anims: ScheduledAnimation[]) => new AnimationGroup(anims);
+/** A response leaves its search's dot, runs down the dashed line to each page, and is published or dropped there. */
+const land = (t: RaceMove, c: Choreography, s: DrawContext) => {
+  const before = raceOf(t.before), after = raceOf(t.after);
+  const query = t.event === 'A lands' ? 'A' : 'B';
+  const x = tickX(after.log.length - 1);
+  const was = raceTracks(before), now = raceTracks(after);
+  // The search's bar reaches the landing and its dot appears; the line drops to the pages.
+  const reach = together([c.morph(`timeline-search:${query}:bar`, { runTime: 0.4 }), c.enter(`timeline-search:${query}:dot`, {}, { runTime: 0.4 })]);
+  const drop = c.enter(`timeline-drop:${query}`, { create: true }, { runTime: 0.35 });
+  // One copy of the response per page, each arriving at its page's top edge.
+  const dot = c.to(`timeline-search:${query}:dot`);
+  const arrive: ScheduledAnimation[] = [], settle: ScheduledAnimation[] = [];
+  now.forEach((track, i) => {
+    const key = `response:${track.key}`;
+    const response = c.insert(key, dot);
+    const top = dot.copy().moveTo([x, trackY(i) + 0.45]);
+    // rushInto: the response gathers speed down the line and hits the page's edge at full speed, where it is published or dropped.
+    arrive.push(new Succession([new Transform(response, dot.copy(), { runTime: 0.01 }), new Transform(response, top, { runTime: 0.5, rateFunc: rushInto })]));
+    const published = track.page.length > was[i]!.page.length;
+    if (published) {
+      // Published: the page's last span ends here, and the new span takes the response's place.
+      const j = track.page.length - 1;
+      settle.push(c.morph(`${track.key}:span:${j - 1}`, { runTime: 0.6 }), c.enter(`${track.key}:span:${j}`, {}, { runTime: 0.6 }), c.leave(key, { runTime: 0.6 }));
+    } else {
+      // Dropped: the guard crosses the response out at the page's edge, and the page stays as it was.
+      const cross = c.insert(`dropped:${track.key}`, new Cross(top, { stroke: s.look.bad, strokeWidth: 0.05, scale: 1.4 }));
+      settle.push(new Succession([new Transform(cross, new Cross(top, { stroke: s.look.bad, strokeWidth: 0.05, scale: 1.4 }), { runTime: 0.3 }), together([c.leave(key, { runTime: 0.3 }), c.leave(`dropped:${track.key}`, { runTime: 0.3 })])]));
+    }
+  });
+  return new Succession([reach, drop, together(arrive), together([...settle, c.rest({ runTime: 0.6 })])]);
+};
+/** A search starts: its row appears and its bar grows from the keystroke; a running bar reaches on. */
+const start = (t: RaceMove, c: Choreography) => {
+  const query = t.event === 'start A' ? 'A' : 'B';
+  const bar = c.to(`timeline-search:${query}:bar`);
+  const grown = c.insert(`timeline-search:${query}:bar`, bar.copy().stretch(0.02, 0, { aboutPoint: [bar.box()![0], bar.center()[1]] }));
+  return new Succession([
+    c.enter(`timeline-search:${query}:label`, {}, { runTime: 0.3 }),
+    together([new Transform(grown, bar, { runTime: 0.5 }), c.rest({ runTime: 0.5 })]),
+  ]);
+};
+
+export function raceTransition(c: Choreography, move: RaceMove, drawing: DrawContext) {
+  return move.event.startsWith('start') ? start(move, c) : land(move, c, drawing);
 }

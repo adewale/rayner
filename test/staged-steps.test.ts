@@ -7,6 +7,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene, Group, Line, Text, keyed, renderFrame, toSvgString } from '../src/index.ts';
 import { stage, TraceSink, assertStepState } from '../explain/testing.ts';
+import { illustrate, measure } from '../explain/collection.ts';
+import { machinesOf } from '../explain/machine.ts';
 import { openingOf, emphasisOf } from '../explain/look.ts';
 import { production } from '../scenes/explainers/lib/production.ts';
 import { explain, Machine, refuse } from '../explain/index.ts';
@@ -1294,4 +1296,54 @@ test('JavaScript cannot return a script, inject a lifecycle action or overwrite 
   await assert.rejects(run((say: Call) => { say('a', words); say('a', words); }), /unique/);
   await assert.rejects(run((say: Call) => say('a', { ...words, id: 'b' })), /unexpected id/);
   await assert.rejects(run((say: Call) => say('a', { ...words, add: {} })), /unexpected add/);
+});
+
+test('collection artwork follows measured claims in order and cannot rewrite the narrative', async () => {
+  function make(fault?: 'skip' | 'rewrite' | 'swap' | 'extra') {
+    return explain({
+      narrative(say) {
+        measure(this, async () => 2, count => {
+          for (let n = 1; n <= count; n++) say(String(n), { title: 'Count', caption: 'Now ' + n });
+          illustrate(this, async function (_stage, at) {
+            for (const n of [1, 2]) {
+              if (fault === 'skip' && n === 2) return;
+              const drawing = { example: { n }, draw: (state: { n: number }, context: DrawContext) => words(context, state.n) };
+              if (fault === 'rewrite') Object.assign(drawing, { line: 'This line was never recorded.' });
+              await at(String(fault === 'swap' ? 3 - n : n), drawing);
+            }
+            if (fault === 'extra') await at('3');
+          });
+        });
+      },
+    });
+  }
+  const Story = make(), sink = new TraceSink();
+  await new Story(sink).run();
+  assert.deepEqual(sink.steps().map(s => [s.step, s.meta.caption, s.state]), [['1', 'Now 1', { n: 1 }], ['2', 'Now 2', { n: 2 }]]);
+  for (const [fault, reason] of [
+    ['skip', /Missing artwork for 2/], ['rewrite', /Artwork cannot supply line for 1/],
+    ['swap', /Artwork expected 1, received 2/], ['extra', /Artwork expected the end, received 3/],
+  ] as const) {
+    const Broken = make(fault);
+    await assert.rejects(new Broken(new TraceSink()).run(), reason);
+  }
+});
+
+test('a guided demonstration keeps its testable rules without offering a second set of controls', async () => {
+  const Lesson = explain({
+    model: () => ({ n: 0 }),
+    narrative(say) {
+      const rules = {
+        events: ['add'] as const, send: ['add'] as const,
+        next: (state: { n: number }) => ({ n: state.n + 1 }),
+        draw: (state: { n: number }, context: DrawContext) => words(context, state.n),
+      };
+      say('show', { title: 'One', caption: 'The first unit arrives.', ...rules, live: false });
+      say('try', { title: 'Two', caption: 'A second arrives. Add another.', ...rules });
+    },
+  });
+  const scene = await new Lesson(new TraceSink()).run();
+  assert.equal(machinesOf(scene).length, 2);
+  assert.deepEqual([...liveSteps(scene).keys()], ['try']);
+  assert.equal(scene.state.n, 2);
 });

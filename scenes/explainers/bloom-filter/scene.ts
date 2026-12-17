@@ -141,7 +141,7 @@ export default explain({
 
     say('try', { title: 'One bit can belong to several names', send: ['take eel'] as const,
       line: 'Clearing dog’s bits also clears shared positions.',
-      caption: `Taking eel sets bits ${listed(locations('eel', size))}. ${probe.maybe ? 'Wolf still gets through.' : `Wolf depends on the gap at ${listed(zeros)}.`} An extra lookup for a free name costs time. Losing a shared bit is worse. Clearing dog’s bits can make a taken name look free, so the database never gets a chance to correct the mistake.`, events: ROW_EVENTS, next: rowNext, draw: (state, context) => drawRow(context, state), describe: describeRow,
+      caption: `Taking eel sets bits ${listed(locations('eel', size))}. ${probe.maybe ? 'Wolf already had three 1s.' : `Eel fills the last gap for wolf at bit ${listed(zeros)}.`} Check wolf. It gets maybe even though nobody took it. Now clear dog’s bits and check eel. Both used bit 1. With that bit gone, the filter rules out a taken name and skips the very read that could catch the error.`, events: ROW_EVENTS, next: rowNext, draw: (state, context) => drawRow(context, state), describe: describeRow,
       labels: { 'take eel': 'Take eel', 'take owl': 'Take owl', 'check wolf': 'Check wolf', 'check owl': 'Check owl', 'check cat': 'Check cat', 'check eel': 'Check eel', 'clear dog': 'Clear dog’s bits' }
     });
   },

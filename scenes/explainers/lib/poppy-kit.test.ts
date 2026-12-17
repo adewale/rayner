@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {FadeIn,Scene,VMobject,toSvgString} from '../../../src/index.ts';
 import {drawContext} from '../../../explain/drawing.ts';
 import {Machine,refuse} from '../../../explain/index.ts';
-import {key,ticket,PALETTE,together,storyPlayer,storyStates} from './poppy-kit.ts';
+import {key,ticket,PALETTE,together,storyStates} from './poppy-kit.ts';
 import type {KeyOptions,TicketOptions} from './poppy-kit.ts';
 
 const drawing=drawContext({palette:PALETTE});
@@ -58,6 +58,26 @@ test('storyStates records only the events supplied, stopping at the first refuse
   assert.throws(() => storyStates(start, ['add', 'stop', 'add'], add), /stop is refused: closed/);
   assert.throws(() => storyStates(start, ['stop'], () => undefined), /stop is refused$/);
 });
+
+// Preserve the old grouped playback regression as a test of Machine.preview and sendSequence.
+/**
+ * Each step plays one event or a group such as a 403 followed by a retry.
+ * Lookahead includes every event, even the intermediate answers within one step.
+ */
+function storyPlayer<S extends object, E extends string>(machine: Machine<S, E>, steps: readonly (E | readonly E[])[]) {
+  const groups = steps.map(step => typeof step === 'string' ? [step] : [...step]);
+  if (groups.some(group => group.length === 0)) throw new RangeError('a story step needs an event');
+  const after = machine.preview(groups.flat());
+  let played = 0;
+  async function play() {
+    if (arguments.length) throw new RangeError('Group events in the story and call play() without a count');
+    const group = groups[played];
+    if (!group) throw new RangeError('No steps left in the story');
+    await machine.sendSequence(group);
+    played++;
+  }
+  return { after, play };
+}
 
 test('storyPlayer keeps repeated events in order and rejects a playback count without consuming a step', async () => {
   const scene = new (class extends Scene { override state = { log: '' }; })({ async frame() {} });

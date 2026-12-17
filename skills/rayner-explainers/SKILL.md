@@ -9,6 +9,10 @@ Rayner connects explanations to executable, testable accounts of reality. [Try t
 
 ## Tell the story
 
+Pick one place where a believable wrong model would disagree with the real system. Run both cases against an independent source, such as a real interpreter, a published observation or a result derived by hand. Keep the input and expected difference in a test. A matching redraw only checks agreement with the model.
+
+Trace the claim through the code. Which model value changes, which sentence depends on it and which mark should the reader see move or stay still? Change the input and check all three. In a race, inspect the intermediate writes as well as the final page. In a timed rule, try just before, at and just after the boundary. Use one small comparison when it clarifies a step. The reader can follow the story without taking a test.
+
 Draft the argument in ordinary prose. Begin with a concrete situation, let each change create a reason for the next and return to the opening with something the reader can now explain. In Hanoi the largest disk needs a clear destination. All the smaller disks must leave its peg and keep the destination free. That leaves just one place for the little tower. Now the reader knows why we build it there.
 
 Sketch the fewest pictures that carry the inference. Add a second representation when it makes the same fact easier to recognise from another viewpoint. Choose the moment to move, hold, juxtapose or hand control to the reader. A stationary diagram can support several insights. Review `script.notes` as suggestions. Preserve the argument when a literal match, a shorter caption or an extra visual change would make it weaker.

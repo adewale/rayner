@@ -198,7 +198,7 @@ export default explain({
         example: { bearing: m.bearing, street: where.street, year: m.year, crossings: [firstHalf!, secondHalf!].map((e) => ({ date: e.date, name: dayName(e.date) })) }, draw: annual });
     say('beyond', { kind: 'detail', title: 'A street the sunset never reaches',
         line: 'Follow the street line back toward the peak. Where would the two dates meet?',
-        caption: `The gold curve still records exactly the same evenings in ${where.city}. Only the street turned. Even at its northern limit the Sun falls short. Imagine sliding the line back through the peak and the crossings separate again, one on either side of June’s turning point. Try ${other.city} and compare how far apart the real dates are there.`,
+        caption: `The gold curve still records exactly the same evenings in ${where.city}. Only the street turned. Even at its northern limit the Sun falls short. Slide the line back in your mind. At the tip of a smooth peak it touches once. Just below, two crossings appear, one on either side of June’s turning point. Try ${other.city} and compare how far apart the real dates are there.`,
         example: { bearing: Math.max(...m.year.map(day => day.azimuth)) + 4, street: 'New street', year: m.year, crossings: [] },
         draw: annual });
     say('tilt', { kind: 'detail', title: 'One axis direction, opposite sides of the Sun', line: 'Why the Sun’s daily circle shifts: Earth’s tilt, seen from beside its orbit.',

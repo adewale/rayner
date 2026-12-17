@@ -1,10 +1,9 @@
-import { FadeIn, FadeOut, Create, keyed } from '../../../src/index.ts';
-import type { Mobject } from '../../../src/index.ts';
-import { production } from '../lib/production.ts';
-import { stat, emphasised, dimension, callout } from '../../../explain/drawing.ts';
+import { Circle, Group, keyed } from '../../../src/index.ts';
+import { explain, type DrawContext } from '../../../explain/index.ts';
+import { stat, card, emphasised, dimension, callout } from '../../../explain/drawing.ts';
 import { sunlight, daylightYear, noonShare, noonPatch, sunDistance, declinationOn, MID_MONTH } from './model.ts';
 import {
-  SUN, TILT, R, CY, JUNE_C, DEC_C,
+  SUN, TILT, CY, JUNE_C, DEC_C,
   degrees, pct, metres, hours, latitudeName, exactly, drawSpread,
   drawGuess, drawOrbit, drawNearestNote, sideOf, daylightAnchor, belowHorizonNote, shareNote, formulaOf, drawNoon,
   drawSolsticeMonths, drawLatitudeCircles, tableBox, dayAt, xOn, LEVEL_X, drawDaylightAxes,
@@ -12,7 +11,6 @@ import {
   type SeasonState,
 } from './picture.ts';
 import { checkedBy } from '../lib/claims.ts';
-import { field } from '../lib/field.ts';
 
 // The same observations supply the selector, the question and both comparison tables.
 function observe(value: string, name: string, lat: number) {
@@ -38,7 +36,36 @@ const EVENTS = [
   { day: 365 - 10, name: 'Dec solstice' },
 ] as const;
 
-export default production({
+type State = SeasonState & { through?: number };
+const sun = () => new Circle({ radius: 0.5, fill: SUN, stroke: 'none' }).moveTo([0, CY]);
+
+// Anchor the hours to the actual lit span, even at the polar limit.
+function solstice(st: State, ctx: DrawContext, month: 'June' | 'December') {
+  const side = sideOf(st, month, ctx.look);
+  const key = month === 'June' ? 'june' : 'december';
+  const { daylight, altitude } = st[key]!;
+  const { mid, gap } = daylightAnchor(side);
+  const note = callout(ctx, mid, `${hours(daylight)} of daylight`, {
+    side: 'below', gap, color: SUN, size: 0.28, key: `${key}-daylight-callout`,
+  });
+  if (altitude <= 0) note.add(belowHorizonNote(note, altitude, ctx.look.soft));
+  else if (st.noonShare) note.add(shareNote(note, st.noonShare[key]!, ctx.look.soft));
+  return new Group(side.drawing, side.ray, note);
+}
+
+function globes(st: State, ctx: DrawContext) {
+  const june = sideOf(st, 'June', ctx.look), december = sideOf(st, 'December', ctx.look);
+  return new Group(sun(), june.drawing, june.ray, december.drawing, december.ray, drawSolsticeMonths(ctx.look));
+}
+
+function chart(st: State, ctx: DrawContext) {
+  const { axes, months } = drawDaylightAxes(ctx.look);
+  const curve = keyed(drawYearCurve(axes, daylightAt(st.latitude)), 'daylight-curve');
+  if (st.through !== undefined) curve.setStyle({ drawFraction: st.through });
+  return { axes, picture: new Group(axes, months, curve) };
+}
+
+export default explain({
   meta: {
     sources: [
       'https://spaceplace.nasa.gov/seasons/en/',
@@ -63,16 +90,14 @@ export default production({
     options: places.map(({ value, name }) => ({ value, label: name })),
   }] as const,
   headingSize: 0.6, style: 'tokyo-night',
-  model: ({ place }): SeasonState => {
+  model: ({ place }): State => {
     const { name, lat, june } = places.find(p => p.value === place)!;
     return { place: name, latitude: lat, june: { ...june } };
   },
-  async *construct(s) {
+  shown: { revealMonths: false },
+  narrative(say) {
     const place = places.find(p => p.name === this.state.place)!, june = this.state.june, december = { ...place.december };
     const flat = place.swing <= 0.05;
-
-    const soft = s.look.soft;
-    const colours = s.look;
 
     // Compare mirror latitudes before separating the effects of day length and noon angle.
     const latitude = Math.abs(place.lat) || london.lat;
@@ -81,21 +106,28 @@ export default production({
     const mirror = place.lat === 0 ? year : daylightYear(-place.lat);
     const [north, south] = place.lat === 0 ? [january(latitude), january(-latitude)]
       : place.lat > 0 ? [year[0]!, mirror[0]!] : [mirror[0]!, year[0]!];
-    yield { id: 'opposites',
+    const januaryPair = { ...this.state, opposites: { latitude, north, south } };
+    say('opposites', {
       title: 'One Earth on 15 January. Two very different days.',
       line: 'The two places are equally far from the equator, on opposite sides.',
-      caption: 'On the same January day, one place gets a long stretch of sunlight and the other gets a short one. Both ride around the Sun on the same Earth. Their distance from the Sun changes together, so distance alone cannot explain why their days change in opposite directions.',
+      caption: 'Add the two daylight readings. They make 24 hours. Each hour the north falls short of 12 is an extra hour in the south. Imagine moving the whole Earth closer to the Sun. Both places would then be nearer the Sun.',
       predict: { prompt: 'Could changing Earth’s distance alone reverse the two day lengths?', options: ['Yes', 'No'], answer: 'No' },
-    };
-    this.state.opposites = { latitude, north, south };
-    yield { add: [stat(s.drawing, latitudeName(latitude), hours(north), { at: [-3.2, 0], key: 'north-hours' }), stat(s.drawing, latitudeName(-latitude), hours(south), { at: [3.2, 0], key: 'south-hours' })], describe: `Daylight on 15 January at ${latitudeName(latitude)} is ${hours(north)} and at ${latitudeName(-latitude)} is ${hours(south)}.` };
+      state: januaryPair,
+      draw: (st, ctx) => {
+        const { latitude, north, south } = st.opposites!;
+        return new Group(
+          stat(ctx, latitudeName(latitude), hours(north), { at: [-3.2, 0], key: 'north-hours' }),
+          stat(ctx, latitudeName(-latitude), hours(south), { at: [3.2, 0], key: 'south-hours' }),
+        );
+      },
+      describe: () => `Daylight on 15 January at ${latitudeName(latitude)} is ${hours(north)} and at ${latitudeName(-latitude)} is ${hours(south)}.`,
+    });
 
     // ------------------------------------------------------------- nearest
     // The common guess, as a prediction: if nearness made summer, the north would be nearest in July.
     const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     const distances = MID_MONTH.map(sunDistance);
-    const guess = drawGuess(colours);
-    yield { id: 'nearest',
+    say('nearest', {
       title: 'Earth’s distance from the Sun changes through the year',
       line: 'Predict: in which month is Earth nearest the Sun?',
       // The month whose 15th is nearest, from the model's distance.
@@ -105,72 +137,25 @@ export default production({
       },
       caption:
         'No. A change in orbital distance affects both hemispheres together. Yet Earth really does come closer to the Sun at one end of its orbit. This drawing exaggerates the oval. Which month belongs at that end?',
-      draw: guess,
-      describe: 'An exaggerated oval orbit with the Sun off centre: Earth nearest the Sun at one end and farthest at the other, each asking which month',
-    };
+      draw: (_, ctx, shown) => {
+        if (!shown.revealMonths) return drawGuess(ctx.look);
+        const { orbit, sun, june, december, september, march } = drawOrbit(ctx.look);
+        return new Group(orbit, sun, june, december, september, march, drawNearestNote(ctx.look.soft));
+      },
+      describe: () => 'An exaggerated oval orbit with the Sun off centre: Earth nearest the Sun at one end and farthest at the other, each asking which month',
+    });
 
-    // ---------------------------------------------------------------- tilt
-    yield { id: 'tilt',
+    say('tilt', {
       title: 'Nearest the Sun in early January, while the north tilts away',
       line: `Predict: in June, does ${place.name} get more or less than 12 hours of daylight?`,
       predict: { options: ['More', 'Less', 'About 12 hours'], answer: june.daylight > 12.05 ? 'More' : june.daylight < 11.95 ? 'Less' : 'About 12 hours' },
       caption:
         'Earth is nearest the Sun in early January, when the north has winter and the south summer. Distance cannot explain opposite seasons at once. The tilt of Earth’s axis, not its distance from the Sun, makes the seasons. The axis keeps pointing the same way as Earth moves, so the north leans sunward in June and away in December. Sizes and distances are not to scale.',
-    };
-    // The orbit's Sun and Earths: the Sun is carried on into the next step, and June's Earth grows into its side view.
-    const tilt = drawOrbit(colours);
-    yield { draw: [tilt.orbit, tilt.sun], runTime: 0, describe: 'An orbit around the Sun, not to scale' };
-    await this.play(
-      new Create(tilt.orbit),
-      new FadeIn(tilt.sun),
-    );
-    yield { add: [tilt.june, tilt.december, tilt.september, tilt.march],
-      describe:
-        'Earth in June (right), September (top), December (left) and March (bottom), its axis tilted the same way each time',
-    };
-    const nearestNote = drawNearestNote(soft);
-    yield { add: nearestNote, describe: 'Beside December’s Earth: nearest the Sun in early January' };
+      shown: { revealMonths: true },
+      describe: () => 'Earth in June (right), September (top), December (left) and March (bottom), its axis tilted the same way each time. Beside December, nearest the Sun in early January.',
+    });
 
-    // ---------------------------------------------------------------- june
-    // From here on every picture that states the model is a view of the scene's state: the side views,
-    // the noon close-up, the beams, the tables, the chart's values, the bars and the tags. The callouts,
-    // dimensions and the pen-drawn curve are the stage's (a draw cannot call them); they say what the
-    // state holds.
-    const now = () => this.state;
-    // The orbit's Sun, carried here; the side views draw it at the same size.
-    const sun = tilt.sun;
-    /**
-     * A season's daylight said on its drawing: a callout from the middle of the lit part of the
-     * place's circle to just under the globe. The angle already labels a noon Sun above the
-     * horizon; one below it, which has no angle, is said here too.
-     */
-    const daylightCallout = async (month: 'June' | 'December') => {
-      const S = sideOf(now(), month, colours),
-        r = month === 'June' ? now().june : now().december!;
-      const { mid, gap } = daylightAnchor(S);
-      const note = s.keep(callout(s.drawing, mid, `${hours(r.daylight)} of daylight`, {
-        side: 'below', gap, color: SUN, size: 0.28, key: `${S.month.toLowerCase()}-daylight-callout`,
-      }));
-      await this.play(new Create(note, { runTime: 0.6, lagRatio: 0.15 }));
-      if (r.altitude <= 0) {
-        const below = belowHorizonNote(note, r.altitude, soft);
-        note.add(below);
-        await this.play(new FadeIn(below, { runTime: 0.2 }));
-      }
-      return note;
-    };
-    /** A solstice's globe and its noon ray, each a view of the state, described from it. */
-    const solstice = (month: 'June' | 'December') => {
-      const globe = (st: SeasonState) => sideOf(st, month, colours).drawing;
-      const ray = (st: SeasonState) => sideOf(st, month, colours).ray;
-      return {
-        globe,
-        ray,
-        describe: { drawn: () => sideOf(now(), month, colours).drawn, noon: () => sideOf(now(), month, colours).noon },
-      };
-    };
-
-    yield { id: 'june',
+    say('june', {
       title: `${place.name} in June: ${hours(june.daylight)} of daylight, noon Sun at ${degrees(june.altitude)}`,
       line: `Red dot: ${place.name}; yellow: its daylight, along its line.`,
       caption:
@@ -181,52 +166,35 @@ export default production({
             : place.lat === 0
               ? 'In June the north end leans toward the Sun, but the day–night line still cuts the equator exactly in half. Quito’s circle is half day and half night, so it gets 12 hours of daylight.'
               : `In June the north end leans toward the Sun, so most of ${place.name}’s latitude circle, the line through the dot, is on the day side: as Earth turns, ${place.name} spends ${hours(june.daylight)} in daylight, and its noon Sun stands high.`) + ` At noon in June the Sun is overhead at ${exactly(TILT)} N; that latitude is the Sun’s declination, and through the year it moves between ${exactly(TILT)} N and ${exactly(TILT)} S.`,
-    };
-    // The orbit goes, but its Sun stays: carried to the middle, with June's Earth grown into a side view.
-    await this.play(
-      ...[tilt.orbit, tilt.december, tilt.september, tilt.march, nearestNote].map((m) => new FadeOut(m, { runTime: 0.4 })),
-    );
-    // Described apart, so the close-up, which fades the Sun, is not said to show it.
-    s.keep(sun, { describe: 'The Sun, not to scale' });
-    await s.carry(sun, [0, CY]);
-    const J = solstice('June');
-    const small = tilt.june.find('orbit-earth:June')!.center();
-    await this.play(
-      new FadeOut(tilt.june, { shift: [JUNE_C[0] - small[0], JUNE_C[1] - small[1]], scale: 2, runTime: 0.8 }),
-      s.action({ add: J.globe, describe: J.describe.drawn, scale: 0.25, runTime: 0.8 }),
-    );
-    yield { add: J.ray, describe: J.describe.noon };
-    const juneSaid = await daylightCallout('June');
-    // Only the Sun and June's Earth are on stage: the camera comes in on them, so they fill the frame.
-    await s.focus([-0.8, CY - R - 0.8, JUNE_C[0] + R + 0.35, CY + R + 0.5], { runTime: 0.8 });
+      draw: (st, ctx) => new Group(sun(), solstice(st, ctx, 'June')).shift([-3.2, -1.25]).scale(1.35, { aboutPoint: [0, 0] }),
+      describe: st => `Sun at left. June at right. ${st.place}’s latitude circle is yellow where lit. Its noon Sun is ${degrees(st.june.altitude)} above the horizon.`,
+    });
 
-    // ---------------------------------------------------------------- noon
-    // The camera comes in on June's Earth, up to 1.8 times as close, so the horizon, the noon ray and
-    // the angle between them fill the stage with the whole globe still in view.
-    // How strongly that noon sunlight lands: sin of the altitude, from the model.
     const juneShare = noonShare(place.lat, TILT),
       decShare = noonShare(place.lat, -TILT);
     // The noon altitude as the reader can check it, exact to the hundredth, which the heading rounds to a tenth.
     const formula = formulaOf({ place: place.name, latitude: place.lat, june });
-    yield { id: 'noon',
+    say('noon', {
       title: `June noon: the Sun stands ${degrees(june.altitude)} up, giving ${pct(juneShare)} of overhead sunlight per m²`,
       line: 'Yellow: one beam, spread across the ground; white: the horizon.',
       caption: `The white line is ${place.name}’s horizon. A lower Sun spreads the same beam over more ground, sharing its light across a larger patch. A higher Sun concentrates that light. Here each square metre receives ${pct(juneShare)} of what it would under an overhead Sun, before the air takes its share. The noon Sun’s height is 90° minus the distance from ${place.name}’s latitude to the declination: ${formula}.`,
-    };
-    // June's share of overhead sunlight; the December step adds December's.
-    this.state.noonShare = { june: juneShare };
-    // The stage's camera: the heading and its line stay on screen, over the band.
-    await this.play(s.focus(drawNoon(now(), colours).view, { exact: true, runTime: 1.2 }), ...[juneSaid, sun].map((m) => new FadeOut(m, { runTime: 1.2 })));
-    const notes = await s.action({ add: (st) => drawNoon(st, colours).notes,
-      describe: () => {
-        const st = now(),
-          share = st.noonShare!.june;
+      state: { ...januaryPair, noonShare: { june: juneShare } },
+      draw: (st, ctx) => {
+        const side = sideOf(st, 'June', ctx.look);
+        const { notes, view: [left, bottom, right, top] } = drawNoon(st, ctx.look);
+        // Enlarge Earth and its annotations together, keeping the heading fixed.
+        return new Group(side.drawing, side.ray, notes)
+          .shift([-(left + right) / 2, -(bottom + top) / 2])
+          .scale(16 / (right - left), { aboutPoint: [0, 0] });
+      },
+      describe: st => {
+        const share = st.noonShare!.june;
         return `Close-up on ${st.place} at noon in June: its horizon, the noon sunlight, and the ${degrees(st.june.altitude)} angle between them, ${formulaOf(st)}. A yellow beam lands on a patch of horizon ${(1 / share).toFixed(2)} times its width: per m² of ground, sin ${degrees(st.june.altitude)} = ${share.toFixed(2)} of overhead sunlight`;
       },
     });
 
-    // ------------------------------------------------------------ december
-    yield { id: 'december',
+    const pair = { ...januaryPair, december, noonShare: { june: juneShare, december: decShare } };
+    say('december', {
       title:
         !flat
           ? `December: the same axis, and ${place.name}’s daylight goes ${hours(june.daylight)} to ${hours(december.daylight)}`
@@ -246,30 +214,14 @@ export default production({
               : `Its noon Sun stays below the horizon, so it gets no direct sunlight. `) +
             `Both the longer days and the stronger sunlight fall in ${december.daylight > june.daylight ? 'December' : 'June'}, so ${place.name} receives the most sunlight around then.`
           : `${place.name}’s noon Sun stands at the same ${degrees(december.altitude)}, now to the south, so its noon sunlight stays at ${pct(decShare)} of overhead; its daylight stays at ${hours(december.daylight)}.`),
-    };
-    this.state.december = december;
-    this.state.noonShare = { june: juneShare, december: decShare };
-    // Back to the whole stage: the same Sun and June Earth, with June's daylight again.
-    await this.play(s.focus('all', { runTime: 1 }), new FadeOut(notes), new FadeIn(sun), new FadeIn(juneSaid));
-    const D = solstice('December');
-    yield { add: D.globe, describe: D.describe.drawn };
-    yield { add: D.ray, describe: D.describe.noon };
-    const decSaid = await daylightCallout('December');
-    // Each solstice's noon sunlight per square metre, said under its daylight, from the state's shares.
-    const shareSaid = async (callout: Mobject, month: 'june' | 'december') => {
-      const r = now()[month]!;
-      if (r.altitude <= 0) return;
-      const said = shareNote(callout, now().noonShare![month]!, soft);
-      callout.add(said);
-      await this.play(new FadeIn(said, { runTime: 0.2 }));
-    };
-    await shareSaid(juneSaid, 'june');
-    await shareSaid(decSaid, 'december');
-    const monthsSaid = drawSolsticeMonths(colours);
-    yield { add: monthsSaid, describe: 'June on the right; December on the left' };
-    // The step compares June's daylight with December's, so a phone's tour visits June's line
-    // too, though it did not change; the next step moves on to the other places.
-    const juneDaylight = emphasised(this.find('june-daylight-latitude')!, 'June daylight');
+      state: pair,
+      draw: (st, ctx) => {
+        const right = solstice(st, ctx, 'June');
+        emphasised(right.find('june-daylight-latitude')!, 'June daylight');
+        return new Group(sun(), right, solstice(st, ctx, 'December'), drawSolsticeMonths(ctx.look));
+      },
+      describe: st => `June on the right, December on the left. At ${st.place} the noon Sun moves from ${degrees(st.june.altitude)} to ${degrees(st.december!.altitude)}. Yellow marks the lit part of each circle.`,
+    });
 
     // -------------------------------------------------------------- spread
     // The two noon beams from the globes, set down on one stretch of level ground under them, to scale:
@@ -283,7 +235,8 @@ export default production({
       : null;
     const beamSaid = (month: string, alt: number, patch: number, share: number) =>
       `${month}’s Sun, ${degrees(alt)} up, lays it on ${metres(patch)}: 1 ÷ ${patch.toFixed(2)} = ${pct(share)} of overhead per m²`;
-    yield { id: 'spread',
+    const beams = { ...pair, patch: { june: junePatch, december: decPatch } };
+    say('spread', {
       title:
         decPatch === null
           ? `The same 1 m beam lands on ${metres(junePatch!)} of ground in June; in December the noon Sun is down`
@@ -299,14 +252,11 @@ export default production({
           : longer
             ? `${beamSaid('December', december.altitude, decPatch, decShare)}. At Earth’s average distance both beams carry the same sunlight; ${longer.month}’s spreads it over ${longer.ratio.toFixed(1)} times the ground, so ${pct(longer.from)} per m² falls to ${pct(longer.to)}.`
             : `December’s Sun stands at the same ${degrees(december.altitude)}, so the beam lands on the same ${metres(decPatch)} and the share stays ${pct(decShare)}.`),
-    };
-    emphasised(juneDaylight, null);
-    this.state.patch = { june: junePatch, december: decPatch };
-    await this.play(...[juneSaid, decSaid].map((c) => new FadeOut(c, { runTime: 0.3 })));
-    const spread = await s.action({ add: (st) => drawSpread(st, colours),
-      describe: () => {
-        const st = now(),
-          { june: jp, december: dp } = st.patch!,
+      state: beams,
+      opening: ['spread'],
+      draw: [globes, (st, ctx) => drawSpread(st, ctx.look)],
+      describe: st => {
+        const { june: jp, december: dp } = st.patch!,
           shares = st.noonShare!;
         return (
           `Level ground at ${st.place}, with both noon beams drawn to one scale, each 1 m across: June’s, at ${degrees(st.june.altitude)}, lands on ${metres(jp!)}, ${pct(shares.june)} per m²; ` +
@@ -314,33 +264,27 @@ export default production({
         );
       },
     });
-    s.opening(spread);
 
-    // ------------------------------------------------------------ latitude
-    yield { id: 'latitude',
+    const comparison = { ...beams, daylightTable: {
+      june: Object.fromEntries(places.map(p => [p.name, hours(p.june.daylight)])),
+      december: Object.fromEntries(places.map(p => [p.name, hours(p.december.daylight)])),
+    } };
+    say('latitude', {
       title: `${tromso.name} swings from ${hours(tromso.june.daylight)} to ${hours(tromso.december.daylight)}; ${quito.name} stays at ${hours(quito.june.daylight)}`,
       line: 'Yellow: the lit part of each circle, which latitude sets.',
       caption:
         'Each line follows one place as Earth turns; yellow marks the daylight part. Tromsø’s circle is all day in June and all night in December, while the equator’s is always cut in half. London and Sydney sit between those extremes. These ideal day lengths count the Sun’s centre above a flat horizon, leaving out atmospheric bending and local terrain.',
-    };
-    // `daylightTable`: each place's daylight at each solstice, as the tables print it.
-    const daylightTable = {
-      june: Object.fromEntries(places.map(p => [p.name, hours(p.june.daylight)])),
-      december: Object.fromEntries(places.map(p => [p.name, hours(p.december.daylight)])),
-    };
-    await this.play(new FadeOut(spread, { runTime: 0.3 }));
-    const extra = drawLatitudeCircles(places.map(p => ({ ...p, here: p === place })), soft);
-    yield { state: { ...this.state, daylightTable }, runTime: 0.3 };
-    yield { add: extra,
-      describe: 'The other places’ latitude circles on both views, yellow where lit',
-    };
-    // Each table sits under its globe and describes its own marked row.
-    for (const [month, title, centre] of [['june', 'June', JUNE_C], ['december', 'December', DEC_C]] as const) {
-      await s.card(st => ({
-        key: `${month}-daylight-table`, rows: Object.entries(field(st, 'daylightTable')[month]),
-        title, at: tableBox(centre), size: 0.27, align: 'top', direction: 'ltr', lit: { row: st.place },
-      }));
-    }
+      state: comparison,
+      draw: [globes, (st, ctx) => {
+        const circles = drawLatitudeCircles(places.map(p => ({ ...p, here: p.name === st.place })), ctx.look.soft);
+        const table = (month: 'june' | 'december') => card(ctx, Object.entries(st.daylightTable![month]), {
+          key: `${month}-daylight-table`, title: month === 'june' ? 'June' : 'December',
+          at: tableBox(month === 'june' ? JUNE_C : DEC_C), size: 0.27, align: 'top', direction: 'ltr', lit: { row: st.place },
+        });
+        return new Group(circles, table('june'), table('december'));
+      }],
+      describe: st => `Latitude circles on both globes, yellow where lit. The heavier line follows ${st.place}.`,
+    });
 
     // ---------------------------------------------------------------- year
     // A native chart of the model itself: `plot` samples daylightAt for this
@@ -352,7 +296,9 @@ export default production({
       shortest = Math.min(...days);
     const noTilt = sunlight(place.lat, 0).daylight;
     const lengths = ['Under 12 hours', '12 hours', 'Over 12 hours'];
-    yield { id: 'year',
+    const events = EVENTS.map(e => ({ name: e.name, hours: daylightOn(place.lat, e.day) }));
+    const annual = { ...comparison, daylight: year, polarDay, polarNight, events };
+    say('year', {
       title: `${place.name}’s daylight through the year`,
       predict: {
         prompt: `Without axial tilt, how much daylight would ${place.name} get in June?`,
@@ -377,67 +323,32 @@ export default production({
                 : `${place.name}’s day grows from ${hours(shortest)} at the December solstice to ${hours(longest)} at the June solstice.`) +
               ` The dimension on the right measures the gap, ${hours(tenths(longest) - tenths(shortest))}.`) +
         ' Earth is nearest the Sun in early January, two weeks after the December solstice.',
-    };
-    this.state.daylight = year;
-    this.state.polarDay = polarDay;
-    this.state.polarNight = polarNight;
-    // `events`: the model's day length at each solstice and equinox, which the chart marks.
-    this.state.events = EVENTS.map((e) => ({ name: e.name, hours: daylightOn(place.lat, e.day) }));
-    const { axes, months } = drawDaylightAxes(colours);
-    yield { draw: [axes, months], runTime: 0, describe: 'A chart of daylight in hours, 0 to 24, through the months January to December' };
-    await this.play(new Create(axes), new FadeIn(months), { runTime: 2 });
-    const curve = drawYearCurve(axes, daylightAt(now().latitude));
-    // The model's curve, drawn by pen across the year.
-    const drawnCurve = await s.sketch(curve, {
-      tool: 'pen',
-      runTime: 2,
-      describe:
-        `${place.name}’s daylight through the year, ` +
-        (longest - shortest < 0.05 ? `flat at ${hours(longest)}` : `from ${hours(shortest)} to ${hours(longest)}`) +
-        (polarDay ? `, flat at 24 h for ${polarDay} days and at 0 h for ${polarNight}` : ''),
+      stateAt: through => ({ ...annual, through }), runTime: 3,
+      draw: (st, ctx) => {
+        const { axes, picture } = chart(st, ctx);
+        const { soft } = ctx.look;
+        const measurements = new Group(drawGuides(axes, EVENTS, ctx.look), drawEventMarks(axes, st.events!, EVENTS, ctx.look));
+        if (st.polarDay) {
+          const lit = days.flatMap((d, i) => d >= 24 ? [i] : []);
+          measurements.add(dimension(ctx, axes.c2p(xOn(lit[0]!), 24), axes.c2p(xOn(lit.at(-1)!), 24), `${st.polarDay} days`, {
+            offset: -0.6, size: 0.22,
+          }));
+          if (st.polarNight) measurements.add(callout(ctx, axes.c2p(xOn(EVENTS[3].day), 0), `${st.polarNight} days at 0 h`, {
+            side: 'above', gap: 1.1, size: 0.22,
+          }));
+        } else if (!flat) {
+          // Subtract the hours as printed, so a reader can check the dimension.
+          const spread = hours(tenths(longest) - tenths(shortest));
+          measurements.add(drawLevels(axes, days, shortest, longest, soft),
+            dimension(ctx, axes.c2p(LEVEL_X, shortest), axes.c2p(LEVEL_X, longest), `longest − shortest: ${spread}`, { offset: -0.05, size: 0.22 }));
+        }
+        return picture.add(measurements.setOpacity(Math.max(0, 5 * st.through! - 4)));
+      },
+      describe: st => `Daylight on a scale from 0 to 24 hours, January to December, ${place.name}. ` +
+        (flat ? 'Flat at 12 h.' : `From ${hours(shortest)} to ${hours(longest)}.`) +
+        (polarDay ? ` The curve is flat at 24 h for ${polarDay} days and at 0 h for ${polarNight}.` : '') +
+        ` Dashed guides mark ${st.events!.map(e => `${e.name} ${hours(e.hours)}`).join(', ')}.`,
     });
-    keyed(drawnCurve, 'daylight-curve');
-    // Solstices and equinoxes: a guide and a name at each, fixed by the calendar, and the model's day
-    // length there, a view of the state's events.
-    const guides = drawGuides(axes, EVENTS, colours);
-    s.keep(guides, {
-      describe: 'Dashed lines at the March and September equinoxes and the June and December solstices',
-    });
-    await this.play(new FadeIn(guides));
-    const marks = await s.action({ add: st => drawEventMarks(axes, field(st, 'events'), EVENTS, colours),
-      describe: () => `The curve’s value on those days: ${now().events!.map((e) => `${e.name} ${hours(e.hours)}`).join(', ')}` });
-    // The year's counts, said on the curve: how long it stays at 24 h and at 0 h, or how far
-    // its longest day stands above its shortest.
-    const said: Mobject[] = [];
-    if (polarDay) {
-      const lit = days.flatMap((d, i) => (d >= 24 ? [i] : [])),
-        top = axes.c2p(0, 24)[1];
-      const polar = s.keep(
-        dimension(s.drawing, [axes.c2p(xOn(lit[0]!), 24)[0], top], [axes.c2p(xOn(lit.at(-1)!), 24)[0], top], `${now().polarDay} days`, {
-          offset: -0.6,
-          size: 0.22,
-        }),
-      );
-      await this.play(new Create(polar, { runTime: 0.6, lagRatio: 0.1 }));
-      said.push(polar);
-      if (polarNight) {
-        const night = s.keep(callout(s.drawing, axes.c2p(xOn(EVENTS[3].day), 0), `${now().polarNight} days at 0 h`, { side: 'above', gap: 1.1, size: 0.22 }));
-        await this.play(new Create(night, { runTime: 0.6, lagRatio: 0.15 }));
-        said.push(night);
-      }
-    } else if (longest - shortest >= 0.05) {
-      // From the hours as printed, so the label is the difference the reader can take.
-      const spread = hours(tenths(longest) - tenths(shortest));
-      const levels = drawLevels(axes, days, shortest, longest, soft);
-      yield { add: levels,
-        describe: `Dashed lines from the shortest day, ${hours(shortest)}, and the longest, ${hours(longest)}, to the right of the chart`,
-      };
-      const between = s.keep(
-        dimension(s.drawing, axes.c2p(LEVEL_X, shortest), axes.c2p(LEVEL_X, longest), `longest − shortest: ${spread}`, { offset: -0.05, size: 0.22 }),
-      );
-      await this.play(new Create(between, { runTime: 0.6, lagRatio: 0.1 }));
-      said.push(levels, between);
-    }
 
     // ------------------------------------------------------------ distance
     // The orbit's distance through the year, in average distances: nearest in early January.
@@ -448,7 +359,7 @@ export default production({
       stronger = Math.round(((farthest / nearest) ** 2 - 1) * 100);
     const shares = [juneShare, decShare].sort((a, b) => a - b);
     const distanceSaid = `Without tilt, half of ${place.name}’s circle stays lit, giving it ${hours(noTilt)} year-round. At equal angles January sunlight is about ${stronger}% stronger than July sunlight.`;
-    yield { id: 'distance',
+    say('distance', {
       title:
         place.lat !== 0
           ? `15 January: ${hours(year[0]!)} of daylight in ${place.name}, ${hours(mirror[0]!)} at ${latitudeName(-place.lat)}`
@@ -461,49 +372,22 @@ export default production({
         place.lat !== 0
           ? `${distanceSaid} Find the opening pair of day lengths on the curves at 15 January. ${place.name} gets ${hours(year[0]!)} and ${latitudeName(-place.lat)} gets ${hours(mirror[0]!)}. Both share the same distance from the Sun. The daylight gap comes from tilt.`
           : `${distanceSaid} Even with tilt, the equator has ${hours(year[0]!)} of daylight and the same noon Sun height at both solstices. Compare 15 January in London (${hours(north)}) and Sydney (${hours(january(sydney.lat))}).`,
-    };
-    // `mirror`: the same model at the mirrored latitude, month by month.
-    this.state.mirror = mirror;
-    this.state.distance = { nearest, farthest };
-    this.state.bars = { tilt: shares as [number, number], distance: [1 / farthest ** 2, 1 / nearest ** 2] };
-    await this.play(...[...said, marks, guides].map((m) => new FadeOut(m, { runTime: 0.3 })));
-    // The same model at the mirrored latitude: the other hemisphere on the same days.
-    // Show both January dots on the same beat, once both curves are in place.
-    const { own, other, point, opposite } = drawMirror(axes, place.name, place.lat, mirror[0]!, daylightAt, soft);
-    const marker = drawJanuaryMarker(axes, year[0]!);
-    if (other) {
-      s.keep(own, other, point, opposite, {
-        describe: `The same model at ${latitudeName(-place.lat)}, ${place.name}’s curve turned upside down: ${hours(mirror[0]!)} on 15 January`,
-      });
-      await this.play(new Create(other), new FadeIn(own), { runTime: 1.5 });
-      await this.play(new FadeIn(opposite));
-    } else {
-      s.keep(own, { describe: `${place.name}’s curve named at its end` });
-      await this.play(new FadeIn(own));
-    }
-    s.keep(marker, { describe: `15 January marked on the chart at ${hours(year[0]!)}` });
-    await this.play(new FadeIn(marker), ...(point ? [new FadeIn(point)] : []));
-    // The January values, said beside their dots on tags that read over the curves: a view of the
-    // state's daylight and its mirror.
-    yield { add: (st, drawing) => drawTags(st, axes, drawing.look.paper),
-      describe: () => {
-        const st = now(),
-          days = st.daylight!;
-        return st.latitude !== 0
-          ? `Beside the 15 January dots: ${st.place} ${hours(days[0]!)}, ${latitudeName(-st.latitude)} ${hours(st.mirror![0]!)}`
-          : `${st.place} on 15 January, ${hours(days[0]!)}, and on 15 July, ${hours(days[6]!)}`;
+      state: { ...annual, mirror, distance: { nearest, farthest },
+        bars: { tilt: shares as [number, number], distance: [1 / farthest ** 2, 1 / nearest ** 2] } },
+      draw: (st, ctx) => {
+        const { axes, picture } = chart(st, ctx);
+        const { own, other, point, opposite } = drawMirror(axes, st.place, st.latitude, st.mirror![0]!, daylightAt, ctx.look.soft);
+        if (other) picture.add(other, point, opposite);
+        return picture.add(own, drawJanuaryMarker(axes, st.daylight![0]!), drawTags(st, axes, ctx.look.paper), drawBars(st, ctx.look).bars);
       },
-    };
-    // The two causes on one scale, beside the chart: sunlight falls off as 1 / distance². A view of the
-    // state's bars.
-    yield { add: (st) => drawBars(st, colours).bars,
-      describe: () => {
-        const st = now(),
-          { lowMonth, highMonth } = drawBars(st, colours),
-          [low, high] = st.bars!.tilt,
-          [july, january] = st.bars!.distance;
-        return `Two bars on one scale of sunlight per square metre, in percent of an overhead Sun: the tilt moves ${st.place}’s noon sunlight from ${pct(low)} in ${lowMonth} to ${pct(high)} in ${highMonth}; the distance moves an overhead Sun’s from ${pct(july)} in July to ${pct(january)} in January, ${stronger}% more`;
+      describe: st => {
+        const [low, high] = st.bars!.tilt, [july, january] = st.bars!.distance;
+        const [lowMonth, highMonth] = st.noonShare!.june <= st.noonShare!.december! ? ['June', 'December'] : ['December', 'June'];
+        return (st.latitude !== 0
+          ? `Beside the 15 January dots: ${st.place} ${hours(st.daylight![0]!)}, ${latitudeName(-st.latitude)} ${hours(st.mirror![0]!)}`
+          : `${st.place} on 15 January, ${hours(st.daylight![0]!)}, and on 15 July, ${hours(st.daylight![6]!)}`) +
+          `. Two bars on one scale of sunlight per square metre, in percent of an overhead Sun. Tilt moves ${st.place}’s noon sunlight from ${pct(low)} in ${lowMonth} to ${pct(high)} in ${highMonth}. Distance moves an overhead Sun’s from ${pct(july)} in July to ${pct(january)} in January, ${stronger}% more.`;
       },
-    };
+    });
   },
 });

@@ -1,5 +1,5 @@
 import { keyed } from '../../../src/index.ts';
-import { production } from '../lib/production.ts';
+import { explain } from '../../../explain/index.ts';
 import {
   POSITIONS,
   CAPACITY,
@@ -36,7 +36,7 @@ function rowSum(jump: number): string {
   return `${jump} = ${runs.map(run => run.sub.electrons).join(' + ')}`;
 }
 
-export default production({
+export default explain({
   meta: {
     player: { minStageWidth: 880 },
     sources: [
@@ -65,8 +65,8 @@ export default production({
     const z = atomicNumber(symbol);
     return { element: symbol, z, group: POSITIONS[z - 1]!.group!, note: 'column' };
   },
-  async *construct(s) {
-    const answer = s.answer;
+  narrative(say) {
+    const answer = this.answer;
     const symbol = ELEMENTS.find(s => s === this.state.element)!;
     const { z, group } = this.state;
     const name = nameOf(symbol),
@@ -103,21 +103,19 @@ export default production({
 
     // ---- 1. the column: a puzzle to predict ------------------------------------------
     const distinct = [...new Set(jumps)].sort((a, b) => a - b);
-    yield { id: 'column',
+    say('column', {
       title: `Why are the jumps down ${name}’s column uneven?`,
       line: `Predict: what makes the jumps down the column ${list(distinct.map(String))}?`,
       // Each jump is a row length the filling rule makes, so rows lower down are longer; the next step shows the rows.
       predict: { options: ['Longer rows lower down', 'Missing elements', 'Heavier atoms'], answer: jumps.every((j) => ROW_CELLS.includes(j)) ? 'Longer rows lower down' : 'Missing elements' },
       caption: `${Name} is element ${z} in group ${group}. The elements below one another look evenly spaced, yet the jumps in atomic number down this column are ${list(jumps.map(String))}. Each jump counts a stretch of the table that we have folded into rows.`,
-    };
-    this.state = { ...base, note: 'column', band: true, members: members.map((m) => m.z), gaps: jumps };
-    // Both pictures are drawn from this.state, so every resting picture is the state it shows.
-    yield { add: [
-      keyed((state: PeriodicState) => drawTable(state, followed), 'periodic:table'),
-      keyed((state: PeriodicState) => drawNotes(state, followed), 'periodic:notes'),
-    ], runTime: 0.8, describe: () => sayPeriodic(this.state, followed) };
-    const show = (state: PeriodicState, runTime: number) =>
-      s.action({ state, runTime, match: samePlace, staged: false });
+      state: { ...base, note: 'column', band: true, members: members.map((m) => m.z), gaps: jumps },
+      draw: [
+        keyed((state: PeriodicState) => drawTable(state, followed), 'periodic:table'),
+        keyed((state: PeriodicState) => drawNotes(state, followed), 'periodic:notes'),
+      ],
+      describe: (state: PeriodicState) => sayPeriodic(state, followed),
+    });
 
     // ---- 2. fill: every electron in order, the runs laid side by side in rows -------------
     const own = filling.map((sub) => sub.electrons);
@@ -138,7 +136,20 @@ export default production({
     const longRows = members.slice(-2);
     const middle = CAPACITY.s + CAPACITY.f;
     const options = [landed, middle, last.l === 's' ? ROW_CELLS.at(-1)! : position].map(ordinal);
-    yield { id: 'fill',
+    // Pause at the selected element even when it only partly fills a run.
+    const stops = RUNS.flatMap(run => run.from <= z && z < run.to ? [z, run.to] : [run.to]);
+    const fillAt = (t: number): PeriodicState => {
+      const progress = t * stops.length;
+      const index = Math.min(stops.length - 1, Math.floor(progress));
+      const lit = stops[index]!;
+      return {
+        ...base, note: 'fill', layout: 'rows', lit, filling: configText(filling),
+        runs: own,
+        ...(t < 1 ? { revealing: { after: stops[index - 1] ?? 0, opacity: Math.min(1, 1.5 * (progress - index)) } } : {}),
+        ...(lit === POSITIONS.length ? { rows: ROW_CELLS } : {}),
+      };
+    };
+    say('fill', {
       title: 'One electron per cell, in runs laid side by side',
       line: `Find ${symbol} in row ${here.period}. Its column has jumps of ${list(distinct.map(String))}.`,
       predict: {
@@ -147,24 +158,8 @@ export default production({
         answer: place,
       },
       caption: `Atomic number counts electrons in a neutral atom. Here every full run is 2, 6, 10 or 14 long. ${ownRuns} Runs of 2 start rows of ${list(ROW_CELLS.map(String))} cells, so every jump down the selected column is one of those row lengths. Where does grouping pairs put helium?`,
-    };
-    {
-      const fillState = (lit: number, runs: number, done: boolean): PeriodicState => ({
-        ...base,
-        note: 'fill',
-        layout: 'rows',
-        lit,
-        filling: configText(filling),
-        runs: own.slice(0, runs),
-        ...(done ? { rows: ROW_CELLS } : {}),
-      });
-      for (const [i, run] of RUNS.entries()) {
-        // The scenario's last run stops at its own electron first.
-        if (run.from <= z && z < run.to) await show(fillState(z, own.length, false), 0.6);
-        await show(fillState(run.to, Math.min(own.length, i + 1), false), run.to <= z ? Math.min(0.75, 0.25 + run.sub.electrons * 0.05) : 0.2);
-      }
-      await show(fillState(POSITIONS.length, own.length, true), 0.6);
-    }
+      stateAt: fillAt, runTime: stops.length * 0.24,
+    });
 
     // ---- 3. stack: runs of one length share columns, and the table appears --------------
     const landingRun = `${Name}’s last electron: ${ordinal(last.electrons)} of a run of ${CAPACITY[last.l]}, column ${sum}`;
@@ -218,7 +213,8 @@ export default production({
         family: 'From neon to radon, each noble gas ends in s² p⁶, a full s and p subshell; helium’s 1s² is shorter because shell 1 has no p subshell. Neon and argon count 8, ten short of their column, because rows 2 and 3 have no d run; from krypton on the count is 18.',
       },
     }[symbol];
-    yield { id: 'stack',
+    say('stack', {
+      match: samePlace, staged: false, runTime: 2.4,
       title: 'Stack runs of one length in the same columns',
       line: 'Three dots mark helium above beryllium on the left and neon on the right.',
       predict: {
@@ -226,73 +222,76 @@ export default production({
         options: ['Beryllium', 'Neon'],
         answer: counted(listed(10), 10) === CAPACITY.s + CAPACITY.p ? 'Neon' : 'Beryllium',
       },
-      caption: `Slide every run of 6 to the right edge and every run of 10 into the middle. Width puts helium over beryllium. Grouping full outer shells together would put helium over neon. ${answer}. ${example.stack}`,
-    };
-    await show({
-      ...base,
-      note: 'stack',
-      lit: POSITIONS.length,
-      blocks: true,
-      helium: 'over-be',
-      slid: true,
-      strip: 'runs',
-      landed,
-      landingRun,
-    }, 2.4);
+      caption: `Slide every run of 6 to the right edge and every run of 10 into the middle. Count back six cells from the right. Even an eight-element row starts that run in column 13, leaving ten places empty after its first pair. Width puts helium over beryllium. Grouping full outer shells together would put helium over neon. ${answer}. ${example.stack}`,
+      state: {
+        ...base,
+        note: 'stack',
+        lit: POSITIONS.length,
+        blocks: true,
+        helium: 'over-be',
+        slid: true,
+        strip: 'runs',
+        landed,
+        landingRun,
+      },
+    });
 
     // Name only what the picture now needs; configuration machinery stays in the details.
-    yield { id: 'names',
+    say('names', {
+      match: samePlace, staged: false, runTime: 1.2,
       title: 'Helium finishes a shell, just like neon',
       line: 'Run width puts He over Be. A full outer shell puts He over Ne.',
       caption: `At He?, helium and beryllium line up because both fill a run of two. Beryllium still has six empty places in shell 2. Neon fills those too. Two electrons fill helium’s entire first shell. Each run is a subshell. In neon’s 2s² 2p⁶, the leading 2 names the shell and the raised numbers count the electrons. Helium resembles beryllium by subshell and neon by complete shell.`,
-    };
-    await show({ ...base, note: 'names', blocks: true, lit: POSITIONS.length, strip: 'named', helium: 'over-ne', ghost: true, capacity: CAPACITY }, 1.2);
+      state: { ...base, note: 'names', blocks: true, lit: POSITIONS.length, strip: 'named', helium: 'over-ne', ghost: true, capacity: CAPACITY },
+    });
 
     // ---- 4. blocks: the runs named as subshells, and their order ----------------------------
-    yield { id: 'blocks',
+    say('blocks', {
+      match: samePlace, staged: false, runTime: 1.2,
       kind: 'detail',
       title: `Which run fills next: ${name}’s ${z} electrons in order`,
       line: `The solid cells are ${name}’s ${z} electrons, in the order they fill.`,
       caption: `Subshells fill lowest n + l first, where n is the shell and l runs from 0 for s to 3 for f, and lower n first on a tie: Madelung’s empirical rule, which NIST’s reference configurations follow for ${RULE_MATCHES} of the first ${NIST_UP_TO} elements. ${example.blocks}`,
-    };
-    await show({
-      ...base,
-      note: 'blocks',
-      band: true,
-      lit: POSITIONS.length,
-      trail: z,
-      core,
-      coreSymbol,
-      strip: 'named',
-      capacity: CAPACITY,
-      ruleMatches: RULE_MATCHES,
-      block: here.block,
-      landed,
-      landing: example.landing,
-      count: here.count,
-      adjustment: here.adjustment,
-      listed: shorthand(actual, z),
-      listedCount: counted(actual, z),
-      ghost: symbol === 'He',
-    }, 1.2);
-    s.opening('periodic:notes');
+      state: {
+        ...base,
+        note: 'blocks',
+        band: true,
+        lit: POSITIONS.length,
+        trail: z,
+        core,
+        coreSymbol,
+        strip: 'named',
+        capacity: CAPACITY,
+        ruleMatches: RULE_MATCHES,
+        block: here.block,
+        landed,
+        landing: example.landing,
+        count: here.count,
+        adjustment: here.adjustment,
+        listed: shorthand(actual, z),
+        listedCount: counted(actual, z),
+        ghost: symbol === 'He',
+      },
+      opening: ['periodic:notes'],
+    });
 
     // ---- 5. the family: the jumps, explained --------------------------------------------
-    yield { id: 'family',
+    say('family', {
+      match: samePlace, staged: false, runTime: 1,
       kind: 'detail',
       title: example.title,
       line: `Each jump is a row: ${distinct.map(rowSum).join(', ')}.`,
       caption: `Each badge counts the electrons after the noble gas that closes the row above (every electron, in row 1), leaving out f electrons. ${example.family}`,
-    };
-    await show({
-      ...base,
-      note: 'family',
-      band: true,
-      lit: z,
-      core,
-      blocks: true,
-      strip: 'named',
-      family: family.map((m) => ({ symbol: m.symbol, config: m.config, count: m.count })),
-    }, 1);
+      state: {
+        ...base,
+        note: 'family',
+        band: true,
+        lit: z,
+        core,
+        blocks: true,
+        strip: 'named',
+        family: family.map((m) => ({ symbol: m.symbol, config: m.config, count: m.count })),
+      },
+    });
   },
 });

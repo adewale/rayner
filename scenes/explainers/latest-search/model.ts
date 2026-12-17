@@ -149,6 +149,32 @@ export const REPLIES = [
   { ticket: 1, query: TYPED.A, hits: 2 },
 ];
 
+// The story can replay a fixed schedule synchronously. The fidelity checks run
+// the same schedule through createSearch with real promises.
+export function repeatedPages() {
+  const latest = REPLIES.find(r => r.ticket === REPLIES.length)!;
+  let byText: number | null = null, byTicket: number | null = null;
+  return REPLIES.map(reply => {
+    if (reply.query === latest.query) byText = reply.hits;
+    if (reply.ticket === latest.ticket) byTicket = reply.hits;
+    return { ...reply, byText, byTicket };
+  });
+}
+
+export function searchSchedule(order: CompletionOrder) {
+  const done: [Query, Query] = order === 'new-first' ? ['B', 'A'] : ['A', 'B'];
+  const events: RaceEvent[] = ['start A', 'start B', `${done[0]} lands`, `${done[1]} lands`];
+  const snapshots = (guarded: boolean) => done.map((query, i): SearchSnapshot => {
+    const { page, writes } = raceReplay(guarded, events.slice(0, 3 + i));
+    return { event: `${query} completed`, active: 'B', shown: page, completed: done.slice(0, i + 1), writes };
+  });
+  const lifetimes = raceLifetimes(raceReplay(false, events)).map(({ query, start, land }) => {
+    if (land === null) throw new Error('Both searches must finish in the selected schedule');
+    return { query, start, land };
+  });
+  return { events, done, lifetimes, off: snapshots(false), on: snapshots(true) };
+}
+
 /** Compare a query-text check with the real ticket handler after each reply. */
 export async function repeatSearch(replies: readonly (typeof REPLIES)[number][] = REPLIES) {
   let byText: number | null = null;

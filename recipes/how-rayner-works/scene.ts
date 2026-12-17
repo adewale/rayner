@@ -44,7 +44,7 @@ export default explain({
     });
     say('frame', {
       draw: [original, rearranged], title: `The whole frame covers ${frame}`, shown: { focus: 'pieces' },
-      caption: `Each edge of the frame measures ${a} + ${b}. So ${frame} counts the four triangles as well as the tilted square. To measure just the gap, we’ll keep the original on the left and rearrange the triangles in a copy on the right.`,
+      caption: `Each edge of the frame measures ${a} + ${b}. So ${frame} counts the four triangles as well as the tilted square. Each triangle covers half of ${a} × ${b}, so the four cover ${2 * a * b}. Predict the area left over. Keep the left frame as a check while we slide the pieces on the right.`,
     });
     say('slide', {
       title: 'One pair makes a rectangle', change: { slide: 1 }, runTime: 2,

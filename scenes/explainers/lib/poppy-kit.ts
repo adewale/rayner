@@ -3,7 +3,7 @@ import type { Mobject, Style, Vec } from '../../../src/index.ts';
 // The series' measures, words, parts and choreography are rayner/drawing's; this file adds the Poppy palette and objects.
 import { TYPE, STROKE, SPACE, MARGIN, PLATE_HEIGHT, RADIUS as KIT_RADIUS, label, addAll, connector, plate, route, flight, pass, carry, beats as kitBeats, emphasised } from '../../../explain/drawing.ts';
 import type { LabelOptions, Parts, Beat, BeatsOptions, FlightTiming } from '../../../explain/drawing.ts';
-import { isRefusal, type Choreography, type DrawContext, type Machine, type Refusal } from '../../../explain/index.ts';
+import { isRefusal, type Choreography, type DrawContext, type Refusal } from '../../../explain/index.ts';
 
 /** State zero and each subsequent state, using the same model events as the animation. */
 export function storyStates<S extends object, E extends string>(
@@ -16,25 +16,6 @@ export function storyStates<S extends object, E extends string>(
     states.push(state);
   }
   return states;
-}
-
-/**
- * Each step plays one event or a group such as a 403 followed by a retry.
- * Lookahead includes every event, even the intermediate answers within one step.
- */
-export function storyPlayer<S extends object, E extends string>(machine: Machine<S, E>, steps: readonly (E | readonly E[])[]) {
-  const groups = steps.map(step => typeof step === 'string' ? [step] : [...step]);
-  if (groups.some(group => group.length === 0)) throw new RangeError('a story step needs an event');
-  const after = machine.preview(groups.flat());
-  let played = 0;
-  async function play() {
-    if (arguments.length) throw new RangeError('Group events in the story and call play() without a count');
-    const group = groups[played];
-    if (!group) throw new RangeError('No steps left in the story');
-    await machine.sendSequence(group);
-    played++;
-  }
-  return { after, play };
 }
 
 /*

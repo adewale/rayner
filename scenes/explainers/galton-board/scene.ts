@@ -182,7 +182,7 @@ export default explain({
     say('orders', {
       title: `${short.length} routes, one destination`,
       line: 'Move R one place earlier each time.',
-      caption: 'LLR, LRL and RLL all reach the second bin. In LRL and RLL the paths meet again after two turns. From there the ball has the same choices. On a deeper board those little reunions give each bin a whole family of routes.',
+      caption: 'LLR, LRL and RLL all reach the second bin. In LRL and RLL the paths meet again after two turns. Cover the top two rows. Can you still tell which of those two routes the ball took? Both finish with the same left turn, so the count at that bin must include both histories.',
       example: small,
       draw: (st, d) => new Group(drawBoard(d, st.rows),
         ...st.routes.map(route => keyed(routePath(route, { stroke: d.look.emphasis, strokeWidth: 0.055 }), route.join(''))),

@@ -1,5 +1,6 @@
 import { Group } from '../../../src/index.ts';
-import { production } from '../lib/production.ts';
+import { explain } from '../../../explain/index.ts';
+import { illustrate } from '../lib/production.ts';
 import { card } from '../../../explain/drawing.ts';
 import type { DiagramPicture } from '../../../explain/index.ts';
 import { SINGLES, WRAPS, INNERS, OPENING, OPENING_TYPE, build, nameOf, layer, threads } from './model.ts';
@@ -39,7 +40,7 @@ interface SendSyncState {
 // At any one stop there is a chart or a code panel, never two of either.
 type SendSyncShown = DiagramPicture & { focus?: { lines: [number, number]; as: string } };
 
-export default production({
+export default explain({
   meta: {
     sources: [
       RUST + 'alloc/src/sync.rs#L284-L286',
@@ -81,226 +82,82 @@ export default production({
   style: 'hand-drawn', headingSize: 0.6,
   model: (): SendSyncState => ({}),
   shown: {} as SendSyncShown,
-  async *construct(s, options) {
-    const answer = s.answer;
-    const values = options;
-    const wrapper = values.wrapper,
-      inner = values.inner;
-
-    /** Lines of text at the reader's size, wrapped to the right column, from `top` down. */
-    const lines = (rows: readonly (string | { text: string; head: true })[], top: number) => columnLines(rows, top, s.look);
-    /**
-     * A small map of the four quadrants under the right column, the one in view filled, so a close-up
-     * of one quadrant keeps its place in the 2 × 2.
-     */
-    const locator = async (here: Quadrant) => {
-      this.state.here = here;
-      await s.action({ add: (state, drawing) => quadrantMap(field(state, 'here'), drawing.look),
-        describe: () => `Map of the four quadrants, “${QUADRANT[field(this.state, 'here')]}” filled`
-      });
-    };
-    const zoom = (q: Quadrant) => [`plate:${q}`];
-    // A point's model layer supplies its position, two answers and the locator together.
-    const start = async (points: Layer[], reveal?: string[]) => {
-      this.shown = {};
-      const source = chart(points.map(p => ({ name: p.name, q: p.quadrant })));
-      const d = await s.action({ draw: s.show({ source }, { box: LEFT, ...(reveal ? { build: 'frame' as const } : {}) }) });
-      if (reveal) await d.reveal(reveal);
-      s.diagramView(d, (_, shown) => shown);
-      return d;
-    };
-    type MapView = Awaited<ReturnType<typeof start>>;
-    // The refusal and the reader's chosen wrappers use the same two moves. Rename
-    // the value in place, then move it only if the wrapper changes its quadrant.
-    const wrap = async (inside: Layer, outside: Layer, previous?: MapView) => {
-      const d = previous ?? await start([inside]);
-      if (previous) {
-        await s.action({ shown: {} });
-      }
-      const from = previous ? valueName(inside.name) : inside.name;
-      const to = valueName(outside.name);
-      const at = (q: Quadrant) => ({ source: chart([{ name: to, q }]) });
-      await s.liveDiagram(d, async () => {
-        await d.morph(at(inside.quadrant), { ops: [{ kind: 'rename_point', from, to }] });
-        if (outside.quadrant !== inside.quadrant) {
-          const [x, y] = SPOT[outside.quadrant];
-          await d.morph(at(outside.quadrant), { ops: [{ kind: 'move_point', label: to, x, y }] });
-        }
-        await d.enlarge(zoom(outside.quadrant), { zoom: ZOOM });
-      });
-      return d;
-    };
-    /** A point's two answers, said on the point, with the column's words and the map beside the chart. */
-    const tell = async (
-      point: Layer,
-      // Words drawn from the state are a view of it; fixed words are just words.
-      words: readonly string[] | ((st: SendSyncState) => readonly string[]),
-    ) => {
-      await s.action({ shown: { ...this.shown, notes: [{
-        id: `point:${point.name}:label`, text: `Send: ${yesNo(point.send)}, Sync: ${yesNo(point.sync)}`, side: 'below', size: SIZE,
-      }] } });
-      await s.action({ add: typeof words === 'function'
-        ? (state) => new Group(...lines(words(state), RIGHT[3]))
-        : new Group(...lines(words, RIGHT[3])) });
-      await locator(point.quadrant);
-    };
-
+  narrative(say, options) {
+    const answer = this.answer;
+    const { wrapper, inner } = options;
     // ------------------------------------------------------------------ the refused program
     // The opening is the same in every scenario: the Arc<Cell<i32>> rustc refuses. The setting picks
     // the type built at the end.
     const opening = build('arc', 'cell'),
       openRun = threads('arc', 'cell');
     const [cellLayer, arcCell] = opening as [Layer, Layer];
-    if (openRun.spawnMove || nameOf(OPENING_TYPE) !== arcCell.name)
-      throw new Error('The opening program must be one the model says rustc refuses');
-    yield { id: 'spawn',
+    say('spawn', {
       title: 'rustc refuses to send this Arc to another thread',
       line: 'Predict: isn’t Arc the thread-safe pointer? Why is x refused?',
       // functions.rs:125-129: spawn needs F: Send + 'static. The error lines are rustc's, checked in
       // model.test.ts.
       caption: 'Two threads can own pointers to the same value through Arc. Here the value is a Cell<i32>. Moving one pointer into a new thread leaves the other owner free to use the very same Cell. That is why error E0277 mentions both Send, required for the move, and Sync, missing from Cell<i32>.',
-    };
-    await s.code((_, sh) => ({
-      key: 'opener', lit: sh.focus, at: [-7.8, -3.6, 7.8, 2.75], size: SIZE,
-      lines: [
-        ...OPENING,
-        // rustc's lines, wrapped to the reader's size.
-        'error[E0277]: `Cell<i32>` cannot be shared',
-        '              between threads safely',
-        '= help: the trait `Sync` is not implemented',
-        '        for `Cell<i32>`',
-        '= note: required for `Arc<Cell<i32>>` to',
-        '        implement `Send`',
-      ],
-    }));
-    yield { shown: { ...this.shown, focus: { lines: [OPENING.length + 2, OPENING.length + 5] as [number, number], as: 'the two traits' } } };
-    this.state.opening = openRun;
-
+    });
     // ------------------------------------------------------------------ the two questions
     // A type's quadrant as a prediction's options, answered by the model's Send and Sync.
     const QUADRANTS = [QUADRANT[1], QUADRANT[4], QUADRANT[2], QUADRANT[3]];
     const quadrant = (point: Layer) => QUADRANTS.indexOf(QUADRANT[point.quadrant]);
-    yield { id: 'questions',
+    say('questions', {
       title: 'Moving a value can leave it shared',
       line: 'A closure takes Cell<i32> by value or by shared reference. Which works?',
       predict: { options: QUADRANTS, answer: quadrant(cellLayer) },
       caption:
         'thread::spawn needs everything its closure owns to be Send: safe to move to another thread. Sync covers shared access through &T. The standard library defines T as Sync exactly when &T is Send. rustc answers both questions for a type, so the type lands in one of four quadrants.',
-    };
-    const singles = SINGLES.map(layer);
-    const labels = Object.keys(QUADRANT).map(q => `quadrant-label:${q}`);
-    const parts = (point: Layer) => [`point:${point.name}`, `point:${point.name}:label`];
-    let map = await start(singles, labels);
-    yield { add: lines(
-        [
-          { text: 'Send', head: true },
-          'Can a value move to another thread?',
-          { text: 'Sync', head: true },
-          'Can two threads share a &T to it at once?',
-        ],
-        RIGHT[3],
-      ) };
-    this.state.singles = Object.fromEntries(singles.map((p) => [p.name, { send: p.send, sync: p.sync }]));
-
-    // ------------------------------------------------------------------ the culprit, then the aha
-    const SINGLE_STEPS: Record<string, { id: string; title: string; line: string; caption: string; source: string }> = {
-      'Cell<i32>': {
-        id: 'cell',
-        title: 'Answer: Cell<i32> can move but cannot be shared',
-        line: 'Predict: now wrap it in Arc. Which quadrant does Arc<Cell<i32>> land in?',
-        // marker.rs:541-548: Cell::set takes &self and performs no synchronization, so Cell cannot
-        // be Sync. cell.rs:320 Send where T: Send; cell.rs:328 !Sync.
-        caption:
-          'Cell::set writes through a shared &self without synchronisation. Two threads sharing &Cell could therefore write to the same value at once, so Cell is not Sync. Moving ownership is different: the old owner gives up the Cell rather than keeping shared access to it. Cell<T> is Send when T is, so a whole Cell<i32> can move to another thread.',
-        source: 'See cell.rs:320, 328.',
-      },
-      'Rc<i32>': {
-        id: 'rc',
-        title: 'Rc<i32> is neither Send nor Sync, whatever it holds',
-        line: 'Rc is the single-threaded Arc: its owner count is a plain integer.',
-        // marker.rs:74-79: two threads cloning Rcs to one value could update the count at once,
-        // undefined behaviour because Rc does not use atomic operations. rc.rs:334 and :342.
-        caption:
-          'Rc is the single-threaded version of Arc: it counts its owners with a plain integer, not an atomic one. Two threads cloning Rcs that share one count could update it at the same moment, which is undefined behaviour. Rc is therefore neither Send nor Sync, whatever it holds. Arc’s atomic count fixes exactly that, and nothing about the value inside.',
-        source: 'See rc.rs:334, 342.',
-      },
-      i32: {
-        id: 'i32',
-        title: 'i32 is Send and Sync',
-        line: 'Predict: three quadrants are filled. What could be Sync but not Send?',
-        // marker.rs:92 and :657 declare both as auto traits; :521 says primitive types are Sync;
-        // the Nomicon (lines 20-23) says almost all primitives are Send and Sync.
-        caption:
-          'Send and Sync are auto traits: a type made of parts that have them gets them too, unless its library opts out, as Rc does for both and Cell does for Sync. Primitives such as i32 have both, so i32 sits in the top-right quadrant. A point’s place inside its quadrant means nothing.',
-        source: 'Both are auto traits.',
-      },
-      'MutexGuard<i32>': {
-        id: 'guard',
-        title: 'Answer: MutexGuard<i32> can be shared but cannot move',
-        line: 'Predict: what could make the opening’s Cell safe to share?',
-        // mutex.rs:282-289: not Send because with POSIX threads a lock must be released on the thread
-        // that acquired it. mutex.rs:291-294: Sync if T: Sync, because &MutexGuard gives &T.
-        caption:
-          'Dropping a MutexGuard unlocks its mutex. Rust supports platforms that require the unlocking thread to be the one that took the lock, so the guard cannot move to another thread: it is not Send. A shared &MutexGuard gives access through &i32 without moving the guard, so it is Sync when the value inside is Sync. Send and Sync really are two separate questions: every combination occurs.',
-        source: 'See mutex.rs:289, 294.',
-      },
-    };
-    const single = (name: string) => singles.find((p) => p.name === name)!;
-    const place = async (name: string, resume = false) => {
-      const p = single(name),
-        meta = SINGLE_STEPS[name]!;
-      await this.step(meta.id, { kind: meta.id === 'cell' ? 'main' : 'detail', title: meta.title, line: meta.line, caption: meta.caption, ...(meta.id === 'cell' ? { predict: { options: QUADRANTS, answer: quadrant(arcCell) } } : {}) });
-      if (resume) {
-        map = await start(singles, [...labels, ...parts(cellLayer)]);
-      } else {
-        await s.action({ draw: map });
-        if (this.shown.notes) await s.action({ shown: {} });
-      }
-      const d = map;
-      await s.liveDiagram(d, async () => {
-        await d.reveal(parts(p));
-        await d.enlarge(zoom(p.quadrant), { zoom: ZOOM });
-      });
-      await tell(p, [
-        ...(meta.id === 'cell' ? [
-          `Move x: ${yesNo(p.send)}`,
-          `Share &x: ${yesNo(p.sync)}`,
-          'Cell::set writes through &self.',
-        ] : []),
-        meta.source,
-        ...(p.name === 'i32' ? ['Only the quadrant counts: a point’s place inside it means nothing.'] : []),
-      ]);
-      this.state.shown = p.name;
-    };
-    await place(cellLayer.name);
-
-    // Arc<Cell<i32>>: the point leaves "Send only" for "Neither".
-    yield { id: 'arc-cell',
+    });
+    say('cell', {
+      kind: 'main',
+      title: 'Answer: Cell<i32> can move but cannot be shared',
+      line: 'Predict: now wrap it in Arc. Which quadrant does Arc<Cell<i32>> land in?',
+      // marker.rs:541-548: Cell::set takes &self and performs no synchronization, so Cell cannot
+      // be Sync. cell.rs:320 Send where T: Send; cell.rs:328 !Sync.
+      caption:
+        'Cell::set writes through a shared &self without synchronisation. Two threads sharing &Cell could therefore write to the same value at once, so Cell is not Sync. Moving ownership is different: the old owner gives up the Cell rather than keeping shared access to it. Cell<T> is Send when T is, so a whole Cell<i32> can move to another thread.',
+      predict: { options: QUADRANTS, answer: quadrant(arcCell) },
+    });
+    say('arc-cell', {
       title: `Answer: ${arcCell.name} is ${traits(arcCell)}`,
       line: 'Arc protects the owner count. Can a mutex protect the Cell?',
       // sync.rs:135-147: Arc gives shared ownership of the data but adds no thread safety to it.
       // sync.rs:284, 286: Send and Sync for Arc<T> both need T: Send + Sync.
-      caption: `${answer}, and the same holds for Sync. Imagine keeping a clone before moving x. Both threads can now reach the same Cell and call set. Arc locks neither write. Follow the point from “${QUADRANT[cellLayer.quadrant]}” to “${QUADRANT[arcCell.quadrant]}”.`,
-    };
-    await wrap(cellLayer, arcCell);
-    await tell({ ...arcCell, name: valueName(arcCell.name) }, [
-      'Arc needs T: Send + Sync',
-      `T here: ${cellLayer.name}`,
-      'See sync.rs:284, 286.',
-    ]);
-    this.state.opened = arcCell;
-
-    // ------------------------------------------------------------------ the rest of the map
-    // Back to the map of single types, with Cell<i32> already on it, to fill the other quadrants.
-    await place('Rc<i32>', true);
-    await place('i32');
-    await place('MutexGuard<i32>');
-
+      caption: `${answer}, and the same holds for Sync. Cloning the Arc copies a pointer. Both pointers lead to one Cell. If the move compiled, either thread could call set while the other was writing. Follow the point from “${QUADRANT[cellLayer.quadrant]}” to “${QUADRANT[arcCell.quadrant]}”.`,
+    });
+    say('rc', {
+      kind: 'detail',
+      title: 'Rc<i32> is neither Send nor Sync, whatever it holds',
+      line: 'Rc is the single-threaded Arc: its owner count is a plain integer.',
+      // marker.rs:74-79: two threads cloning Rcs to one value could update the count at once,
+      // undefined behaviour because Rc does not use atomic operations. rc.rs:334 and :342.
+      caption:
+        'Rc is the single-threaded version of Arc: it counts its owners with a plain integer, not an atomic one. Two threads cloning Rcs that share one count could update it at the same moment, which is undefined behaviour. Rc is therefore neither Send nor Sync, whatever it holds. Arc’s atomic count fixes exactly that, and nothing about the value inside.',
+    });
+    say('i32', {
+      kind: 'detail',
+      title: 'i32 is Send and Sync',
+      line: 'Predict: three quadrants are filled. What could be Sync but not Send?',
+      // marker.rs:92 and :657 declare both as auto traits; :521 says primitive types are Sync;
+      // the Nomicon (lines 20-23) says almost all primitives are Send and Sync.
+      caption:
+        'Send and Sync are auto traits: a type made of parts that have them gets them too, unless its library opts out, as Rc does for both and Cell does for Sync. Primitives such as i32 have both, so i32 sits in the top-right quadrant. A point’s place inside its quadrant means nothing.',
+    });
+    say('guard', {
+      kind: 'detail',
+      title: 'Answer: MutexGuard<i32> can be shared but cannot move',
+      line: 'Predict: what could make the opening’s Cell safe to share?',
+      // mutex.rs:282-289: not Send because with POSIX threads a lock must be released on the thread
+      // that acquired it. mutex.rs:291-294: Sync if T: Sync, because &MutexGuard gives &T.
+      caption:
+        'Dropping a MutexGuard unlocks its mutex. Rust supports platforms that require the unlocking thread to be the one that took the lock, so the guard cannot move to another thread: it is not Send. A shared &MutexGuard gives access through &i32 without moving the guard, so it is Sync when the value inside is Sync. Send and Sync really are two separate questions: every combination occurs.',
+    });
     // ------------------------------------------------------------------ the wrapper rules
     const original = wrapper === 'arc' && inner === 'cell';
     const layers = original ? opening : build(wrapper, inner);
     const ctors = WRAPS[wrapper];
-    yield { id: 'rules',
+    say('rules', {
       title: 'The fix: Mutex<T> needs only T: Send, and is Sync too',
       line:
         wrapper === 'arc'
@@ -312,32 +169,13 @@ export default production({
       // mutex.rs:240-256: Mutex gives one thread at a time access to T, so T need not be Sync.
       caption:
         'Why does a lock require Send? One thread can put a T into a Mutex and another can take it out. That transfers ownership. Only one thread at a time can access the contents, so Mutex<T> needs only T: Send to be both Send and Sync. The lines omit ?Sized and the allocator. Build your type from the inside out.',
-    };
-    this.shown = {};
-    yield { draw: s.code((_, sh) => ({
-      key: 'rules', lit: sh.focus, at: [-7.8, -2.6, 7.8, 3.05], size: SIZE,
-      lines: [
-        '// alloc/src/sync.rs:284, 286',
-        'unsafe impl<T: Send + Sync> Send for Arc<T> {}',
-        'unsafe impl<T: Send + Sync> Sync for Arc<T> {}',
-        '// std/src/sync/poison/mutex.rs:238, 257',
-        'unsafe impl<T: Send> Send for Mutex<T> {}',
-        'unsafe impl<T: Send> Sync for Mutex<T> {}',
-      ],
-    })) };
-    yield { shown: { ...this.shown, focus: {
-      lines: [ctors.includes('Arc') ? 1 : 4, ctors.includes('Mutex') ? 5 : 2] as [number, number],
-      as: ctors.length > 1 ? 'both wrappers' : 'this wrapper',
-    } } };
-    await s.note(`Highlighted: the rules for ${wrapperLabel(wrapper)}`, { at: [0, -3.4], size: SIZE });
-    this.state.layers = layers;
+    });
 
-    // ------------------------------------------------------------------ built from the inside out
-    let built: MapView | undefined;
-    for (let i = 1; i < layers.length; i++) {
-      const was = layers[i - 1]!,
-        now: Layer = layers[i]!,
-        ctor = ctors[i - 1]!;
+    // The narrative and the diagram both visit the wrappers from the inside out.
+    const wrapping = ctors.map((ctor, i) => ({
+      id: `wrap-${ctor.toLowerCase()}`, ctor, was: layers[i]!, now: layers[i + 1]!,
+    }));
+    for (const { id, was, now, ctor } of wrapping) {
       const needs = ctor === 'Arc' ? 'both Send and Sync' : 'Send';
       const moved = was.quadrant !== now.quadrant;
       const why =
@@ -346,7 +184,7 @@ export default production({
           : ctor === 'Arc' && !now.send && was.send
             ? ' Clones of one Arc on several threads would all reach the one value.'
             : '';
-      await this.step(`wrap-${ctor.toLowerCase()}`, {
+      say(id, {
         title: `${now.name} is ${traits(now)}`,
         line: `${ctor} needs T: ${ctor === 'Arc' ? 'Send + Sync' : 'Send'}; ${was.name} is ${traits(was)}.`,
         caption:
@@ -356,22 +194,13 @@ export default production({
             : `The point stays in “${QUADRANT[now.quadrant]}”.`) +
           (now.name === arcCell.name ? ' This is the opening’s x.' : ''),
       });
-      if (built) yield { draw: built };
-      built = await wrap(was, now, built);
-      this.state.built = now;
-      // The wrapper and the type it wraps, which the column's lines state.
-      this.state.wrap = { ctor, inside: was };
-      await tell({ ...now, name: valueName(now.name) }, (st) => [
-        `${field(st, 'wrap').ctor} needs T: ${field(st, 'wrap').ctor === 'Arc' ? 'Send + Sync' : 'Send'}`,
-        `T here: ${field(st, 'wrap').inside.name}`,
-      ]);
     }
 
     // ------------------------------------------------------------------ what the thread APIs accept
     const run = original ? openRun : threads(wrapper, inner);
     const both = run.spawnMove && run.scopeBorrow,
       none = !run.spawnMove && !run.scopeBorrow;
-    yield { id: 'threads',
+    say('threads', {
       title: both
         ? 'Both thread APIs accept x'
         : none
@@ -384,21 +213,193 @@ export default production({
       // F: Send + 'scope. The Reference (types/closure.md:734): a closure is Send if values it captures
       // by shared reference are Sync and values it captures by move are Send (marker.rs:105, :537).
       caption: `Match the point for ${run.name} to the two rows. Both examples need a Send closure. That means a move closure that owns x is Send only if x is Send. The scoped closure here carries &x, so its row follows Sync. rustc 1.99.1 ${run.spawnMove ? 'accepts' : 'rejects'} the move and ${run.scopeBorrow ? 'accepts' : 'rejects'} the borrow. For Cell, Arc keeps the owner count safe. A mutex also makes the threads take turns using the value.`,
-    };
-    yield { draw: built! };
-    yield { shown: {
-      marks: { [`point:${valueName(run.name)}`]: { color: both ? s.look.good : s.look.bad, as: both ? 'accepted' : 'rejected' } },
-    } };
-    this.state.threads = run;
-    // Match the lines' left edge rather than centring this narrow card in the column.
-    yield { add: (st, drawing) => {
-      const { spawnMove, scopeBorrow } = field(st, 'threads');
-      const result = card(drawing, [
-        ['move x, needs Send', yesNo(spawnMove)],
-        ['share &x, needs Sync', yesNo(scopeBorrow)],
-      ], { at: RIGHT, align: 'top', size: SIZE, title: 'Compiles?' });
-      return result.shift([RIGHT[0] + 0.1 - result.box()![0], 0]);
-    } };
-    await locator(layers.at(-1)!.quadrant);
+    });
+
+    illustrate(this, async function (s, at) {
+      /** Lines of text at the reader's size, wrapped to the right column, from `top` down. */
+      const lines = (rows: readonly (string | { text: string; head: true })[], top: number) => columnLines(rows, top, s.look);
+      /**
+       * A small map of the four quadrants under the right column, the one in view filled, so a close-up
+       * of one quadrant keeps its place in the 2 × 2.
+       */
+      const locator = async (here: Quadrant) => {
+        this.state.here = here;
+        await s.action({ add: (state, drawing) => quadrantMap(field(state, 'here'), drawing.look),
+          describe: () => `Map of the four quadrants, “${QUADRANT[field(this.state, 'here')]}” filled`
+        });
+      };
+      const zoom = (q: Quadrant) => [`plate:${q}`];
+      // A point's model layer supplies its position, two answers and the locator together.
+      const start = async (points: Layer[], reveal?: string[]) => {
+        this.shown = {};
+        const source = chart(points.map(p => ({ name: p.name, q: p.quadrant })));
+        const d = await s.action({ draw: s.show({ source }, { box: LEFT, ...(reveal ? { build: 'frame' as const } : {}) }) });
+        if (reveal) await d.reveal(reveal);
+        s.diagramView(d, (_, shown) => shown);
+        return d;
+      };
+      type MapView = Awaited<ReturnType<typeof start>>;
+      // The refusal and the reader's chosen wrappers use the same two moves. Rename
+      // the value in place, then move it only if the wrapper changes its quadrant.
+      const wrap = async (inside: Layer, outside: Layer, previous?: MapView) => {
+        const d = previous ?? await start([inside]);
+        if (previous) {
+          await s.action({ shown: {} });
+        }
+        const from = previous ? valueName(inside.name) : inside.name;
+        const to = valueName(outside.name);
+        const at = (q: Quadrant) => ({ source: chart([{ name: to, q }]) });
+        await s.liveDiagram(d, async () => {
+          await d.morph(at(inside.quadrant), { ops: [{ kind: 'rename_point', from, to }] });
+          if (outside.quadrant !== inside.quadrant) {
+            const [x, y] = SPOT[outside.quadrant];
+            await d.morph(at(outside.quadrant), { ops: [{ kind: 'move_point', label: to, x, y }] });
+          }
+          await d.enlarge(zoom(outside.quadrant), { zoom: ZOOM });
+        });
+        return d;
+      };
+      /** A point's two answers, said on the point, with the column's words and the map beside the chart. */
+      const tell = async (
+        point: Layer,
+        // Words drawn from the state are a view of it; fixed words are just words.
+        words: readonly string[] | ((st: SendSyncState) => readonly string[]),
+      ) => {
+        await s.action({ shown: { ...this.shown, notes: [{
+          id: `point:${point.name}:label`, text: `Send: ${yesNo(point.send)}, Sync: ${yesNo(point.sync)}`, side: 'below', size: SIZE,
+        }] } });
+        await s.action({ add: typeof words === 'function'
+          ? (state) => new Group(...lines(words(state), RIGHT[3]))
+          : new Group(...lines(words, RIGHT[3])) });
+        await locator(point.quadrant);
+      };
+      if (openRun.spawnMove || nameOf(OPENING_TYPE) !== arcCell.name)
+        throw new Error('The opening program must be one the model says rustc refuses');
+      await at('spawn');
+      await s.code((_, sh) => ({
+        key: 'opener', lit: sh.focus, at: [-7.8, -3.6, 7.8, 2.75], size: SIZE,
+        lines: [
+          ...OPENING,
+          // rustc's lines, wrapped to the reader's size.
+          'error[E0277]: `Cell<i32>` cannot be shared',
+          '              between threads safely',
+          '= help: the trait `Sync` is not implemented',
+          '        for `Cell<i32>`',
+          '= note: required for `Arc<Cell<i32>>` to',
+          '        implement `Send`',
+        ],
+      }));
+      await s.action({ shown: { ...this.shown, focus: { lines: [OPENING.length + 2, OPENING.length + 5] as [number, number], as: 'the two traits' } } });
+      this.state.opening = openRun;
+      await at('questions');
+      const singles = SINGLES.map(layer);
+      const labels = Object.keys(QUADRANT).map(q => `quadrant-label:${q}`);
+      const parts = (point: Layer) => [`point:${point.name}`, `point:${point.name}:label`];
+      let map = await start(singles, labels);
+      await s.action({ add: lines(
+          [
+            { text: 'Send', head: true },
+            'Can a value move to another thread?',
+            { text: 'Sync', head: true },
+            'Can two threads share a &T to it at once?',
+          ],
+          RIGHT[3],
+        ) });
+      this.state.singles = Object.fromEntries(singles.map((p) => [p.name, { send: p.send, sync: p.sync }]));
+
+      const single = (name: string) => singles.find((p) => p.name === name)!;
+      const place = async (id: string, name: string, source: string, resume = false) => {
+        const p = single(name);
+        await at(id);
+        if (resume) {
+          map = await start(singles, [...labels, ...parts(cellLayer)]);
+        } else {
+          await s.action({ draw: map });
+          if (this.shown.notes) await s.action({ shown: {} });
+        }
+        const d = map;
+        await s.liveDiagram(d, async () => {
+          await d.reveal(parts(p));
+          await d.enlarge(zoom(p.quadrant), { zoom: ZOOM });
+        });
+        await tell(p, [
+          ...(id === 'cell' ? [
+            `Move x: ${yesNo(p.send)}`,
+            `Share &x: ${yesNo(p.sync)}`,
+            'Cell::set writes through &self.',
+          ] : []),
+          source,
+          ...(p.name === 'i32' ? ['Only the quadrant counts: a point’s place inside it means nothing.'] : []),
+        ]);
+        this.state.shown = p.name;
+      };
+      await place('cell', cellLayer.name, 'See cell.rs:320, 328.');
+
+      // Arc<Cell<i32>>: the point leaves "Send only" for "Neither".
+      await at('arc-cell');
+      await wrap(cellLayer, arcCell);
+      await tell({ ...arcCell, name: valueName(arcCell.name) }, [
+        'Arc needs T: Send + Sync',
+        `T here: ${cellLayer.name}`,
+        'See sync.rs:284, 286.',
+      ]);
+      this.state.opened = arcCell;
+
+      // ------------------------------------------------------------------ the rest of the map
+      // Back to the map of single types, with Cell<i32> already on it, to fill the other quadrants.
+      await place('rc', 'Rc<i32>', 'See rc.rs:334, 342.', true);
+      await place('i32', 'i32', 'Both are auto traits.');
+      await place('guard', 'MutexGuard<i32>', 'See mutex.rs:289, 294.');
+      await at('rules');
+      this.shown = {};
+      await s.action({ draw: s.code((_, sh) => ({
+        key: 'rules', lit: sh.focus, at: [-7.8, -2.6, 7.8, 3.05], size: SIZE,
+        lines: [
+          '// alloc/src/sync.rs:284, 286',
+          'unsafe impl<T: Send + Sync> Send for Arc<T> {}',
+          'unsafe impl<T: Send + Sync> Sync for Arc<T> {}',
+          '// std/src/sync/poison/mutex.rs:238, 257',
+          'unsafe impl<T: Send> Send for Mutex<T> {}',
+          'unsafe impl<T: Send> Sync for Mutex<T> {}',
+        ],
+      })) });
+      await s.action({ shown: { ...this.shown, focus: {
+        lines: [ctors.includes('Arc') ? 1 : 4, ctors.includes('Mutex') ? 5 : 2] as [number, number],
+        as: ctors.length > 1 ? 'both wrappers' : 'this wrapper',
+      } } });
+      await s.note(`Highlighted: the rules for ${wrapperLabel(wrapper)}`, { at: [0, -3.4], size: SIZE });
+      this.state.layers = layers;
+
+      // ------------------------------------------------------------------ built from the inside out
+      let built: MapView | undefined;
+      for (const { id, was, now, ctor } of wrapping) {
+        await at(id);
+        if (built) await s.action({ draw: built });
+        built = await wrap(was, now, built);
+        this.state.built = now;
+        // The wrapper and the type it wraps, which the column's lines state.
+        this.state.wrap = { ctor, inside: was };
+        await tell({ ...now, name: valueName(now.name) }, (st) => [
+          `${field(st, 'wrap').ctor} needs T: ${field(st, 'wrap').ctor === 'Arc' ? 'Send + Sync' : 'Send'}`,
+          `T here: ${field(st, 'wrap').inside.name}`,
+        ]);
+      }
+      await at('threads');
+      await s.action({ draw: built! });
+      await s.action({ shown: {
+        marks: { [`point:${valueName(run.name)}`]: { color: both ? s.look.good : s.look.bad, as: both ? 'accepted' : 'rejected' } },
+      } });
+      this.state.threads = run;
+      // Match the lines' left edge rather than centring this narrow card in the column.
+      await s.action({ add: (st, drawing) => {
+        const { spawnMove, scopeBorrow } = field(st, 'threads');
+        const result = card(drawing, [
+          ['move x, needs Send', yesNo(spawnMove)],
+          ['share &x, needs Sync', yesNo(scopeBorrow)],
+        ], { at: RIGHT, align: 'top', size: SIZE, title: 'Compiles?' });
+        return result.shift([RIGHT[0] + 0.1 - result.box()![0], 0]);
+      } });
+      await locator(layers.at(-1)!.quadrant);
+    });
   },
 });

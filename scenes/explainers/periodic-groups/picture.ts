@@ -162,6 +162,8 @@ export interface PeriodicState {
   layout?: 'rows';
   /** How many cells are lit, in filling order. */
   lit?: number;
+  /** During the fill, the current run fades in after the previous stop. */
+  revealing?: { after: number; opacity: number };
   filling?: string;
   runs?: number[];
   rows?: number[];
@@ -216,15 +218,16 @@ export function drawTable(state: PeriodicState, { z, group, members }: Followed)
     );
   }
   for (const p of POSITIONS) {
-    // In the family step, only the column stays; in the fill step, only the cells filled so far.
     if (onlyFamily && !memberZ.has(p.z)) continue;
-    if (packed && p.z > lit) continue;
+    // Preserve the same keyed cells while the reader scrubs through the runs.
+    const opacity = packed && p.z > lit ? 0
+      : state.revealing && p.z > state.revealing.after ? state.revealing.opacity : 1;
     const [x, originalY] = packed ? PACKED[p.z - 1]! : cellAt(p.z, heliumOverNeon);
     const y = schematic ? p.group != null || p.z === 2 ? 2.05 - (p.period - 1) * 0.5 : -2.7 - (p.period - 6) * 0.55 : originalY;
     const chosen = p.z === z;
     // Solid in its run's colour: every cell from the stack step on, the cells filled so far
     // in the fill step, and in the blocks step the chosen element's own electrons.
-    const solid = trail != null ? p.z <= trail : blocks || p.z <= lit;
+    const solid = trail != null ? p.z <= trail : packed || blocks || p.z <= lit;
     const fill = solid ? BLOCK[p.block] : trail != null ? tint(p.block, 0.22) : PAPER;
     const stroke = chosen ? INK : solid ? BLOCK[p.block] : RULE;
     const letter = solid ? PAPER : INK,
@@ -239,7 +242,7 @@ export function drawTable(state: PeriodicState, { z, group, members }: Followed)
       strokeWidth: compact ? (chosen ? 0.12 : 0.045) : chosen ? 0.05 : 0.015,
     }).moveTo([x, y]);
     if (!compact) keyed(cell, `periodic-cell:${p.z}`);
-    picture.add(cell);
+    picture.add(cell.setOpacity(opacity));
     if (schematic && [2, 4, 10].includes(p.z)) {
       lettering.add(keyed(new Dot({ radius: 0.12, color: PAPER }).moveTo([x, y]), `periodic-candidate:${p.z}`));
     }
@@ -250,7 +253,7 @@ export function drawTable(state: PeriodicState, { z, group, members }: Followed)
       weight: chosen ? 'bold' : 'normal',
     }).moveTo([x, packed ? y : y - 0.11]);
     keyed(letters, `periodic-symbol:${p.z}`);
-    lettering.add(letters);
+    lettering.add(letters.setOpacity(opacity));
     if (!packed)
       lettering.add(
         new Text(String(p.z), { fontSize: 0.22, font: 'mono', color: number }).moveTo(
@@ -407,6 +410,7 @@ export function drawNotes(state: PeriodicState, { z, group, members, jumps, fami
     ], { size: 0.5 });
     const rows = state.rows ?? null;
     if (rows) {
+      const first = picture.children.length;
       say('Every full run is 2, 6, 10 or 14 cells', [left, pkRowY(3) + 0.08], { size: 0.34 });
       // Each row's length, at its right end.
       rows.forEach((n, i) => say(`= ${n}`, [ROW_END[i + 1]! + 0.16, pkRowY(i + 1) - 0.02], { size: 0.34, bold: true }));
@@ -418,6 +422,7 @@ export function drawNotes(state: PeriodicState, { z, group, members, jumps, fami
         picture.add(new Line([x, legendY], [x + 0.6, legendY], { stroke: BLOCK[b], strokeWidth: 0.34 }));
         say(`run of ${CAPACITY[b]}`, [x + 1.0, legendY - 0.02], { size: 0.34 });
       });
+      for (const mark of picture.children.slice(first)) mark.setOpacity(state.revealing?.opacity ?? 1);
     }
   }
   if (note === 'stack') {

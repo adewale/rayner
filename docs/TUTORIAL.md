@@ -97,7 +97,7 @@ export default explain({
     say('predict', {
       title: `Where will ${largest} first appear?`,
       line: test ? `With ${test.n}, text gives [${test.Text}] and numbers give [${test.Numbers}].` : 'Both rules gave the same order for both additions.',
-      caption: `Text puts "10" before "4" because 1 precedes 4. Numbers put 10 after 4 because ten is larger. Both rules agree on 8. The same distinction decides the position of ${largest} in the input below.`,
+      caption: `Text puts "10" before "4" because 1 precedes 4. Numbers put 10 after 4 because ten is larger. Adding 8 would put it between 7 and 9 under either rule. For the new input, compare ${largest} with each other value using the selected rule. Count how many come before it.`,
       predict: { options: places, answer: place },
       example: { Input },
     });

@@ -1,6 +1,5 @@
 import { Text, Group } from '../../../src/index.ts';
-import { production } from '../lib/production.ts';
-import { setting } from '../../../explain/index.ts';
+import { explain, setting } from '../../../explain/index.ts';
 import { callout, card, code } from '../../../explain/drawing.ts';
 import {
   CHARS,
@@ -19,10 +18,9 @@ import {
   valueOf,
 } from './model.ts';
 import { grouped } from '../lib/format.ts';
-import type { Char, CharId, NumericType, Predicate } from './model.ts';
+import type { Char, CharId, Predicate } from './model.ts';
 import { SIZE, drawLineup, drawSets } from './picture.ts';
 import { checkedBy } from '../lib/claims.ts';
-import { field } from '../lib/field.ts';
 
 // Sources: CPython at tag v3.15.1 and the Unicode Character Database 17.0.0. Lines are quoted beside
 // each claim here and in model.ts; CPython's own answers are frozen in model.test.ts.
@@ -43,23 +41,7 @@ const rowLines = (c: Char) => {
   return [f.slice(0, 5).join(';') + ';', f.slice(5, 10).join(';') + ';', f.slice(10).join(';')];
 };
 
-/** What the steps record of this scenario's character, each part from the step that records it. */
-type DigitState = {
-  /** The character the guard checks. */
-  char?: string;
-  control?: { char: string; passes: boolean };
-  guard?: { predicate: Predicate; passes: boolean };
-  int?: ReturnType<typeof intOf>;
-  fields?: ReturnType<typeof fields>;
-  numericType?: NumericType;
-  flags?: ReturnType<typeof flags>;
-  predicates?: ReturnType<typeof predicates>;
-  /** The database lines the step quotes, the character's row split where its numeric fields are. */
-  ucd?: string[];
-  accepts?: Record<string, number>;
-};
-
-export default production({
+export default explain({
   meta: {
     sources: [
       CPY + 'Doc/builtins/stdtypes.rst#L2432-L2523',
@@ -70,7 +52,7 @@ export default production({
       CPY + 'Objects/unicodeobject.c#L12048-L12158',
       CPY + 'Objects/unicodeobject.c#L9515-L9557',
       CPY + 'Objects/longobject.c#L3187-L3212',
-    CPY + 'Objects/floatobject.c#L180-L189',
+      CPY + 'Objects/floatobject.c#L180-L189',
       UCD + 'UnicodeData.txt',
       UCD + 'Unihan.zip',
       'https://www.unicode.org/reports/tr44/tr44-38.html#UnicodeData.txt',
@@ -111,9 +93,8 @@ export default production({
     },
   ] as const,
   style: STYLE, headingSize: 0.6,
-  model: (): DigitState => ({}),
-  async *construct(s, options) {
-    const scriptAnswer = s.answer;
+  narrative(say, options) {
+    const scriptAnswer = this.answer;
     const { char: id, guard } = options;
     const c = CHARS[id];
 
@@ -129,7 +110,12 @@ export default production({
 
     // ------------------------------------------------------------------ the guard
     // The code panel is a view of the step's state, with its focus bar and the callout of what the check returns.
-    yield { id: 'guard',
+    const checked = {
+      char: c.char,
+      ...(pair && { control: { char: TWO.char, passes } }),
+      guard: { predicate: guard, passes: run.passes },
+    };
+    say('guard', {
       title: pair ? 'Two ways to write 2' : `A guard: ${guard}() checks ${q(c)} before int()`,
       line: pair ? 'Compare ASCII 2 with superscript ².' : `Predict: what happens if you call int(${q(c)}) directly?`,
       predict: pair ? {
@@ -139,18 +125,11 @@ export default production({
       } : { options: ['A number', 'ValueError'], answer: parsed ? 'A number' : 'ValueError' },
       caption: pair ? `The rule is to call int() only if the check passes. The characters ${q(TWO)} and ${q(c)} have the same numeric value. The guard classifies a character. The parser has to recognise it as part of a number.`
         : `The rule is to call int() only if the check passes. Here ${guard}() stands between the input and the parser. ${q(c)} has a Unicode numeric value of ${valueOf(c)}. The guard returns ${run.passes ? 'True, so this code calls int()' : 'False, so this code skips int()'}. Calling int() directly lets us check the decision.`,
-    };
-    // `char`: the character the guard checks.
-    this.state.char = c.char;
-    if (pair) this.state.control = { char: TWO.char, passes };
-    this.state.guard = { predicate: guard, passes: run.passes };
-    // Three lines are the whole picture: set large, with what the check returns beside them,
-    // the panel and its callout centred together on the stage.
-    const GUARD_SIZE = SIZE * 1.5,
-      CALLOUT_GAP = 0.35,
-      returnsOf = (st: DigitState) => `returns ${TF(field(st, 'guard').passes)}`;
-    yield { add: (st, drawing) => {
-        const { predicate, passes } = field(st, 'guard');
+      example: checked,
+      draw(st: typeof checked, drawing) {
+        const { predicate, passes } = st.guard;
+        const GUARD_SIZE = SIZE * 1.5, CALLOUT_GAP = 0.35;
+        const result = `returns ${TF(passes)}`;
         if (st.control) return card(drawing, [
           [`'${st.control.char}'.${predicate}()`, TF(st.control.passes)],
           [`'${st.char}'.${predicate}()`, TF(passes)],
@@ -162,22 +141,24 @@ export default production({
           lit: { lines: passes ? [1, 2] : 1, as: passes ? 'run' : 'the check that fails' },
         });
         const [x0, , x1] = block.panel.box()!,
-          across = x1 - x0 + CALLOUT_GAP + new Text(returnsOf(st), { fontSize: GUARD_SIZE }).width();
+          across = x1 - x0 + CALLOUT_GAP + new Text(result, { fontSize: GUARD_SIZE }).width();
         block.shift([-across / 2 - x0, 0]);
         // What the check returns, said at the end of its line, just outside the panel.
         const check = block.code.lines[1]!.box()!;
-        const returns = callout(drawing, check, returnsOf(st), {
+        const returns = callout(drawing, check, result, {
           side: 'right',
           gap: block.panel.box()![2] - check[2] + CALLOUT_GAP,
           color: passes ? drawing.look.good : drawing.look.bad,
           size: GUARD_SIZE,
         });
         return new Group(block, returns);
-      }, runTime: 0.4 };
+      },
+    });
 
     // ------------------------------------------------------------------ int()
     const resultTitle = `int(${q(c)}) ${parsed ? `returns ${int.value}` : 'raises ValueError'}`;
-    yield { id: 'int',
+    const tested = { ...checked, int };
+    say('int', {
       title: pair && plainParses ? `int(${q(TWO)}) returns ${plain.value}. ${resultTitle}` : resultTitle,
       line: pair ? `ASCII ${q(TWO)} stays '${asciiFor(TWO)}'. Superscript ${q(c)} becomes '${asciiFor(c)}'.`
         : `${q(c)} becomes '${asciiFor(c)}' before parsing${parsed ? '' : `, and no number contains '?'`}.`,
@@ -186,33 +167,28 @@ export default production({
       caption: `${pair ? 'Both characters pass isdigit(). The rewrite leaves the plain 2 alone.' : `${q(c)}.${guard}() returns ${TF(run.passes)}. ${run.passes ? 'The code reaches int().' : 'The code skips int(). This is a separate, direct call.'}`} For a single numeral, CPython’s int() converts a decimal digit to its ASCII equivalent. Other non-ASCII numerals become '?'. ${c.char} ${
         f.decimal ? `has the decimal digit value ${f.decimal}` : 'has no decimal digit value'
       }, so it becomes '${asciiFor(c)}' and a direct call to int(${q(c)}) ${parsed ? `returns ${int.value}` : 'raises ValueError'}.`,
-    };
-    this.state.int = int;
-    const answer = (st: DigitState) => {
-      const result = field(st, 'int');
-      return { parsed: 'value' in result, said: `int('${st.char}')  ${'value' in result ? `returns ${result.value}` : 'raises ValueError'}` };
-    };
-    // The source is the same in every scenario; the branch this character takes is its state's.
-    yield { draw: s.code(st => ({
-      lines: [
-        '// unicodeobject.c:9538-9552, abridged',
-        'if (ch < 127) out[i] = ch;',
-        "else if (Py_UNICODE_ISSPACE(ch)) out[i] = ' ';",
-        'else {',
-        '    int decimal = Py_UNICODE_TODECIMAL(ch);',
-        "    if (decimal < 0) { out[i] = '?'; break; }",
-        "    out[i] = '0' + decimal; }",
-      ],
-      at: [-WIDE, -2.75, WIDE, TOP], size: SIZE,
-      lit: { lines: answer(st).parsed ? 6 : 5, as: 'the branch this character takes' },
-      key: 'transform',
-    })) };
-    // What int() does with it: a view of the state's answer, where the stage's note went.
-    yield { add: (st, drawing) => {
-      const { predicate, passes } = field(st, 'guard');
-      const result = `${predicate}() ${TF(passes)}    ${passes ? '' : 'Direct call: '}${answer(st).said}`;
-      return new Text(result, { fontSize: SIZE, color: drawing.look.soft, shaping: drawing.shaping }).moveTo([0, -3.55]);
-    }, runTime: 0.3 };
+      example: tested,
+      draw(st: typeof tested, drawing) {
+        const parsed = 'value' in st.int;
+        const source = code(drawing, [
+          '// unicodeobject.c:9538-9552, abridged',
+          'if (ch < 127) out[i] = ch;',
+          "else if (Py_UNICODE_ISSPACE(ch)) out[i] = ' ';",
+          'else {',
+          '    int decimal = Py_UNICODE_TODECIMAL(ch);',
+          "    if (decimal < 0) { out[i] = '?'; break; }",
+          "    out[i] = '0' + decimal; }",
+        ], {
+          at: [-WIDE, -2.75, WIDE, TOP], size: SIZE,
+          lit: { lines: parsed ? 6 : 5, as: 'the branch this character takes' },
+          key: 'transform',
+        });
+        const { predicate, passes } = st.guard;
+        const result = `${predicate}() ${TF(passes)}    ${passes ? '' : 'Direct call: '}int('${st.char}')  ${'value' in st.int ? `returns ${st.int.value}` : 'raises ValueError'}`;
+        const readout = new Text(result, { fontSize: SIZE, color: drawing.look.soft, shaping: drawing.shaping }).moveTo([0, -3.55]);
+        return new Group(source, readout);
+      },
+    });
 
     // ------------------------------------------------------------------ the lineup
     // One row in lineup order; a bracket spans the characters each call accepts, which the model
@@ -243,23 +219,32 @@ export default production({
       // Where each of the lineup sits among the sets, by its numeric type.
       lineup: lineup.lineup.map(({ char, type }) => ({ char, type })),
     };
-    yield {
-        id: 'lineup',
-        title: 'Eight numerals; int() accepts only the first four',
-        line: `isdigit() is True for the first four and for ${CHARS.super.char} too.`,
-        // UnicodeData.txt lines 52, 1598, 2337, 16765, 179, 190, 7719; Unihan_NumericValues.txt line 29.
-        caption: `Unicode gives each a numeric value: four ways to write 3, superscript two, one half, Roman twelve and Chinese three. Brackets above show which each string check accepts; below, what int() does. int() and isdecimal() accept only the first four, isdigit() adds ${CHARS.super.char}, and isnumeric() takes all eight. So the answer is ${scriptAnswer[0]!.toLowerCase()}${scriptAnswer.slice(1)}. ${c.char}, circled, is this scenario’s character. All eight have numeric values, so what does each check look up?`,
-        example: lineup,
-        describe: (st: typeof lineup) => {
-          const parses = st.lineup.filter((x) => 'value' in x.int).length,
-            returned = [...new Set(st.lineup.slice(0, parses).map((x) => (x.int as { value: number }).value))];
-          return `Eight characters in a row: ${st.lineup.map((x) => x.char).join(' ')}. Brackets above span what each check accepts: isdecimal() the first ${st.accepted.isdecimal}, isdigit() the first ${st.accepted.isdigit}, isnumeric() all ${st.accepted.isnumeric}; the ${st.guard}() bracket is heavier. Brackets below: int() returns ${returned.join(' or ')} for the first ${parses} and raises ValueError for the rest. ${st.char} is circled. Under them: ${sup} passes isdigit() and int('${sup}') raises ValueError.`;
-        },
-        draw: drawLineup,
-      };
+    say('lineup', {
+      title: 'Eight numerals; int() accepts only the first four',
+      line: `isdigit() is True for the first four and for ${CHARS.super.char} too.`,
+      // UnicodeData.txt lines 52, 1598, 2337, 16765, 179, 190, 7719; Unihan_NumericValues.txt line 29.
+      caption: `Unicode gives each a numeric value: four ways to write 3, superscript two, one half, Roman twelve and Chinese three. Brackets above show which each string check accepts; below, what int() does. int() and isdecimal() accept only the first four, isdigit() adds ${CHARS.super.char}, and isnumeric() takes all eight. So the answer is ${scriptAnswer[0]!.toLowerCase()}${scriptAnswer.slice(1)}. ${c.char}, circled, is this scenario’s character. All eight have numeric values, so what does each check look up?`,
+      example: lineup,
+      describe: (st: typeof lineup) => {
+        const parses = st.lineup.filter((x) => 'value' in x.int).length,
+          returned = [...new Set(st.lineup.slice(0, parses).map((x) => (x.int as { value: number }).value))];
+        return `Eight characters in a row: ${st.lineup.map((x) => x.char).join(' ')}. Brackets above span what each check accepts: isdecimal() the first ${st.accepted.isdecimal}, isdigit() the first ${st.accepted.isdigit}, isnumeric() all ${st.accepted.isnumeric}; the ${st.guard}() bracket is heavier. Brackets below: int() returns ${returned.join(' or ')} for the first ${parses} and raises ValueError for the rest. ${st.char} is circled. Under them: ${sup} passes isdigit() and int('${sup}') raises ValueError.`;
+      },
+      draw: drawLineup,
+    });
 
     // ------------------------------------------------------------------ its row in the database
-    yield { id: 'ucd',
+    const ucd =
+      id === 'han'
+        ? [
+            `# UnicodeData.txt:${c.ucdLine}, 4E00 to 9FFF`,
+            c.ucd,
+            `# Unihan_NumericValues.txt:${c.unihan!.line}`,
+            `U+4E09  ${c.unihan!.tag}  ${c.unihan!.value}`,
+          ]
+        : [`# UnicodeData.txt:${c.ucdLine}`, ...rowLines(c)];
+    const record = { ...tested, fields: f, numericType: type, flags: flags(c), predicates: p, ucd, unihan: id === 'han' };
+    say('ucd', {
       title:
         id === 'han'
           ? '三 gets its value, 3, from Unihan'
@@ -283,104 +268,83 @@ export default production({
           : `UnicodeData.txt separates decimal digit value (field 6), digit value (7) and numeric value (8). CPython builds the tables used by int()/isdecimal(), isdigit() and isnumeric() from those fields. ${c.char} fills ${
               type === 'Decimal' ? 'all three' : type === 'Digit' ? 'only 7 and 8' : 'only 8'
             }, so its numeric type in Unicode is ${type}${type === 'Digit' ? ', and isdigit() and int() disagree on it' : ''}.`,
-    };
-    this.state.fields = f;
-    this.state.numericType = type;
-    // The flags step is gone: what each check returns follows from the fields it reads, said in this step.
-    this.state.flags = flags(c);
-    this.state.predicates = p;
-    // `ucd`: the database lines the step quotes, the character's row split where its numeric fields are.
-    this.state.ucd =
-      id === 'han'
-        ? [
-            `# UnicodeData.txt:${c.ucdLine}, 4E00 to 9FFF`,
-            c.ucd,
-            `# Unihan_NumericValues.txt:${c.unihan!.line}`,
-            `U+4E09  ${c.unihan!.tag}  ${c.unihan!.value}`,
-          ]
-        : [`# UnicodeData.txt:${c.ucdLine}`, ...rowLines(c)];
-    // The quoted lines, the line with the numeric value or fields in focus.
-    const quoted = await s.action({ draw: s.code(st => ({
-      lines: field(st, 'ucd'), at: [-WIDE, -0.05, WIDE, TOP], size: SIZE,
-      lit: { lines: id === 'han' ? 3 : 2, as: id === 'han' ? 'the numeric value' : 'the numeric fields' },
-    })) });
-    // The three fields, a view of the state's: each check's field and what the row puts in it.
-    const blank = (v: string) => v || 'empty';
-    await s.card(st => {
-      const got = field(st, 'fields');
-      return {
-        at: [-7.55, BOTTOM, 7.55, quoted.current.panel.box()![1] - 0.3],
-        align: 'top', size: SIZE, width: 10, direction: 'ltr',
-        rows: [
-          ['Field 6: int(), isdecimal()', blank(got.decimal)],
-          ['Field 7: isdigit()', blank(got.digit)],
-          [id === 'han' ? 'Field 8 (Unihan): isnumeric()' : 'Field 8: isnumeric()', blank(got.numeric)],
-        ],
-      };
+      example: record,
+      draw(st: typeof record, drawing) {
+        const quoted = code(drawing, st.ucd, {
+          at: [-WIDE, -0.05, WIDE, TOP], size: SIZE,
+          lit: { lines: st.unihan ? 3 : 2, as: st.unihan ? 'the numeric value' : 'the numeric fields' },
+        });
+        const blank = (v: string) => v || 'empty';
+        const values = card(drawing, [
+          ['Field 6: int(), isdecimal()', blank(st.fields.decimal)],
+          ['Field 7: isdigit()', blank(st.fields.digit)],
+          [st.unihan ? 'Field 8 (Unihan): isnumeric()' : 'Field 8: isnumeric()', blank(st.fields.numeric)],
+        ], {
+          at: [-7.55, BOTTOM, 7.55, quoted.panel.box()![1] - 0.3],
+          align: 'top', size: SIZE, width: 10, direction: 'ltr',
+        });
+        return new Group(quoted, values);
+      },
     });
 
     // ------------------------------------------------------------------ the nested sets
-    yield {
-        id: 'outcome',
-        predict: {
-          prompt: 'Test isdigit() twice. Which input does it reject even though int() succeeds?',
-          options: ['²', '-7', 'Neither'],
-          answer: '-7',
-        },
-        title:
-          run.outcome === 'parsed'
-            ? `${guard}() and int() agree on ${c.char}`
-            : run.outcome === 'raised'
-              ? `${guard}() let ${c.char} through to a ValueError`
-              : `${guard}() turned ${c.char} away, as int() would`,
-        line:
-          run.outcome === 'parsed'
-            ? `${c.char} is in the innermost box, so every check passes it.`
-            : run.outcome === 'raised'
-              ? `${c.char} is inside the ${guard}() box but outside the innermost.`
-              : `${c.char} is outside the ${guard}() box and has no decimal value.`,
-        caption: `A scan of every code point in CPython 3.15.1 (Unicode 17.0.0) finds ${grouped(COUNTS.isdecimal)} characters accepted by isdecimal(), ${grouped(COUNTS.isdigit)} by isdigit() and ${grouped(
-          COUNTS.isnumeric,
-        )} by isnumeric(). Every decimal also has a digit value, and every digit has a numeric value, so the sets nest. The innermost box holds the only single characters int() accepts. ${c.char} is ${where}. ${
-          run.outcome === 'parsed'
-            ? `The ${guard}() box is drawn heavy: the check passes ${c.char}, and int() returns ${parsed ? int.value : ''}.`
-            : run.outcome === 'raised'
-              ? `The ${guard}() box is drawn heavy: the check passes ${c.char}, and int() raises ValueError.`
-              : `The check fails on ${c.char}, so int() is never called; it would have raised ValueError too.`
-        }`,
-        example: outcome,
-        describe: (st: typeof outcome) => {
-          const inside = (t: string) => st.lineup.filter((x) => x.type === t).map((x) => x.char).join(' ');
-          const label = (p: Predicate) => `${p}(): ${grouped(st.counts[p])}`;
-          const as = st.outcome === 'raised' ? 'marked as passing the check and failing int()' : st.outcome === 'parsed' ? 'marked as parsed' : 'marked as turned away';
-          return `Three nested boxes. ${label('isnumeric')} holds ${label('isdigit')}, which holds ${label('isdecimal')}. Inside the innermost: ${inside('Decimal')}. In isdigit() but not isdecimal(): ${inside('Digit')}. Only in isnumeric(): ${inside('Numeric')}. The ${st.guard}() box, the check's, is drawn heavier. ${st.char} is circled, ${as}.`;
-        },
-        draw: drawSets,
-      };
+    say('outcome', {
+      predict: {
+        prompt: 'Test isdigit() twice. Which input does it reject even though int() succeeds?',
+        options: ['²', '-7', 'Neither'],
+        answer: '-7',
+      },
+      title:
+        run.outcome === 'parsed'
+          ? `${guard}() and int() agree on ${c.char}`
+          : run.outcome === 'raised'
+            ? `${guard}() let ${c.char} through to a ValueError`
+            : `${guard}() turned ${c.char} away, as int() would`,
+      line:
+        run.outcome === 'parsed'
+          ? `${c.char} is in the innermost box, so every check passes it.`
+          : run.outcome === 'raised'
+            ? `${c.char} is inside the ${guard}() box but outside the innermost.`
+            : `${c.char} is outside the ${guard}() box and has no decimal value.`,
+      caption: `A scan of every code point in CPython 3.15.1 (Unicode 17.0.0) finds ${grouped(COUNTS.isdecimal)} characters accepted by isdecimal(), ${grouped(COUNTS.isdigit)} by isdigit() and ${grouped(
+        COUNTS.isnumeric,
+      )} by isnumeric(). Every decimal also has a digit value, and every digit has a numeric value, so the sets nest. The innermost box holds the only single characters int() accepts. ${c.char} is ${where}. ${
+        run.outcome === 'parsed'
+          ? `The ${guard}() box is drawn heavy: the check passes ${c.char}, and int() returns ${parsed ? int.value : ''}.`
+          : run.outcome === 'raised'
+            ? `The ${guard}() box is drawn heavy: the check passes ${c.char}, and int() raises ValueError.`
+            : `The check fails on ${c.char}, so int() is never called; it would have raised ValueError too.`
+      }`,
+      example: outcome,
+      describe: (st: typeof outcome) => {
+        const inside = (t: string) => st.lineup.filter((x) => x.type === t).map((x) => x.char).join(' ');
+        const label = (p: Predicate) => `${p}(): ${grouped(st.counts[p])}`;
+        const as = st.outcome === 'raised' ? 'marked as passing the check and failing int()' : st.outcome === 'parsed' ? 'marked as parsed' : 'marked as turned away';
+        return `Three nested boxes. ${label('isnumeric')} holds ${label('isdigit')}, which holds ${label('isdecimal')}. Inside the innermost: ${inside('Decimal')}. In isdigit() but not isdecimal(): ${inside('Digit')}. Only in isnumeric(): ${inside('Numeric')}. The ${st.guard}() box, the check's, is drawn heavier. ${st.char} is circled, ${as}.`;
+      },
+      draw: drawSets,
+    });
 
     // ------------------------------------------------------------------ the check that matches int()
-    yield { id: 'match',
+    const scan = { ...record, accepts: Object.fromEntries(PREDICATES.map(k => [k, accepts(k)])) };
+    say('match', {
       title: 'For one character, only isdecimal() matches int()',
       line: 'To test a whole string, call int() and catch ValueError.',
       // functions.rst:1078-1082: int() takes a sign, surrounding whitespace and single underscores.
-      caption: `A whole string exposes a second mismatch. "²".isdigit() passes but int("²") raises ValueError. "-7".isdigit() fails because of the sign, yet int("-7") returns -7. Switching to isdecimal() fixes the first error. The table counts single characters, so it cannot expose the second. For whole strings try int() and handle ValueError.`,
-    };
-    this.state.accepts = Object.fromEntries(PREDICATES.map((k) => [k, accepts(k)]));
-    // The counts, a view of the state's, with this scenario's check marked.
-    const counts = await s.action({ draw: s.card(st => {
-      const rejected = field(st, 'accepts');
-      const label = (k: Predicate) => `${k}() but not int()`;
-      return {
-        at: [-7.55, -0.75, 7.55, 2.4], align: 'top', size: SIZE, width: 11, direction: 'ltr',
-        lit: { row: label(field(st, 'guard').predicate), as: 'this scenario’s check' },
-        rows: PREDICATES.map(k => [label(k), grouped(rejected[k]!)] as const),
-      };
-    }) });
-    // The answer's code right under the counts, the pair centred down the stage.
-    await s.code(['try: n = int(s)', 'except ValueError: n = None'], {
-      at: [-7.55, BOTTOM, 7.55, counts.box()![1] - 0.5],
-      align: 'top',
-      size: SIZE,
+      caption: `A whole string exposes a second mismatch. "²".isdigit() passes but int("²") raises ValueError. "-7".isdigit() fails because of the sign, yet int("-7") returns -7. Try isdecimal() on both strings. It rejects ², as we wanted, but it also rejects the minus sign in -7. A table of single digits cannot test where a sign is allowed. For whole strings try int() and handle ValueError.`,
+      example: scan,
+      draw(st: typeof scan, drawing) {
+        const label = (k: Predicate) => `${k}() but not int()`;
+        const counts = card(drawing, PREDICATES.map(k => [label(k), grouped(st.accepts[k]!)] as const), {
+          at: [-7.55, -0.75, 7.55, 2.4], align: 'top', size: SIZE, width: 11, direction: 'ltr',
+          lit: { row: label(st.guard.predicate), as: 'this scenario’s check' },
+        });
+        const fallback = code(drawing, ['try: n = int(s)', 'except ValueError: n = None'], {
+          at: [-7.55, BOTTOM, 7.55, counts.box()![1] - 0.5],
+          align: 'top', size: SIZE,
+        });
+        return new Group(counts, fallback);
+      },
     });
   },
 });

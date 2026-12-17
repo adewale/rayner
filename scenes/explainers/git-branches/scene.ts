@@ -87,7 +87,7 @@ export default explain({
     say('files', {
       title: 'Two checkouts after merging',
       line: 'Can the files tell you which merge needed a commit?',
-      caption: 'The two checkouts contain the same files. One came from a fast-forward. The other began with an empty commit on main. An empty commit leaves no trace in the files, but it still has a place in the history.',
+      caption: 'One main branch stayed at A. The other gained an empty commit C. Try to match each history to a checkout using only colour.txt and title.txt. Which file would record the existence of C?',
       example: { files: [currentFiles(linear), currentFiles(empty)] },
       draw: (st: { files: ReturnType<typeof currentFiles>[] }, s: DrawContext) =>
         table(s, ['Checkout', 'colour.txt', 'title.txt'], st.files.map((files, i) => ({

@@ -67,7 +67,7 @@ export function embeddedChain(faces: EmbeddedFaces, font: FontName,
 let loading: Promise<Record<FontName, Shaper>> | null = null;
 
 /** Shaped runs kept per shaper: far more than one scene uses, so seeks never reshape. */
-export const SHAPE_MEMO_MAX = 8192;
+const SHAPE_MEMO_MAX = 8192;
 let shapers: Readonly<Record<FontName, Shaper>> | null = null;
 let compatibilityShapers: Readonly<Record<FontName, Shaper>> | undefined;
 /** Legacy useLettering() selection; the decoded embedded table stays immutable. */

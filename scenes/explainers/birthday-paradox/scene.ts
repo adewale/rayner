@@ -84,7 +84,7 @@ export default explain({
     say('pairs', {
       title: `Every pair drawn: ${people} people make ${pairs} pairs`,
       line: `Your column has ${others} squares. Matching you with an even chance would take ${evenOthers}.`,
-      caption: `${this.answer}. Each square links two cards. ${people} × ${others} counts each pair twice, so halve it. Doubling from ${five.people} to ${ten.people} people turns ${five.pairs} pairs into ${ten.pairs}. ${
+      caption: `${this.answer}. Find the square linking cards 1 and 2. Reading it as 2 and 1 gives the same pair. That’s why the triangle takes half of ${people} × ${others}. Doubling from ${five.people} to ${ten.people} people turns ${five.pairs} pairs into ${ten.pairs}. ${
         matchedPairs.length
           ? `Red squares mark matches on ${listed(shared)}.`
           : `No dates match here.`

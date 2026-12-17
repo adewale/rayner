@@ -132,7 +132,7 @@ export default explain({
     say('edit', {
       title: 'One edit brings E back onto the beat',
       line: 'New comparison. A holds G across the line. B cuts it short.',
-      caption: 'Tap “4 and 1” against the vertical beat lines. The two G dots line up on “and”. Only the lower E starts on “1”. Play each version and follow D next. The lower E borrows half a beat from G, so both Ds still arrive together. A late start and a hold across a strong beat can happen separately.',
+      caption: 'Tap “4 and 1” against the vertical beat lines. The two G dots line up on “and”. Trace the bar line down. It cuts through the upper G but meets the right edge of the lower G. Only the lower E starts on “1”. Play each version and follow D next. The lower E borrows half a beat from G, so both Ds still arrive together. A late start and a hold across a strong beat can happen separately.',
       example: { clips: edit, bpm },
       audio: { clips: edit },
       describe,

@@ -12,3 +12,7 @@ export function offerMachine(scene: Pick<Scene, 'currentStep'>, machine: object)
 }
 
 export const offeredMachine = (step: Step): object | undefined => owners.get(step);
+
+// A demonstration can use the same event rules and independent exploration
+// without inferring a set of controls at the last move.
+export const guidedOnly = new WeakSet<object>();

@@ -45,7 +45,7 @@ interface LeafSample { cx: number; cy: number; w: number; h: number; a: number; 
  * `start[f + 1]`; each sample is a leaf id, its screen box and its alpha, and the samples of a frame
  * in which some leaf appears also carry a look (and a copied leaf its source) in `looks` and `from`.
  */
-export class MotionSamples {
+class MotionSamples {
   /** Frames sampled. */
   length = 0;
   readonly t: number[] = [];

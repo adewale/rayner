@@ -18,7 +18,7 @@ export function arrayQueue(values: readonly number[]) {
   return { before: [...values], after, popped, moved: after.length };
 }
 
-export function* frames() {
+export function shiftExample() {
   const q = arrayQueue([1, 2, 3, 4, 5]),
     big = arrayQueue(Array.from({ length: 1000 }, (_, i) => i + 1));
   const x = (i: number) => (i - 2) * 2.3,
@@ -26,8 +26,8 @@ export function* frames() {
     BOTTOM = -1.0,
     W = 2.0,
     H = 1.05;
-  yield {
-    kind: 'short' as const, id: 'shift',
+  return {
+    kind: 'short' as const,
     title: 'A queue in an array: each pop moves every value left',
     line: `Predict: how could pop take ${q.popped} without moving the other ${q.moved}?`,
     caption: `The simplest queue keeps its values in order in an array. Push writes at the end; pop takes the front, then copies every other value one slot left, as the language’s definition of Array.prototype.shift does. Popping from five values moves ${q.moved}; from a thousand, ${big.moved}. Engines may store some arrays differently, but these are the copies the definition describes. The order stays right because every pop pays for every value left behind.`,
@@ -135,11 +135,12 @@ function refusalCross(value: Group, k: Ink): VMobject {
     cross.startNewPath([cx + x * rx, cy + y * ry]).addLineTo([cx + x * rx * stop, cy + y * ry * stop]);
   return cross;
 }
+export const pointerRadius = R + 0.91;
 /** A pointer at any angle round the ring: its arrow toward the slot there, its word upright beside it. */
 export const pointerAt = (k: Ink, name: 'head' | 'tail', at: number) => {
   const a = at + (name === 'head' ? 0.22 : -0.22),
     color = name === 'head' ? k.emphasis : TAIL;
-  const start = polar(a, R + 0.91),
+  const start = polar(a, pointerRadius),
     slot = polar(at, R),
     dir = [start[0] - slot[0], start[1] - slot[1]],
     len = Math.hypot(dir[0]!, dir[1]!),

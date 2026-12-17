@@ -89,7 +89,7 @@ const path = (points: readonly Pt[], color: string, width: number, opacity = 1, 
   return vm;
 };
 
-export function* frames(seed: number) {
+export function frames(seed: number) {
   // The failure: both drawings place their own boxes, and the boxes drift apart.
   const free = { first: freeBoxes(SEEDS.first), second: freeBoxes(SEEDS.second) };
   const apart = NAMES.map((_, i) => offset(free.first[i]!, free.second[i]!));
@@ -112,7 +112,7 @@ export function* frames(seed: number) {
   if (between > 0.06 - 0.0175) throw new Error(`The two drawings are ${between} apart, wider than the grey line shows`);
   const worst = Math.max(...apart);
   const seedComparison = { seeds: { first: SEEDS.first, second: SEEDS.second }, apart: apart.map((d) => Number(d.toFixed(3))), fromLayout: fromLayout.map((d) => Number(d.toFixed(3))) };
-  yield {
+  const firstPicture = {
     kind: 'short' as const, id: 'reader-drift',
     title: 'If the hand places the boxes, a second drawing moves them',
     line: 'Grey: the first drawing. Dark: the second. Dashed: where the boxes belong.',
@@ -133,7 +133,7 @@ export function* frames(seed: number) {
       ),
   };
   const separation = { seed, seeds: { first: SEEDS.first, second: SEEDS.second }, stray, between, target, ink: seed === SEEDS.first ? ink.first : ink.second };
-  yield {
+  const secondPicture = {
     kind: 'short' as const, id: 'reader-separate',
     title: 'With the route fixed first, two drawings stay on it',
     line: 'Blue band: the route the layout fixed. Grey and dark: two drawings of it.',
@@ -161,6 +161,7 @@ export function* frames(seed: number) {
       );
     },
   };
+  return [firstPicture, secondPicture] as const;
 }
 
 // The real timeline's marks, read back from the laid-out diagram, and the polylines every plate stroke is drawn as.

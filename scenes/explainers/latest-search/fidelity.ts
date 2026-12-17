@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import type { TraceOf } from '../../../explain/testing.ts';
 import { having } from '../../../explain/index.ts';
 import { assertStepState, pictureWordsAt } from '../../../explain/testing.ts';
-import { TYPED, REPLIES, raceLifetimes, racePage, raceReplay } from './model.ts';
+import { TYPED, REPLIES, repeatSearch, runSearch, raceLifetimes, racePage, raceReplay } from './model.ts';
 import type { RaceState } from './model.ts';
 import type { Decision } from './picture.ts';
 import type LatestSearchExplainer from './scene.ts';
@@ -51,6 +51,7 @@ export async function check(trace: TraceOf<typeof LatestSearchExplainer>, values
       byTicket: seen.includes(latest) ? latest.hits : null };
   });
   assertStepState(trace, 'repeat', { arrivals });
+  assert.deepEqual(arrivals, await repeatSearch(), 'both display histories match real promise replies');
   const repeated = pictureWordsAt(trace, 'repeat').full;
   const cells = arrivals.flatMap(r => [r.ticket, r.query, r.hits, r.byText ?? '—', r.byTicket ?? '—']);
   assert.ok(repeated.includes(`Ticket. Query. Hits. By text. By ticket. ${cells.join('. ')}.`), repeated);
@@ -65,6 +66,11 @@ export async function check(trace: TraceOf<typeof LatestSearchExplainer>, values
   // after the same events (A starts, B starts, then the landings in the completion order).
   const off = race('overwrite'), on = race('reader-guard');
   assert.equal(off.guarded, false);assert.equal(on.guarded, true);
+  for (const st of [off, on]) {
+    const run = await runSearch(st.guarded, newFirst ? 'new-first' : 'old-first');
+    assert.deepEqual(st.writes, run.snapshots.at(-1)!.writes, 'machine publications match real promise writes');
+    assert.deepEqual([reading('reader-first'), reading('reader-ticket')].map(r => st.guarded ? r.on : r.off), run.snapshots.slice(1));
+  }
   assert.deepEqual(off.log, ['start A', 'start B', `${first} lands`, `${newFirst ? 'A' : 'B'} lands`]);
   assert.deepEqual(on.log, off.log);
   assert.equal(off.page, newFirst ? 'A' : 'B');

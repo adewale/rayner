@@ -5,10 +5,10 @@ import type { DrawContext } from '../../../explain/index.ts';
 
 
 /** Desktop approvals authenticate op, as the scene's run step assumes. */
-export function* frames(answer: string, launched: ReturnType<typeof run>) {
+export function frames(answer: string, launched: ReturnType<typeof run>) {
   const ref = launched.opEnv.API_KEY!, value = launched.childEnv.API_KEY!;
   const keyRequest = { needs: 'API_KEY', agentHasValue: false };
-  yield {
+  const firstPicture = {
     kind: 'short' as const, id: 'ask',
     title: 'An agent must start an app without reading its key',
     line: 'Predict: you rotate the key. What changes on the next launch?',
@@ -28,7 +28,7 @@ export function* frames(answer: string, launched: ReturnType<typeof run>) {
       ),
   };
   const childProcess = { ref, value, agentHasValue: false, childHasValue: !!value };
-  yield {
+  const secondPicture = {
     kind: 'short' as const, id: 'reader-boundary',
     title: 'Answer: only the app gets a different value',
     line: `Switch the fictional key. The reference stays the same.`,
@@ -43,4 +43,5 @@ export function* frames(answer: string, launched: ReturnType<typeof run>) {
         label(s, `App gets ${st.value}`, { at: [0, -2.6], size: 0.62, color: s.look.emphasis }),
       ),
   };
+  return [firstPicture, secondPicture] as const;
 }

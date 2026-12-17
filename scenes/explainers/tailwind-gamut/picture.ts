@@ -19,7 +19,7 @@ function painted(L: number, C: number, h: number): string {
  * The opening: the shade's colour that goes furthest past sRGB, as written and as an sRGB screen paints
  * it. The comparison is the same whichever screen the reader picks; the screen decides the last step.
  */
-export function* frames(sum: Summary, screen: Space) {
+export function frames(sum: Summary, screen: Space) {
   const { shade, rows } = sum;
   const most = rows.find((r) => r.family === sum.mostOfSrgb.family)!;
   const preview = painted(most.L, most.C, most.h);
@@ -28,7 +28,7 @@ export function* frames(sum: Summary, screen: Space) {
   const pair = rows.filter(r => r.family === 'lime' || r.family === 'cyan');
   const leader = pair.reduce((a, b) => a.ofSrgb > b.ofSrgb ? a : b);
   const chromaRows = { pair: pair.map(r => [r.family, r.C.toFixed(3), r.srgb.toFixed(3)]) };
-  yield {
+  const firstPicture = {
     kind: 'short' as const, id: 'two-colours',
     title: `Lime or cyan at shade ${shade}?`,
     line: 'Chroma measures distance from grey. Each colour has its own display limit.',
@@ -45,7 +45,7 @@ export function* frames(sum: Summary, screen: Space) {
   };
   const displayShares = { shares: pair.map(r => r.family + ' ' + r.ofSrgb.toFixed(1) + '%').join('   ·   '),
     shade, screen, colour: name, written: most.C, writtenAs: written, edge: most.srgb, shown: most.shown, preview };
-  yield {
+  const secondPicture = {
     kind: 'short' as const, id: 'reader-display',
     title: `You wrote ${name}; an sRGB screen paints ${preview}`,
     line: 'Left: the colour as written, which sRGB cannot show. Right: what an sRGB screen paints instead.',
@@ -91,6 +91,7 @@ export function* frames(sum: Summary, screen: Space) {
       return g;
     },
   };
+  return [firstPicture, secondPicture] as const;
 }
 
 // ------------------------------------------------------------------ the radar and its side column

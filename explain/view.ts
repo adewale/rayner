@@ -480,7 +480,7 @@ export function having<S extends object, K extends string>(state: S, ...keys: re
 }
 
 /** The strings of every Text in a picture, in family order (a Code's lines, a readout's keys and values). */
-export function pictureText(m: Mobject): string[] {
+function pictureText(m: Mobject): string[] {
   const out: string[] = [];
   const walk = (x: Mobject): void => {
     if (x instanceof Text) { out.push(x.text); return; } // its children are glyphs

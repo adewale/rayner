@@ -85,15 +85,18 @@ test('the usage inventory excludes private fixtures', () => {
 });
 
 test('the tables cannot claim what their scenes do not do', async () => {
-  const found = async (edit: (l: Ledger) => void) => {
+  const found = async (edit: (l: Ledger) => void, usage = u) => {
     const l = copy();
     edit(l);
-    return (await problems(l, ROOT, u)).join('\n');
+    return (await problems(l, ROOT, usage)).join('\n');
   };
   const row = ledger.examples.findIndex((r) => r.scenes.includes('tutorial/sort'));
   assert.ok(row >= 0);
   assert.match(await found(l => { l.examples[row]!.scenes = []; }), /name a working example/);
-  assert.match(await found(l => { l.examples[row]!.scenes.push('unified-diff'); }), /unified-diff does not use the public explain entry point/);
+  // All the catalogued examples now use explain. Inject a missing import.
+  const missing = structuredClone(u);
+  assert.ok(missing.names.get('rayner/explain')!.get('explain')!.delete('unified-diff'));
+  assert.match(await found(l => { l.examples[row]!.scenes.push('unified-diff'); }, missing), /unified-diff does not use the public explain entry point/);
   assert.match(await found((l) => l.examples[row]!.names.push('BraceLabel')), /none of tutorial\/sort uses BraceLabel/);
   assert.match(await found((l) => (l.examples[row]!.shows += ', `NumberLine`')), /it names NumberLine but does not list it in names/);
   assert.match(await found((l) => l.examples[row]!.scenes.push('no-such-scene')), /no-such-scene is not a scene/);

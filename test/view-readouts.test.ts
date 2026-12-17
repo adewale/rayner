@@ -3,7 +3,6 @@
 // which assertViewFollowsState (rayner/testing) compares the picture with (a render that
 // pairs a label with the wrong field agrees with itself).
 import { test } from 'node:test';
-import type { View } from '../explain/testing.ts';
 import assert from 'node:assert/strict';
 import { type Scene, Text } from '../src/index.ts';
 import { TraceSink, loadFonts } from '../explain/testing.ts';
@@ -25,7 +24,7 @@ async function readoutAtSteps(S: SceneClass): Promise<Array<{ step: string; stat
       await super.stepEnd(scene, s);
       const v = scene instanceof RingBufferScene
         ? scene.find('ring:readout')
-        : (scene as unknown as { readout?: View | null }).readout;
+        : scene.find('bucket:readout');
       if (scene instanceof TokenBucketExplainer) {
         assert.ok(!scene.familyMembers().some((m) => 'text' in m && m.text === 'scene.state'), 'author debug title must not reach the reader');
         if (v) {

@@ -69,7 +69,7 @@ export default explain({
       state: after(FIRST.length), shown: { lit: 'Evicted' },
       title: `${INCOMING} evicts opposite ends`,
       line: `LRU drops ${lruOut}, the oldest; MRU drops ${mruOut}, the newest.`,
-      caption: `Both columns put ${INCOMING} first. LRU evicts the item used longest ago, ${lruOut}. MRU evicts the most recent one, ${mruOut}. That choice makes the two caches hold different histories. The cost appears on the next request, ${NEXT[next][0]}.`,
+      caption: `Both columns put ${INCOMING} first. LRU evicts the item used longest ago, ${lruOut}. MRU evicts the most recent one, ${mruOut}. Both have zero hits. Cover the Evicted row and look for ${NEXT[next][0]}, the next request, in Newest first. Which cache can answer without giving up another item?`,
     });
     say('rest', {
       state: after(requests.length), shown: { lit: 'Hits' },

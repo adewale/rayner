@@ -172,7 +172,7 @@ export async function traceScenarios(Explainer: ExplainerClass, snapshots: Snaps
  * would show for it, so it would show the step before's picture. `api` is the call that collected
  * the steps, and the prefix of what it throws: `loadProject()`, or the scene's file for the command.
  */
-export function checkScenarioSteps(trace: Pick<Trace, 'steps'>, values: Readonly<Record<string, string>>, api: string): void {
+function checkScenarioSteps(trace: Pick<Trace, 'steps'>, values: Readonly<Record<string, string>>, api: string): void {
   const names = trace.steps.map((s) => s.step);
   if (!names.length || names.some((name) => !name.trim()))
     throw new Error(`${api}: the scenario ${JSON.stringify(values)} has no step, or a step with an empty name; every scenario needs named steps`);

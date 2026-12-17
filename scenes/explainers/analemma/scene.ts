@@ -71,7 +71,7 @@ export default explain({
     say('may', {
       title: 'Same height, different sides',
       line: 'Trace each level line from 7 May to the August side of the loop.',
-      caption: 'The extra turn makes some solar days longer than 24 hours and others shorter. Small differences add up. In May the sundial is ten minutes ahead. In August it was ten minutes behind at nearly the same height. With tilt alone, the timing swing repeats twice while the Sun rises and falls once. Each half of the year draws a loop.',
+      caption: 'The extra turn makes some solar days longer than 24 hours and others shorter. Small differences add up. At nearly the same height the May sundial reads 12:10 and the August one 11:50. That twenty-minute gap measures the width of the loop here. With tilt alone, the timing swing repeats twice while the Sun rises and falls once. Each half of the year draws a loop.',
       change: { day: 126 }, runTime: 3,
     });
     say('still', {

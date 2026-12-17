@@ -6,7 +6,9 @@ This is the first release meant for authors; 0.1.0 and 0.1.1 were previews. It r
 
 ### Breaking changes to authoring
 
-- Write the argument in `narrative(say, options)`. Call `say(id, details)` with each observation or model move. Returned arrays, generator scripts and playback operations have left the author API. The low-level `stage` harness and `Stage`, `View`, `Action` and `StagedStepsOptions` types moved to `rayner/testing`. The npm archive keeps the Pythagoras proof and drops the engine demonstration runner and its six fixtures.
+- Write the argument in `narrative(say, options)`. Call `say(id, details)` with each observation or model move. Returned arrays, generator scripts and playback operations have left the author API. The low-level `stage` harness and `Stage`, `View` and `Action` types moved to `rayner/testing`. The npm archive keeps the Pythagoras proof and drops the engine demonstration runner and its six fixtures.
+- The 48 lessons, five tutorials and Pythagoras proof now record their narratives with `explain`. A guided demonstration can use `live: false` to leave controls out of that model’s presentation.
+- Removed the testing exports `StagedStepsOptions` and `EngineFixture` and 16 unused option type exports. Infer an option type from the function or constructor when needed, for example `ConstructorParameters<typeof Rectangle>[0]`. The options themselves still work.
 - The public collection now has 48 lessons. Fork, GNOME Files, Just Bash, layout direction, Mr Cache and the WCAG map remain regression fixtures. A feature now needs a documented reason and test regardless of example use.
 
 - The check report replaces `script.problems` with `script.notes`. Holds, wording matches, long captions and unlabelled colour references invite review. They no longer prevent a successful check. Authors can include more than six end questions.

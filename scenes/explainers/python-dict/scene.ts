@@ -1,18 +1,13 @@
 import type { DrawContext } from '../../../explain/index.ts';
-import { keyed, Text } from '../../../src/index.ts';
-import type { Mobject } from '../../../src/index.ts';
-import { production } from '../lib/production.ts';
-import { setting, Machine } from '../../../explain/index.ts';
-import { dictStory, route, lookup, DICT_EVENTS, dictStart, dictNext } from './model.ts';
-import type { DictState, DictEvent, DictPolicy } from './model.ts';
+import { keyed } from '../../../src/index.ts';
+import { setting, explain } from '../../../explain/index.ts';
+import { EMPTY, DELETED, dictStory, route, lookup, DICT_EVENTS, dictStart, dictNext } from './model.ts';
+import type { DictState, DictEvent } from './model.ts';
 import { picture, stateView, visit } from './picture.ts';
 import { listed } from '../lib/format.ts';
 import { checkedBy } from '../lib/claims.ts';
 
-/** A picture's words, in drawing order: what the stage says it shows. */
-const words = (m: Mobject) => m.family().filter((t): t is Text => t instanceof Text).map((t) => t.text).filter(Boolean).join('. ');
-
-export default production({
+export default explain({
   meta: {
     watch: [{source:'model',key:'policy',label:'Active deletion rule'}, {source:'local',key:'policy',label:'Rule in this example'}] as const,
     sources: [
@@ -39,7 +34,7 @@ export default production({
   settings: [setting('key', 'Look up key', [['8', '8: pear'], ['16', '16: plum']])],
   style: 'github-light', headingSize: 0.6,
   model: (): DictState => dictStart('incorrect-clear'),
-  async *construct(s, options) {
+  narrative(say, options) {
     const key = Number(options.key),
       m = dictStory(key),
       sixteen = key === 16 ? m.before : lookup(m.original, 16),
@@ -57,73 +52,67 @@ export default production({
       overHop = offRoute === undefined ? -1 : m.missing.slots.findIndex((b, i) => i > 0 && Math.min(b, m.missing.slots[i - 1]!) < offRoute && offRoute < Math.max(b, m.missing.slots[i - 1]!));
 
     const originalLookup = { dict: m.original, result: m.before, key, policy: 'prediction' };
-    yield {
-        id: 'question',
-        title: 'Two keys share a starting slot',
-        line: `Predict: if del d[0] just empties slot 0, what does d[${key}] give?`,
-        caption: `The value ${value} sits in entry ${entry}. Slot ${home} points to it. But the search for key ${key} starts at slot 0, where key 0 got there first. Deleting key 0 seems harmless until we follow the route back to ${value}.`,
-        example: originalLookup,
-        predict: { options: [value, 'KeyError'], answer: m.broken.found ? m.broken.value! : 'KeyError' },
-        draw: ({ dict, result }: typeof originalLookup, drawing: DrawContext) => picture(drawing, {
-          dict,
-          path: null,
-          ask: `d[${result.key}]`,
-          middle: `now: ${result.value}`,
-          outcome: 'after del d[0]?',
-          found: null,
-          bad: [0],
-          note: '– marks a slot that has never been used.',
-        }),
-      };
+    say('question', {
+      title: 'Two keys share a starting slot',
+      line: `Predict: if del d[0] just empties slot 0, what does d[${key}] give?`,
+      caption: `The value ${value} sits in entry ${entry}. Slot ${home} points to it. But the search for key ${key} starts at slot 0, where key 0 got there first. Deleting key 0 seems harmless until we follow the route back to ${value}.`,
+      example: originalLookup,
+      predict: { options: [value, 'KeyError'], answer: m.broken.found ? m.broken.value! : 'KeyError' },
+      draw: ({ dict, result }: typeof originalLookup, drawing: DrawContext) => picture(drawing, {
+        dict,
+        path: null,
+        ask: `d[${result.key}]`,
+        middle: `now: ${result.value}`,
+        outcome: 'after del d[0]?',
+        found: null,
+        bad: [0],
+        note: '– marks a slot that has never been used.',
+      }),
+    });
 
-    // Replay identical events under both policies. Keep the second machine for the missing-key lookup.
-    const play = async (policy: DictPolicy) => {
-      this.state = dictStart(policy);
-      await s.action({ draw: (st, drawing) => keyed(picture(drawing, stateView(st)), 'dictionary'),
-        describe: () => words(this.find('dictionary')!), runTime: 0.24 });
-      const machine = new Machine(this, {
-        events: DICT_EVENTS,
-        next: dictNext,
-        runTime: ({ event }) => (event.startsWith('del ') ? 1 : 0.8),
-      });
-      s.opening('dictionary');
-      await machine.sendSequence(['del d[0]', `d[${key}]` as DictEvent]);
-      return machine;
+    // Replay identical events under both policies, then continue on the marked table.
+    const replay = ['del d[0]', `d[${key}]` as DictEvent] as const;
+    const rules = {
+      events: DICT_EVENTS, next: dictNext,
+      runTime: ({ event }: {event: DictEvent}) => event.startsWith('del ') ? 1 : 0.8,
+      draw: (st: DictState, drawing: DrawContext) => keyed(picture(drawing, stateView(st)), 'dictionary'),
+      describe: (st: DictState) => {
+        const { ask, middle, outcome, note } = stateView(st);
+        const entries = st.dict.entries.map(({ key, value }, i) => `Entry ${i} ${key === null ? 'empty' : key + ' ' + value}`);
+        const slots = st.dict.indices.map(n => n === DELETED ? 'D' : n === EMPTY ? 'unused' : n);
+        return [`Slots 0 to 7 point to entries ${slots.join(', ')}`, ...entries, ask, middle, outcome, note].join('. ');
+      },
     };
-
-    yield { id: 'broken',
+    say('broken', {
+      ...rules, send: replay, live: false,
       title: `Empty slot 0, and d[${key}] can no longer find ${value}`,
       line: `The search for ${key} starts at slot 0, reads never used, and stops.`,
       caption: `Slot 0 was occupied when Python inserted ${key}. Suppose deletion replaces it with a dash. That tells the next search the slot was never used. Insertion would have stopped at that dash, so a lookup has no reason to go farther. Yet ${value} still sits in entry ${entry}. An emptied slot would end the search early, so deletion leaves a marker that says keep looking.`,
-    };
-    await play('incorrect-clear');
+    });
 
-    yield { id: 'marker',
+    say('marker', {
+      ...rules, start: dictStart('CPython marker'), send: replay, live: true,
       title: 'CPython leaves D in slot 0, and the search goes on',
       line: 'Predict: key 24 was never stored and starts at slot 0. Where does its search stop, and why?',
       // The route's later slots and the never-used slot it flies over; the answer is where the model's search stops.
       predict: { options: [...new Set([...m.missing.slots.slice(1), ...(offRoute === undefined ? [] : [offRoute])])].sort((a, b) => a - b).map((i) => `slot ${i}`), answer: `slot ${missingStop}` },
       caption: `Entry 0 is empty under either rule. CPython keeps a trace of its history in slot 0. D is a marker whose key never matches, so the search for ${key} continues to ${onward.join(', then ')} and finds ${m.repaired.value}. Even an unsuccessful search has to follow this rule. For key 24, each next slot here is five times the current slot plus one, modulo eight.`,
-    };
-    const cpython = await play('CPython marker');
-    cpython.offer();
+    });
 
     // The same dict answers the prediction: d[24] is one more event, so the route and the panel morph from d[key]'s.
-    yield { id: 'missing',
+    say('missing', {
+      ...rules, send: ['d[24]'], live: true,
       title: `Slot ${missingStop} ends the search for 24`,
-      line: 'D and taken slots send a search on; a never-used slot stops it.',
+      line: 'Skip D and other keys. Stop at a match or a never-used slot.',
       caption: `Key 24’s search passes ${listed(missingPasses)}, and stops at slot ${missingStop}, which has never been used: 24 is not in the dict. ${
         offRoute === undefined
           ? ''
           : `Slot ${offRoute} has never been used either, but the arrow from ${m.missing.slots[overHop - 1]} to ${m.missing.slots[overHop]} skips it. `
       }Even two deletion markers in a row let a search pass. A dash would stop it at the first one.`,
-    };
-    await cpython.send('d[24]');
-    cpython.offer();
+    });
 
     const startSlot = { ...originalLookup, policy: 'CPython marker' };
-    yield {
-      id: 'hash',
+    say('hash', {
       kind: 'detail',
       title: 'Why slot 0: all three keys start there',
       line: 'An eight-slot index keeps only the hash’s low three bits.',
@@ -141,10 +130,9 @@ export default production({
         note: 'Start slot: the last three bits of the hash.',
         hashes: m.starts,
       }),
-    };
+    });
     const nextProbe = { dict: m.original, result: sixteen, key: sixteen.key, policy: 'CPython marker', route: route(m.original, sixteen) };
-    yield {
-      id: 'collision',
+    say('collision', {
       kind: 'detail',
       title: 'A taken slot sends the search on',
       line: `Key 16 passes taken slots ${listed(sixteen.slots.slice(0, -1).map(String))} to reach slot ${sixteen.slots.at(-1)}.`,
@@ -157,6 +145,6 @@ export default production({
         bad: [],
         note: `Key 16 visits ${result.slots.join(' > ')}; key 8 visits ${eight.slots.join(' > ')}.`,
       }),
-    };
+    });
   },
 });

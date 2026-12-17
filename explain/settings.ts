@@ -216,7 +216,7 @@ export type SettingsProblem =
  * setting's options, or a setting the scene does not declare. A RangeError, with its English message
  * and the problem for a page to say in its own words.
  */
-export class SettingsError extends RangeError {
+class SettingsError extends RangeError {
   readonly problem: SettingsProblem;
   constructor(problem: SettingsProblem, message = problem.kind === 'other' ? problem.message : '') {
     super(message);

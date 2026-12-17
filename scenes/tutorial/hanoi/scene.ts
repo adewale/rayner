@@ -24,7 +24,7 @@ export default explain({
     });
     say('clear', {
       title: 'Park the smaller tower on B', send: clear, live: true,
-      caption: `To move disk ${n}, clear the top of A. C must be empty too. Even the smallest disk would block the landing. That leaves B. Getting the smaller tower there is a puzzle in its own right. Borrow C as the spare peg and follow these moves in order. ${clear.join(', ')}.`,
+      caption: `To move disk ${n}, clear the top of A. C must be empty too. Even the smallest disk would block the landing. That leaves B. Borrow C as the spare peg to build the smaller tower on B in this order. ${clear.join(', ')}. Try moving the top disk from B to C now. A is still clear above disk ${n}. Can it land? Move the small disk back to B and try again.`,
     });
     say('largest', {
       title: `Disk ${n} goes to C`, send: [largest], live: true,
