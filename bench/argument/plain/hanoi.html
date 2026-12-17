@@ -1,0 +1,42 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>How do you solve the Tower of Hanoi?</title><style>
+*{box-sizing:border-box}body{max-width:690px;margin:auto;padding:5vh min(5vw,36px) 7vh;font:17px/1.5 system-ui;color:#192e35;background:#f8f7f1}small{font:bold 13px monospace;text-transform:uppercase;letter-spacing:.09em;color:#10665b}h1{font: bold clamp(31px,5vw,43px)/1.1 Georgia;margin:.4em 0}h2{font-size:21px;margin:1.3em 0 .4em}figure{background:white;border:1px solid #d3ded7;border-radius:14px;margin:1.4em 0;padding:4%;font-size:15px}svg{width:100%;display:block}figcaption{margin-top:12px}aside{border-left:4px solid #d88346;padding-left:14px;margin-top:1.5em}button{font:inherit;background:#11695c;color:white;padding:9px 13px;border:0;border-radius:8px;cursor:pointer}button:disabled{opacity:.45}code,pre{font-size:.9em;color:#0c6258}pre{overflow:auto}li{margin:.7em 0}#prev,#start{background:#37505d}#info{min-height:3em}button{padding:9px 11px}</style>
+<small>Puzzles · Tower of Hanoi</small><h1>How do you solve the Tower of Hanoi?</h1><p>Move the whole tower from peg A to peg C. You can move only <b>one top disk</b> at a time. An empty peg can take any disk. On an occupied peg, the disk you put down must be <b>smaller</b> than the one underneath.</p>
+<figure>
+<b id=stage>1 · Clear the largest disk</b>
+<svg viewBox="0 0 324 168" role="img" id=board aria-label="Three disks on A">
+<path stroke="#c3d2cc" stroke-width="9" stroke-linecap="round" d="M54 35V130M162 35V130M270 35V130M7 132H317"/>
+<g text-anchor="middle" font-weight="bold"><text x="54" y="159">A</text><text x="162" y="159">B</text><text x="270" y="159">C</text></g>
+<g id=disks></g></svg>
+<p id=info aria-live=polite></p>
+<button id=prev>Back</button> <button id=next>Next move</button> <button id=start>Reset</button>
+<figcaption>Step through all seven moves. The number on each disk gives its size. Disk 3 is the largest.</figcaption>
+</figure>
+<h2>Plan around the biggest disk</h2>
+<p>To move disk 3 from A to C, nothing can be on top of it, and C must be empty. That leaves just one place for both smaller disks. They have to form a little tower on B.</p>
+<ol>
+<li><b>Park the top two on B.</b> Move 1 to C, 2 to B, then 1 onto 2. You just solved the two-disk puzzle using C as a temporary shelf.</li>
+<li><b>Move 3 to C.</b> A is now free.</li>
+<li><b>Put the two back on top.</b> Move 1 to A, 2 to C, then 1 to C. Same little puzzle, different spare peg.</li>
+</ol>
+<aside><b>For any taller tower, repeat the trick.</b> Move all but the largest to the spare peg, move the largest home, then bring the smaller tower home. Whenever you reach a single disk, just move it. With four disks the two smaller puzzles take seven moves each, giving 7 + 1 + 7 = 15 moves.</aside><script>const el=id=>document.getElementById(id)
+let step=0,plan=[[0,2],[0,1],[2,1],[0,2],[1,0],[1,2],[0,2]]
+function draw(){
+let a=[[3,2,1],[],[]],caption='Ready. First move disk 1 from A to C.'
+for(let i=0;i<step;i++){
+let [x,y]=plan[i],d=a[x].pop()
+a[y].push(d)
+caption='Move '+step+' of 7 · Disk '+d+' from '+'ABC'[x]+' to '+'ABC'[y]+'.'
+}
+el('stage').textContent=step<=3?'1 · Clear the largest disk':step===4?'2 · Move the largest disk':'3 · Rebuild the tower'
+el('board').setAttribute('aria-label',a.map((p,i)=>'ABC'[i]+' from bottom up '+(p.join(', ')||'empty')).join('. '))
+el('disks').innerHTML=a.map((p,i)=>p.map((d,j)=>{
+let x=54+108*i,y=102-27*j,w=21+24*d
+return '<rect x="'+(x-w/2)+'" y="'+y+'" width="'+w+'" height="25" rx="6" fill="'+['','#196e63','#364f65','#a54817'][d]+'"/><text text-anchor="middle" x="'+x+'" y="'+(y+18)+'" fill="white">'+d+'</text>'
+}).join('')).join('')
+el('info').textContent=caption+({3:' B holds the smaller tower. C is clear.',4:' Now use A as the spare.',7:' All three are home!'}[step]||'')
+el('prev').disabled=!step;el('next').disabled=step===7
+}
+el('start').onclick=()=>{step=0;draw()}
+el('prev').onclick=()=>{step--;draw()}
+el('next').onclick=()=>{step++;draw()}
+draw()</script></html>

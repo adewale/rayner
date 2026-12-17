@@ -1,0 +1,40 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Why does the north have summer when Earth is farthest from the Sun?</title><style>
+*{box-sizing:border-box}body{max-width:690px;margin:auto;padding:5vh min(5vw,36px) 7vh;font:17px/1.5 system-ui;color:#192e35;background:#f8f7f1}small{font:bold 13px monospace;text-transform:uppercase;letter-spacing:.09em;color:#10665b}h1{font: bold clamp(31px,5vw,43px)/1.1 Georgia;margin:.4em 0}h2{font-size:21px;margin:1.3em 0 .4em}figure{background:white;border:1px solid #d3ded7;border-radius:14px;margin:1.4em 0;padding:4%;font-size:15px}svg{width:100%;display:block}figcaption{margin-top:12px}aside{border-left:4px solid #d88346;padding-left:14px;margin-top:1.5em}button{font:inherit;background:#11695c;color:white;padding:9px 13px;border:0;border-radius:8px;cursor:pointer}button:disabled{opacity:.45}code,pre{font-size:.9em;color:#0c6258}pre{overflow:auto}</style>
+<small>Earth · Seasons</small><h1>Why does the north have summer when Earth is farthest from the Sun?</h1><p>In early July, Earth is farthest from the Sun. Yet the northern half of Earth still leans toward it. That tilt gives northern places more hours of sunlight and concentrates the light on a smaller patch of ground each hour.</p>
+<figure><b id=month>June solstice</b>
+<svg viewBox="0 0 336 252" role="img" aria-label="Sunlight arrives from the left. The lit half faces the Sun. The North Pole tilts toward the light in June and away in December.">
+<defs><clipPath id=globe><circle cx="224" cy="126" r="89"/></clipPath><marker id=arr markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path fill="#ce7616" d="M0 0L5 2.5L0 5Z"/></marker></defs>
+<circle cx="-63" cy="126" r="100" fill="#ffcc5d"/>
+<path d="M37 62H133M50 94H119M52 126H117M50 158H119M37 190H133" stroke="#ce7616" stroke-width="2" marker-end="url(#arr)"/>
+<text x="50" y="42" fill="#975016">Sunlight</text>
+<g clip-path="url(#globe)">
+<path fill="#284454" d="M224 36h90v180h-90z"/><path fill="#abdfcd" d="M134 36h90v180h-90z"/>
+<g id=parallels transform="rotate(-23.4 224 126)">
+<path stroke="white" stroke-width="2" d="M120 126h208"/>
+<path stroke="white" stroke-dasharray="5 4" d="M120 63h208M120 189h208"/></g></g>
+<path id=axis d="M224 14V238" transform="rotate(-23.4 224 126)" stroke="#dc642e" stroke-width="3"/>
+<g font-weight="bold" text-anchor="middle"><text id=north x="177" y="15">N</text><text id=south x="271" y="247">S</text></g>
+<text x="160" y="116">Day</text><text x="242" y="116" fill="white">Night</text></svg>
+<button id=flip>See December</button>
+<figcaption id=caption aria-live=polite>In June the North Pole stays in daylight even as Earth turns. The South Pole stays dark. The solid white line marks the equator.</figcaption>
+</figure>
+<h2>Follow one place through a day</h2>
+<p>At 45° north, roughly the latitude of Portland, Oregon, a day near the June solstice has about <b>15½ hours of sunlight</b>. In December it has about <b>8½</b>. The dashed lines show the paths of places at 45° north and south as Earth turns. The axis keeps pointing nearly the same way in space. Half an orbit later, sunlight comes from the other side.</p>
+<figure><b>Same beam, different noon Sun</b>
+<svg viewBox="0 0 320 115" role="img" aria-label="Steep June rays light a narrow patch. Shallow December rays cover a wider patch.">
+<path fill="#ffda86" d="M27 4h28l33 82H60zM154 54h71l81 32h-71z"/>
+<path stroke="#44625b" stroke-width="3" d="M8 86h135M170 86h143"/>
+<path stroke="#c46420" stroke-width="5" d="M60 86h28M235 86h71"/>
+<text x="52" y="109">June</text><text x="210" y="109">December</text></svg>
+<figcaption>Think of tilting a flashlight. The lower the angle, the more ground shares the beam. Each square metre gets less energy.</figcaption></figure>
+<aside>Earth’s distance changes by only about 3% between its nearest and farthest points. That affects both halves together. The 23.4° tilt explains why July brings long days in the north and short ones in the south.</aside><script>const el=id=>document.getElementById(id)
+let june=true
+el('flip').onclick=()=>{
+june=!june
+for(let id of ['axis','parallels'])el(id).setAttribute('transform','rotate('+(june?-23.4:23.4)+' 224 126)')
+el('north').setAttribute('x',june?177:271)
+el('south').setAttribute('x',june?271:177)
+el('month').textContent=june?'June solstice':'December solstice'
+el('flip').textContent=june?'See December':'See June'
+el('caption').textContent=june?'The North Pole stays in daylight and the South Pole stays dark.':'Now the South Pole stays in daylight. We’ve turned the view to keep sunlight coming from the left. The North Pole stays dark.'
+}</script></html>

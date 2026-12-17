@@ -1,0 +1,36 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>How does a token bucket let a burst through but refuse a flood?</title><style>
+*{box-sizing:border-box}body{max-width:690px;margin:auto;padding:5vh min(5vw,36px) 7vh;font:17px/1.5 system-ui;color:#192e35;background:#f8f7f1}small{font:bold 13px monospace;text-transform:uppercase;letter-spacing:.09em;color:#10665b}h1{font: bold clamp(31px,5vw,43px)/1.1 Georgia;margin:.4em 0}h2{font-size:21px;margin:1.3em 0 .4em}figure{background:white;border:1px solid #d3ded7;border-radius:14px;margin:1.4em 0;padding:4%;font-size:15px}svg{width:100%;display:block}figcaption{margin-top:12px}aside{border-left:4px solid #d88346;padding-left:14px;margin-top:1.5em}button{font:inherit;background:#11695c;color:white;padding:9px 13px;border:0;border-radius:8px;cursor:pointer}button:disabled{opacity:.45}code,pre{font-size:.9em;color:#0c6258}pre{overflow:auto}#tray{display:flex;gap:8px;margin-top:18px}i{flex:1;aspect-ratio:1;border:2px dashed #adc6c3;border-radius:50%;max-width:64px}i.full{background:#137462;border:6px double #fff}button{margin:3px 0}#wait,#reset{background:#37505d}#result{min-height:3em;font-weight:bold}</style>
+<small>API limits · Token bucket</small><h1>How does a token bucket let a burst through but refuse a flood?</h1><p>Imagine a server gives your account five spaces to store permission to make a request. Each permission is called a token. Every request spends one. Time earns them back, but once you have five, waiting earns nothing more.</p>
+<figure>
+<b>Capacity 5 · refill 2 per second</b>
+<div id=tray aria-hidden=true></div>
+<p id=count></p>
+<button id=one>Send 1</button> <button id=many>Send 8</button> <button id=wait>Wait 1 s</button> <button id=reset>Reset</button>
+<p id=result aria-live=polite>Start full. Try sending eight requests at once.</p>
+<figcaption>The clock only moves when you press Wait. Requests arrive instantly and each costs one token. Here a refusal returns HTTP 429, Too Many Requests.</figcaption>
+</figure>
+<h2>Why the sixth request fails</h2>
+<p>At time zero, eight requests arrive together. The server counts down from five to zero as it accepts the first five. For the last three it finds an empty bucket. Those requests fail without using any future tokens.</p>
+<p>Wait one second. Two tokens have accumulated. Send another eight requests and only two get through. Keep doing that every second and you’ll see <b>two successes per second</b> after the first burst.</p>
+<p>Now give the server three quiet seconds from empty. Six tokens’ worth of time has passed, but there’s room for only five. The next burst can spend at most five immediately.</p>
+<aside><b>Capacity sets the burst. Refill sets the long-run pace.</b> Starting full, at most 5 + 2 × 10 = 25 requests can pass by the end of ten seconds, including requests at both endpoints. In a continuous refill implementation, half a second is enough to earn one token.</aside><script>const el=id=>document.getElementById(id)
+let balance=5,t=0,total=0
+function update(msg){
+el('tray').innerHTML='<i class=full></i>'.repeat(balance)+'<i></i>'.repeat(5-balance)
+el('count').textContent=t+' s elapsed · '+balance+'/5 tokens · '+total+' accepted in all'
+if(msg)el('result').textContent=msg
+}
+function send(n){
+let pass=Math.min(n,balance)
+balance-=pass;total+=pass
+update(pass+' accepted, '+(n-pass)+' refused. '+balance+' tokens left.')
+}
+el('one').onclick=()=>send(1)
+el('many').onclick=()=>send(8)
+el('wait').onclick=()=>{
+t++;let earned=Math.min(2,5-balance)
+balance+=earned
+update('Added '+earned+'. '+(balance===5?'The bucket is full.':'Ready for '+balance+' requests.'))
+}
+el('reset').onclick=()=>{balance=5;t=total=0;update('Start full. Try sending eight requests at once.')}
+update()</script></html>

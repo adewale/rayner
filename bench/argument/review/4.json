@@ -1,0 +1,202 @@
+[
+  {
+    "id": "birthday-paradox",
+    "pick": "C",
+    "reason": "Adding a hidden 24th birthday makes the reader count both the new comparisons and the dates left if everyone has missed. B gives the product and the three-person dependency, but C also shows when the tempting shortcut with 253 independent chances would actually apply.",
+    "A": [
+      "S",
+      "Any match rises from 47.57% at 22 people to 50.73% at 23. The extra factor in the no-match product is 343/365."
+    ],
+    "B": [
+      "S",
+      "For one fixed birthday, 252 other people give 49.91% and 253 give 50.05%, so 253 crosses half."
+    ],
+    "C": [
+      "S",
+      "The 24th arrival adds 23 pairs, going from 253 to 276. Given 23 distinct dates, 342 remain free, giving 53.83% overall for a match."
+    ],
+    "source": "birthday-paradox/model.test.ts checks both events. For n people, subtract the product of (365−i)/365 for i from 0 through n−1 from 1. For k chances at one date, subtract (364/365)^k from 1.",
+    "transfer": "With four equally likely dates and three independent birthdays, is any match more likely than a match with you? Yes. Any match has chance 1−(3/4)(2/4) = 5/8, while your two chances give 1−(3/4)² = 7/16.",
+    "implication": "Mark one square in the new row as the comparison with you. That shows why a 24th person adds 23 comparisons but just one involving you."
+  },
+  {
+    "id": "float-sum",
+    "pick": "B",
+    "reason": "Changing just 0.2 to 0.3 keeps the midpoint tie while changing where the target decimal rounds, so a passing test stops looking like proof of exact addition. A shows both outcomes but leaves the second midpoint for the reader to reconstruct.",
+    "A": [
+      "S",
+      "Near 0.3 the gap is 2⁻⁵⁴. The literal sits 0.2 of the way across it, while the stored inputs add to the midpoint and round up to 0.30000000000000004."
+    ],
+    "B": [
+      "S",
+      "For 0.1 + 0.3 the stored sum again falls at 0.5 of a gap. Exact 0.4 sits at 0.6, so both round to the upper neighbor."
+    ],
+    "C": [
+      "C",
+      "C says only even counts of 2⁻⁵⁵ fit near 0.2. The step there is one such unit, so the odd count 7205759403792793 fits too. The final sum is right despite this error."
+    ],
+    "source": "float-sum/model.test.ts checks both midpoint positions. With 53 significant bits, spacing in [2⁻³, 2⁻²) is 2⁻³⁻⁵² = 2⁻⁵⁵, also confirmed by Python math.ulp(0.2).",
+    "transfer": "Would 0.05 + 0.1 equal 0.15? No. Halving all three original values halves the gaps too, preserving the midpoint, the even upper choice and the lower rounded target.",
+    "implication": "Put the two sums on parallel scales labeled in fractions of a gap. Keep both sums at 0.5 and move the target from 0.2 to 0.6."
+  },
+  {
+    "id": "gnome-files",
+    "pick": "C",
+    "reason": "P1 and P5 trade places on Select All and Undo, a direct test of the idea that the same people always struggle. B supplies the rows too, but C makes that comparison explicit before asking what a controlled change in placement could establish.",
+    "A": [
+      "U",
+      "The invented hidden-files task has one person stop. Actual task 8 has five green and one yellow cell, so the example gives no evidence about abandonment in these sessions."
+    ],
+    "B": [
+      "S",
+      "All six people abandoned at least one menu task. Counts by participant are 2, 2, 3, 1, 1, 2, totaling 11, all on tasks 1–9."
+    ],
+    "C": [
+      "S",
+      "P1 completed Select All easily and abandoned Undo, with the reverse for P5. The report marks P6’s Select All attempt out of scope."
+    ],
+    "source": "gnome-files/model.ts ROWS transcribes the report’s page 7. Rows 3, 4 and 8 are GGBBBX, BYBYGB and YGGGGG. model.test.ts checks quitters against the report, including pages 20 and 25.",
+    "transfer": "Do three abandonments each on Select All and Undo mean the same proportion of scored attempts ended that way? No. Excluding P6 gives 3/5 on Select All versus 3/6 on Undo. Neither comparison isolates placement.",
+    "implication": "Show the two rows with participant columns aligned and label P6’s excluded cell. The reader can compare people without treating an exclusion as a success."
+  },
+  {
+    "id": "just-bash",
+    "pick": "A",
+    "reason": "An empty cat result leaves two possibilities, and checking both file lists separates them before a second write tests which state to keep. C shows the copied map clearly but leaves the empty-file ambiguity implicit.",
+    "A": [
+      "S",
+      "The original remains at zero steps with an empty file map. Missing paths and empty strings both yield empty output because cat uses a fallback of the empty string."
+    ],
+    "B": [
+      "U",
+      "B tests two upstream Bash instances. Reusing the input value in this teaching shell leaves shout.txt missing because exec returns a separate file map."
+    ],
+    "C": [
+      "S",
+      "The echo and tr stages produce HELLO plus a newline. Redirecting puts it in the copied map on s1 and clears stdout, while cat on s0 returns an empty string."
+    ],
+    "source": "just-bash/model.ts exec copies shell.fs before assigning the redirect. model.test.ts checks the original, the returned map and both cat results.",
+    "transfer": "From s1, redirect cat missing.txt into shout.txt and keep s2. Has HELLO disappeared from both? Only s2 holds an empty shout.txt. The write copied the map, so s1 still holds HELLO.",
+    "implication": "Show file presence beside cat output, including an empty file. Two blank outputs can then be distinguished without relying on ls, which the model refuses."
+  },
+  {
+    "id": "mr-cache",
+    "pick": "C",
+    "reason": "C follows the early return through a saved null and then tests the merge on two workloads with ten requests apiece. A explains the same null trap but stops short of showing how a batch of distinct keys can add work without saving a single read.",
+    "A": [
+      "S",
+      "An absent user causes get, D1, put twice. Reading back JSON null fails the if (hit) test even while the entry is fresh."
+    ],
+    "B": [
+      "S",
+      "A usable hit skips both query and fill but still reads the cache. The illustrative times give 2 + 13(1−h) < 10 only for h > 5/13. The timings are assumptions."
+    ],
+    "C": [
+      "S",
+      "Two consecutive Ada requests with a visible fresh entry cost two gets, one D1 read and one put. Only the first call goes beyond line 4."
+    ],
+    "source": "mr-cache/code.ts AFTER_CODE and model.test.ts record get → D1 → put on a miss and get alone on a row hit. The project checks truthiness, so B’s undefined check would handle null differently.",
+    "transfer": "Starting empty, request Ada, a missing user, Ada, then the same missing user. What work remains if all writes are visible? The object saves one query, while null saves none. Four gets, three D1 reads and three puts result.",
+    "implication": "Include the KV write in the miss path. A diagram that ends at the database response hides the extra awaited operation."
+  },
+  {
+    "id": "poppy-browser",
+    "pick": "C",
+    "reason": "C changes just the scope on the token and follows the retry, so the reader can explain how a browser can join and still be signed out. B tests each missing half of the code and cookie pair but leaves the insufficient-scope case open.",
+    "A": [
+      "U",
+      "A offers a backend-issued ticket carried in a cross-site form. It leaves Poppy’s browser-first code and matching join cookie unexplained. Under §6 a cross-site submission without that cookie gets 400."
+    ],
+    "B": [
+      "S",
+      "An authorized code alone gives a fresh browser 400 for a missing join cookie. With an unused code and the original cookie, submit returns 303 and clears the join cookie."
+    ],
+    "C": [
+      "S",
+      "A token lacking poppy:browser-sign-in gets 403 before authorization is recorded. A signed retry without that token can authorize the same code with 204 and no account grant."
+    ],
+    "source": "poppy-browser/model.ts load, authorize and submit implement draft §6. model.test.ts lines 106–142 check the retry, cookie replacement and first submission.",
+    "transfer": "A browser loads two join forms in separate tabs before submitting the first authorized code. Can it join with that code? No. The second load replaced the shared cookie, so the first code fails the match and is spent.",
+    "implication": "Separate the agent request and the browser submission into two rows. Mark the code spent only on submission to show why one failure permits a retry and the other does not."
+  },
+  {
+    "id": "poppy-sign-in",
+    "pick": "B",
+    "reason": "B pauses after broader approval while the old key still has one permission and asks which call can work, then tests a copied refresh token with another client’s assertion. A separates approval from delivery too, but gives less help predicting who can use a copied token.",
+    "A": [
+      "S",
+      "Approving both scopes leaves the existing read-only token in place. The collect event changes the stored permissions and replaces the refresh token with pat_3Fz9 in both flows."
+    ],
+    "B": [
+      "S",
+      "A refresh token issued to the agent fails with invalid_grant when paired with another client’s assertion. The same unrevoked token and the issuing client’s assertion succeed."
+    ],
+    "C": [
+      "U",
+      "The generic OAuth exchange describes PKCE but leaves Poppy’s client assertion and issuer check unresolved. Under §4.2 even a correct verifier with another client’s assertion fails."
+    ],
+    "source": "poppy-sign-in/model.ts checkResponse, redeem, refresh and next. model.test.ts lines 101–129 and 180–206 cover draft §§4.2, 4.4 and 4.7.",
+    "transfer": "After a read-only grant, the user approves both scopes but the second callback has the wrong issuer. Can the agent now exchange the jacket? No. The callback fails before redemption, leaving only the earlier read permission.",
+    "implication": "Keep two columns headed Approved and Held. Update only Approved on consent and wait until collection to update Held."
+  },
+  {
+    "id": "state-machine",
+    "pick": "A",
+    "reason": "A asks for a message count across close() and then asks what changes if the caller catches an early throw. C explains the closing handshake well but leaves the reader to infer whether an early message might still be waiting when the socket opens.",
+    "A": [
+      "S",
+      "The successful Node program sends hi, calls close, then attempts bye. The clean run records only hi with no exception."
+    ],
+    "B": [
+      "S",
+      "CONNECTING throws before the queue call. The four-state trace starts with InvalidStateError and zero deliveries, and accepting the handshake leaves that count at zero."
+    ],
+    "C": [
+      "S",
+      "The browser send algorithm throws in CONNECTING and only transmits on an established connection before the closing handshake. The post-close B call therefore returns without sending."
+    ],
+    "source": "state-machine/model.test.ts lines 59–78 and Node 24 WebSocket.prototype.send place both guards before queue insertion. WHATWG WebSockets §3.1, send(data) and close(code, reason), covers the browser case.",
+    "transfer": "After two successful sends on an open socket, call close and try one send immediately and one from the close handler. With a healthy connection, how many throws and arrivals? Zero throws and two arrivals. Both late calls miss OPEN.",
+    "implication": "Put a delivery count beside readyState. The count can change while OPEN stays fixed, and opening after an error can change the state while the count stays zero."
+  },
+  {
+    "id": "trust-proxy",
+    "pick": "B",
+    "reason": "B keeps the sender and setting fixed, removes the CDN, then connects the changed answer to the i < 2 test that ignores the address. C gives the same useful route comparison but leaves the loop’s treatment of the final address less explicit.",
+    "A": [
+      "S",
+      "For the socket 10.0.0.5 and header ordered 198.51.100.9 then 203.0.113.7, trusting only the socket reaches 203.0.113.7 first and stops there."
+    ],
+    "B": [
+      "S",
+      "The numeric setting 2 accepts indices 0 and 1 regardless of address. The Express fixture returns 198.51.100.9 through the CDN and 1.2.3.4 on the shorter path."
+    ],
+    "C": [
+      "S",
+      "The two listed ranges cover the balancer and CDN only in the example. The Express list fixture returns 198.51.100.9 on both sender routes and 203.0.113.7 for the ordinary client."
+    ],
+    "source": "trust-proxy/model.ts compileTrust and readAddresses implement the right-to-left walk. model.test.ts compares the results to the EXPRESS fixture for Express 5.3.0.",
+    "transfer": "If the balancer strips the entire header on the short path and sends just the peer address, what does setting 2 produce? The peer. That address is already the end of the list, with no further text to accept.",
+    "implication": "Align both routes by index from the socket. Leave the third index visible on both so the changed occupant of the second trusted position is easy to spot."
+  },
+  {
+    "id": "sort",
+    "pick": "B",
+    "reason": "B uses one array to force both a shared prefix and a differing first character, then asks which extra value would expose the rule in a fresh test. A also gives the prefix rule but doesn’t show how a comparator’s sign changes the order.",
+    "A": [
+      "S",
+      "Default ordering puts 10 between 1 and 9. The key 1 is a prefix of 10, whose first digit precedes 9."
+    ],
+    "B": [
+      "S",
+      "The comparator returns +1 for 10 and 9, putting 10 later. Node returns [1,9,10] for the numeric sort of [10,9,1]."
+    ],
+    "C": [
+      "S",
+      "The default sort of [2,10,9] in Node yields [10,2,9]. The first character of the key for 10 sorts before 2 and the array still holds numbers."
+    ],
+    "source": "scenes/tutorial/sort/model.ts ordered compares string or numeric keys. model.test.ts checks both modes against Node. Direct Node runs confirmed both packet arrays.",
+    "transfer": "Which value ends up last in [23,2,101] with each rule? Text gives [101,2,23] because 1 precedes 2 and the shorter shared prefix comes first. Numeric order ends with 101.",
+    "implication": "Show the strings directly above their numeric values and underline the deciding digit. Use an end mark on the shorter key to show how the prefix case works."
+  }
+]

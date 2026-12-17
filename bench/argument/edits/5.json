@@ -1,0 +1,72 @@
+[
+  {
+    "id": "bloom-filter",
+    "prose": "Only cat and dog have signed up, yet a 16-bit Bloom filter says wolf might be taken. Each signup turns on three bits, and together the two names cover all three positions wolf checks. The filter keeps the bits and forgets who set them, so a “maybe” needs a database check. Rebuild with 32 bits and wolf finds a zero at position 23. That rules wolf out because inserting it would have turned on that bit and later inserts can only turn bits on.",
+    "picture": "Wolf checks   first     second   third     result\n16 slots      7 dog     6 cat    1 both    maybe\n32 slots     23 empty  22 cat    1 dog     no",
+    "direction": "Hold both rows together. Let the reader add eel, which fills position 23 in the larger row. Ask for wolf’s new answer before revealing it.",
+    "revision": "Static source comparison. To show eel’s effect directly, move the take(large,'eel') result beside the original probes in bench/argument/method/bloom-filter.ts and label the two 32-bit rows. In scenes/explainers/bloom-filter/scene.ts the try step already sends take eel. Follow it with check wolf via ROW_EVENTS and keep the pipeline prediction before that reveal."
+  },
+  {
+    "id": "font-metrics",
+    "prose": "Give “Ink on paper” a marker half a unit beyond its end. JetBrains Mono budgets twelve equal advances of 0.54, placing the marker at 6.98. Draw the same words in EB Garamond Regular and the pen stops at 4.41, so the marker belongs at 4.91. That 2.07 error builds up letter by letter, and after “Ink” it is only 0.42. Measure each label with the face, cut, size and shaping settings you will draw.",
+    "picture": "Pen position     Ink   Ink on paper   + gap\nJetBrains Mono  1.62       6.48        6.98\nEB Garamond     1.20       4.41        4.91\nDifference      0.42       2.07        2.07",
+    "direction": "Hold the two rulers at a common origin. A toggle between the short and full labels earns its place if the marker keeps the same 2.07 correction and visibly overshoots on the short label.",
+    "revision": "Static source comparison. To show the prefix error, add a figure row in bench/argument/method/font-metrics.ts using 3 × .54 and regular[2]. In scenes/explainers/font-metrics/scene.ts the rulers caption already computes inkError. To put it on the picture, label the third stops from the measured and drawn arrays in picture.ts drawRulers."
+  },
+  {
+    "id": "great-circle",
+    "prose": "Los Angeles lies south of London, yet a tight string between their airports on a globe starts northwest and crosses southern Greenland. The string follows the shorter arc of a circle cut by a plane through both airports and Earth’s center. The meridians draw closer together toward the pole, so covering a degree of longitude costs fewer kilometers up north. Mercator keeps the meridians parallel and stretches distances near the route’s peak by a factor of about 2.1. On a spherical Earth the apparent detour saves about 970 km over following a ruler on that map.",
+    "picture": "London → Los Angeles        distance\nGlobe string via 62° N      8,760 km\nMercator ruler              9,730 km\n                              970 km saved",
+    "direction": "Keep the pins, string and 8,760 km label fixed on the globe. Rotate the view until the cutting plane is edge-on and hold there. Seeing the bow flatten while the length stays fixed explains what the map changes.",
+    "revision": "Static source comparison. For an edge-on view, add a second SVG to bench/argument/method/great-circle.ts, projecting greatCircle samples onto the plane perpendicular to the midpoint direction. The existing x and y functions draw Mercator. In scenes/explainers/great-circle/scene.ts, turn already has EDGE_ON. Use look(halfway, EDGE_ON, t) for a direct turn and revise the caption that describes passing through it twice."
+  },
+  {
+    "id": "lantern",
+    "prose": "At 30 frames a second, a dot fades in at −6 for 15 frames and then travels to +6 over 30 more. Frame 30 is halfway through the move. Rayner can rerun the scene and count skipped frames without drawing each one, so a blend from fixed endpoints still lands at zero. A custom animation that adds 0.4 per computed move frame runs fifteen times during playback and just once for this still. Updaters and sequences that require earlier work can limit that shortcut.",
+    "picture": "Frame 30        played    fresh still\nBlend              0          0\nAdd 0.4     −6 + 15×0.4   −6 + 1×0.4\n                   0         −5.6",
+    "direction": "Step from frame 16 to 17 with both runs visible. Count one move in both at 16, then two versus one at 17. The first mismatch is easier to diagnose here than at full speed.",
+    "revision": "Static source comparison. To expose the first mismatch, add nudged[15] and nudged[16] to the table in bench/argument/method/lantern.ts. In scenes/explainers/lantern/scene.ts the timeline already supplies moveStarts, played and seeked arrays. In picture.ts panel already labels moveStarts. Add a callout at moveStarts + 1 comparing the two nudge positions."
+  },
+  {
+    "id": "oauth-pkce",
+    "prose": "Another phone app catches the sign-in redirect and reaches the token endpoint first. With S256 PKCE, the real client has already made a fresh random verifier and sent only its SHA-256 hash encoded as unpadded base64url through the browser. The server binds that challenge to the code. To redeem it, the client sends the verifier with the code over TLS, and the server repeats the calculation. A stolen code and a guess fail the comparison, although losing the redirect may still force the real client to sign in again.",
+    "picture": "V = secret verifier    H = S256\nBrowser       H(V) → server binds code C\nRedirect      C    → receiving app\nToken request C + guess → invalid_grant\n           or C + V     → match if valid",
+    "direction": "Hold the two token requests as alternative outcomes for fresh codes. Let the reader switch PKCE off while keeping the other app first to isolate the effect of binding the code.",
+    "revision": "Static source comparison. To distinguish a failed guess from delivery to the client, add the lost-redirect case to the attempts caption in bench/argument/method/oauth-pkce.ts. In scenes/explainers/oauth-pkce/scene.ts make the exchange caption conditional on the client also receiving the code. The any-order sequence already has separate REDIRECT and INTERCEPT events in model.ts signInNext."
+  },
+  {
+    "id": "poppy-conversations",
+    "prose": "You and your Personal Agent could each ask the shop to return jacket 1042. In Poppy, role records whose side sent the message, and author.type records who wrote the words. While the shop looks for a person, handoff is pending and its AI can still reply. When Alex takes over, the responder becomes human and the role stays company. Alex can ask to speak to you, but only your agent can open a Direct Conversation with your agreement. Until that conversation closes, the original thread pauses.",
+    "picture": "                      role\n               user       company\nauthor.type\n  agent        Your AI    Shop AI\n  human        You        Alex",
+    "direction": "Hold the four writers in place. Let the reader decline or accept the shop’s invitation and show the original thread pause only after the second conversation opens.",
+    "revision": "Static source comparison. To expose the authorship of a translation, move the authorFor comparison out of details in bench/argument/method/poppy-conversations.ts. In scenes/explainers/poppy-conversations/scene.ts import authorFor from model.ts and use it in words to contrast a verbatim reply with an agent translation. Keep the actual STEPS exchange verbatim."
+  },
+  {
+    "id": "python-dict",
+    "prose": "Insert 0, 8 and 16 into an eight-slot CPython dictionary in that order. Their low three bits all point to slot 0, so 8 has to go on to slot 1 and 16 to slot 6. A lookup follows the same route and can stop at a never-used slot because insertion would have taken it. Mark slot 0 as never used after deleting key 0 and the search loses both surviving keys. CPython leaves a deleted marker there so the search continues.",
+    "picture": "Look up key 16    slot 0       slot 1     slot 6\nErase 0           empty → stop            16 hidden\nMark deletion     deleted   →  key 8   →  key 16",
+    "direction": "Switch just slot 0 between empty and deleted, keeping the entry for 16 fixed. A second deletion at slot 1 lets readers check whether they can trace two markers in succession.",
+    "revision": "Static source comparison. To demonstrate two deletions, promote row(twice,16) from details in bench/argument/method/python-dict.ts. In scenes/explainers/python-dict/scene.ts add a step after missing that calls cpython.sendSequence(['del d[8]', 'd[16]']). The existing DICT_EVENTS and stateView already handle both events."
+  },
+  {
+    "id": "statecharts",
+    "prose": "A coffee machine should turn off even if someone forgot to draw a power arrow from brewing. A statechart lets you put every brewing stage inside On and give On one power-off rule that applies whenever the active child has none. Split On into parallel regions and the machine can grind beans while it froths milk. STOP affects only the frother, while POWER_OFF exits both regions. The flat diagram has to spell out four stages times two frother settings plus Off, even though the same power rule covers all eight active pairs.",
+    "picture": "On = grinding + frothing\n ├─ STOP       → grinding + still\n └─ POWER_OFF  → off\n                  └─ POWER_ON → idle + still",
+    "direction": "Offer STOP and POWER_OFF from the same starting pair, with a reset between choices. Keep grinding highlighted through STOP and clear both active regions on POWER_OFF.",
+    "revision": "Static source comparison. To add GROUND as another local event, include it in the STOP and POWER_OFF array in bench/argument/method/statecharts.ts. The send(machine,start,e) row will show brewing plus frothing. In scenes/explainers/statecharts/scene.ts revise the frother caption to invite GROUND. The replay machine already takes its controls from chartEvents(chart)."
+  },
+  {
+    "id": "unified-diff",
+    "prose": "In @@ -2,3 +2,4 @@ the old block has three lines starting at line 2, and its replacement has four starting there. Ignore the plus lines to see what Git must find together in the file, including the line being removed. Add two lines above the block and Git finds the same text at line 4. Change port 8080 to 8081 instead and this exact match fails even though the worker count is untouched. If the admin section repeats the whole block, check the resulting edit because the hunk leaves out the section name.",
+    "picture": "Old text sought       Shifted file     Edited file\n port = 8080          4 port = 8080    2 port = 8081 ×\n-workers = 2          5 workers = 2    3 workers = 2\n timeout = 30         6 timeout = 30   4 timeout = 30\n                       offset +2        refused",
+    "direction": "Slide the three old lines together over starts 2, 3, 1 and 4. Then reset to the original file and change just the port. This isolates why moving a block and editing its contents give different results.",
+    "revision": "Static source comparison. To put the ambiguous match beside the moved and edited examples, promote result('One context line',LOOKALIKE) to the main table in bench/argument/method/unified-diff.ts. In scenes/explainers/unified-diff/scene.ts add a comparison line at result using section and target from sectionAt, keeping the existing wrong step to show the edited file."
+  },
+  {
+    "id": "sort-as-text",
+    "prose": "JavaScript puts 10 in the middle when you call [10, 9, 1].sort(). The default compares strings from left to right by UTF-16 code unit and leaves the array elements as numbers. “1” comes before “10” because the shorter string ends after their shared first digit. “10” comes before “9” because 1 beats 9 on the first digit. Pass (a, b) => a - b for numeric order, where 10 minus 9 is positive and puts 10 after 9.",
+    "picture": "Start each time     [10, 9, 1]\nComparison text     “1”  “10”  “9”\nsort()              [1, 10, 9]\nsort((a,b) => a-b)  [1, 9, 10]",
+    "direction": "Hold both outputs. Let the reader add 100 and predict where it fits under each rule. A moving tile helps only if its compared digits remain visible as it passes 9.",
+    "revision": "Static source comparison. To distinguish comparison strings from stored numbers, add the quoted keys above orders(input.values) in bench/argument/method/sort-as-text.ts. In scenes/tutorial/sort-as-text/picture.ts drawSort already quotes the default row. Add an unquoted result line from sorted(st.values,st.compare) and update the ask description in scene.ts, preserving the sorted tile keys used by flight."
+  }
+]

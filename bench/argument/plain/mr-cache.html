@@ -1,0 +1,30 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>What does a cache hit save?</title><style>
+*{box-sizing:border-box}body{margin:auto;max-width:42rem;padding:6vh 5% 3em;box-sizing:content-box;color:#182e32;background:#fffcf7;font:17px/1.52 system-ui}h1{font:600 clamp(32px,6vw,46px)/1.08 Georgia;letter-spacing:-.025em;margin:.35em 0}h2{font-size:1.16em;margin:1.4em 0 -.45em}small{font:bold 12px system-ui;text-transform:uppercase;letter-spacing:.14em}small,b{color:#04665d}figure{margin:1.45em 0;padding:5%;background:#eaf3ef;border-radius:15px}figcaption{margin-top:1em;font-size:.9em}code,pre{font: .93em/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere}strong{color:#a63717}button{font:inherit;color:#fff;border:0;border-radius:8px;background:#09635c;padding:7px 12px;cursor:pointer}button[aria-pressed=true]{background:#a63717}input{width:100%;accent-color:#04665d;display:block;margin:.6em 0}output{display:block;font-weight:bold}.bar{display:flex;align-items:center;margin-top:.6em;font-size:.86em}.bar>*{text-align:center;background:#435761;color:white;padding:.3em 0;width:66.666%}.bar b{background:#04665d;width:13.333%}.bar strong{background:#a63717;width:20%}.bar b:only-child{margin-right:.6em}pre{border-left:3px solid #04665d;padding-left:3%;font-size:clamp(12px,3.5vw,16px)}</style><main><small>Code review  /  Data access</small><h1>What does a cache hit save?</h1><p>A hit skips the database query and the cache fill. You still pay for a lookup on <em>every</em> request. On a miss, that lookup and the fill are extra work.
+<figure>
+<small>One request · illustrative timings</small>
+<div class=bar><span>Database 10</span></div>
+<div class=bar><b>2</b> Hit · 2 ms</div>
+<div class=bar><b>2</b><span>Database 10</span><strong>3</strong></div>
+<p>Without caching, 10 ms. A hit saves 8 ms. A miss takes 15 ms including the <b>read</b> and <strong>write</strong>, costing 5 ms extra.
+<label for=h>Hit rate <b id=p>25%</b></label>
+<input type=range min=0 max=100 value=25 id=h>
+<output id=result>11.75 ms average · 75 database reads per 100 requests</output>
+<figcaption>Try 38%, then 39%. In this example the database sees fewer reads even while the average request is slower below the break-even point.</figcaption>
+</figure>
+<h2>Trace both return paths</h2>
+<pre>const value = await cache.get(key)
+if (value !== undefined) <b>return value</b>
+const fresh = await query(id)
+<strong>await cache.set(key, fresh)</strong>
+return fresh</pre>
+<p>Suppose <code>undefined</code> means missing. We await the write, so its time counts toward the response. With hit fraction <code>h</code>, average time is <code>2 + (1 − h) × 13</code> ms. To beat 10 ms we need <b>h &gt; 5/13</b>, roughly 38.5%.
+<h2>Before merging</h2>
+<p>Measure real hit rates and response times, including slow misses. Check that the key separates tenants and permissions, that updates retire stale entries, and that a cache outage has a tested fallback. A fast hit with the wrong data is a bug.
+<script>
+const el=id=>document.getElementById(id)
+el('h').oninput=function(){
+const misses=100-this.value
+el('p').textContent=this.value+'%'
+el('result').textContent=(2+.13*misses).toFixed(2)+' ms average · '+misses+' database read'+(misses===1?'':'s')+' per 100 requests'
+}
+</script></main></html>

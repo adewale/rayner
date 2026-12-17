@@ -1,0 +1,31 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Why can a cancelled meeting remain in a guest’s calendar?</title><style>
+*{box-sizing:border-box}body{max-width:690px;margin:auto;padding:5vh min(5vw,36px) 7vh;font:17px/1.5 system-ui;color:#192e35;background:#f8f7f1}small{font:bold 13px monospace;text-transform:uppercase;letter-spacing:.09em;color:#10665b}h1{font: bold clamp(31px,5vw,43px)/1.1 Georgia;margin:.4em 0}h2{font-size:21px;margin:1.3em 0 .4em}figure{background:white;border:1px solid #d3ded7;border-radius:14px;margin:1.4em 0;padding:4%;font-size:15px}svg{width:100%;display:block}figcaption{margin-top:12px}aside{border-left:4px solid #d88346;padding-left:14px;margin-top:1.5em}button{font:inherit;background:#11695c;color:white;padding:9px 13px;border:0;border-radius:8px;cursor:pointer}button:disabled{opacity:.45}code,pre{font-size:.9em;color:#0c6258}pre{overflow:auto}.row{display:flex;gap:4px}.row>*{padding:12px 0;background:#def1ec;text-align:center;flex:1;border-radius:5px}.row s,.off{color:#994419;background:#ffdfcc;text-decoration:line-through}</style>
+<small>Calendars · Invitations</small><h1>Why can a cancelled meeting remain in a guest’s calendar?</h1><p>When you invite a guest, their calendar can store its own copy. Crossing out a meeting on your copy and getting the guest’s calendar to recognize a cancellation are separate steps. For a weekly meeting, the guest may never have had a separate entry for that week at all.</p>
+<figure><b>Team call · Mondays at 10 a.m. UTC</b>
+<p class=row><span>Jun 1</span><span>Jun 8</span><span>Jun 15</span><span>Jun 22</span></p>
+<div>Organizer skips June 8</div>
+<p class=row><span>Jun 1</span><s>Jun 8</s><span>Jun 15</span><span>Jun 22</span></p>
+<div id=status>Guest still repeats every Monday</div>
+<p class=row><span>Jun 1</span><span id=guest>Jun 8</span><span>Jun 15</span><span>Jun 22</span></p>
+<button id=apply>Apply June 8 cancellation to guest</button>
+<figcaption>The guest’s calendar generates the dates from one rule. Removing a square from the organizer’s view alone leaves that rule running for the guest.</figcaption>
+</figure>
+<h2>How to name a single Monday</h2>
+<p>In iCalendar, a calendar entry is called a <code>VEVENT</code>. Its unique identifier, <code>UID</code>, names the series. Its first start time and repeat rule, <code>RRULE</code>, tell a calendar which dates to draw.</p>
+<figure><b>Guest’s original entry, abbreviated</b>
+<pre>UID:call-42@example.org
+DTSTART:20260601T100000Z
+RRULE:FREQ=WEEKLY;COUNT=4</pre>
+<b>Key fields in the cancellation</b>
+<pre>METHOD:CANCEL
+…
+UID:call-42@example.org
+RECURRENCE-ID:20260608T100000Z</pre>
+<figcaption>The Z means UTC. The recurrence ID is the <em>original</em> start time of the occurrence, even if the call had been moved to Tuesday. Omitting it in a series cancellation targets the whole series.</figcaption></figure>
+<h2>Where the copies can drift</h2>
+<p>The scheduling protocol, iTIP, defines the cancellation message. A calendar service or email can carry it. Check whether the organizer actually sent it, the guest received it, and the guest’s software matched the series and date and accepted the revision. An older sequence number can make an update stale.</p>
+<p>Once applied, an exclusion date (<code>EXDATE</code>) or a cancelled exception can keep June 8 from springing back. Simply deleting an override can reveal the original Monday again.</p>
+<aside><b>Check what “still there” means.</b> A struck-through item marked cancelled can mean the update worked. If it still looks active, compare the guest’s server copy with their device to distinguish a missed cancellation from a sync delay.</aside><script>let b=document.getElementById('apply')
+b.onclick=()=>{let on=document.getElementById('guest').classList.toggle('off')
+document.getElementById('status').textContent=on?'Guest skips June 8 too':'Guest still repeats every Monday'
+b.textContent=on?'Reset example':'Apply June 8 cancellation to guest'}</script></html>

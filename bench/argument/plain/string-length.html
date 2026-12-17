@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Why does one word have three lengths?</title><style>*{box-sizing:border-box}body{max-width:36rem;margin:0 auto;padding:4vw 5% 4rem;box-sizing:content-box;background:#fffcf5;color:#1c302e;font:1.08rem/1.52 system-ui}h1{font: bold clamp(2rem,6vw,2.75rem)/1.08 Georgia;letter-spacing:-.03em}h2{font:bold 1.38rem Georgia;margin:1.5em 0 .3em}p{margin:.8em 0}aside{border-left:4px solid #007069;padding-left:1em;margin:1.4em 0;color:#075851}figure,pre{margin:1.3em 0;background:#f0efe7;border-radius:12px;padding:4%}figcaption,small{display:block;font-size:.92rem;line-height:1.4;margin-top:.7em}svg{display:block;width:100%;fill:currentColor;text-anchor:middle}table{width:100%;border-collapse:collapse;font-size:.93rem;text-align:left}th,td{padding:.45em .15em;border-bottom:1px solid #c7cdc6}b,th{color:#00645d}em{color:#a0391d}code,pre{font-size:.91em;white-space:pre-wrap;overflow-wrap:anywhere}button{font:inherit;color:#00645d;background:transparent;border:1px solid;padding:.35em .7em;border-radius:.5em;cursor:pointer}button[aria-pressed=true]{background:#00645d;color:white}</style><body><h1>Why does one word have three lengths?</h1><p>The word <b>café</b> looks four letters long. In this copy, the accent is a separate mark attached to the e. Save the word in UTF-8 and it takes six bytes. All three counts below describe exactly the same string.</p>
+<figure><table style="text-align:center;table-layout:fixed">
+<tr><th colspan=5>4 visible units
+<tr style="font:bold 1.7rem Georgia"><td>c<td>a<td>f<td colspan=2 style="background:#bce7dc">é
+<tr><th colspan=5>5 Unicode code points
+<tr><td>0063<td>0061<td>0066<td style="background:#bce7dc">0065<td style="background:#bce7dc">0301
+<tr><th colspan=5>6 UTF-8 bytes
+<tr><td>63<td>61<td>66<td style="background:#bce7dc">65<td style="background:#bce7dc">CC 81
+</table><figcaption>Numbers are hexadecimal. Read the last two columns together. The accent U+0301 takes two bytes and combines with the e.</figcaption></figure>
+<p>A <b>code point</b> is a numbered position in Unicode. A <b>grapheme cluster</b> groups code points that usually behave as one character when editing text. UTF-8 encodes each code point as one to four <b>bytes</b>.</p>
+<h2>Try the same spelling another way</h2>
+<pre>const s = "cafe\u0301"
+const units = new Intl.Segmenter("en", {
+  granularity: "grapheme"
+})
+function counts(text) {
+  return [
+    new TextEncoder().encode(text).length,
+    [...text].length,
+    [...units.segment(text)].length
+  ]
+}
+
+counts(s)                  // [6, 5, 4]
+counts(s.normalize("NFC")) // [5, 4, 4]</pre>
+<p>NFC normalization combines e and the accent into a single é (U+00E9). It looks the same. The storage cost and code point count changed.</p>
+<aside>For “10 characters” in an editor, count grapheme clusters. For a UTF-8 byte limit, measure encoded bytes. Check which unit your database column actually limits.</aside>
+<p>JavaScript’s <code>.length</code> counts UTF-16 code units, a fourth measure. For “😀” it returns 2, while Python 3’s <code>len</code> counts one code point.</p></body></html>

@@ -1,0 +1,202 @@
+[
+  {
+    "id": "2password",
+    "pick": "C",
+    "reason": "The same command yields two different keys, so readers can trace what each process learns and why a transcript cannot prove which key ran. A explains the danger of editable code well but leaves the wrapper’s reply and the effect of rotation implicit.",
+    "A": [
+      "S",
+      "An authorized launch gives the chosen program the value. In the desktop test op receives a reference and childEnv.API_KEY is secret-cloud-api, so control of that program matters."
+    ],
+    "B": [
+      "S",
+      "The title search suggests Database for databse. One edit scores 0.875, above the 0.6 cutoff, and changing all field values leaves the replies unchanged."
+    ],
+    "C": [
+      "S",
+      "Rotation changes only the next launch’s childEnv.API_KEY to secret-cloud-new. The test compares the entire second result against the first with this one change."
+    ],
+    "source": "2password/model.ts find and run, plus model.test.ts upstream find, no field value and rotation cases. The vault is simulated.",
+    "transfer": "Two workers start on either side of a rotation. Must their keys agree if their commands do? No. Each gets the value resolved at its own launch, and the first worker keeps its environment.",
+    "implication": "Show the identical command once above the two launches and highlight only the changed app value. Keep the warning about who can edit that app beside it."
+  },
+  {
+    "id": "cert-renewal",
+    "pick": "B",
+    "reason": "B makes the reader subtract a margin longer than the lifetime, then rules out hour 72 and picks hour 84 using the check schedule. C shows the repeated refusals but gives less direct guidance on what to check in an upgraded installation.",
+    "A": [
+      "C",
+      "The phrase ‘up to 10 days’ includes exactly 240 hours. Certbot’s strict less-than check gives a default offset of 160 hours there, while half would be 120."
+    ],
+    "B": [
+      "S",
+      "For 160 hours the fixed window already covers issue. With 12-hour checks the first run is hour 12, while the fractional threshold near hour 80 first passes at hour 84."
+    ],
+    "C": [
+      "S",
+      "The simulated fixed rule first hits the limit at hour 84. Seven issuances through hour 72 put the next allowed time at 8 × 33.6 − 168 = 100.8 hours."
+    ],
+    "source": "cert-renewal/model.test.ts default vectors citing renewal.py line 426, eight scenarios, and seven certificates in three days. model.ts defaultRenewalOffset uses a strict cutoff.",
+    "transfer": "If checks move to every 24 hours on the 160-hour certificate, with no issuer advice, when does each rule act? Fixed acts at 24, fractional at 96 because 72 precedes halfway.",
+    "implication": "Put a threshold marker and separate scheduled ticks on each lifetime bar. Mark the first passing tick so a threshold before issue cannot look like an attempted renewal."
+  },
+  {
+    "id": "galton-board",
+    "pick": "B",
+    "reason": "Finding all three ways to place one right turn sets up the swap that preserves a destination, then counting each route once explains the odds. A shows the same turns but leaves the reader less work in deriving the next bin from the edge.",
+    "A": [
+      "S",
+      "At right probability 3/4, the six-turn bin with five rights gets 6 × 3⁵/4⁶ = 35.6% rounded. Three rights get 20 × 3³/4⁶ = 13.2%."
+    ],
+    "B": [
+      "S",
+      "Three rights among six turns have 6 × 5 × 4 / 6 = 20 placements. All-left has one, and every fair route has probability 1/64."
+    ],
+    "C": [
+      "S",
+      "Two rights in four have 4 × 3 / 2 = 6 placements among 16 equally likely routes, giving 37.5%."
+    ],
+    "source": "galton-board/oracle/galton.py pile[4], pile[6] and bent[6]. A route with k rights has k chosen positions and weight pᵏ(1−p)ⁿ⁻ᵏ.",
+    "transfer": "With five fair turns, do two rights beat three? They tie. Flipping every turn pairs each two-right route with one three-right route, each worth 1/32.",
+    "implication": "Colour the right turns in LLR, LRL and RLL and align their endpoints. Save the normal curve overlay until the route count explains the hump."
+  },
+  {
+    "id": "henge",
+    "pick": "B",
+    "reason": "Turning the street past the June peak while holding the city fixed explains both the double crossing and how to lose both dates. A’s comparison changes city as well as street, making it harder to isolate the angle.",
+    "A": [
+      "S",
+      "The flat-horizon half-Sun dates in 2026 are May 25 and July 16 for Manhattan, March 18 and September 23 for Chicago, matching both city fixtures."
+    ],
+    "B": [
+      "S",
+      "The sunset can miss a street all year. The ideal sweep has two crossings for 42nd Street and zero at a 320° bearing, beyond the June maximum."
+    ],
+    "C": [
+      "S",
+      "42nd Street points about 29° north of west. The two ideal crossings bracket solar longitude 90°, the June turning point."
+    ],
+    "source": "henge/fixtures/henge-sun.json and henge/model.test.ts lines 19–34, 61–74 and 162–179 compare GeographicLib bearings and Skyfield dates and test the ideal sweep.",
+    "transfer": "In the ideal New York model, rotate a street from 29° to 20° north of west. Do the two crossings move together? They spread apart because the rising curve reaches 20° earlier and the falling curve later.",
+    "implication": "Keep the annual sunset curve fixed and move a horizontal street line. Crossing dots converge as the line nears the June maximum and vanish above it."
+  },
+  {
+    "id": "layout-direction",
+    "pick": "B",
+    "reason": "The two card calls let an author predict placement and field order independently, then apply the distinction to a compass. C also tests those choices but the extracted text omits the calls that show how to specify them.",
+    "A": [
+      "U",
+      "The nested CSS grids illustrate browser behaviour. They leave Rayner’s own physicalAt mapping and Card direction override unverified."
+    ],
+    "B": [
+      "S",
+      "In RTL, physicalAt sends end to the left. Card uses options.direction before the stage direction, so explicit ltr places the label on that card’s left."
+    ],
+    "C": [
+      "S",
+      "A physical left anchor stays left in RTL. The inherited edge sign is −1, putting the label on the right even after replacing the value."
+    ],
+    "source": "explain/layout-direction.ts physicalAt, explain/drawing.ts card, explain/panels.ts lines 131–136, 182–183 and 224–228. test/layout-direction.test.ts checks field edges and updates.",
+    "transfer": "Put a card at start with its own rtl on an LTR stage, then switch the stage to RTL. What changes? The card goes from left to right. Its explicit direction keeps the label on the right both times.",
+    "implication": "Draw each stage with visible left and right boundaries and the same digits. Mark the card’s side separately from the label’s edge so a text extraction can describe both."
+  },
+  {
+    "id": "periodic-groups",
+    "pick": "C",
+    "reason": "C builds rows from the jumps down group 1 and makes the reader decide whether helium should follow a two-place run or a complete shell. A explains the widths from orbitals but gives less reason to test where a width-only layout breaks.",
+    "A": [
+      "S",
+      "Potassium starts 4s before the 3d run. NIST lists K as [Ar]4s¹, matching the single outer s electron of Li and Na."
+    ],
+    "B": [
+      "S",
+      "Chlorine is seventh in row 3. The ten gaps after Mg put it in group 17, as the independently entered row and position(17) test show."
+    ],
+    "C": [
+      "S",
+      "Helium and Be both complete an s pair, but only 1s² closes that first shell. NIST gives Be 2s² with no 2p electrons and Ne 2s² 2p⁶. The table places He above Ne."
+    ],
+    "source": "periodic-groups/fixtures/nist-ground.json entries 2, 3, 4, 10, 11 and 19, and model.test.ts TABLE_ROWS and the helium and p-block adjustment test.",
+    "transfer": "Where should the fourth element in row 3 go relative to the fourteenth in row 4? Both are second in their p run. Skipping ten d columns puts Si over Ge in column 14.",
+    "implication": "Show the short row sliding its six p cells over the longer row’s six, leaving ten visible blanks. Move helium separately to show where matching widths alone fails."
+  },
+  {
+    "id": "poppy-discovery",
+    "pick": "A",
+    "reason": "A lets a copy fail, then lets a self-naming claimant pass the host test and fail at the issuer, showing whose evidence is missing each time. B gives both verdicts but leaves less room to infer why even an upload on the right host fails.",
+    "A": [
+      "S",
+      "The self-naming claimant fails only at the issuer’s listing. The forgery test removes that check and the claimant receives the shop’s Company and User ID."
+    ],
+    "B": [
+      "S",
+      "The issuer must match its identifier and list the shop origin. confirmIssuer checks exact issuer equality and requires the HTTPS origin in protected_resources."
+    ],
+    "C": [
+      "U",
+      "The illustrative /poppy.json and origin comparison omit Poppy’s exact /.well-known/poppy.json path and issuer confirmation. A valid www-to-apex redirect can change the origin."
+    ],
+    "source": "poppy-discovery/model.ts lines 112–123 and confirmIssuer, plus model.test.ts §3 HTTPS redirect, §3.2 issuer match and §10.3 forgery cases.",
+    "transfer": "An issuer lists https://shop.example/checkout but the shop claims https://shop.example. Does that entry suffice? No. The path makes the listed resource different from the required bare origin.",
+    "implication": "Use one shared two-arrow diagram for the real shop and the claimant. Leave the return arrow blank for the claimant and label the missing origin."
+  },
+  {
+    "id": "ring-buffer",
+    "pick": "C",
+    "reason": "Following 3 down one column shows it becoming first without moving, while skipping the pops reveals what prevents an overwrite. A develops the equal-marker puzzle well but leaves the result of pushing into a full ring unclear.",
+    "A": [
+      "S",
+      "After five pushes, two pops and two writes the wrap test has slots [6,7,3,4,5], both indices at 2 and length 5. The three survivors kept their slots."
+    ],
+    "B": [
+      "S",
+      "The write index equals (head + count) modulo capacity. A pop advances head and reduces count equally, so with head 1 and count 3 the next write in four slots is 0."
+    ],
+    "C": [
+      "S",
+      "The sixth push without a pop raises Full before any store. The full-story test compares both rejected snapshots to the state after five pushes."
+    ],
+    "source": "ring-buffer/model.ts RingBuffer.push and pop, model.test.ts wrap and Full checks. From zero, a push advances tail and length together and a pop preserves their index relation.",
+    "transfer": "A three-slot ring is full with both markers at 2. Pop once then push X. Where does X go and which slot reads first? X reuses 2, head stays at 0 and length returns to three.",
+    "implication": "Keep fixed numbered columns and show the length beside the markers. Tracking one survivor through two removals shows zero copies without a second replay."
+  },
+  {
+    "id": "tailwind-gamut",
+    "pick": "C",
+    "reason": "C defines chroma from grey and uses two colours to make the larger absolute excess and larger relative excess point in opposite directions. A gives a usable channel test but one orange leaves the effect of different limits on that comparison implicit.",
+    "A": [
+      "S",
+      "Orange-500 requests 0.213, above its sRGB limit 0.1931745 and below its P3 limit 0.2194102."
+    ],
+    "B": [
+      "S",
+      "Cyan uses 0.143/0.1264538271 = 113.1% rounded, above lime’s 0.233/0.2093838342 = 111.3%, despite a smaller raw excess."
+    ],
+    "C": [
+      "S",
+      "Both fit P3. Lime uses 0.233/0.2451067297 or 95.1%, and cyan uses 0.143/0.1680931784 or 85.1%."
+    ],
+    "source": "tailwind-gamut/model.test.ts color.js 0.7.1 comparison rows for theme.css lines 27, 63 and 111. Divide each written chroma by that colour’s limit.",
+    "transfer": "At fixed hue and lightness, both colours now request 0.15 chroma. Which fits sRGB? Lime fits below 0.209, cyan exceeds 0.126. Both still fit P3.",
+    "implication": "Use paired bars with a shared 100% mark and label the actual chroma beside each. Calculate percentages before rounding the displayed limits."
+  },
+  {
+    "id": "door",
+    "pick": "A",
+    "reason": "The same open fails before unlock and succeeds after it, which A turns into a rule for predicting other actions, including refusals. C separates the bolt and swing but leaves the general rule for a refused action implicit.",
+    "A": [
+      "S",
+      "The locked row refuses open and accepts unlock into closed. The closed row accepts the same open into open."
+    ],
+    "B": [
+      "U",
+      "The three pin heights explain physical turning. The machine has no key-height input and the example never predicts which door states refuse unlock."
+    ],
+    "C": [
+      "S",
+      "Unlocking a locked door leaves it closed. The unlock branch of doorNext returns closed, and a separate open event advances it to open."
+    ],
+    "source": "scenes/tutorial/door/model.ts doorNext and DOOR_EVENTS, and model.test.ts table covering three states and four events.",
+    "transfer": "From locked, try unlock, unlock, lock. Does the last action work? Yes. The second unlock is refused while closed, leaving the door ready to lock.",
+    "implication": "Keep the panel still when the bolt retracts, and retain the same state label after a refusal. Only the later successful open should swing the panel."
+  }
+]

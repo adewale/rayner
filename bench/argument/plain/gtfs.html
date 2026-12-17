@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Why does a GTFS route have no departures today?</title><style>*{box-sizing:border-box}body{max-width:36rem;margin:0 auto;padding:4vw 5% 4rem;box-sizing:content-box;background:#fffcf5;color:#1c302e;font:1.08rem/1.52 system-ui}h1{font: bold clamp(2rem,6vw,2.75rem)/1.08 Georgia;letter-spacing:-.03em}h2{font:bold 1.38rem Georgia;margin:1.5em 0 .3em}p{margin:.8em 0}aside{border-left:4px solid #007069;padding-left:1em;margin:1.4em 0;color:#075851}figure,pre{margin:1.3em 0;background:#f0efe7;border-radius:12px;padding:4%}figcaption,small{display:block;font-size:.92rem;line-height:1.4;margin-top:.7em}svg{display:block;width:100%;fill:currentColor;text-anchor:middle}table{width:100%;border-collapse:collapse;font-size:.93rem;text-align:left}th,td{padding:.45em .15em;border-bottom:1px solid #c7cdc6}b,th{color:#00645d}em{color:#a0391d}code,pre{font-size:.91em;white-space:pre-wrap;overflow-wrap:anywhere}button{font:inherit;color:#00645d;background:transparent;border:1px solid;padding:.35em .7em;border-radius:.5em;cursor:pointer}button[aria-pressed=true]{background:#00645d;color:white}</style><body><h1>Why does a GTFS route have no departures today?</h1><p>The airport bus can be in the feed all year and take Christmas Day off. A <b>route</b> names the line. Each <b>trip</b> on that line points to a service calendar that says which days it runs.</p>
+<figure><b>Airport bus · Thursday, 25 December 2025</b>
+<p><code>routes.txt</code> &nbsp; Airport bus → route <b>AX</b></p>
+<table><caption>trips.txt</caption><tr><th>route_id<th>trip_id<th>service_id
+<tr><td>AX<td>T1<td>WK
+<tr><td>AX<td>T2<td>WK</table>
+<p><code>calendar.txt</code> &nbsp; <b>WK</b> runs Monday through Friday throughout 2025. Thursday qualifies.</p>
+<table><caption>calendar_dates.txt</caption><tr><th>service_id<th>date<th>exception_type
+<tr><td>WK<td>20251225<td>2 (remove)</table>
+<figcaption>Both trips share WK. One exception removes them both for this service day.</figcaption></figure>
+<h2>Where did the times go?</h2>
+<p>They’re still in <code>stop_times.txt</code>. Suppose T1 leaves Central at 08:00 and T2 at 09:00. On Friday the 26th, with no exception, both times count. On Thursday neither trip runs, so neither time counts.</p>
+<aside>Look up the route’s trips. Keep those with an active service ID for the date. Then use their trip IDs to find departures at your stop.</aside>
+<p>Check the weekly pattern <em>and</em> its start and end dates, then apply exceptions. Type 1 adds service and type 2 removes it. Some feeds list every service date as an addition and omit the weekly file entirely.</p>
+<h2>Still seeing a bus after midnight?</h2>
+<p>A service day can run past midnight. Wednesday’s 25:10 is Thursday’s 01:10 in the agency’s time zone. For a clock-date search, check trips from earlier service days too.</p></body></html>

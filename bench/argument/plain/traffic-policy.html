@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>How does traffic policy divide requests among pods?</title>
+<style>
+body{max-width:620px;margin:4vh auto;padding:0 5% 3em;color:#202337;background:#faf8f1;font:17px/1.5 system-ui}
+header{font:bold 13px monospace;text-transform:uppercase;letter-spacing:.1em;color:#006b63}
+h1{font:600 clamp(32px,6vw,45px)/1.1 Georgia;letter-spacing:-.035em;margin:.4em 0}
+h2{font:600 24px Georgia;margin:1.2em 0 .3em}
+p{margin:.6em 0 1em}
+figure{margin:1.2em 0;padding:4%;background:white;border:1px solid #deded5;border-radius:14px;font-size:16px}
+svg,input{display:block;width:100%;accent-color:#006b63}
+svg{font:15px system-ui;fill:#202337}
+code,pre{font: .92em/1.55 monospace;overflow-wrap:anywhere;white-space:pre-wrap}
+pre{margin:.5em 0}
+button{font:inherit;color:#006b63;border:1px solid;border-radius:7px;background:white;padding:6px 10px;margin:3px 2px;cursor:pointer}
+[aria-pressed=true]{background:#006b63;color:white}
+footer{border-left:4px solid #006b63;padding-left:1em;font-weight:600;margin-top:1.5em}
+</style>
+<header>Kubernetes  /  Services</header>
+<h1>How does traffic policy divide requests among pods?</h1>
+<p>For external traffic sent to <em>nodes</em>, there are two choices. The load balancer first picks a node. The Service on that node then picks an eligible pod. <code>externalTrafficPolicy</code> changes which pods are eligible at that second step.</p>
+<figure><b>120 new connections, one request each</b>
+<p>Node A has one ready pod. Node B has three. Start with 60 connections arriving at each node.</p>
+<button aria-pressed=true>Cluster</button><button aria-pressed=false>Local</button>
+<pre id=paths style="font-size:clamp(12px,3.15vw,16px)"></pre>
+<div id=bars></div>
+<p id=why aria-live=polite></p>
+<label for=share>Connections sent to A · <output id=value></output></label>
+<input id=share type=range min=0 max=120 step=6 value=60>
+<small>Expected averages with uniform endpoint selection, no affinity and no topology preferences.</small></figure>
+<h2>Follow one connection into A</h2>
+<p><b>Cluster</b> is the default. A can pick any of the four ready pods. Three of the four live on B, so about 45 of A’s original 60 connections cross nodes. B also sends about 15 back to A’s pod. Each pod gets about 30 overall.</p>
+<p><b>Local</b> keeps all of A’s arrivals on its only pod. B’s three pods divide B’s 60 among themselves. That’s 60 on A1 and 20 each on B1–B3. Local avoids the second network hop and can preserve the client IP if the upstream balancer does too.</p>
+<p>Try sending just 30 of 120 connections to A by matching the incoming proportions to the pod counts. Then even Local gives each pod 30.</p>
+<h2>What if A loses its last pod?</h2>
+<p>With Local, a node with no local endpoint to serve the traffic drops it. A load balancer using the Service’s health checks should stop sending traffic there once checks catch up. With Cluster, A can still forward to B.</p>
+<p>These numbers model independent TCP connections. HTTP keep-alive or HTTP/2 can carry many requests down one connection to one pod. A balancer that targets pods directly also changes the calculation.</p>
+<footer>For Local, divide each node’s arrivals by its local pod count. For uniform Cluster routing, divide all arrivals by all eligible pods.</footer>
+<script>const $=s=>document.querySelector(s),bs=document.querySelectorAll('button');
+bs.forEach((b,i)=>b.onclick=()=>{bs.forEach(v=>v.setAttribute('aria-pressed',b===v));$('#share').oninput=()=>{
+let a=+$('#share').value,b=120-a
+$('#value').textContent=a
+$('#paths').textContent='A gets '+a+'  →  '+(i?'A1':'A1, B1, B2, B3')+'\nB gets '+b+'  →  '+(i?'B1, B2, B3':'A1, B1, B2, B3')
+$('#bars').innerHTML=['A1','B1','B2','B3'].map((name,k)=>{
+let v=i?(k?b/3:a):30
+return '<div style="display:grid;grid-template-columns:2em auto 2em;align-items:center;margin:5px 0">'+name+'<div style="background:#eee"><div style="height:16px;background:'+(k?'#006b63':'#c87b19')+';width:'+100*v/120+'%"></div></div><b style="text-align:right">'+v+'</b></div>'}).join('')
+$('#why').textContent=i?'A1 takes all '+a+' arrivals. Each pod on B gets '+b+' ÷ 3 = '+b/3+'.':'A1 gets '+a/4+' from node A and '+b/4+' from node B. Each pod gets the same expected share.'}
+$('#share').oninput()});bs[0].click()</script></html>

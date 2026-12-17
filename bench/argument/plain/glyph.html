@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Why does the same text take different space?</title>
+<style>
+body{max-width:620px;margin:4vh auto;padding:0 5% 3em;color:#202337;background:#faf8f1;font:17px/1.5 system-ui}
+header{font:bold 13px monospace;text-transform:uppercase;letter-spacing:.1em;color:#006b63}
+h1{font:600 clamp(32px,6vw,45px)/1.1 Georgia;letter-spacing:-.035em;margin:.4em 0}
+h2{font:600 24px Georgia;margin:1.2em 0 .3em}
+p{margin:.6em 0 1em}
+figure{margin:1.2em 0;padding:4%;background:white;border:1px solid #deded5;border-radius:14px;font-size:16px}
+svg,input{display:block;width:100%;accent-color:#006b63}
+svg{font:15px system-ui;fill:#202337}
+code,pre{font: .92em/1.55 monospace;overflow-wrap:anywhere;white-space:pre-wrap}
+pre{margin:.5em 0}
+button{font:inherit;color:#006b63;border:1px solid;border-radius:7px;background:white;padding:6px 10px;margin:3px 2px;cursor:pointer}
+[aria-pressed=true]{background:#006b63;color:white}
+footer{border-left:4px solid #006b63;padding-left:1em;font-weight:600;margin-top:1.5em}
+</style>
+<header>Typography  /  Spacing</header>
+<h1>Why does the same text take different space?</h1>
+<p>When you type <b>HI</b>, the font supplies a shape for the H and tells the pen how far to move before drawing the I. The shape and the move can change independently. That lets two fonts of the same size give your word different lengths.</p>
+<figure><b>Two letters, one size</b><br><button aria-pressed=true>Original</button><button aria-pressed=false>More space</button><button aria-pressed=false>Thicker ink</button><svg viewBox="0 0 360 211" role="img" aria-label="Two drawn glyphs on a baseline, with vertical pen positions and measured advances."><path d="M8 124H345" stroke="#a4a6b3"/>
+<g fill="#e2f2ee"><rect x="24" y="32" width="150" height="92" id="cell"/><rect x="174" y="32" width="74" height="92" id="cell2" fill="#fcf0cc"/></g>
+<g id="ink" stroke="#202337" stroke-width="16"><path d="M52 40V124M52 81H146M146 40V124"/><path d="M211 40V124" id="letter"/></g>
+<path stroke="#006b63" fill="none" id="marks"/><g text-anchor="middle"><text y="21" x="24">Start</text><text y="21" id="last">End</text>
+<text y="155" id="hmove"/><text y="155" id="imove"/><text y="192" x="180" id="total" font-weight="bold"/></g></svg><div aria-live=polite id="why"></div></figure>
+<h2>Which width are you measuring?</h2>
+<p>The character is the abstract H in your text. A <b>glyph</b> is the particular drawing the font gives it. Its outline traces the edge of the ink. In the original drawing the H leaves 20 units before the ink, covers 110 units with ink, and leaves 20 more after it.</p>
+<p>Those two margins are called <b>side bearings</b>. Added to the ink width they give the <b>advance</b> of 150 units. The pen moves that far even though only 110 units are painted. A space can have an advance with no ink at all.</p>
+<p>Try “More space” and watch the I move. Then try “Thicker ink”. Its stems grow inside the same allotted widths as the original, so the pen finishes at the same place.</p>
+<h2>Why the point size doesn’t settle it</h2>
+<p>These drawings use 200 units per em, the font’s sizing unit. At 20 px, the original pair takes 224 ÷ 200 × 20 = 22.4 px. The wider setting takes 28.4 px at that same size. Each font designer chooses how much of an em each glyph gets.</p>
+<p>Real typesetting can adjust the sum too. In <b>AV</b>, for instance, the V can tuck into the open space above the A’s right slope. A pair adjustment like this is called kerning.</p>
+<footer>To predict where the next word starts, follow the pen. To see what touches the edge of a box, look at the ink.</footer>
+<script>const $=s=>document.querySelector(s),bs=document.querySelectorAll('button');
+bs.forEach((b,i)=>b.onclick=()=>{bs.forEach(v=>v.setAttribute('aria-pressed',b===v));let wide=i===1,h=wide?190:150,w=wide?94:74,x=24+h,y=x+w
+$('#ink').setAttribute('stroke-width',i===2?29:16)
+$('#cell').setAttribute('width',h)
+$('#cell2').setAttribute('x',x)
+$('#cell2').setAttribute('width',w)
+$('#letter').setAttribute('transform','translate('+(x+w/2-211)+')')
+$('#marks').setAttribute('d','M24 26V138M'+x+' 26V138M'+y+' 26V138M24 132H'+y)
+for(let [id,pos,t] of [['last',y,'End'],['hmove',24+h/2,h+' units'],['imove',x+w/2,w+' units']]){
+let el=$('#'+id);el.setAttribute('x',pos);el.textContent=t}
+$('#total').textContent='Total advance · '+(h+w)+' units'
+$('#why').textContent=['Each colored strip measures one pen move. These simplified fonts use the same scale.','Same ink shapes. Extra room after the H and around the I makes the word 60 units longer.','Heavier strokes leave less white space. The word still advances 224 units.'][i]});bs[0].click()</script></html>

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
+<title>When should a short-lived certificate renew?</title>
+<style>
+*{box-sizing:border-box}body{background:#f7f6f0;color:#202e38;font:clamp(17px,2.5vw,20px)/1.52 system-ui;margin:0 auto;padding:6vh 5% 10vh;max-width:44em}h1{font:600 clamp(33px,6vw,54px)/1.07 Georgia;letter-spacing:-.035em;margin:.4em 0}head.replaceAllp{margin:.55em 0}b,header{color:#006962}header{font:bold .74em monospace;text-transform:uppercase;letter-spacing:.12em;border-top:3px solid;padding-top:.8em}figure{background:#fff;margin:1.3em 0;border:1px solid #d7dfd9;border-radius:16px;padding:1em;text-align:center;font-size:.88em}svg{display:block;width:100%;max-width:490px;margin:auto;fill:currentColor;font:13px system-ui;text-anchor:middle}figcaption{margin:.7em auto 0}footer{border-left:4px solid #00786e;padding-left:1em;margin-top:1.3em}button{font:600 1em system-ui;color:#006962;border:1px solid;border-radius:9px;background:white;padding:.65em;margin:.2em;cursor:pointer}button[aria-pressed=true],button:hover{color:white;background:#006962}output{display:block;margin:.7em 0}
+</style>
+<main><header>Operations / certificate lifetimes</header><h1>When should a short-lived certificate renew?</h1>
+<p>Start with enough time left to recover from a failed renewal. A common rule is to renew when roughly <b>one third of the lifetime remains</b>. A fixed 30-day window only gives that result on a 90-day certificate.</p>
+<figure>
+<div id="choices"><button>90 days</button><button>45 days</button><button>30 days</button><button>6 days</button></div>
+<svg viewBox="0 0 320 159" aria-label="Time from issue to expiry. Shaded ends show time available for retries.">
+<g text-anchor="start"><text x="10" y="23" id="a"></text><text x="10" y="88" id="b"></text></g>
+<path d="M10 47H310M10 112H310" stroke="#edf1f3" stroke-width="26"/>
+<rect y="34" height="26" id="x" fill="#f6bc94"/><rect y="99" height="26" id="y" fill="#89d7c4"/>
+<text x="10" y="148" text-anchor="start">Issue</text><text x="310" y="148" text-anchor="end">Expiry</text></svg>
+<figcaption>Colour marks the renewal window. Pick a lifetime.</figcaption>
+<output id="note" aria-live="polite"></output>
+</figure>
+<script>
+const buttons=[...document.querySelectorAll('button')];
+function draw(el){
+buttons.forEach(b=>b.setAttribute('aria-pressed',el===b));
+const d=parseInt(el.textContent),n=Math.max(0,d-30),m=d*2/3;
+for(const [r,t,start,label] of [[x,a,n,'Fixed 30 days'],[y,b,m,'Last third']]){
+r.setAttribute('x',10+300*start/d);r.setAttribute('width',300*(1-start/d));
+t.textContent=label+' · starts '+(start?'after '+start+' days':'at issue')}
+note.textContent=n===0?'The fixed rule makes even a fresh certificate eligible at or near issue. Repeated checks can cause needless reissuance.':'The fixed rule leaves 30 days for retries. The fraction leaves '+(d/3)+'.'}
+buttons.forEach(el=>el.onclick=()=>draw(el));draw(buttons[1])
+</script>
+<h2>A check is only a check</h2>
+<p>Run the renewal job frequently. On a 45-day certificate, the fraction puts the first attempt around day 30, leaving 15 days to retry, deploy and verify what clients receive. A monthly job could miss that entire window.</p>
+<p>Prefer the issuer’s suggested window when your client supports ACME Renewal Information (ARI). Certbot 4’s default lifetime rule uses one third remaining, or <b>one half for lifetimes up to 10 days</b>. The chart isolates the one-third rule.</p>
+<footer>Review fixed overrides, check more often than the shortest recovery window, and alert on the expiry date served by the live endpoint.</footer></main></html>

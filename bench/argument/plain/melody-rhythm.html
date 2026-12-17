@@ -1,0 +1,66 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Why does one version of a tune sound off the beat?</title><style>
+*{box-sizing:border-box}body{max-width:690px;margin:auto;padding:5vh min(5vw,36px) 7vh;font:17px/1.5 system-ui;color:#192e35;background:#f8f7f1}small{font:bold 13px monospace;text-transform:uppercase;letter-spacing:.09em;color:#10665b}h1{font: bold clamp(31px,5vw,43px)/1.1 Georgia;margin:.4em 0}h2{font-size:21px;margin:1.3em 0 .4em}figure{background:white;border:1px solid #d3ded7;border-radius:14px;margin:1.4em 0;padding:4%;font-size:15px}svg{width:100%;display:block}figcaption{margin-top:12px}aside{border-left:4px solid #d88346;padding-left:14px;margin-top:1.5em}button{font:inherit;background:#11695c;color:white;padding:9px 13px;border:0;border-radius:8px;cursor:pointer}button:disabled{opacity:.45}code,pre{font-size:.9em;color:#0c6258}pre{overflow:auto}button+button{background:#344954}</style>
+<small>Listening · Rhythm</small><h1>Why does one version of a tune sound off the beat?</h1><p>Tap a steady four beats. Now sing the same four pitches twice. In the second version, start the second and fourth notes <b>half a beat early</b>. The notes arrive between taps and keep ringing through the taps you expected them on.</p>
+<figure>
+<button id=play>Hear both</button> <button id=stop disabled>Stop</button>
+<p id=cue aria-live=polite>Four clicks count you in. Tap along.</p>
+<svg viewBox="0 0 336 304" role="img" aria-label="Piano rolls for C E G E. Top notes start on beats one, two, three, four. Lower notes start on one, one-and, three, three-and.">
+<defs><g id=grid>
+<path stroke="#cdd9da" stroke-width="1" stroke-dasharray="3 3" d="M74 0v92M146 0v92M218 0v92M290 0v92"/>
+<path stroke="#778d8b" d="M38 0v92M110 0v92M182 0v92M254 0v92M326 0v92"/>
+<g text-anchor="middle" font-size="14"><text x="38" y="-6">1</text><text x="74" y="-6">&amp;</text><text x="110" y="-6">2</text><text x="146" y="-6">&amp;</text><text x="182" y="-6">3</text><text x="218" y="-6">&amp;</text><text x="254" y="-6">4</text><text x="290" y="-6">&amp;</text></g>
+<text x="9" y="22">G</text><text x="9" y="52">E</text><text x="9" y="82">C</text></g></defs>
+<text y="16" font-weight="bold">A · On the beat</text>
+<use href="#grid" y="46"/><g fill="#137463"><rect x="38" y="108" width="63" height="22" rx="4"/><rect x="110" y="78" width="63" height="22" rx="4"/><rect x="182" y="48" width="63" height="22" rx="4"/><rect x="254" y="78" width="63" height="22" rx="4"/></g>
+<text y="172" font-weight="bold">B · Early E notes</text>
+<use href="#grid" y="202"/><g fill="#137463"><rect x="38" y="264" width="30" height="22" rx="4"/><rect x="182" y="204" width="30" height="22" rx="4"/></g>
+<g fill="#bd5318"><rect x="74" y="234" width="99" height="22" rx="4"/><rect x="218" y="234" width="99" height="22" rx="4"/></g>
+<path id=cursor d="M0 0v96" visibility="hidden" stroke="#232634" stroke-width="3"/></svg>
+<figcaption>Read left to right. Higher bars sound higher. A bar’s left edge tells you when the note starts, and its width tells you how long to hold it. Solid lines are taps. Dotted lines are the “ands” between them.</figcaption>
+</figure>
+<h2>Listen for the missing attack</h2>
+<p>Count “one and two and three and four and.” In B, the first orange E begins on the “and” after one. On two you hear a click, but the E is already sounding. There’s no fresh note there. The short C before it makes room for the early entrance.</p>
+<aside>This pull against the steady beat is called <b>syncopation</b>. You can play it perfectly in time. Both versions use the same pitches in the same order, at the same tempo.</aside><script>let ctx,frame
+const get=id=>document.getElementById(id)
+function stop(){
+cancelAnimationFrame(frame)
+if(ctx)ctx.close()
+ctx=null
+get('cursor').setAttribute('visibility','hidden')
+get('cue').textContent='Four clicks count you in. Tap along.'
+get('stop').disabled=true
+}
+get('stop').onclick=stop
+get('play').onclick=()=>{
+stop()
+ctx=new AudioContext()
+ctx.resume()
+let t=ctx.currentTime+.1,s=.62
+function tone(beat,hz,len,amp){
+let o=ctx.createOscillator(),g=ctx.createGain(),at=t+s*beat
+o.frequency.value=hz
+o.connect(g).connect(ctx.destination)
+g.gain.setValueAtTime(0,at)
+g.gain.linearRampToValueAtTime(amp,at+.004)
+g.gain.exponentialRampToValueAtTime(.0001,at+len)
+o.start(at);o.stop(at+len)
+}
+for(let i=0;i<12;i++)tone(i,i%4?1300:1800,.07,.26)
+for(let i=0;i<4;i++){
+let f=[262,330,392,330][i]
+tone(4+i,f,s*.88,.29)
+tone(8+i-i%2*.5,f,s*(i%2?1.38:.42),.29)
+}
+get('stop').disabled=false
+function tick(){
+let beat=(ctx.currentTime-t)/s
+if(beat>=12)return stop()
+let cue=beat<4?'Count in':beat<8?'A · On the beat':'B · Early E notes'
+if(get('cue').textContent!=cue)get('cue').textContent=cue
+if(beat>=4){
+get('cursor').setAttribute('visibility','visible')
+get('cursor').setAttribute('transform','translate('+(38+72*(beat%4))+' '+(beat<8?44:200)+')')
+}
+frame=requestAnimationFrame(tick)
+}tick()
+}</script></html>

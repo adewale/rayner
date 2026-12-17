@@ -1,0 +1,10 @@
+analemma | # Why does the Sun draw a figure eight? | - **Reader:** someone who knows the Sun rises and sets and expects it to be due south in Greenwich at twelve every day.
+ext4-space | # Where does an empty ext4 filesystem’s space go? | - **Reader:** formats disks or runs Linux servers, has seen `df` report less space than the disk holds on a filesystem with nothing on it, and assumes the filesystem's own structures ate it.
+glyph | # Why does the same text take different space? | - **Reader:** has set text in more than one font and seen it come out a different length, but thinks of a letter as one thing whatever the font; knows nothing of advances or outlines.
+isdigit | # Does isdigit guarantee int can parse it? | - **Reader:** a Python programmer who uses isdigit() to decide whether int() will succeed.
+monty-hall | # What are the odds of winning if you switch after the host shows a goat? | - **Reader:** has met the Monty Hall puzzle, or can follow it in a sentence, and either distrusts the 2-in-3 answer or knows it as a slogan without knowing why it depends on the host.
+poppy | # How does Poppy work? | - **Reader:** a developer who has used "Sign in with…" and has heard that AI agents will shop and file returns for people, but has not read the Personal Agent Protocol (Poppy) and does not want to read eleven sections to learn its shape.
+poppy-sessions | # What is inside the seal? | - **Reader:** a developer who knows OAuth and wants to see what a shop can infer from a signed Session header.
+send-sync | # Can this Rust value cross a thread boundary? | - **Reader:** a Rust programmer puzzled by an error when moving a shared pointer into a thread.
+traffic-policy | # How does traffic policy divide requests among pods? | - **Reader:** has deployed a Service on Kubernetes, or knows what nodes, pods and a cloud load balancer are, and has met externalTrafficPolicy as a setting without knowing what it does to the load.
+lru-mru | # What is the difference between LRU and MRU? | - **Reader:** a developer choosing a replacement policy who assumes recently used data is always worth keeping.

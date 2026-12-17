@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>How does Poppy work?</title>
+<style>
+body{max-width:620px;margin:4vh auto;padding:0 5% 3em;color:#202337;background:#faf8f1;font:17px/1.5 system-ui}
+header{font:bold 13px monospace;text-transform:uppercase;letter-spacing:.1em;color:#006b63}
+h1{font:600 clamp(32px,6vw,45px)/1.1 Georgia;letter-spacing:-.035em;margin:.4em 0}
+h2{font:600 24px Georgia;margin:1.2em 0 .3em}
+p{margin:.6em 0 1em}
+figure{margin:1.2em 0;padding:4%;background:white;border:1px solid #deded5;border-radius:14px;font-size:16px}
+svg,input{display:block;width:100%;accent-color:#006b63}
+svg{font:15px system-ui;fill:#202337}
+code,pre{font: .92em/1.55 monospace;overflow-wrap:anywhere;white-space:pre-wrap}
+pre{margin:.5em 0}
+button{font:inherit;color:#006b63;border:1px solid;border-radius:7px;background:white;padding:6px 10px;margin:3px 2px;cursor:pointer}
+[aria-pressed=true]{background:#006b63;color:white}
+footer{border-left:4px solid #006b63;padding-left:1em;font-weight:600;margin-top:1.5em}
+</style>
+<header>Personal Agent Protocol  /  Concept</header>
+<h1>How does Poppy work?</h1>
+<p>Imagine asking an agent to return a sweater. “Sign in with…” helps the shop recognize you. For an agent acting on your behalf, the shop also needs to decide which requests it can accept from that agent.</p>
+<figure><b>One return, three roles</b>
+<div style="display:grid;grid-template-columns:auto 1fr;gap:12px;padding:16px 0"><b>You</b><span>“Return the blue sweater on order 42. Refund my card.”</span><b>Agent</b><span>Find the order and ask the shop for a return.</span><b>Shop</b><span>Check the caller, the authority to act and the order’s eligibility.</span></div>
+<p>Suppose the shop can verify permission to request a return of that sweater to the original payment method.</p>
+<button aria-pressed=true>Return sweater</button><button aria-pressed=false>Return shoes</button><button aria-pressed=false>Change payout</button>
+<p id=explain aria-live=polite></p>
+<small>This example illustrates delegation. I can’t verify Poppy’s exact messages, permission format or required checks from the information available.</small></figure>
+<h2>Separate the conversation from the evidence</h2>
+<p>Your instruction tells the agent what to do. The shop hasn’t seen that conversation. Even if the agent repeats your words verbatim, a service needs a reason to trust the claim that you authorized it.</p>
+<p>The signed <code>Session</code> header is a useful place to start thinking about Poppy. A shop that verifies a signature against a trusted key can check that the signed information came from a holder of that key and hasn’t been changed. What the shop learns about you depends on whose key it trusts and what the signature covers.</p>
+<h2>Where the OAuth analogy helps</h2>
+<p>With OAuth you already distinguish the user, the client acting for them and the resource server. Here, picture yourself, your agent and the shop. As with an access token, a shop needs to connect the evidence it receives to an account and an allowed operation. A credential valid for reading orders needn’t allow returning them.</p>
+<p>Then there’s a separate business decision. Even a correctly authorized return can fail because the sweater is past its return window. The agent needs the shop’s actual result before it can tell you the return was filed.</p>
+<footer>Trace one action from the user’s intent to the shop’s decision. At each step ask who can verify the claim and what action it permits.</footer>
+<script>const $=s=>document.querySelector(s),bs=document.querySelectorAll('button');
+bs.forEach((b,i)=>b.onclick=()=>{bs.forEach(v=>v.setAttribute('aria-pressed',b===v));$('#explain').textContent=['Within the assumed permission. The shop still checks that order 42 belongs to the customer and the sweater is returnable.','Outside the assumed permission. Shoes on the same order are a different line item.','Outside the assumed permission. A refund to another account changes where the money goes.'][i]});bs[0].click()</script></html>

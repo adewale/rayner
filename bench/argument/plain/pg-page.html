@@ -1,0 +1,27 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Why can int4 and int8 rows take the same space?</title><style>
+*{box-sizing:border-box}body{max-width:690px;margin:auto;padding:5vh min(5vw,36px) 7vh;font:17px/1.5 system-ui;color:#192e35;background:#f8f7f1}small{font:bold 13px monospace;text-transform:uppercase;letter-spacing:.09em;color:#10665b}h1{font: bold clamp(31px,5vw,43px)/1.1 Georgia;margin:.4em 0}h2{font-size:21px;margin:1.3em 0 .4em}figure{background:white;border:1px solid #d3ded7;border-radius:14px;margin:1.4em 0;padding:4%;font-size:15px}svg{width:100%;display:block}figcaption{margin-top:12px}aside{border-left:4px solid #d88346;padding-left:14px;margin-top:1.5em}button{font:inherit;background:#11695c;color:white;padding:9px 13px;border:0;border-radius:8px;cursor:pointer}button:disabled{opacity:.45}code,pre{font-size:.9em;color:#0c6258}pre{overflow:auto}.row,.page{display:flex;text-align:center;font-weight:bold}.row>*{padding:12px 0}.row span{flex:6;background:#dae7e5}i{flex:1;color:white;background:#146c60;font-style:normal}u{flex:1;text-decoration:none;background:repeating-linear-gradient(45deg,#fcd9b9 0 4px,#fff3e8 4px 8px)}.page{margin:18px 0;font-size:13px;background:#f4f4ef}.page>*{padding:12px 4px;align-content:center;border:1px solid white}.page span{background:#dae7e5}.page b{flex:1}.page em{background:#fcd9b9;flex:.2}select{display:block;margin-top:6px;max-width:100%;font:inherit;padding:6px}</style>
+<small>PostgreSQL · Heap pages</small><h1>Why can int4 and int8 rows take the same space?</h1><p>On a typical 64-bit PostgreSQL installation, a one-column row holding an <code>int4</code> takes 28 bytes, yet the page reserves 32 for it. An <code>int8</code> fills the same 32 bytes. The smaller value saves four bytes <em>inside</em> the row, and alignment consumes all four.</p>
+<figure><b>One non-null value per row</b>
+<p>int4 · 24 + 4 = 28 bytes</p><div class=row><span>24</span><i>4</i><u>4</u></div>
+<p>int8 · 24 + 8 = 32 bytes</p><div class=row><span>24</span><i style="flex:2">8</i></div>
+<figcaption>Each strip spans 32 bytes. The pale area is the row header with its initial padding. Green is the value. Stripes show space left unused to align the next row.</figcaption>
+</figure>
+<h2>What else fits on a page?</h2>
+<p>Picture an 8,192-byte heap page as a shelf filled from both ends. At the front, a 24-byte page header is followed by a directory. Each new row gets a 4-byte entry there, called a line pointer. The rows themselves grow in from the back.</p>
+<figure><b>After two inserts · schematic</b>
+<div class=page><span>Page<br>header</span><em>1</em><em>2</em><b>Free</b><i>Row 2</i><i>Row 1</i></div>
+<code>24 + 2 × 4 + free + 2 × 32 = 8192</code>
+<p>Each additional row needs <b>4 + 32 = 36 bytes</b>. After the page header, 8,168 bytes remain. That fits 226 rows with 32 bytes left. One more row would need another directory entry too.</p>
+<figcaption>Both types give that same ideal capacity on a fresh page with no reserved free space, dead rows or other overhead.</figcaption></figure>
+<h2>Try crossing the boundary</h2>
+<p>The usual 23-byte tuple header stores information such as which transactions created or deleted a row. Its end is padded to 24 here. On this build, row allocations round up to a multiple of eight.</p>
+<label>Choose the columns
+<select id=cols><option>One integer</option><option>Integer followed by int4</option><option>int4 followed by integer</option></select></label>
+<p id=math aria-live=polite></p>
+<aside><b>Compare whole layouts.</b> A narrow column helps when the saved bytes let the row fit into a smaller aligned allocation. Column order, nulls and the server’s alignment rules can change the calculation.</aside><script>let cols=document.getElementById('cols')
+cols.onchange=()=>document.getElementById('math').innerHTML=[
+'int4 uses 28 → 32 bytes. int8 uses 32 → 32. Both fit 226 per page.',
+'Two int4 values use 24 + 4 + 4 = 32 bytes. An int8 then an int4 uses 24 + 8 + 4 = 36, rounded to 40. Capacity drops from 226 to 185.',
+'Two int4 values use 32 bytes. Before an int8 at offset 28, add four padding bytes to reach offset 32. The int8 ends at 40. Capacity drops from 226 to 185.'
+][cols.selectedIndex]
+cols.onchange()</script></html>

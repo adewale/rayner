@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Does isdigit() guarantee int() can parse it?</title>
+<style>
+body{max-width:620px;margin:4vh auto;padding:0 5% 3em;color:#202337;background:#faf8f1;font:17px/1.5 system-ui}
+header{font:bold 13px monospace;text-transform:uppercase;letter-spacing:.1em;color:#006b63}
+h1{font:600 clamp(32px,6vw,45px)/1.1 Georgia;letter-spacing:-.035em;margin:.4em 0}
+h2{font:600 24px Georgia;margin:1.2em 0 .3em}
+p{margin:.6em 0 1em}
+figure{margin:1.2em 0;padding:4%;background:white;border:1px solid #deded5;border-radius:14px;font-size:16px}
+svg,input{display:block;width:100%;accent-color:#006b63}
+svg{font:15px system-ui;fill:#202337}
+code,pre{font: .92em/1.55 monospace;overflow-wrap:anywhere;white-space:pre-wrap}
+pre{margin:.5em 0}
+button{font:inherit;color:#006b63;border:1px solid;border-radius:7px;background:white;padding:6px 10px;margin:3px 2px;cursor:pointer}
+[aria-pressed=true]{background:#006b63;color:white}
+footer{border-left:4px solid #006b63;padding-left:1em;font-weight:600;margin-top:1.5em}
+</style>
+<header>Python  /  Unicode</header>
+<h1>Does isdigit() guarantee int() can parse it?</h1>
+<p>No. Try the little raised two in a square metre, m². Python recognizes <code>²</code> as a digit, but <code>int("²")</code> raises <code>ValueError</code>. The other direction fails too. <code>int("-2")</code> works even though the minus sign makes <code>isdigit()</code> false.</p>
+<figure><b>Which strings pass which test?</b>
+<p>Choose a Python string. Each result below assumes Python 3 and base ten.</p>
+<button aria-pressed=true>"²"</button><button aria-pressed=false>"٢"</button><button aria-pressed=false>"-2"</button><button aria-pressed=false>"1_2"</button><button aria-pressed=false>"⅕"</button><button aria-pressed=false>""</button>
+<pre aria-live=polite id=out style="font-size:clamp(14px,3.4vw,18px);padding:12px;background:#eef7f3;line-height:1.9"></pre>
+<div id=why></div></figure>
+<h2>A character test and a parser</h2>
+<p><code>str.isdigit()</code> asks whether the string is nonempty and every character is a Unicode digit. That includes superscripts. <code>str.isdecimal()</code> is narrower. It accepts characters that can occupy a decimal place, like <code>2</code> and Arabic-Indic <code>٢</code>. Both count as twos for <code>int()</code>.</p>
+<p><code>int(s)</code> reads a whole integer expression in a limited syntax. It allows surrounding whitespace, an optional ASCII sign and single underscores between decimal digits. That’s why <code>" -1_٢ "</code> becomes <code>-12</code>. A decimal point still fails.</p>
+<h2>Choose the rule you mean</h2>
+<p>If you want exactly what <code>int()</code> accepts for a string, let it do the check once.</p>
+<pre>def read_count(s: str):
+    try:
+        return int(s)
+    except ValueError:
+        return None</pre>
+<p>Test the result with <code>is None</code> so that zero stays valid. For an ID made only of ASCII digits, use <code>s.isascii() and s.isdecimal()</code> and keep it as text to preserve leading zeros.</p>
+<p>One more reason to handle conversion errors is length. Recent CPython versions normally limit decimal conversions to 4,300 digits. Even <code>"9" * 5000</code> passes <code>isdecimal()</code> and can raise <code>ValueError</code> at conversion. The limit is configurable.</p>
+<footer>Use isdecimal() for a digits-only rule. Use int() with ValueError handling when the question is whether conversion succeeds.</footer>
+<script>const $=s=>document.querySelector(s),bs=document.querySelectorAll('button');
+bs.forEach((b,i)=>b.onclick=()=>{bs.forEach(v=>v.setAttribute('aria-pressed',b===v));let [d,g,n,t]=[
+[false,true,'ValueError','Superscript two is a digit, but cannot fill a decimal place.'],
+[true,true,'2','Arabic-Indic two is a decimal digit. Python accepts decimal digits from many scripts.'],
+[false,false,'-2','The sign belongs to the number syntax. It is not a digit.'],
+[false,false,'12','A single underscore can separate two digits. It cannot start or end the number.'],
+[false,false,'ValueError','One fifth has a numeric value, so isnumeric() is true. It is neither a digit nor an integer string.'],
+[false,false,'ValueError','All three require at least one digit.']
+][i]
+let v=x=>x?'True':'False'
+$('#out').textContent='s = '+b.textContent+'\ns.isdecimal()  → '+v(d)+'\ns.isdigit()    → '+v(g)+'\nint(s)         → '+n
+$('#why').textContent=t});bs[0].click()</script></html>

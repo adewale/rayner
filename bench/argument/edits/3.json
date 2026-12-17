@@ -1,0 +1,72 @@
+[
+  {
+    "id": "analemma",
+    "prose": "Photograph the Sun every day at noon GMT in Greenwich and it traces a figure eight. Earth’s tilt raises and lowers the Sun once a year. Even on a circular orbit, more of the Sun’s daily motion against the stars goes north or south near the equinoxes, leaving less eastward motion for Earth’s spin to catch up with. The small differences in day length accumulate into a sideways swing that repeats twice a year. On that circle, the Sun reaches nearly the same height on 7 May and 6 August on opposite sides of south, ten minutes ahead of the clock and ten minutes behind. Earth’s varying speed on its oval orbit adds a yearly swing that widens one loop and narrows the other.",
+    "picture": "Tilted circle · Greenwich at 12:00 GMT\nEast            South             West\n6 Aug ●───────────┼────────────● 7 May\n     11:50      12:00        12:10   sundial",
+    "direction": "Trace the circular year once and leave the May dot in place as August arrives. Hold both dates marked when restoring Earth’s oval orbit so readers can see the loop change width.",
+    "revision": "Static source comparison, with no timing measurements. To pin both dates on the tilted plots, add two circles in bench/argument/method/analemma.ts inside charts from pts[126] and pts[217] for orbit !== upright. In Rayner’s analemma/scene.ts pass the two noon samples to picture.ts dial for the current orbit during august, may and return, project them with chart and include both times in describe."
+  },
+  {
+    "id": "ext4-space",
+    "prose": "On a freshly formatted 1 TiB ext4 disk, an ordinary user can write about 955.64 GiB with the defaults in mkfs.ext4 1.47.3 on Linux 6.8. Compare the raw block count with df Size to find overhead that ext4 has already excluded, then subtract Used to find free blocks. Most of the remaining gap to Avail is the 5% reserve for privileged writers, plus a separate 16 MiB kernel reserve. Reducing the root reserve to zero would release 13,421,772 blocks without shrinking the inode tables or journal. That also gives up the emergency space for privileged writes.",
+    "picture": "1 TiB disk          4 KiB blocks\nRaw                  268,435,456\ndf Size              263,940,717\nFree (Size − Used)   263,940,198\nAvail at 5%          250,514,330\nAvail at 0%          263,936,102",
+    "direction": "Hold the first three counts fixed and put both Avail rows together. Subtracting the last two rows shows the exact gain even when a pie slice is too small to see.",
+    "revision": "Static source comparison, with no timing measurements. To show Size and free blocks, insert count(l.blocks - l.overhead) and count(l.free) by the df paragraph in bench/argument/method/ext4-space.ts. In Rayner’s ext4-space/scene.ts add those quantities to Ext4State.df and this.state.df, then include them in the opening statfs card before df Avail."
+  },
+  {
+    "id": "glyph",
+    "prose": "A font gives a letter a drawing, called a glyph, and tells the pen how far to move before the next letter. Those moves, called advances, add up to the line width even where a space leaves no ink. At size 0.9 a lowercase l advances 0.218 units in Inter and 0.540 in JetBrains Mono. The fixed cells stretch a word full of thin letters like illicit, but they squeeze the three wide m’s in mammoth. Changing the font can therefore push the end of a line in either direction.",
+    "picture": "Seven letters   Inter   JetBrains Mono\nillicit          1.90        3.78\nmammoth          4.24        3.78",
+    "direction": "Hold the widths side by side. If showing the glyphs, align both starts and mark the final pen position so the two changes of direction are visible together.",
+    "revision": "Static source comparison, with no timing measurements. To add a third seven-letter word, minimum, append it to the illicit/mammoth array in bench/argument/method/glyph.ts and let shape measure it. Rayner’s glyph/picture.ts measure currently fixes word. Give it a text parameter defaulting to word, use that text for shaping and cluster labels, and add a comparison card after measure in glyph/scene.ts for all three words."
+  },
+  {
+    "id": "isdigit",
+    "prose": "Python’s isdigit() accepts the superscript ², but int(\"²\") raises ValueError. Unicode gives ² a digit value, while the parser needs a decimal digit in each place. The Arabic-Indic ٣ has a decimal value, so int(\"+٣_4\") returns 34 even though the sign and underscore fail the digit test. A single underscore may separate two digits, and doubling it breaks the syntax. If conversion is the goal, call int() once and catch ValueError.",
+    "picture": "Text      isdigit()    int()\n\"²\"       True         ValueError\n\"٣\"       True         3\n\"+٣_4\"    False        34\n\"+٣__4\"   False        ValueError",
+    "direction": "Hold the two signed strings aligned and underline the extra underscore. The unchanged False beside different parser outcomes is the useful comparison.",
+    "revision": "Static source comparison, with no timing measurements. To contrast one underscore with two, add the two checked strings under “What about a whole string?” in bench/argument/method/isdigit.ts, outside its single-character examples. In Rayner’s isdigit/scene.ts use them in outcome.predict and explain the result in match.caption. Keep the single-character counts unchanged."
+  },
+  {
+    "id": "monty-hall",
+    "prose": "Pick A with a car hidden uniformly behind A, B or C. A host who always opens an unpicked goat door and offers a switch makes switching win whenever your first pick was wrong, two games in three. Now suppose the host opens B and uses a fair coin when either goat will do. With the car at A only one coin face opens B, while with the car at C both faces force the same reveal. If the host opens blindly instead, one of those two chances at C exposes the car and drops out. Among games showing a goat at B, the chance of winning by switching falls to one half.",
+    "picture": "Goat at B · matching chances out of six\nHost          Car A   Car B   Car C   Switch\nKnows, fair     1       0       2      2/3\nBlind           1       0       1      1/2\nB wins ties     2       0       2      2/4",
+    "direction": "Keep the car locations fixed and let the reader change the host rule. Mark the single chance gained or lost before showing the new denominator.",
+    "revision": "Static source comparison, with no timing measurements. To show how a host who favors B changes the odds after C opens, evaluate oddsAfter(0, \"leftmost\", \"C\") in the closing aside of bench/argument/method/monty-hall.ts. In Rayner’s monty-hall/scene.ts add oddsAfter(choice, \"leftmost\", C) beside tie and quote its counts in ties.caption. The existing dim function filters for B, so label the C result as a separate case."
+  },
+  {
+    "id": "poppy",
+    "prose": "You ask an agent to exchange a jacket for a medium. Under the Poppy draft the agent checks the shop’s poppy.json and signs a Session header, letting the shop recognize the visit and keep a cart before sign-in. You approve account access through OAuth, and the shop links this visit to the account when the agent presents its token with a matching signed request. A read-only grant identifies the account but leaves the exchange forbidden because it needs write permission. Sign-out revokes the refresh token, and the shop in this example keeps the medium in the cart.",
+    "picture": "Same visit             Linked?   Exchange\nCart only                no        401\nRead approved, unsent    no         —\nRead token presented    yes        403\nRead + write presented  yes        200\nSigned out               no        401",
+    "direction": "Pause after approval and before sending the token. Let the reader try each grant from that point, keeping the cart visible through the refusal and sign-out.",
+    "revision": "Static source comparison, with no timing measurements. To show when linking occurs, return approved as well as linked from states in bench/argument/method/poppy.ts, update the destructuring, and display each world’s linked value beside the two stages. In Rayner’s poppy/scene.ts the approve and both stops already separate those events. Use stops.approve.linked and stops.both.linked in the both caption to show the change even on a 403."
+  },
+  {
+    "id": "poppy-sessions",
+    "prose": "For a jacket exchange the shop checks that the agent’s published key signed a delegation and that the delegated key signed the Poppy Session header. The signed claims identify the shop, visitor, visit, method and URL, and bind the accompanying OAuth token by its hash. Copying the request to another order breaks the URL match. An exact copy ten seconds later still fits this shop’s 60-second window, so detecting reuse requires an additional check such as remembering the signed header ID. After two minutes the age check rejects the copy even while the delegation remains valid. These checks alone cannot tell whether the shop processed an exchange twice.",
+    "picture": "Same signed POST    Age check only*   Also track IDs\nCopy at +10 s            200             400 · ID\nCopy at +120 s           400 · age       400 · age\n* All other required checks pass.",
+    "direction": "Keep the signature and delegation fixed. Switch ID memory on and off while the two arrival times stay visible. Only the ten-second result changes.",
+    "revision": "Static source comparison, with no timing measurements. To name the failed check beside each replay status, retain both receive verdicts in row in bench/argument/method/poppy-sessions.ts and print failed when present. In Rayner’s poppy-sessions/scene.ts use replay.failed in clock.line and lateVerdict.failed in late-copy.line for the selected company policy. Both already come from the modeled histories."
+  },
+  {
+    "id": "send-sync",
+    "prose": "Rust can move a Cell<i32> to a worker because its former owner gives up access. Moving an Arc<Cell<i32>> transfers one handle, and the type permits a clone to keep the same cell within reach of another thread. Both owners could call set through shared references, so Rust rejects the move even if you never make the clone. Arc requires the payload to be safe to move (Send) and to share by reference (Sync), because another owner can become the last owner. Putting a Mutex around the Cell makes callers take turns and satisfies both requirements. Locking the Arc on the outside comes too late because the inner Arc already fails Send.",
+    "picture": "Type                     Send   Sync\nCell<i32>                 yes    no\nArc<Cell<i32>>             no    no\nArc<Mutex<Cell<i32>>>     yes   yes\nMutex<Arc<Cell<i32>>>      no    no",
+    "direction": "Keep both nesting orders visible. Reveal the trait results one layer at a time from the inside out, stopping where the outer mutex first needs Send.",
+    "revision": "Static source comparison, with no timing measurements. To show the reversed wrapper order, import t in bench/argument/method/send-sync.ts and append layer(t(\"Mutex\", OPENING_TYPE)) to rows. In Rayner’s send-sync/scene.ts import t and use the same layer in the threads caption for the arc-mutex and cell selection. The model already handles both constructors."
+  },
+  {
+    "id": "traffic-policy",
+    "prose": "A load balancer sends 600 independent connections evenly to healthy nodes, then each node picks an eligible pod uniformly. Suppose the three nodes have three, one and zero ready pods. With externalTrafficPolicy set to Local, the empty node fails the health check and the two others each receive 300 connections. The single pod gets all 300 while the three neighbors on the other node expect 100 each. With Cluster, every node can send to all four pods, so each pod expects 150. A persistent connection may carry many requests to that same pod.",
+    "picture": "Expected connections    Local   Cluster\nArrivals per node      300/300/0  200/200/200\nPods a, b, c each        100       150\nPod d                    300       150\nCross-node total           0       400",
+    "direction": "Keep the four destination bars fixed and switch the policy. Split each bar by entry node so readers can trace the 400 connections that cross nodes under Cluster.",
+    "revision": "Static source comparison, with no timing measurements. To show expected counts per 600 connections, multiply the n/d share already parsed by plot in bench/argument/method/traffic-policy.ts by 600 and add the result to each bar. In Rayner’s traffic-policy/scene.ts add 600 × value(share) to shareRows for the compare cards. The underlying shares stay unchanged."
+  },
+  {
+    "id": "lru-mru",
+    "prose": "Fill three cache slots with A, B and C, then ask for D. LRU evicts A, the least recently used item, while MRU evicts C, the most recently used. Repeat A B C D and each LRU miss evicts the next item needed, while MRU hits on A, B and D. Alternate C and D instead and MRU keeps evicting the very item needed next, leaving A and B untouched. The better policy depends on how soon the latest item will be needed again.",
+    "picture": "After A B C D     Next four hits out of four\nNewest first        A B C D      C D C D\nLRU   D C B            0            4\nMRU   D B A            3            0",
+    "direction": "Branch from the same post-D states and step once into either continuation. Show the outgoing item before inserting its replacement. Hold the final counts together for comparison.",
+    "revision": "Static source comparison, with no timing measurements. To show the first request of each continuation separately, highlight the first cell by index in the steps.slice(4).map callback of trace in bench/argument/method/lru-mru.ts. In Rayner’s tutorial/lru-mru/scene.ts insert a step between evict and rest using after(FIRST.length + 1), with the hit and victim read from lru and mru at FIRST.length."
+  }
+]

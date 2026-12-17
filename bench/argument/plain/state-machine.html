@@ -1,0 +1,20 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>What does send() do before a WebSocket opens and after close()?</title><style>
+*{box-sizing:border-box}body{margin:auto;max-width:42rem;padding:6vh 5% 3em;box-sizing:content-box;color:#182e32;background:#fffcf7;font:17px/1.52 system-ui}h1{font:600 clamp(32px,6vw,46px)/1.08 Georgia;letter-spacing:-.025em;margin:.35em 0}h2{font-size:1.16em;margin:1.4em 0 -.45em}small{font:bold 12px system-ui;text-transform:uppercase;letter-spacing:.14em}small,b{color:#04665d}figure{margin:1.45em 0;padding:5%;background:#eaf3ef;border-radius:15px}figcaption{margin-top:1em;font-size:.9em}code,pre{font: .93em/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere}strong{color:#a63717}button{font:inherit;color:#fff;border:0;border-radius:8px;background:#09635c;padding:7px 12px;cursor:pointer}button[aria-pressed=true]{background:#a63717}figure div{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;border-bottom:1px solid #bfd6cf;padding:.65em 0;gap:.25em}pre{border-left:3px solid #09635c;padding-left:3%}</style><main><small>JavaScript  /  WebSocket</small><h1>What does send() do before a WebSocket opens and after close()?</h1><p>In the browser, <code>send("hi")</code> throws <strong>InvalidStateError</strong> while the connection is starting. Once you start closing an open socket, the same call returns normally and <strong>discards “hi”</strong>. Your <code>catch</code> block will miss that loss.
+<figure>
+<small>One successful connection</small>
+<div><code>0 CONNECTING</code><strong>Throws</strong></div>
+<div><code>1 OPEN</code><b>Queues data</b></div>
+<div><code>2 CLOSING</code><strong>Discards</strong></div>
+<div><code>3 CLOSED</code><strong>Discards</strong></div>
+<figcaption>Read down the timeline. The left column is <code>readyState</code> at the instant of the call. A failed connection can skip OPEN.</figcaption>
+</figure>
+<h2>Which message makes the queue?</h2>
+<pre>const ws = new WebSocket(url)
+ws.addEventListener("open", () =&gt; {
+  ws.send("A")  <b>// queued</b>
+  ws.close()    // starts closing
+  ws.send("B")  <strong>// silently dropped</strong>
+})</pre>
+<p><code>close()</code> lets previously queued data go out before the closing handshake. It gives B no such opportunity. Even A can be lost if the network fails. A normal return from <code>send()</code> tells you nothing about receipt.
+<h2>Check before sending</h2>
+<p>For later messages, check <b><code>ws.readyState === WebSocket.OPEN</code></b> immediately before the call. Otherwise keep the message in your app or report the failure. A closed socket cannot reopen. If receipt matters, have the server acknowledge each message.</main></html>

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Can this Rust value cross a thread boundary?</title>
+<style>
+body{max-width:620px;margin:4vh auto;padding:0 5% 3em;color:#202337;background:#faf8f1;font:17px/1.5 system-ui}
+header{font:bold 13px monospace;text-transform:uppercase;letter-spacing:.1em;color:#006b63}
+h1{font:600 clamp(32px,6vw,45px)/1.1 Georgia;letter-spacing:-.035em;margin:.4em 0}
+h2{font:600 24px Georgia;margin:1.2em 0 .3em}
+p{margin:.6em 0 1em}
+figure{margin:1.2em 0;padding:4%;background:white;border:1px solid #deded5;border-radius:14px;font-size:16px}
+svg,input{display:block;width:100%;accent-color:#006b63}
+svg{font:15px system-ui;fill:#202337}
+code,pre{font: .92em/1.55 monospace;overflow-wrap:anywhere;white-space:pre-wrap}
+pre{margin:.5em 0}
+button{font:inherit;color:#006b63;border:1px solid;border-radius:7px;background:white;padding:6px 10px;margin:3px 2px;cursor:pointer}
+[aria-pressed=true]{background:#006b63;color:white}
+footer{border-left:4px solid #006b63;padding-left:1em;font-weight:600;margin-top:1.5em}
+</style>
+<header>Rust  /  Threads</header>
+<h1>Can this Rust value cross a thread boundary?</h1>
+<p>Look at the <em>whole type</em> captured by the closure. Moving an <code>Arc</code> to a worker transfers one handle. If you kept a clone, both threads can still reach the same payload. Rust checks whether that access is safe too.</p>
+<figure><b>Move one handle to a worker</b>
+<p>Pick a wrapper around a counter. The main thread keeps a clone.</p>
+<button aria-pressed=true>Rc&lt;u32&gt;</button><button aria-pressed=false>Arc&lt;RefCell&lt;u32&gt;&gt;</button><button aria-pressed=false>Arc&lt;Mutex&lt;u32&gt;&gt;</button><button aria-pressed=false>Arc&lt;u32&gt;</button>
+<pre id=flow style="background:#eef7f3;padding:12px;line-height:1.7;font-size:clamp(13px,3.5vw,17px)"></pre><div id=verdict aria-live=polite></div></figure>
+<h2>Two questions the compiler asks</h2>
+<p><b>Send</b> means ownership of a value can be transferred safely to another thread. <b>Sync</b> means a shared reference can be transferred safely. In symbols, <code>T: Sync</code> exactly when <code>&amp;T: Send</code>.</p>
+<p>For a standard <code>Arc&lt;T&gt;</code> to be Send, <code>T</code> needs <em>both</em>. Threads can access it by shared reference, and the last owner might drop it on a different thread. Atomic reference counting takes care of the handle count alone.</p>
+<p><code>RefCell&lt;u32&gt;</code> is Send by itself. Move the only copy and its runtime borrow checks happen on one thread at a time. It isn’t Sync, so wrapping it in an Arc fails. A Mutex can provide synchronized access to an inner Send value, even when that value isn’t Sync.</p>
+<h2>A counter both threads can use</h2>
+<pre>use std::{sync::{Arc, Mutex}, thread};
+
+let n = Arc::new(Mutex::new(0u32));
+let other = Arc::clone(&amp;n);
+let worker = thread::spawn(move || {
+    *other.lock().unwrap() += 1;
+});
+worker.join().unwrap();
+assert_eq!(*n.lock().unwrap(), 1);</pre>
+<p>The lock guard releases at the end of the increment. Joining waits for that increment to finish.</p>
+<p>If the error mentions lifetimes, <code>thread::spawn</code> also requires a <code>'static</code> closure and result. Moving a borrowed reference still leaves a borrow. Scoped threads can borrow local data, subject to the same thread-safety checks.</p>
+<footer>Read the error from the captured type inward. A safe reference count and safe access to the payload are separate requirements.</footer>
+<script>const $=s=>document.querySelector(s),bs=document.querySelectorAll('button');
+bs.forEach((b,i)=>b.onclick=()=>{bs.forEach(v=>v.setAttribute('aria-pressed',b===v));let [count,payload,reason]=[
+['Rc','u32','Blocked. The number is safe to share, but the two Rc handles would update a non-atomic reference count.'],
+['Arc','RefCell<u32>','Blocked. The count is atomic, but both threads could change the same unsynchronized borrow flag.'],
+['Arc','Mutex<u32>','Allowed. The count is atomic and the lock admits one writer at a time.'],
+['Arc','u32','Allowed for shared reads. An ordinary shared reference to a u32 gives neither thread permission to write.']
+][i]
+$('#flow').textContent='main '+count+'      worker '+count+'\n      ↘        ↙\n      '+payload
+$('#verdict').textContent=reason});bs[0].click()</script></html>

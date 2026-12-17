@@ -1,0 +1,22 @@
+[
+  {"id":"agentic-mermaid","pick":"C","reason":"Swapping the labels leaves verification clean, and routing both branches to Reply exposes why each path needs its own test."},
+  {"id":"exgit","pick":"C","reason":"The same starting blob survives a rename and a copy, while an edit propagates new IDs through its ancestor trees."},
+  {"id":"git-branches","pick":"A","reason":"Identical checkouts with and without an empty C isolate the need for a parent path back to the old tip."},
+  {"id":"ical-recurrence","pick":"C","reason":"Tracing the original slot through Alice’s rule and Bob’s lone override explains why only Alice can exclude it from a series."},
+  {"id":"melody-rhythm","pick":"C","reason":"Holding the G start and the later D fixed isolates how shortening G restores a fresh note on the strong beat."},
+  {"id":"pg-page","pick":"A","reason":"Adding twelve bytes to both layouts shows exactly when a four-byte difference crosses an eight-byte allocation boundary."},
+  {"id":"poppy-refusals","pick":"C","reason":"Three 400 replies show why repairing a delegation preserves the cart while changing a fixed Session version requires a new Session."},
+  {"id":"seasons","pick":"C","reason":"Mirrored latitudes share orbital distance while the lit fraction of each daily circle predicts opposite daylight changes."},
+  {"id":"token-bucket","pick":"A","reason":"The sixth request earns nothing at any rate, and the ten-second bound counts only initial credit plus elapsed refill."},
+  {"id":"hanoi","pick":"B","reason":"Clearing both source and destination forces the smaller tower onto B, and the return trip demonstrates how the spare peg changes."},
+  {"id":"analemma","pick":"A","reason":"The circular orbit isolates how varying eastward motion accumulates into two timing swings during one annual rise and fall."},
+  {"id":"ext4-space","pick":"A","reason":"The worked df figures separate excluded overhead from free reserve using two differences readers can compute on another disk."},
+  {"id":"glyph","pick":"B","reason":"Thickening the ink while holding the pen movement fixed separates outline width from the advance that positions the next letter."},
+  {"id":"isdigit","pick":"B","reason":"The signed mixed-script example and the overlong decimal string show how both syntax and length escape a character test."},
+  {"id":"monty-hall","pick":"C","reason":"A biased tie-break changes the odds after a specific reveal while switching still wins every initially wrong pick overall."},
+  {"id":"poppy","pick":"B","reason":"Holding the visit fixed across grants shows why read access can succeed while an exchange fails and the cart survives sign-out."},
+  {"id":"poppy-sessions","pick":"A","reason":"Two shops receiving the same ten-second replay isolate what remembering a header ID adds to checking its age."},
+  {"id":"send-sync","pick":"C","reason":"Even an uncloned Arc permits shared access and eventual ownership by the last handle, explaining both payload bounds."},
+  {"id":"traffic-policy","pick":"B","reason":"Sending one quarter of arrivals to the lone pod’s node shows how proportional node weights can balance Local traffic."},
+  {"id":"lru-mru","pick":"B","reason":"Changing only the next four requests reverses the winner by making each policy repeatedly evict the next needed key."}
+]

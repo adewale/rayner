@@ -1,0 +1,19 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Where does JavaScript put the largest number?</title><style>
+*{box-sizing:border-box}body{margin:auto;max-width:42rem;padding:6vh 5% 3em;box-sizing:content-box;color:#182e32;background:#fffcf7;font:17px/1.52 system-ui}h1{font:600 clamp(32px,6vw,46px)/1.08 Georgia;letter-spacing:-.025em;margin:.35em 0}h2{font-size:1.16em;margin:1.4em 0 -.45em}small{font:bold 12px system-ui;text-transform:uppercase;letter-spacing:.14em}small,b{color:#04665d}figure{margin:1.45em 0;padding:5%;background:#eaf3ef;border-radius:15px}figcaption{margin-top:1em;font-size:.9em}code,pre{font: .93em/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere}strong{color:#a63717}button{font:inherit;color:#fff;border:0;border-radius:8px;background:#09635c;padding:7px 12px;cursor:pointer}button[aria-pressed=true]{background:#a63717}#row{display:flex;gap:.4em;font:bold 32px monospace;margin:.7em 0}#row>*{flex:1;background:white;text-align:center;padding:.4em;border-radius:8px}button{font-size:.86em;padding:8px}</style><main><small>JavaScript  /  Arrays</small><h1>Where does JavaScript put the largest number?</h1><p>In <code>[2, 10, 9]</code>, the largest number is 10. Call <code>.sort()</code> with no arguments and <strong>10 comes first</strong>. For comparisons JavaScript turns the numbers into strings. The “1” in “10” beats “2” before the zero even gets a look.
+<figure>
+<code>[2, 10, 9].sort(<span id=fn></span>)</code>
+<div id=row aria-live=polite><strong>10</strong><b>2</b><b>9</b></div>
+<button aria-pressed=true>Default</button> <button aria-pressed=false>Low first</button> <button aria-pressed=false>High first</button>
+<figcaption id=why>First characters in order → “1”, “2”, “9”. The values in the array are still numbers.</figcaption></figure>
+<h2>Tell it how to compare two values</h2>
+<p>For ascending order use <code>(a, b) =&gt; a - b</code>. A negative result puts <code>a</code> earlier, a positive result puts it later, and zero leaves the pair in its original order. For 10 and 2 the result is +8, so 10 goes later.
+<p>Only need the largest value in a short list? <b><code>Math.max(...numbers)</code></b> returns it directly and leaves the array alone. <code>sort()</code> rearranges the original array.
+<script>
+const choices=document.querySelectorAll('button'),get=id=>document.getElementById(id)
+choices.forEach((btn,i)=>btn.onclick=()=>{
+choices.forEach(b=>b.setAttribute('aria-pressed',b===btn))
+get('fn').textContent=['','(a, b) => a - b','(a, b) => b - a'][i]
+get('row').innerHTML=[2,10,9].sort([undefined,(a,b)=>a-b,(a,b)=>b-a][i]).map(n=>n===10?'<strong>10</strong>':'<b>'+n+'</b>').join('')
+get('why').textContent=['First characters in order → “1”, “2”, “9”. The values in the array are still numbers.','10 − 9 = +1, so 10 comes after 9. The largest is last.','Comparing 10 with 9 now gives 9 − 10 = −1. The largest comes first.'][i]
+})
+</script></main></html>

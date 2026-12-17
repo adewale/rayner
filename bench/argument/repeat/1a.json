@@ -1,0 +1,102 @@
+[
+  {
+    "id": "how-rayner-works",
+    "pick": "B",
+    "reason": "Subtracting each rectangle’s dimensions from a + b proves both leftover patches are squares while the uncovered area stays fixed."
+  },
+  {
+    "id": "cache-policies",
+    "pick": "A",
+    "reason": "Starting from the same eviction at D, the two traces show exactly why a scan punishes LRU and alternating C and D punishes MRU."
+  },
+  {
+    "id": "fork",
+    "pick": "C",
+    "reason": "The half-token case breaks the caption outside the built set and explains why editing the link cannot test that case."
+  },
+  {
+    "id": "gtfs",
+    "pick": "C",
+    "reason": "Restoring seven trips instead of eleven shows why each service needs its own weekday and exception check before filtering by stop."
+  },
+  {
+    "id": "latest-search",
+    "pick": "A",
+    "reason": "Reversing the replies exposes both a stale flash and a final overwrite, and the repeated query shows why only the latest ticket can publish."
+  },
+  {
+    "id": "pen-and-pencil",
+    "pick": "B",
+    "reason": "A single tilted connector shifts every corner of the next box unless each edge starts from its own saved coordinate."
+  },
+  {
+    "id": "poppy-coverage",
+    "pick": "C",
+    "reason": "Keeping the guide’s digest valid while changing the key from write to read isolates who can authorize the exchange."
+  },
+  {
+    "id": "quotient-familial",
+    "pick": "B",
+    "reason": "The two calculations trace exactly which euros leave the 30% bracket and why a flat rate would erase the saving."
+  },
+  {
+    "id": "string-length",
+    "pick": "C",
+    "reason": "The unused four bytes show why even a complete code point can be an unsafe stopping point when the next cluster needs twelve bytes."
+  },
+  {
+    "id": "wcag-map",
+    "pick": "B",
+    "reason": "The mouse-only Pay button shows how A blocks AA, and the hidden focus example makes the named version matter to an actual checkout."
+  },
+  {
+    "id": "2password",
+    "pick": "C",
+    "reason": "The editable server example shows why fixing the launch command still gives the agent access if it can change the code reading the variable."
+  },
+  {
+    "id": "cert-renewal",
+    "pick": "A",
+    "reason": "The 160-hour example separates immediate eligibility on every replacement from the next timer run and rounds the half-life threshold to hour 84."
+  },
+  {
+    "id": "galton-board",
+    "pick": "C",
+    "reason": "Moving one right turn preserves the bin, while biased turns show why route counts alone predict odds only when paths are equally likely."
+  },
+  {
+    "id": "henge",
+    "pick": "A",
+    "reason": "Comparing the fixed street bearing to the seasonal peak predicts both the two crossings and why a more northerly street can miss all year."
+  },
+  {
+    "id": "layout-direction",
+    "pick": "B",
+    "reason": "The fixed left card retains RTL columns while End moves with the stage but retains LTR columns, isolating the two decisions."
+  },
+  {
+    "id": "periodic-groups",
+    "pick": "C",
+    "reason": "Doubling the orbital counts gives the block widths, and the 4s-before-3d sequence explains why potassium starts a new row before the ten middle places fill."
+  },
+  {
+    "id": "poppy-discovery",
+    "pick": "C",
+    "reason": "The self-named impostor and the upload each pass other checks, isolating why both the issuer’s return listing and the reserved path matter."
+  },
+  {
+    "id": "ring-buffer",
+    "pick": "B",
+    "reason": "Tracking 3 in slot 2 through two pops and two writes explains how it stays first as the tail wraps and length distinguishes full from empty."
+  },
+  {
+    "id": "tailwind-gamut",
+    "pick": "B",
+    "reason": "The lower chroma of cyan still exceeds its own sRGB limit by a larger percentage than lime, and both fit when only the gamut changes."
+  },
+  {
+    "id": "door",
+    "pick": "C",
+    "reason": "Repeating open on either side of unlock shows how changing state changes the outcome even though the panel has stayed shut."
+  }
+]

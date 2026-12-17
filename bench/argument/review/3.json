@@ -1,0 +1,202 @@
+[
+  {
+    "id": "analemma",
+    "pick": "C",
+    "reason": "C asks whether the Sun will retrace its climb, then compares May and August at similar heights with the oval orbit removed. B also isolates tilt but leaves the link from unequal extra turns on successive days to a ten-minute accumulated offset implicit.",
+    "A": [
+      "S",
+      "On 11 February at Greenwich the Sun is still east at noon. The independent ephemeris gives −14.20 minutes, putting transit near 12:14 GMT."
+    ],
+    "B": [
+      "S",
+      "The tilted circular orbit repeats its time offset after 182.5 days with declination reversed. Setting tilt to zero too gives zero offset and zero declination throughout."
+    ],
+    "C": [
+      "S",
+      "In the tilted circular model, 7 May and 6 August have declinations 16.42° and 16.32° yet offsets of +9.86 and −9.86 minutes, giving the cited opposite sides."
+    ],
+    "source": "scenes/explainers/analemma/model.test.ts compares 365 days with henge/model.ts sun(). I sampled that ephemeris and analemma/model.ts noon(day, circle) on days 126 and 217.",
+    "transfer": "What remains if only tilt disappears? Declination stays zero, but orbital speed still varies. The noon dots move sideways along the celestial equator.",
+    "implication": "Put the May and August dots on a shared height guide and label the signed time gap of nearly 20 minutes."
+  },
+  {
+    "id": "ext4-space",
+    "pick": "C",
+    "reason": "C gives a server operator a way to diagnose the next disk by comparing raw capacity with Size, then reconciling Used and Avail with the reserve. B isolates the effect of changing -m well but gives less help reconstructing those differences from a live df report.",
+    "A": [
+      "S",
+      "At 1 TiB, 263,940,198 blocks free minus 250,514,330 available leaves 13,425,868 free but withheld. Of those, 13,421,772 are the root reserve and 4,096 are the kernel reserve."
+    ],
+    "B": [
+      "S",
+      "The 1 TiB runs at -m 5 and -m 0 both have 263,940,198 free blocks. Available rises to 263,936,102, a gain of exactly 13,421,772."
+    ],
+    "C": [
+      "S",
+      "Size − Used − Avail approximates the root reserve. The measured 100 GiB gap is 25,656,040 − 24,341,224 = 1,314,816 blocks, exceeding root’s 1,310,720 by 4,096. The displayed df figures are illustrative."
+    ],
+    "source": "scenes/explainers/ext4-space/model.test.ts RUNS, 100G and 1T mounted statfs and dumpe2fs measurements with 4 KiB blocks, e2fsprogs 1.47.3 and Linux 6.8.",
+    "transfer": "Why can 16 MiB still separate free and available at -m 0 on the 1 TiB disk? The kernel keeps 4,096 × 4 KiB independently of the root setting.",
+    "implication": "Show raw capacity, df Size, free and available as four aligned marks. The small residual after removing the root reserve then has its own label."
+  },
+  {
+    "id": "glyph",
+    "pick": "C",
+    "reason": "C makes the reader explain how four thin letters account for 1.29 units, then reverses the effect with mammoth. A separates ink and movement clearly but never tests how the choice of letters can reverse which font takes more space.",
+    "A": [
+      "S",
+      "With A’s simplified metrics, H advances 20 + 110 + 20 = 150 units. Adding I gives 224, or 22.4 px at 20 px per 200 units. Changing ink alone leaves that sum fixed."
+    ],
+    "B": [
+      "S",
+      "At size 0.9 the project shaper returns 15 advances of 0.54 in Mono and a total of 6.015234375 in Inter. The four thin letters contribute 4 × (0.54 − 0.21796875) ≈ 1.29."
+    ],
+    "C": [
+      "S",
+      "The width reversal holds. Inter gives 1.8984 for illicit and 4.2368 for mammoth, while both seven-letter words measure 3.78 in Mono."
+    ],
+    "source": "A uses the em scale directly. For B and C I loaded the bundled fonts and ran src/fonts.ts shaperFor at 0.9, as in scenes/explainers/glyph/model.test.ts.",
+    "transfer": "Ignoring pair adjustments, what happens to the width of mammoth if its first m becomes i? Inter loses about 0.57 units (0.788 − 0.218). Mono keeps seven identical advances.",
+    "implication": "Draw a tick at each pen position, even across the blank space. The ticks reveal advances that the ink alone hides."
+  },
+  {
+    "id": "isdigit",
+    "pick": "A",
+    "reason": "A makes both directions of the mismatch useful by parsing a signed string with an underscore and an Arabic-Indic digit, then distinguishing a count from an ID with leading zeros. B explains the rewrite of a single numeral but leaves the reader to infer which combinations of signs and separators are legal.",
+    "A": [
+      "S",
+      "In local CPython, \" -1_٢ \".isdigit() is false while int(\" -1_٢ \") gives −12. The parser accepts a sign and separator as well as the decimal ٢."
+    ],
+    "B": [
+      "S",
+      "The Unicode 17 scan in the fixture records 898 digits and 770 decimals, a difference of 128. U+00B2 has a digit value but no decimal value."
+    ],
+    "C": [
+      "S",
+      "For single characters the frozen CPython scan checks conversion against isdecimal() at every non-surrogate code point. Both accept the same 770, while \"-7\" parses despite failing the string checks."
+    ],
+    "source": "CPython 3.12.14 local calls and scenes/explainers/isdigit/model.test.ts UNICODE_DATA row 179, CPYTHON_COUNTS and SCRIPT for CPython 3.15.1.",
+    "transfer": "Which of \"+٣_4\" and \"+٣__4\" parses? Both fail isdigit(). Only the first parses to 34 because one underscore can separate digits and two cannot.",
+    "implication": "Pair the one-character table with a signed mixed-script example so the reader can see why narrowing the digit class still rejects valid input."
+  },
+  {
+    "id": "monty-hall",
+    "pick": "B",
+    "reason": "B ties the overall chance to the first pick being wrong, then filters the very same six games by the revealed door. C shows why surviving cells have different weights but leaves readers to reconcile a biased host’s conditional odds with the overall switching strategy.",
+    "A": [
+      "S",
+      "After picking A, a fair informed host yields two ways to see a goat at B. The joint probabilities are 1/6 for car A and 1/3 for car C, so switching takes 2/3 of the matching outcomes."
+    ],
+    "B": [
+      "S",
+      "A host always opening C when free shows C for cars at A or B, giving a conditional 1/2. Across all games switching wins for cars at B or C, still 2/3."
+    ],
+    "C": [
+      "S",
+      "Under the rule that B wins ties, a C reveal excludes a car at A because the host would choose B, and excludes C because the host shows a goat. Only a car at B remains."
+    ],
+    "source": "Enumerate the three equally likely car locations and multiply by the chance of each reveal, as in scenes/explainers/monty-hall/model.test.ts, the door-by-door simulation.",
+    "transfer": "An informed host opens B in one quarter of ties. After picking A and seeing B, how often does switching win? A contributes 1/12 and C contributes 1/3. Switching wins 4 of the 5 matching twelfths.",
+    "implication": "Keep the six original equal chances visible when filtering by door. Hiding both forced duplicates makes two possible car locations look equally likely."
+  },
+  {
+    "id": "poppy",
+    "pick": "B",
+    "reason": "B pauses just after approval, when the agent holds a token but the shop has yet to link the visit, then repeats the exchange and signs out with the cart intact. A compares scopes clearly but leaves that distinction between issuance and presentation implicit.",
+    "A": [
+      "S",
+      "A valid orders:read token gives 200 for the order but 403 insufficient_scope for the exchange. With no token the exchange gets 401 requesting orders:write."
+    ],
+    "B": [
+      "S",
+      "The model sets grant to true on approval while linked remains no. Presenting the token on the exchange changes linked to yes, and revocation leaves the cart intact."
+    ],
+    "C": [
+      "U",
+      "The hypothetical sweater permission leaves the Poppy evidence unspecified. In the §5.3 test, even a Session header claiming an account and scopes cannot replace the token on an exchange."
+    ],
+    "source": "scenes/explainers/poppy/model.ts answer(), signsIn() and next(), plus model.test.ts checks for draft §§5.3–5.5 and 7. These are modeled access decisions.",
+    "transfer": "The first account request presents a valid read-only token for an exchange. Is the visit linked despite the refusal? Yes. The token identifies the account, but the missing write scope gives 403.",
+    "implication": "Keep the cart, token held by the agent and account link in three separate rows so approval can change exactly one row."
+  },
+  {
+    "id": "poppy-sessions",
+    "pick": "C",
+    "reason": "C holds the request constant and compares two shops, so a ten-second replay isolates remembered IDs while a two-minute replay isolates age. A makes the two clocks clear but makes the reader reconstruct more of what a shop without memory would accept.",
+    "A": [
+      "S",
+      "At 00:15:20 a header signed at 00:13:20 fails the 60-second time check before any replay lookup, even though its delegation lasts until 06:00."
+    ],
+    "B": [
+      "U",
+      "The invented proof leaves the order URL outside the signature. Poppy’s §5.2 Session payload requires htm and htu, and changing the URL alone fails verification. B leaves that binding unanswered."
+    ],
+    "C": [
+      "S",
+      "At +10 seconds the required checks allow the exact copy, but remembering jti e1j3Vb gives 400. At +120 seconds both policies reject it on time."
+    ],
+    "source": "scenes/explainers/poppy-sessions/fixtures/poppy-official.json §5.2 Session JWT and required claims, model.ts receive(), and model.test.ts §5.3 URL, time and replay cases.",
+    "transfer": "A valid new header arrives 30 seconds after signing, but the delegation expired 5 seconds before arrival. Can a shop without replay memory accept it? No. It must reject the expired delegation even though the header is fresh.",
+    "implication": "Show the six-hour delegation and a magnified 60-second header window on separate scales, with the two arrivals marked on both."
+  },
+  {
+    "id": "send-sync",
+    "pick": "B",
+    "reason": "B shows a failing move without a clone, explains why the possibility of another owner matters, then tests the fix against an outer Rc. C explains how the mutex helps but leaves more work to see why the original error persists even when no clone exists.",
+    "A": [
+      "S",
+      "Moving an Arc requires both Send and Sync on its payload. The library Send implementation at alloc/src/sync.rs:284 requires both bounds even for a single handle."
+    ],
+    "B": [
+      "S",
+      "The recorded rustc move test captures x without cloning. Arc<Cell<i32>> fails with E0277 while Arc<Mutex<Cell<i32>>> compiles, because the mutex requires only Send of Cell."
+    ],
+    "C": [
+      "S",
+      "The fourth quadrant is real. MutexGuard<i32> has a negative Send implementation but is Sync for i32, and the recorded scoped borrow succeeds while the move fails."
+    ],
+    "source": "scenes/explainers/send-sync/model.test.ts SOURCE and RUSTC tables, Rust 1.99.1, alloc/src/sync.rs lines 284–286 and std/src/sync/poison/mutex.rs lines 238, 257, 289 and 294.",
+    "transfer": "Does Mutex<Arc<Cell<i32>>> work as well as Arc<Mutex<Cell<i32>>>? No. The inner Arc lacks Send, so the outer Mutex cannot satisfy its own bound. Reversing the wrappers lets the mutex protect the Cell directly.",
+    "implication": "Place the two wrapper orders side by side and mark the first missing bound when reading each from the inside out."
+  },
+  {
+    "id": "traffic-policy",
+    "pick": "A",
+    "reason": "A keeps pod placement fixed and changes arrivals to show precisely when Local can balance the pods, then predicts what happens as the last pod leaves. C gets equal shares by moving a pod but leaves unequal node weights unexplored.",
+    "A": [
+      "S",
+      "With 60 arrivals on each node and uniform Cluster selection, A sends 60 × 3/4 = 45 across nodes and B sends 60 × 1/4 = 15 back. Local instead gives 60 to A1 and 20 to each B pod."
+    ],
+    "B": [
+      "S",
+      "For three local pods the second rule gets half of the remaining 2/3, giving 1/3. Half the traffic enters that node, so each pod gets 1/6 overall, against 1/2 for d."
+    ],
+    "C": [
+      "S",
+      "Under Cluster with equal entry weights on 3/1/0, the share staying on its node is (3/4 + 1/4 + 0)/3 = 1/3. The remaining 2/3 crosses nodes."
+    ],
+    "source": "scenes/explainers/traffic-policy/model.test.ts GO_RUN, three-endpoint chain and EXPECTED rows for 3-1-0. Multiply each entry share by its conditional endpoint probability.",
+    "transfer": "Local has two pods on A and three on B. How should 500 new connections arrive for equal expected load? Send 200 to A and 300 to B so every pod expects 100.",
+    "implication": "Label each entry node with its arriving connection count before splitting the flow. This makes a hot pod traceable to the node weight or the local pod count."
+  },
+  {
+    "id": "lru-mru",
+    "pick": "B",
+    "reason": "B freezes both caches before D and explains why MRU can strand unused A and B indefinitely while C and D alternate. A traces both reversals well but leaves the distinction between a single scan and a repeated scan less explicit.",
+    "A": [
+      "S",
+      "After ABCD the three-slot caches hold DCB and DBA newest first. On the next ABCD, LRU evicts B, C, D, A while MRU hits A, B, D and drops B to load C."
+    ],
+    "B": [
+      "S",
+      "In ABCDCDCD the final four MRU victims are D, C, D, C. A and B never leave, whereas LRU already holds C and D and hits four times."
+    ],
+    "C": [
+      "S",
+      "After ABCDABCD, LRU holds DCB and MRU holds DCA. Appending B hits only in LRU and ejects D in MRU, reducing the hit lead from three to two."
+    ],
+    "source": "scenes/tutorial/lru-mru/model.ts run() at capacity 3 on ABCDABCD, ABCDCDCD and ABCDABCDB. On a full miss remove the oldest or newest resident before inserting the request at the front.",
+    "transfer": "After ABCD, request A before alternating C and D. Does MRU still miss forever? No. The hit on A makes it newest, so loading C evicts A and leaves both C and D resident.",
+    "implication": "Show the cache just before a miss and highlight the victim. A hit can change that victim even when all three keys stay resident."
+  }
+]

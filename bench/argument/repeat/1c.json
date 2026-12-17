@@ -1,0 +1,102 @@
+[
+  {
+    "id": "birthday-paradox",
+    "pick": "B",
+    "reason": "A 24th arrival adds 23 pairs but only one comparison with you, which explains why the two odds grow differently."
+  },
+  {
+    "id": "float-sum",
+    "pick": "B",
+    "reason": "Counting in a common unit derives both the exact midpoint and which neighboring step is even."
+  },
+  {
+    "id": "gnome-files",
+    "pick": "B",
+    "reason": "P1 and P5 reverse outcomes across two tasks, weakening the claim that the same few users struggled everywhere."
+  },
+  {
+    "id": "just-bash",
+    "pick": "C",
+    "reason": "Copying the file map explains why the next write must start from the returned shell to preserve both files."
+  },
+  {
+    "id": "mr-cache",
+    "pick": "B",
+    "reason": "Tracing the early return for a stored null and counting operations for distinct users shows when caching saves no reads."
+  },
+  {
+    "id": "poppy-browser",
+    "pick": "B",
+    "reason": "The missing-scope retry shows how the matching cookie and authorized code can join a Session without signing in."
+  },
+  {
+    "id": "poppy-sign-in",
+    "pick": "C",
+    "reason": "Tracking permissions between approval and token replacement explains why the second request must include both scopes."
+  },
+  {
+    "id": "state-machine",
+    "pick": "C",
+    "reason": "The immediate move to CLOSING explains why waiting for the close event still cannot queue the second message."
+  },
+  {
+    "id": "trust-proxy",
+    "pick": "A",
+    "reason": "The index check explains exactly how removing the CDN places the sender in a trusted position on the shorter route."
+  },
+  {
+    "id": "sort",
+    "pick": "A",
+    "reason": "The prefix and first differing digit explain both neighbors of 10, and the comparator sign predicts how to move it last."
+  },
+  {
+    "id": "bloom-filter",
+    "pick": "A",
+    "reason": "Tracing wolf’s three bits to cat and dog explains both the false positive and why clearing dog’s shared bits could hide other names."
+  },
+  {
+    "id": "font-metrics",
+    "pick": "B",
+    "reason": "The error grows from 0.42 for Ink to 2.07 for the phrase, showing why a fixed correction would overshoot."
+  },
+  {
+    "id": "great-circle",
+    "pick": "B",
+    "reason": "The center slice explains why following a latitude misses the shortest route between Madrid and New York and why the equator is exceptional."
+  },
+  {
+    "id": "lantern",
+    "pick": "C",
+    "reason": "Counting nudges at frames 16 and 17 pinpoints when a fresh still first needs history that a blend can skip."
+  },
+  {
+    "id": "oauth-pkce",
+    "pick": "B",
+    "reason": "The same intercepted code scenario with and without the hash check shows why getting there first stops helping the thief."
+  },
+  {
+    "id": "poppy-conversations",
+    "pick": "C",
+    "reason": "The agent’s summary of the user’s words keeps the same side but changes authorship even when the wording matches."
+  },
+  {
+    "id": "python-dict",
+    "pick": "B",
+    "reason": "Retracing insertion explains why slot 7 proves absence for key 24 while the skipped empty slot 2 proves nothing."
+  },
+  {
+    "id": "statecharts",
+    "pick": "A",
+    "reason": "Adding subtitles doubles the player’s possible combinations while adding only two regional states, showing what parallelism saves."
+  },
+  {
+    "id": "unified-diff",
+    "pick": "C",
+    "reason": "The duplicate block in admin shows why a clean match can edit the wrong section when the heading falls outside the hunk."
+  },
+  {
+    "id": "sort-as-text",
+    "pick": "C",
+    "reason": "Adding 100 applies both rules again because it follows its prefix 10 yet still precedes 9 on the first digit."
+  }
+]

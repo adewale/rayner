@@ -1,0 +1,31 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>How many people make a shared birthday likely?</title><style>
+*{box-sizing:border-box}body{margin:auto;max-width:42rem;padding:6vh 5% 3em;box-sizing:content-box;color:#182e32;background:#fffcf7;font:17px/1.52 system-ui}h1{font:600 clamp(32px,6vw,46px)/1.08 Georgia;letter-spacing:-.025em;margin:.35em 0}h2{font-size:1.16em;margin:1.4em 0 -.45em}small{font:bold 12px system-ui;text-transform:uppercase;letter-spacing:.14em}small,b{color:#04665d}figure{margin:1.45em 0;padding:5%;background:#eaf3ef;border-radius:15px}figcaption{margin-top:1em;font-size:.9em}code,pre{font: .93em/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere}strong{color:#a63717}button{font:inherit;color:#fff;border:0;border-radius:8px;background:#09635c;padding:7px 12px;cursor:pointer}button[aria-pressed=true]{background:#a63717}input{display:block;width:100%;accent-color:#04665d;margin:1.3em 0}.bar{position:relative;background:white;border-radius:6px;overflow:hidden}.bar:after{content:'';position:absolute;inset:0 50%;border-left:2px dashed #bd5426}#fill{background:#04665d;height:2em}.ends{display:flex;justify-content:space-between;font-size:.85em;margin-top:.5em;gap:1em}pre{font-size:clamp(12px,3.4vw,17px)}</style><main><small>Probability  /  Counting pairs</small><h1>How many people make a shared birthday likely?</h1><p><b>23 people</b> tip the odds just past half. We win if <em>any two</em> share a birthday. Even if nobody matches you, two of your friends might match each other.
+<figure>
+<label for=n><b id=count>23 people</b> · <span id=pairs>253 pairs</span></label>
+<input type=range min=2 max=80 value=23 id=n>
+<div class=bar><div id=fill style="width:50.73%"></div></div>
+<div class=ends><b id=chance>50.73% match</b> <span id=no>49.27% all different</span></div>
+<figcaption>Slide from 22 to 23 to cross the halfway mark. The chance that someone shares <em>your</em> birthday is <strong id=you>5.86%</strong><span id=qualifier> for this group size</span>.</figcaption>
+</figure>
+<h2>How do 23 people make 253 pairs?</h2>
+<p>Each person can pair with 22 others. That counts Jo–Sam and Sam–Jo separately, so divide by two. You get <code>23 × 22 ÷ 2 = 253</code>. Simply adding 253 chances of 1/365 would count some rooms twice, because a room can have several matching pairs.
+<h2>Count the rooms with no matches</h2>
+<p>Imagine people walking in one by one. The first can have any birthday. To keep every birthday distinct, the second must dodge one date, the third must dodge two, and so on.
+<pre>1st     2nd      3rd          23rd
+ 1   × 364/365 × 363/365 × … × 343/365
+ <b>≈ 49.27% all different</b></pre>
+<p>Subtract that from 100% to get <b>50.73% with a match</b>. With 22 people it was 47.57%. These odds assume independent birthdays, 365 equally likely dates and no leap day.
+<script>
+const el=id=>document.getElementById(id),pct=x=>(x*100).toFixed(2)+'%'
+el('n').oninput=function(){
+const n=+this.value
+let p=1
+for(let i=1;i<n;i++)p*=1-i/365
+el('count').textContent=n+' people'
+el('pairs').textContent=n*(n-1)/2+(n===2?' pair':' pairs')
+el('fill').style.width=pct(1-p)
+el('chance').textContent=pct(1-p)+' match'
+el('no').textContent=pct(p)+' all different'
+el('you').textContent=pct(1-(364/365)**(n-1))
+}
+</script></main></html>

@@ -1,0 +1,31 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Why does a merge sometimes need a new commit?</title><style>
+*{box-sizing:border-box}body{max-width:690px;margin:auto;padding:5vh min(5vw,36px) 7vh;font:17px/1.5 system-ui;color:#192e35;background:#f8f7f1}small{font:bold 13px monospace;text-transform:uppercase;letter-spacing:.09em;color:#10665b}h1{font: bold clamp(31px,5vw,43px)/1.1 Georgia;margin:.4em 0}h2{font-size:21px;margin:1.3em 0 .4em}figure{background:white;border:1px solid #d3ded7;border-radius:14px;margin:1.4em 0;padding:4%;font-size:15px}svg{width:100%;display:block}figcaption{margin-top:12px}aside{border-left:4px solid #d88346;padding-left:14px;margin-top:1.5em}button{font:inherit;background:#11695c;color:white;padding:9px 13px;border:0;border-radius:8px;cursor:pointer}button:disabled{opacity:.45}code,pre{font-size:.9em;color:#0c6258}pre{overflow:auto}input{width:18px;height:18px;vertical-align:middle;accent-color:#11695c}button{margin-top:12px}</style>
+<small>Git · History</small><h1>Why does a merge sometimes need a new commit?</h1><p>A branch name points to one commit. If the other branch’s tip already contains your entire history, moving your name there brings everything together. If each branch has work the other lacks, Git needs a point where the two histories meet.</p>
+<figure><b>Run <code>git merge topic</code> on main</b>
+<p><label><input type=checkbox id=extra> Also commit D on main after branching</label></p>
+<svg viewBox="0 0 326 175" role="img" aria-label="Commit history, older commits on the left">
+<g stroke="#6b8688" fill="none" stroke-width="3">
+<path d="M29 56L108 135H196"/><path id=branch d="M29 56H150" visibility="hidden"/><path id=join d="M150 56H291L196 135" visibility="hidden"/></g>
+<g fill="#d9eeea">
+<circle cx="29" cy="56" r="19"/><circle cx="108" cy="135" r="19"/><circle cx="196" cy="135" r="19"/><circle id=d cx="150" cy="56" r="19" visibility="hidden"/><circle id=m fill="#ffd9bc" cx="291" cy="56" r="19" visibility="hidden"/></g>
+<g text-anchor="middle" font-weight="bold">
+<text x="29" y="62">A</text><text x="108" y="141">B</text><text x="196" y="141">C</text><text id=dl x="150" y="62" visibility="hidden">D</text><text id=ml x="291" y="62" visibility="hidden">M</text>
+<text id=main x="29" y="25" fill="#994419">main</text><text x="196" y="171" fill="#10665b">topic</text></g></svg>
+<button id=merge>Merge topic</button>
+<figcaption aria-live=polite id=note></figcaption></figure>
+<h2>Trace the lines back</h2>
+<p><b>Fast-forward.</b> Without D, follow C back through B and you reach A, the tip of main. Git can move main straight to C. Every commit that was reachable from main still is.</p>
+<p><b>Three-way merge.</b> With D, going back from C never reaches D. Moving main to C would drop D from main’s history. Git compares the changes on both sides since their common ancestor A, combines them, and records a snapshot M with two parents, D and C.</p>
+<p>If you edited different files, Git might combine them automatically. If both sides rewrote the same line, you may have to resolve a conflict first. The graph has the same shape either way.</p>
+<aside>These are the usual defaults. <code>--no-ff</code> can request a merge commit even when a fast-forward is possible. <code>--ff-only</code> refuses a divergent merge. If topic is already an ancestor of main, you’re up to date.</aside><script>let done=false
+const el=id=>document.getElementById(id)
+function draw(){
+let split=el('extra').checked
+for(let id of ['branch','d','dl','join','m','ml'])el(id).setAttribute('visibility',split&&(done||['branch','d','dl'].includes(id))?'visible':'hidden')
+el('main').setAttribute('x',split?(done?291:150):(done?196:29))
+el('main').setAttribute('y',!split&&done?105:25)
+el('merge').textContent=done?'Show before merge':'Merge topic'
+el('note').textContent=split?(done?'Merged. M has two parents. Main now reaches both D and C.':'Main has D. Topic has B and C. Assume their edits combine cleanly.'):(done?'Fast-forwarded. Both names now point to C. No new commit.':'Main is still at A. Topic added B and C.')}
+el('merge').onclick=()=>{done=!done;draw()}
+el('extra').onchange=()=>{done=false;draw()}
+draw()</script></html>

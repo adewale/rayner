@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Why does Pythagoras’s theorem work?</title><style>*{box-sizing:border-box}body{max-width:36rem;margin:0 auto;padding:4vw 5% 4rem;box-sizing:content-box;background:#fffcf5;color:#1c302e;font:1.08rem/1.52 system-ui}h1{font: bold clamp(2rem,6vw,2.75rem)/1.08 Georgia;letter-spacing:-.03em}h2{font:bold 1.38rem Georgia;margin:1.5em 0 .3em}p{margin:.8em 0}aside{border-left:4px solid #007069;padding-left:1em;margin:1.4em 0;color:#075851}figure,pre{margin:1.3em 0;background:#f0efe7;border-radius:12px;padding:4%}figcaption,small{display:block;font-size:.92rem;line-height:1.4;margin-top:.7em}svg{display:block;width:100%;fill:currentColor;text-anchor:middle}table{width:100%;border-collapse:collapse;font-size:.93rem;text-align:left}th,td{padding:.45em .15em;border-bottom:1px solid #c7cdc6}b,th{color:#00645d}em{color:#a0391d}code,pre{font-size:.91em;white-space:pre-wrap;overflow-wrap:anywhere}button{font:inherit;color:#00645d;background:transparent;border:1px solid;padding:.35em .7em;border-radius:.5em;cursor:pointer}button[aria-pressed=true]{background:#00645d;color:white}</style><body><h1>Why does Pythagoras’s theorem work?</h1><p>Cut four identical right triangles out of a square. Move the cuts around and the leftover area stays the same. That one area gives us both sides of the equation.</p>
+<p>Call the two sides meeting at the right angle <b>a</b> and <b>b</b>. Call the sloping side <b>c</b>. Each big square below has side a + b.</p>
+<figure><svg viewBox="0 0 356 196" role="img" aria-label="Four triangles in the corners leave a tilted square. The same triangles paired into rectangles leave two smaller squares.">
+<path fill="#98d9cd" d="M12 26h140v140H12zM204 26h140v140H204z"/>
+<g fill="#ffdbaf" stroke="#754525" stroke-width="1.3" stroke-linejoin="round">
+<path d="M12 26h60L12 106zM152 26v60L72 26zM152 166H92l60-80zM12 166v-60l80 60z"/>
+<path d="M204 26h60v80h-60zM264 26l-60 80M264 106h80v60h-80zM344 106l-80 60"/></g>
+<text x="42" y="18">a</text><text x="112" y="18">b</text><text x="34" y="60">c</text>
+<g font-weight="bold" font-size="21"><text x="82" y="104">c²</text><text x="304" y="73">b²</text><text x="234" y="143">a²</text></g>
+<text x="234" y="186">a</text><text x="304" y="186">b</text></svg>
+<figcaption>Follow the green area. On the left it’s enclosed by four sloping sides. On the right it’s split between opposite corners.</figcaption></figure>
+<h2>Is the tilted shape really a square?</h2>
+<p>All four sides have length c. Look at its top corner. Along the straight top edge, the green angle and the two orange angles together make 180°.</p>
+<p>The orange angles are the two smaller angles of our triangle. Together they make 90°, because the triangle’s third angle is 90°. That leaves 90° for green. The same argument works at every corner.</p>
+<aside>So the tilted square has area <b>c²</b>. Pair the triangles into rectangles as on the right and the same area is <b>a² + b²</b>.</aside>
+<p>For legs of 3 and 4, that’s 9 + 16 = 25 square units. The side of a square of area 25 is 5, so c = 5.</p></body></html>

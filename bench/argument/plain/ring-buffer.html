@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
+<title>How does a ring buffer reuse storage?</title>
+<style>
+*{box-sizing:border-box}body{background:#f7f6f0;color:#202e38;font:clamp(17px,2.5vw,20px)/1.52 system-ui;margin:0 auto;padding:6vh 5% 10vh;max-width:44em}h1{font:600 clamp(33px,6vw,54px)/1.07 Georgia;letter-spacing:-.035em;margin:.4em 0}head.replaceAllp{margin:.55em 0}b,header{color:#006962}header{font:bold .74em monospace;text-transform:uppercase;letter-spacing:.12em;border-top:3px solid;padding-top:.8em}figure{background:#fff;margin:1.3em 0;border:1px solid #d7dfd9;border-radius:16px;padding:1em;text-align:center;font-size:.88em}svg{display:block;width:100%;max-width:490px;margin:auto;fill:currentColor;font:13px system-ui;text-anchor:middle}figcaption{margin:.7em auto 0}footer{border-left:4px solid #00786e;padding-left:1em;margin-top:1.3em}head.replaceAllbutton{font:600 1em system-ui;color:#006962;border:1px solid;border-radius:9px;background:white;padding:.65em;margin:.2em;cursor:pointer}button[aria-pressed=true],button:hover{color:white;background:#006962}head.replaceAlloutput{display:block;margin:.7em 0}
+</style>
+<main><header>Data structures / queues</header><h1>How does a ring buffer reuse storage?</h1>
+<p>Leave each item where you wrote it. To remove the oldest one, <b>move the index that says where the queue starts</b>. When an index reaches the end of the array, wrap it back to zero.</p>
+<figure>
+<div id="slots" style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px"></div>
+<style>#slots span{font-size:.88em}#slots strong{display:block;margin:.35em 0;background:#ecf0ee;padding:.5em 0;border-radius:8px;font-size:1.8em}#slots strong.first{background:#bdeadd;color:#00554b}#slots strong.next{box-shadow:inset 0 0 0 2px #d35e26}</style>
+<output id="queue"></output>
+<button id="take">Read A</button><button id="add">Write D</button><button id="reset">Reset</button>
+<output id="statusText" aria-live="polite"></output>
+<figcaption>Green marks the oldest item. The orange outline marks the next free slot.</figcaption>
+</figure>
+<script>
+let data,head,size,serial
+const q=id=>document.getElementById(id),capacity=4
+function render(message){
+const tail=(head+size)%capacity
+q('slots').innerHTML=data.map((item,i)=>'<span>['+i+']<strong class="'+(size&&head===i?'first ':'')+(size<capacity&&tail===i?'next':'')+'">'+(item||'·')+'</strong></span>').join('')
+q('queue').textContent='Queue · '+(Array.from({length:size},(_,i)=>data[(head+i)%capacity]).join(' → ')||'empty')
+q('take').disabled=!size;q('take').textContent=size?'Read '+data[head]:'Empty'
+q('add').disabled=size===capacity;q('add').textContent=size===capacity?'Full':'Write '+serial
+q('statusText').textContent=message+' Head = '+head+', count = '+size+'.'+(size<4?' Next write = ('+head+' + '+size+') % 4 = '+tail+'.':' No space until a read.')}
+q('reset').onclick=()=>{data=['A','B','C',null];head=0;size=3;serial='D';render('Try reading A, then writing D and E.')}
+q('take').onclick=()=>{let item=data[head];data[head]=null;head=(head+1)%capacity;size--;render('Removed '+item+'.')}
+q('add').onclick=()=>{const i=(head+size)%capacity;data[i]=serial;let message='Wrote '+serial+' at slot '+i+'.';serial=String.fromCharCode(65+(serial.charCodeAt(0)-64)%26);size++;render(message)}
+q('reset').click()
+</script>
+<h2>Watch slot zero</h2>
+<p>Read A, then write D. Now B starts the queue at index 1 and there are three items. The next write goes to <code>(1 + 3) % 4</code>. The remainder after division by four is zero, so E takes A’s old slot. Read order is still B, C, D, E.</p>
+<pre>read   if count &gt; 0
+       take array[head]
+       head = (head + 1) % capacity
+       count -= 1
+
+write  if count &lt; capacity
+       array[(head + count) % capacity] = item
+       count += 1</pre>
+<footer>A simple array shift may move every remaining item. Each ring operation takes constant work. Counting items distinguishes empty from full, when the indices would coincide. This version refuses writes when full.</footer></main></html>

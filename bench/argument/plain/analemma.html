@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Why does the Sun draw a figure eight?</title>
+<style>
+body{max-width:620px;margin:4vh auto;padding:0 5% 3em;color:#202337;background:#faf8f1;font:17px/1.5 system-ui}
+header{font:bold 13px monospace;text-transform:uppercase;letter-spacing:.1em;color:#006b63}
+h1{font:600 clamp(32px,6vw,45px)/1.1 Georgia;letter-spacing:-.035em;margin:.4em 0}
+h2{font:600 24px Georgia;margin:1.2em 0 .3em}
+p{margin:.6em 0 1em}
+figure{margin:1.2em 0;padding:4%;background:white;border:1px solid #deded5;border-radius:14px;font-size:16px}
+svg,input{display:block;width:100%;accent-color:#006b63}
+svg{font:15px system-ui;fill:#202337}
+code,pre{font: .92em/1.55 monospace;overflow-wrap:anywhere;white-space:pre-wrap}
+pre{margin:.5em 0}
+button{font:inherit;color:#006b63;border:1px solid;border-radius:7px;background:white;padding:6px 10px;margin:3px 2px;cursor:pointer}
+[aria-pressed=true]{background:#006b63;color:white}
+footer{border-left:4px solid #006b63;padding-left:1em;font-weight:600;margin-top:1.5em}
+</style>
+<header>Astronomy  /  Greenwich</header>
+<h1>Why does the Sun draw a figure eight?</h1>
+<p>Mark the Sun’s position at 12:00 GMT every day for a year. In Greenwich it will be high in June and low in December. It will also wander <em>sideways</em>, because the moment it crosses due south can miss clock noon by more than a quarter of an hour.</p>
+<figure><svg viewBox="0 0 360 284" role="img" aria-label="Approximate annual track at Greenwich. Height is solar altitude. Left and right measure time before or after the meridian crossing."><path d="M186 18V247M50 136H323" stroke="#a4b7b3" stroke-dasharray="4 4"/>
+<text x="8" y="31">60°</text><text x="8" y="244">15°</text><text x="8" y="139">38°</text>
+<g text-anchor="middle"><text x="67" y="272">East · early</text><text x="186" y="272">South</text><text x="300" y="272">West · past</text></g>
+<path id="track" stroke="#006b63" stroke-width="3" fill="none"/><circle r="8" fill="#f9b826" stroke="#713b07" id="sun"/></svg><label for="day">Day of year</label><input type=range id=day min=0 max=364 value=41><output id="date"></output>
+<p style="font-size:14px;margin-bottom:0">This diagram stretches sideways to show timing. Each four minutes is about one degree of Earth’s turn. Times are approximate and ignore summer time.</p></figure>
+<h2>Why doesn’t noon stay put?</h2>
+<p>Earth spins eastward. After one spin relative to distant stars, the Sun is still a little east of the meridian, the line through due south. Earth has also moved along its orbit. It needs about four extra minutes of turning to catch up. Our clocks allow the <em>average</em> extra turn.</p>
+<p><b>Earth’s orbit is slightly oval.</b> Near closest approach in January we move faster. The Sun shifts farther east against the stars each day, so solar noon slips later. Near July we move more slowly. This effect swings once a year.</p>
+<p><b>Earth’s axis tilts.</b> That gives the Sun its seasonal rise and fall. It also makes the Sun’s path against the stars slant across the celestial equator. Around each equinox some motion goes north or south, so there’s less eastward angle to catch up. Around each solstice that angle grows faster. This effect swings twice a year.</p>
+<h2>Where the loops meet</h2>
+<p>Compare mid-April with late August. The Sun returns to roughly the same height and the two timing effects nearly cancel on both visits. At most other matching heights the timing differs. The twice-yearly swing makes two loops and the yearly swing makes them unequal.</p>
+<footer>The figure eight, or analemma, records both the seasons and the accumulated difference between solar time and clock time.</footer>
+<script>let pts=Array.from({length:365},(_,d)=>{
+let a=2*Math.PI*d/365,c=Math.cos,s=Math.sin,
+m=229.18*(.000075+.001868*c(a)-.032077*s(a)-.014615*c(2*a)-.040849*s(2*a)),
+t=.006918-.399912*c(a)+.070257*s(a)-.006758*c(2*a)+.000907*s(2*a)-.002697*c(3*a)+.00148*s(3*a),
+h=Math.asin(s(.899)*s(t)+c(.899)*c(t)*c(m*Math.PI/720))*180/Math.PI
+return [186+7*m,135-(h-38.5)*4.7,Math.round(720-m),Math.round(h)]})
+track.setAttribute('d','M'+pts.map(p=>p.slice(0,2)).join('L')+'Z')
+day.oninput=()=>{let d=+day.value,[x,y,n,h]=pts[d];sun.setAttribute('cx',x);sun.setAttribute('cy',y);
+date.textContent=new Date(Date.UTC(2025,0,1+d)).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})+' · '+h+'° high at 12:00 · due south at '+Math.floor(n/60)+':'+String(n%60).padStart(2,'0')+' GMT'}
+day.oninput()</script></html>

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>What is inside the seal?</title>
+<style>
+body{max-width:620px;margin:4vh auto;padding:0 5% 3em;color:#202337;background:#faf8f1;font:17px/1.5 system-ui}
+header{font:bold 13px monospace;text-transform:uppercase;letter-spacing:.1em;color:#006b63}
+h1{font:600 clamp(32px,6vw,45px)/1.1 Georgia;letter-spacing:-.035em;margin:.4em 0}
+h2{font:600 24px Georgia;margin:1.2em 0 .3em}
+p{margin:.6em 0 1em}
+figure{margin:1.2em 0;padding:4%;background:white;border:1px solid #deded5;border-radius:14px;font-size:16px}
+svg,input{display:block;width:100%;accent-color:#006b63}
+svg{font:15px system-ui;fill:#202337}
+code,pre{font: .92em/1.55 monospace;overflow-wrap:anywhere;white-space:pre-wrap}
+pre{margin:.5em 0}
+button{font:inherit;color:#006b63;border:1px solid;border-radius:7px;background:white;padding:6px 10px;margin:3px 2px;cursor:pointer}
+[aria-pressed=true]{background:#006b63;color:white}
+footer{border-left:4px solid #006b63;padding-left:1em;font-weight:600;margin-top:1.5em}
+</style>
+<header>Poppy  /  Signed sessions</header>
+<h1>What is inside the seal?</h1>
+<p>A signature on a <code>Session</code> header can authenticate the data it covers. To decide what a shop can infer, draw a boundary around that data. Then check which key verified it and what that key is trusted to say.</p>
+<figure><b>A hypothetical verification result</b>
+<div style="border:2px dashed #006b63;padding:10px;margin-top:12px"><b style="color:#006b63">Inside the signature</b>
+<pre>Account   17
+Shop      shop.example
+Expires   14:00 UTC today</pre></div>
+<pre>Outside the signature
+POST /orders/42/return</pre>
+<p>Assume the shop trusts the signer to identify accounts and it’s 13:50 UTC.</p>
+<button aria-pressed=true>Unchanged</button><button aria-pressed=false>Edit account</button><button aria-pressed=false>Edit order</button><button aria-pressed=false>Replay later</button>
+<p id=why aria-live=polite></p>
+<small>These fields and coverage are invented for the example. I can’t confirm Poppy’s actual signed fields, encoding, key distribution or replay rules.</small></figure>
+<h2>What can the shop conclude?</h2>
+<p><b>Integrity.</b> A successful verification links the signed data to a key. A public key supplied by the caller alone would only prove consistency with that key. The shop needs an independent reason to trust it.</p>
+<p><b>Identity.</b> Here, the trusted signer attests to account 17. That doesn’t establish that the person is present now. If the session proof can be copied, a caller might be presenting somebody else’s signed data. Proving possession of a key on each request is a separate property.</p>
+<p><b>Request binding.</b> Change order 42 to 43. The signed data above stays identical. To detect the substitution cryptographically, the verified material would need to commit to the relevant request details. Separately, the shop should check order ownership and return permissions.</p>
+<p><b>Freshness.</b> Expiry limits the time window only if checked. It doesn’t stop a second use within that window. A shop can use a recorded operation identifier to avoid issuing two refunds for the same return.</p>
+<h2>Bring your OAuth instincts</h2>
+<p>As with a signed access token, distinguish verifying a signature from checking the audience, lifetime and authority. Signing alone also provides no confidentiality. A value can be readable and protected against edits at the same time.</p>
+<footer>Before trusting a Session header in code, confirm exactly which bytes Poppy signs and how the verifier connects the signer to a trusted identity.</footer>
+<script>const $=s=>document.querySelector(s),bs=document.querySelectorAll('button');
+bs.forEach((b,i)=>b.onclick=()=>{bs.forEach(v=>v.setAttribute('aria-pressed',b===v));$('#why').textContent=['Signature valid. The signer attested to account 17 for this shop. Order 42 still needs an authorization check.','Change 17 to 18 while keeping the signature. Verification fails because the signed account changed.','Change 42 to 43. Verification still succeeds here because the path was outside the signed data.','Repeat at 14:10 UTC. The signature still verifies mathematically, but the expiry check fails.'][i]});bs[0].click()</script></html>

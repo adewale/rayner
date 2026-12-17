@@ -1,0 +1,202 @@
+[
+  {
+    "id": "agentic-mermaid",
+    "pick": "B",
+    "reason": "B lets the reader predict the verdict for a backwards cache path, then shows exactly why even testing a hit can miss a broken miss. C gives the same useful label swap, but B adds a fresh challenge by changing the node shape while keeping the paths.",
+    "A": [
+      "U",
+      "The reversed payment chart really does render with taskCorrectness set to not-checked. A leaves the tool unspecified and never says whether a structural warning can accompany a pass in Agentic Mermaid."
+    ],
+    "B": [
+      "S",
+      "Removing both labels gives ok true with two DECISION_BRANCH_UNLABELED warnings, one on A->B#0 and one on A->C#0. Reversing yes and no leaves no warnings."
+    ],
+    "C": [
+      "S",
+      "Ending the last line at A -->|yes| produces both RENDER_FAILED and UNSUPPORTED_SYNTAX, with renderability failed and ok false."
+    ],
+    "source": "Local calls to agentic-mermaid 0.5.1 verifyMermaid on the payment chart and the three cache edits. agentic-mermaid/scene.test.ts also checks both labelled directions.",
+    "transfer": "Both exits from a stock check say yes, one to Ship and one to Backorder. Will a clean report establish correct routing? Both edges are labelled so the check passes, but there is no distinct path for a shortage.",
+    "implication": "Keep the endpoints fixed and swap just the labels beside two identical reports. Highlight where a hit ends in each."
+  },
+  {
+    "id": "exgit",
+    "pick": "B",
+    "reason": "B changes one thing at a time from the same file, so the repeated ce01362 explains both a rename and a second live name. C traces the bytes well but never tries two names for one blob within the same tree.",
+    "A": [
+      "S",
+      "An edit to one new value needs a blob, tree and commit in this flat directory. The Git CLI edit test finds exactly those three objects. An unchanged file still points to its old content ID."
+    ],
+    "B": [
+      "S",
+      "Copying hello.txt or renaming it creates only a tree and commit. The CLI object inventory finds no new blob for either change, and hello plus newline hashes to ce01362."
+    ],
+    "C": [
+      "S",
+      "Five letters and a newline follow a seven-byte header. Git hashes those 13 bytes to ce013625030ba8dba906f756967f9e9ca394464a, with no filename."
+    ],
+    "source": "exgit/model.test.ts compares git cat-file inventories before and after each change. Local git hash-object --stdin gave ce01362 for hello and 13ab7f7 for hello again, each with a newline.",
+    "transfer": "In a flat directory, replace tea.txt with the exact staged contents of cake.txt. Which new objects are needed? Both names now point to the cake blob, so only the changed tree and its commit are new.",
+    "implication": "Draw both filenames pointing at one blob in the copy case. A single shared box makes the space saving visible."
+  },
+  {
+    "id": "git-branches",
+    "pick": "C",
+    "reason": "C asks what a label move strands, then uses two identical checkouts to show why even an empty C needs a parent path. B also tries an empty commit, but its table gives the verdict before readers have to distinguish the histories from the files.",
+    "A": [
+      "S",
+      "In the chain C → B → A a move to C preserves A. A new sibling D of B falls outside that chain, so moving the label would drop D from main."
+    ],
+    "B": [
+      "S",
+      "A move from C to B strands C even when it added the only title. The reset test finds C alone on no branch and the checkout loses title.txt."
+    ],
+    "C": [
+      "S",
+      "With an empty C, Git still writes M with parents C and B. The CLI test confirms C has A’s tree and M has B’s tree."
+    ],
+    "source": "git-branches/model.test.ts checks git show parent IDs and rev-parse tree equality under merge.ff=true, then checks git branch --contains after a label move.",
+    "transfer": "After M joins C and B, feature advances from B to F without taking M. Can main fast-forward to F? No. F reaches B and A, missing both M and C, so an ordinary merge needs another join.",
+    "implication": "Keep the checkout unchanged while switching from a fast-forward to the empty-commit case. Highlight the extra parent path that alone distinguishes them."
+  },
+  {
+    "id": "ical-recurrence",
+    "pick": "A",
+    "reason": "A makes readers match the same date across two different records and tests that explanation against a move to a week Bob never had. B gives a clearer account of where the override came from but lacks that check on what changes actually reach Bob.",
+    "A": [
+      "S",
+      "Moving week two sends Bob two REQUESTs in total, each carrying only 16 November at 09:00 UTC. His stored copy has no repeat rule and the same start."
+    ],
+    "B": [
+      "S",
+      "Skipping week three leaves five organiser starts through 7 December. The CANCEL leaves one guest record with recurrence ID 20261116T090000Z and status CANCELLED."
+    ],
+    "C": [
+      "U",
+      "C diagnoses a guest with a four-week rule still generating dates. Bob’s recorded copy has no RRULE and persists after the CANCEL, so that diagnosis leaves this case unexplained."
+    ],
+    "source": "ical-recurrence/fixtures/sabre.json, answers.schedules.move and .skip and calendars[\"skip/organiser\"]. The Baïkal 0.10.1 record in model.test.ts lines 60–70 confirms the guest copy.",
+    "transfer": "Suppose a second guest holds only week four. Can they infer from their single 23 November REQUEST whether week three occurred? No. It carries their own override and no master or exclusions for the other weeks.",
+    "implication": "Place the two stored copies beside each other and underline the same original date in EXDATE and RECURRENCE-ID. Keep the message type separate from the stored fields."
+  },
+  {
+    "id": "melody-rhythm",
+    "pick": "B",
+    "reason": "Holding pitch constant exposes a missing attack, and shortening G alone restores the fifth attack while leaving its late start intact. C has the same useful controls, but B also shows why D still meets tap six, ruling out a permanent shift.",
+    "A": [
+      "U",
+      "The early E spanning tap two illustrates a missing attack, but the target score still starts D on tap two. The shifted eight-note tune needs an explanation of G crossing tap five."
+    ],
+    "B": [
+      "S",
+      "From beat zero, 1 + 1 + 1.5 puts G at 3.5. Its one beat crosses time 4, and the following half-beat E ends at 5, bringing D back to tap six."
+    ],
+    "C": [
+      "S",
+      "Shortening G to half a beat moves its end from 4.5 to 4. The boundary edit puts E at 4 and adds that half beat to E, preserving the next start."
+    ],
+    "source": "melody-rhythm/model.ts phrase and boundaryClips. model.test.ts checks zero starts at time 4 and exactly one crossing for shifted pitched and all-C scores at both tempos.",
+    "transfer": "At 120 beats per minute, how long before tap five does the held G begin? A beat lasts 500 ms, so half a beat puts its attack 250 ms before the tap. A faster tempo still leaves the tap inside G.",
+    "implication": "Align both versions on a single fifth-tap line and mark attacks with dots. A continuous all-C bar would otherwise hide a repeated attack."
+  },
+  {
+    "id": "pg-page",
+    "pick": "C",
+    "reason": "C makes the boundary test reusable by adding exactly twelve bytes before rounding and carrying both new sizes through to rows per page. B explains the rejected 227th insert especially well but jumps to measured page totals for the text case.",
+    "A": [
+      "S",
+      "Page inspection reports tuple lengths 28 and 32, yet the first tuple starts at 8160 for either type. Both reserve 32 bytes from the end plus a four-byte pointer."
+    ],
+    "B": [
+      "S",
+      "After 226 inserts the page bounds are 928 and 960. Their 32-byte gap leaves only 28 bytes after another pointer, too little for a 32-byte slot."
+    ],
+    "C": [
+      "S",
+      "With hello world, measured lengths 40 and 44 reserve 40 and 48 bytes. Dividing 8168 by 44 and 52 including pointers yields 185 and 157 whole rows."
+    ],
+    "source": "pg-page/model.test.ts, PostgreSQL 18.6 pageinspect ITEMS and fillfactor 100 MEASURED entries i4_100, i8_100, tx_100 and i8tx_100.",
+    "transfer": "What if the added text holds eight ASCII characters? Nine bytes with the length byte gives 37 and 41 raw bytes. They round to 40 and 48, so the narrow row still fits 28 more times per page.",
+    "implication": "Use a shared grid with a line every eight bytes. Add the text before showing padding so readers can see why a four-byte difference buys eight bytes."
+  },
+  {
+    "id": "poppy-refusals",
+    "pick": "B",
+    "reason": "B makes the reader identify which proof survived, then contrasts three 400s by showing what a new Session would fix or destroy in each. A separates the errors well but leaves the reader to infer why changing version costs a cart.",
+    "A": [
+      "S",
+      "A second session_ended stops the loop. The model chooses new-session for the first 400 and stop when resent is true, exactly as the section 5.5 test requires."
+    ],
+    "B": [
+      "S",
+      "A fresh version choice from 0.4 to 1.0 changes the Session ID. The model calls choose before replacing the ID and stops if the version would stay the same."
+    ],
+    "C": [
+      "U",
+      "The unavailable-size example supplies no Poppy recovery rule. In particular it cannot decide between repairing invalid_session and replacing an ended Session, both HTTP 400 in the official error schema."
+    ],
+    "source": "poppy-refusals/fixtures/poppy-official.json, error.schema.json description. model.ts remedy and pursue implement the response split checked by model.test.ts lines 142–170 against draft sections 3.4, 5.3, 5.5 and 7.",
+    "transfer": "A user approved read and write, but the current token carries only read. The Company asks for write with a 403. Must the user sign in again? A refresh token still covering write can supply it silently, even though the access token lacks it.",
+    "implication": "Show the Session ID and cart together through the three 400 cases. Keep them fixed for a repaired signature and change them only when a new Session starts."
+  },
+  {
+    "id": "seasons",
+    "pick": "B",
+    "reason": "Matching north and south latitudes exposes the flaw in a distance explanation, then the lit fraction of a spin and the width of the projected beam explain two gains in summer. A offers the beam comparison too, but leaves the reader without a way to work out the noon angle at another latitude.",
+    "A": [
+      "S",
+      "A metre-wide beam at London noon spans 1/sin(61.94°) ≈ 1.13 m in June and 1/sin(15.06°) ≈ 3.85 m in December on level ground."
+    ],
+    "B": [
+      "S",
+      "At 51.5° N the June noon altitude is 90° − |51.5° − 23.44°| = 61.94°. Its sine gives 88% of overhead light per square metre, against 26% with December’s opposite tilt."
+    ],
+    "C": [
+      "S",
+      "At 45° N the solstice sunrise equation gives 15.43 and 8.57 hours of geometric daylight, close to the stated 15½ and 8½."
+    ],
+    "source": "seasons/model.test.ts, noon beam geometry and sunrise equation. Hours = (24/π) arccos(−tan(latitude) tan(declination)) in the nonpolar cases, with solstice declinations ±23.44°.",
+    "transfer": "At 30° south, which solstice has the more concentrated noon beam? December puts the overhead latitude just 6.56° away, versus 53.44° in June. A steeper ray covers less ground.",
+    "implication": "Show opposite latitudes on one globe at the same instant. A single distance label applies to both, while the lit arcs differ."
+  },
+  {
+    "id": "token-bucket",
+    "pick": "C",
+    "reason": "C makes a prediction turn on zero elapsed time, then shows how refusing a half token preserves it for later and derives a ten-second ceiling. A varies rates over the same calls but leaves the reader to connect those results to a bound for any arrival pattern.",
+    "A": [
+      "S",
+      "At two per second the last spend at one second leaves zero. The bucket fills by 3.5 seconds, so R10 at five seconds spends from five and leaves four."
+    ],
+    "B": [
+      "S",
+      "Starting full provides five tokens and ten seconds can add at most twenty. Spending five immediately then two at each whole second through ten reaches the bound of 25."
+    ],
+    "C": [
+      "S",
+      "At one per second R7 is refused at 0.5 seconds with 0.5 retained. At one second R8 spends the full token, and R9 is refused at zero."
+    ],
+    "source": "token-bucket/fixtures/token-bucket-xtime.json, Go limiter runs 1 and 2, calls 7–10. model.test.ts checks admissions ≤ starting balance + rate × elapsed for every subinterval.",
+    "transfer": "A full bucket sits idle for eight seconds, then receives ten simultaneous calls and another ten one second later. How many pass at two per second? Five then two. Idle refill above capacity was lost.",
+    "implication": "Put the refusal marker at the same height before and after R7 at one per second. The unchanged half token explains the next success."
+  },
+  {
+    "id": "hanoi",
+    "pick": "A",
+    "reason": "A derives the only parking place for the smaller tower, spells out both trips with the spare peg changing, and gives the stopping rule for any height. C also lists all seven moves but stops the generalization at four disks.",
+    "A": [
+      "S",
+      "Moving disks 1, 2, 1 to C, B, B leaves disk 3 alone on A and C clear. After 3 goes to C, destinations A, C, C legally rebuild the stack."
+    ],
+    "B": [
+      "S",
+      "At the central move both smaller disks must be off A and off C, forcing them onto B in size order. Each two-disk transfer takes three moves, for seven altogether."
+    ],
+    "C": [
+      "S",
+      "The four-disk shortest route really takes 15 moves. Searching all 81 legal arrangements gives 15, matching two seven-move transfers around the largest move."
+    ],
+    "source": "scenes/tutorial/hanoi/model.test.ts, shortest-route search over 27 and 81 arrangements and the spare-peg test for both targets. Each smaller disk fits on the parked largest disk.",
+    "transfer": "Move four disks from A to B. Where must the top three sit just before disk 4 moves, and where does disk 1 go first? The top three must reach C. To get them there, the top two first go to B, so disk 1 borrows C.",
+    "implication": "Show the board just before and just after the largest move. Keep the smaller tower stationary and relabel the newly free peg as the spare."
+  }
+]

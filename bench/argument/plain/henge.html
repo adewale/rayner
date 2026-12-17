@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
+<title>Why does sunset line up with Manhattan’s streets?</title>
+<style>
+*{box-sizing:border-box}body{background:#f7f6f0;color:#202e38;font:clamp(17px,2.5vw,20px)/1.52 system-ui;margin:0 auto;padding:6vh 5% 10vh;max-width:44em}h1{font:600 clamp(33px,6vw,54px)/1.07 Georgia;letter-spacing:-.035em;margin:.4em 0}head.replaceAllp{margin:.55em 0}b,header{color:#006962}header{font:bold .74em monospace;text-transform:uppercase;letter-spacing:.12em;border-top:3px solid;padding-top:.8em}figure{background:#fff;margin:1.3em 0;border:1px solid #d7dfd9;border-radius:16px;padding:1em;text-align:center;font-size:.88em}svg{display:block;width:100%;max-width:490px;margin:auto;fill:currentColor;font:13px system-ui;text-anchor:middle}figcaption{margin:.7em auto 0}footer{border-left:4px solid #00786e;padding-left:1em;margin-top:1.3em}button{font:600 1em system-ui;color:#006962;border:1px solid;border-radius:9px;background:white;padding:.65em;margin:.2em;cursor:pointer}button[aria-pressed=true],button:hover{color:white;background:#006962}output{display:block;margin:.7em 0}
+</style>
+<main><header>Skywatching / New York City</header><h1>Why does sunset line up with Manhattan’s streets?</h1>
+<p>Look along a typical Manhattan cross street toward New Jersey. You’re facing roughly <b>29° north of west</b>. The setting Sun reaches that direction twice a year as its sunset point moves along the horizon.</p>
+<figure>
+<svg viewBox="0 0 320 248" role="img" aria-label="Map with north up. A cross street points northwest, 29 degrees above due west.">
+<defs><pattern id="grid" width="52" height="23" patternUnits="userSpaceOnUse"><rect x="3" y="3" width="46" height="17" rx="2" fill="#c2dad6"/></pattern></defs>
+<rect width="320" height="248" fill="#edf6fa" rx="9"/>
+<g transform="translate(211 134) rotate(29)"><rect x="-77" y="-210" width="155" height="400" fill="#faf9f2"/><rect x="-77" y="-210" width="155" height="400" fill="url(#grid)"/><path d="M0 0H-190" stroke="#006962" stroke-width="4"/></g>
+<path d="M211 134H22" stroke="#37444a" stroke-dasharray="4 3"/><path d="M154 134A57 57 0 0 1 161 106" fill="none" stroke="#37444a"/>
+<text x="132" y="121">29°</text><text x="72" y="152">Due west</text>
+<text x="280" y="22">N ↑</text>
+<path d="M57 38A182 182 0 0 0 57 230" stroke="#c2692a" stroke-dasharray="2 2" fill="none"/>
+<g id="ray"><path d="M211 134H29" stroke="#ca541c" stroke-width="2"/><circle cx="29" cy="134" r="11" fill="#ffad32" stroke="#ca541c"/></g>
+<circle cx="211" cy="134" r="5"/><text x="211" y="158" font-weight="bold">You</text>
+</svg>
+<figcaption>View from above. Green follows the street. Orange points toward sunset.</figcaption>
+<button>March</button><button>Late May</button><button>June</button><button>Mid-July</button><button>December</button>
+<output id="readout" aria-live="polite"></output>
+</figure>
+<script>
+const picks=[...document.querySelectorAll('button')]
+picks.forEach((el,i)=>el.onclick=()=>{
+picks.forEach(t=>t.setAttribute('aria-pressed',el===t))
+document.getElementById('ray').setAttribute('transform','rotate('+[0,29,32,29,-32][i]+' 211 134)')
+document.getElementById('readout').textContent=['At the equinox, sunset is due west.','The Sun slides into the gap.','At the solstice it sets slightly farther north.','Heading south again, it crosses the street line a second time.','At the winter solstice, sunset is well south of west.'][i]})
+picks[1].click()
+</script>
+<h2>Why the double visit?</h2>
+<p>Earth’s axis tilts. As Earth orbits the Sun, the northern hemisphere leans more toward the Sun until June, then gradually away. From New York, sunset moves north from winter to summer, turns around near June 21 and retraces its path.</p>
+<footer>The grid gives the direction. The season gives the date. For Manhattanhenge in late May or mid-July, choose a long, straight cross street with a clear view to the western horizon. Buildings, hills and the exact street angle affect the view.</footer></main></html>

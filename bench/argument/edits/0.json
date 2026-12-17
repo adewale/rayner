@@ -1,0 +1,72 @@
+[
+  {
+    "id": "how-rayner-works",
+    "prose": "Four copies of a right triangle with legs a and b fit in a square of side a + b, with their long sides c around a gap. At each gap corner the two acute angles from adjacent copies take up 90° of a straight edge, leaving 90° for the gap, so it is a square of area c². Pair the triangles into two a by b rectangles in opposite corners. The leftover patches measure a by (a + b − b) and b by (a + b − a). The same four triangles cover the same area in both arrangements, so c² = a² + b². For legs 3 and 4 the gap covers 9 + 16 = 25, giving c = 5.",
+    "picture": "Frame 7 × 7     Triangles     Uncovered\nTilted gap       4 × 6         c²\nTwo gaps         4 × 6         3² + 4²\n                 49 − 24 = 25",
+    "direction": "Hold the first frame still. Slide the triangles in a copy one pair at a time, keeping their outlines visible. Pause when the first rectangle forms so the reader can measure the strip above it.",
+    "revision": "Static source comparison for adding a 2-by-4 case. In bench/argument/method/how-rayner-works.ts pass both legs into board, derive the fixed 7-unit frame, viewBox and label centers from them, and replace the fixed 5 m answer for that case. Rayner already offers leg=2 in recipes/how-rayner-works/scene.ts and computes the areas from state."
+  },
+  {
+    "id": "cache-policies",
+    "prose": "Fill three slots with A, B and C, then ask for D. The least recently used policy (LRU) drops A, while the most recently used policy (MRU) drops C. Repeat ABCD and LRU keeps evicting the very next request, while MRU hits on A, B and D. Reset after the first D and ask for CDCD instead. LRU still has both keys and MRU keeps discarding the key needed next. A policy wins when the keys it keeps are the ones the workload reuses.",
+    "picture": "Newest first       LRU    MRU\nAfter ABCD         DCB    DBA\nNext ABCD hits       0      3\nNext CDCD hits       4      0",
+    "direction": "Let the reader pick the next key while both caches are frozen after D. Show the hit or miss before moving that key to the front, then allow a reset to the same fork.",
+    "revision": "Static source comparison for trying BBBB after ABCD. In bench/argument/method/cache-policies.ts add a call to trace([...KEYS, 'B', 'B', 'B', 'B']) and explain the four hits apiece. In Rayner's cache-policies/scene.ts the Machine after evict already accepts four KEYS events, so a reader can try that sequence without an edit. A named preset would also need REQUESTS in model.ts and the pattern setting."
+  },
+  {
+    "id": "fork",
+    "prose": "Rayner builds every combination of the settings an author offers, making it possible to check a caption against every case readers can open. Five requests immediately empty the five-token bucket, but five seconds later request ten finds at least one token at each listed rate. Does that prove it always accepts request ten? At an unlisted 0.1 tokens per second, five seconds restore only half the token needed. A link asking for that rate opens the default of 2 with a warning. Offering 0.1 would require a rebuild and a narrower caption.",
+    "picture": "Tokens/s       1     2     4   |  0.1\nBuilt          yes   yes   yes |  no\nTokens at R10  4     5     5   |  0.5\nR10            pass  pass  pass|  fail\n?rate=0.1 → default 2 → pass",
+    "direction": "Hide the last column until the reader predicts the slow run. Reveal it outside the built cases, then show the link landing on 2. The two outcomes need to stay visible together.",
+    "revision": "Static source comparison for demonstrating a valid rate=1 link instead of rate=4. Change the literal link in bench/argument/method/fork.ts. In Rayner's fork/scene.ts select rates[0] for listed and update the valid asked and resolveSettings inputs in fork/fidelity.ts. The bucket schedule stays fixed."
+  },
+  {
+    "id": "gtfs",
+    "prose": "Trip AB1 leaves Nye County Airport at 08:00 in the sample timetable, but on Monday 4 June 2007 no bus leaves. Its row in trips.txt points to service FULLW, which normally runs every day. The exception FULLW,20070604,2 removes that service for Monday, and the other service, WE, runs only on weekends. All five routes stay listed even though no trip runs. Remove the exception and seven trips return across the feed, only one of which departs from the airport.",
+    "picture": "June 2007        Service    Trips   Airport\nMon 4 as filed   none          0    —\nMon 4 no removal FULLW         7    08:00\nTue 5 as filed   FULLW         7    08:00",
+    "direction": "Offer one switch for the June 4 removal. Hold the route and AB1 rows still while the active service and departure change. This isolates the exception from the ordinary weekend change.",
+    "revision": "Static inspection for adding Wednesday 6 June. Extend days and its parallel labels in bench/argument/method/gtfs.ts. In Rayner's gtfs/scene.ts add dateChoice('2007-06-06') for both stops and handle unchanged trips in the day caption and ab1Change. Tuesday and Wednesday each have seven trips, so the existing extra-WE sentence would mislead."
+  },
+  {
+    "id": "latest-search",
+    "prose": "You search for ca and then cat before either reply arrives. If every reply writes to the page, a late ca can erase cat. Even when ca arrives first it can flash on screen while you already want cat. Give each search a number when it starts and publish a reply only if its number still matches the latest one. Searching for ca again gets number 3, so the first ca can no longer replace it even though the text matches.",
+    "picture": "Both started     Always write   Check ticket\n2 then 1         cat → ca       cat → cat\n1 then 2         ca → cat       blank → cat",
+    "direction": "Step through one reply at a time and pause after the first. Reverse only the order of replies so the brief stale result remains observable even when both final screens agree.",
+    "revision": "Static inspection for changing ticket 3 from eight hits to seven. Both use latest-search/model.ts REPLIES. Replace the literal '8 hits' in bench/argument/method/latest-search.ts or interpolate the final byTicket value. Rayner's latest-search/scene.ts repeat caption and table already read the arrivals, and fidelity.ts derives its expectations from REPLIES."
+  },
+  {
+    "id": "pen-and-pencil",
+    "prose": "Draw a line from Dusk to Dawn that slopes down by just 2°. If Dawn’s box starts where the pen lands, every corner of the box sits too low, even if every later stroke is exact. The label stays on its original guide and loses some of its top margin. Save the corners and label positions before drawing, then start each edge at its own saved corner. The ink can wobble within the padding without moving the next box.",
+    "picture": "Example with a 4 px drop\n                     Box top   Label\nStart at pen tip     +4 px     fixed\nStart at saved mark   0 px     fixed",
+    "direction": "Magnify Dawn's top edge and leave the guide and text in place while switching between chained and saved starts. A second drawing seed shows that the ink can change independently.",
+    "revision": "Static inspection for replacing the second sample seed with 11. Edit drawing(7) in bench/argument/method/pen-and-pencil.ts. In Rayner change SEEDS.second in pen-and-pencil/picture.ts and the seed note in script.md. scene.ts also uses that seed for the full plate and freehand example, so recheck the escaped-label count and fidelity.ts bounds."
+  },
+  {
+    "id": "poppy-coverage",
+    "prose": "In Poppy a shop can list account closure as unavailable, so the agent can tell you and skip the search. Gift-card payment is absent from that list, so when API, web and chat all fail the agent can send one report without identifiers to a shop that accepts feedback. The reply suggests a listed applyGiftCard operation and asks for your address book. Your request justifies using the payment operation and gives no reason to share contacts. If you later request a jacket exchange, a matching digest confirms the shop supplied the expected guide, but the guide cannot add write access to your key.",
+    "picture": "Shop suggestion       Decision\napplyGiftCard         use for payment\nSend contacts         refuse\nVerified exchange     read only → 403\n                      read + write → 200",
+    "direction": "Let the reader change just the key after requesting the exchange. Keep the matched digest in view as the status changes, so verification and permission can be judged separately.",
+    "revision": "Static source comparison for showing a read-only exchange. bench/argument/method/poppy-coverage.ts already includes replay('hostile',true) in runs. In Rayner add a key setting beside company in poppy-coverage/scene.ts, pass the chosen scopes to start there and in fidelity.ts, and branch the skill caption on the 403 result. The current wording assumes success."
+  },
+  {
+    "id": "quotient-familial",
+    "prose": "Un couple marié déclare 65 673,88 € de revenu net imposable pour 2024. On divise le revenu par le nombre de parts, on applique le barème à une part, puis on multiplie l’impôt obtenu par le nombre de parts. Chaque part bénéficie à nouveau des premières tranches, les moins taxées. Sans enfant, 3 521,94 € par part dépassent le seuil de 29 315 € et sont taxés à 30 %. Avec un enfant à charge exclusive, le couple passe à 2,5 parts et aucun euro du quotient n’atteint cette tranche. Le gain brut de 1 970,67 € dépasse le plafond de 1 791 €, ce qui ramène l’impôt à 4 242,12 € avant arrondi.",
+    "picture": "Parts   Revenu par part   Impôt brut\n2           32 836,94 €    6 033,12 €\n2,5         26 269,55 €    4 062,45 €\nAprès plafond   6 033,12 − 1 791 = 4 242,12 €",
+    "direction": "Gardez le revenu du couple fixe et placez le seuil de 29 315 € sur les deux barres de revenu par part. Faites apparaître le plafond après le calcul de l’économie brute.",
+    "revision": "Comparaison du code source, sans chronométrage. Pour illustrer un taux uniforme fictif de 12 %, changez le 10 % du premier paragraphe de bench/argument/method/quotient-familial.ts. Dans Rayner, donnez la même valeur à tauxUnique dans quotient-familial/scene.ts et à PLAT dans answers.ts, puis actualisez la question et la réponse de script.md. Conservez le vrai barème."
+  },
+  {
+    "id": "string-length",
+    "prose": "The Hindi greeting नमस्ते takes 18 UTF-8 bytes, although Unicode 17 groups it into just three grapheme clusters, a useful approximation to the characters a reader sees. Unicode assigns numbers called code points to its letters and marks, and each of the six here takes three bytes. The last cluster joins two consonants with a linking mark and adds a vowel sign, using twelve bytes. Cutting at byte ten splits a code point, and backing up to byte nine still splits that cluster. To keep a complete prefix within ten bytes, count whole clusters and stop after नम at six.",
+    "picture": "Cluster        न     म     स्ते\nCode points    1     1      4\nUTF-8 bytes    3     3     12\nTotal so far   3     6     18\n                     ↑ last fit in 10",
+    "direction": "Hold the six code points in place and bracket them into groups of one, one and four. Let the reader move the byte limit from 9 to 10 to 18 and see when the safe prefix actually grows.",
+    "revision": "Static inspection for changing the code-point cut from four to five. Update cutStory(source,4,'points') and its sentence in bench/argument/method/string-length.ts. In Rayner change cuts and the cut caption in string-length/scene.ts, then update the step and caption checks in fidelity.ts and the cut:points assertion in scene.test.ts. The fifth point completes the consonant pair but still omits the vowel sign."
+  },
+  {
+    "id": "wcag-map",
+    "prose": "A contract calling for WCAG 2.2 AA covers all 31 Level A criteria and all 24 labelled AA. Imagine fixing the checkout’s invisible keyboard focus and then removing the page title. Focus Visible is AA, but Page Titled is A, so the missing title still blocks AA if there is no conforming alternate version. Passing extra AAA criteria cannot compensate. Check the contract’s version too, because moving from 2.1 to 2.2 adds six criteria at A or AA and removes Parsing.",
+    "picture": "WCAG 2.2 target    A     AA    AAA\nPage Titled       yes   yes   yes\nFocus Visible      —    yes   yes\nAA total   2.1 → 2.2   50 + 6 − 1 = 55",
+    "direction": "Hold the requirement grid beside checkout. Reveal the focus outline, then remove the title and let the reader trace the remaining failure across all three columns. The counts can stay still.",
+    "revision": "Static source comparison for making the other checkout button say Return. Change 'Back' in the opening paragraph of bench/argument/method/wcag-map.ts. In Rayner replace 'Cancel' in buttons and the prediction options in wcag-map/picture.ts and in the expected checkout buttons in fidelity.ts. Pay keeps focus in both views."
+  }
+]
