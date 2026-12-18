@@ -71,7 +71,7 @@ const SKILL_W = 2.6;
 export const SLOT_AT: Vec = [COUNTER_X + 0.25, 1.3];
 /** The Company's side, where strips set aside lie. */
 const ASIDE_X = 0.45;
-const NOTE_TOP = -0.24, NOTE_PAD = 0.16, NOTE_LEAD = 0.62;
+const NOTE_TOP = -0.12, NOTE_PAD = 0.12, NOTE_LEAD = 0.68;
 /** The agent's followed strips, and the shop's set-aside strips with the reason under each. */
 const STRIP_Y = (i: number) => -1.2 - i * 0.92;
 const ASIDE_Y = (i: number) => -0.6 - i * 1.4;

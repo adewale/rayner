@@ -89,9 +89,9 @@ export function drawDays(s: DrawContext, people: number, occupied: number, allow
         fill: i < occupied ? s.look.bad : s.look.emphasis,
         fillOpacity: i < occupied ? 1 : 0.35,
         stroke: 'none',
-      }).moveTo([((i % 20) - 9.5) * 0.68, 2.6 - Math.floor(i / 20) * 0.31]),
+      }).moveTo([((i % 20) - 9.5) * 0.68, 1.8 - Math.floor(i / 20) * 0.265]),
     ),
-    label(s, `364/365 × 363/365 × … × ${allowed}/365 ≈ ${pct2(noMatch)}`, { at: [0, 3.52], size: 0.6 }),
+    label(s, `364/365 × 363/365 × … × ${allowed}/365 ≈ ${pct2(noMatch)}`, { at: [0, 2.55], size: 0.6 }),
     label(s, `Person ${people}: ${occupied} dates taken, ${allowed} free`, { at: [0, -3.75], size: 0.66 }),
   );
   keyed(grid, 'birthday-days');

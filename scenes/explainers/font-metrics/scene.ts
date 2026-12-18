@@ -129,10 +129,13 @@ export default explain({
 
     // 5. Compare each reserved width with the advance of the word in the drawn face.
     const spec = { source: DIAGRAM, style: STYLE };
-    measure(this, scene => Promise.all([
-      Diagram.measure(scene, { ...spec, lettering: 'natural' }),
-      Diagram.measure(scene, spec),
-    ]), ([naturalLayout, interLayout]) => {
+    // Initialise the renderer with its default metrics before capturing the
+    // requested face. Its one-time backend probes must not race the lesson.
+    measure(this, async scene => {
+      const interLayout = await Diagram.measure(scene, spec);
+      const naturalLayout = await Diagram.measure(scene, { ...spec, lettering: 'natural' });
+      return { interLayout, naturalLayout };
+    }, ({ naturalLayout, interLayout }) => {
       const factors = (layout: Diagram) => Object.fromEntries(WORDS.map(([, text]) => {
         const run = layout.snapshot.parts.flatMap(p => p.shapes).find(sh => sh.textRun?.text === text)!.textRun!;
         const natural = new Text(text, { fontSize: run.size, shaping: drawing.shaping }).advance();
