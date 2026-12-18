@@ -109,7 +109,7 @@ export interface SkyState { afternoon?: number; bearing: number; latitude: numbe
 const DAY_NAMES = ['December', 'Equinox', 'June'];
 const DAY_COLORS = [WINTER, MUTED, SUN];
 /** A label beside a point on the dome, drawn from the same viewpoint. */
-function nameAt(s: DrawContext, text: string, p: Vec3, vp: Viewpoint, o: SeenOptions, offset: Vec, anchor: -1 | 0 | 1, color: string, size = TYPE.small): Text {
+function nameAt(s: DrawContext, text: string, p: Vec3, vp: Viewpoint, o: SeenOptions, offset: Vec, anchor: -1 | 0 | 1, color: string, size: number = TYPE.small): Text {
   const { at } = project(p, vp, 1, o);
   return label(s, text, { color, size }).moveTo([at[0] + offset[0], at[1] + offset[1]], [anchor, 0]);
 }
