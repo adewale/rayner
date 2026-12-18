@@ -27,7 +27,7 @@ export default explain({
       'https://www.rfc-editor.org/rfc/rfc7800',
     ],
     claims: [
-      { says: 'never touches a request', test: 'model.test.ts: a header signed directly by a published key' },
+      { says: 'Even your agent would fail if it signed with its long-term key and skipped the delegation', test: 'model.test.ts: a header signed directly by a published key' },
       { says: 'every User ID its own delegated key', test: 'model.test.ts: one delegated key per User ID' },
     ],
   },

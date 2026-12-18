@@ -226,7 +226,7 @@ export default explain({
       ),
       ...checkedBy(
         'model.test.ts: the exact-set limit',
-        'allows 5 certificates for the same names in 7 days',
+        'For the same names, Let’s Encrypt starts with 5 slots',
         '5 per 7 days',
         'check only for an order that names the certificate it replaces',
       ),

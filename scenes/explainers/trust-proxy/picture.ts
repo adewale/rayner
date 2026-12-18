@@ -185,8 +185,11 @@ export function drawAnswerTable(
         );
     });
   });
-  cells.push(new Text(`Model prediction · non-proxy sender ${SHARED_RANGE_SENDER} → claimed IP ${SHARED_RANGE_ANSWER}`, {
+  // Each phrase fits a phone close-up, including the address it describes.
+  const note = (words: string) => new Text(words, {
     fontSize: 0.32, color: c.bad, weight: 'bold', anchor: 'start',
-  }).moveTo([x0, -3.72], [-1, 0]));
+  });
+  const sender = note(`Model prediction · non-proxy sender ${SHARED_RANGE_SENDER}`).moveTo([x0, -3.72], [-1, 0]);
+  cells.push(sender, note(`→ claimed IP ${SHARED_RANGE_ANSWER}`).moveTo([x0 + sender.width() + 0.14, -3.72], [-1, 0]));
   return new Group(...cells);
 }
