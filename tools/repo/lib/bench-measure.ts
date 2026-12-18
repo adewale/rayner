@@ -41,10 +41,9 @@ function record(stepType: string) {
   };
   // The event's own time: when the reader pressed, including any wait for the main thread.
   document.addEventListener('click', (e) => r.clicks.push(e.timeStamp), true);
-  document.addEventListener(stepType, (e) => r.steps.push([(e as CustomEvent).detail.step, performance.now()]));
   // The stage's picture changing: a new picture put on it, or a drawn element inside it patched.
   // The stage element's own attributes (its label) change with the caption, not the picture.
-  new MutationObserver((list) => {
+  function observeStage(list: MutationRecord[]) {
     if (
       r.ready &&
       list.some(
@@ -55,7 +54,15 @@ function record(stepType: string) {
     )
       r.stage.push(performance.now());
     if (!r.ready && document.querySelector('[data-ready=true]')) r.ready = performance.now();
-  }).observe(document, { subtree: true, childList: true, attributes: true });
+  }
+  const stageObserver = new MutationObserver(observeStage);
+  stageObserver.observe(document, { subtree: true, childList: true, attributes: true });
+  document.addEventListener(stepType, (e) => {
+    // An immediate cut can replace the picture and announce rest in one task.
+    // Account for writes already made, before the observer's microtask runs.
+    observeStage(stageObserver.takeRecords());
+    r.steps.push([(e as CustomEvent).detail.step, performance.now()]);
+  });
   const tick = (t: number) => {
     r.frames.push(t);
     requestAnimationFrame(tick);

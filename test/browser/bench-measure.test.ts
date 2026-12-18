@@ -31,7 +31,12 @@ for (const corrupt of [false, true])
           rail +
           '<script>' +
           'const finish=n=>requestAnimationFrame(()=>setTimeout(()=>document.dispatchEvent(new CustomEvent("rayner:step",{detail:{step:n}})),0));' +
-          'document.querySelector(".primary").onclick=()=>{const start=performance.now();while(performance.now()-start<120){}document.querySelector(".stage span").textContent="two";finish("two")};' +
+          'document.querySelector(".primary").onclick=()=>{const start=performance.now();while(performance.now()-start<120){}' +
+          'if(location.search!=="?unchanged")document.querySelector(".stage span").textContent="two";' +
+          'if(!location.search)return finish("two");' +
+          'document.dispatchEvent(new CustomEvent("rayner:step",{detail:{step:"two"}}));' +
+          // Force observer delivery after the timestamp even on a coarse browser clock.
+          'const end=performance.now()+5;while(performance.now()<end){}};' +
           'for(const button of document.querySelectorAll("[data-step=three]"))button.onclick=()=>{document.querySelector(".stage span").textContent="three";' +
           (corrupt ? 'window.__bench.shifts.push([NaN,1]);' : '') +
           'finish("three")};' +
@@ -88,6 +93,12 @@ for (const corrupt of [false, true])
             );
           }
           assert.equal(sample.shift, 0);
+          if (!disclosures) {
+            const url = 'http://127.0.0.1:' + address.port;
+            const cut = await measure(browser, url + '?cut', options);
+            assert.ok(cut.motion >= 100 && cut.motion <= cut.rest);
+            await assert.rejects(measure(browser, url + '?unchanged', options), /no stage mutation in Next window/);
+          }
         } finally {
           await browser.close();
           await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
