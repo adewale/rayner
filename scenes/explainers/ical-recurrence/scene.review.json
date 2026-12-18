@@ -6,6 +6,6 @@
     { "step": "change", "settings": { "change": "none" }, "targets": [{ "text": "RECURRENCE-ID:20261116T090000Z" }, { "text": "DTSTART:20261116T090000Z" }, { "text": "ATTENDEE:mailto:bob@example.com" }] },
     { "step": "copies", "opening": true, "targets": [{ "key": "copies-weeks" }] },
     { "step": "copies", "targets": [{ "key": "copies-alice" }, { "key": "copies-bob" }] },
-    { "step": "copy", "settings": { "copy": "guest", "change": "skip" }, "targets": [{ "text": "Mon 16 Nov, 09:00, cancelled" }, { "text": "STATUS:CANCELLED" }] }
+    { "step": "copy", "settings": { "copy": "guest", "change": "skip" }, "targets": [{ "text": "RECURRENCE-ID:20261116T090000Z" }, { "text": "DTSTART:20261116T090000Z" }, { "text": "STATUS:CANCELLED" }] }
   ]
 }

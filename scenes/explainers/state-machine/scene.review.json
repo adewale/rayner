@@ -5,8 +5,8 @@
     { "step": "ask", "settings": { "when": "closing" }, "opening": true, "targets": [{ "text": "  ws.send(\"bye\");" }, { "text": "The server accepted, so open fired" }] },
     { "step": "answer", "targets": [{ "text": "readyState" }, { "key": "socket:ready" }, { "text": "Event" }, { "key": "socket:event" }, { "text": "Result" }, { "key": "socket:result" }] },
     { "step": "answer", "settings": { "when": "connecting" }, "targets": [{ "key": "send:box:throw", "paint": "stroke" }, { "key": "socket:ring:CONNECTING", "paint": "stroke" }] },
-    { "step": "answer", "settings": { "when": "closing" }, "targets": [{ "key": "send:box:return", "paint": "stroke" }, { "key": "socket:ring:CLOSING", "paint": "stroke" }, { "text": "Server got" }, { "key": "socket:delivered" }] },
-    { "step": "send", "settings": { "when": "connecting" }, "targets": [{ "key": "send:box:queue", "paint": "stroke" }, { "key": "socket:ring:OPEN", "paint": "stroke" }, { "text": "Server got" }, { "key": "socket:delivered" }] },
-    { "step": "closed", "settings": { "when": "closing" }, "targets": [{ "key": "socket:ring:CLOSED", "paint": "stroke" }, { "text": "Result" }, { "key": "socket:result" }, { "text": "Server got" }, { "key": "socket:delivered" }] }
+    { "step": "answer", "settings": { "when": "closing" }, "targets": [{ "key": "send:box:return", "paint": "stroke" }, { "key": "socket:ring:CLOSING", "paint": "stroke" }, { "text": "Received in this test" }, { "key": "socket:delivered" }] },
+    { "step": "send", "settings": { "when": "connecting" }, "targets": [{ "key": "send:box:queue", "paint": "stroke" }, { "key": "socket:ring:OPEN", "paint": "stroke" }, { "text": "Received in this test" }, { "key": "socket:delivered" }] },
+    { "step": "closed", "settings": { "when": "closing" }, "targets": [{ "key": "socket:ring:CLOSED", "paint": "stroke" }, { "text": "Result" }, { "key": "socket:result" }, { "text": "Received in this test" }, { "key": "socket:delivered" }] }
   ]
 }

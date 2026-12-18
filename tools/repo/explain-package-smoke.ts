@@ -271,7 +271,7 @@ try {
       await page.locator('.predict .option', { hasText: 'Middle' }).click();
       await page.getByRole('button', { name: 'Next step', exact: true }).click();
       await page.waitForFunction(() => document.querySelector('[aria-current=step]')?.getAttribute('data-step') === 'result');
-      const comparator = 'The unquoted keys are numbers.', revised = 'Now compare by value.';
+      const comparator = 'Our comparison function changes that.', revised = 'Now compare by value.';
       const caption = page.locator('.caption'), initial = await caption.innerText();
       assert.match(initial, /By default, sort\(\) compares strings/);
       assert.ok(!initial.includes(comparator), initial);
@@ -279,6 +279,7 @@ try {
       await page.goto(url + '/first.html?order=numeric&step=result');
       await page.waitForSelector('[data-ready=true]');
       const numeric = await caption.innerText();
+      assert.match(numeric, /The result is \[1, 9, 10\]/);
       assert.ok(numeric.includes(comparator) && !numeric.includes(revised), numeric);
       const source = join(folder, 'first/scene.ts');
       const previous = await readFile(source, 'utf8');
