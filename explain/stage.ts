@@ -1280,7 +1280,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
           }
         }
         if (step.live) machine!.offer();
-        if (step.live === false) guidedOnly.add(machine!);
+        if (step.live === false) guidedOnly.set(machine!, scene.currentStep!.path);
         frame(pictures, step.opening);
       }
       description = scoped ? undefined : spec.describe;

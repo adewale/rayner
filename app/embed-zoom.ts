@@ -142,8 +142,11 @@ export class ReaderView {
   private show(z: Zoom): void {
     this.shown = { k: z.k, x: z.x, y: z.y };
     const svg = this.stage.querySelector('svg');
-    if (!svg) return;
-    const box = this.view(cameraOf(svg));
+    if (svg) this.frame(svg, z);
+  }
+  /** Clip labels against the destination view before a new picture enters the stage. */
+  frame(svg: SVGSVGElement, z: Zoom): void {
+    const box = readerViewBox(cameraOf(svg), z, ...stageSize(this.stage));
     if (svg.getAttribute('viewBox') !== box) svg.setAttribute('viewBox', box);
     clipReaderLabels(svg, box);
   }

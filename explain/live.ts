@@ -54,7 +54,7 @@ export function liveSteps(scene: Scene): Map<string, Live> {
 /** Every stage that must be checked for a machine, including its original stage if its controls are shadowed. */
 export function machineSteps(machine: AnyMachine, controls: ReadonlyMap<string, Live>): (string | null)[] {
   const steps = [...controls].filter(([, live]) => live.machine === machine).map(([step]) => step);
-  return steps.length ? steps : [machine.lastPlayedIn];
+  return steps.length ? steps : [machine.lastPlayedIn ?? guidedOnly.get(machine) ?? null];
 }
 
 /**

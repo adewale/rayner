@@ -133,7 +133,7 @@ h2{font-size:1rem;line-height:1.4;margin:24px 0 8px;text-wrap:balance}
 .player>.live{padding:12px var(--inset);border-block-end:1px solid var(--line)}
 .words{display:grid;gap:6px;padding:14px var(--inset) 16px}
 .player>.caption{padding:14px var(--inset)}
-.caption,.caption-ruler{margin:0;max-width:52ch;font-size:1.125rem;line-height:1.6;text-wrap:pretty}
+.caption,.caption-ruler{margin:0;white-space:pre-line;max-width:52ch;font-size:1.125rem;line-height:1.6;text-wrap:pretty}
 /* The caption keeps the tallest caption's height (--caption-h, measured by .caption-ruler at its
    own width), so what follows it, the picture's description and the tools, never moves as the
    reader steps; a short caption leaves room below it instead. */

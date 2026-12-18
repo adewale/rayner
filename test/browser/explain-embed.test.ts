@@ -2955,15 +2955,14 @@ test(
   'player, motion on: Next plays a run prepared before the tap, and a revisited step is a copy, not a re-run',
   options,
   async () => {
-    // mr-cache has both paths: its teaching steps and, under them, its source notes.
-    const name = 'mr-cache',
-      p = projects.get(name)!,
-      v = p.scenarios[0]!,
-      lists = [v.trace.steps.filter(s => s.meta.kind !== 'detail'), v.trace.steps.filter(s => s.meta.kind === 'detail')];
-    for (const list of lists) {
+    // The cache lesson's short path now consists of stills. Exercise two
+    // consecutive animated steps on both the teaching and reference paths.
+    for (const [name, reference] of [['oauth-pkce', false], ['mr-cache', false], ['mr-cache', true]] as const) {
+    const p = projects.get(name)!, v = p.scenarios[0]!;
+    const list = v.trace.steps.filter(s => (s.meta.kind === 'detail') === reference);
     assert.ok(list.length >= 2);
-    await readerContext({ reducedMotion: 'no-preference' }, async context => {
-
+    // Only wide stages cache DOM copies. Narrow stages re-evaluate clipping.
+    await readerContext({ viewport: { width: 1280, height: 1100 }, reducedMotion: 'no-preference' }, async context => {
       await context.addInitScript(() => {
         const born = new WeakMap<Node, number>(),
           w = window as unknown as { __shown: Array<{ at: number; born: number | null }> };
@@ -2992,7 +2991,8 @@ test(
       };
       const next = await shownDuring(() => page.locator('.stepper button[aria-label="Next step"]').click());
       assert.ok(next.shown.length >= 1, 'Next showed a picture');
-      assert.ok(next.shown[0]!.born !== null && next.shown[0]!.born < next.t, `Next's first picture was drawn after the tap: ${JSON.stringify(next)}`);
+      if (name === 'mr-cache' && !reference) assert.equal(next.shown.length, 1, 'a still goes straight to its recorded picture');
+      else assert.ok(next.shown[0]!.born !== null && next.shown[0]!.born < next.t, `Next's first picture was drawn after the tap: ${JSON.stringify(next)}`);
       for (const i of [0, 1]) {
         const back = await shownDuring(() => page.locator(`.steps button[data-step="${list[i]!.step}"]`).click());
         assert.ok(back.shown.length >= 1, `step ${list[i]!.step} showed a picture`);

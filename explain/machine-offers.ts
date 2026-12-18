@@ -15,4 +15,5 @@ export const offeredMachine = (step: Step): object | undefined => owners.get(ste
 
 // A demonstration can use the same event rules and independent exploration
 // without inferring a set of controls at the last move.
-export const guidedOnly = new WeakSet<object>();
+// Record where the picture was shown even when this step only set up the initial state.
+export const guidedOnly = new WeakMap<object, string>();

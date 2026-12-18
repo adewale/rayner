@@ -1178,6 +1178,8 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
       if (changes && !offset) fillChanges(changes, { ...step, watched: pictures.get(pictureKey(at, step, kept))?.watched ?? step.watched });
       // Reduced motion: no animation, but the old picture fades out over the new one, so the change is still seen.
       // The poster belongs to the default step. Never lay it over a direct link.
+      const incoming = container.querySelector('svg');
+      if (target && incoming && !kept.length) reader.frame(incoming, target);
       const old = started && !offset && !drag?.active && reduced() ? stage.querySelector('svg') : null;
       old?.classList.add('leaving');
       old?.addEventListener('animationend', () => old.remove());

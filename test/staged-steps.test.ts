@@ -17,7 +17,7 @@ import { afterMoves, prepareInterval } from '../explain/internal.ts';
 import { liveSteps, runLive } from '../explain/live.ts';
 import type { StagedStep } from '../explain/index.ts';
 import type { DrawContext } from '../explain/drawing.ts';
-import { FanSink, ViewSink, KeySink, restingTextProblems } from '../tools/lib/explain-check.ts';
+import { exploreMachines, FanSink, ViewSink, KeySink, restingTextProblems } from '../tools/lib/explain-check.ts';
 
 const words = (s: DrawContext, n: number) => new Group(new Text(`count ${n}`, { fontSize: 0.5, color: s.look.ink, shaping: s.shaping }));
 
@@ -1380,6 +1380,30 @@ test('a representation owns its motion while other pictures follow the same even
       [['Value 1', 'Value 2'], ['Value 4'], ['Value 6', 'Value 3']]);
     assert.deepEqual(moved, animated ? [1, 3] : []);
   }
+});
+
+test('a guided starting picture is checked before the narrative replaces it, even without a first move', async () => {
+  const Lesson = explain({
+    model: () => ({ n: 0 }),
+    narrative(say) {
+      say('start', {
+        title: 'Empty', caption: 'The counter starts at zero.', live: false,
+        events: ['flip'] as const,
+        next: (state: { n: number }) => ({ n: 1 - state.n }),
+        draw: (state, context) => words(context, state.n).scale(1.3),
+      });
+      say('other', {
+        title: 'Another counter', caption: 'This one starts at ten.',
+        example: { value: 10 }, draw: (state, context) => words(context, state.value),
+      });
+    },
+  });
+  const scene = await new Lesson(new TraceSink()).run();
+  assert.equal(liveSteps(scene).size, 0);
+  const [checked] = await exploreMachines(scene, Lesson);
+  assert.deepEqual(checked!.problems, []);
+  assert.equal(checked!.states, 2);
+  assert.equal(checked!.transitions, 2);
 });
 
 test('a guided demonstration keeps its testable rules without offering a second set of controls', async () => {
