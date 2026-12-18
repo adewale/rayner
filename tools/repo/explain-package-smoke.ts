@@ -487,7 +487,12 @@ try {
   await run(process.execPath, [cli, 'snapshots', 'my-explainer'], { cwd: folder });
   await writeFile(join(folder, 'describe.ts'), example);
   const walked = (await run(process.execPath, ['describe.ts'], { cwd: folder })).stdout;
-  assert.match(walked, /^Compare function: \(a, b\) => a - b · result: .+\n  changed: .*\bResult\b/m);
+  // A caption may span paragraphs. Keep the change list attached to this step.
+  const numericResult = walked.split(/^(?=Compare function: )/m)
+    .find(step => step.startsWith('Compare function: (a, b) => a - b · result: '));
+  assert.ok(numericResult, walked);
+  assert.match(numericResult, /result: The result is \[1, 9, 10\]/);
+  assert.match(numericResult.trimEnd(), /\n  changed: .*\bResult\b.*$/);
 
   console.log(
     'Package gate passed: one tested archive installed plainly, its entry points the only modules it exports and nothing outside its files; the command working from its bin link with PNG authoring and without the diagram add-on (an optional peer), which a diagram to capture asks for by its install line and which then replays morph edits; installed TypeScript consumer, every explainer, its tests and every recipe type-checked against the packed declarations, executable JS bin, external native author, settings, checks, the blank starter type-checked and its to-do list, see, build, optional score audio, describeExplainer and its REFERENCE example, notices, lettering on request, one compiled engine shared by the command and its scenes' +
