@@ -44,11 +44,11 @@ export function drawSocketCard(s: DrawContext, st: SocketState, at: CardOptions[
       ['readyState', st.ready],
       ['Event', st.event ?? '–'],
       ['Result', st.result ?? '–'],
-      ['Received in this test', messages(st.delivered)],
+      ['Test server got', messages(st.delivered)],
     ],
     { at, size: 0.28, width: 5.2, lit: { row } },
   );
-  for (const [field, key] of [['readyState', 'ready'], ['Event', 'event'], ['Result', 'result'], ['Received in this test', 'delivered']] as const)
+  for (const [field, key] of [['readyState', 'ready'], ['Event', 'event'], ['Result', 'result'], ['Test server got', 'delivered']] as const)
     keyed(drawn.values.get(field)!, `socket:${key}`);
   keyed(drawn.bar, 'socket:bar');
   return drawn;
