@@ -78,11 +78,11 @@ export default explain({
       title: 'How the sundial loses ten minutes',
       line: 'In each row, gold dots show successive days. Vertical ticks show the clock’s allowance.',
       caption: `The clock allows an extra 0.986° of turn per day. On 22 March the Sun advances just 0.905° east. On 21 June it advances 1.075°. That June excess of 0.089° costs about 21 seconds, at four minutes per degree.\n\nFollow the red arc from the ring on 21 June to the gold dot on 6 August. The daily losses shrink. On the last day the sundial even gains half a second. Add all 46 changes and it goes from 0.11 minutes ahead to 9.86 minutes behind.`,
-      stateAt: t => ({ ...circle, through: YEAR, day: 171 + Math.round(46 * t) }), runTime: 4.6,
+      stateAt: t => ({ ...circle, through: YEAR, day: 171 + 46 * t }), runTime: 4.6,
       draw: (st, c) => strides(c, st),
       describe: st => {
         const p = noon(st.day, st);
-        return `The ring marks 21 June at the top of the figure eight. The red arc covers ${st.day - 171} days through ${date(st.day)}. The gold dot shows the sundial ${Math.abs(p.minutes).toFixed(2)} minutes ${p.minutes < 0 ? 'behind' : 'ahead'} at clock noon.`;
+        return `The ring marks 21 June at the top of the figure eight. The red arc covers ${Number((st.day - 171).toFixed(2))} days through ${date(st.day)}. The gold dot shows the sundial ${Math.abs(p.minutes).toFixed(2)} minutes ${p.minutes < 0 ? 'behind' : 'ahead'} at clock noon.`;
       },
     });
     say('may', {

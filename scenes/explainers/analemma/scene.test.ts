@@ -81,7 +81,10 @@ test('the sundial adds 46 daily changes along the original figure eight, includi
       assert.ok(text.includes(date(day)) && text.includes(noon(day, circle).minutes.toFixed(2) + ' min'));
     },
   }).run();
-  assert.deepEqual([...days], Array.from({ length: 47 }, (_, i) => 171 + i));
+  assert.deepEqual([...days].filter(Number.isInteger), Array.from({ length: 47 }, (_, i) => 171 + i));
+  // At 30 fps each tenth of a second visits two intermediate positions and the next noon.
+  assert.equal(days.size, 46 * 3 + 1);
+  [...days].forEach((day, i) => assert.ok(Math.abs(day - (171 + i / 3)) < 1e-9));
   const gain = 60 * (noon(217, circle).minutes - noon(216, circle).minutes);
   assert.ok(Math.abs(gain - 0.5) < 0.1);
 });
