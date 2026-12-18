@@ -57,7 +57,7 @@ Keep the words, evidence, comparisons and available choices equal across present
 
 Try hiding the overview. If a reader now loses where they are, what fraction of the whole they see or how their action affects the larger system, the overview has a job. Check that both pictures pick out the same entity at the same instant and that the zoom or reference frame is intelligible. These are editorial prompts, never build conditions.
 
-See [the research and worked examples](evidence/reading-and-motion.md).
+See [the research and worked examples](https://github.com/adewale/rayner/blob/main/docs/evidence/reading-and-motion.md).
 
 ## Measuring Rayner’s central claim
 

@@ -13,8 +13,8 @@ export const PRODUCT = {
   /** The project's home, where every page's footer mark links (app/embed-share.ts). */
   home: HOME,
   /** The one summary and audience: README.md's opening paragraph is `${summary} ${audience}`, and the gallery's (test/explain-gallery.test.ts). */
-  summary: 'Rayner turns a tested model into an animated explanation.',
-  audience: 'Readers can step, scrub and try a move in one embeddable player.',
+  summary: 'Rayner turns a tested model and a story into an illustrated essay and an embeddable player.',
+  audience: 'Readers can compare two moments on the page, try a different move or watch the system change.',
   description: `Write a model and test it against the system it describes. Tell the story in TypeScript and choose what each picture reveals. Rayner animates the changes and records the state at each stop. A test can compare that trace with an independent prediction, even when the animation looks convincing. The result is ${PUBLISHES}.`,
   /** What a build publishes, as the description says it: catalog.json's `facts.publishes`. */
   publishes: PUBLISHES[0]!.toUpperCase() + PUBLISHES.slice(1) + '.',

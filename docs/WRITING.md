@@ -350,11 +350,11 @@ Run `check`. The scene still has its placeholders, so the failing test joins the
 <!-- check: model -->
 ```text
 rayner: This explainer still has placeholders, each marked TODO:. To do, in order:
-1. model.test.ts fails: the model sorts as Node sorts, with no compare function and with (a, b) => a - b ([10,9,1] with none · actual [ 1, 9, 10 ] · expected [ 1, 10, 9 ]); every array the live step reaches sorts as Node sorts it (Expected values to be strictly deep-equal · actual [ 1, 9, 10 ] · expected [ 1, 10, 9 ])
+1. model.test.ts fails: the model sorts as Node sorts, with no compare function and with (a, b) => a - b ([10,9,1] with none · actual [ 1, 9, 10 ] · expected [ 1, 10, 9 ]); every array the live step reaches sorts as Node sorts it (Expected values to be strictly deep-equal · actual [ 1, 9, 10 ] · expected [ 1, 10, 9 ]); the live step adds each number once, at the end of the array (Expected values to be strictly deep-equal · actual [ 1, 2, 9, 10, 100 ] · expected [ 1, 10, 100, 2, 9 ])
 2. scene.ts: step "start" still says TODO in its title and caption: draw the model's state and say what the picture shows
 ```
 
-Both tests that call the oracle fail. For `[10,9,1] with none`, the model put 9 before 10. Node put 10 before 9.
+All three tests fail. For `[10,9,1] with none`, the model put 9 before 10. Node put 10 before 9.
 
 For long comparisons, `check` shows the first difference visible in Node’s output and marks omissions with `…`. Run `node --test model.test.ts` in the scene folder for Node’s full report. If Node also shortens the values, compare the relevant field directly.
 
@@ -760,7 +760,7 @@ These are this repository's own numbers, from its Git history and pull requests.
 
 | Explainer | Grounding | script.md | model.ts | model.test.ts | scene.ts | picture.ts | Whole folder |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| sort-as-text (this guide) | live | 24 | 40 | 32 | 60 | 35 | 191 |
+| sort-as-text (this guide) | live | 24 | 40 | 38 | 61 | 35 | 198 |
 | galton-board | live | 30 | 115 | 140 | 175 | 140 | 765 |
 | float-sum | live | 30 | 177 | 175 | 181 | 58 | 794 |
 | unified-diff | live | 28 | 152 | 196 | 191 | 46 | 745 |
