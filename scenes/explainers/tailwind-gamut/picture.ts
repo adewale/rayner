@@ -120,7 +120,7 @@ export function frames(sum: Summary, screen: Space) {
 
 // ------------------------------------------------------------------ the radar and its side column
 // Each spoke uses its own colour's lightness and hue; the equal angles between spokes are a family
-// index, not a uniform hue scale. The share view (SHARE) starts at 50%, so its distances are not raw
+// index, not a uniform hue scale. The share view (SHARE) measures each radius as a fraction of the display limit, not raw
 // chroma. The theme's oklch lines are not listed on the page: the opening shows the chosen colour's line.
 // Radar-beta with a ring label on each ring. A 290 px canvas (radius 89 px rather than 120) keeps the
 // spoke and ring labels at least 14 px on a 1280 px stage when the chart fills the `main` region; the
@@ -138,8 +138,8 @@ export interface Scale {
 }
 /** Absolute chroma, 0 at the centre, rings 0.05 apart. */
 export const CHROMA: Scale = { min: 0, max: 0.35, ticks: 7 };
-/** Chroma as a percentage of an edge: 50 at the centre, rings 25 apart, so 100 is a ring. */
-export const SHARE: Scale = { min: 50, max: 150, ticks: 4 };
+/** Chroma as a percentage of an edge: start at zero and leave the 100% line to the reference curve. */
+export const SHARE: Scale = { min: 0, max: 160, ticks: 4 };
 /** The radar's Mermaid source: one spoke per family, labelled with its hue, and a curve per edge or palette. */
 export const radar = (all: readonly Row[], curves: readonly Curve[], scale: Scale) =>
   [

@@ -99,10 +99,10 @@ export default explain({
     say('share', {
       render: paintShare,
       title: `${stillLeads ? 'Yes' : 'No'}. As a share of its edge, ${sum.mostOfSrgb.family}-${shade} reaches ${pct(sum.mostOfSrgb.value)}`,
-      line: `The edge is now the 100 ring; ${sum.leastOfSrgb.family} has most room, at ${pct(sum.leastOfSrgb.value)}.`,
+      line: `The edge is now the 100% line; ${sum.leastOfSrgb.family} has most room, at ${pct(sum.leastOfSrgb.value)}.`,
       caption: `Rescale each spoke by dividing the written chroma by its own sRGB limit. Every limit lands at 100%. The same ${out} colours cross that ring. Every colour past it shows a ratio above one. The largest share goes to ${sum.mostOfSrgb.family} at ${pct(sum.mostOfSrgb.value)}${
         stillLeads ? '' : `. Its smaller overshoot takes a larger share because its limit is lower than ${sum.furthest.family}’s`
-      }.${level.length ? ` Rounding to one decimal puts ${listed(level)} level with it.` : ''} The centre is 50%, and the rings are 25 points apart.` });
+      }.${level.length ? ` Rounding to one decimal puts ${listed(level)} level with it.` : ''} The centre is zero. The 100% line sits halfway between the 80% and 120% rings.` });
     const near = sum.nearestP3;
     const nearOnSrgb = twOfSrgb.values[all.findIndex(r => r.family === near.family)]!;
     say('p3-edge', {
@@ -126,7 +126,7 @@ export default explain({
       say('p3-screen', {
         render: paintP3Screen,
         title: `On a Display P3 screen, all ${n} show as written`,
-        line: `Ring 100 is now the P3 edge; sRGB’s falls to ${pct(sum.srgbOfP3.lo.value)}–${pct(sum.srgbOfP3.hi.value)} of it.`,
+        line: `The 100% line is now the P3 edge; sRGB’s falls to ${pct(sum.srgbOfP3.lo.value)}–${pct(sum.srgbOfP3.hi.value)} of it.`,
         caption: `Back at the button, both lime and cyan fit as written. Even ${near.family}-${shade} goes from ${pct(nearOnSrgb)} of its sRGB limit to ${pct(near.value)} of its P3 limit. The denominator changed. The colour didn’t.\n\nAll ${n} colours fit this P3 model. That tells you the display’s range is sufficient. How closely a particular screen renders them also depends on its calibration.` });
     }
 
@@ -163,12 +163,12 @@ export default explain({
           : dy >= 0
             ? ['below', 'above']
             : ['above', 'below'];
-      const words = d.snapshot.parts.map((p) => p.id)
-        .filter((id) => id.startsWith('axis-label:') || id.startsWith('tick'))
+      const labelsAndDots = d.snapshot.parts.map((p) => p.id)
+        .filter((id) => id.startsWith('axis-label:') || id.startsWith('tick') || id.startsWith('dot:'))
         .map((id) => d.get(id).box())
         .filter((b): b is Box => !!b);
       const notes = canvas.shown.notes ?? [];
-      const taken = [...words, ...notes.map(note => d.notePicture(note.id, note.text, note).box()!)];
+      const taken = [...labelsAndDots, ...notes.map(note => d.notePicture(note.id, note.text, note).box()!)];
       const id = `dot:tw:${i}`;
       const overlap = (a: Box, b: Box) =>
         Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) *
@@ -243,7 +243,7 @@ export default explain({
       await compare(shareCurves);
       await onDot(sum.mostOfSrgb.family, pct(sum.mostOfSrgb.value));
       await onDot(sum.leastOfSrgb.family, pct(sum.leastOfSrgb.value));
-      await column(['Ring 100 is the sRGB edge.', 'Rings: 75, 100, 125 and 150% of the edge.']);
+      await column(['The 100% line is the sRGB edge.', 'Grid: 40, 80, 120 and 160% of the edge.']);
       canvas.state.ofSrgb = twOfSrgb.values;
 
       // ------------------------------------------------------------------ p3-edge
@@ -298,7 +298,7 @@ export default explain({
         if (sum.leastOfP3.family !== near.family) await onDot(sum.leastOfP3.family, pct(sum.leastOfP3.value));
         await column(
           [
-            'Ring 100 is now the Display P3 edge.',
+            'The 100% line is now the Display P3 edge.',
             'Each spoke is now a percentage of the P3 edge at that colour’s lightness and hue.',
           ],
         );

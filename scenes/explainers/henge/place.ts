@@ -85,6 +85,13 @@ function streetParts(st: StreetState, frame: Frame, paper: string, s: DrawContex
   // change between nights, not the Sun's path through the sky that evening.
   const markers = mode === 'compare' ? outlines.map((outline, i) => {
     const fill = new Circle({ radius: outline.width() / 2, fill: SUN, stroke: 'none' }).moveTo(outline.center());
+    // A fully occulted Sun has only its dashed outline. Keep the marker
+    // for interpolation but paint no disc behind the horizon or a wall.
+    const { half, far, height, eye } = street(st.metres);
+    const [x, y] = outline.center(), radius = outline.width() / 2;
+    const behindWall = Math.abs(x - frame.at[0]) - radius >= o.scale * half / far &&
+      y + radius <= horizonY + o.scale * (height - eye) / far;
+    if (behindWall || y + radius <= horizonY + rise) fill.setOpacity(0);
     return keyed(fill, `${key}:mark:${st.suns[i]!.key}`);
   }) : [];
   const g = new Group(sky, ...markers, ...skyline, keyed(new Group(ground, roadShape, ...wallShapes), `${key}:street`), ...outlines);

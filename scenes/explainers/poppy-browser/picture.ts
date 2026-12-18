@@ -258,7 +258,7 @@ export function drawWorld(w: World, s: DrawContext, shown: Shown): Group {
   const open = w.company.codes.find((r) => r.cookie === w.browser.join);
   if (open) parts.add(cookieHalf(s, { left: JOIN_AT[0] - HALF_W / 2, y: JOIN_AT[1], code: open.code }), 'shelf:join');
   if (w.browser.session) {
-    parts.add(new Group(cookie(s, { at: SESSION_AT, r: 0.44 }), seal(s, { at: [SESSION_AT[0] - 0.04, SESSION_AT[1] - 0.04], r: 0.2 })), 'shelf:session');
+    parts.add(new Group(cookie(s, { at: SESSION_AT, r: 0.44 }), seal(s, { at: [SESSION_AT[0] + 0.26, SESSION_AT[1] + 0.24], r: 0.2 })), 'shelf:session');
   }
 
   // Behind the counter: the codes example.com issued, as the stubs it keeps.
