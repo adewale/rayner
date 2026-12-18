@@ -167,7 +167,7 @@ export function survival(s: Round, { look: { ink } }: DrawContext) {
 // The same first toss and die roll occupy the same position in each grid.
 export function rollGrid(s: ReturnType<typeof sameRoll>, { look: { ink, soft } }: DrawContext) {
   const parts: Record<string, Mobject> = {
-    prior: label('First pick', -5.76, 1.71, soft),
+    prior: label('First pick', -5.76, 1.71, soft, 0.66),
   };
   for (const [index, rule] of (['coin', 'tickets'] as const).entries()) {
     const centre = -1.55 + index * 5.97;
@@ -175,7 +175,7 @@ export function rollGrid(s: ReturnType<typeof sameRoll>, { look: { ink, soft } }
     parts[rule + '-name'] = label(index ? 'Three tickets' : 'Second coin', centre, 2.67, ink, 0.7);
     const wins = s[rule].flat().filter(id => id === 'C').length;
     parts[rule + '-count'] = label(`C wins ${wins} of 12`, centre, -2.55, ink, 0.65);
-    for (let i = 0; i < 6; i++) parts[rule + '-die-' + i] = label(String(i + 1), x(i), 1.71, ink);
+    for (let i = 0; i < 6; i++) parts[rule + '-die-' + i] = label(String(i + 1), x(i), 1.71, ink, 0.66);
     s[rule].forEach((row, r) => {
       const y = 0.49 - 1.47 * r;
       if (!index) parts['prior-' + r] = label(s.prior[r]!, -5.76, y, ink, 0.83);

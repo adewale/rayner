@@ -195,7 +195,7 @@ export default explain({
           const angle = sky(st.latitude, june!.declination, st.afternoon!);
           return `June afternoon. The red dot marks ${st.city} as Earth carries it toward night. The gold Sun is ${angle.altitude.toFixed(1)}° above the horizon. On the dome the red street arc ends ${offWest(st.bearing)}. June’s sunset is ${offWest(june!.azimuth)}, December’s ${offWest(december!.azimuth)}.`;
         } });
-    say('sweep', { runTime: 4.5, stateAt: (t: number) => ({ ...start, longitude: start.longitude + 360 * t }),
+    say('sweep', { opening: ['henge-year'], runTime: 4.5, stateAt: (t: number) => ({ ...start, longitude: start.longitude + 360 * t }),
         title: 'Follow the sunset through a year', line: 'Follow the gold sunset point along the horizon.',
         caption: `${answer}. Now compare sunsets across a year. We look across the equator with north up. The little Sun shows the direction of sunlight. As Earth orbits, sunlight comes from farther north until June, then farther south. The boundary between day and night turns, and the sunset point on the dome changes with it. ${manhattan ? 'It passes the street, turns back in June and passes it again.' : 'It reaches the street near the March equinox, turns back in June and reaches it again near the September equinox.'} One fixed direction, crossed on the way out and on the way back. That gives your friend a second chance.`,
         draw: (st, ctx) => year(st, dayAt, ctx),

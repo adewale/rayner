@@ -64,13 +64,15 @@ export function drawMargin(marginRows: MarginRow[], { ink, emphasis, bad, soft }
   };
   const ys = marginRows.length === 1 ? [1.6] : [2.45, 0.78];
   const subjects = marginRows.map((r, i) => keyed(row(r, ys[i]!), `margin:${r.lifetime}`));
-  const shares = marginRows.map((r, i) =>
-    new Text(`30 days is ${ofLife(r.share, r.lifetime)}`, {
-      fontSize: 0.24,
+  const shares = marginRows.map((r, i) => {
+    // A lifetime shorter than the margin leaves room for the ratio on the bar's row.
+    const short = r.hours < FIXED_INTERVAL;
+    return new Text(short ? `30 days = ${r.share} × ${r.hours} hours` : `30 days is ${ofLife(r.share, r.lifetime)}`, {
+      fontSize: short ? size : 0.24,
       color: soft,
       anchor: 'end',
-    }).moveTo([xOfExpiry(-LIFETIMES['90d'].hours) - 0.35, ys[i]!], [1, 0]),
-  );
+    }).moveTo([xOfExpiry(short ? -FIXED_INTERVAL : -LIFETIMES['90d'].hours) - 0.35, ys[i]!], [1, 0]);
+  });
   return keyed(new Group(...subjects, ...shares), 'margin');
 }
 

@@ -160,7 +160,7 @@ export function drawLookup({ size, bits, owners, stored, query }: Filter & { que
   const { word, locations, maybe } = query;
   // Highlight the positions before the reader commits, but reserve red zeros for the reveal.
   const grid = drawBits(s, bits, detail ? [] : owners, locations, j => detail !== 'predict' && !bits[j] && locations.includes(j));
-  return filterPicture(s, grid, detail ? new Group(label(s, 'Stored bits without contributor colours', { at: [0, 2.7], size: 0.6 })) : takenLabel(s, size, false, stored),
+  return filterPicture(s, grid, detail ? new Group(label(s, 'Stored bits without contributor colours', { at: [0, 2.7], size: 0.66 })) : takenLabel(s, size, false, stored),
     `Lookup ${word}: bits ${locations.join(', ')}`,
     detail === 'predict' ? `Maybe or definitely not for ${word}?` : maybe ? `maybe > database: ${query.stored ? 'taken' : 'not taken'}` : skip);
 }

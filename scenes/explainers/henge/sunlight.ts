@@ -47,7 +47,7 @@ export function sunlight({ latitude, declination, hourAngle }: Lighting, s: Draw
     new Line(at(latitude, 0), at(latitude, 180), { stroke: '#86301a', strokeWidth: 0.046 }),
     keyed(circle(here, 0.14, city, '#ffffff'), 'light-city'),
     new Line([x, y + radius], [x, y + radius + 0.34], { stroke: ink, strokeWidth: 0.04 }),
-    label(s, 'N', { at: [x + 0.4, 2.63], color: ink }),
-    label(s, name, { at: [4.76, -1.00], color: ink }));
+    label(s, 'N', { at: [x + 0.4, 2.63], size: 0.66, color: ink }),
+    label(s, name, { at: [4.76, -0.87], size: 0.66, color: ink }));
   return keyed(g, 'henge-light');
 }

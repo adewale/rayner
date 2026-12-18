@@ -321,9 +321,14 @@ export default explain({
       const reportBelow = (slot: 'wrong' | 'right') =>
         (state: MermaidState) => {
           const { report, hit: { node }, miss } = having(state, 'comparison').comparison[slot];
-          const tool = block(['Tool report', `ok: ${report.ok}   warnings: ${report.warnings.length}`], 0.34);
-          const tests = block(['Our cache tests', `Hit  → ${node}: ${node === 'Reply' ? 'pass' : 'fail'}`,
-            `Miss → ${miss.node}: ${miss.node === 'Database' ? 'pass' : 'fail'}`], 0.34);
+          const section = (title: string, ...rows: string[]) => new Group(
+            ...[title, ...rows].map((text, i) => new Text(text, {
+              fontSize: 0.4, weight: i ? 'normal' : 'bold', color: i ? s.look.ink : s.look.emphasis,
+            }).moveTo([0, -i * 0.62], [-1, 0])),
+          );
+          const tool = section('Tool report', `ok: ${report.ok}   warnings: ${report.warnings.length}`);
+          const tests = section('Our cache tests', `Hit  → ${node}: ${node === 'Reply' ? 'pass' : 'fail'}`,
+            `Miss → ${miss.node}: ${miss.node === 'Database' ? 'pass' : 'fail'}`);
           const panel = new Group(...stack(tool, tests));
           panel.moveTo([slot === 'wrong' ? leftBox[2] : rightBox[0], regionBox('bottom')[3]], [slot === 'wrong' ? 1 : -1, 1]);
           return keyed(panel, `mermaid-report-${slot}`);

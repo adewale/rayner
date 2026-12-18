@@ -164,7 +164,7 @@ export default explain({
     };
     const drawEntries = (st: typeof renamedFiles, drawing: DrawContext) => table(drawing, ['File', 'Mode', 'Blob', 'Tree', 'Commit'],
         st.rows.map(r => ({ key: r.file + r.mode, cells: [r.file, r.mode, short(r.blob), short(r.tree), short(r.commit)] })),
-        { key: 'rename-ids', columns: { left: -7.5, right: 7.5 }, at: [0, 1.5], gap: 1.5, size: 0.56 });
+        { key: 'rename-ids', columns: { left: -7.5, right: 7.5 }, at: [0, 1.5], gap: 1.5, size: 0.66 });
     const executable = secondCommit('mode');
     const mode = treeOf(executable.repo, executable.t2).entries[0]!;
     say('rename', {

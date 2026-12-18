@@ -118,14 +118,14 @@ function compass(s: DrawContext, vp: Viewpoint, o: SeenOptions, side: Side): Tex
   const c = project([0, 0, 0], vp, 1, o).at;
   return ([['N', 0], ['S', 180], ['W', 270]] as const).map(([name, az]) => {
     const p = project(azAlt(az, 0, side), vp, 1, o).at, dx = p[0] - c[0], dy = p[1] - c[1], h = Math.hypot(dx, dy) || 1;
-    return label(s, name, { at: [p[0] + (dx / h) * 0.36, p[1] + (dy / h) * 0.36], color: MUTED, size: TYPE.small });
+    return label(s, name, { at: [p[0] + (dx / h) * 0.36, p[1] + (dy / h) * 0.36], color: MUTED, size: 0.62 });
   });
 }
 /** Where the horizon's name goes: beside the horizon's southern end, outside the dome. */
 const horizonLabelAt = (): Vec => { const p = project(azAlt(205, 0, 'outside'), DOME_VIEW, 1, DOME).at; return [p[0] + 1.3, p[1] - 1.50]; };
 /** The street's name, beside its circle low on its western side, where the sky is clear of the day's paths. */
 const streetName = (s: DrawContext, bearing: number, key: string) =>
-  keyed(new Group(nameAt(s, 'Street', azAlt(bearing, 16, 'outside'), DOME_VIEW, DOME, [-0.22, 0], 1, SUMMER)), key);
+  keyed(new Group(nameAt(s, 'Street', azAlt(bearing, 16, 'outside'), DOME_VIEW, DOME, [-0.22, 0], 1, SUMMER, 0.62)), key);
 
 /** The sky step: December's, the equinox's and June's paths on the dome, each ending at its sunset, with the street's vertical circle. */
 export function dome(st: SkyState, s: DrawContext): Group {
@@ -133,7 +133,9 @@ export function dome(st: SkyState, s: DrawContext): Group {
   const parts: Part[] = [ground, horizon];
   st.days.forEach((d, i) => parts.push(...dayParts(`henge-dome:${DAY_NAMES[i]!.toLowerCase()}`, d, DAY_COLORS[i]!, side)));
   parts.push(street(st.bearing), axis(st.latitude), pole(st.latitude));
-  st.days.forEach((d, i) => parts.push(marker(`henge-dome:sunset:${i}`, sunsetOf(d, side), DAY_COLORS[i]!, 3.6)));
+  // June has its own moving Sun. It arrives at the June sunset point,
+  // where it would completely obscure a second, stationary marker.
+  st.days.slice(0, 2).forEach((d, i) => parts.push(marker(`henge-dome:sunset:${i}`, sunsetOf(d, side), DAY_COLORS[i]!, 3.6)));
   const june = st.days[2]!;
   const hourAngle = st.afternoon ?? june.hourAngle;
   const current = sky(st.latitude, june.declination, hourAngle);
@@ -182,11 +184,11 @@ export function year(st: YearState, dayAt: DayAt, s: DrawContext): Group {
     marker('henge-year:sunset', sunsetOf(today, side), SUN, 3.6)];
   const picture = seenFrom({ body: DOME_BODY, parts }, vp, { ...DOME, key: 'henge-year:seen' });
   return keyed(new Group(picture, ...compass(s, vp, DOME, side), streetName(s, st.bearing, 'henge-year-street'),
-    nameAt(s, 'Pole', poleOf(st.latitude, side), vp, DOME, [-0.18, 0], 1, INK, TYPE.small),
+    nameAt(s, 'Pole', poleOf(st.latitude, side), vp, DOME, [-0.18, 0], 1, INK, 0.62),
     sunlight(today, s, Math.abs(today.declination) < 1e-6 ? 'At the equinox' : today.declination < 0 ? 'South pole lit' : 'North pole lit'),
-    keyed(new Group(label(s, 'Gold band:', { color: SUN, size: TYPE.small }).moveTo([2.3, -1.65], [-1, 0]),
-      label(s, 'the sunsets so far', { color: SUN, size: TYPE.small }).moveTo([2.3, -2.3], [-1, 0]),
-      label(s, `Street crossings: ${crossed}`, { color: SUMMER, size: TYPE.small }).moveTo([2.3, -3.25], [-1, 0])), 'henge-year-count'),
+    keyed(new Group(label(s, 'Gold band:', { color: SUN, size: 0.62 }).moveTo([1.95, -1.65], [-1, 0]),
+      label(s, 'the sunsets so far', { color: SUN, size: 0.62 }).moveTo([1.95, -2.45], [-1, 0]),
+      label(s, `Street crossings: ${crossed}`, { color: SUMMER, size: 0.62 }).moveTo([1.95, -3.25], [-1, 0])), 'henge-year-count'),
   ), 'henge-year');
 }
 

@@ -35,8 +35,8 @@ export function scorePicture(s: DrawContext, clips: PlottedClip[], look: Look = 
     const action = clip.notes.some(n => n.at < BAR && n.at + n.duration > BAR)
       ? 'Hold' : clip.notes.some(n => !Number.isInteger(n.at)) ? 'Cut' : 'Even';
     const row = new Group(
-      label(s, clip.id.toUpperCase(), { at: [-7.05, base + 1.04], size: 0.65 }),
-      keyed(label(s, action, { at: [-7.05, base + 0.4], size: 0.56 }), `action-${clip.id}`),
+      label(s, clip.id.toUpperCase(), { at: [-7.05, base + 1.26], size: 0.68 }),
+      keyed(label(s, action, { at: [-7.05, base + 0.4], size: 0.67 }), `action-${clip.id}`),
     );
     keyed(row, `score-${clip.id}`);
     if (!look.bare)
@@ -83,7 +83,7 @@ export function scorePicture(s: DrawContext, clips: PlottedClip[], look: Look = 
   });
   // One footer line for every step, clear of B's notes and of its onset dots.
   const y = -3.75;
-  if (look.footer) figure.add(keyed(label(s, look.footer, { at: [0.6, y], color: s.look.soft, size: 0.66 }), 'score-footer'));
+  if (look.footer) figure.add(keyed(label(s, look.footer, { at: [0.6, y], color: s.look.soft, size: 0.67 }), 'score-footer'));
   else figure.add(label(s, 'Bar 1: four beats', { at: [-2.7, y], color: s.look.soft, size: 0.7 }), label(s, 'Bar 2: four beats', { at: [4.0, y], color: s.look.soft, size: 0.7 }));
   return figure;
 }

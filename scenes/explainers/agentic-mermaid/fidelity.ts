@@ -34,9 +34,9 @@ export async function check(trace: TraceOf<typeof MermaidExplainer>, values: Rec
   });
   {
     const shown = pictureWordsAt(trace, 'meaning').full.replace(/\s+/g, ' ');
-    assert.equal(shown.split('1: Tool report; 2: ok: true warnings: 0').length - 1, 2, shown);
-    assert.ok(shown.includes('1: Our cache tests; 2: Hit → Database: fail; 3: Miss → Reply: fail'), shown);
-    assert.ok(shown.includes('1: Our cache tests; 2: Hit → Reply: pass; 3: Miss → Database: pass'), shown);
+    assert.equal(shown.split('Tool report; ok: true warnings: 0').length - 1, 2, shown);
+    assert.ok(shown.includes('Our cache tests; Hit → Database: fail; Miss → Reply: fail'), shown);
+    assert.ok(shown.includes('Our cache tests; Hit → Reply: pass; Miss → Database: pass'), shown);
   }
   // The default scenario deletes the swapped labels to show what the verifier does flag.
   if (values.edit === 'swapped') assertStepState(trace, 'flagged', { report: { ...clean, warnings } });

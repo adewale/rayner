@@ -102,7 +102,7 @@ export const copiesPicture = (st: { copies: CopiesState }, s: DrawContext) => {
     const shown = c.meetings;
     const cancelled = shown.filter(m => m.cancelled).length;
     const attending = counted(shown.length - cancelled, 'meeting');
-    const summary = cancelled ? `${counted(cancelled, 'stored cancellation')} · ${attending} to attend` : attending;
+    const summary = cancelled ? `${cancelled} cancelled · ${attending}` : attending;
     const parts: (Text | Rectangle)[] = [text(`${name} · ${summary}`, WEEK, s.look.ink, [0, top], undefined, 'bold')];
     const cell = 1.14,
       gap = 0.06;

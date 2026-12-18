@@ -16,7 +16,7 @@ import { Group, Rectangle, Circle, VMobject, Arrow, keyed } from '../../../src/i
 import type { Vec } from '../../../src/index.ts';
 import type { Part, Vec3, Viewpoint, SeenOptions } from '../../../explain/geo.ts';
 import { seenFrom, project, circleOn, greatArc, latLon, toLatLon } from '../../../explain/geo.ts';
-import { TYPE, label } from '../../../explain/drawing.ts';
+import { label } from '../../../explain/drawing.ts';
 import type { DrawContext } from '../../../explain/drawing.ts';
 import { LAND } from './land.ts';
 import { REFRACTION, TILT, along } from './model.ts';
@@ -25,8 +25,8 @@ import { sunlight, type Lighting } from './sunlight.ts';
 import type { Canyon } from './sky.ts';
 
 const rad = Math.PI / 180;
-/** Label size: the drawing kit's floor, 12.5 px on a 358 px phone stage showing the whole picture. */
-const NAME = TYPE.small;
+/** Keep the street and the locator globe in the same opening on a 320 px phone. */
+const NAME = 0.66;
 /** The globe's labels: large enough that a phone's opening holds the globe and its key together. */
 const BIG = 0.6;
 
@@ -96,11 +96,11 @@ function streetParts(st: StreetState, frame: Frame, paper: string, s: DrawContex
       let row = ends.findIndex((end) => x - w / 2 > end + 0.2);
       if (row < 0) row = ends.push(-Infinity) - 1;
       ends[row] = x + w / 2;
-      g.add(keyed(words.moveTo([x, horizonY - 0.72 - row * 0.6]), `${key}-name:${d.key}`));
+      g.add(keyed(words.moveTo([x, horizonY - 0.72 - row * 0.8]), `${key}-name:${d.key}`));
     }
   }
   if (st.aside) {
-    const off = st.aside.azimuth - st.bearing, side = off < 0 ? -1 : 1, y = bottom + 0.42;
+    const off = st.aside.azimuth - st.bearing, side = off < 0 ? -1 : 1, y = box[3] - 0.48;
     const edge = side < 0 ? left : right;
     g.add(keyed(new Group(new Arrow([edge - side * 0.95, y], [edge - side * 0.12, y], { stroke: SUN, strokeWidth: 0.05 }),
       label(s, `${st.aside.name}: ${Math.abs(off).toFixed(1)}° ${side < 0 ? 'left' : 'right'}`, { color: SUN, size: NAME }).moveTo([edge - side * 1.1, y], [side, 0])), `${key}-aside`));
