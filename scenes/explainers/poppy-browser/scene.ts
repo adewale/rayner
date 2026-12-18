@@ -78,7 +78,7 @@ export default explain({
   ...POPPY_STAGE,
   model: (options): World => start(SIGN_INS[options.signin]!),
   shown: { ...SHOWN_START } as Shown & { logins?: boolean },
-  draw: drawWorld, describe: (w, shown) => shown.logins ? sayLogins() : sayWorld(w, shown),
+  draw: drawWorld, describe: (w, shown) => shown.logins ? sayLogins(w) : sayWorld(w, shown),
   events: JOIN_EVENTS,
   labels: {
     fetch: 'Fetch a help page', load: 'Open the join page', authorize: 'Authorize the code', submit: 'Submit the form',
@@ -242,7 +242,7 @@ export default explain({
     });
 
     say('logins', {
-      shown: { attacker: false, logins: true }, draw: (_, drawing) => drawLogins(drawing),
+      shown: { attacker: false, logins: true }, draw: drawLogins,
       title: 'What if the browser was already signed in?',
       kind: 'detail',
       line: 'Watch what happens to the older login.',

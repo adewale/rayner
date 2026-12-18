@@ -347,24 +347,38 @@ function miniWindow(s: DrawContext, at: Vec, cell: Cell, name?: string): Group {
   return new Group(...items);
 }
 
+// The guided browser started with no login. A refused key and a missing key
+// both lead to the same visit, regardless of the agent's original sign-in.
+function loginRow(w: World): number {
+  if (w.last?.event !== 'browse') return -1;
+  const visit = w.last.visit;
+  return ROWS.findIndex(r => r.before === null && r.key === visit.account);
+}
+
 /** The spec's table as four rows of windows, computed from the model's joinEffect. */
-export function drawLogins(s: DrawContext): Group {
+export function drawLogins(w: World, s: DrawContext): Group {
+  const row = loginRow(w);
   const parts = keyedParts();
   ['before', 'join', 'while joined', 'sign-in ends'].forEach((head, i) => parts.add(label(s, head, { at: [COLUMN_X[i]!, 3.75], bold: true }), `logins:head:${i}`));
   ROWS.forEach((r, i) => {
     const y = TABLE_ROW_Y[i]!, effect = joinEffect(r.before, r.key);
+    if (i === row) parts.add(new Rectangle({
+      width: 14.4, height: 1.41, stroke: TONE.ink, strokeWidth: STROKE.fine, fill: 'none', cornerRadius: RADIUS.panel,
+    }).moveTo([0, y]), 'logins:current');
     parts.add(miniWindow(s, [COLUMN_X[0], y], { tag: r.before, scoped: false }, i === 3 ? 'A or B' : undefined), `logins:${i}:before`);
     parts.add(ticket(s, { at: [COLUMN_X[1], y], keyTeeth: r.key ? 3 : null }), `logins:${i}:join`);
     parts.add(miniWindow(s, [COLUMN_X[2], y], cellOf(effect.whileJoined)), `logins:${i}:while`);
     parts.add(miniWindow(s, [COLUMN_X[3], y], cellOf(effect.afterSignInEnds)), `logins:${i}:after`);
   });
-  parts.add(label(s, 'a key replaces the old login; no key leaves it', { at: [0, -3.55], color: TONE.soft }), 'logins:rule');
+  parts.add(label(s, row < 0 ? 'A key replaces the old login. No key leaves it alone.'
+    : `Your join is row ${row + 1}. A key replaces the old login.`, { at: [0, -3.55], color: TONE.soft }), 'logins:rule');
   return parts.group();
 }
 
-export function sayLogins(): string {
+export function sayLogins(w: World): string {
+  const row = loginRow(w);
   const say = (v: Visit) => (v.via === 'session' ? `signed in to ${v.account} with the token’s scopes` : v.account ? `logged in as ${v.account}` : 'not logged in');
-  return `What a join does to a login the browser already had, row by row. ${ROWS.map((r, i) => {
+  return `What a join does to a login the browser already had, row by row. ${row < 0 ? '' : `Your join is row ${row + 1}. `}${ROWS.map((r, i) => {
     const e = joinEffect(r.before, r.key);
     return `${i + 1}: before, ${i === 3 ? 'logged in as A or B' : r.before ? `logged in as ${r.before}` : 'not logged in'}; a join ${r.key ? `with a key for ${r.key}` : 'without a key'}; while joined, ${say(e.whileJoined)}; when the Session’s sign-in ends, ${say(e.afterSignInEnds)}.`;
   }).join(' ')}`;
