@@ -11,7 +11,7 @@ export function drawCache(s: DrawContext, policy: Policy, state: Cache): Group {
   const victim = policy === 'lru' ? SLOTS - 1 : 0;
   say(!revealed ? 'Newest → oldest' : policy === 'lru' ? 'Newest → drop oldest' : 'Drop newest → oldest', 1.88, 0.58, 'direction');
   for (let i = 0; i < SLOTS; i++) g.add(tile(s, state.order[i] ?? '–', { at: [x + (i - (SLOTS - 1) / 2) * 1.65, 0.86], width: 1.4, height: 1.15, size: 0.85, active: revealed && i === victim, key: `${policy}:slot:${i}` }));
-  say(`Hits ${state.hits} · misses ${state.misses}`, -0.1, 0.56, 'counts');
+  say(`Hits ${state.hits} · misses ${state.misses}`, -0.1, 0.60, 'counts');
   say(`Evicted: ${state.evicted ?? 'none'}`, -0.82, 0.56, 'evicted');
   say(state.hit === null ? 'Empty cache' : state.hit ? 'Last request: hit' : 'Last request: miss', -1.54, 0.56, 'outcome');
   return g;
@@ -21,15 +21,15 @@ export function drawRequests(s: DrawContext, state: Comparison): Group {
   const g = new Group();
   // Replay only the visible prefix. A future reuse is unknown until the reader requests it.
   let prefix = initial();
-  const cell = (value: string, x: number, y: number, key: string) =>
-    keyed(label(s, value, { at: [x, y], size: 0.56 }), key);
-  const requests = new Group(cell('Requests:', -6.1, -2.32, 'requests:label'));
+  const cell = (value: string, x: number, y: number, key: string, size = 0.56) =>
+    keyed(label(s, value, { at: [x, y], size }), key);
+  const requests = new Group(cell('Requests:', -6.1, -2.32, 'requests:label', 0.60));
   g.add(keyed(requests, 'cache:requests'), cell('LRU drops', -6.1, -3.06, 'lru:drops'), cell('MRU drops', -6.1, -3.8, 'mru:drops'));
   // The three initial fills need little space. The remaining columns
   // have to accommodate a victim and even a two-digit reuse position.
   const columns = state.history.map((key, i) => {
     prefix = request(prefix, key);
-    const heading = cell(key, 0, -2.32, `request:${i}`);
+    const heading = cell(key, 0, -2.32, `request:${i}`, 0.60);
     requests.add(heading);
     const column = [heading];
     for (const policy of ['lru', 'mru'] as const) {

@@ -85,6 +85,8 @@ function currentEdit(edit: Edit): Edit {
     return { ...edit, find: shift(edit.find), replace: shift(edit.replace) };
   };
   switch (id) {
+    case 'sign-in-tokens-over-labels':
+      return { ...edit, find: edit.find.replace('s.drawing', 'drawing'), replace: edit.replace.replace('s.drawing', 'drawing') };
     case 'sign-in-poll-over-card': return { ...edit, find: edit.find.replace(/^  /gm, '') };
     case 'sign-in-password-hand-and-flight':
     case 'sign-in-tag-over-scopes': return indent(4);

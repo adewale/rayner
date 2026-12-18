@@ -239,6 +239,7 @@ export default explain({
       },
     }[symbol];
     say('stack', {
+      opening: ['periodic-width:s', 'periodic-width:d', 'periodic-width:p', 'periodic-width:f'],
       match: samePlace, staged: false, runTime: 2.4,
       title: 'Stack runs of one length in the same columns',
       line: 'Three dots mark helium above beryllium on the left and neon on the right.',

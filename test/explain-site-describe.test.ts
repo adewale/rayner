@@ -41,7 +41,7 @@ test('site:export copies each explainer\'s describe.json from demos:build as <id
     assert.ok(llms.indexOf('## Explainers') < llms.indexOf('## How these are made'));
     assert.match(
       llms,
-      /^- \[How does a ring buffer reuse storage\?\]\(\/projects\/rayner\/ring-buffer\): The simplest queue keeps its values in order in an array\. JSON: \[ring-buffer\.json\]\(\/projects\/rayner\/ring-buffer\.json\)$/m,
+      /^- \[How does a ring buffer reuse storage\?\]\(\/projects\/rayner\/ring-buffer\): Five print jobs are waiting in an array\. JSON: \[ring-buffer\.json\]\(\/projects\/rayner\/ring-buffer\.json\)$/m,
     );
     assert.match(llms, /^## How these are made\n\n- \[[^\]]+\]\(\/projects\/rayner\/glyph\): .+ JSON: \[glyph\.json\]\(\/projects\/rayner\/glyph\.json\)$/m);
     // The collection's lists sit between markers that name its path.

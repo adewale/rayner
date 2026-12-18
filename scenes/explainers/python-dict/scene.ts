@@ -84,7 +84,7 @@ export default explain({
       },
     };
     say('broken', {
-      ...rules, send: replay, live: false,
+      ...rules, send: replay, live: true,
       title: 'The fruit is still there',
       line: `The search for ${key} starts at slot 0, reads never used, and stops.`,
       caption: `Suppose deletion leaves slot 0 looking as if it had never been used. Now ask for key ${key}.\n\nA lookup starts where insertion started. If slot 0 had always been empty, key ${key} would have gone there when you inserted it. There would be no reason to look any further. So the lookup reports KeyError without reaching slot ${home}. Entry ${entry} still holds ${value}.`,

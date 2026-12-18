@@ -16,9 +16,9 @@ const FLOW_W = 3.4,
   BAR_H = 0.42,
   FLOW_TEXT = 0.3;
 // Short enough for a phone's opening view to hold one whole panel at a readable size.
-const LB_Y = 1.2,
+const LB_Y = 0.90,
   NODE_Y = -0.2,
-  POD_Y = -1.6;
+  POD_Y = -1.30;
 /** A band from [a0, a1] at height ya down to [b0, b1] at yb, its sides eased into vertical at both ends. */
 function band(a0: number, a1: number, ya: number, b0: number, b1: number, yb: number, color: string) {
   const m = (ya + yb) / 2;
@@ -52,11 +52,11 @@ export function flowPanel(counts: readonly number[], policy: Policy, flow: FlowS
   const podX = new Map<string, number>();
   counts.forEach((c, j) => pods.filter((p) => p.node === j).forEach((p, i) => podX.set(p.id, nodeX[j]! + (i - (c - 1) / 2) * 0.95)));
   const parts: Mobject[] = [];
-  // The policy's name sits left of the load balancer, with "this scenario" under it for the scenario's own policy.
+  // The policy's name sits left of the load balancer, with "selected" under it for the scenario's own policy.
   const nameAt: [number, number] = [cx - FLOW_W / 2 - 0.2, LB_Y + BAR_H / 2];
   const title = new Group(text(POLICY[policy], ink, 0.34, true).moveTo(nameAt, [1, 0]));
-  if (mine) title.add(text('this scenario', ink).moveTo([nameAt[0], nameAt[1] - 0.42], [1, 0]));
-  title.add(text('Expected shares · equal weight per healthy node').moveTo([cx, LB_Y + 0.88]));
+  if (mine) title.add(text('selected', ink).moveTo([nameAt[0], nameAt[1] - 0.42], [1, 0]));
+  title.add(text('Equal weight per healthy node').moveTo([cx, LB_Y + 0.88]));
   // Load balancer bar, its bottom cut into one segment per node, in node order.
   const lb = new Group(box(cx - FLOW_W / 2, cx + FLOW_W / 2, LB_Y, ink), text('Load balancer', paper).moveTo([cx, LB_Y + BAR_H / 2]));
   let lbAt = cx - FLOW_W / 2;

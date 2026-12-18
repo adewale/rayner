@@ -13,18 +13,18 @@ import {liveSubjects,reviewLiveStates} from '../../tools/lib/explain-live-review
 import {REVIEW_VIEWPORTS} from '../../tools/lib/review-sizes.ts';
 import {SPACE,TONE} from '../../scenes/explainers/lib/poppy-kit.ts';
 
-test('Poppy refusal service keys and rail clear all nine resting steps and eight live histories at390,1180 and framed390; original Sign in and Re-sign heights lose glyph cores',
+test('Poppy refusal service keys and rail clear all ten resting steps and eight live histories at390,1180 and framed390; original Sign in and Re-sign heights lose glyph cores',
   {skip:!process.env.EXPLAIN_BROWSER&&'set EXPLAIN_BROWSER=1 for actual refusal rail reader checks'},async()=>{
   const directory=await mkdtemp(join(tmpdir(),'rayner-refusal-rail-')),browser=await launch();
   let server:Awaited<ReturnType<typeof serve>>|undefined;
   try{
     const project=await collectProject('scenes/explainers/poppy-refusals',{capture:false,write:false}),subjects=await reviewSubjects(project);
-    assert.equal(project.scenarios.length,1);const scenario=project.scenarios[0]!;assert.equal(scenario.trace.steps.length,9);
+    assert.equal(project.scenarios.length,1);const scenario=project.scenarios[0]!;assert.equal(scenario.trace.steps.length,10);
     await buildExplainer(project,join(directory,'scene.html'));await buildLoader(join(directory,'loader.js'));server=await serve(directory,0,'scene.html');
     const page=await browser.newPage({reducedMotion:'reduce'}),url=server.url+'/scene.html';
     try{
       const standalone=await reviewStoryScenario(page,url,scenario,subjects),framed=await reviewStoryScenario(page,url,scenario,subjects,undefined,undefined,true);
-      assert.equal(standalone.length,18);assert.equal(framed.length,9);
+      assert.equal(standalone.length,20);assert.equal(framed.length,10);
       const histories=await liveSubjects(scenario);
       assert.equal(histories.length,8);assert.ok(histories.some(history=>JSON.stringify(history.sent)==='["mcp"]'));assert.ok(histories.some(history=>JSON.stringify(history.sent)==='["old-copy","answer"]'));
       const live=await reviewLiveStates(page,url,scenario,histories),framedLive=await reviewLiveStates(page,url,scenario,histories,undefined,true);

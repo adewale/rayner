@@ -74,6 +74,7 @@ export default explain({
         : `On ${repeat.join(' ')}, ${policies.map(p => `${p.toUpperCase()} hits on ${listed(hits(p)) || 'no requests'}`).join('. ')}.`;
     const limit = requests.length + 3;
     say('try', {
+      opening: ['lru:counts', 'mru:counts', 'cache:requests'],
       ...rules, send: repeat, live: true,
       bound: st => st.history.length >= limit ? `This comparison stops after ${numberWord(limit)} requests; Undo or Reset to try another continuation` : undefined,
       title: winner === 'Tie' ? 'Both policies have the same number of hits'

@@ -85,7 +85,7 @@ export function sayWorld(w: World): string {
   const sent = !last ? 'Nothing has been sent.'
     : last.kind === 'discover' ? `The agent read the Company’s poppy.json, which lists ${last.channels.length} channels and where to sign in.`
     : last.kind === 'sign-in' ? `You signed in on the Company’s own page and approved ${scopesOf(last.granted)}; a key went to the agent.`
-    : last.kind === 'revoke' ? `Sign-out succeeded (200). Shop predictions before and after sign-out. ${orderPredictions(w).join('. ')}.`
+    : last.kind === 'revoke' ? `Sign-out succeeded (200). The agent revoked its refresh token. Shop predictions before and after sign-out. ${orderPredictions(w).join('. ')}.`
     : `${last.by === 'thief' ? 'A thief' : 'The agent'} sent ${OPERATIONS[last.op].method} ${OPERATIONS[last.op].path} on the ${LANE_NAME[lane_(OPERATIONS[last.op].channel)]} lane, with a seal signed by ${last.by === 'thief' ? THIEF.name : AGENT.name} and ${
         last.token ? (last.by === 'thief' ? 'the agent’s copied key' : `a key for ${scopes}`) : 'no key'
       }; the Company answered ${last.answer.status}${last.answer.error ? ` ${last.answer.error}` : ''}${last.answer.needs ? `, naming ${last.answer.needs}` : ''}, and the ticket ${

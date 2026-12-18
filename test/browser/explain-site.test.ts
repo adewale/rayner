@@ -57,7 +57,7 @@ test(
       });
       const files = await readdir(site, { recursive: true });
       assert.ok(files.includes('python-dict/marker.png'));
-      for (const step of ['blob', 'tree', 'commit', 'change', 'head', 'rename']) {
+      for (const step of ['blob', 'tree', 'commit', 'change', 'head', 'rename', 'mode']) {
         assert.ok(files.includes(`exgit/${step}.png`));
         assert.ok(files.includes(`exgit/${step}.html`));
       }
@@ -73,7 +73,7 @@ test(
       assert.ok(index.includes('exgit.html?change=add&amp;step=blob'));
       assert.ok(!index.includes('periodic-groups.png'));
       const page = await readFile(join(site, 'exgit.html'), 'utf8');
-      assert.match(page, /<meta name="rayner:share-steps" content="blob tree commit change head rename">/);
+      assert.match(page, /<meta name="rayner:share-steps" content="blob tree commit change head rename mode">/);
       const headers = await readFile(join(folder, 'export/_headers'), 'utf8');
       assert.ok(
         headers.includes('/projects/rayner/exgit') &&

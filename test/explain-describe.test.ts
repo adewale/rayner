@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { adoptExplainer } from '../explain/project.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { traceScene, describeExplainer, withSettings, loadProject, loadSnapshots } from '../explain/testing.ts';
@@ -150,8 +152,12 @@ test('a step\'s resting picture has one text drawing: rayner check\'s restingFra
 });
 
 test('a scene with diagrams describes from its pinned snapshots, scenario by scenario, and fails without them', async () => {
-  const snapshots = await loadSnapshots('scenes/explainers/oauth-pkce');
-  const d = await describeExplainer(OauthPkce as ExplainerClass, { snapshots, drawings: false });
+  const folder = 'scenes/explainers/oauth-pkce';
+  // Bind the narrative's script independently of the snapshots under test.
+  class Lesson extends OauthPkce {}
+  adoptExplainer(Lesson, folder + '/scene.ts', await readFile(folder + '/script.md', 'utf8'), folder);
+  const snapshots = await loadSnapshots(folder);
+  const d = await describeExplainer(Lesson as ExplainerClass, { snapshots, drawings: false });
   assert.deepEqual(d.settings.map((s) => s.id), ['attacker']);
   assert.equal(d.scenarios.length, 2);
   const steps = (attacker: string) => d.scenarios.find((c) => c.values.attacker === attacker)!.steps.map((s) => s.step);
@@ -161,9 +167,9 @@ test('a scene with diagrams describes from its pinned snapshots, scenario by sce
   assert.ok(d.scenarios.every((c) => c.steps.every((s) => s.drawing === undefined)), 'drawings: false leaves them out');
   assert.ok(d.scenarios[0]!.steps.some((s) => /Sequence diagram/.test(s.picture)), 'diagrams are described in words');
   // Same answer as binding the snapshots by hand.
-  const trace = await traceScene(withSettings(bindSnapshots(OauthPkce as ExplainerClass, snapshots), d.scenarios[0]!.values));
+  const trace = await traceScene(withSettings(bindSnapshots(Lesson as ExplainerClass, snapshots), d.scenarios[0]!.values));
   assert.deepEqual(d.scenarios[0]!.steps.map((s) => s.step), trace.steps.map((s) => s.step));
-  await assert.rejects(describeExplainer(OauthPkce as ExplainerClass, { drawings: false }), /^Error: s\.show\(\): no diagram snapshots are bound to this scene;/);
+  await assert.rejects(describeExplainer(Lesson as ExplainerClass, { drawings: false }), /^Error: s\.show\(\): no diagram snapshots are bound to this scene;/);
 });
 
 test("drawings: a step's name draws that step only, as drawing every step draws it", async () => {

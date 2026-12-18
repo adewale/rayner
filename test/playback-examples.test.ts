@@ -11,6 +11,7 @@ import { afterMoves, prepareInterval } from '../explain/internal.ts';
 import Hanoi from '../scenes/tutorial/hanoi/scene.ts';
 import { shortest } from '../scenes/tutorial/hanoi/oracle/shortest.ts';
 import Analemma from '../scenes/explainers/analemma/scene.ts';
+import { noon, circle } from '../scenes/explainers/analemma/model.ts';
 import { check } from '../scenes/explainers/analemma/fidelity.ts';
 import GreatCircle from '../scenes/explainers/great-circle/scene.ts';
 import GaltonBoard from '../scenes/explainers/galton-board/scene.ts';
@@ -80,7 +81,14 @@ test('all twelve stops describe the same year and scrubbing in either direction 
   const frames = new Set<number>();
   for (const step of trace.steps.slice(1)) {
     if (step.step === 'stride') {
-      assert.equal(step.meta.motionFrames, undefined);
+      assert.equal(step.meta.motionFrames, 138);
+      const sample = await prepareInterval(Source, step.step);
+      for (let frame = 138; frame >= 0; frame--) {
+        const s = sample(frame);
+        const p = noon(171 + frame / 3, circle);
+        const [x, y] = s.find('clock-sun')!.center();
+        assert.ok(Math.hypot(x - (3.38 + 0.143 * p.minutes), y - (-0.24 + 0.084 * p.declination)) < 1e-5);
+      }
       continue;
     }
     const last = step.holdFrame!, n = Number(step.meta.motionFrames);
