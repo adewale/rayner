@@ -1,6 +1,7 @@
 {
   "version": 2,
   "subjects": [
+    {"step": "gap", "targets": [{"key": "gap-12-5"}, {"key": "gap-13-6"}, {"key": "gap-13-11"}, {"key": "gap-31-11"}]},
     { "step": "column", "opening": true, "targets": [{ "key": "periodic-family-comparison" }] },
     { "step": "fill", "targets": [{ "text": "run of 2" }, { "text": "run of 6" }, { "text": "run of 10" }, { "text": "run of 14" }, { "text": "Every full run is 2, 6, 10 or 14 cells" }] },
     { "step": "stack", "targets": [{ "key": "periodic-candidate:2" }, { "key": "periodic-candidate:4" }, { "key": "periodic-candidate:10" }] },

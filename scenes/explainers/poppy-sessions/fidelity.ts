@@ -12,10 +12,10 @@ export async function check(trace: Trace, values: Record<string, string>, {scena
   const worlds = worldsOf(start(values.company as Policy), next, STORY);
   assertFollowsStory(trace, worlds, (world) => answersIn(world.last).flatMap((answer) => [String(answer.status), ...(answer.error ? [answer.error] : [])]), ['first-use', 'late-copy']);
   const detail = trace.steps.filter(step => step.step === 'late-copy');
-  assert.equal(detail.length, 1, 'one late-copy detail in each policy');
+  assert.equal(detail.length, 1, 'one late-copy ending in each policy');
   const expected = worldsOf(start(values.company as Policy), next, ['send', 'late']).at(-1)!;
-  assert.deepEqual(detail[0]!.after, expected, 'the detail shows the old header, not an expired delegation');
-  assert.equal(detail[0]!.meta.kind, 'detail');
+  assert.deepEqual(detail[0]!.after, expected, 'the ending shows the old header, not an expired delegation');
+  assert.notEqual(detail[0]!.meta.kind, 'detail');
   const words = pictureWordsAt(trace, 'late-copy').full;
   for (const required of ['signed at 00:13:20', 'arriving at 00:15:20', 'failed at time', 'outside the 60 s window'])
     assert.ok(words.includes(required), `late-copy picture lacks ${required}`);

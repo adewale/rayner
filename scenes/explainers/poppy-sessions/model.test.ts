@@ -1,7 +1,7 @@
 import { exploreModel } from '../../../explain/testing.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isRefusal } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
 import { OPERATIONS, answer as chapterOneAnswer } from '../poppy/model.ts';
 import {
   AGENT, AGENT_SIGNER, CHECKS, CLIENT_METADATA, COMPANY, FORGETFUL, MAX_DELEGATION, OTHER_COMPANY, OTHER_USER, PUBLISHED, SID, STORY, TAMPERS,
@@ -163,6 +163,8 @@ test('5.2 and 5.3: with the Session still open, a new delegated key can sign for
 
 test('5.3: iat must be within the window: a copy sent two minutes later is refused, ten seconds later is not by that check', () => {
   assert.equal(WINDOW, 60);
+  const ages = [60, 61].map(age => receive(genuine(), TIME.signed + age, 'required').failed);
+  assert.deepEqual(ages, [null, 'time']);
   assert.equal(failure(genuine(), TIME.signed + 120), 'time: the header was signed at 00:13:20, 120 s before 00:15:20, outside the 60 s window');
   assert.equal(failure(genuine(), TIME.signed + 60), '200');
 });

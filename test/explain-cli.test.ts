@@ -135,8 +135,8 @@ test('`rayner see` prints a step: its resting picture as text, title, caption, p
     const result = await sourceCommand(['see', scene, 'result', '--out', svg]);
     assert.equal(result.status, 0, result.stderr);
     const out = result.stdout;
-    assert.match(out, /^ring-buffer · step 5 of 9: result/m);
-    assert.match(out, /^Path: main · teaching step 5 of 5$/m);
+    assert.match(out, /^ring-buffer · step 5 of 10: result/m);
+    assert.match(out, /^Path: main · teaching step 5 of 6$/m);
     assert.match(out, /^Title: \S/m);
     assert.match(out, /^Caption: \S/m);
     // What the step changed, from the trace: the model's ring after the last pushes.

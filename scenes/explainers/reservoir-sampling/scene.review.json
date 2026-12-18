@@ -1,0 +1,278 @@
+{
+  "version": 2,
+  "subjects": [
+    {
+      "step": "phone",
+      "opening": true,
+      "targets": [
+        {
+          "key": "count"
+        },
+        {
+          "key": "recording"
+        },
+        {
+          "key": "clock"
+        },
+        {
+          "key": "song"
+        }
+      ]
+    },
+    {
+      "step": "two",
+      "opening": true,
+      "targets": [
+        {
+          "key": "recording"
+        },
+        {
+          "key": "draw"
+        },
+        {
+          "key": "Decision-Keep"
+        },
+        {
+          "key": "Decision-Swap"
+        },
+        {
+          "key": "After-A"
+        },
+        {
+          "key": "After-B"
+        }
+      ]
+    },
+    {
+      "step": "coin",
+      "opening": true,
+      "targets": [
+        {
+          "key": "recording"
+        },
+        {
+          "key": "draw"
+        },
+        {
+          "key": "Decision-Keep"
+        },
+        {
+          "key": "Decision-Swap"
+        },
+        {
+          "key": "After-A"
+        },
+        {
+          "key": "After-C"
+        }
+      ]
+    },
+    {
+      "step": "third",
+      "opening": true,
+      "targets": [
+        {
+          "key": "recording"
+        },
+        {
+          "key": "draw"
+        },
+        {
+          "key": "Decision-Keep"
+        },
+        {
+          "key": "Decision-Swap"
+        },
+        {
+          "key": "After-A"
+        },
+        {
+          "key": "After-C"
+        }
+      ]
+    },
+    {
+      "step": "draw",
+      "opening": true,
+      "targets": [
+        {
+          "key": "recording"
+        },
+        {
+          "key": "draw"
+        },
+        {
+          "key": "Decision-Keep"
+        },
+        {
+          "key": "Decision-Swap"
+        },
+        {
+          "key": "After-A"
+        },
+        {
+          "key": "After-C"
+        }
+      ]
+    },
+    {
+      "step": "tickets",
+      "opening": true,
+      "targets": [
+        {
+          "key": "recording"
+        },
+        {
+          "key": "chosen",
+          "paint": "stroke"
+        },
+        {
+          "key": "draw"
+        }
+      ]
+    },
+    {
+      "step": "replay",
+      "opening": true,
+      "targets": [
+        {
+          "key": "coin-name"
+        },
+        {
+          "key": "coin-0-2"
+        },
+        {
+          "key": "coin-1-2"
+        },
+        {
+          "key": "coin-count"
+        },
+        {
+          "key": "tickets-name"
+        },
+        {
+          "key": "tickets-0-2"
+        },
+        {
+          "key": "tickets-1-2"
+        },
+        {
+          "key": "tickets-count"
+        }
+      ]
+    },
+    {
+      "step": "fourth",
+      "opening": true,
+      "targets": [
+        {
+          "key": "recording"
+        },
+        {
+          "key": "draw"
+        },
+        {
+          "key": "Decision-Keep"
+        },
+        {
+          "key": "Decision-Swap"
+        },
+        {
+          "key": "After-A"
+        },
+        {
+          "key": "After-D"
+        }
+      ]
+    },
+    {
+      "step": "midnight",
+      "opening": true,
+      "targets": [
+        {
+          "key": "count"
+        },
+        {
+          "key": "recording"
+        },
+        {
+          "key": "clock"
+        },
+        {
+          "key": "song"
+        }
+      ]
+    },
+    {
+      "step": "rule",
+      "opening": true,
+      "targets": [
+        {
+          "key": "before"
+        },
+        {
+          "key": "keep"
+        },
+        {
+          "key": "after"
+        }
+      ]
+    },
+    {
+      "step": "compare",
+      "opening": true,
+      "targets": [
+        {
+          "key": "value:[\"C\",\"Coin\"]"
+        },
+        {
+          "key": "value:[\"C\",\"Tickets\"]"
+        }
+      ]
+    },
+    {
+      "step": "flips",
+      "opening": true,
+      "targets": [
+        {
+          "key": "recording"
+        },
+        {
+          "key": "chosen",
+          "paint": "stroke"
+        },
+        {
+          "key": "draw"
+        }
+      ]
+    },
+    {
+      "step": "pairs",
+      "opening": true,
+      "targets": [
+        {
+          "key": "recording"
+        },
+        {
+          "key": "chosen",
+          "paint": "stroke"
+        },
+        {
+          "key": "draw"
+        }
+      ]
+    },
+    {
+      "step": "together",
+      "opening": true,
+      "targets": [
+        {
+          "key": "value:[\"A with C\",\"AB or CD\"]"
+        },
+        {
+          "key": "value:[\"A with C\",\"Reservoir\"]"
+        }
+      ]
+    }
+  ]
+}

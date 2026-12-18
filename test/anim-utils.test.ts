@@ -2,7 +2,7 @@
 // they promise, their timing against plain play() calls, and seek equality.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Scene, Mobject, Group, Rectangle, Circle, Polygon, Text, Code, Transform, FadeIn, FadeOut, Create, AnimationGroup, LaggedStart, Succession } from '../src/index.ts';
+import { Scene, Mobject, Group, Rectangle, Circle, Polygon, Text, Code, Transform, FadeIn, FadeOut, Create, AnimationGroup, Succession } from '../src/index.ts';
 import { StringSink, toSvgString } from '../src/svg.ts';
 import { renderFrame } from '../src/timeline.ts';
 import { SnapshotSink } from '../src/svg.ts';
@@ -303,7 +303,7 @@ test('a Succession of groups runs like consecutive plays of them', async () => {
     const p = new Rectangle({ width: 1, height: 1 }).shift([-3, 0]), q = new Circle({ radius: 0.5 }).shift([3, 0]);
     const anims = () => [
       new AnimationGroup([new FadeIn(p), new Create(q)]),
-      new LaggedStart([new Transform(p, p.copy().shift(UP)), new Transform(q, q.copy().shift(UP))]),
+      new AnimationGroup([new Transform(p, p.copy().shift(UP)), new Transform(q, q.copy().shift(UP))], { lagRatio: 0.2 }),
       new Succession([new Indicate(p), new FadeOut(q)]),
     ];
     if (together) await s.play(new Succession(anims()));

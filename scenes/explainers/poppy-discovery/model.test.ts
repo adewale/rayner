@@ -1,7 +1,7 @@
 import { exploreModel } from '../../../explain/testing.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isRefusal } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
 import { COMPANY, USER_IDS } from '../poppy/model.ts';
 import {
   AS_METADATA, BASE_WEB, EVENTS, FORGERIES, GATES, REAL_DOC, SERVERS, STORY,

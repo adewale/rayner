@@ -4,7 +4,7 @@ import { stage, loadFonts, loadProject } from '../../../explain/testing.ts';
 import Discovery from './scene.ts';
 import { AnimationGroup, Scene, Succession, Text, VMobject, toSvgString } from '../../../src/index.ts';
 import type { Box, Mobject } from '../../../src/index.ts';
-import { Machine } from '../../../explain/index.ts';
+import { Machine } from '../../../explain/drawing.ts';
 import type { View } from '../../../explain/testing.ts';
 import { Resvg } from '@resvg/resvg-js';
 import { routeInkCheck } from '../lib/route-ink/fidelity.ts';
@@ -232,4 +232,17 @@ test('saved stops pause after the first read and reach each shop’s own last ch
     ['copy', 'copy', 2], ['claim', 'claim', 4], ['upload', 'upload', 1],
     ['no-issuer', 'small', 3], ['outage', 'outage', 3], ['one-company', 'uk', 4],
   ]);
+});
+
+test('only the second request fails, and prior knowledge changes the same 404 decision', async () => {
+  await loadProject(Discovery, import.meta.dirname, { atRest(scene, step) {
+    if (!['no-issuer', 'outage'].includes(step.name)) return;
+    const rows = scene.familyMembers().filter(m => m instanceof Text).map(m => (m as Text).text);
+    assert.ok(rows.includes('200 OK') && rows.includes('2   Metadata'));
+    assert.ok(rows.includes(step.name === 'outage' ? 'Timed out' : '404'));
+    if (step.name === 'no-issuer') {
+      assert.ok(rows.includes('Issuer on file → stop'));
+      assert.ok(rows.includes('No issuer on file → signed out'));
+    }
+  } });
 });

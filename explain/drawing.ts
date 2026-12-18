@@ -53,38 +53,6 @@ export const MARGIN = { left: -7.65, right: 7.65, top: 4.15, bottom: -4.15 } as 
 export const PLATE_HEIGHT = 0.84;
 
 // ---------------------------------------------------------------------------------------------
-// Colour roles
-
-/**
- * The stage's colours by the one job each does, read from its look (`s.look`), so they follow the
- * stage's style and palette. No colour means "good" or "bad" by itself; `good` and `bad` are for an
- * outcome a caption names as passed or refused.
- */
-export interface Tones {
-  /** The ground everything sits on: the stage's paper. Plates are this colour. */
-  readonly ground: string;
-  /** Words, and whatever is in use: the line in use, a value that changed. */
-  readonly ink: string;
-  /** Secondary words, at least 4.5:1 on the ground. */
-  readonly soft: string;
-  /** Idle: lines not in use, empty slots. Never words. */
-  readonly idle: string;
-  /** The body of a structure: a box, a panel, a device. */
-  readonly raised: string;
-  /** Hairlines that separate. */
-  readonly rule: string;
-  /** The one thing the step is about. */
-  readonly accent: string;
-  readonly good: string;
-  readonly bad: string;
-}
-/** The stage's colours by role (`Tones`), from its look. */
-export function tones(s: DrawContext): Tones {
-  const l = s.look;
-  return { ground: l.paper, ink: l.ink, soft: l.soft, idle: l.muted, raised: l.raised, rule: l.rule, accent: l.emphasis, good: l.good, bad: l.bad };
-}
-
-// ---------------------------------------------------------------------------------------------
 // Keyed parts
 
 /**
@@ -100,38 +68,32 @@ export function emphasised<T extends Mobject>(m: T, as: string | null): T {
   return m;
 }
 /**
- * A picture built from keyed parts, as a view's draw builds one: `add(m, key)` keys `m`, keeps it in
- * order and returns it; `group()` returns the parts as one Group. A key used twice is refused when it
- * is added, because two parts with one key cannot keep their identity from picture to picture (a
- * choreography or a keyed morph would refuse the picture later, far from the line that drew it).
+ * Collect a picture in paint order. `add(m, key)` names and returns a single part.
+ * `add(list)` keeps each part’s own key, so a transition can move them independently.
+ * `group()` returns the assembled picture. Repeated keys fail where they are added.
  */
-export function keyedParts(): Parts {
+export function keyedParts() {
   const parts: Mobject[] = [], keys = new Set<string>();
-  return {
-    add(m, key) {
-      if (keys.has(key)) throw new Error(`keyedParts().add(): two parts are keyed ${JSON.stringify(key)}; give each part its own key`);
-      keys.add(key);
-      parts.push(keyed(m, key));
-      return m;
-    },
-    group: () => new Group(...parts),
-  };
+  function add<T extends Mobject>(m: T, key: string): T;
+  function add(list: readonly Mobject[]): void;
+  function add(...args: [Mobject, string] | [readonly Mobject[]]): Mobject | void {
+    if (args.length === 1) {
+      for (const part of args[0]) {
+        if (!part.key) throw new Error('keyedParts().add(): a part has no key; give each part a key or add it separately with add(m, key)');
+        add(part, part.key);
+      }
+      return;
+    }
+    const [m, key] = args;
+    if (keys.has(key)) throw new Error(`keyedParts().add(): two parts are keyed ${JSON.stringify(key)}; give each part its own key`);
+    parts.push(keyed(m, key));
+    keys.add(key);
+    return m;
+  }
+  return { add, group: () => new Group(...parts) };
 }
 /** A collector of keyed parts, as `keyedParts()` returns one. */
-export type Parts = { add<T extends Mobject>(m: T, key: string): T; group(): Group };
-/**
- * Adds a composite's parts, each already keyed, to a `keyedParts()` collector by their own keys:
- * a list (as `plate` returns), or a keyed composite's children (a keyed `tile`'s box and label),
- * leaving the composite itself out. A transition then addresses each part, replacing the words and
- * moving the box apart, where it would move the composite whole: a choreography addresses a
- * picture's outermost keyed parts. A part with no key is refused.
- */
-export function addAll(parts: Parts, composite: Mobject | readonly Mobject[]): void {
-  for (const m of 'children' in composite ? [...composite.children] : composite) {
-    if (!m.key) throw new Error('addAll(): a part has no key; give each part a key, as a keyed tile and plate key theirs');
-    parts.add(m, m.key);
-  }
-}
+export type Parts = ReturnType<typeof keyedParts>;
 
 /**
  * The kit's conventions, the same in every function: the detached context `s` first, for its look and its
@@ -187,7 +149,7 @@ export function label(
  * `RADIUS.small`. It is as wide as its label plus `SPACE.m` each side unless given a `width`, and
  * `PLATE_HEIGHT` tall unless given a `height`; `radius` rounds its corners, `mono` sets the label in
  * JetBrains Mono. Keyed `key` when given, with its parts `key:box` and `key:label`; add those to a
- * picture by their own keys with `addAll(parts, tile(...))`, so a transition replaces the words and
+ * picture by their own keys with `parts.add(tile(...).children)`, so a transition replaces the words and
  * moves the box apart.
  */
 export function tile(
@@ -225,7 +187,7 @@ type PlateOptions = Omit<LabelOptions, 'at'> & {
  * A label set on an opaque plate of the ground's colour, so a line that runs behind it is hidden
  * where the words sit, as a transit map sets a line's name on the line. The words are a `label`, so
  * held to the type scale, standing from `at` unless `align` says otherwise. Returns two parts, keyed `<key>:plate` and `<key>:label`; the plate comes
- * first, so the words paint over it. Add them with `addAll(parts, plate(...))`.
+ * first, so the words paint over it. Add them with `parts.add(plate(...))`.
  */
 export function plate(s: DrawContext, text: string, { at, key, padding = 0.18, align = 'start', ...style }: PlateOptions): Mobject[] {
   const words = label(s, text, { at, align, ...style });
@@ -254,8 +216,7 @@ type ConnectorOptions = {
  */
 export function connector(s: DrawContext, points: readonly Vec[], { active = false, color, strokeWidth, radius = 0.22 }: ConnectorOptions = {}): Line {
   if (points.length < 2) throw new RangeError('connector(): a connector needs at least two points');
-  const t = tones(s);
-  return roundedPath(points, radius, { stroke: color ?? (active ? t.ink : t.idle), strokeWidth: strokeWidth ?? (active ? STROKE.bold : STROKE.line), fill: 'none' });
+  return roundedPath(points, radius, { stroke: color ?? (active ? s.look.ink : s.look.muted), strokeWidth: strokeWidth ?? (active ? STROKE.bold : STROKE.line), fill: 'none' });
 }
 
 /** A Line through `points` with each corner rounded by up to `r` (scenes/explainers/lib/poppy-kit.ts draws its lanes so). */
@@ -715,3 +676,22 @@ export function carry(c: Choreography, id: string, from: string, via: readonly V
   const arrival = to === undefined ? trip.leave : new AnimationGroup([trip.leave, c.enter(to, {}, {runTime: leave})]);
   return [departure, trip.move, arrival];
 }
+
+// Custom and imported representations use the same drawing context and stage.
+export type { Representation, AnimationPolicy } from './representation.ts';
+export type { Choreography } from './choreograph.ts';
+export type { FollowSpec } from './state.ts';
+export type { LayoutDirection } from './layout-direction.ts';
+export type { StageRegion } from './look.ts';
+export type { DiagramPicture } from './diagrams.ts';
+export type { Description, DescriptionPart } from './trace.ts';
+export { regionBox } from './look.ts';
+export type { Region, Look } from './look.ts';
+export { Diagram } from './diagrams.ts';
+export type { ShowOptions, Side, PictureNote } from './diagrams.ts';
+export { mermaid } from './mermaid.ts';
+export type { DiagramSpec, DiagramSnapshot, Finding } from './diagram-snapshot.ts';
+
+// Specialist execution of events on a Scene. Pure rule definitions live in rayner/model.
+export { Machine } from './machine.ts';
+export type { MachineSpec, MotionRule, Transition } from './machine.ts';

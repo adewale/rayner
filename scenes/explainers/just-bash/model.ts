@@ -1,5 +1,5 @@
-import { refuse } from '../../../explain/index.ts';
-import type { Refusal } from '../../../explain/index.ts';
+import { refuse } from '../../../explain/model.ts';
+import type { Refusal } from '../../../explain/model.ts';
 /**
  * The just-bash explainer's script as a machine: the caller runs its command lines through `exec` (below),
  * keeps the shell each write returns, and reads what cat prints on the newest shell or on the shell it started with.

@@ -1,4 +1,4 @@
-import { Text, Group } from '../../../src/index.ts';
+import { Text } from '../../../src/index.ts';
 import { explain, setting } from '../../../explain/index.ts';
 import { callout, card, code } from '../../../explain/drawing.ts';
 import {
@@ -7,6 +7,7 @@ import {
   LINEUP,
   PREDICATES,
   COUNTS,
+  MISSED_BY_GUARD,
   fields,
   flags,
   numericType,
@@ -116,15 +117,14 @@ export default explain({
       guard: { predicate: guard, passes: run.passes },
     };
     say('guard', {
-      title: pair ? 'Two ways to write 2' : `A guard: ${guard}() checks ${q(c)} before int()`,
+      title: `What did the user paste?`,
       line: pair ? 'Compare ASCII 2 with superscript ².' : `Predict: what happens if you call int(${q(c)}) directly?`,
       predict: pair ? {
         prompt: 'Which characters will int() parse?',
         options: ['Both', 'ASCII 2 only', 'Superscript ² only', 'Neither'],
         answer: plainParses ? (parsed ? 'Both' : 'ASCII 2 only') : (parsed ? 'Superscript ² only' : 'Neither'),
       } : { options: ['A number', 'ValueError'], answer: parsed ? 'A number' : 'ValueError' },
-      caption: pair ? `The rule is to call int() only if the check passes. The characters ${q(TWO)} and ${q(c)} have the same numeric value. The guard classifies a character. The parser has to recognise it as part of a number.`
-        : `The rule is to call int() only if the check passes. Here ${guard}() stands between the input and the parser. ${q(c)} has a Unicode numeric value of ${valueOf(c)}. The guard returns ${run.passes ? 'True, so this code calls int()' : 'False, so this code skips int()'}. Calling int() directly lets us check the decision.`,
+      caption: `You’re reading an integer from a form. You want bad input to leave the field empty instead of crashing the program. Your rule is to call int() only if the check passes.\n\n${pair ? `Typing ${q(TWO)} works. A user pastes ${q(c)} from a document. Python’s isdigit() returns True both times. Will int() read both as two?` : `A user pastes ${q(c)}, whose numeric value is ${valueOf(c)}. Your guard, ${guard}(), returns ${TF(run.passes)}. The program ${run.passes ? "goes ahead with" : "skips"} the conversion. What would int() itself make of that character?`}`,
       example: checked,
       draw(st: typeof checked, drawing) {
         const { predicate, passes } = st.guard;
@@ -151,7 +151,7 @@ export default explain({
           color: passes ? drawing.look.good : drawing.look.bad,
           size: GUARD_SIZE,
         });
-        return new Group(block, returns);
+        return { block, returns };
       },
     });
 
@@ -164,13 +164,11 @@ export default explain({
         : `${q(c)} becomes '${asciiFor(c)}' before parsing${parsed ? '' : `, and no number contains '?'`}.`,
       // longobject.c:3193 calls _PyUnicode_TransformDecimalAndSpaceToASCII before parsing;
       // unicodeobject.c:9538-9552 rewrites each character; longobject.c:3209 is the error message.
-      caption: `${pair ? 'Both characters pass isdigit(). The rewrite leaves the plain 2 alone.' : `${q(c)}.${guard}() returns ${TF(run.passes)}. ${run.passes ? 'The code reaches int().' : 'The code skips int(). This is a separate, direct call.'}`} For a single numeral, CPython’s int() converts a decimal digit to its ASCII equivalent. Other non-ASCII numerals become '?'. ${c.char} ${
-        f.decimal ? `has the decimal digit value ${f.decimal}` : 'has no decimal digit value'
-      }, so it becomes '${asciiFor(c)}' and a direct call to int(${q(c)}) ${parsed ? `returns ${int.value}` : 'raises ValueError'}.`,
+      caption: `${pair ? "The form crashes on the superscript. How did a digit get through the check and fail the conversion?" : run.passes ? `The guard let ${q(c)} through. ${parsed ? "The conversion succeeds." : "The conversion fails anyway."}` : `The guard stopped ${q(c)}. No exception occurred in the form. To see what the guard prevented, call int() directly.`}\n\nCPython prepares a numeral for its parser by looking for a decimal digit value. Ordinary 2 stays 2. ${c.char} ${f.decimal ? `has the decimal value ${f.decimal}, so it becomes ASCII ${asciiFor(c)} and the parser reads ${parsed ? int.value : ""}.` : `has no decimal digit value. The rewrite produces a question mark, which the parser rejects with ValueError.`}`,
       example: tested,
       draw(st: typeof tested, drawing) {
         const parsed = 'value' in st.int;
-        const source = code(drawing, [
+        const transform = code(drawing, [
           '// unicodeobject.c:9538-9552, abridged',
           'if (ch < 127) out[i] = ch;',
           "else if (Py_UNICODE_ISSPACE(ch)) out[i] = ' ';",
@@ -186,7 +184,7 @@ export default explain({
         const { predicate, passes } = st.guard;
         const result = `${predicate}() ${TF(passes)}    ${passes ? '' : 'Direct call: '}int('${st.char}')  ${'value' in st.int ? `returns ${st.int.value}` : 'raises ValueError'}`;
         const readout = new Text(result, { fontSize: SIZE, color: drawing.look.soft, shaping: drawing.shaping }).moveTo([0, -3.55]);
-        return new Group(source, readout);
+        return { transform, readout };
       },
     });
 
@@ -223,7 +221,7 @@ export default explain({
       title: 'Eight numerals; int() accepts only the first four',
       line: `isdigit() is True for the first four and for ${CHARS.super.char} too.`,
       // UnicodeData.txt lines 52, 1598, 2337, 16765, 179, 190, 7719; Unihan_NumericValues.txt line 29.
-      caption: `Unicode gives each a numeric value: four ways to write 3, superscript two, one half, Roman twelve and Chinese three. Brackets above show which each string check accepts; below, what int() does. int() and isdecimal() accept only the first four, isdigit() adds ${CHARS.super.char}, and isnumeric() takes all eight. So the answer is ${scriptAnswer[0]!.toLowerCase()}${scriptAnswer.slice(1)}. ${c.char}, circled, is this scenario’s character. All eight have numeric values, so what does each check look up?`,
+      caption: `Perhaps the parser just needs ordinary keyboard digits. Try these eight characters in order. First come 3, ٣, ३ and ３. Then come ², ½, Ⅻ and 三.\n\nHere int() and isdecimal() accept only the first four. Arabic-Indic ٣ becomes ASCII 3 just as readily as fullwidth ３ does. isnumeric() accepts all eight. Can we rely on isdigit()? ${scriptAnswer}.`,
       example: lineup,
       describe: (st: typeof lineup) => {
         const parses = st.lineup.filter((x) => 'value' in x.int).length,
@@ -263,11 +261,7 @@ export default explain({
       // field 7 for Decimal and Digit, field 8 for every numeric character; #Numeric_Type derives the type
       // from which fields are filled, and gives Numeric_Type=Numeric to Unihan's numeric ideographs.
       caption:
-        id === 'han'
-          ? '三 is covered by UnicodeData.txt’s ideograph range 4E00 to 9FFF, with fields 6, 7 and 8 empty. Unihan supplies kPrimaryNumeric 3, which CPython uses for isnumeric(). There is no decimal or digit value, so int() rejects 三 and isdigit() is False.'
-          : `UnicodeData.txt separates decimal digit value (field 6), digit value (7) and numeric value (8). CPython builds the tables used by int()/isdecimal(), isdigit() and isnumeric() from those fields. ${c.char} fills ${
-              type === 'Decimal' ? 'all three' : type === 'Digit' ? 'only 7 and 8' : 'only 8'
-            }, so its numeric type in Unicode is ${type}${type === 'Digit' ? ', and isdigit() and int() disagree on it' : ''}.`,
+        `Unicode keeps separate records for three questions. Can this character occupy a decimal place? Is it a digit in some notation? Does it represent a number at all? In UnicodeData.txt, fields 6, 7 and 8 hold those values.\n\n${id === "han" ? "三 has all three fields empty there. Unihan supplies its numeric value of 3 through kPrimaryNumeric. That makes isnumeric() true, but gives int() no decimal digit to read." : `${c.char} fills ${type === "Decimal" ? "all three" : type === "Digit" ? "only 7 and 8" : "only 8"}. CPython builds its isdigit() test from field 7. For a decimal digit, int() needs field 6. That is why ² can have the digit value two and still fail.`}`,
       example: record,
       draw(st: typeof record, drawing) {
         const quoted = code(drawing, st.ucd, {
@@ -283,7 +277,7 @@ export default explain({
           at: [-7.55, BOTTOM, 7.55, quoted.panel.box()![1] - 0.3],
           align: 'top', size: SIZE, width: 10, direction: 'ltr',
         });
-        return new Group(quoted, values);
+        return { quoted, values };
       },
     });
 
@@ -306,15 +300,7 @@ export default explain({
           : run.outcome === 'raised'
             ? `${c.char} is inside the ${guard}() box but outside the innermost.`
             : `${c.char} is outside the ${guard}() box and has no decimal value.`,
-      caption: `A scan of every code point in CPython 3.15.1 (Unicode 17.0.0) finds ${grouped(COUNTS.isdecimal)} characters accepted by isdecimal(), ${grouped(COUNTS.isdigit)} by isdigit() and ${grouped(
-        COUNTS.isnumeric,
-      )} by isnumeric(). Every decimal also has a digit value, and every digit has a numeric value, so the sets nest. The innermost box holds the only single characters int() accepts. ${c.char} is ${where}. ${
-        run.outcome === 'parsed'
-          ? `The ${guard}() box is drawn heavy: the check passes ${c.char}, and int() returns ${parsed ? int.value : ''}.`
-          : run.outcome === 'raised'
-            ? `The ${guard}() box is drawn heavy: the check passes ${c.char}, and int() raises ValueError.`
-            : `The check fails on ${c.char}, so int() is never called; it would have raised ValueError too.`
-      }`,
+      caption: `A scan of every code point in CPython 3.15.1 (Unicode 17.0.0), excluding surrogates, finds ${grouped(COUNTS.isdecimal)} characters accepted by isdecimal(), ${grouped(COUNTS.isdigit)} by isdigit() and ${grouped(COUNTS.isnumeric)} by isnumeric(). Every decimal also has a digit value, and every digit has a numeric value.\n\nThink of three nested boxes. The innermost box holds the only single characters int() accepts. ${c.char} is ${where}. The ${guard}() check ${run.outcome === "raised" ? "admits it, but conversion raises ValueError." : run.outcome === "parsed" ? "admits it and conversion succeeds." : "rejects it, so the form never attempts conversion."}`,
       example: outcome,
       describe: (st: typeof outcome) => {
         const inside = (t: string) => st.lineup.filter((x) => x.type === t).map((x) => x.char).join(' ');
@@ -326,24 +312,25 @@ export default explain({
     });
 
     // ------------------------------------------------------------------ the check that matches int()
-    const scan = { ...record, accepts: Object.fromEntries(PREDICATES.map(k => [k, accepts(k)])) };
+    const scan = { ...record, misses: MISSED_BY_GUARD, accepts: Object.fromEntries(PREDICATES.map(k => [k, accepts(k)])) };
     say('match', {
       title: 'For one character, only isdecimal() matches int()',
       line: 'To test a whole string, call int() and catch ValueError.',
       // functions.rst:1078-1082: int() takes a sign, surrounding whitespace and single underscores.
-      caption: `A whole string exposes a second mismatch. "²".isdigit() passes but int("²") raises ValueError. "-7".isdigit() fails because of the sign, yet int("-7") returns -7. Try isdecimal() on both strings. It rejects ², as we wanted, but it also rejects the minus sign in -7. A table of single digits cannot test where a sign is allowed. For whole strings try int() and handle ValueError.`,
+      caption: `Count the disagreements in both directions. On single characters, isdigit() accepts ${grouped(accepts("isdigit"))} characters that int() rejects. The reverse count is zero. Only isdecimal() has zero mistakes in both directions.\n\nNow paste “-7”. All three checks reject the minus sign. Yet int("-7") returns -7. The underscore in “٣_٤” also fails the digit checks, and int("٣_٤") returns 34.\n\nUse isdecimal() when the field must contain decimal digits alone. If you want exactly the strings int() can read, let int() decide and handle ValueError.`,
       example: scan,
       draw(st: typeof scan, drawing) {
-        const label = (k: Predicate) => `${k}() but not int()`;
-        const counts = card(drawing, PREDICATES.map(k => [label(k), grouped(st.accepts[k]!)] as const), {
-          at: [-7.55, -0.75, 7.55, 2.4], align: 'top', size: SIZE, width: 11, direction: 'ltr',
+        const label = (k: Predicate) => `${k}()`;
+        const counts = card(drawing, PREDICATES.map(k => [label(k), grouped(st.accepts[k]!), grouped(st.misses[k])] as const), {
+          at: [-7.55, -1.25, 7.55, 3.05], align: 'top', size: SIZE, width: 14, direction: 'ltr',
+          columns: ['Guard alone accepts', 'int() alone accepts'],
           lit: { row: label(st.guard.predicate), as: 'this scenario’s check' },
         });
-        const fallback = code(drawing, ['try: n = int(s)', 'except ValueError: n = None'], {
-          at: [-7.55, BOTTOM, 7.55, counts.box()![1] - 0.5],
+        const fallback = code(drawing, ['# All reject "-7". int("-7") = -7', 'try: n = int(s)', 'except ValueError: n = None'], {
+          at: [-7.55, BOTTOM, 7.55, counts.box()![1] - 0.16],
           align: 'top', size: SIZE,
         });
-        return new Group(counts, fallback);
+        return { counts, fallback };
       },
     });
   },

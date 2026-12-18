@@ -82,7 +82,9 @@ test('the model reproduces the three LexImpact 2024 income-tax vectors exactly',
   assert.equal(capped.plafonne, true);
   assert.equal(cents(capped.brut), 4062.45);
   assert.equal(cents(capped.avantage), 1970.67);
-  assert.equal(impot(65673.88, 2).plafonne, false);
+  const two = impot(65673.88, 2);
+  assert.equal(two.sansEnfants, capped.sansEnfants);
+  assert.deepEqual([cents(two.avantage), two.plafond, two.plafonne], [2603.01, 3582, false]);
 });
 
 for (const year of [2024, 2025] as const)

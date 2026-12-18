@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fc, params } from '../lib/pbt.ts';
-import { PLACEMENTS, computeProbability, endpointsOn, flows, frac, nodeShares, passes, percent, podsOf, ruleShares, rules, secondHop, seenSource, shares, value } from './model.ts';
+import { q, mul, PLACEMENTS, computeProbability, endpointsOn, flows, frac, nodeShares, passes, percent, podsOf, ruleShares, rules, secondHop, seenSource, shares, value } from './model.ts';
 import type { PlacementKey, Policy } from './model.ts';
 
 // pkg/proxy/iptables/proxier_test.go:2836-2845, TestComputeProbability's expected strings.
@@ -179,4 +179,11 @@ test('traffic-policy flow view: each band is a node’s share times its rule’s
   const cl = flows([3, 1, 0], 'cluster');
   assert.equal(cl.length, 12);
   assert.ok(cl.every((b) => frac(b.share) === '1/12'));
+});
+
+test('Local with 75% and 25% node weights balances a 3–1 placement', () => {
+  const placement = [3, 1, 0];
+  const weighted = [q(3, 4), q(1, 4), q(0)].flatMap((weight, node) =>
+    ruleShares(endpointsOn(placement, 'local', node).length).map(p => frac(mul(weight, p))));
+  assert.deepEqual(weighted, ['1/4', '1/4', '1/4', '1/4']);
 });

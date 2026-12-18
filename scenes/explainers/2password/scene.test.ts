@@ -8,6 +8,10 @@ test('both settings highlight only fetched titles and show the resolved key in t
   const checked: string[] = [];
   const { scenarios } = await loadProject(PasswordExplainer, import.meta.dirname, { atRest(scene, step, values) {
     if (step.name === 'run') {
+      assert.ok(scene.familyMembers().some(m => 'text' in m && m.text === 'Launch only · later app output unmodeled'));
+      const left = scene.find('op-env:code');
+      assert.ok(left instanceof Code);
+      assert.deepEqual(left.lines.map(line => line.text), ['PATH:', '  /usr/bin', 'API_KEY:', '  op://Personal/Cloud API/credential']);
       const panels = scene.familyMembers().filter(m => m.key === 'app-env:code');
       assert.equal(panels.length, 1);
       const [app] = panels;
@@ -16,6 +20,16 @@ test('both settings highlight only fetched titles and show the resolved key in t
       const key = scene.state.childEnv?.API_KEY;
       assert.ok(key);
       assert.deepEqual(app.lines.map(line => line.text), ['PATH:', '  /usr/bin', 'API_KEY:', '  ' + key]);
+      for (const [name, panel] of [['op-env', left], ['app-env', app]] as const) {
+        const bar = scene.find(name + ':bar');
+        assert.ok(bar instanceof Rectangle && bar.style.fillOpacity > 0);
+        const [, bottom, , top] = bar.box()!;
+        for (const [i, line] of panel.lines.entries()) {
+          const [, lo, , hi] = line.box()!;
+          if (i < 2) assert.ok(lo > top, name + ' also highlighted PATH');
+          else assert.ok(bottom <= lo && hi <= top, name + ' missed the API key row');
+        }
+      }
     } else if (step.name === 'match') {
       const code = scene.find('listing:code'), bar = scene.find('listing:bar');
       assert.ok(code instanceof Code);

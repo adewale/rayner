@@ -13,7 +13,7 @@
 1. A CA issues 20-day certificates, and Certbot keeps renew_before_expiry at 30 days. How many certificates does it get in a year, and how many would the 4.1 default get?
    With the 30-day setting, 264 renewed and 465 runs refused, the first at hour 84, exactly as for 160-hour certificates: any certificate shorter than 30 days is due from issue, so every run asks until the limit refuses. The default renews two thirds of the way through, since 20 days is not under ten: at day 13.3, 27 times a year.
 2. For 45-day certificates, someone sets renew_before_expiry to 10 days. When does Certbot 4.1 renew, and how long is left to retry?
-   At day 35, the first twice-daily run within 10 days of expiry, leaving 20 runs to retry. The setting replaces the default rather than adding to it: without it Certbot would renew at day 30 with 30 runs to spare.
+   At day 35, the first twice-daily run within 10 days of expiry. Of the 20 checks in that window, one is the first attempt and 19 remain for retries. The setting replaces the default. Without it Certbot would try on day 30, leaving 29 later checks.
 3. A client renews at a random time inside Let’s Encrypt’s ARI window. Is that order exempt from the 5-in-7-days limit?
    Not by its timing alone. Boulder exempts an order only when it names the certificate it replaces and arrives inside that certificate’s window. Certbot 5.8’s orders name no predecessor, so they are counted even when they follow the window.
 

@@ -1,12 +1,9 @@
-import type { View } from '../lib/production.ts';
-import type { Diagram } from '../../../explain/index.ts';
-import type { CodeBlock } from '../../../explain/drawing.ts';
+import type { Diagram, CodeBlock, DrawContext, DiagramPicture } from '../../../explain/drawing.ts';
 import { Group, Text, diffLines } from '../../../src/index.ts';
 import type { Box, MatchKey, Mobject } from '../../../src/index.ts';
-import { studio } from '../lib/production.ts';
+import { studio, type View } from '../../../explain/testing.ts';
 import { explain, setting } from '../../../explain/index.ts';
 import { card, code } from '../../../explain/drawing.ts';
-import type { DrawContext, DiagramPicture } from '../../../explain/index.ts';
 import {
   DTSTART,
   GUEST_MEETING,
@@ -110,19 +107,19 @@ export default explain({
     // ------------------------------------------------------------------ series
     say('series', {
       render: paintSeries,
-      title: 'A weekly stand-up is stored as one VEVENT',
+      title: `Six Mondays for Alice, one for Bob`,
       line: 'DTSTART is the first meeting; RRULE with COUNT=6 makes six.',
       // RFC 5545 §3.3.10, lines 2272–2274: COUNT; DTSTART counts as the first occurrence.
-      caption: `Alice runs six weekly meetings. She invites Bob to the third meeting only. Her calendar shows six dates, but it stores a single event record called a VEVENT. DTSTART gives the first meeting, ${long(DTSTART)} 2026 at 09:00 UTC. RRULE repeats it weekly. COUNT=6 includes that first meeting. Sending the whole record would give Bob the entire series.`,
+      caption: `Alice runs a weekly stand-up. She invites Bob to the third meeting only. ${change === "skip" ? "Then she cancels it. If his app hides cancellations, Bob sees two empty weeks in a row. Can he tell which Monday he was once expected to attend?" : change === "move" ? "Then she moves the second meeting. Why would Bob receive another invitation?" : "How can Bob save his one date without also booking the other five?"}\n\nAlice starts with one iCalendar record, called a VEVENT. DTSTART sets the first meeting on ${long(DTSTART)} 2026 at 09:00 UTC. A recurrence rule, RRULE, repeats it weekly. COUNT=6 includes that first Monday.`,
     });
 
     // ------------------------------------------------------------------ invite
     say('invite', {
       render: paintInvite,
-      title: 'Inviting Bob to one meeting stores a second VEVENT',
+      title: `A second record without a seventh meeting`,
       line: `RECURRENCE-ID ${GUEST_MEETING} ties Bob’s invitation to an existing date.`,
       // RFC 5545 §3.8.4.4, lines 6294–6306: UID names the set, RECURRENCE-ID one instance, by its original start.
-      caption: `Bob is coming to the third meeting. Alice still needs all six dates. Her app keeps the repeating record (the master) and adds an exception (an override). Two fields tell the app what to replace. The UID identifies the series. RECURRENCE-ID identifies one meeting by its original start, ${GUEST_MEETING}. Bob gets that override without the master, so his calendar has no rule to generate the other dates.`,
+      caption: `Alice keeps the repeating record, called the master. Her app writes a second VEVENT for ${day(GUEST_MEETING)}, naming Bob as a guest. Both records have the same series identifier, UID standup.\n\nA field called RECURRENCE-ID gives the original start of week three, ${GUEST_MEETING}. It tells the calendar which occurrence to replace. This replacement is an override. Alice’s app sends him the override. Bob has no rule, only that meeting.`,
     });
 
     // ------------------------------------------------------------------ change
@@ -153,7 +150,7 @@ export default explain({
           ? `Alice moves the second meeting to ${long(MOVED_TO)} at 14:00. The rule still generates ${long(MOVED_FROM)}. The override keeps RECURRENCE-ID ${MOVED_FROM} to say which Monday it replaces. Its DTSTART gives the new time on Tuesday. Alice still has six meetings.`
           : change === 'skip'
             ? // RFC 5545 §3.8.5.1, lines 6630–6634: the set is the rule's starts with the EXDATEs taken out.
-              `Alice cancels the third meeting. Her app adds EXDATE:${GUEST_MEETING} to the first VEVENT and deletes the override that invited Bob. COUNT=6 still counts the excluded start, because RFC 5545 generates the rule’s starts first and then removes EXDATEs, so ${numberWord(alice.meetings.length)} meetings remain.`
+              `Alice cancels week three. Her app deletes the override that invited Bob. That alone would bring back the original week three from the rule. So it also adds EXDATE:${GUEST_MEETING} to the master. The rule generates six starts before the calendar removes the excluded date. That leaves ${numberWord(alice.meetings.length)} meetings. No seventh week takes its place.`
             : 'Alice changes nothing else, so the object keeps two VEVENTs. A calendar takes all six starts from the rule, then puts the override in place of the start that equals its RECURRENCE-ID. Five meetings come from the first VEVENT and one from the second.',
     });
 
@@ -177,16 +174,16 @@ export default explain({
       say('copies', {
         title:
           change === 'skip'
-            ? 'Alice’s rule loses a week to EXDATE; Bob has no rule, only that meeting'
+            ? 'Alice excludes week three and Bob’s server keeps the cancellation'
             : change === 'move'
               ? 'Alice’s object gains an override for the move; Bob’s keeps its one meeting'
               : 'Alice’s object holds the rule; Bob’s holds one meeting and no rule',
         line: 'Each row is one calendar, over the six weeks of Alice’s rule.',
         caption:
           change === 'skip'
-            ? `Compare week three with week four. Alice’s RRULE generates both. EXDATE:${GUEST_MEETING} removes week three alone, leaving ${numberWord(alice.meetings.length)} meetings. Bob never received a rule to generate week four. He did receive the override for ${day(GUEST_MEETING)}. On this server the iTIP ${sent.at(-1)} marks that stored VEVENT STATUS:CANCELLED. His app may hide it.`
+            ? `Bob has no meeting to attend in weeks three or four. His stored calendar can tell those weeks apart. Week four is blank because he received no invitation. Week three still has a record with RECURRENCE-ID ${GUEST_MEETING}. Its STATUS:CANCELLED tells him that he once had an invitation for ${day(GUEST_MEETING)}.`
             : change === 'move'
-              ? `Week three keeps its original start. Alice’s object now holds the master and ${counted(na.overrides, 'override', { words: true })}: the one that invited Bob, and a new one that moves the second meeting to ${short(MOVED_TO)}. Bob’s holds the one override he attends and no master. The iTIP ${sent.at(-1)} the server sends him carries that override again, so his calendar shows the third week and nothing of the move.`
+              ? `Alice moves week two to ${short(MOVED_TO)}. Her calendar now has ${counted(na.overrides, 'override', { words: true })}, one for the move and one for Bob’s invitation. Bob does receive a fresh scheduling message, an iTIP ${sent.at(-1)}. It carries his week three invitation again. He gets exactly the same meeting despite the change on Alice’s calendar.`
               : `Alice’s object holds the master, whose RRULE gives all six weeks, and the override that puts Bob in the third. Bob’s holds that override and no master, so his calendar shows the third week and no other.`,
         example: state,
         draw: copiesPicture,
@@ -197,11 +194,11 @@ export default explain({
       say('schema', {
         render: paintSchema,
         kind: 'detail' as const,
-        title: 'One UID: at most one master, any number of overrides',
+        title: `Can an override live alone?`,
         line: 'At a line’s end, a bar is one, a circle zero, a crow’s foot many.',
         // RFC 4791 §4.1, lines 479–487.
         caption:
-          'The storage rules explain why Bob can keep one occurrence without Alice’s master rule. Marks at a line’s ends say how many: a bar is one, a circle zero, a crow’s foot many. RFC 4791 puts every VEVENT with one UID in one calendar object: the master, which it defines as the one without RECURRENCE-ID, and the overrides, which may be stored without it, as Bob’s is.',
+          `Yes. Within a calendar, RFC 4791 puts every VEVENT with one UID in one calendar object. There can be at most one master, the record without a RECURRENCE-ID. There may be many overrides, each tied to an original start.\n\nThe master is optional. That’s how Bob can keep his record of the third Monday without storing Alice’s rule.`,
       });
     };
 
@@ -218,32 +215,41 @@ export default explain({
         render: paintCopy,
         title: `Alice’s copy: ${counted(n.vevents, 'VEVENT', { words: true })}, one UID`,
         line: `${n.masters ? 'One master' : 'No master'} and ${counted(n.overrides, 'override', { words: true })}; her calendar shows ${numberWord(copyState.meetings.length)} meetings.`,
-        caption: `The server stores Alice’s object as her app saved it: ${parts}, ${n.vevents > 1 ? 'all ' : ''}with UID standup. The notes on the schema count each part, and parts her copy lacks are dimmed. Bob’s copy is different: ${answer}.`,
+        caption: `The server stores ${parts}, ${n.vevents > 1 ? 'all ' : ''}with UID standup. That gives Alice ${numberWord(copyState.meetings.length)} meetings.\n\nBob’s copy follows a different rule. ${upperFirst(answer)}.`,
       });
     } else {
-      /** Bob's stored object and the meetings his calendar shows, drawn from the step's state alone. */
-      const bobsCopy = (st: { copy: typeof copyState }, s: DrawContext) =>
-        new Group(
+      const cancellation = delivery.messages.find(m => m.method === 'CANCEL')?.components[0] ?? null;
+      if (change === 'skip' && (!cancellation || cancellation.recurrenceId !== null || cancellation.uid !== bob.components[0]?.uid))
+        throw new Error('Bob’s cancellation must name his series without selecting a date');
+      const example = { copy: copyState, messages: sent, cancellation };
+      const bobsCopy = (st: typeof example, s: DrawContext) => {
+        const incoming = st.cancellation;
+        return new Group(
           code(s, lines(st.copy.components), {
             at: CODE,
             align: 'top',
             size: CODE_SIZE,
             title: 'Bob’s stored object, some lines left out',
           }),
-          card(s, guestRows(st.copy.meetings), {
+          card(s, incoming ? [
+            ['UID', incoming.uid],
+            ['DTSTART', short(incoming.dtstart)],
+            ['RECURRENCE-ID', incoming.recurrenceId ?? 'absent'],
+          ] : guestRows(st.copy.meetings), {
             at: LIST,
             align: 'top',
             width: LIST_WIDTH,
             size: LIST_SIZE,
-            title: 'Meetings Bob’s calendar shows',
+            title: incoming ? 'Incoming CANCEL' : 'On Bob’s server',
           }),
         );
+      };
       say('copy', {
         title:
           change === 'skip'
-            ? 'Answer: Bob’s copy keeps the meeting, marked cancelled'
+            ? 'The cancellation reaches Bob'
             : change === 'move'
-              ? 'Answer: Alice’s move leaves Bob’s copy as it was'
+              ? 'Bob gets the same invitation again'
               : 'Bob’s copy is one override and no master',
         line:
           change === 'skip'
@@ -254,11 +260,11 @@ export default explain({
         // Broker.php:459–620 (what each attendee is sent), :269–317 (how it is stored).
         caption:
           change === 'skip'
-            ? `${upperFirst(answer)}. Bob is now in no meeting, so the server, Baïkal running sabre/dav, sends him an iTIP CANCEL, which sets STATUS:CANCELLED on the one VEVENT he holds. Alice excluded the third meeting’s start from her rule; Bob had no rule to exclude it from, so his copy still contains ${long(GUEST_MEETING)}, marked cancelled.`
+            ? `Bob has no rule for Alice’s EXDATE to change. He receives an iTIP CANCEL, a scheduling message for UID ${cancellation!.uid}. Its DTSTART is the series start, ${day(cancellation!.dtstart)}. It has no RECURRENCE-ID, so the server cancels Bob’s whole copy of the series. He has just one invitation, for ${day(GUEST_MEETING)}.\n\n${upperFirst(answer)}.`
             : change === 'move'
               ? `${upperFirst(answer)}. Saving the move sends Bob an iTIP REQUEST, a scheduling message carrying a meeting’s details, but the server, Baïkal running sabre/dav, puts in it only the VEVENTs Bob attends: the third meeting’s override again. His copy still holds that one VEVENT, and the moved Tuesday meeting never appears in it.`
               : `${upperFirst(answer)}. The invitation reached Bob as an iTIP REQUEST, a scheduling message carrying a meeting’s details, holding only the VEVENTs he attends. The server stored it as it came: the third meeting’s override, with RECURRENCE-ID and no master, which RFC 4791 allows. His stored copy contains ${counted(copyState.meetings.length, 'meeting', { words: true })} and no rule to generate the others.`,
-        example: { copy: copyState, messages: sent },
+        example,
         draw: bobsCopy,
       });
       copiesStep();
@@ -268,12 +274,12 @@ export default explain({
     say('server', {
       render: paintServer,
       kind: 'detail' as const,
-      title: 'The server refuses a second master or a second RRULE',
+      title: `Which calendar can answer the question?`,
       line: 'It answers 415, though RFC 5545 says just that RRULE SHOULD NOT repeat.',
       // sabre/dav Plugin.php:843–874; sabre/vobject VCalendar.php:448–455, Component.php:626–647.
       // RFC 5545 §3.8.5.3, lines 6808–6812: RRULE SHOULD NOT repeat; the set is then undefined.
       caption:
-        'Baïkal, running sabre/dav, checks each object saved to it and answers 415 to two VEVENTs without RECURRENCE-ID or to two RRULEs in one VEVENT. RFC 5545 recommends against a repeated RRULE, saying it SHOULD NOT occur, but does not forbid it; sabre is stricter, so the RRULE line now allows at most one. Bob’s copy, with no master, is accepted.',
+        `Baïkal, running sabre/dav, accepts Bob’s copy with no master. Try to save two masters together, or put two RRULEs in one VEVENT, and this server answers 415. RFC 5545 recommends against repeating RRULE. This server goes further and rejects it.\n\nTo reconstruct the series, read Alice’s rule and its exceptions. For Bob, follow messages with the same UID. A CANCEL without a RECURRENCE-ID applies to his whole copy. ${change === "skip" ? "His app can hide a cancellation. His server kept it. Two empty Mondays can have different histories." : "On this server a guest can hold one date without learning what happened to any of the others."}`,
     });
 
     const { scene: canvas, stage: s } = studio(this);

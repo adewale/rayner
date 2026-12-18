@@ -1,7 +1,7 @@
 import { AnimationGroup, Succession, Text, linear } from '../../../src/index.ts';
 import type { Animation, Mobject } from '../../../src/index.ts';
 import { setting, explain } from '../../../explain/index.ts';
-import type { Choreography, DrawContext, Transition } from '../../../explain/index.ts';
+import type { Choreography, DrawContext, Transition } from '../../../explain/drawing.ts';
 import { POPPY_STAGE, MARGIN, beats, flight, pass, route, storyStates } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
 import { CARDS, SIGN_IN_EVENTS, stepsOf, next, start } from './model.ts';
@@ -284,10 +284,10 @@ export default explain({
     const { flow } = this.state, device = flow === 'device', story = stepsOf(flow);
     const after = storyStates(this.state, story.flat(), next);
     say('password', {
-      title: 'The shortcut: hand over your password',
-      line: 'Can you let the agent look at your order before letting it change it?',
+      title: '“Check my order. Don’t change it yet.”',
+      line: 'How could the shop enforce that limit if you shared a password?',
       caption:
-        'You ask your AI agent to exchange a jacket at example.com. If it signs in with your password, the shop sees both of you as the same customer. The shop has no separate permissions to withdraw. If it wants to stop the agent, it can only block it entirely. Poppy, the Personal Agent Protocol, gives the agent a separate permission that you can withdraw while keeping your account.',
+        'You’re wondering whether to exchange a jacket. You ask your agent to look up the order at example.com. You could share your password and trust the agent to stop there. But if it signs in as you, how would the shop know to let it look and refuse an exchange? The shop has no separate permissions for that agent. To stop the agent, it can only block it entirely.\n\nThe 13 November 2026 draft of Poppy, the Personal Agent Protocol, gives the shop a way to enforce your decision.',
     });
 
     const answers = after.map(state => state.last);
@@ -298,39 +298,39 @@ export default explain({
 
     say('ask', { send: typeof story[0] === 'string' ? [story[0]] : story[0], ...(device
       ? {
-          title: 'The agent shows you a code',
+          title: 'One code for you, another for the agent',
           line: 'It checks the link is the Company’s first.',
           caption:
-            'Poppy’s way is OAuth. The agent asks for two permissions called scopes, orders:read and orders:write. The shop returns two codes. You see the user code beside a checked link and the shop’s name and domain. The agent keeps the device code and uses it to check for your answer at five-second intervals. Until you answer, each poll gets authorization_pending.',
+            'With OAuth Device Sign-In, the agent asks for two permissions, called scopes. It needs orders:read to see the order and orders:write to change it. The shop sends back two codes.\n\nYou see a user code beside the shop’s name, domain and a link the agent checked. The agent keeps a device code. It uses that code to check for your answer at five-second intervals. So far the reply is authorization_pending.',
         }
       : {
-          title: 'The agent opens the Company’s own page',
+          title: 'You see exactly what the agent asked for',
           line: 'It asks for two scopes, and nothing more.',
           caption:
-            'Poppy uses OAuth. On example.com’s page you see two requested permissions, called scopes. The agent needs orders:read to see the order and orders:write to change it. The shop warns that changes can be irreversible. The request includes a fingerprint of a secret PKCE verifier so only the agent can finish this sign-in. With prompt=consent, even a forwarded link requires fresh approval.',
+            'Poppy uses OAuth. The agent opens the shop’s own page with a request for two permissions, called scopes. It needs orders:read to see the order and orders:write to change it. The shop warns you that changes can be irreversible.\n\nThe agent has also sent a fingerprint of a secret it kept, called a PKCE verifier. The shop will ask for that secret later so only the agent can finish this sign-in. The request specifies prompt=consent so even a forwarded link requires fresh approval.',
         }) });
 
     say('approve', { send: ['approve-read'],
-      title: 'You sign in there, and approve less',
+      title: 'You tick one box',
       line: 'Your password goes to the Company, and no further.',
-      caption: `You sign in on the Company’s page, with your password or however example.com allows${device ? ', on your phone; opening the link approves nothing by itself' : ''}. You tick orders:read, to look first, and leave orders:write. You may approve fewer scopes than the agent asked for. That is the whole idea: ${this.answer}.`,
+      caption: `${device ? "On your phone you follow the link, check the user code and sign in on the shop’s page" : "You enter your password on the shop’s page"}. You approve orders:read and leave orders:write unchecked. ${this.answer}.\n\nThat’s what the shop has agreed to give the agent. The agent still has to collect it.`,
     });
 
     const trickStep = () => {
       say('check', { send: ['trick'], ...(device
         ? {
-            title: 'A link to another Company stays hidden',
+            title: 'Why check the link first?',
             kind: 'detail',
             line: 'Its host is not the Company’s, so you don’t see it.',
             caption:
-              'You approve on another device, where the agent cannot see which shop you are signing in to. A link to auth.shoes.example could trick you into approving access at the wrong shop. Before showing a link, the agent checks that its host is auth.example.com, example.com or a subdomain of either.',
+              'You approve on another device. Your agent can’t see which site you end up signing in to on your phone. A link to auth.shoes.example could get you to approve access at the wrong shop. So the agent checks before displaying a link. It accepts auth.example.com, example.com or a subdomain of either and hides the other shop’s link.',
           }
         : {
-            title: 'A code from another Company is refused',
+            title: 'The wrong shop answers first',
             kind: 'detail',
             line: 'Its iss names shoes.example, so the agent drops it.',
             caption:
-              'Before your answer comes back, a response arrives at the agent’s address from another Company’s sign-in, with a code in it. Each response names the Company that sent it, in a field called iss, and the agent compares it with the Company it started with: auth.shoes.example is not auth.example.com. The agent rejects it, and what it holds does not change. That keeps another sign-in from being swapped in.',
+              'A response arrives at the agent’s address carrying a code from another sign-in. How would the agent know? The response names the service that issued the code in a field called iss. This one says auth.shoes.example. The agent started with auth.example.com. It drops the stray response and keeps waiting for yours.',
           }) });
     };
     const keyStep = () => {
@@ -339,12 +339,12 @@ export default explain({
         ? {
             title: 'The next poll brings a key with one tooth',
             line: `scope: ${granted}, less than it asked for.`,
-            caption: `The agent presents its device code and a client assertion, signed proof of which agent is polling. The code alone would fail. The shop returns an access token, drawn as a key, and a refresh token, the tag that renews it. The key has one tooth because the response lists ${granted} alone.`,
+            caption: `The agent sends its device code with a client assertion, signed proof of which agent is asking. The code alone would fail. The shop returns an access token, the key to your account, and a refresh token, a tag the agent can use to renew the key.\n\nThe shop lists ${granted} alone. The agent asked for two permissions but the key has just one tooth. It can look up your jacket now.`,
           }
         : {
             title: 'A one-time code only the agent can redeem',
             line: `The key comes back with one tooth: ${granted}.`,
-            caption: `Your browser returns to the agent’s own address with a one-time code. The Company sends codes to an address the agent registered, matched exactly, and to nowhere else. The agent signs a client assertion to prove its identity and presents the code with its PKCE verifier. The shop checks that the verifier matches the earlier fingerprint. The shop returns an access token, drawn as a key with one tooth for ${granted}, and a refresh token, the tag that renews it.`,
+            caption: `Your browser returns with a one-time code. The shop checks that the return address exactly matches the one the agent registered. To redeem it, the agent presents signed proof of its identity, called a client assertion, and the secret verifier. The shop checks the verifier against the fingerprint it received earlier.\n\nThe agent gets an access token, the key to your account, and a refresh token, a tag it can use to renew the key. This key has one tooth, ${granted}. Now the agent can look up the jacket.`,
           }) });
     };
     // These two answers arrive in a different order in each flow.
@@ -360,29 +360,29 @@ export default explain({
     const allowed = (grant: typeof prior) => grant.scopes.includes('orders:write') ? 'read and exchange' : 'read only';
     say('reask', { send: ['ask', 'approve-all'],
       title: 'Two boxes ticked, one tooth on the key',
-      line: 'You tick both boxes. Which tag works before the new tokens arrive?',
-      predict: { options: ['Old tag', 'New tag'], answer: prior.card === 0 ? 'Old tag' : 'New tag' },
+      line: 'Which order operations work before the new tokens arrive?',
+      predict: { options: ['Read only', 'Read and exchange'], answer: prior.scopes.includes('orders:write') ? 'Read and exchange' : 'Read only' },
       caption:
-        'Compare the two checks on the shop’s page with the single tooth on the agent’s key. You approved reading and writing. The shop has yet to deliver the replacement. Which request can the agent make with the key it holds?',
+        'You decide to exchange the jacket. The agent requests both permissions again because a new grant replaces the old one. Asking just for write access could cost it the ability to look up the order.\n\nYou tick both boxes. Suppose the agent tries the exchange this very instant. The key it can present to the shop’s orders API still allows reading alone.',
     });
 
     say('replace', { send: ['collect'],
-      title: 'The new tag replaces the old',
+      title: 'The moment the exchange becomes possible',
       line: `Before delivery, ${allowed(prior)}. After delivery, ${allowed(replacement)}.`,
-      caption: `Approval left tag ${CARDS[prior.card]} in use. When ${device ? 'the poll returned the tokens' : 'the agent redeemed the code'}, the agent received tag ${CARDS[replacement.card]} and a key with two teeth. Read access worked on both sides of that trip. The exchange had to wait for the second tooth, orders:write. Revoking the old tag leaves the account signed in because the agent now holds its replacement.`,
+      caption: `Until the new tokens arrived, the first refresh token, ${CARDS[prior.card]}, still worked. ${device ? "The next poll brought" : "Redeeming the new code brought"} the agent a replacement tag, ${CARDS[replacement.card]}, and a key with two teeth. It revokes the old tag and stays signed in.\n\nReading worked before and after. The exchange had to wait for the agent to receive orders:write.`,
     });
 
     say('thief', { send: ['thief'],
       title: 'A copied tag opens nothing',
       kind: 'detail',
       line: `${thief.error}: the tag was issued to agent.example.`,
-      caption: `A refresh token isn’t tied to a Session: any of your Sessions can use the keys it brings. That makes a copy worth stealing, so the Company accepts a refresh token with a client assertion from the agent it was issued to, and refuses it otherwise. A thief can sign only as itself, and gets ${thief.error}.`,
+      caption: `A refresh token can supply keys across visits, called Sessions. Suppose a thief copies the tag and asks for a fresh key. The shop also requires signed proof from the agent it issued the tag to. The thief can sign only as itself, so the shop replies ${thief.error}.`,
     });
 
     say('sign-out', { send: ['sign-out'],
-      title: 'Take the access back, keep your password',
+      title: 'You can change your mind again',
       line: 'Who revokes the tag? Either way, it can’t get another key.',
-      caption: `To sign out, the agent revokes every refresh token it holds for your account. The Session continues signed out. A second account gets its own Session. To revoke the tag yourself, press “Agent asks to sign in”, “Approve both”, “${collectLabel}”, then “Disconnect in settings”. The agent discovers that revocation when its next refresh fails. An agent with your password could only have been blocked.`,
+      caption: 'You sign the agent out. It revokes every refresh token it holds for your account. The visit continues signed out. You could also disconnect the agent in your shop settings after it collects the tokens. Its next attempt to refresh would fail.\n\nAn agent using your password could only have been blocked. With its own permissions, “Check my order. Don’t change it yet” became a limit the shop could enforce. You could change that limit or withdraw access altogether and keep your password.',
     });
   },
 });

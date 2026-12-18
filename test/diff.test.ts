@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Scene, Code, Text, FadeIn, LaggedStart, TransformDiff, VMobject, diffLines, parseUnifiedDiff, keyed, Transform } from '../src/index.ts';
+import { Scene, Code, Text, FadeIn, AnimationGroup, TransformDiff, VMobject, diffLines, parseUnifiedDiff, keyed, Transform } from '../src/index.ts';
 import { StringSink } from '../src/svg.ts';
 import { renderText } from '../src/ascii.ts';
 import { renderFrame } from '../src/timeline.ts';
@@ -197,7 +197,7 @@ class DiffScene extends Scene {
     await this.play(new TransformDiff(a, b), { runTime: 1.2 });
     await this.step('given');
     const c = new Code(['function get(id) {', '  return cached(id);', '}']).shift([0, -1.5]);
-    await this.play(new LaggedStart([new TransformDiff(b, c, { hunks: parseUnifiedDiff(gitDiff(AFTER, c.lines.map((l) => l.text), 1)) }), new FadeIn(new Text('done').shift([4, 3]))]));
+    await this.play(new AnimationGroup([new TransformDiff(b, c, { hunks: parseUnifiedDiff(gitDiff(AFTER, c.lines.map((l) => l.text), 1)) }), new FadeIn(new Text('done').shift([4, 3]))], { lagRatio: 0.2 }));
     await this.wait(0.5);
   }
 }
@@ -313,7 +313,7 @@ test('evidence: the trace and the text frame carry what each transform paired, a
   assert.equal(e.kind, 'diff');
   assert.deepEqual(e.hunks, diffLines(BEFORE, AFTER));
   assert.deepEqual(e.lines, { unchanged: 2, changed: 1, removed: 0, added: 3 });
-  assert.deepEqual(given!.evidence!.map((x) => x.kind), ['diff'], 'recorded from inside a LaggedStart');
+  assert.deepEqual(given!.evidence!.map((x) => x.kind), ['diff'], 'recorded from inside a staggered group');
   assert.equal((given!.evidence![0]!.hunks as Hunk[])[0]!.ops.filter((o) => o === '=').length, 2, 'git context lines are kept');
   const hash = (x: unknown) => createHash('sha256').update(JSON.stringify(x)).digest('hex');
   assert.equal(hash(await traceScene(DiffScene)), hash(tr));
@@ -326,7 +326,7 @@ test('every matching transform records its counts when it begins in a scene', as
   await loadFonts();
   const t = new Transform(new Text('cache'), new Text('cached'), { match: 'text' });
   const s = await new (class extends Scene {
-    override async construct() { await this.step('a'); await this.play(new LaggedStart([t])); }
+    override async construct() { await this.step('a'); await this.play(new AnimationGroup([t], { lagRatio: 0.2 })); }
   })(new StringSink()).run();
   assert.deepEqual(s.steps[0]!.evidence, [{ kind: 'match', matched: 5, morphed: 0, removed: 0, added: 1 }]);
   assert.deepEqual(s.evidence, s.steps[0]!.evidence);
@@ -343,7 +343,7 @@ test('every matching transform records its counts when it begins in a scene', as
 
 test('every animation that decides something records it as it begins: nested in groups and successions, in begin order', async () => {
   await loadFonts();
-  const { Succession, AnimationGroup, Dot, linear } = await import('../src/index.ts');
+  const { Succession, Dot, linear } = await import('../src/index.ts');
   const { view } = await import('../explain/view.ts');
   const { Follow } = await import('../explain/state.ts');
   const s = await new (class extends Scene {

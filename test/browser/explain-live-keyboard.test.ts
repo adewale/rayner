@@ -25,7 +25,8 @@ test('native Enter and Space retain live-event focus, outcomes and order at both
   const browser = await launch();
   try {
     await writeFile(join(dir, 'scene.ts'), `import {Scene,Text,Group,keyed} from 'rayner';
-import { Machine, refuse } from 'rayner/explain';
+import { Machine } from 'rayner/drawing';
+import { refuse } from 'rayner/model';
 import { stage } from 'rayner/testing';
 export default class Repeat extends Scene {static meta={id:'keyboard-repeat'};state={n:0};
 async construct(){const s=stage(this);const p=await s.present({add:st=>new Group(keyed(new Text('count '+st.n,{fontSize:.6}),'count')),runTime:0});

@@ -12,7 +12,7 @@ const CHOSEN: Record<string, Symbol> = { na: 'Na', cl: 'Cl', fe: 'Fe', cu: 'Cu',
 export function check(trace: Trace, values: Record<string, string>): void {
   const symbol = CHOSEN[values.element!]!;
   const z = atomicNumber(symbol), p = position(z), group = p.group!, core = coreOf(z);
-  assertSteps(trace, ['column', 'fill', 'stack', 'names'], 'story');
+  assertSteps(trace, ['gap', 'column', 'fill', 'stack', 'names'], 'story');
   assert.equal(trace.steps.find(s => s.step === 'column')!.meta.predict?.answer, 'Longer rows lower down');
   assert.equal(trace.steps.find(s => s.step === 'stack')!.meta.predict?.answer, 'Neon');
   // Width alone puts He over Be here. The chemical exception comes in the next step.
@@ -46,15 +46,17 @@ export function check(trace: Trace, values: Record<string, string>): void {
     core, coreSymbol: core ? symbolOf(core) : null, count: p.count, adjustment: p.adjustment,
     listed: shorthand(listed(z), z), listedCount: counted(listed(z), z), ghost: symbol === 'He',
   });
-  // Every cell keeps its identity as the rows form a block schematic. Individual symbol labels
-  // leave so that the four run widths can be read together; names restores the labelled table.
+  assertStepState(trace, 'stack', { relatives: { Al: '3s² 3p¹', Ga: '4s² 4p¹' } });
+  assert.match(String(trace.steps.find(s => s.step === 'fill')!.meta.caption), /3s² 3p⁶.*4s² 3d¹⁰ 4p⁶/);
+  // The four opening symbols travel with their cells. Other labels return at names.
   const tableMatches = (step: string) =>
     (trace.steps.find((s) => s.step === step)!.evidence ?? []).filter((e) => e.kind === 'match' && e.view === 'periodic:table');
   const [stacked] = tableMatches('stack');
   assert.equal(POSITIONS.length, 118);
   assert.ok(stacked, 'the stack step records its table redraw');
-  assert.equal(stacked.matched, POSITIONS.length, 'all 118 cells keep their identity');
-  assert.ok(Number(stacked.removed) >= POSITIONS.reduce((n, p) => n + [...p.symbol].length, 0), 'individual labels leave the schematic');
+  const kept = ['Mg', 'Al', 'Ca', 'Ga'].join('').length;
+  assert.equal(stacked.matched, POSITIONS.length + kept, 'all 118 cells and the four opening labels keep their identity');
+  assert.ok(Number(stacked.removed) >= POSITIONS.reduce((n, p) => n + [...p.symbol].length, 0) - kept, 'the other labels leave the schematic');
   // The landing column, s then d then p widths, is the group for all but helium, whose run says 2.
   const last = predicted(z).at(-1)!;
   const landed = last.l === 's' ? last.electrons : last.l === 'd' ? 2 + last.electrons : 12 + last.electrons;

@@ -1,6 +1,9 @@
 import { page } from '../page.ts'
 // Evidence: hanoi/model.test.ts checks shortest routes by exhaustive search and validates every transition.
-import { start, next, plan, solve, finished, MOVES, type Tower } from '../../../scenes/tutorial/hanoi/model.ts'
+import { start, next, rules, type Tower } from '../../../scenes/tutorial/hanoi/model.ts'
+import { plan, solve } from '../../../scenes/tutorial/hanoi/strategy.ts'
+const MOVES = rules(3).events
+const finished = (tower: Tower, n: number) => tower.pegs[2]!.length === n
 const [part1,largest,part2]=plan(3)
 // Enumerate the legal board positions so even an off-route move has a useful next hint.
 const states:Tower[]=[start(3)]

@@ -1,10 +1,10 @@
-import { Scene } from '../../../src/index.ts';
+import { Scene, linear } from '../../../src/index.ts';
 import { Rectangle, Dot, FadeIn, Transform, Animation, toSvgString, renderFrame, StringSink } from '../../../src/index.ts';
 import type { Box, Mobject, Vec } from '../../../src/index.ts';
-import { explain } from '../../../explain/index.ts';
-import { studio, measure } from '../lib/production.ts';
-import { regionBox, setting } from '../../../explain/index.ts';
-import type { Diagram, DiagramPicture } from '../../../explain/index.ts';
+import { explain, setting } from '../../../explain/index.ts';
+import { studio, measure } from '../../../explain/testing.ts';
+import { regionBox } from '../../../explain/drawing.ts';
+import type { Diagram, DiagramPicture } from '../../../explain/drawing.ts';
 import { START, END, tiny, timelinePicture, checkPicture, playedLabel, seekedLabel, playedPicture, seekPicture, rulerPicture, sinkNote } from './picture.ts';
 import type { Ink, Motion, TinyFrame, Still, Seek, TimelineState, CheckState } from './picture.ts';
 import { checkedBy } from '../lib/claims.ts';
@@ -83,7 +83,7 @@ function demoScene({ ink, emphasis, soft }: Ink, motion: Motion) {
           : new Nudge(dot, [(END[0] - START[0]) / (MOVE_TIME * FPS), 0]);
       if (move instanceof Nudge) this.nudge = move;
       await this.play(new Transform(box, parts.box(9, 3.6, [1.5, 1.4])), move, {
-        runTime: MOVE_TIME,
+        runTime: MOVE_TIME, rateFunc: linear,
       });
     }
   };
@@ -103,11 +103,10 @@ function fingerprint(text: string): string {
   return h.toString(16).padStart(8, '0');
 }
 // This explainer's model is Rayner's own engine: the tiny scene runs through src/scene.ts and renderFrame.
-// Its limits: a still skips the earlier frames only in a scene without updaters and without a Succession
-// in play; those take a slower seek that computes every frame before t, and are outside the pictured
-// comparison. "Sinks only read the frame" is a promise about Rayner's own sinks, not a caller's custom
-// sink. And the two motions give the same played frame at t = 1 s, so the comparison there isolates
-// seeking; elsewhere their played paths differ (the blend eases, the nudge moves evenly).
+// The demo has no active updater and no Succession. During a seek the engine integrates active
+// updaters frame by frame and interpolates a Succession to preserve its earlier members’ effects.
+// "Sinks only read the frame" is a promise about Rayner's own sinks, not a caller's custom
+// sink. Both motions now follow the same linear path in playback.
 /**
  * Run the tiny scene with one kind of motion: played from zero, frame by frame; seeked straight to
  * SEEK_T's frame, as renderFrame makes a still; and seeked to every other frame, as rayner check seeks, to
@@ -173,8 +172,8 @@ export default explain({
     // Each rule the steps state about every run, frame, sink or page, and the test that holds it.
     claims: [
       ...checkedBy(
-        'model.test.ts: seek: unless the scene has updaters, a still computes no frame before t',
-        'unless the scene has updaters or is playing a Succession, skips computing the frames before t',
+        'model.test.ts: seek: in the time-only scene a still computes no frame before t',
+        'a still can skip earlier frames',
         'counts frames 1–29 without computing them',
       ),
       {
@@ -194,12 +193,12 @@ export default explain({
         test: 'model.test.ts: an animation blends its start and end by its elapsed share of its run time alone',
       },
       {
-        says: 'in every step of every scenario it seeks three frames: one midway, then its second-last and its last',
+        says: 'Rayner’s routine check samples three points per step in each scenario',
         test: 'test/explain-gates.test.ts: rayner check seeks three frames in each step of every scenario',
       },
       {
-        says: 'in a scene with updaters, a still computes every frame before t',
-        test: 'model.test.ts: seek: in a scene with updaters a still computes every frame before t',
+        says: 'while an updater is active, Rayner computes each intervening frame',
+        test: 'model.test.ts: seek: an updater added after the fade',
       },
     ],
   },
@@ -256,9 +255,9 @@ export default explain({
         describe: (st: typeof playedFrame) =>
           `Left: the tiny scene ${playedLabel(st.at)}, the dot halfway along its track, fingerprint ${st.played.svg}. Right: an empty frame marked with a question mark, ${seekedLabel(st.at)}.`,
         draw: (st: typeof playedFrame) => playedPicture(st, c),
-        title: `Played, the dot is halfway at t = ${t} s`,
+        title: `A link to the middle of a move`,
         line: `A still at t = ${SEEK_T} s skips computing frames 1–${run.seekAt - 1}. Where is its dot?`,
-        caption: `You ask Rayner for a still at the instant the dot reaches halfway. ${how} To reach frame ${run.seekAt}, Rayner counts frames 1–${run.seekAt - 1} without computing them. The shortcut depends on how the dot got there. A position calculated from the clock can survive a skipped frame. A position built from the previous one may need that frame.`,
+        caption: `You pause an animation just as a dot reaches the centre of its track and send a friend a link to that moment. The dot spent half a second fading in, then half a second moving. At ${FPS} frames per second you’ve stopped on frame ${run.seekAt}.\n\n${how} Your friend opens the link. To make that still, Rayner counts frames 1–${run.seekAt - 1} without computing them. Can it put the dot in the same place?`,
         // Where the seeked dot lands, from the two runs: as played when they match, else short of it.
         predict: { options: ['Halfway, as played', 'Short of halfway', 'Past halfway'], answer: seeked.frame.dot === played.frame.dot ? 0 : seeked.frame.dot < played.frame.dot ? 1 : 2 } });
       say('seek', {
@@ -274,13 +273,11 @@ export default explain({
           options: [moveStarts - 1, moveStarts, moveStarts + 1, run.seekAt].map(String),
           answer: String(firstMiss),
         },
-        title: match
-          ? `The still matches: the same SVG, fingerprint ${print}`
-          : `The still differs: SVG ${seekPrint}, the dot ${run.seekedMoves} nudge along`,
+        title: match ? `The dot lands on the centre tick` : `The clock agrees, but the dot barely moved`,
         line: match
           ? `At frame ${run.seekAt}, the dot and box both match playback.`
           : `Played, the dot made ${run.playedMoves} nudges by t = ${SEEK_T} s; seeked, it made ${run.seekedMoves}.`,
-        caption: match ? `The pictures match because animate.moveTo calculates position from elapsed time and fixed endpoints. It does not need the earlier dot positions. ${answer}.` : `After ${moveStarts - 1} fade-in frames, playback adds ${run.playedMoves} nudges. Jump to frame ${run.seekAt} and the dot gets just ${run.seekedMoves}. The box grows from fixed endpoints. ${answer}.` });
+        caption: match ? `The still and the played frame have identical SVG. Rayner knows where the dot started, where it should finish and how much time has elapsed. Half the move has elapsed, so the dot is halfway across.\n\nThere’s another way to make the same playback. Move the dot forward one step each time a frame runs. Now the same link produces a surprise.` : `The box behind the dot has grown to exactly the right size. The dot has barely left the start. Playback made ${run.playedMoves} nudges after the fade. A jump to frame ${run.seekAt} made just ${run.seekedMoves}.\n\nThe box can calculate its size from the time. The dot needs to know where it was one frame ago.` });
       say('timeline', {
         example: {
           timeline: {
@@ -299,23 +296,23 @@ export default explain({
         draw: (st: TimelineState) => timelinePicture(st, c),
         opening: ['lantern-timeline-nudge-played', 'lantern-timeline-nudge-seeked'],
         title: 'Seeked frame by frame, the nudged dot never passes its first step',
-        line: 'Line: where playback has the dot. Dots: a still taken at each frame.',
-        caption: `The vertical line marks frame ${run.seekAt}. On the right, playback has ${runs.nudge.playedMoves} nudges there and a fresh still has ${runs.nudge.seekedMoves}. At frame ${moveStarts}, playback and the still each make one nudge. At ${firstMiss}, playback makes its second. Seek straight to ${firstMiss} and the dot makes its first nudge there. The gap is exactly one nudge. On the left, blending uses elapsed time, so each dot sits on the playback line.` });
+        line: 'The lines show identical playback. The dots show fresh seeks.',
+        caption: `Rewind to frame ${moveStarts}. It’s the first frame after the fade. Both playback and a fresh still move the dot one step. So far they agree.\n\nAt frame ${firstMiss}, playback takes a second step. A fresh still starts over and takes one. By frame ${run.seekAt} it’s ${runs.nudge.playedMoves - runs.nudge.seekedMoves} steps behind.\n\nNow calculate the distance from elapsed time. At frame ${firstMiss}, two thirtieths of a second have passed since the fade. Both runs put the dot two steps along. The two methods give identical straight lines during playback. Jumping exposes the difference.` });
       say('clock', {
         render: paintClock,
         title: `Frame ${run.seekAt} is t = ${t} s in every run`,
         line: `Scene time is the frame number × 1/${FPS} s, however fast the frames are taken.`,
-        caption: `The receiver of a frame is called a sink. A browser sink waits between frames; a trace sink can take them immediately. That changes how fast the output arrives, not the scene’s clock: both reach t = ${SEEK_T} s at frame ${run.seekAt}. The target time therefore identifies the same frame even when earlier pictures are skipped.` });
+        caption: `Divide the frame number by ${FPS}. Both runs get ${SEEK_T} second of scene time. The browser can pause between frames while a recorder takes them as quickly as it can. Neither changes the clock the animation reads.` });
       say('objects', {
         render: paintObjects,
-        title: 'A frame is the shapes on stage, as the playing animations left them',
+        title: `Who knows where the dot belongs?`,
         line: `Once the still reaches frame ${run.seekAt}, the playing animation decides where the dot is.`,
-        caption: `A Scene owns the shapes and text, called mobjects, and its animations change them. Rayner’s sinks only read the frame. The output cannot reconstruct missing nudges: the dot’s position must already be right when the animation hands over that frame.` });
+        caption: `A Scene holds the dot and the box as objects called mobjects. Animations change them. The receiver of a finished frame is called a sink. Rayner’s sinks only read the frame. By the time the SVG writer gets it, the dot is already in the right place or the wrong one.` });
       say('begin', {
         render: paintBegin,
-        title: 'An animation fixes its endpoints when it begins',
+        title: `Save the starting point`,
         line: `At t = ${SEEK_T} s the blend is halfway, however many frames ran before.`,
-        caption: `begin() copies the starting object. Each frame blends that copy with a fixed end by an amount set only by how far through its run time the animation is. Here rateFunc maps half the duration to half the distance. Try asking for that frame twice. Blending from the saved start gives the same position twice. Calling dot.shift(step) twice adds two steps.` });
+        caption: `For a move between fixed endpoints, begin() copies the starting object. Each frame blends that copy with a fixed end by an amount set only by how far through its run time the animation is. Here the speed is constant.\n\nAsk twice for the halfway position. The blend gives the same answer twice. Calling dot.shift(step) twice adds two steps.\n\nFor a typing effect, count visible letters from elapsed time. Appending one per computed frame could leave your friend staring at the first letter.` });
       // Every frame of the tiny scene, seeked and compared with playback, for both kinds of motion.
       const count = (m: Motion) => runs[m].matches.filter(Boolean).length;
       say('check', {
@@ -331,9 +328,9 @@ export default explain({
           return `Two rows of ${frames} cells, one per frame of the tiny scene, each comparing the seeked frame with the played one. Blending: ${matched.blend === frames ? `all ${frames}` : `${matched.blend} of ${frames}`} match. A nudge each frame: frames 1 to ${miss - 1} match, frames ${miss} to ${frames} differ. A line marks frame ${st.seek.frame}, the still at t = ${st.seek.t.toFixed(2)} s.`;
         },
         draw: (st: CheckState) => checkPicture(st, c),
-        title: `Seeked frame by frame: ${count('blend')} of ${total} match with blending, ${count('nudge')} with the nudge`,
+        title: `A frame you can ask for twice`,
         line: 'Would a three-frame sample catch a glitch that lasts one frame?',
-        caption: `The strips compare each of those ${total} stills with its played frame, the whole SVG. Blending agrees throughout. The nudge first differs at frame ${firstMiss}. Rayner checks a sample. In every step of every scenario it seeks three frames: one midway, then its second-last and its last. A glitch between samples can escape. In a scene with updaters, a still computes every frame before t, so it keeps the history.` });
+        caption: `Blending matched playback in ${count("blend")} of ${total} frames, nudging in ${count("nudge")}. Rayner’s routine check samples three points per step in each scenario. It can miss a glitch between them.\n\n${answer}.\n\nAn updater runs once per frame. While an updater is active, Rayner computes each intervening frame. Attach it after the fade and seeking can still skip the fade frames.` });
 
       // The pipeline spans the stage above the timeline.
       const RULER_TOP = -1.55;

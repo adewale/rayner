@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { Text } from '../../../src/index.ts';
 import type { View } from '../../../explain/testing.ts';
-import { having } from '../../../explain/index.ts';
+import { having } from '../../../explain/model.ts';
 import assert from 'node:assert/strict';
 import { loadFonts, loadProject, withSettings, assertStepState, assertViewFollowsState, describeExplainer, pictureWordsAt } from '../../../explain/testing.ts';
 import LatestSearch from './scene.ts';
@@ -45,8 +45,8 @@ test('the chart/view on every scenario follows the state recorded at each restin
 test('the public story compares both rules and shows each ticket decision in both finish orders', async () => {
   const a = `“${TYPED.A}”`, b = `“${TYPED.B}”`;
   assert.deepEqual(LatestSearch.settings[0]!.options, [
-    { value: 'new-first', label: `${b} answers first` },
-    { value: 'old-first', label: `${a} answers first` },
+    { value: 'new-first', label: 'Newest search' },
+    { value: 'old-first', label: 'Oldest search' },
   ]);
   const checked: string[] = [];
   const p = await loadProject(LatestSearch, import.meta.dirname, { atRest(scene, step, values) {

@@ -1,5 +1,5 @@
-import { refuse } from '../../../explain/index.ts';
-import type { Refusal } from '../../../explain/index.ts';
+import { refuse } from '../../../explain/model.ts';
+import type { Refusal } from '../../../explain/model.ts';
 // The ring-buffer explainer's model: a ring buffer of fixed capacity: pushes, pops, and the refusals of a full or empty ring.
 // It is one design among several: it tracks length to tell full from empty (both have head === tail), and a
 // push into a full ring throws Full and changes nothing, where other ring buffers overwrite the oldest value.

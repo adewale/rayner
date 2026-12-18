@@ -101,7 +101,7 @@ export default production({
       // §2.3: "development versions of Files, specifically, versions 47.rc-7925df1ba and 47.rc-3faeec25e".
       // Page 7: the key.
       caption:
-        'Six people using GNOME for the first time tried eleven tasks in test builds of Files 47. GNOME’s researchers recorded each attempt, including the ones people abandoned. Their report colours each attempt from green, no difficulty, to black, could not complete; gray marks an approach the study excluded. This page also scores green 5 down to black 1 for its charts; that spacing is its choice, not a measured interval.',
+        'Suppose you could move one command out of a menu and into plain sight. Where would that help? Six people using GNOME for the first time tried eleven tasks in test builds of Files 47. Watch where they gave up.\n\nGreen meant no difficulty, black meant unable to finish. Gray marks an excluded approach. The numbers 5 to 1 space those colours out on a chart. They don’t measure how much harder a task felt.',
     };
     const key = keyed(colourKey(s.look.ink, SIZE), 'colour-key');
     yield { add: key,

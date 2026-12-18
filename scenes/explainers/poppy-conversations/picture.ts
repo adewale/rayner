@@ -1,6 +1,6 @@
 import { Circle, Group, Line, Polygon, Rectangle } from '../../../src/index.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { emphasised, keyedParts } from '../../../explain/drawing.ts';
 import { MARGIN, RADIUS, STROKE, TONE, TYPE, aiMark, person, label } from '../lib/poppy-kit.ts';
 import type { Parts } from '../lib/poppy-kit.ts';
@@ -344,6 +344,12 @@ export function drawWorld(w: World, s: DrawContext, shown: Shown): Group {
   // On the right: the state fields of the conversation in use, or, at the ownership step, who may continue it.
   const at: Vec = [LEDGER.x, back ? 3.6 : 3.0];
   if (shown.owner) narrowLedger(s, parts, ['Continue it?'], ownerRows(), 'owner', at);
+  else if (w.said?.line === 'medium' && direct) {
+    const lines = ['Draft examples', 'role · user', LINES.medium, `author.type · ${authorOf('agent')}`, LINES.medium, `author.type · ${authorOf('you')}`];
+    lines.forEach((line, i) => parts.add(label(s, line, {
+      at: [LEDGER.x, 3.8 - i * 0.7], align: 'start', bold: i === 0 || i === 2 || i === 4,
+    }), `example:${i}`));
+  }
   else narrowLedger(s, parts, active === 'direct' ? ['Direct', 'Conversation'] : w.main ? ['Conversation'] : ['No conversation'], ledgerRows(c ?? null), 'state', at);
 
   // Under it: who wrote the turn on the table, in the two fields a message carries for it (8.4, 8.8).

@@ -75,7 +75,7 @@ export function check(trace: Trace, values: Record<string, string>): void {
     sizes: Object.fromEntries(
       (Object.keys(SIZES) as Size[]).map((k) => {
         const x = space(SIZES[k].bytes, m);
-        return [k, { metadata: x.layout.metadata, root: x.root, users: x.users }];
+        return [k, { metadata: x.layout.metadata, root: x.root, kernel: x.kernel, users: x.users }];
       }),
     ),
     // The sizes card states each share of its own disk's blocks.

@@ -16,7 +16,7 @@ import type { Mobject } from '../src/index.ts';
 import { restingTextProblems, lintConstruct } from '../tools/lib/explain-check.ts';
 import { readSnapshots, writeSnapshots, snapshotFileName, scriptEscape } from '../tools/lib/explain-project.ts';
 import { diagramKey } from '../explain/diagram-snapshot.ts';
-import type { SnapshotStore } from '../explain/index.ts';
+import type { SnapshotStore } from '../explain/testing.ts';
 import { fc, params } from './lib/pbt.ts';
 import { existsSync } from 'node:fs';
 

@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {FadeIn,Scene,VMobject,toSvgString} from '../../../src/index.ts';
-import {drawContext} from '../../../explain/drawing.ts';
-import {Machine,refuse} from '../../../explain/index.ts';
+import { drawContext, Machine } from '../../../explain/drawing.ts';
+import { refuse } from '../../../explain/model.ts';
 import {key,ticket,PALETTE,together,storyStates} from './poppy-kit.ts';
 import type {KeyOptions,TicketOptions} from './poppy-kit.ts';
 

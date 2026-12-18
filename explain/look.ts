@@ -240,3 +240,6 @@ export function regionBox(
   return [left ?? b[0], bottom ?? b[1], right ?? b[2], top ?? b[3]];
 }
 export const boxCenter = (b: Box): [number, number] => center(b);
+
+/** Physical regions retain their coordinates; start/end follow the stage's direction. */
+export type StageRegion = Region | 'start' | 'end';

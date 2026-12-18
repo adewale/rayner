@@ -1,4 +1,4 @@
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { keyed } from '../../../src/index.ts';
 import { setting, explain } from '../../../explain/index.ts';
 import { EMPTY, DELETED, dictStory, route, lookup, DICT_EVENTS, dictStart, dictNext } from './model.ts';
@@ -53,9 +53,9 @@ export default explain({
 
     const originalLookup = { dict: m.original, result: m.before, key, policy: 'prediction' };
     say('question', {
-      title: 'Two keys share a starting slot',
+      title: `Can deleting apple hide ${value}?`,
       line: `Predict: if del d[0] just empties slot 0, what does d[${key}] give?`,
-      caption: `The value ${value} sits in entry ${entry}. Slot ${home} points to it. But the search for key ${key} starts at slot 0, where key 0 got there first. Deleting key 0 seems harmless until we follow the route back to ${value}.`,
+      caption: `Your Python dictionary has three entries. Key 0 gives apple, 8 gives pear and 16 gives plum. After del d[0], you expect d[${key}] to keep giving ${value}. Why should removing one fruit affect another?\n\nCPython 3.12 keeps an eight-slot index for this dictionary. Each occupied slot holds the number of an entry. All three keys try slot 0 first. Apple got there first, so pear took slot 1 and plum took slot 6.`,
       example: originalLookup,
       predict: { options: [value, 'KeyError'], answer: m.broken.found ? m.broken.value! : 'KeyError' },
       draw: ({ dict, result }: typeof originalLookup, drawing: DrawContext) => picture(drawing, {
@@ -85,38 +85,34 @@ export default explain({
     };
     say('broken', {
       ...rules, send: replay, live: false,
-      title: `Empty slot 0, and d[${key}] can no longer find ${value}`,
+      title: 'The fruit is still there',
       line: `The search for ${key} starts at slot 0, reads never used, and stops.`,
-      caption: `Slot 0 was occupied when Python inserted ${key}. Suppose deletion replaces it with a dash. That tells the next search the slot was never used. Insertion would have stopped at that dash, so a lookup has no reason to go farther. Yet ${value} still sits in entry ${entry}. An emptied slot would end the search early, so deletion leaves a marker that says keep looking.`,
+      caption: `Suppose deletion leaves slot 0 looking as if it had never been used. Now ask for key ${key}.\n\nA lookup starts where insertion started. If slot 0 had always been empty, key ${key} would have gone there when you inserted it. There would be no reason to look any further. So the lookup reports KeyError without reaching slot ${home}. Entry ${entry} still holds ${value}.`,
     });
 
     say('marker', {
       ...rules, start: dictStart('CPython marker'), send: replay, live: true,
-      title: 'CPython leaves D in slot 0, and the search goes on',
+      title: 'Two ways to leave a slot empty',
       line: 'Predict: key 24 was never stored and starts at slot 0. Where does its search stop, and why?',
       // The route's later slots and the never-used slot it flies over; the answer is where the model's search stops.
       predict: { options: [...new Set([...m.missing.slots.slice(1), ...(offRoute === undefined ? [] : [offRoute])])].sort((a, b) => a - b).map((i) => `slot ${i}`), answer: `slot ${missingStop}` },
-      caption: `Entry 0 is empty under either rule. CPython keeps a trace of its history in slot 0. D is a marker whose key never matches, so the search for ${key} continues to ${onward.join(', then ')} and finds ${m.repaired.value}. Even an unsuccessful search has to follow this rule. For key 24, each next slot here is five times the current slot plus one, modulo eight.`,
+      caption: `An emptied slot would end the search early, so deletion leaves a marker that says keep looking. We’ll write D for this marker, whose key never matches.\n\nThe search for ${key} passes D and tries slot ${onward.join(', then slot ')}. Slot ${home} points to entry ${entry}, where key ${key} gives ${m.repaired.value}.\n\nTry 24 next. Start at 0. At each step multiply the slot by five, add one and take the remainder after dividing by eight.`,
     });
 
     // The same dict answers the prediction: d[24] is one more event, so the route and the panel morph from d[key]'s.
     say('missing', {
       ...rules, send: ['d[24]'], live: true,
-      title: `Slot ${missingStop} ends the search for 24`,
+      title: 'How do we ever stop looking?',
       line: 'Skip D and other keys. Stop at a match or a never-used slot.',
-      caption: `Key 24’s search passes ${listed(missingPasses)}, and stops at slot ${missingStop}, which has never been used: 24 is not in the dict. ${
-        offRoute === undefined
-          ? ''
-          : `Slot ${offRoute} has never been used either, but the arrow from ${m.missing.slots[overHop - 1]} to ${m.missing.slots[overHop]} skips it. `
-      }Even two deletion markers in a row let a search pass. A dash would stop it at the first one.`,
+      caption: `Key 24 passes ${listed(missingPasses)}. Slot ${missingStop} has never been used, so 24 is absent. ${offRoute === undefined ? '' : `Slot ${offRoute} is unused too. It tells us nothing because the route jumps from ${m.missing.slots[overHop - 1]} to ${m.missing.slots[overHop]}.`}\n\nDelete 8 as well. Both 16 and 24 now pass two markers. Key 16 finds plum at slot 6. Only 24 continues to slot 7. The difference between deleted and never used makes both answers possible.`,
     });
 
     const startSlot = { ...originalLookup, policy: 'CPython marker' };
     say('hash', {
       kind: 'detail',
-      title: 'Why slot 0: all three keys start there',
+      title: 'Why all three keys try slot 0',
       line: 'An eight-slot index keeps only the hash’s low three bits.',
-      caption: `For these keys, Python uses the integer itself as its hash, so the hashes are ${m.starts.map((h) => h.hash).join(', ')}. With eight slots, Python keeps only the last three bits of the hash, and all three end in 000 in binary, so all three keys start at slot 0. Key 0 was stored first and took it.`,
+      caption: `A hash is the number Python uses to choose where to look. For our three stored keys the hashes are the integers themselves, ${m.starts.map(h => h.hash).join(', ')}. To choose the first of eight slots, Python keeps only the last three bits of each hash. All three end in 000 in binary.`,
       example: startSlot,
       draw: ({ dict, result }: typeof startSlot, drawing: DrawContext) => picture(drawing, {
         dict,
@@ -134,9 +130,9 @@ export default explain({
     const nextProbe = { dict: m.original, result: sixteen, key: sixteen.key, policy: 'CPython marker', route: route(m.original, sixteen) };
     say('collision', {
       kind: 'detail',
-      title: 'A taken slot sends the search on',
+      title: 'What deletion has to preserve',
       line: `Key 16 passes taken slots ${listed(sixteen.slots.slice(0, -1).map(String))} to reach slot ${sixteen.slots.at(-1)}.`,
-      caption: `When a key’s slot is taken, Python works out the next slot from the hash and tries again. Storing 8, it found slot 0 taken and used slot ${eight.slots.at(-1)}; storing 16, it found ${listed(sixteen.slots.slice(0, -1).map(String))} taken and used slot ${sixteen.slots.at(-1)}. A lookup retraces the same path, checking the key in each taken slot, until the key matches or it reads a never-used slot. That is why an emptied slot 0 stops the search for 8 and for 16.`,
+      caption: `When two keys want the same slot, the hash helps determine which slots to try next. Key 8 found 0 taken and used ${eight.slots.at(-1)}. Key 16 found ${listed(sixteen.slots.slice(0, -1).map(String))} taken and used ${sixteen.slots.at(-1)}.\n\nLarger hashes can produce different routes. What matters on any route is that lookup can retrace insertion. The apple can disappear. The evidence that another key had to pass it must survive.`,
       example: nextProbe,
       draw: ({ dict, result }: typeof nextProbe, drawing: DrawContext) => picture(drawing, {
         dict, path: result, ask: `d[${result.key}]`, middle: visit(result),

@@ -1,5 +1,5 @@
 // The answers to the script's reader questions, computed from the model: rayner check holds script.md's to these.
-import { isRefusal } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
 import { COMPANY, answer } from '../poppy/model.ts';
 import type { Scope } from '../poppy/model.ts';
 import {

@@ -58,6 +58,10 @@
       "types": "./dist/src/index.d.ts",
       "default": "./dist/src/index.js"
     },
+    "./model": {
+      "types": "./dist/explain/model.d.ts",
+      "default": "./dist/explain/model.js"
+    },
     "./explain": {
       "types": "./dist/explain/index.d.ts",
       "default": "./dist/explain/index.js"

@@ -33,9 +33,22 @@ test('seeking inside a group lands on each legal board in either order', async (
         const board = positions[start+j]!;
         const pegs = [...'ABC'].map(peg => [...board].flatMap((p, i) => p === peg ? [i+1] : []).reverse());
         assert.deepEqual(scene.state, { pegs });
+        // The full shortest route follows the map's bottom edge. Locate the
+        // ring by distance travelled, independently of the recursive layout.
+        assert.equal(scene.find('goal:board'), undefined);
+        if (step === 'solved') {
+          const [cursor] = scene.find('cursor')!.center();
+          assert.ok(Math.abs(cursor - (-7.55 + 7.2 * (start+j) / route.length)) < 1e-5);
+          assert.equal(scene.find('rhythm')!.children.length, route.length);
+        } else {
+          assert.equal(scene.find('cursor'), undefined);
+          assert.equal(scene.find('rhythm'), undefined);
+        }
+        const [u, v] = scene.find('here')!.center();
+        assert.ok(Math.abs(u - (1.05 + 6 * (start + j) / route.length)) < 1e-5 && Math.abs(v + 2.65) < 1e-5);
         for (const [i, peg] of pegs.entries()) for (const [level, disk] of peg.entries()) {
           const [x, y] = scene.find('disk' + disk)!.center();
-          assert.ok(Math.abs(x - 4.6*(i-1)) < 1e-5 && Math.abs(y - (0.8*level-1.45)) < 1e-5);
+          assert.ok(Math.abs(x - (-3.95 + 2.55*(i-1))) < 1e-5 && Math.abs(y - (0.8*level-1.45)) < 1e-5);
         }
       }
       await assert.rejects(afterMoves(Source, step, half+1), /No such move/);
@@ -57,7 +70,7 @@ function observation(scene: Scene) {
   return [x,y,u,v];
 }
 
-test('all ten stops describe the same year and scrubbing in either direction agrees with playback in both pictures', async () => {
+test('all twelve stops describe the same year and scrubbing in either direction agrees with playback in both pictures', async () => {
   const { scenarios } = await loadProject(Analemma, directory('explainers/analemma'));
   assert.equal(scenarios.length, 1);
   const { trace, Scene: Source } = scenarios[0]!;
@@ -66,18 +79,33 @@ test('all ten stops describe the same year and scrubbing in either direction agr
   const played = new Map<number, number[]>();
   const frames = new Set<number>();
   for (const step of trace.steps.slice(1)) {
+    if (step.step === 'stride') {
+      assert.equal(step.meta.motionFrames, undefined);
+      continue;
+    }
     const last = step.holdFrame!, n = Number(step.meta.motionFrames);
     assert.ok(n >= 60, step.step);
     for (let f = last-n+1; f <= last; ++f) frames.add(f);
   }
   await new Source({
     async frame(s) { if (frames.has(s.frameCount)) played.set(s.frameCount, observation(s)); },
-    async stepEnd(s) { endpoints.push(observation(s)); },
+    async stepEnd(s, step) {
+      if (step.name === 'stride') {
+        // The daily steps temporarily replace the sky. The dial stays at the August observation.
+        assert.equal(s.find('sky-sun'), undefined);
+        assert.ok(s.find('day-171-1'));
+        assert.deepEqual([...s.find('clock-sun')!.center()], endpoints.at(-1)!.slice(2));
+        return;
+      }
+      endpoints.push(observation(s));
+    },
   }).run();
-  assert.equal(endpoints.length, 10);
-  assert.equal(played.size, 864);
+  const timed = trace.steps.filter(s => s.step !== 'stride');
+  assert.equal(trace.steps.length, 12);
+  assert.equal(endpoints.length, 11);
+  assert.equal(played.size, 939);
   for (let i = 1; i < endpoints.length; i++) {
-    const step = trace.steps[i]!, n = Number(step.meta.motionFrames);
+    const step = timed[i]!, n = Number(step.meta.motionFrames);
     const sample = await prepareInterval(Source, step.step);
     for (const f of [n, 1, ...Array.from({ length: n }, (_, j) => n-j), 0]) {
       const points = observation(sample(f));

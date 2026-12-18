@@ -22,7 +22,7 @@ test('git-branches: existing commits stay fixed as labels move and a merge adds 
     },
   });
   assert.deepEqual(seen, [
-    'diverged/question: ABC', 'diverged/lost: ABC', 'diverged/merge: ABCM', 'diverged/countercase: AB', 'diverged/empty: ABCM',
-    'linear/question: AB', 'linear/merge: AB', 'linear/countercase: ABCM', 'linear/empty: ABCM',
+    'diverged/question: ABC', 'diverged/lost: ABC', 'diverged/merge: ABCM', 'diverged/countercase: AB', 'diverged/ancestry: ABC', 'diverged/policy: ABC', 'diverged/empty: ABCM',
+    'linear/question: AB', 'linear/merge: AB', 'linear/countercase: ABCM', 'linear/ancestry: ABC', 'linear/policy: ABC', 'linear/empty: ABCM',
   ]);
 });

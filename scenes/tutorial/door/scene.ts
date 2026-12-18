@@ -1,6 +1,6 @@
 import { explain } from '../../../explain/index.ts';
 import { DOOR_EVENTS, doorNext, doorStart, type DoorState } from './model.ts';
-import { drawDoor } from './picture.ts';
+import { drawDoor, pushComparison } from './picture.ts';
 
 const outcomes = { open: 'Opens the door', closed: 'Leaves the door closed' };
 const answer = (rule: DoorState | undefined) => {
@@ -11,32 +11,38 @@ const answer = (rule: DoorState | undefined) => {
 export default explain({
   model: doorStart,
   events: DOOR_EVENTS, next: doorNext,
-  draw: drawDoor,
-  describe: ({ door }) => door === 'open' ? 'Open door, panel swung aside.'
+  draw: (state, ctx, { compare }) => ({
+    ...drawDoor(state, ctx),
+    ...(compare && state.door !== 'locked' && pushComparison(state, ctx)),
+  }),
+  shown: { compare: false },
+  describe: ({ door }, { compare }) => compare && door === 'closed'
+    ? 'Left, the bolt blocks the push. Centre, the key withdraws the bolt and the panel stays closed. Right, a push opens it.'
+    : door === 'open' ? 'Open door, panel swung aside.'
     : door === 'locked' ? 'Locked door, panel shut and bolt in place.' : 'Closed door, panel shut and bolt withdrawn.',
   narrative(say) {
     say('door', {
       words: ({ rule }) => ({
-        title: 'What will unlock do?',
+        title: 'Will the key open the door?',
         line: 'Watch the bolt on the right and the wide panel.',
-        caption: 'A bolt holds the panel shut. Turning the key draws the bolt back. Getting through the doorway also takes a second movement, the swing of the panel. The lock mechanism decides whether the key does both jobs.',
+        caption: 'The first delivery of the morning has arrived. You’re inside the shop. The driver is outside with both hands full. Between you is a locked glass door.\n\nYou reach for the key. Once you’ve turned it, can the driver walk straight in?',
         predict: { options: Object.values(outcomes), answer: answer(rule), reveal: 'rule' },
       }),
     });
     say('locked', {
       live: true,
-      title: 'Try open twice',
+      title: 'The same push, twice',
       line: 'Press open, then unlock, then open again.',
-      caption: 'After the first push, check the bolt. A refused push leaves it in place. Press unlock and pause before the second push. Which part moved? The two pushes test what that change allows.',
+      caption: 'First, push the door. A bolt sticks out of the door into the frame. The bolt catches. The door stays locked.\n\nNow turn the key. The bolt slides back into the door. Try that same push again.',
     });
     say('rule', {
-      send: ['unlock'],
+      send: ['unlock'], shown: { compare: true },
       words: ({ rule }) => ({
         title: `Unlocking ${answer(rule).toLowerCase()}`,
-        line: 'Compare the bolt, the panel and the word below the door.',
+        line: 'Compare the two pushes with the key turn in the middle.',
         caption: rule?.door === 'open'
-          ? 'A locked door must unlock before it opens. Here the key also swings the panel aside. One turn of the key did both jobs.'
-          : 'A locked door must unlock before it opens. The word changes from locked to closed. The bolt disappears, but the panel stays put. Pressing open swings it aside. Here the key releases the panel and a separate push moves it.',
+          ? 'This door has an automatic opener. Turning the key withdraws the bolt and swings the panel aside. The driver can walk in. A second push would find the door already open.'
+          : 'The key withdraws the bolt. Opening still takes a push. This time the panel swings aside and the driver steps inside.\n\nImagine writing the controls for this door. Is it enough to remember whether it’s open or shut? Both pushes began with a shut door. The first met the bolt. The second swung the panel open. To tell those situations apart, the controller needs three states. The door can be locked, closed and unlocked, or open.',
       }),
     });
   },

@@ -37,9 +37,9 @@ export function frames(font: FontName, runs = { sans: measure('sans'), mono: mea
   return [
     {
       id: 'reader-width',
-      title: `Same words, same size: ${w.sans.toFixed(2)} or ${w.mono.toFixed(2)} units wide`,
+      title: `Will “${word}” fit?`,
       line: `Which letters make up the ${Math.abs(w.mono - w.sans).toFixed(2)}-unit difference?`,
-      caption: `At size ${size}, “${word}” is ${widths[0]!.toFixed(2)} units wide in ${NAME[font]} and ${widths[1]!.toFixed(2)} in ${NAME[other]}. Both rows begin at the same place. Each character gets a stretch of the ruler called its advance. Try changing just one. Does a blank space take less room than a thin stroke?`,
+      caption: `You have seven units of room for a label. Set “${word}” in ${NAME[font]} and it takes ${widths[0]!.toFixed(2)} units. Change just the font to ${NAME[other]} and it takes ${widths[1]!.toFixed(2)}. One fits. The other runs off the edge.\n\nBoth use size ${size}. To find the missing room, imagine watching the pen write the words. After drawing a shape, called a glyph, it moves over to start the next one. That distance is the advance. Even the blank space gets one.`,
       example: { font, other, word, widths },
       draw: (st, s) => {
         const g = new Group();
@@ -60,9 +60,9 @@ export function frames(font: FontName, runs = { sans: measure('sans'), mono: mea
     },
     {
       id: 'reader-shape',
-      title: 'To fill its wider cell, JetBrains Mono draws a different l',
+      title: `What fills the space for a lowercase l?`,
       line: 'Will shape matching pair any Inter glyph with a JetBrains Mono one?',
-      caption: `The font’s drawing of a letter is its glyph. Compare a boxed l on each ruler with its enlargement here. The box shows the same advance. The bar spans the ink. The widths below refer to the original size ${size}. Look for the flag and foot on JetBrains Mono’s lowercase “l”. If we ignore position and size, will any outlines match?`,
+      caption: `In Inter, the pen advances ${sans.advance.toFixed(3)} units for the l. Its ink spans just ${sans.ink.toFixed(3)}. In JetBrains Mono the advance is ${mono.advance.toFixed(3)} and the ink spans ${mono.ink.toFixed(3)}.\n\nThe two fonts also disagree about what to draw. Mono’s l has a flag at the top and a foot at the bottom. Enlarge Inter’s plain stroke as much as you like. Where would the foot come from?`,
       example: { font, other, l: { sans: sans.advance, mono: mono.advance }, ink: { sans: sans.ink, mono: mono.ink } },
       draw: (st, s) => {
         const big = 3.4,

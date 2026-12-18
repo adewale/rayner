@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { traceScene } from '../explain/testing.ts';
-import { describeExplainer, withSettings, loadProject, loadSnapshots } from '../explain/testing.ts';
+import { traceScene, describeExplainer, withSettings, loadProject, loadSnapshots } from '../explain/testing.ts';
 import { scenariosOf, bindSnapshots } from '../explain/internal.ts';
 import type { ExplainerClass } from '../explain/index.ts';
 import RingBuffer from '../scenes/explainers/ring-buffer/scene.ts';
@@ -11,7 +10,7 @@ import { idsOf, stepIdsOf } from './lib/steps.ts';
 import { RestingSink } from '../tools/lib/explain-check.ts';
 import { Scene, Rectangle } from '../src/index.ts';
 import type { SceneState } from '../src/index.ts';
-import { Machine } from '../explain/index.ts';
+import { Machine } from '../explain/drawing.ts';
 import { view } from '../explain/view.ts';
 import { liveBase, liveSteps } from '../explain/live.ts';
 import { describeScenario } from '../explain/describe.ts';

@@ -31,7 +31,7 @@ export function check(trace: Trace): void {
   const plate = after('plate').plate as { objects: number; stray: number; letters: number };
   assert.equal(plate.objects, facts.length * 3 + 1);
   assert.ok(plate.stray <= strayBound, `stray ${plate.stray}`);
-  // The ending: the same free hand on the real plate leaves words outside the boxes it draws round them,
+  // Compare the opening trial recorded alongside the rail experiment. It leaves words outside their boxes,
   // and its boxes drift by far more than two traced drawings ever differ.
   const free = after('freehand').freehand as { misses: number; words: number; maxOff: number };
   assert.equal(free.words, marks.words);

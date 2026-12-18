@@ -5,7 +5,7 @@ import { Scene, Dot, Rectangle, VMobject, Succession, AnimationGroup, keyed, lin
 import type { Sink } from '../src/index.ts';
 import { StringSink, SnapshotSink } from '../src/svg.ts';
 import { NullSink, renderFrame } from '../src/timeline.ts';
-import { Machine } from '../explain/index.ts';
+import { Machine } from '../explain/drawing.ts';
 import { view } from '../explain/view.ts';
 import { SetState } from '../explain/state.ts';
 import { thereAndBack } from '../extras/index.ts';

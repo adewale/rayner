@@ -18,7 +18,9 @@ export function check(trace: Trace, values: Record<string, string>): void {
   assertStepState(trace, 'tranches', { tranches: repartition(rni, enfants) });
   assertStepState(trace, 'multiplie', { brut: r.brut });
   assertStepState(trace, 'reference', { sansEnfants: r.sansEnfants, avantage: r.avantage });
-  // The plafond card multiplies the half-parts the step records.
+  const cap = pictureWordsAt(trace, 'plafond').full;
+  for (const label of ['Impôt sur 2 parts', 'Barre · gain avant plafond', 'Ligne · maximum autorisé'])
+    assert.ok(cap.includes(label), cap);
   assertStepState(trace, 'plafond', { plafond: r.plafond, plafonne: r.plafonne, plafQf: r.plafQf, demiParts: r.demiParts });
   assertStepState(trace, 'decote', {
     decote: r.decoteGain,

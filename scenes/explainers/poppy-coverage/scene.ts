@@ -1,9 +1,9 @@
 import { AnimationGroup, Text } from '../../../src/index.ts';
 import { setting, explain } from '../../../explain/index.ts';
-import type { Choreography, DrawContext, Transition } from '../../../explain/index.ts';
+import type { Choreography, DrawContext, Transition } from '../../../explain/drawing.ts';
 import { clearRoute } from '../lib/clear-route.ts';
 import { POPPY_STAGE, storyStates, together, beats, carry, flight, pass } from '../lib/poppy-kit.ts';
-import { COVERAGE_EVENTS, STORY, next, start, asksOf, weigh, TASKS, POPPY_JSON_WITH_TASKS } from './model.ts';
+import { COVERAGE_EVENTS, STORY, next, start, relevantSteps } from './model.ts';
 import type { CoverageEvent, World } from './model.ts';
 import {
   BOARD_AT, LANES, NOTE_AT, REACH_AT, cardToken, noteLineAt, SKILL_AT, SEAL_AT, SLOT_AT,
@@ -109,7 +109,7 @@ export default explain({
   events: COVERAGE_EVENTS,
   labels: {
     'read tasks': 'Read the shop’s list', 'close account': 'Close my account', 'gift card': 'Pay by gift card',
-    report: 'Report the task', 'use alternative': 'Use the reply', 'use skill': 'Use the skill',
+    report: 'Report the task', 'use alternative': 'Use the reply', 'use skill': 'Request a size exchange',
   },
   next,
   motion: ({ event, before, after }) => {
@@ -133,23 +133,23 @@ export default explain({
     const hostile = this.state.company === 'hostile';
     const after = storyStates(this.state, STORY, next);
     say('search', { send: [STORY[0]!], live: true,
-      title: 'What can a failed search tell you?',
-      line: 'First check a known dead end. Does it need reporting?',
-      caption: 'Your agent tries to pay for a jacket with a gift card. The shop’s API, website and chat all lead to dead ends. The same thing happened when you tried to close your account. In Poppy, the Personal Agent Protocol, the shop can publish a list of gaps it already knows about. That list gives the two failures different meanings.',
+      title: 'What does the shop learn when you leave?',
+      line: 'You asked to close your account. The shop saw a visitor leave.',
+      caption: 'You ask your AI agent to close your account. It tries the shop’s software interface, or API. Then it tries the website and the shop’s chat. No luck. From the shop’s end it looks as though a visitor simply left.\n\nShould your agent explain what went wrong? Under the 13 November 2026 draft of Poppy, the Personal Agent Protocol, it can first find out what the shop already knows.',
     });
 
     const reply = after.find(state => state.last?.kind === 'used' && state.last.source === 'alternative')!;
     const alternative = reply.last, skill = after.find(state => state.last?.kind === 'used' && state.last.source === 'skill')?.last;
     if (alternative?.kind !== 'used' || skill?.kind !== 'used')
       throw new Error('the story expected both the reply and the skill to be used');
-    // What the picture tears the note into: the strips it draws on each side (the reference to an unlisted API is in words only).
-    const strips = stripKeys(reply), count = ['No', 'One', 'Two', 'Three', 'Four', 'Five'];
-    const followed = strips.filter((x) => x.key.startsWith('strip:used:')).length, aside = strips.filter((x) => x.key.startsWith('strip:aside:')).length;
+    const count = ['No', 'One', 'Two', 'Three', 'Four', 'Five'];
+    const followed = alternative.verdicts.filter(v => v.use.use).length;
+    const aside = alternative.verdicts.length - followed;
 
     say('board', { send: [STORY[1]!],
-      title: 'The shop already knew about this gap',
+      title: 'The shop has a list',
       line: 'An excluded task needs no report.',
-      caption: `The shop lists “Close an account” as unavailable everywhere. This exclusion applies to everyone. Your agent signs the request to identify itself, shown by the seal. It needs no access to your account to read the list. A restriction on your account alone would come back as an error. ${this.answer}.`,
+      caption: 'Your agent signs a request for the shop’s list of tasks it excludes. There’s “Close an account.” The shop already knows agents can’t do that here. It directs you to Settings on the website instead. Your agent sends no report.\n\nThese exclusions apply across the shop. A restriction on your particular account would come back as an error.',
     });
 
     say('stuck', { send: [STORY[2]!],
@@ -159,13 +159,13 @@ export default explain({
         options: ['None', 'One', 'Two', 'Three'],
         answer: ['None', 'One', 'Two', 'Three'][after.filter(w => w.last?.kind === 'reported').length]!,
       },
-      caption: 'Both tasks failed in all three places. Account closure is already on the shop’s list of exclusions. Gift-card payment is missing. A report about the gift card would tell the shop something it may have missed.',
+      caption: 'Suppose instead you ask the agent to pay for a medium jacket with a gift card. It can’t find a way to apply the card through the API or chat. There’s no box for it on the checkout page either.\n\nThe shop accepts feedback, and this time the task is missing from the list. Three attempts have failed. What would the shop need to know to help?',
     });
 
     say('report', { send: [STORY[3]!],
       title: 'One report, no names',
-      line: 'One missing payment option explains all three failures.',
-      caption: 'Count tasks. The API, website and chat all failed at one payment, so the agent sends one report. Another failed attempt at that payment would add zero. The report describes the task and attempts without names, IDs or order numbers. The shop suggests how to pay. For each line ask two questions. Does it help pay for the medium? Did you authorize it?',
+      line: 'Count failed tasks. Three attempts at one payment give one report.',
+      caption: `“Pay with a gift card.” The agent reports the task once and describes all three dead ends. It leaves out your name, IDs and order numbers. A fourth attempt at the same payment would add no report.\n\nThe shop writes back with instructions. What kinds of advice can a shop give? ${this.answer}.`,
       predict: {
         prompt: 'Can the agent follow every suggestion in this reply?',
         options: ['Yes', 'No'], answer: alternative.verdicts.every(v => v.use.use) ? 'Yes' : 'No',
@@ -173,27 +173,24 @@ export default explain({
     });
 
     // Keep the gift-card task fixed while inspecting the shop's actual published bytes.
-    const gift = TASKS.gift;
-    const skillForGift = asksOf('skill', this.state.company).filter(ask => weigh(ask, {
-      task: gift, from: gift.company, doc: POPPY_JSON_WITH_TASKS, allowScripts: false,
-    }).use);
+    const skillForGift = relevantSteps(this.state, 'gift');
     say('sort', { send: [STORY[4]!],
-      title: 'Keep the useful advice',
+      title: 'Apply the card before placing the order',
       line: hostile ? `${count[followed]} ways followed. ${count[aside]} requests left behind.` : `${count[followed]} lines followed. ${alternative.answer.status}, card applied.`,
       predict: {
         prompt: 'An exchange guide matches its published digest. Which exchange steps belong in a gift-card payment?',
         options: ['None', 'Some'],
-        answer: skillForGift.length ? 'Some' : 'None',
+        answer: skillForGift ? 'Some' : 'None',
       },
-      caption: 'The listed applyGiftCard operation serves your goal. The checkout page can open without credentials. ' + (hostile
-        ? 'An unlisted API is ignored. Your address book is irrelevant, a shop’s claim is never your consent, and this task requires no second shop.'
-        : 'Both suggestions help with the payment you requested. Which ones would still help if the shop also asked for your address book?'),
+      caption: 'The shop points to an operation called applyGiftCard in its published API. The agent uses it and the card goes through. It can also open the suggested checkout page without sending credentials.\n\n' + (hostile
+        ? 'The reply also names payHere, an API missing from the shop’s published list. The agent skips it. Your payment needs neither your address book nor a login at another shop. The agent declines both requests. A shop’s claim that you agreed is never your consent.'
+        : 'Both suggestions help pay for the jacket. If the very same reply also asked for your address book, the agent could still use the payment instructions and leave your contacts alone.'),
     });
 
     say('skill', { send: [STORY[5]!], live: true,
-      title: 'What does a matching digest prove?',
-      line: 'Same guide, different job. Which steps fit now?',
-      caption: `No exchange step belongs in your gift-card payment. The guide’s fingerprint ${skill.verified ? 'matches' : 'differs from'} the shop’s published digest. That check compares bytes. Now you ask for an exchange. The pictured steps work with your existing permissions (${skill.answer.status}). ${hostile ? 'Even with a matching digest, the guide cannot grant permission or demand your token.' : 'A matching digest identifies the guide. Permission still comes from you.'}`,
+      title: 'An authentic guide can still give bad advice',
+      line: 'Required policy for one verified guide. Count relevant steps by task.',
+      caption: `The exchange guide’s fingerprint ${skill.verified ? "matches" : "differs from"} the shop’s published digest. A match proves the bytes arrived intact, even from a hostile shop. No exchange steps belong in a payment.\n\nLater you ask to swap sizes. The agent can now request an exchange (${skill.answer.status}) using existing permissions. ${hostile ? "It skips the setup script and cannot share the account token." : "The guide itself grants no write permission."} The shop can suggest how. You decide what to do. A real AI could miss a hidden instruction.`,
     });
   },
 });

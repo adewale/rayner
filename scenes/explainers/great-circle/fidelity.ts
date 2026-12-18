@@ -6,8 +6,8 @@ import { assertStepState, assertSteps } from '../../../explain/testing.ts';
 /** Every number a step draws or says comes from the route model; the model has its own GeographicLib oracle. */
 export function check(trace: Trace, values: Record<string, string>): void {
   const L = london(), M = madrid();
-  assertSteps(trace, ['question', 'shorter', 'stretch', 'globe', 'pause', 'turn', 'north', 'another', 'gnomonic', 'limits']);
-  for (const step of ['question', 'shorter', 'globe', 'pause', 'turn', 'north', 'limits']) assertStepState(trace, step, { route: L });
+  assertSteps(trace, ['question', 'shorter', 'stretch', 'arcs', 'globe', 'pause', 'turn', 'north', 'another', 'gnomonic', 'limits']);
+  for (const step of ['question', 'shorter', 'arcs', 'globe', 'pause', 'turn', 'north', 'limits']) assertStepState(trace, step, { route: L });
   assertStepState(trace, 'stretch', { route: L, stretch: L.stretch, km: 1000 });
   assertStepState(trace, 'gnomonic', { routes: [L, M] });
   // The turn ends with the eye in the route's plane: the viewpoint faces the route's midpoint.

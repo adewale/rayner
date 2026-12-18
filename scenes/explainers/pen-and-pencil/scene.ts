@@ -3,16 +3,15 @@ import type { Group } from '../../../src/index.ts';
 import {
   frames as readerFrames, SEEDS, anatomy, pathed, CONSTRUCTION, SHARPEN, MARGIN, grow, union, constructionMarks, chartObjects,
   plateLetters, drawScenery, drawTints, drawInked, drawWords, drawFirstScenery, drawSharedBoxes, freehandChart,
-  freeDrawing, tallyLine, ringBand, markerMarks, ringInkLine, tracedChart, panelHeads,
+  freeDrawing, tallyLine, ringBand, markerMarks, ringInkLine, railTrial, panelHeads,
 } from './picture.ts';
 import type { Strokes } from './picture.ts';
-import { Create, FadeOut, LaggedStart, keyed } from '../../../src/index.ts';
+import { Create, FadeOut, AnimationGroup, keyed } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
-import { explain } from '../../../explain/index.ts';
-import { studio, measure } from '../lib/production.ts';
-import { setting, Diagram } from '../../../explain/index.ts';
-import type { DiagramPicture } from '../../../explain/index.ts';
-import { code, dimension, callout } from '../../../explain/drawing.ts';
+import { explain, setting } from '../../../explain/index.ts';
+import { studio, measure } from '../../../explain/testing.ts';
+import { Diagram, code, dimension, callout } from '../../../explain/drawing.ts';
+import type { DiagramPicture } from '../../../explain/drawing.ts';
 import {
   WORLD,
   TITLE,
@@ -126,6 +125,9 @@ export default explain({
         return !(inside([label[0], label[1]], b) && inside([label[2], label[3]], b));
       };
       const railOnly = freehandChart(parts, rail, seed, true).drifted;
+      // After a reset, exact moves starting on a layout mark coincide with the layout.
+      const resetAt = holders[FOCUS * 2]!.line;
+      const reset = railOnly.map((path, line) => line < resetAt ? path : meant[line]!);
       const offsets = holders.map(({ line }) => {
         const [x, y] = meant[line]![0]!, [u, v] = railOnly[line]![0]!;
         return Number(fmt(Math.hypot(u - x, v - y)));
@@ -135,9 +137,9 @@ export default explain({
       const wordCountFree = holders.length;
       say('text', {
         render: paintText,
-        title: 'Why do the words escape their boxes?',
+        title: `The lamp-keeper’s wandering labels`,
         line: 'How many words cross a box edge? Count the outlined words.',
-        caption: `The words stayed where the layout placed them, but ${misses.length} of ${wordCountFree} poke out of their boxes. This simulated hand chained imperfect moves, every line setting off from where the previous one stopped. A displaced endpoint became the next line’s starting point. To keep a shaky stroke from moving the next box, we can settle the positions before drawing a single line.` });
+        caption: `A lamp-keeper lights the lamp at Dusk, trims the wick at Midnight, rings the fog bell in the Small hours and puts the lamp out at Dawn. You want to draw the night’s work as a timeline, with a handwritten tag for each event.\n\nOn the first attempt ${misses.length} of the ${wordCountFree} labels stick out of their boxes. The lettering is exactly where you put it. The boxes wandered. The hand drew the long horizontal rail first, then the boxes, every line setting off from where the previous one stopped.` });
       const [firstPicture, secondPicture] = readerFrames(seed);
       const { id: firstId, ...firstDetail } = firstPicture;
       const { id: secondId, ...secondDetail } = secondPicture;
@@ -148,12 +150,12 @@ export default explain({
         kind: 'detail',
         title: 'For the real timeline, Agentic Mermaid fixes every box first',
         line: 'Every box, marker and label has its place before any ink.',
-        caption: 'Agentic Mermaid measures the words in Inter to size the boxes. Then it places every period box, marker and event box. The hand receives those positions rather than deciding them while it draws. rough.js uses the same separation in its rectangle API: the caller supplies the corner and size, while roughness affects the strokes.' });
+        caption: `Take “Wick trimmed”. How wide should its tag be? Agentic Mermaid measures the words in Inter to size the boxes. Then it places every period box, marker and event box. We can now give the hand a list of positions to trace. Even before the pen touches the paper, we know where Midnight belongs.` });
       say('marks', {
         render: paintMarks,
-        title: 'The hand is given the layout’s marks and nothing else',
+        title: `Take the words away`,
         line: 'Blue pencil: the route the chart’s ink follows.',
-        caption: `Match Midnight’s marker on the timeline to the blue ring. The words have gone, but their ${wordCount} boxes and the ring keep their positions. They are the same in both drawings.` });
+        caption: `Midnight still has a place. Its marker is a ring on the timeline. A string leads to the empty tag for “Wick trimmed”. The layout reserves ${wordCount} boxes for text. They are the same in both drawings.\n\nEach time the pen lifts, it can go straight to the next mark. That gives us room to be less careful between marks.` });
       say('hand', {
         render: paintHand,
         predict: {
@@ -161,9 +163,9 @@ export default explain({
           options: ['Less', 'The same distance', 'More'],
           answer: 1 + Math.sign(offsets.at(-1)! - offsets[0]!),
         },
-        title: 'Close on Midnight’s marker, the ink lies on the blue ring',
+        title: `A trembling pen goes round the ring`,
         line: 'Pale blue band: the ring as laid out. Dark line: the spring hand’s ink.',
-        caption: `Imagine a trembling point travelling round the pale ring. A spring pulls the pen towards it. The pen lags behind and wobbles as the point changes direction, but the next stroke starts at its own fixed mark. The dark ink strays at most ${fmt(ringStray)} units here and ${fmt(chartStray)} across the chart.` });
+        caption: `Imagine a point travelling round Midnight’s ring with a slight tremor. A spring pulls the pen towards that point. The pen lags behind and wobbles, straying up to ${fmt(ringStray)} units from the ring and ${fmt(chartStray)} across the chart.\n\nThe pen might finish the ring a little to one side. Its next stroke begins at a fresh mark. The error ends where the pen lifts.` });
       say('plate', {
         render: paintPlate,
         kind: 'detail',
@@ -178,9 +180,9 @@ export default explain({
         caption: which === 'first' ? `The planks, hanging tags and rope follow the fixed marks; the words fit the boxes those marks define. The drawing seed also places sea strokes and gulls, which can move without changing the chart’s geometry. This visual treatment follows the credited pele-art-diagrams examples. Which of these marks would a second drawing move?` : `The sea strokes and gulls move with the seed, and the ink wobbles differently. The construction stays fixed, so every plank, tag and word lands in the dashed boxes the first drawing used. The decorative strokes can change without deciding where a label belongs. The planks, tags and rope follow the credited pele-art-diagrams examples.` });
       say('freehand', {
         render: paintFreehand,
-        title: `Traced on fixed marks, all ${wordCountFree} words stay in their boxes`,
-        line: 'Top: the opening’s drawing. Bottom: the same chart traced on its marks.',
-        caption: `Above, every error rode along into the lines after it. Keep just the rail error and each later box shifts ${fmt(offsets[0]!)} units. Dawn and Dusk would still be the right distance apart. Both miss their marks by the same amount. That leaves ${escaped} of ${wordCountFree} labels outside. Below, each stroke starts at a fixed mark. The ink still wobbles, but the rail can no longer drag Dawn along with it.` });
+        title: `One mistake at the end of the rail`,
+        line: 'Dashes mark the layout. The solid outlines show where the pen lands.',
+        caption: `On our first attempt every error rode along into the lines after it. Let’s give the pen perfect accuracy after one mistake. It misses the end of the rail by ${fmt(offsets[0]!)} units.\n\nBegin the remaining moves from there. Dusk and Dawn both shift by ${fmt(offsets[0]!)} units. Their spacing is perfect. The margins absorb the shift. ${escaped === 0 ? "All the labels still fit." : `${escaped} of ${wordCountFree} labels stick out.`} Now restart at Midnight’s mark. Dusk still shifts, but Midnight and every later box land where planned.\n\nThis is a simulation of a hand. The useful part is how it starts a new stroke. Give each stroke its own starting mark and you can change the hand without moving Midnight.` });
 
       const { scene: canvas, stage: s } = studio(this);
       const drop = (...mobs: Mobject[]) => canvas.play(...mobs.map((m) => new FadeOut(m, { runTime: 0.3 })));
@@ -216,8 +218,6 @@ export default explain({
       if (holders.some(({ line, label }) => outside(meant[line]!, label)))
         throw new Error('Every laid-out word must sit inside its laid-out box; the first and last steps say so');
       const chartWords = letters.slice(0, -1);
-      // Both charts at one scale, the free one above the traced one.
-      const freeAt = (y: number) => freeDrawing(freeInk, chartWords, misses, chart, y);
       let corner: CodeBlock;
       let d: Diagram;
       let width: Group;
@@ -226,7 +226,7 @@ export default explain({
 
       async function paintText() {
         const source = code(s.drawing, WORLD.split('\n'), { at: [-7.55, 1.2, -2.95, 2.75], size: 0.3 });
-        const opening = freeAt(-1.5);
+        const opening = freeDrawing(freeInk, chartWords, misses, chart, -1.5);
         const tally0 = tallyLine(misses.length, wordCountFree, s.look.ink);
         await s.action({ draw: [source, opening, tally0],
           describe: `The timeline’s four lines of text, and below them the timeline drawn by a hand that sets off each line from where the last stopped: its boxes, rings and strings wander from left to right, and ${misses.length} of the ${wordCountFree} words, outlined in red, stick out of their boxes.`,
@@ -295,7 +295,7 @@ export default explain({
             'Around the blue construction lines, a world drawn far to near: hatched hills on the left, a sea of short blue strokes, a rock and a striped lighthouse on the right with a yellow beam, and three gulls; the paper the chart and the title own is left bare',
         });
         await canvas.play(
-          new LaggedStart(
+          new AnimationGroup(
             sceneGroups.map((g) => new Create(g, { runTime: 2.2, lagRatio: 0.03 })),
             { lagRatio: 0.55 },
           ),
@@ -334,10 +334,10 @@ export default explain({
       }
 
       async function paintFreehand() {
-        const freePanel = freeAt(1.15);
-        const tracedPanel = tracedChart(tints, inked, ringInk, chartWords, chart, -2.6);
+        const freePanel = keyed(railTrial(meant, railOnly, chartWords, chart, 1.15), 'rail-chain');
+        const tracedPanel = keyed(railTrial(meant, reset, chartWords, chart, -2.6), 'rail-reset');
         const heads = panelHeads(s.look.ink);
-        await s.action({ draw: [heads, freePanel, tracedPanel], describe: `Two drawings of the timeline. Above, drawn by a hand that sets off each line from where the last stopped: the boxes, rings and strings wander from left to right, and ${misses.length} of the ${wordCountFree} words, outlined in red, stick out of their boxes. Below, the same chart traced on the layout’s marks, every word inside its box.` });
+        await s.action({ draw: [heads, freePanel, tracedPanel], describe: `Dashed marks under two plain outlines. Above, the rail shifts every box by ${fmt(offsets[0]!)} units. Below, only Dusk inherits the shift. The remaining outlines follow the marks from Midnight onward.` });
         s.opening(freePanel, tracedPanel);
         canvas.state.freehand = { singleMisses: escaped, singleOffsets: offsets, misses: misses.length, words: wordCountFree, maxOff: Number(fmt(maxOff)) };
       }

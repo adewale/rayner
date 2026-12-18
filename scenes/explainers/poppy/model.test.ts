@@ -1,7 +1,7 @@
 import { exploreModel } from '../../../explain/testing.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isRefusal } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
 import {
   AGENT, COMPANY, ISSUER_METADATA, OPERATIONS, POPPY_EVENTS, POPPY_JSON, SCOPES, SID, STORY, THIEF, USER_IDS,
   agentRequest, answer, discover, hashOf, next, ruleOf, sign, signsIn, start, thiefRequest, tokenOf,

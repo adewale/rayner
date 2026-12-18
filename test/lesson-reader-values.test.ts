@@ -114,7 +114,7 @@ test('token introductions and the ring’s fill and result steps draw the indepe
           const markers = scene.find('overview:readout:2');
           const at = step.name === 'result' && v.values.operations === 'wrap' ? 2 : 0;
           assert.ok(markers instanceof Text);
-          assert.equal(markers.text, `H head: ${at}   T tail: ${at}`);
+          assert.equal(markers.text, `Next read ${at} · write ${at}`);
           const queue = scene.find('overview:readout:1');
           assert.ok(queue instanceof Text);
           assert.equal(queue.text, [...expected.slice(at), ...expected.slice(0, at)].join('  '));

@@ -1,5 +1,5 @@
-import { isRefusal, refuse } from '../../../explain/index.ts';
-import type { Refusal } from '../../../explain/index.ts';
+import { isRefusal, refuse } from '../../../explain/model.ts';
+import type { Refusal } from '../../../explain/model.ts';
 import { AGENT, COMPANY, OPERATIONS, POPPY_JSON, SCOPES, SID, USER_IDS, answer, sign } from '../poppy/model.ts';
 import type { AccessToken, HttpRequest, Operation, Scope, SessionJwt } from '../poppy/model.ts';
 

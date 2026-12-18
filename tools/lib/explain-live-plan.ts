@@ -1,5 +1,5 @@
 // Build-time live event obligations. This module has no browser inspection or receipt acceptance.
-import type { Machine } from '../../explain/index.ts';
+import type { Machine } from '../../explain/drawing.ts';
 import { logStart, runLive } from '../../explain/internal.ts';
 import { canonicalJson } from '../../src/internal.ts';
 import type { Project } from './explain-project.ts';

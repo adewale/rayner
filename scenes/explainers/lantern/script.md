@@ -1,12 +1,12 @@
 # How can a still skip the frames before it?
 
 - **Reader:** an author writing Rayner scenes, or anyone who has written a frame loop; knows what an animation frame is, but has not asked how a direct link to a later step can show its picture without playing what comes before.
-- **Answer:** A still re-runs the scene on the same fixed clock and, unless the scene has updaters or is playing a Succession, skips computing the frames before t, so it matches playback whenever each frame depends on the time alone, and can miss when a frame depends on how many frames ran before it
+- **Answer:** A still can skip earlier frames when the position follows from the clock and fixed endpoints. If the animation needs a previous result, skipping can change the picture
 - **Changed condition:** how the dot moves. Blending fixed endpoints gives a still identical to playback at t = 1 s and at all 45 frames; a nudge each frame gives a still whose dot has made 1 nudge where playback made 15, and only the first 16 frames match.
 - **Reader's own work:** predict where the still's dot will be before the seek step; identify the first frame that distinguishes a fresh still from accumulated nudges, then compare the two timelines and look for a gap in a three-frame sample; then the three check questions, which ask the reader to transfer the rule to a stretched fade, a delta-based move and a typing animation.
 - **Checked against:** Rayner's own engine: the scene runs its tiny scene through the real engine's src/scene.ts and `renderFrame` (played, seeked to frame 30 at t = 1 s, and seeked to every frame) and refuses to build if blending fails to match or the nudge matches; `model.test.ts` holds the engine's clock, blending and seeking rules (Rayner's own timeline tests hold its sinks), and `fidelity.ts` checks each step's state against an independent calculation of the 45 frames (15 nudges played against 1 seeked, 45 and 16 matching frames).
 - **Grounding:** live: Rayner’s own engine, run by the scene and its tests
-- **Leaves out:** scenes with updaters and plays containing a Succession, which take the slower seek that computes every earlier frame; sinks other than Rayner's own, whose freedom from mutation it does not promise; and proof of agreement between the three frames per step that `rayner check` samples.
+- **Leaves out:** the tiny scene has no updaters or Succession. During a seek, Rayner computes intervening frames while an updater is active and runs earlier parts of a Succession to preserve their effects. The read-only promise covers Rayner’s own sinks. The three samples per step in `rayner check` cannot establish agreement between samples.
 
 ## Check yourself
 
@@ -21,6 +21,6 @@
 
 Rayner's direct links and `rayner check` both rest on one shortcut: a still re-runs the scene and skips computing the frames before its time. An author needs one rule from that, and it is practical: make each frame depend on the animation's elapsed time, not on how many frames ran before it.
 
-The example is a scene small enough to run inside the explainer: a 0.5 s fade, then a 1 s move, at 30 fps, 45 frames. The two motions are chosen so that played, they give the same frame at t = 1 s; the still comparison there therefore isolates seeking, not a difference in the paths. (Elsewhere their played paths do differ, the blend easing in and out and the nudge moving evenly, and the timeline step shows both.) Every picture of the tiny scene is the engine's real output, redrawn from recorded frames, so the explainer cannot claim a match the engine does not produce.
+The example is a scene small enough to run inside the explainer: a 0.5 s fade, then a 1 s move, at 30 fps, 45 frames. The two motions have identical linear playback at every frame, so the comparison isolates how they use time. Every picture of the tiny scene is the engine's real output, redrawn from recorded frames, so the explainer cannot claim a match the engine does not produce.
 
 The timeline turns the difference into a shape: playback is a line, and each seeked still is a dot that either sits on it or stays at the first nudge. The clock and sink steps supply the two facts the shortcut needs (frame k is always t = k / fps, and sinks only read a frame), and the begin step shows where a blend's endpoints come from. The check step ends on the practical boundary: comparing whole frames shows where the nudge first differs, and `rayner check` samples three frames per step, so agreement there proves nothing about the times between.

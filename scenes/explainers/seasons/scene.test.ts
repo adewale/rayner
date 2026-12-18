@@ -15,6 +15,10 @@ test('latitude emphasis is reproduced by a fresh state drawing in every scenario
   let compared = 0;
   const project = await loadProject(Seasons, import.meta.dirname, {
     atRest(scene, step) {
+      if (step.name === 'june') {
+        const marks = scene.find('day-clock')!.children.filter(m => m.key?.startsWith('hour-'));
+        assert.equal(marks.length, 24);
+      }
       if (step.name !== 'latitude') return;
       const state = scene.state;
       assert.ok(state.daylightTable);

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadProject } from '../../../explain/testing.ts';
-import { Text } from '../../../src/index.ts';
+import { loadProject, pictureWordsAt } from '../../../explain/testing.ts';
+import { Cross, Text } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
 import StringLength from './scene.ts';
 import { WORDS, apart, byteHex, cutStory, lengths, word } from './model.ts';
@@ -56,6 +56,7 @@ test('string-length: the cells, bytes and bars on stage are the model’s, and t
         assert.equal(all().filter((p) => /^cp:\d+$/.test(p.key ?? '')).length, hi.points);
         assert.deepEqual(hi.read.map((_, k) => said(`read:${k}`)), hi.read);
         assert.equal(keyed('character:').length, hi.characters);
+        assert.deepEqual([0, 1, 2].map(i => said(`count:${i}`)), ['1', '1', '4']);
       }
       if (step.name === 'predict') {
         // The Hebrew word's characters, the first at the right; no code point cell is on stage yet.
@@ -81,6 +82,23 @@ test('string-length: the cells, bytes and bars on stage are the model’s, and t
         }
       }
       if (step.name === 'cut') {
+        // Compare the retained prefixes with their UTF-8 storage, independent of the scene’s counter.
+        for (const [unit, bytes] of [['bytes', 9], ['points', 12], ['characters', 6]] as const) {
+          assert.equal(new TextEncoder().encode(said(`cut:${unit}`)).length, bytes);
+          assert.equal(keyed(`kept:${unit}:byte:`).length, bytes);
+          assert.equal(keyed(`kept:${unit}:empty:`).length, unit === 'characters' ? 4 : 0);
+          assert.ok(part(`cut:${unit}:detail`).box()![2] < part(`kept:${unit}:byte:0`).box()![0]);
+          assert.ok(part(`kept:${unit}:byte:0`).box()![3] < part(`cut:${unit}`).box()![1]);
+        }
+        assert.equal(said('cut:bytes:title'), '10 raw bytes');
+        assert.equal(said('cut:bytes:detail'), '9 complete UTF-8 bytes');
+        assert.equal(said('cut:characters:detail'), '6 bytes in whole original clusters');
+        assert.deepEqual(keyed('discard:'), ['discard:9']);
+        const cross = part('discard:9');
+        assert.ok(cross instanceof Cross);
+        assert.deepEqual(cross.box(), part('kept:bytes:discarded:9').box());
+        assert.ok(x('discard:9') > x('kept:bytes:byte:8'));
+        assert.ok(part('kept:points:byte:10').height() > part('kept:points:byte:9').height());
         assert.equal(said('cut:bytes'), cutStory(hi.text, 10, 'bytes').text);
         assert.equal(said('cut:points'), cutStory(hi.text, 4, 'points').text);
         assert.equal(said('cut:characters'), cutStory(hi.text, 2, 'characters').text);
@@ -89,4 +107,30 @@ test('string-length: the cells, bytes and bars on stage are the model’s, and t
   });
   assert.equal(project.scenarios.length, 1);
   assert.deepEqual(seen, ['question', 'points', 'bytes', 'characters', 'predict', 'hebrew', 'table', 'cut']);
+
+  const { trace, Scene } = project.scenario();
+  const words = (step: string) => pictureWordsAt(trace, step).full;
+  assert.match(words('bytes'), /U\+0928.*E0 A4 A8/);
+  assert.match(words('characters'), /न from 1, म from 1, स्ते from 4/);
+  assert.match(words('predict'), /read from the right/);
+  assert.doesNotMatch(words('predict'), /code point|U\+/);
+  assert.match(words('hebrew'), /right.*U\+05E9/);
+  assert.match(words('cut'), /10 raw bytes.*9 complete UTF-8 bytes.*Byte 10 is crossed out.*6 bytes in whole original clusters/);
+
+  // Check the moving cells, since a fade between two correct endpoints would also pass at rest.
+  const regroup = trace.steps.find(s => s.step === 'characters')!;
+  const heights = new Set<number>();
+  await new Scene({ skipUntil: regroup.t0, async frame(scene) {
+    if (scene.currentStep?.name !== 'characters') return;
+    const row = hi.parts.map((_, i) => scene.find(`cp:${i}`)!);
+    const y = row[0]!.center()[1];
+    if (y < 0.25 || y > 1.65) return;
+    heights.add(y);
+    row.forEach((cell, i) => {
+      assert.ok(Math.abs(cell.center()[1] - y) < 1e-3);
+      assert.ok(cell.width() >= CELL - 1e-3);
+      if (i) assert.ok(cell.center()[0] > row[i - 1]!.center()[0]);
+    });
+  } }).run();
+  assert.ok(heights.size > 3, 'all six cells move together');
 });

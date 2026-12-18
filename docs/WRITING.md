@@ -143,6 +143,9 @@ The finished script, with the two lines that section 4 adds:
 2. Why do 2 and 25 stay in the same order when you switch rules, but 25 and 9 trade places?
    "2" is a prefix of "25" and 2 is smaller than 25. For "25" and "9", the first characters decide the text order. The digit 2 precedes 9 even though 25 is larger than 9.
 
+3. Run const a = [31, 4, 3], saved = [...a], b = a.sort(). Which variable still begins with 31? Why?
+   Only saved. The copy keeps the old order. The call changes a to [3, 31, 4] and returns the very same array as b.
+
 ## Why this explainer
 
 The first sort puts 10 between 1 and 9 by default. Inserting 100 tests whether the same prefix rule works with a longer key. Adding 25 and 2 gives the reader two comparisons to check under both rules.
@@ -301,17 +304,32 @@ test('every array the live step reaches sorts as Node sorts it', () => {
 });
 
 test('the live step adds each number once, at the end of the array', () => {
-  assert.deepEqual(next(start('none'), 'add 100').values, [10, 9, 1, 100]);
+  const first = start('none');
+  const second = next(first, 'add 100');
+  const third = next(second, 'add 2');
+  assert.deepEqual(first.values, [10, 9, 1]);
+  assert.deepEqual(second.values, [10, 9, 1, 100]);
+  assert.deepEqual(third.values, [10, 9, 1, 100, 2]);
+  assert.deepEqual(sorted(third.values, 'none'), [1, 10, 100, 2, 9]);
   assert.equal(bound(next(start('none'), 'add 2'), 'add 2'), 'the array holds 2 already, and this picture shows each number once');
   assert.deepEqual(ADDS.map((n) => bound(start('none'), `add ${n}`)), [undefined, undefined, undefined]);
 });
+
+test('only the snapshot keeps the old order after the native call', () => {
+  const a = [31, 4, 3], saved = [...a], b = a.sort();
+  assert.equal(a, b);
+  assert.deepEqual(saved, [31, 4, 3]);
+  assert.notEqual(saved, b);
+  assert.deepEqual(b, [3, 31, 4]);
+});
 ```
 
-`real` is the oracle: it calls Node's `sort()` on a copy of the array. The three tests do different jobs:
+`real` is the oracle: it calls Node's `sort()` on a copy of the array. The four tests check different claims.
 
 1. The first compares `sorted` with `real` on six fixed arrays, under both compare functions. The arrays are the reader's own array, a second input, numbers of different lengths, negatives and zero, a fraction with a repeated number, and `1e21`, whose string is `"1e+21"`.
 2. The second uses [`exploreModel`](MACHINES.md#test-the-model-before-drawing) to walk every array the reader can reach with the buttons, using `next` and `bound` as the page will, and compares each with `real`. Its count, `1 + 3 + 6 + 6`, is the start, then each number alone, then each ordered pair, then each order of all three: 16 states. This is the "every array the live step reaches" of the Checked against line.
 3. The third pins what `next` and `bound` do, including the exact words of the refusal.
+4. The fourth uses Node to show why the first row needs a saved copy. The call mutates its input and returns the same array.
 
 `check` runs this file first. You can also run it alone, with `node --test sort-as-text/model.test.ts`, which prints Node's full report.
 
@@ -356,7 +374,7 @@ The first two steps use the same array. How can one hide the answer and the othe
 
 Decide that before drawing, from the script:
 
-- **The array as written, and the result under it.** The question is about a before and an after, so both stay on screen, one row above the other. The reader compares them without remembering either.
+- **The saved input and the final key order under it.** The question is about a before and an after, so both stay on screen, one row above the other. The reader compares them without remembering either.
 - **The strings.** The answer is that `sort()` compares strings. With no compare function, the sorted row shows each element in quotes, `"10"`, which is the thing `sort()` compared. With `a - b` it shows plain numbers. The reason is then in the picture as well as the caption.
 - **The comparison in force.** Show the call before the reader predicts. When the result appears, extend that same label to explain whether the comparison uses text or numbers. The label sits below the result so incoming numbers have a clear route.
 - **Nothing else.** The row has to hold six boxes on a phone after the reader has added three numbers, so each box is a number and no more.
@@ -368,15 +386,15 @@ The blank scene displays the input as a labelled row. This picture is longer, so
 Four facts make the code below readable:
 
 - Positions are in stage units. The stage is 16 wide and 9 high, the origin is its centre, and y goes up. `at: [0, 1.5]` is the middle of the stage, 1.5 units above centre.
-- The shapes come from the [drawing kit](REFERENCE.md#drawing-kit), `rayner/drawing`. `label` draws a line of words and `tile` draws a labelled box (`raised` gives it a filled body). The picture receives a `DrawContext` as `s`. `tones(s)` reads its colours by role, such as `soft` for secondary words. `SPACE` holds the kit's spacings.
+- The shapes come from the [drawing kit](REFERENCE.md#drawing-kit), `rayner/drawing`. `label` draws a line of words and `tile` draws a labelled box (`raised` gives it a filled body). The picture receives a `DrawContext` as `s`. Read colours from `s.look`. Use `s.look.soft` for secondary words. `SPACE` holds the kit's spacings.
 - The kit's smallest type size is `TYPE.small`, which a phone can read, and `label` refuses anything smaller. Draw words with `label`, or with `tile` and `plate`, which use it, and this is decided for you; a card or code panel takes the size you give it.
-- Every part has a **key**, a name that says what the part is. `keyedParts()` collects parts under their keys, and `parts.group()` returns them as one group. Here each box is keyed by its number: `array:10`, `sorted:10`. When the state changes, Rayner matches parts by key, so a box whose number is still there slides to its new place. Without keys it would fade out and a copy would fade in somewhere else, and the reader could not follow which number went where.
+- Return an object with a **key** for each part. Here each box has a name such as `array:10` or `sorted:10`. When the order changes, Rayner matches parts by key so the reader can follow the same number to its new position.
 
 <!-- sort-as-text/picture.ts -->
 ```ts
-import { Group } from 'rayner';
-import type { DrawContext } from 'rayner/explain';
-import { SPACE, TYPE, keyedParts, tile, tones, label } from 'rayner/drawing';
+import type { Mobject } from 'rayner';
+import type { DrawContext } from 'rayner/drawing';
+import { SPACE, TYPE, tile, label } from 'rayner/drawing';
 import { sorted, type State } from './model.ts';
 
 /** A box's width, and where row `y`'s boxes stand: centred on the stage, SPACE.s apart. */
@@ -387,23 +405,27 @@ const row = (count: number) => (i: number) => (i - (count - 1) / 2) * (WIDTH + S
 const numberBox = (s: DrawContext, text: string, at: [number, number], key: string) => tile(s, text, { at, key, width: WIDTH, raised: true, size: TYPE.small });
 
 /**
- * The array as written, and under it what sort() makes of it once the answer is revealed. With
+ * The saved snapshot, and under it the comparison keys in the order sort() writes back to a. With
  * no compare function the sorted row shows each number as the string sort() compares, in quotes.
  * Every box is keyed by its number, so when a number joins, the boxes it passes slide aside.
  */
-export function drawSort(st: State, s: DrawContext, shown: { sorted: boolean }): Group {
-  const parts = keyedParts(), t = tones(s);
+export function drawSort(st: State, s: DrawContext, shown: { sorted: boolean }) {
+  const parts: Record<string, Mobject> = {};
   const across = row(st.values.length);
-  parts.add(label(s, 'The array', { at: [0, 1.5], color: t.soft }), 'array:name');
-  st.values.forEach((n, i) => parts.add(numberBox(s, String(n), [across(i), 0.6], `array:${n}`), `array:${n}`));
+  parts['array:name'] = label(s, 'Before the call     saved = [...a]', { at: [0, 1.5], color: s.look.soft });
+  st.values.forEach((n, i) => {
+    const id = `array:${n}`;
+    parts[id] = numberBox(s, String(n), [across(i), 0.6], id);
+  });
   const asText = st.compare === 'none';
   const call = asText ? 'sort()' : 'sort((a, b) => a - b)';
-  const how = shown.sorted ? `${call} compares them as ${asText ? 'text' : 'numbers'}` : call;
-  parts.add(label(s, how, { at: [0, -3], color: t.soft }), 'sorted:name');
-  if (shown.sorted)
-    sorted(st.values, st.compare).forEach((n, i) =>
-      parts.add(numberBox(s, asText ? `"${n}"` : String(n), [across(i), -1.9], `sorted:${n}`), `sorted:${n}`));
-  return parts.group();
+  const how = shown.sorted ? `Keys in final order     b = a.${call}` : call;
+  parts['sorted:name'] = label(s, how, { at: [0, -3], color: s.look.soft });
+  if (shown.sorted) sorted(st.values, st.compare).forEach((n, i) => {
+    const id = `sorted:${n}`;
+    parts[id] = numberBox(s, asText ? `"${n}"` : String(n), [across(i), -1.9], id);
+  });
+  return parts;
 }
 ```
 
@@ -420,7 +442,7 @@ The script's Reader's own work line already lists them. Give each step one thing
 | Step | What the reader sees | What the reader does or concludes |
 | --- | --- | --- |
 | `ask` | The array, not yet sorted | Predicts where 10 goes |
-| `answer` | The array and the sorted row | Checks the prediction and predicts where 100 will go |
+| `answer` | The snapshot and the final order of the keys | Checks the prediction and predicts where 100 will go |
 | `add` | The same, after 100 is added | Tests the rule on 2 and 25 |
 
 The **title** names the question or finding. Add a short **line** under it when a reader needs help finding the relevant detail. The **caption** connects what is visible to what follows from it, and it must hold for the scenario it is shown in. This explainer has two scenarios, so most of its text is written twice, once for each.
@@ -438,15 +460,15 @@ import { drawSort } from './picture.ts';
 
 export default explain({
   meta: {
-    sources: ['https://tc39.es/ecma262/2025/#sec-sortcompare'],
+    sources: ['https://tc39.es/ecma262/#sec-array.prototype.sort'],
   },
   settings: [setting('compare', 'Compare function', [['none', 'none'], ['numbers', '(a, b) => a - b']])],
   model: options => start(options.compare),
   shown: { sorted: false },
   draw: drawSort,
   describe: ({ values, compare }, shown) => {
-    const input = `Input ${values.join(', ')}.`;
-    return shown.sorted ? `${input} As ${compare === 'none' ? 'text' : 'numbers'}: ${sorted(values, compare).join(', ')}.` : input;
+    const input = `This run’s copy before sorting holds ${values.join(', ')}.`;
+    return shown.sorted ? `${input} Both a and b name the same array. Its numbers in ${compare === 'none' ? 'text' : 'numeric'} order are ${sorted(values, compare).join(', ')}.` : input;
   },
   events: EVENTS, next, bound,
   // Make room first, then fly the new box along the gap between the rows and down into place.
@@ -462,15 +484,15 @@ export default explain({
     const { compare } = options;
     const asText = compare === 'none';
     say('ask', {
-      title: 'One array, two meanings of order',
+      title: 'Which page comes out second?',
       line: 'Predict where 10 lands relative to 1 and 9.',
-      caption: `You call [${values.join(', ')}].sort(${asText ? '' : '(a, b) => a - b'}). The number 10 is larger than 9, but the first digit of 10 is smaller. That makes this little array a good way to see what the comparison uses.`,
+      caption: `You’ve marked pages ${values.join(', ')} of a manual for printing. You want to pick them up in page order. The printer will follow whatever list you send.\n\nIn JavaScript, put the page numbers in an array called a. Save a copy with saved = [...a], then run b = a.sort(${asText ? '' : '(a, b) => a - b'}). What will the printer get?`,
       predict: { options: ['First', 'Between 1 and 9', 'Last'], answer: sorted(values, compare).indexOf(10) },
     });
 
     say('answer', {
       shown: { sorted: true },
-      title: 'How 10 and 9 compare',
+      title: 'The list you send to the printer',
       predict: {
         prompt: 'Now add 100. Where will it land?',
         options: ['Before 1', 'Second', 'Third', 'Last'],
@@ -478,16 +500,17 @@ export default explain({
       },
       line: asText ? '10 stays ahead of 9. 1 passes them both.' : '10 starts ahead of 9 and finishes behind it.',
       caption: asText
-        ? `With no compare function, ${this.answer}. The string "1" comes first because it is a prefix of "10". Comparing "10" with "9" stops at the first digit. The "1" in "10" puts it ahead of "9". A longer string can come earlier.`
-        : `With no compare function, ${this.answer}, and 10 would go before 9. (a, b) => a - b compares them as numbers: 9 minus 10 is negative, so 9 comes before 10. A positive result would put 9 after 10.`,
+        ? `Page 1, then 10, then 9. With no compare function, ${this.answer}. “1” comes first because it’s the start of “10”. And “10” starts with a 1, which comes before 9.\n\nThe pages are still numbers. The quotes show how JavaScript compared them. Both a and b now name the same reordered array. Only saved remembers the old order.`
+        : `Page 1, then 9, then 10. With no compare function, ${this.answer}. That would put “10” ahead of “9”. Our function subtracts the second page number from the first. Nine minus ten is negative, so 9 comes first.\n\nBoth a and b now name the same reordered array. Only saved remembers the old order.`,
     });
 
     say('add', {
       send: ['add 100'],
-      title: 'Add 100 and sort again',
+      title: 'A fresh list for each print run',
       line: 'Press add: where will each number land?',
-      caption: (asText ? '100 joins the end of the input. In the sorted row, "100" follows its prefix "10" but comes before "9". So 9 stays last even with a longer key in the row.' : '100 joins the end of both rows. As a number it belongs after 10, so the first three results keep their places.')
-        + ' Add 25, then 2. Switch the comparison and repeat those additions. Watch two pairs. Do 2 and 25 trade places? Do 25 and 9?',
+      caption: `Start again with ${values.join(', ')} and add 100. Make a new saved copy before sorting. The earlier copy still has ${values.length} pages.\n\n`
+        + (asText ? `The printer gets ${sorted([...values, 100], compare).join(', ')}. “100” starts with “10”, so it follows “10” but still beats “9”. For page order, use sort((a, b) => a - b).` : `The printer gets ${sorted([...values, 100], compare).join(', ')}. Leave out the comparison function and “100” follows “10” but still beats “9”.`)
+        + '\n\nTry adding 25 and 2. Each addition starts a fresh run. The boxes show final positions. The browser may take a different route.',
     });
   },
 });
@@ -519,8 +542,8 @@ The stage draws the step's title and line at the top. The first layout put the r
 
 <!-- draft: heading sort-as-text/picture.ts -->
 ```diff
--  parts.add(label(s, 'The array', { at: [0, 3], color: t.soft }), 'array:name');
-+  parts.add(label(s, 'The array', { at: [0, 1.5], color: t.soft }), 'array:name');
+-  parts['array:name'] = label(s, 'Before the call     saved = [...a]', { at: [0, 3], color: s.look.soft });
++  parts['array:name'] = label(s, 'Before the call     saved = [...a]', { at: [0, 1.5], color: s.look.soft });
 ```
 
 <!-- check: heading -->
@@ -529,16 +552,16 @@ rayner: Machines in Compare function: none: a state the events reach fails (each
 + actual - expected
 
 + [
-+   `at the start: "The array" runs into the heading's "Press add: where will each number land?"`,
-+   `after add 2: "The array" runs into the heading's "Press add: where will each number land?"`,
-+   `after add 25: "The array" runs into the heading's "Press add: where will each number land?"`,
-+   `after add 100: "The array" runs into the heading's "Press add: where will each number land?"`,
-+   `after add 2, add 25: "The array" runs into the heading's "Press add: where will each number land?"`
++   `at the start: "Before the call     saved = [...a]" runs into the heading's "Press add: where will each number land?"`,
++   `after add 2: "Before the call     saved = [...a]" runs into the heading's "Press add: where will each number land?"`,
++   `after add 25: "Before the call     saved = [...a]" runs into the heading's "Press add: where will each number land?"`,
++   `after add 100: "Before the call     saved = [...a]" runs into the heading's "Press add: where will each number land?"`,
++   `after add 2, add 25: "Before the call     saved = [...a]" runs into the heading's "Press add: where will each number land?"`
 + ]
 - []
 ```
 
-Each entry names a state of the live step ("after add 2"), the text that is in the way ("The array") and the heading text it hits, which here is the step's line. A step with a line has less room under its heading than a step without. The fix is to move the label down and run `check` again: at `2.45` this label already passes, and the finished picture has it at `1.5`, close to the row it names.
+Each entry names a state of the live step ("after add 2"), the text that is in the way ("Before the call     saved = [...a]") and the heading text it hits, which here is the step's line. A step with a line has less room under its heading than a step without. The fix is to move the label down and run `check` again: at `2.45` this label already passes, and the finished picture has it at `1.5`, close to the row it names.
 
 ### A label a phone cannot read
 
@@ -546,8 +569,8 @@ Suppose you shrink the number labels so that six numbers fit:
 
 <!-- draft: phone sort-as-text/picture.ts -->
 ```diff
--import { Group, Text, keyed } from 'rayner';
-+import { Group } from 'rayner';
+-import { Group, Text, keyed, type Mobject } from 'rayner';
++import type { Mobject } from 'rayner';
 @@
 -const numberBox = (s: DrawContext, text: string, at: [number, number], key: string) => new Group(keyed(new Text(text, { fontSize: 0.3, color: s.look.ink, shaping: s.shaping }).moveTo(at), `${key}:label`));
 +const numberBox = (s: DrawContext, text: string, at: [number, number], key: string) => tile(s, text, { at, key, width: WIDTH, raised: true, size: TYPE.small });
@@ -579,7 +602,7 @@ The first answer caption tried to say everything:
 <!-- draft: caption sort-as-text/scene.ts -->
 ```diff
 -        ? `With no compare function, ${this.answer}: it turns each element into a string, then orders the strings by their UTF-16 code units, comparing them one character at a time from the left. "10" begins with "1", which comes before "9", so 10 goes between 1 and 9, whatever the numbers are worth. That is why [10, 9, 1].sort() gives [1, 10, 9], and why sorting numbers by size needs a compare function such as (a, b) => a - b.`
-+        ? `With no compare function, ${this.answer}. The string "1" comes first because it is a prefix of "10". Comparing "10" with "9" stops at the first digit. The "1" in "10" puts it ahead of "9". A longer string can come earlier.`
++        ? `Page 1, then 10, then 9. With no compare function, ${this.answer}. “1” comes first because it’s the start of “10”. And “10” starts with a 1, which comes before 9.\n\nThe pages are still numbers. The quotes show how JavaScript compared them. Both a and b now name the same reordered array. Only saved remembers the old order.`
 ```
 
 <!-- check: caption -->
@@ -587,7 +610,7 @@ The first answer caption tried to say everything:
 Step "answer" has a caption of 82 words. Check the pacing on a phone.
 ```
 
-This draft passes. The note above comes from `script.notes` in the first scenario’s report. The old caption repeated the result the reader could see. It also skipped a question. Why does "1" come before "10" when both begin with the same character? The shorter caption walks through both comparisons. The numeric rule has its own scenario.
+This draft passes. The note above comes from `script.notes` in the first scenario’s report. The old caption repeats the result and leaves a question unanswered. Why does "1" come before "10" when both begin with the same character? The shorter caption walks through both comparisons, then explains why the printer still receives numbers. The numeric rule has its own scenario.
 
 ### Motion a reader cannot follow
 
@@ -617,8 +640,8 @@ With every fix in, `check` passes. It prints its report as JSON and saves it in 
 {
   "model": {
     "file": "sort-as-text/model.test.ts",
-    "tests": 3,
-    "passed": 3
+    "tests": 4,
+    "passed": 4
   },
   "settings": {
     "compare": "none"
@@ -628,7 +651,7 @@ With every fix in, `check` passes. It prints its report as JSON and saves it in 
       "step": "answer",
       "at": 2
     },
-    "questions": 2,
+    "questions": 3,
     "missing": [],
     "notes": []
   },
@@ -679,7 +702,7 @@ With every fix in, `check` passes. It prints its report as JSON and saves it in 
 
 Compare each part with what you meant to write:
 
-- `model` is the oracle test's run: three tests, three passed.
+- `model` is the oracle test's run: four tests, four passed.
 - `script.answer` is the first step that states the Answer, and its position. It should be the step you planned to say it in.
 - `predictions` is the prediction, its answer in this scenario, and the step that reveals it.
 - `machines` lists the live step’s events. They reach 16 states, the count from the model’s second test. This machine has no transient result, so those are also its 16 distinct presentations. The 15 accepted transitions add one of the remaining numbers. It uses the full model as its observation, so the report counts 16 observations as well. A machine with transient results can have more presentations than durable states; a bounded traversal is marked `sampled`. Its transition invariant report names the sampled scope and frame counts. This example registers no invariants, so both maps are empty.
@@ -737,7 +760,7 @@ These are this repository's own numbers, from its Git history and pull requests.
 
 | Explainer | Grounding | script.md | model.ts | model.test.ts | scene.ts | picture.ts | Whole folder |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| sort-as-text (this guide) | live | 21 | 40 | 24 | 60 | 31 | 176 |
+| sort-as-text (this guide) | live | 24 | 40 | 32 | 60 | 35 | 191 |
 | galton-board | live | 30 | 115 | 140 | 175 | 140 | 765 |
 | float-sum | live | 30 | 177 | 175 | 181 | 58 | 794 |
 | unified-diff | live | 28 | 152 | 196 | 191 | 46 | 745 |

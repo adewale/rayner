@@ -1,7 +1,7 @@
 import { exploreModel } from '../../../explain/testing.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isRefusal } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
 import { AGENT, COMPANY, OPERATIONS, POPPY_JSON, SID, THIEF, USER_IDS } from '../poppy/model.ts';
 import {
   ACCOUNT, ATTACK_CODE, PAGE_STATUS, ATTACKER, AUTHORIZE_URL, BROWSER_SIGN_IN, CODES, ENDPOINT, JOIN_EVENTS, PAGE_RESPONSE, PHISH_CODE, SIGN_INS, SIGN_IN_ENDS, STORY,
@@ -135,6 +135,9 @@ test('6, step 3: an authorized code submitted from a browser without its cookie 
   const loaded = load(emptyCompany(), newBrowser('agent’s browser'));
   const authorized = authorize(loaded.company, authorizeRequest(AGENT, loaded.code, sub, SID, SIGNED_IN));
   assert.deepEqual(submit(authorized.company, newBrowser('someone else’s browser'), loaded.code).answer, { status: 400, failed: ['the browser sent no join cookie'] });
+  const wrong = submit(authorized.company, newBrowser('wrong browser'), loaded.code);
+  assert.deepEqual(submit(wrong.company, loaded.browser, loaded.code).answer,
+    { status: 400, failed: ['the code was submitted before'] });
   const reloaded = load(authorized.company, loaded.browser);
   assert.deepEqual(submit(reloaded.company, reloaded.browser, loaded.code).answer, { status: 400, failed: ['the join cookie was set with another code'] });
 });
@@ -256,7 +259,7 @@ test('the story: the agent’s browser joins, browses, and both attacks fail, in
   assert.deepEqual(after('signed in', 1).last, { event: 'fetch', status: 200, session: true, token: false });
   assert.deepEqual(after('signed in', 2).last, { event: 'load', status: 200, code: 'bc_Vn3qT8xLw2Rk9mZ4yHc1Ad' });
   assert.deepEqual(after('signed in', 3).last, { event: 'authorize', code: 'bc_Vn3qT8xLw2Rk9mZ4yHc1Ad', withToken: true, answer: { status: 204 } });
-  assert.deepEqual(after('signed in', 4).last, { event: 'submit', code: 'bc_Vn3qT8xLw2Rk9mZ4yHc1Ad', answer: { status: 303, location: '/' } });
+  assert.deepEqual(after('signed in', 4).last, { event: 'submit', code: 'bc_Vn3qT8xLw2Rk9mZ4yHc1Ad', answer: { status: 303, location: '/' }, fresh: { status: 400, failed: ['the browser sent no join cookie'] } });
   assert.deepEqual(after('signed in', 5).last, { event: 'browse', status: 200, visit: { session: SID, account: ACCOUNT, scopes: SIGNED_IN.scopes, via: 'session' } });
   assert.deepEqual(after('signed in', 6).last, { event: 'forge', code: ATTACK_CODE, answer: { status: 400, failed: ['the form came from evil.example, so the browser sent no join cookie'] } });
   const last = after('signed in', 7).last;

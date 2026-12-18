@@ -24,6 +24,9 @@ export function check(trace: Trace, values: Record<string, string>): void {
   assert.deepEqual(trace.steps.filter(step => step.meta.predict), [], 'the reader can explore without a quiz');
   assert.ok(String(trace.steps[1]!.meta.caption).includes(`${widths.toFixed(2)} of its width`));
   // The street views draw the Sun where the ephemeris puts it at half Sun, lifted by the standard refraction.
+  for (const step of ['street', 'evenings']) assertStepState(trace, step, {
+    light: { latitude: model.latitude, hourAngle: firstHalf!.hourAngle, declination: firstHalf!.declination, city: model.where.city },
+  });
   assertStepState(trace, 'street', { bearing: model.bearing, metres: model.where.metres, suns: [disc('aligned', firstHalf!, 'Day 0')] });
   assertStepState(trace, 'evenings', { suns: (['before', 'aligned', 'next', 'after'] as const).map((r, i) => disc(r, ev[r]!, ['Day -7', 'Day 0', 'Day +1', 'Day +7'][i])), aside: { name: other, azimuth: ev.other!.azimuth } });
   assertStepState(trace, 'overhead', { alignment: model.alignment, backCrossings: model.backCrossings });
@@ -33,7 +36,7 @@ export function check(trace: Trace, values: Record<string, string>): void {
   // The globes cut the place's daily circle at the model's own sunset hour angles for the solstices.
   assertStepState(trace, 'tilt', { latitude: model.latitude, tilt: model.tilt, june: day(june!), december: day(december!) });
   assertStepState(trace, 'sky', {
-    bearing: model.bearing, latitude: model.latitude,
+    bearing: model.bearing, latitude: model.latitude, afternoon: june!.hourAngle,
     days: model.seasons.map(({ latitude, declination, azimuth, hourAngle }) => ({ latitude, declination, hourAngle, azimuth })),
   });
   assert.equal(model.ideal.length, 2);

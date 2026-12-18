@@ -4,7 +4,7 @@
 // the same lamp drawn at its normal size passes. `rayner check` is not run here, so the failure is
 // the served review's own.
 import { test } from 'node:test';
-import { Machine } from '../../explain/index.ts';
+import { Machine } from '../../explain/drawing.ts';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -26,7 +26,8 @@ import { reviewScene } from '../../tools/lib/explain-review-scene.ts';
  * bright, and another adds a note when bright, readable at a 1280 px stage but small and far from
  * the lamp, so on a phone neither the whole picture nor the step's close-up reads it.
  */
-const lamp = (defect: boolean) => `import{Scene,Text,Group,Rectangle,keyed}from'rayner';import { Machine, refuse } from 'rayner/explain';import { stage, settingsOf } from 'rayner/testing';
+const lamp = (defect: boolean) => `import{Scene,Text,Group,Rectangle,keyed}from'rayner';import { Machine } from 'rayner/drawing';
+import { refuse } from 'rayner/model';import { stage, settingsOf } from 'rayner/testing';
 const LEVELS=['off','dim','bright'];
 export default class Lamp extends Scene{
   static meta={id:'lamp',title:'A lamp a reader can switch'};
@@ -108,7 +109,7 @@ test(distinctState ? 'both immediate responses beyond a tiny model limit are rev
   const browser = await launch();
   let server: Awaited<ReturnType<typeof serve>> | undefined;
   try {
-    await writeFile(join(dir, 'scene.ts'), `import{Scene,Group,Rectangle,keyed}from'rayner';import { Machine } from 'rayner/explain';import { stage } from 'rayner/testing';
+    await writeFile(join(dir, 'scene.ts'), `import{Scene,Group,Rectangle,keyed}from'rayner';import { Machine } from 'rayner/drawing';import { stage } from 'rayner/testing';
 export default class Responses extends Scene{static meta={id:'responses'};state={ready:true};shown={result:{color:'#00ff00'}};
 async construct(){const s=stage(this,{heading:false});const picture=await s.present({add:(_st,_,sh)=>new Group(keyed(new Rectangle({width:2,height:2,fill:sh.result?.color??'#00ff00',stroke:'none'}),'response')),runTime:0});
 s.keep(picture,{describe:()=> 'response'});const machine=new Machine(this,{start:this.state,views:[picture],events:['red','blue'],limit:1,next:${distinctState ? "(_st,event)=>({ready:event==='red'})" : 'st=>({...st})'},runTime:.2,result:({event})=>({color:event==='red'?'#ff0000':'#0000ff'})});

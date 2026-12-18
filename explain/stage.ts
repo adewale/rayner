@@ -1,5 +1,5 @@
 import { settingsOf, type Settings, type Setting, type ExplainerMeta } from './settings.ts';
-import { Scene, StopScene, type SceneClass, type SceneInputs } from '../src/scene.ts';
+import { Scene, StopScene, type EndedStep, type SceneClass, type SceneInputs } from '../src/scene.ts';
 import { Mobject, VMobject, Group, Rectangle, Circle, Text, FadeIn, FadeOut, Transform, keyed } from '../src/index.ts';
 import { linear } from '../src/rate.ts';
 import { StateTween, tweenState, modelViews, turnAction, view, View, ViewSync, type SyncOptions } from './view.ts';
@@ -7,7 +7,7 @@ import { sampleAnimation, Animation, AnimationGroup, Succession } from '../src/a
 import { stateTarget } from './state.ts';
 import { Machine, type MachineSpec, type MotionRule, type Transition } from './machine.ts';
 import { guidedOnly } from './machine-offers.ts';
-import { composeMotion, type Representation } from './representation.ts';
+import { composeMotion, type Representation, type Reading } from './representation.ts';
 import type { Choreography } from './choreograph.ts';
 import { observation } from './observation.ts';
 import { cloneJson } from '../src/json.ts';
@@ -25,16 +25,16 @@ import { Diagram } from './diagrams.ts';
 import { action } from './action.ts';
 import type { Action } from './action.ts';
 import { onCodeReplacement, type BeatPlan } from '../src/animation.ts';
-import type { ShowOptions, PictureNote } from './diagrams.ts';
-import { wrappedFields } from './panels.ts';
-import type { Card, CodeBlock, CardRow, CardOptions, CodeBlockOptions } from './panels.ts';
+import type { ShowOptions, DiagramPicture } from './diagrams.ts';
+import { Card, wrappedFields } from './panels.ts';
+import type { CodeBlock, CardRow, CardOptions, CodeBlockOptions } from './panels.ts';
 import { card, code } from './drawing.ts';
 import { diagramKey, resolverOf } from './diagram-snapshot.ts';
 import type { DiagramSpec, DiagramSnapshot } from './diagram-snapshot.ts';
 import type { Palette } from '../src/color.ts';
 import { palette } from './palettes.ts';
 import { soft, emphasises, emphasis, bad, regionBox, opening, partsSeen, REGIONS, checkPalette, checkSize } from './look.ts';
-import type { Region, Look } from './look.ts';
+import type { Region, Look, StageRegion } from './look.ts';
 import { picture, shownNames } from './trace.ts';
 import { wordsOf, langOf } from './words.ts';
 import type { Description } from './trace.ts';
@@ -42,9 +42,6 @@ import { physicalAt } from './layout-direction.ts';
 import type { LayoutDirection } from './layout-direction.ts';
 import { drawContext, type DrawContext } from './draw-context.ts';
 import { installedTextContext } from '../src/text-context.ts';
-
-/** Physical regions retain their coordinates; start/end follow the stage's direction. */
-export type StageRegion = Region | 'start' | 'end';
 
 export interface StageOptions {
   /** Default card field order and the meaning of logical start/end regions. */
@@ -76,7 +73,7 @@ export type Describe = { describe?: string | (() => string) };
  * after the run, and fails a step whose picture differs: a `draw` that reads anything another
  * step changes, rather than its own state, cannot pass.
  */
-export interface StagedStep<S extends object = Record<string, unknown>> {
+export interface StagedStep<S extends object = Record<string, unknown>, R extends Reading = Mobject> {
   id: string;
   title: string;
   line?: string;
@@ -84,7 +81,7 @@ export interface StagedStep<S extends object = Record<string, unknown>> {
   /** The step's local input (JSON), drawn here and recorded in StepRecord.state. */
   example: S;
   /** The step's picture, from its specimen and a detached snapshot of the drawing context. */
-  draw: (state: S, context: DrawContext) => Mobject;
+  draw: (state: S, context: DrawContext) => R;
   audio?: StepAudio;
   /** Which path this step is on, when not the list's (see StagedStepsOptions). */
   kind?: StepKind;
@@ -100,7 +97,7 @@ export interface StagedStep<S extends object = Record<string, unknown>> {
    */
   describe?: (state: S) => string;
 }
-type StepInput<S extends object> = Omit<StagedStep<S>, 'example'> & { state: S; live?: never };
+type StepInput<S extends object> = Omit<StagedStep<S, Reading>, 'example'> & { state: S; live?: never };
 /** A step can omit its drawing when all the state fields fit a labelled card. */
 type CardStep<S extends object> = Omit<StepInput<S>, 'draw'> & { draw?: never };
 type Interval<S> = { stateAt: (t: number) => S; runTime?: number; state?: never };
@@ -139,7 +136,61 @@ interface StagedStepsOptions { kind?: StepKind }
 // Steps inherit their drawings until the narrative selects others. Inputs come from
 // recorded states or from running the model. An event cannot also supply its result.
 type Story = Pick<StepInput<object>, 'id' | 'title' | 'line' | 'caption' | 'audio' | 'kind' | 'predict'>;
-type Draw<S, Sh, M extends Mobject = Mobject> = (state: S, context: DrawContext, shown: Sh) => M;
+// Field names carry identity. A reading is either plain facts or positioned parts.
+// Never use insertion order to guess which entity a changed value belongs to.
+const automaticCards = new WeakSet<Mobject>();
+function comparison(entries: [string, unknown][], context: DrawContext) {
+  const cases = entries.map(([name, facts]) => {
+    if (!name.trim() || !facts || typeof facts !== 'object' || Array.isArray(facts) ||
+        ![null, Object.prototype].includes(Object.getPrototypeOf(facts)))
+      throw new TypeError('draw(): each comparison needs named cases of plain facts');
+    const fields = new Map(Object.entries(facts));
+    for (const [label, value] of fields) {
+      if (!label.trim() || !['number', 'boolean', 'string'].includes(typeof value) ||
+          !String(value).trim() || (typeof value === 'number' && !Number.isFinite(value)))
+        throw new TypeError('draw(): expected named finite measurements, booleans or text in ' + name);
+    }
+    return { name, fields };
+  });
+  const labels = [...cases[0]!.fields.keys()];
+  if (cases.length < 2 || !labels.length || cases.some(c => c.fields.size !== labels.length || labels.some(k => !c.fields.has(k))))
+    throw new TypeError('draw(): compare two or more cases with the same named facts');
+  const rows: CardRow[] = labels.map(k => [k, cases[0]!.fields.get(k), ...cases.slice(1).map(c => c.fields.get(k))]);
+  const panel = new Card(context, rows, { columns: cases.map(c => c.name), size: 0.6, namedCells: true });
+  if (panel.width() > CONTENT[2] - CONTENT[0])
+    throw new RangeError('draw(): comparison too wide, shorten labels or select fewer cases');
+  return panel;
+}
+
+function pictureOf(reading: Reading, context: DrawContext): Mobject {
+  if (reading instanceof Mobject) return reading;
+  if (!reading || typeof reading !== 'object' || Array.isArray(reading) ||
+      ![null, Object.prototype].includes(Object.getPrototypeOf(reading)))
+    throw new TypeError('draw(): return a picture or a record of named facts or parts');
+  const entries = Object.entries(reading);
+  if (!entries.some(([, value]) => value instanceof Mobject)) {
+    if (entries.some(([, value]) => typeof value === 'number' && !Number.isFinite(value)))
+      throw new TypeError('draw(): expected finite measurements');
+    const picture = entries.some(([, value]) => typeof value === 'object' && value !== null)
+      ? comparison(entries, context) : stateCard(Object.fromEntries(entries), context).picture;
+    if (picture.height() > CONTENT[3] - CONTENT[1])
+      throw new RangeError('draw(): too many facts to fit, select fewer rows or supply a drawing');
+    automaticCards.add(picture);
+    return picture;
+  }
+  // Validate the whole forest before changing keys or reparenting anything.
+  const seen = new Set<Mobject>();
+  const parts = entries.map(([name, part]) => {
+    if (!name.trim() || !(part instanceof Mobject) || part.parent || (part.key !== undefined && part.key !== name))
+      throw new TypeError('draw(): each named part needs one distinct picture with a matching identity');
+    if (seen.has(part)) throw new TypeError('draw(): a part belongs to two pictures');
+    seen.add(part);
+    return { name, part };
+  });
+  return new Group(...parts.map(({ name, part }) => keyed(part, name)));
+}
+type Drawn<M> = M extends Mobject ? M : Mobject;
+type Draw<S, Sh, M extends Reading = Reading> = (state: S, context: DrawContext, shown: Sh) => M;
 type WithinStep = {
   id?: never; title?: never; caption?: never; line?: never; predict?: never;
   example?: never; stateAt?: never; events?: never; next?: never; send?: never;
@@ -210,7 +261,7 @@ type Rules<S extends object, E extends string> = Pick<MachineSpec<S, E>, 'events
   start?: S;
 };
 type Stops<Id extends string, S> = { readonly [K in Id]: Readonly<S> };
-type GuidedDraw<S, Sh, Id extends string> = (state: S, context: DrawContext, shown: Sh, stops: Stops<Id, S>) => Mobject;
+type GuidedDraw<S, Sh, Id extends string> = (state: S, context: DrawContext, shown: Sh, stops: Stops<Id, S>) => Reading;
 type Move<Id extends string, E, Sh, D> = Omit<Guided<E, Sh, D>, keyof Story> & { id: Id } & { [K in Exclude<keyof Story, 'id'>]?: never };
 type GuidedOptions<S extends object, Sh extends object, E extends string, D = Draw<S, Sh>> =
   Picture<S, Sh, D> & Rules<S, E> & (Motion<S, E, D> | { transition?: never; motion?: never });
@@ -294,6 +345,14 @@ export const backdropOf = (scene: Pick<Scene, 'mobjects'>): Mobject | undefined 
  */
 export const paperOf = (scene: Pick<Scene, 'mobjects'>): string | undefined => backdropOf(scene)?.style.fill;
 const stagePalettes = new WeakMap<Scene, () => Palette>();
+
+// The trace retains each step's frozen metadata by identity. Only the running
+// player needs this hint. An author can still add motion after the reveal.
+const exampleReveals = new WeakMap<object, number>();
+export function isStillExample(step: Pick<EndedStep, 'meta' | 'holdFrame' | 'frame1'>): boolean {
+  return exampleReveals.get(step.meta) === (step.holdFrame ?? step.frame1);
+}
+
 // A private seek run stops after the step's setup, including any cut to a
 // different starting state. Reuse that placement for arbitrary frame order.
 type Seek = { step: string; sample?: (frame: number) => Scene };
@@ -337,13 +396,6 @@ const CHROME_WIDTH = 14.6;
 /** Where content goes when the camera focuses on it: the stage below the heading and its line. */
 const CONTENT: Readonly<Box> = REGIONS.full;
 
-/** What a diagram's view draws from the state (see diagramView): its marks, notes and the parts left undimmed, as `d.picture` takes them. */
-export interface DiagramPicture {
-  marks?: Readonly<Record<string, string | { color: string; as?: string }>>;
-  notes?: readonly PictureNote[];
-  dim?: readonly string[] | null;
-  prefix?: string;
-}
 /**
  * The stage on `scene`: its palette, heading, regions, diagrams and panels, and the helpers that
  * enter, keep and clear what it shows. Typed from the scene (`SceneInputs<S, Sh>`), so the draws it takes
@@ -538,6 +590,11 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
   function look(): Description[] {
     const w = wordsOf(scene);
     const present = new Set(scene.familyMembers());
+    let hasCard = false;
+    for (const part of present) if (automaticCards.has(part)) {
+      if (hasCard) throw new TypeError('draw(): combine named facts into a single record or position the pictures yourself');
+      hasCard = true;
+    }
     const seen: Description[] = [];
     for (const d of diagrams) if (d.described()) seen.push(d.describe());
     const told = new Set<() => string>();
@@ -833,8 +890,8 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
   function named<M extends Mobject>(picture: View<M, S, Sh>, draw?: Drawing) {
     return draw && 'key' in draw && typeof draw.key === 'string' ? keyed(picture, draw.key) : picture;
   }
-  function pictureForDraw<M extends Mobject>(draw: Draw<S, Sh, M>, source: Drawing = draw) {
-    const picture = view(scene, (state, shown, ctx) => draw(state, ctx, shown), { drawing, place: false });
+  function pictureForDraw(draw: Draw<S, Sh>, source: Drawing = draw) {
+    const picture = view(scene, (state, shown, ctx) => pictureOf(draw(state, ctx, shown), ctx), { drawing, place: false });
     return named(picture, source);
   }
   // Keep the binding across a cut so an existing Machine still owns the
@@ -884,6 +941,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
   type Select = {
     /** Select pictures by identity. A retained drawing keeps its place and reads the new model. */
     <M extends Mobject>(step: Selection & { draw: Draw<S, Sh, M> }): Promise<View<M, S, Sh>>;
+    (step: Selection & { draw: Draw<S, Sh> }): Promise<View<Mobject, S, Sh>>;
     <Y>(step: Selection | (InputStep<S, Sh> & Y & Checked<Y>)): Promise<void>;
     /** Build a replacement diagram or panel after closing the previous step. */
     <T>(step: Selection & { draw?: never; add?: never }, picture: () => Action<T>): Promise<T>;
@@ -936,14 +994,16 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
 
   /** Continue the current step without adding a new stop or caption. */
   function inline<M extends Mobject>(moment: WithinStep & Reveal<Entry> & { add: Draw<S, Sh, M> }): Action<View<M, S, Sh>>;
+  function inline(moment: WithinStep & Reveal<Entry> & { add: Draw<S, Sh> }): Action<View<Mobject, S, Sh>>;
   function inline<const T extends readonly Entry[]>(moment: WithinStep & Reveal<Entry> & { add: T }): Action<{
-    [K in keyof T]: T[K] extends Draw<S, Sh, infer M> ? View<M, S, Sh> : T[K]
+    [K in keyof T]: T[K] extends Draw<S, Sh, infer M> ? View<Drawn<M>, S, Sh> : T[K]
   }>;
   function inline(moment: WithinStep & (Reveal<Entry> | Update<S, Sh>)): Action;
   function inline<T>(moment: SelectionOf<Entry> & { draw: Action<T> }): Promise<T>;
   function inline<M extends Mobject>(moment: SelectionOf<Entry> & { draw: Draw<S, Sh, M> }): Promise<View<M, S, Sh>>;
+  function inline(moment: SelectionOf<Entry> & { draw: Draw<S, Sh> }): Promise<View<Mobject, S, Sh>>;
   function inline<const T extends readonly Entry[]>(moment: SelectionOf<Entry> & { draw: T }): Promise<{
-    [K in keyof T]: T[K] extends Draw<S, Sh, infer M> ? View<M, S, Sh> : T[K]
+    [K in keyof T]: T[K] extends Draw<S, Sh, infer M> ? View<Drawn<M>, S, Sh> : T[K]
   }>;
   function inline(moment: SelectionOf<Entry> | (WithinStep & (Reveal<Entry> | Update<S, Sh>))): Promise<unknown> | Action<unknown>;
   function inline(list: WithinStep & (Reveal<Entry> | Update<S, Sh>) | SelectionOf<Entry>): Action<unknown> | Promise<unknown> {
@@ -1093,7 +1153,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
       function selection(id: string, draw: Drawing | Art | readonly (Drawing | Art)[]) {
         const chosen: Drawing[] = Array.from(Array.isArray(draw) ? draw : [draw], bind);
         if (live && spec.transition && chosen.some(f => owners.get(f)?.animation))
-          throw new TypeError('Choose one transition for a drawing, on the representation or on the story');
+          throw new TypeError('explain(): Choose one transition for a drawing, on the representation or on the story');
         if (!chosen.length || chosen.some(f => typeof f !== 'function'))
           throw new TypeError('s.present(): supply a drawing or a nonempty list of drawings in ' + id);
         if (live && (spec.motion || spec.transition) && Array.isArray(draw))
@@ -1230,14 +1290,16 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     }
     description = undefined;
     const steps = list as readonly (StepOf<object> | Timed<S>)[];
+    const independent = local && !('draw' in input);
     let previous: View | undefined;
     let end = 0, layout: { width: number; top: number } | undefined;
     for (const [i, step] of steps.entries()) {
       const kind = step.kind ?? listKind;
+      const timed = 'stateAt' in step;
+      // A generator can present the interval and its landing in separate calls.
+      const followsInterval = scene.currentStep?.meta.timed === true;
       const begun = await begin(step, kind);
       const specimen = (part: StepOf<object> | Timed<S>) => cloneJson(part.state, 's.present()', 'state', ` (step ${JSON.stringify(part.id)})`);
-      const timed = 'stateAt' in step;
-      const followsInterval = i > 0 && 'stateAt' in steps[i - 1]!;
       const state = timed ? cloneJson(step.stateAt(0), 's.present()', 'stateAt(0)') : specimen(step);
       // Reserve the dimensions of a run of cards, never the future labels or values.
       // Appending the answer below the input should leave both edges of the input still.
@@ -1258,7 +1320,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
       else setStepState(begun, state);
       const context = api.drawing, size = layout;
       const picture = new View<Mobject, S, Sh>(scene, (st) => {
-        const drawn = step.draw === undefined ? stateCard(st, context, size).picture : step.draw(st, context);
+        const drawn = step.draw === undefined ? stateCard(st, context, size).picture : pictureOf(step.draw(st, context), context);
         if (kind === 'short') keyed(drawn, 'reader-picture');
         return drawn;
       }, { place: false, drawing: context }, advances ? undefined : state as S);
@@ -1287,7 +1349,10 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         scene.remove(previous);
         api.keep(picture, { describe });
         scene.add(picture);
-      } else await reveal({ add: picture, runTime: kind === 'short' ? 0.25 : 0.24, describe });
+      } else {
+        await reveal({ add: picture, runTime: kind === 'short' ? 0.25 : 0.24, describe });
+        if (independent && step.draw && !timed && !followsInterval) exampleReveals.set(begun.meta, scene.frameCount);
+      }
       if (timed) {
         await animate(step.id, [picture], step.stateAt, step.runTime);
         frame([picture.current], step.opening);
@@ -1402,9 +1467,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
         const spec = withStyle(input);
         const key = diagramKey(spec);
         if (prepared.has(key)) continue;
-        const snapshot = await resolverOf(scene, 's.prepareDiagrams()').diagram(spec);
-        const d = new Diagram(scene, spec, snapshot, { box: physical(opts.box) }, true);
-        prepared.set(key, d);
+        prepared.set(key, await Diagram.measure(scene, spec, { box: physical(opts.box) }));
       }
       return (spec, picture = {}) => {
         const d = prepared.get(diagramKey(withStyle(spec)));
@@ -1594,7 +1657,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
 export type Stage<S extends object = any, Sh extends object = any> = ReturnType<typeof stage<S, Sh>>;
 
 // A still illustration can be extracted or shared without ever advancing the model.
-type Still<T extends object> = StagedStep<T> & { state?: never; live?: never };
+type Still<T extends object> = StagedStep<T, Reading> & { state?: never; live?: never };
 type Example<T> = T extends object
   ? Still<T> | (T extends Record<keyof T, string | number | boolean | undefined> ? Omit<Still<T>, 'draw'> & { draw?: never } : never)
   : never;
@@ -1609,7 +1672,7 @@ interface Lists<S extends object, Sh extends object, Result> {
   }): Result;
   (list: readonly Recorded<S, Sh>[], options: Picture<S, Sh> & { events?: never; next?: never }): Result;
   <T extends object>(list: readonly (Story & { example: T; opening?: readonly string[] })[], options: StagedStepsOptions & {
-    draw: (example: T, context: DrawContext) => Mobject; describe?: (example: T) => string;
+    draw: (example: T, context: DrawContext) => Reading; describe?: (example: T) => string;
   }): Result;
   <T extends readonly object[] | []>(list: { readonly [K in keyof T]: Illustration<T[K], S> }, options?: StagedStepsOptions & { draw?: never; events?: never; next?: never }): Result;
   /** A snapshot advances the model even if the drawing is supplied inline. */
@@ -1690,17 +1753,17 @@ type Studio<S extends object, Sh extends object> = {
 const studios = new WeakMap<object, unknown>();
 export function studio<S extends object, Sh extends object>(context: { state: Readonly<S>; shown: Readonly<Sh> }): Studio<S, Sh> {
   const tools = studios.get(context);
-  if (!tools) throw new Error('Expected a narrative context');
+  if (!tools) throw new Error('studio(): Expected a narrative context');
   return tools as Studio<S, Sh>;
 }
 const measurements = new WeakMap<object, (scene: Scene) => Promise<void>>();
 
-// Two subjects need real engine measurements before they can make a claim.
+// Some subjects need real engine measurements before they can make a claim.
 // Only the measurement is async. The narrative runs synchronously on its result.
 export function measure<T>(context: object, read: (scene: Scene) => Promise<T>, tell: (value: T) => undefined) {
-  if (measurements.has(context)) throw new Error('Already measuring this narrative');
+  if (measurements.has(context)) throw new Error('measure(): Already measuring this narrative');
   measurements.set(context, async scene => {
-    if (tell(await read(scene)) !== undefined) throw new TypeError('Measured narrative must run synchronously');
+    if (tell(await read(scene)) !== undefined) throw new TypeError('measure(): Measured narrative must run synchronously');
   });
 }
 /** Direct one performance. Rayner records the argument before it prepares any motion. */
@@ -1783,7 +1846,7 @@ export function explain<const D extends readonly Setting[] = [], S extends objec
         await story.present(claim as Moment<S,Sh>);
         if (render) {
           const result = await render({ drawing: story.drawing, play: this.play.bind(this), keep: story.keep });
-          if (result !== undefined) throw new TypeError('Artwork cannot return narrative details for ' + claim.id);
+          if (result !== undefined) throw new TypeError('explain(): Artwork cannot return narrative details for ' + claim.id);
         }
       }
     }

@@ -1,5 +1,6 @@
 import { Group, Rectangle, Circle, Line, keyed } from '../../../src/index.ts';
-import type { AudioClip, ScoreNote, DrawContext } from '../../../explain/index.ts';
+import type { AudioClip, ScoreNote } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { label } from '../../../explain/drawing.ts';
 import { BAR, NOTE_NAMES, type PlottedClip } from './model.ts';
 
@@ -31,7 +32,12 @@ export function scorePicture(s: DrawContext, clips: PlottedClip[], look: Look = 
     // Read the same score rectangle as the audio playhead.
     const [X0, , right] = clip.plot, DX = (right - X0) / clip.beats;
     const base = lane === 0 ? 0.25 : -2.5, top = base + 1.5;
-    const row = new Group(label(s, clip.id.toUpperCase(), { at: [-7.05, base + 0.7], size: 0.7 }));
+    const action = clip.notes.some(n => n.at < BAR && n.at + n.duration > BAR)
+      ? 'Hold' : clip.notes.some(n => !Number.isInteger(n.at)) ? 'Cut' : 'Even';
+    const row = new Group(
+      label(s, clip.id.toUpperCase(), { at: [-7.05, base + 1.04], size: 0.65 }),
+      keyed(label(s, action, { at: [-7.05, base + 0.4], size: 0.56 }), `action-${clip.id}`),
+    );
     keyed(row, `score-${clip.id}`);
     if (!look.bare)
     for (let beat = 0; beat <= clip.beats; beat++)

@@ -1,7 +1,7 @@
 import { exploreModel } from '../../../explain/testing.ts';
 import { test, after, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { isRefusal } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
 import { HeldServer, drive, program } from './oracle/socket.ts';
 import type { Seen } from './oracle/socket.ts';
 import { READY, RESULT, SOCKET_EVENTS, socketStart, socketNext, socketBound, socketReplay, sendStatements } from './model.ts';

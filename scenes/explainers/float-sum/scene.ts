@@ -1,12 +1,12 @@
 import type { Rectangle } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { Group, Brace, MathTex, Create, FadeIn, MoveAlongPath, Transform, keyed } from '../../../src/index.ts';
 import { ArcBetweenPoints } from '../../../extras/index.ts';
 import type { Vec } from '../../../src/index.ts';
 import { explain } from '../../../explain/index.ts';
-import { studio } from '../lib/production.ts';
+import { studio } from '../../../explain/testing.ts';
 import { table } from '../../../explain/drawing.ts';
-import { SUMS, others, sumStory } from './model.ts';
+import { SUMS, others, sumStory, round } from './model.ts';
 import type { Sum, SumState } from './model.ts';
 import { DIGITS, LINE_Y, digitsAt, drawLine, flag, ring, square, startAt, stored } from './picture.ts';
 
@@ -61,47 +61,56 @@ export default explain({
           { key: 'equal', cells: [`${st.a} + ${st.b} == ${st.expected}`, String(st.equal)] },
         ], { key: 'printed', columns: { left: -6.9, gap: 1 }, at: [0, 1.9], gap: 1.2, size: 0.64 })),
       title: m.equal ? `${sum} == ${expected} is true, but not because the sum is exact` : `${sum} is not ${expected}`,
-      line: 'Rounding begins before the addition.',
+      line: 'At what point must JavaScript first round a number?',
       predict: {
         options: ['Before addition', 'At addition or later'],
         answer: m.stored.slice(0, 2).every(v => v.exact) ? 'At addition or later' : 'Before addition',
       },
-      caption: `JavaScript prints ${m.prints} for ${sum}. Now try ${expression(other)}. It prints ${other.prints}, so comparing it with ${other.expected} gives ${other.equal}. JavaScript rounds the numbers as it reads them. Track two results separately. Where does it store the number on the right of ==? Where does the sum on the left land?` });
+      caption: `Your checkout test adds two prices, ${a} and ${b}, then compares the total with ${expected}. JavaScript prints ${m.prints}. The test ${m.equal ? 'passes' : 'fails'}.\n\nChange the second price by a tenth. Try ${expression(other)}. It prints ${other.prints}, so comparing it with ${other.expected} gives ${other.equal}. Why should a change of ten cents decide whether the totals match?` });
     say('stored', {
       render: paintStored,
       title: `${a} is kept as a nearby fraction, ${sides[0]}`,
-      line: 'A double is a whole number over a power of two.',
-      caption: `A double, the machine’s number, holds a whole number divided by a power of two. One tenth is not such a fraction, just as one third has no finite decimal, so the machine keeps the nearest one it can: ${first.fraction.num} over 2 to the power ${first.fraction.power}, ${sides[0]}. ${b} is kept ${sides[1]} and ${expected} ${sides[2]}. ${this.answer}.` });
+      line: 'A finite double is a whole number divided by a power of two.',
+      caption: `The first rounding happens before addition. JavaScript stores these numbers as binary64 values, often called doubles. A finite double is a whole number divided by a power of two.\n\nOne tenth needs a factor of five in the denominator. Its nearest double is ${first.fraction.num} over 2 to the power ${first.fraction.power}, ${sides[0]}. The stored ${b} is ${sides[1]}. What about the total you typed into the test?` });
     say('line', {
       render: paintLine,
       title: `${expected} falls in a gap between two doubles`,
-      line: 'Ticks are doubles; between two ticks there is nothing to keep.',
-      caption: `Three neighbouring doubles near ${expected}, drawn as ticks. Between ticks there is no number the machine can hold, and the gap here is 2 to the power minus ${m.gap.power}, about ${m.gapDigits.slice(0, 20)}. The ring marks ${expected} exactly as typed: it falls ${fraction(m.expectedAt % 1)} of the way across a gap, so it is kept as the nearer tick, the dot.` });
+      line: 'The ring marks the target as written. The dot marks where it is stored.',
+      caption: `Imagine a ruler with a tick for each double. Near ${expected} the ticks are 2 to the power minus ${m.gap.power}, about ${m.gapDigits.slice(0, 20)}, apart.\n\nThe exact decimal ${expected} falls ${fraction(m.expectedAt % 1)} of the way across a gap. The nearest tick is the ${m.expectedTick === 0 ? 'lower' : 'upper'} one. That’s what the right side of == holds.` });
     say('predict', {
       render: paintPredict,
       title: 'The stored numbers add up between ticks',
       line: `Predict: the same double as ${expected}, or a different one?`,
-      caption: `Now add the two numbers the machine kept for ${a} and ${b}, exactly, with no rounding. The result, the square, is not a double either: it falls ${m.rounded.where === 'tie' ? 'exactly halfway between two ticks' : `${fraction(m.rounded.along)} of the way across a gap`}. The machine has to keep one of the two. Will it be the tick ${expected} was kept as?`,
+      caption: `On the left, take the two stored fractions for ${a} and ${b} and add them on paper. The small changes in the inputs matter. Their sum falls exactly halfway across that same gap.\n\nThe machine must pick one tick. The lower tick ends in a binary 1, the upper in a 0. Which will it pick?`,
       // The reader commits before the sum is rounded; the answer is the model's.
       predict: { options: [`The same double as ${expected}`, 'A different double'], answer: m.equal ? `The same double as ${expected}` : 'A different double' } });
     say('round', {
       render: paintRound,
       title: m.equal ? `The sum is rounded ${upper ? 'up' : 'down'}, onto the double ${expected} is kept as` : `The sum is rounded ${upper ? 'up' : 'down'}, one double past ${expected}’s`,
       line: `${sum} == ${expected} is ${m.equal}. The dot stays put. The square rounds ${m.equal ? 'onto it' : 'to its neighbour'}.`,
-      caption: m.equal
-        ? `A tie always goes to the tick whose last binary digit is 0, here the ${upper ? 'upper' : 'lower'} one. That is the tick ${expected} was kept as, so the machine holds one and the same double for both, and == compares doubles: true. Neither ${a}, ${b}, ${expected} nor the sum is exactly what was typed; the two roundings met.`
-        : `A tie always goes to the tick whose last binary digit is 0, here the ${upper ? 'upper' : 'lower'} one. ${expected} was kept as the ${upper ? 'lower' : 'upper'} tick. So the machine holds two different doubles, one gap apart, and == compares doubles: false. Typing ${expected} rounded one way, and adding rounded the other.` });
+      caption: `In binary64 addition, a tie always goes to the tick whose last binary digit is 0. Here it’s the upper one. Typing ${expected} picked the ${m.expectedTick === 0 ? 'lower' : 'upper'} tick.\n\n${this.answer}. Comparing the two stored numbers gives ${m.equal}. ${m.equal ? 'Both routes led to the same tick, even though both involved rounding.' : 'The two totals are neighbours, just one gap apart.'}` });
     say('print', {
       render: paintPrint,
       title: `The sum prints as ${m.prints}, the shortest name of its double`,
       line: 'Printing shows the fewest digits that tell a double from its neighbours.',
-      caption: m.equal
-        ? `Printing does not show every digit a double holds. It shows the shortest decimal that reads back as the same double and no other. The sum’s double is the one ${expected} is kept as, so both print as ${m.prints}, and the digits after it stay hidden.`
-        : `Printing does not show every digit a double holds. It shows the shortest decimal that reads back as the same double and no other. For the double ${expected} is kept as, that is ${m.expectedPrints}. The sum’s double is its neighbour, and nothing shorter than ${m.prints} names it without naming another. The extra digits were there all along; they show when two neighbours must be told apart.` });
+      caption: `Printing does not show every digit a double holds. JavaScript looks for the shortest decimal that will take you back to the same double when you type it in again.\n\n${m.equal ? `Typing ${expected} already takes you to the sum’s tick. A short receipt can hide a rounded total.` : `Typing ${expected} takes you to the lower tick. To get back to the upper one you need those extra digits in ${m.prints}.`}` });
     // 7. Other sums: which way the last rounding goes decides what a reader sees.
     const list = others();
+    const position = { exact: 'On tick', below: 'Below half', above: 'Above half', tie: 'Halfway' };
     const storedInputs = { ...this.state, stored: m.stored.map(({ typed, double }) => ({ typed, double })) };
     const comparison = { ...storedInputs, ticks: m.ticks.map(t => t.double) };
+    const midpoint = round({ num: (1n << 53n) + 1n, power: 53 });
+    say('lower-even', {
+      example: { ...comparison, lower: midpoint.below, upper: midpoint.above },
+      draw: (st, s) => new Group(table(s, ['Tick', 'Prints as', 'Last bit'], [
+        { key: 'lower', cells: ['Lower', String(st.lower), '0'] },
+        { key: 'upper', cells: ['Upper', String(st.upper), '1'] },
+      ], { key: 'tie', columns: { left: -6.6, gap: 1 }, at: [0, 1.6], gap: 1.2, size: 0.6 })),
+      title: 'Which way does 1 + 2⁻⁵³ round?',
+      line: 'The next double above 1 is a full gap of 2⁻⁵² away.',
+      caption: `Both checkout examples round a halfway sum up. Would you bet on that happening again?\n\nStart at 1. The next double above it is 2⁻⁵² away. Adding 2⁻⁵³ takes you exactly halfway there, and both inputs are exact. This time the lower tick ends in 0 and the upper in 1.`,
+      predict: { options: ['Lower', 'Upper'], answer: midpoint.chosen === midpoint.below ? 'Lower' : 'Upper' },
+    });
     say('passing', {
       example: { ...comparison, others: list.filter(row => row.equal) },
       draw: (st: SumState & { others: typeof list }, s: DrawContext) => new Group(table(s, ['Sum', 'Compare with', 'Result'],
@@ -109,7 +118,7 @@ export default explain({
         { key: 'passing', columns: { left: -6.3, gap: 0.7 }, at: [0, 1.5], gap: 1.2, size: 0.62 })),
       title: 'Two ways to get a true comparison',
       line: 'Remove the rounding after addition. Keep the stored inputs.',
-      caption: 'Imagine adding the stored fractions on paper. Compare that answer with the stored value on the right. If they differ even slightly, the final rounding is what made the test pass. Try writing each input in quarters.',
+      caption: `This tie rounds down to 1. The rule goes by the last bit, whichever way that takes you.\n\nNow compare two passing tests. Both 0.1 + 0.3 == 0.4 and 0.5 + 0.25 == 0.75 give true. If you added the stored fractions on paper and skipped the final rounding, which would still pass?`,
       predict: {
         prompt: 'Which comparison still passes on paper?',
         options: [...list.filter(row => row.equal).map(row => row.sum), 'Both'],
@@ -118,11 +127,11 @@ export default explain({
     say('others', {
       example: { ...comparison, others: list },
       draw: (st: SumState & { others: typeof list }, s: DrawContext) =>
-        new Group(table(s, ['Sum', 'Prints as', 'Against'], st.others.map((o) => ({ key: o.sum.replace(/[^0-9]+/g, '-'), cells: [o.sum, o.prints, `${o.equal ? 'equals' : 'not'} ${o.expected}`] })),
-          { key: 'others', columns: { left: -7.1, gap: 0.7 }, at: [0, 2.3], gap: 1.15, size: 0.58 })),
+        new Group(table(s, ['Sum', 'Position', 'Prints as', 'Test'], st.others.map((o) => ({ key: o.sum.replace(/[^0-9]+/g, '-'), cells: [o.sum, position[o.where], o.prints, `${o.equal ? '=' : '≠'} ${o.expected}`] })),
+          { key: 'others', columns: { left: -7.4, right: 7.4 }, at: [0, 2.3], gap: 1.15, size: 0.58 })),
       title: 'Whether a sum looks right depends on where it falls',
-      line: 'Four sums, what each prints as, and whether that is the decimal expected.',
-      caption: `Two rows pass the equality test for different reasons. ${list[1]!.sum} rounds onto the double for ${list[1]!.expected}. Of these sums, only ${list[3]!.sum} is exact. Two quarters plus one quarter give exactly three quarters. The stored tenths need one more rounding after addition. ${list[2]!.sum} lands one tick below ${list[2]!.expected}’s double. For prices in whole cents, try adding 10 and 20 and comparing with 30. For measurements, choose a tolerance that fits the precision you need.` });
+      line: 'Position shows where the stored inputs add up before the last rounding.',
+      caption: `Of these sums, only ${list[3]!.sum} is exact. Two quarters plus one quarter make three quarters. Both ${list[0]!.sum} and ${list[1]!.sum} round up from halfway. Their targets round in opposite directions. And ${list[2]!.sum} lands one tick below ${list[2]!.expected}.\n\nFor the checkout, count whole cents within the safe integer range. Ten cents plus twenty cents makes exactly thirty, with no halfway choice to make.` });
 
     const { scene: canvas, stage: s } = studio(this);
     const prints = m.ticks.map((t) => t.prints);
@@ -134,7 +143,7 @@ export default explain({
       canvas.state = storedInputs;
       const rowY = [1.9, 1.05, 0.2] as const;
       const typedFirst = startAt(s.drawing, a, [left, rowY[0]], { size: DIGITS, mono: true });
-      const head = startAt(s.drawing, 'Typed, then what is kept, digit for digit', [left, 2.7], { soft: true });
+      const head = startAt(s.drawing, 'Stored values, with long decimals shortened', [left, 2.7], { soft: true });
       await s.action({ draw: [typedFirst, head] });
       // The typed digits stay where they are and the digits the machine keeps grow out of them.
       const keptFirst = keyed(digitsAt(s.drawing, first.digits, [left, rowY[0]]), 'kept:0');
@@ -172,7 +181,7 @@ export default explain({
     async function paintPredict() {
       canvas.state = { ...canvas.state, sumAt: m.sumAt, sumTick: null };
       sumMark = keyed(square(s.drawing, at(m.sumAt)), 'mark:sum');
-      const sumFlag = flag(s.drawing, `${sum}, exactly`, sumMark, m.expectedAt <= m.sumAt ? 'right' : 'left');
+      const sumFlag = flag(s.drawing, 'Exact sum of stored inputs', sumMark, m.expectedAt <= m.sumAt ? 'right' : 'left');
       await s.action({ add: [sumMark, sumFlag], describe: () => `A square for the exact sum of the two kept numbers, ${canvas.state.sumTick == null ? (m.rounded.where === 'tie' ? 'exactly halfway between two ticks' : 'between two ticks') : `rounded to the tick that prints as ${prints[canvas.state.sumTick]}`}` });
     }
 

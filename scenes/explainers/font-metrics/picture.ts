@@ -6,7 +6,7 @@
 // ruler's ticks and space cells come from the same shaped run the Text draws, not a separate estimate.
 // The advance step's dimension is drawn here, with the drawing context of its step.
 import { Group, Circle, Line, Rectangle, Text, keyed } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { dimension, label } from '../../../explain/drawing.ts';
 
 export const SAMPLE = 'Ink on paper';
@@ -92,7 +92,12 @@ export function drawRulers(st: RulersState, drawing: DrawContext): Group {
   );
   const links = new Group(
     ...drawn.map(
-      (x, i) => new Line([START + x, yDrawn - 0.34], [START + measured[i]!, yMeasured + 0.34], { stroke: soft, strokeWidth: 0.015 }),
+      (x, i) => {
+        const afterInk = i === SAMPLE.indexOf(' ');
+        return new Line([START + x, yDrawn - 0.34], [START + measured[i]!, yMeasured + 0.34], {
+          stroke: afterInk ? emphasis : soft, strokeWidth: afterInk ? 0.055 : 0.015,
+        });
+      },
     ),
   );
   keyed(drawnRuler, 'font-rulers-drawn');

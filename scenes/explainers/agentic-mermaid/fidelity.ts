@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { pictureWordsAt, assertStepState } from '../../../explain/testing.ts';
 import type { TraceOf } from '../../../explain/testing.ts';
-import { having } from '../../../explain/index.ts';
+import { having } from '../../../explain/model.ts';
 import type MermaidExplainer from './scene.ts';
 import type { FidelityRun } from '../../../test/lib/fidelity.ts';
 
@@ -13,7 +13,7 @@ export async function check(trace: TraceOf<typeof MermaidExplainer>, values: Rec
   });
   const test = trace.steps.find(s => s.step === 'verify')!.meta.predict!;
   assert.equal(test.reveal, 'meaning');
-  assert.equal(test.options[Number(test.answer)], 'Yes goes straight to Reply');
+  assert.equal(test.options[Number(test.answer)], 'Hit → Reply, miss → Database');
   const warnings = ['A->B#0', 'A->C#0'].map(edge => ({ code: 'DECISION_BRANCH_UNLABELED', edge, part: 'edge:' + edge }));
   const clean = { ok: true, warnings: [], taskCorrectness: 'not-checked' };
   assert.deepEqual(report, values.edit === 'missing' ? { ...clean, warnings } : clean);
@@ -24,20 +24,19 @@ export async function check(trace: TraceOf<typeof MermaidExplainer>, values: Rec
   assert.deepEqual(walks, [
     ...(values.edit === 'missing' ? [] : [{ step: 'verify', ...(values.edit === 'swapped' ? wrong : right) }]),
     { step: 'meaning', ...wrong }, { step: 'meaning', ...right },
+    { step: 'meaning', ...right }, { step: 'meaning', ...wrong },
   ]);
   assertStepState(trace, 'meaning', {
     comparison: {
-      wrong: { report: clean, hit: { ...wrong, node: 'Database' } },
-      right: { report: clean, hit: { ...right, node: 'Reply' } },
+      wrong: { report: clean, hit: { ...wrong, node: 'Database' }, miss: { ...right, node: 'Reply' } },
+      right: { report: clean, hit: { ...right, node: 'Reply' }, miss: { ...wrong, node: 'Database' } },
     },
   });
   {
     const shown = pictureWordsAt(trace, 'meaning').full.replace(/\s+/g, ' ');
-    for (const heading of ['1: yes to Database;', '1: yes to Reply;']) assert.ok(shown.includes(heading), shown);
-    const body = '2: ok: true; 3: warnings: 0';
-    assert.equal(shown.split(body).length - 1, 2, shown);
-    for (const row of ['Database; ' + body + '; 4: Hit test: fail', 'Reply; ' + body + '; 4: Hit test: pass'])
-      assert.ok(shown.includes(row), shown);
+    assert.equal(shown.split('1: Tool report; 2: ok: true warnings: 0').length - 1, 2, shown);
+    assert.ok(shown.includes('1: Our cache tests; 2: Hit → Database: fail; 3: Miss → Reply: fail'), shown);
+    assert.ok(shown.includes('1: Our cache tests; 2: Hit → Reply: pass; 3: Miss → Database: pass'), shown);
   }
   // The default scenario deletes the swapped labels to show what the verifier does flag.
   if (values.edit === 'swapped') assertStepState(trace, 'flagged', { report: { ...clean, warnings } });

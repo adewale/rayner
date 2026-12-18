@@ -1,14 +1,14 @@
 // The answers to the script's reader questions, computed from the model: rayner check holds script.md's to these.
 import { listed } from '../lib/format.ts';
-import { apart, clusters, lengths, utf8, word } from './model.ts';
+import { apart, clusters, cut, fitClusters, lengths, utf8, word } from './model.ts';
 
 /** The Arabic word's three lengths, and how many of its code points are marks. */
 export const SALAM = apart(word('salam').text);
 /** The characters of नमस्ते that fit whole in ten bytes of UTF-8, and what the next one needs. */
 export const FIT = (() => {
-  const groups = clusters(word('namaste').text), limit = 10;
-  let used = 0, fit = 0;
-  while (fit < groups.length && used + groups[fit]!.flatMap(utf8).length <= limit) used += groups[fit++]!.flatMap(utf8).length;
+  const text = word('namaste').text, limit = 10;
+  const groups = clusters(text), fit = fitClusters(text, limit);
+  const used = lengths(cut(text, fit, 'characters')).bytes;
   const next = groups[fit]!;
   return { limit, fit, used, read: groups.slice(0, fit).map((g) => g.map((cp) => String.fromCodePoint(cp)).join('')), next: next.map((cp) => String.fromCodePoint(cp)).join(''), nextPoints: next.length, nextBytes: next.flatMap(utf8).length };
 })();

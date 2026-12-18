@@ -50,3 +50,11 @@ test('the ink bars span the l outlines, with the same scale as the dashed advanc
     }
   }
 });
+
+test('one more Mono space adds one advance and no outline', async () => {
+  await loadFonts();
+  const [once, twice] = ['Hello, outlines', 'Hello,  outlines'].map(text =>
+    new Text(text, { font: 'mono', fontSize: SIZE }));
+  assert.ok(Math.abs(twice!.advance() - once!.advance() - 0.54) < 1e-6);
+  assert.deepEqual([once!.children.length, twice!.children.length], [14, 14]);
+});

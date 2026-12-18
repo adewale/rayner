@@ -1,7 +1,7 @@
 # How many people make a shared birthday likely?
 
 - **Reader:** has heard of the birthday paradox, or guesses that a shared birthday needs a crowd of a hundred or more; can multiply chances but has not counted pairs.
-- **Answer:** A room of 23 people gives a better than even chance that two share a birthday, because 23 people make 253 pairs, each a chance to match
+- **Answer:** The chance of a shared birthday rises from 47.6% with 22 people to 50.7% with 23
 - **Changed condition:** the size of the room. Ten people make 45 pairs and share a birthday 11.7% of the time, and the sampled room of ten has no shared date; twenty-three make 253 pairs, just over an even chance; forty make 780, 89.1%. A marked person's own chance stays far lower at every size.
 - **Reader's own work:** Compare your column with the whole triangle. Predict how many pairs one new card adds. If all the earlier dates are different, how many dates can the newcomer choose without a match?
 - **Checked against:** exhaustive enumeration of every birthday assignment for calendars of 1 to 5 days and rooms of 1 to 5 people, and exact fractions and the seeded samples from an independent CPython 3.12 script (`oracle/birthdays.py`, stored in `fixtures/birthdays.json`) for every selectable room and four fixed reference sizes (10, 23, 40 and 50), both in `model.test.ts`; `scene.test.ts` also holds the answer's and check answers' numbers to the model.
@@ -19,4 +19,4 @@
 
 The same number, 253, counts pairs among 23 people and the other people needed for even odds of matching your own birthday. Show the same sample both ways. A seeded room illustrates a match. The probability comes from the model.
 
-Keep the independence trap in the details. If Ann matches Ben and Ben matches Cal, the third match is forced.
+Count rooms without a match on the main path. Show where the chance crosses one half. Keep the comparison with the independent-pair shortcut in the details. If Ann matches Ben and Ben matches Cal, the third match is forced.

@@ -19,8 +19,8 @@ export default explain({
     ],
     // Sentences about every note or every beat, held in both versions of B (and by the tests at two tempos).
     claims: [
-      { says: 'Only the lower E starts', shown: true as const },
-      { says: 'Only A holds across the 1', shown: true as const },
+      { says: 'Only the upper E starts', shown: true as const },
+      { says: 'Only B holds across the 1', shown: true as const },
       {
         says: 'a new note starts on every click',
         test: 'model.test.ts: A starts a note on every beat',
@@ -71,17 +71,17 @@ export default explain({
 
     const edit = boundaryClips(bpm);
     say('listen', {
-      title: 'Same eight notes. Do they land on the same beats?',
+      title: 'Can you tap the tune with both hands?',
       line: 'Tap eight steady beats with A. Keep tapping through B. Does a tap fall inside a note?',
-      caption: `The two melodies share every pitch, C D E G E D C C, and the same pulse of ${bpm} beats per minute. The timing is in the rectangles. The left edge marks the attack of a note and its width gives the duration. A small change to one edge can move the accent we hear.`,
+      caption: `Try two versions, A and B, of C D E G E D C C at ${bpm} beats per minute. Keep a steady pulse with your left hand. Tap with your right only when a note begins. You can do this in silence too, tracing each note from its left edge and holding it for the width of the rectangle.\n\nPay special attention to the fifth tap of your left hand.`,
       ...melody,
       draw: (st, s) => scorePicture(s, st.clips, { bare: true, footer: 'Left to right: time. Higher: a higher pitch.' }),
     });
     say('pulse', {
-      title: 'Count 1 2 3 4: the 1 that opens each bar is the strong beat',
+      title: 'The fifth tap is another ONE',
       line: 'Predict: in B, which note starts on the 1 of bar 2?',
       predict: { options: [...Object.values(NOTE_NAMES), 'No new note'], answer: start ? NOTE_NAMES[start.midi]! : 'No new note' },
-      caption: `The clicks fall in groups of four. Each large 1 opens a bar and gets a different click. In A a new note starts on every click. At the start of bar 2 it is E, outlined in the picture. That same beat gives us a way to compare B.`,
+      caption: `Count “ONE two three four, ONE two three four”. Each group of four is a bar. The stronger click on ONE tells you where a new bar begins. In A a new note starts on every click. You play G on four and E on the next ONE. Your hands come down together.`,
       ...melody,
       draw: (st, s) => scorePicture(s, st.clips, { pulse: true, accent: true,
         lit: (note, clip) => clip.id === 'a' && (note.at === 0 || onTheOne(note)),
@@ -98,8 +98,8 @@ export default explain({
         answer: flat[1]!.notes.some(onTheOne) ? 'Yes' : 'No',
       },
       caption: holds
-        ? `Count “4 and 1”. The first E lasts an extra half beat, so G starts on “and”. ${answer} This is syncopation. The next E gives back that half beat, bringing D back onto beat 2.`
-        : `Here B has A’s starts and lengths. G ends at the bar line and E starts on the 1, so this control has no shifted starts. ${answer} Only that version starts G late enough to hold it across the bar line.`,
+        ? `In B, let the first E last an extra half beat. Count “four and ONE”. ${answer} Your left hand taps alone on ONE while G is still sounding. Giving that weaker “and” the emphasis you expected on ONE is one kind of syncopation.`
+        : `In this version B copies A exactly. G ends as the new bar begins and both hands tap for E. Try imagining a change. ${answer} Only that version starts G late enough to carry a full beat of G into the next bar.`,
       ...melody,
       describe,
       draw: (st, s) => scorePicture(s, st.clips, {
@@ -113,13 +113,13 @@ export default explain({
       predict: {
         prompt: 'Take the shifted tune. Keep G late but shorten it to half a beat and start E immediately. Where does E start?',
         options: ['Before the bar line', 'On the bar line', 'After the bar line'],
-        answer: edit[1]!.notes[4]!.at === BAR ? 'On the bar line' : edit[1]!.notes[4]!.at < BAR ? 'Before the bar line' : 'After the bar line',
+        answer: edit[0]!.notes[4]!.at === BAR ? 'On the bar line' : edit[0]!.notes[4]!.at < BAR ? 'Before the bar line' : 'After the bar line',
       },
       title: holds ? 'With every pitch C, B still skips the 1' : 'With every pitch C, A and B play one rhythm',
       line: 'Tap again, or trace the dots. Each version keeps its own starts and lengths.',
       caption: holds
-        ? 'No. Find the gap between dots at the bar line. Your fifth tap falls inside a held C in B, while A starts a fresh C there. B still skips the 1 even without a change of pitch. Red dots mark starts between beats. Switch B back to A’s timing and try the fifth tap again.'
-        : 'Yes. The fifth dot sits on the bar line in both rows. With all pitches C, A and B play one rhythm, every start on a beat. Switch B to “Start two notes half a beat later” and try the fifth tap again.',
+        ? 'Play the whole tune on one piano key. You can no longer hear the jump from E up to G, but your hands still part company. In B your right hand taps on “and”, your left on ONE. A C is already sounding when the bar begins. The timing alone carries the syncopation.'
+        : 'Play the whole tune on one piano key. A and B still agree, every start on a beat. Now put the pitches back and try delaying G in both versions. Does a late start force the next note to be late too?',
       example: { ...score, clips: flat, crossing: flat[1]!.notes.filter(crossesBar) },
       audio: { clips: flat },
       describe,
@@ -131,14 +131,14 @@ export default explain({
     });
     say('edit', {
       title: 'One edit brings E back onto the beat',
-      line: 'New comparison. A holds G across the line. B cuts it short.',
-      caption: 'Tap “4 and 1” against the vertical beat lines. The two G dots line up on “and”. Trace the bar line down. It cuts through the upper G but meets the right edge of the lower G. Only the lower E starts on “1”. Play each version and follow D next. The lower E borrows half a beat from G, so both Ds still arrive together. A late start and a hold across a strong beat can happen separately.',
+      line: 'A cuts G short. B holds G across the line.',
+      caption: `Start both Gs on the “and” after four. In A cut G to half a beat and give the spare half to E. Only the upper E starts on ONE. Only B holds across the 1. Both Ds arrive together.\n\nEnd G on ONE but delay E. Your left hand still taps alone, this time in silence. Listen separately for the pulse, the start of a note and how long it lasts.`,
       example: { clips: edit, bpm },
       audio: { clips: edit },
       describe,
       draw: (st, s) => scorePicture(s, st.clips, {
         accent: true, onsets: true, marked: note => note.midi === 67, lit: onTheOne,
-        footer: 'Both Gs start late. Only A holds across the 1.',
+        footer: 'Both Gs start late. Only B holds across the 1.',
       }),
     });
   },

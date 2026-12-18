@@ -1,5 +1,5 @@
-// The collection uses public entry points. Only the test harness imports
-// rayner/testing. The repository artwork adapter has a separate internal boundary. All imports use paths relative to the checkout.
+// The collection uses public entry points. Outside tests, only custom artwork
+// and the fixture harness use rayner/testing. All imports use relative paths.
 //
 // One style, relative paths: in the checkout they resolve to the same source for tsc, for Node
 // running a test that imports a scene, and for the bundler. The package names ('rayner',
@@ -25,8 +25,21 @@ function entryPoints(): Map<string, string> {
   return out;
 }
 const ENTRY = entryPoints();
-/** Entry points that are not scene vocabulary: tooling for tests and tools, which no scene imports. */
-const NOT_FOR_SCENES = new Set(['explain/testing.ts']);
+// Match the specific import so a valid one cannot excuse a second, broader one.
+const fixture = 'scenes/explainers/lib/production.ts';
+const harness = new Set(['stage', 'settingsOf', 'EngineFixture']);
+const artwork = new Set(['studio', 'measure', 'View']);
+function specialistImport(path: string, source: string, pos: number): boolean {
+  const allowed = path === fixture ? harness : /^scenes\/explainers\/[^/]+\/scene\.ts$/.test(path) ? artwork : undefined;
+  if (!allowed) return false;
+  const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest);
+  return file.statements.some(s => {
+    if (!ts.isImportDeclaration(s) || s.moduleSpecifier.getStart(file) !== pos || s.importClause?.name) return false;
+    const names = s.importClause?.namedBindings;
+    return !!names && ts.isNamedImports(names) && names.elements.length > 0 &&
+      names.elements.every(n => allowed.has((n.propertyName ?? n.name).text));
+  });
+}
 
 /**
  * Files that are not scenes and import the player's own modules on purpose. Each says why.
@@ -34,8 +47,6 @@ const NOT_FOR_SCENES = new Set(['explain/testing.ts']);
  * from the player so the two cannot disagree.
  */
 const EXEMPT: Record<string, readonly string[]> = {
-  // The adapter can import exactly the collection integration, never the full testing barrel.
-  'scenes/explainers/lib/production.ts': ['explain/collection.ts'],
   'scenes/explainers/catalog.ts': ['app/embed-share.ts'],
 };
 
@@ -54,10 +65,10 @@ function violations(file: string, source: string): string[] {
   const out: string[] = [];
   if (isRepositoryTest(file)) return out;
   const { importedFiles } = ts.preProcessFile(source, true, true);
-  for (const { fileName: spec } of importedFiles) {
+  for (const { fileName: spec, pos } of importedFiles) {
     if (isTest(file) && (spec === 'rayner/testing' || relative(ROOT, resolve(ROOT, dirname(file), spec)) === 'explain/testing.ts')) continue;
     if (spec === 'rayner/testing') {
-      out.push(`${file}: ${spec} (author tooling, for tests and tools: a scene is written with rayner, rayner/explain, rayner/drawing, rayner/geo and rayner/extras)`);
+      out.push(`${file}: ${spec} (author tooling, for tests and tools: a scene is written with rayner, rayner/model, rayner/explain, rayner/drawing, rayner/geo and rayner/extras)`);
       continue;
     }
     if (spec === 'rayner' || spec.startsWith('rayner/')) {
@@ -68,7 +79,8 @@ function violations(file: string, source: string): string[] {
     if (!spec.startsWith('.')) continue; // node: built-ins and other packages
     const target = relative(ROOT, resolve(ROOT, dirname(file), spec));
     if (target.startsWith('scenes/')) continue; // the collection's own files
-    if (NOT_FOR_SCENES.has(target)) {
+    if (target === 'explain/testing.ts') {
+      if (specialistImport(file, source, pos)) continue;
       out.push(`${file}: ${spec} (${target} is ${ENTRY.get(target)}, author tooling for tests and tools, not scene vocabulary)`);
       continue;
     }
@@ -90,7 +102,7 @@ test('the entry points are the documented package exports', () => {
     [...ENTRY].sort(),
     [
       ['explain/drawing.ts', 'rayner/drawing'], ['explain/geo.ts', 'rayner/geo'], ['explain/index.ts', 'rayner/explain'],
-      ['explain/testing.ts', 'rayner/testing'], ['extras/index.ts', 'rayner/extras'], ['src/index.ts', 'rayner'],
+      ['explain/model.ts', 'rayner/model'], ['explain/testing.ts', 'rayner/testing'], ['extras/index.ts', 'rayner/extras'], ['src/index.ts', 'rayner'],
     ],
   );
 });
@@ -123,7 +135,9 @@ test('the rule rejects an internal module, a package name and a dynamic import, 
   assert.ok(found.some((v) => v.includes(': rayner (use the relative path to src/index.ts')));
   const allowed = [
     "import { Scene } from '../../../src/index.ts';",
-    "import { explain, Diagram } from '../../../explain/index.ts';",
+    "import { explain } from '../../../explain/index.ts';",
+    "import { refuse } from '../../../explain/model.ts';",
+    "import { Diagram } from '../../../explain/drawing.ts';",
     "import { table } from '../../../explain/drawing.ts';",
     "import type { LetteringRequest } from '../../../src/index.ts';",
     "import { renderFrame } from '../../../src/index.ts';",
@@ -151,11 +165,24 @@ test('a folder’s tests may use rayner/testing and nothing else a scene may not
   assert.deepEqual(violations('scenes/explainers/example/fidelity.ts', imports), []);
 });
 
-test('only the collection adapter can consume specialised artwork hooks', () => {
-  const adapter = 'scenes/explainers/lib/production.ts';
-  const internal = "import { studio } from '../../../explain/collection.ts';";
-  assert.deepEqual(violations(adapter, internal), []);
-  assert.equal(violations('scenes/explainers/x/scene.ts', internal).length, 1);
-  assert.equal(violations(adapter, "import { stage } from '../../../explain/testing.ts';").length, 1);
-  assert.equal(violations(adapter, "import { stage } from '../../../explain/stage.ts';").length, 1);
+test('custom artwork and regression fixtures each use only their part of the public test harness', () => {
+  const scene = 'scenes/explainers/x/scene.ts';
+  const paint = "import { studio, measure, type View } from '../../../explain/testing.ts';";
+  const setup = "import { stage, settingsOf, type EngineFixture } from '../../../explain/testing.ts';";
+  assert.deepEqual(violations(scene, paint), []);
+  assert.deepEqual(violations(fixture, setup), []);
+  assert.equal(violations(scene, setup).length, 1);
+  assert.equal(violations(fixture, paint).length, 1);
+  assert.equal(violations('scenes/explainers/x/model.ts', paint).length, 1);
+  for (const forbidden of [
+    "import { studio } from '../../../explain/collection.ts';",
+    "import { stage } from '../../../explain/stage.ts';",
+    "import { measure, loadProject as read } from '../../../explain/testing.ts';",
+    "import * as testing from '../../../explain/testing.ts';",
+    "export * from '../../../explain/testing.ts';",
+    "const testing = await import('../../../explain/testing.ts');",
+  ]) {
+    assert.equal(violations(scene, paint + '\n' + forbidden).length, 1, forbidden);
+    assert.equal(violations(fixture, setup + '\n' + forbidden).length, 1, forbidden);
+  }
 });

@@ -7,9 +7,8 @@ import assert from 'node:assert/strict';
 import { Group, Scene, Rectangle, Text } from '../src/index.ts';
 import { NullSink } from '../src/timeline.ts';
 import { stage, traceScene, loadFonts } from '../explain/testing.ts';
-import { regionBox } from '../explain/index.ts';
+import { regionBox, label } from '../explain/drawing.ts';
 import { view, isView } from '../explain/view.ts';
-import { label } from '../explain/drawing.ts';
 import { paletteOf, paperOf } from '../explain/stage.ts';
 import { sceneIdOf } from '../explain/project.ts';
 import { REGIONS } from '../explain/look.ts';
@@ -19,7 +18,8 @@ import { takeMissingGlyphs } from '../src/fonts.ts';
 import FontMetrics from '../scenes/explainers/font-metrics/scene.ts';
 import GreekLettering from './fixtures/lettering/scene.ts';
 import { edgePartOf, diagramKey, snapshotResolver, useDiagrams, resolverOf, RENDERER } from '../explain/diagram-snapshot.ts';
-import type { DiagramSnapshot, StageOptions } from '../explain/index.ts';
+import type { DiagramSnapshot } from '../explain/drawing.ts';
+import type { StageOptions } from '../explain/index.ts';
 import { raised, rule, emphasis, soft, good, bad, dimOpacity, seenSource } from '../explain/look.ts';
 import type { SeenSource } from '../explain/look.ts';
 import { PALETTES, palette } from '../explain/palettes.ts';
@@ -993,13 +993,16 @@ test('the regions meant to sit side by side never overlap', () => {
 
 test('the explain entry point exports exactly its documented names', async () => {
   assert.deepEqual(Object.keys(await import('../explain/index.ts')).sort(), [
-    'Diagram', 'Machine', 'explain', 'having', 'isRefusal', 'mermaid', 'refuse', 'regionBox', 'setting',
+    'explain', 'setting',
+  ]);
+  assert.deepEqual(Object.keys(await import('../explain/model.ts')).sort(), [
+    'having', 'isRefusal', 'refuse',
   ]);
   // The tooling went to rayner/testing.
   assert.deepEqual(Object.keys(await import('../explain/testing.ts')).sort(), [
     'TraceSink', 'assertStepState', 'assertSteps', 'assertViewFollowsState', 'describeExplainer',
     'diagramFindings', 'diagramOf', 'exploreModel', 'loadFonts',
-    'loadProject', 'loadSnapshots', 'pictureWordsAt', 'sampleAnimation', 'settingsOf', 'stage', 'traceScene', 'withIntent', 'withSettings',
+    'loadProject', 'loadSnapshots', 'measure', 'pictureWordsAt', 'sampleAnimation', 'settingsOf', 'stage', 'studio', 'traceScene', 'withIntent', 'withSettings',
   ]);
 });
 
@@ -1175,6 +1178,25 @@ test('loadProject holds every scenario to the step rules the command holds', asy
     override async construct() { await this.step('Push', { caption: 'One.' }); await this.step('push', { caption: 'Two.' }); }
   }
   await assert.rejects(loadProject(Twice, 'test/fixtures/no-such-explainer'), /^Error: loadProject\(\): two steps of the scenario \{\} share the name "push", ignoring case/);
+});
+
+test('a measured diagram supplies complete, independent pictures without entering the scene', async () => {
+  const scene = new Scene(new NullSink());
+  useDiagrams(scene, snapshotResolver({ [diagramKey(spec)]: fixture() }));
+  const measured = await Diagram.measure(scene, spec, { box: 'main' });
+  const first = measured.picture();
+  const parts = first.family().filter(m => m.key && m.role !== 'frame');
+  assert.deepEqual(parts.map(m => m.key).sort(), ['A', 'B', 'edge-label:A->B#0', 'edge:A->B#0']);
+  const node = parts.find(m => m.key === 'B');
+  assert.ok(node && node.box(), 'a measured node has geometry');
+  const position = node.center();
+  node.shift([1, 1]);
+  const next = measured.picture().family().find(m => m.key === 'B');
+  assert.deepEqual(next?.center(), position);
+  assert.deepEqual(measured.get('B').center(), position);
+  assert.equal(measured.presentation.kind, 'detached');
+  assert.equal(scene.mobjects.length, 0);
+  assert.equal(scene.time, 0);
 });
 
 test('prepared diagram sources draw synchronously from state and reject a stale source picture', async () => {

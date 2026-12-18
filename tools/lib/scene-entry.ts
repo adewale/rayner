@@ -5,7 +5,7 @@
 import { join } from 'node:path';
 import type { Project } from './explain-project.ts';
 import type { LetteringSnapshot, PackedLetteringSnapshot } from '../../src/internal.ts';
-import type { SnapshotStore } from '../../explain/index.ts';
+import type { SnapshotStore } from '../../explain/testing.ts';
 import { pageFaces } from './explain-lettering.ts';
 import { pageSnapshots } from './page-snapshots.ts';
 import { ROOT } from './roots.ts';

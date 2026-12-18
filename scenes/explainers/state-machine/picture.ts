@@ -3,8 +3,7 @@ import type { Mobject, Code, CodeSpan, Box } from '../../../src/index.ts';
 import { SEND_CODE, BRANCH_LINES } from './model.ts';
 import type { SocketState, Branch } from './model.ts';
 import { label, emphasised, card, code } from '../../../explain/drawing.ts';
-import type { CardOptions, Card } from '../../../explain/drawing.ts';
-import type { DrawContext, Diagram } from '../../../explain/index.ts';
+import type { CardOptions, Card, DrawContext, Diagram } from '../../../explain/drawing.ts';
 
 /** The reader's program for each scenario, and the line whose send() the page asks about. */
 export const PROGRAMS = {
@@ -45,11 +44,11 @@ export function drawSocketCard(s: DrawContext, st: SocketState, at: CardOptions[
       ['readyState', st.ready],
       ['Event', st.event ?? '–'],
       ['Result', st.result ?? '–'],
-      ['Server got', messages(st.delivered)],
+      ['Received in this test', messages(st.delivered)],
     ],
     { at, size: 0.28, width: 5.2, lit: { row } },
   );
-  for (const [field, key] of [['readyState', 'ready'], ['Event', 'event'], ['Result', 'result'], ['Server got', 'delivered']] as const)
+  for (const [field, key] of [['readyState', 'ready'], ['Event', 'event'], ['Result', 'result'], ['Received in this test', 'delivered']] as const)
     keyed(drawn.values.get(field)!, `socket:${key}`);
   keyed(drawn.bar, 'socket:bar');
   return drawn;

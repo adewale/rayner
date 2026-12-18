@@ -4,7 +4,7 @@ import { renderAsync } from '@resvg/resvg-js';
 import { Animation, Circle, FadeIn, FadeOut, Group, Scene, Succession, Text, Transform, keyed, linear, toSvgString } from '../src/index.ts';
 import type { SceneClass } from '../src/index.ts';
 import { KeyedMotionSink } from '../src/internal.ts';
-import { Machine } from '../explain/index.ts';
+import { Machine } from '../explain/drawing.ts';
 import { view } from '../explain/view.ts';
 import { liveSteps, runLive } from '../explain/live.ts';
 import { stage, loadFonts } from '../explain/testing.ts';

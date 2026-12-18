@@ -1,10 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Scene,Line,Dot,toSvgString} from '../../../src/index.ts';
+import {Scene,Line,Dot,Text,Rectangle,toSvgString} from '../../../src/index.ts';
 import type {Mobject} from '../../../src/index.ts';
 import {loadFonts,loadProject} from '../../../explain/testing.ts';
 import {renderAsync} from '@resvg/resvg-js';
 import Lantern from './scene.ts';
+import type {TimelineState} from './picture.ts';
 import {tiny,thumb,START,END} from './picture.ts';
 
 const colors={ink:'#1f2328',emphasis:'#d9480f',soft:'#59636e'};
@@ -42,13 +43,33 @@ test('the original half-length.45 midpoint tick is genuinely hidden by the opaqu
     assert.equal(visible.equals(removed),true);assert.equal(visible.equals(uncovered),false);assert.equal(uncovered.equals(empty),false);
   }
 });
-test('both motions regenerate their played/seek fingerprints and preserve the complete recorded motion comparison',async()=>{
-  const project=await loadProject(Lantern,import.meta.dirname);assert.deepEqual(project.scenarios.map(s=>s.values.motion),['blend','nudge']);
+test('both motions regenerate their played/seek fingerprints and mark frame 17 as the first hollow nudge cell in the complete motion comparison',async()=>{
+  let inspected = 0;
+  const project = await loadProject(Lantern, import.meta.dirname, {
+    atRest(scene, step) {
+      if (step.name !== 'check') return;
+      const row = scene.familyMembers().filter(m => m instanceof Rectangle && m.center()[1] < -1 && m.height() > 0.5);
+      assert.equal(row.length, 45);
+      row.sort((a, b) => a.center()[0] - b.center()[0]);
+      const firstHollow = row.findIndex(m => (m.style.fillOpacity ?? 1) < 0.5);
+      assert.equal(firstHollow, 16);
+      const marker = scene.familyMembers().filter(m => m instanceof Text && m.text === '17');
+      assert.equal(marker.length, 1);
+      assert.ok(Math.abs(marker[0]!.center()[0] - row[firstHollow]!.center()[0]) < 1e-4);
+      inspected++;
+    },
+  });
+  assert.equal(inspected, 2);
+  assert.deepEqual(project.scenarios.map(s=>s.values.motion),['blend','nudge']);
   for(const scenario of project.scenarios){
     const played=scenario.trace.steps.find(step=>step.step==='played')!.state as unknown as {played:{svg:string;chars:number}};
     const seek=scenario.trace.steps.find(step=>step.step==='seek')!.state as unknown as {seek:{played:string;seeked:string;match:boolean};stills:{played:{svg:string;chars:number};seeked:{svg:string;chars:number}}};
     assert.match(played.played.svg,/^[0-9a-f]{8}$/);assert.ok(played.played.chars>0);assert.equal(played.played.svg,seek.seek.played);assert.deepEqual(played.played,seek.stills.played);
     assert.equal(seek.seek.seeked,seek.stills.seeked.svg);assert.equal(seek.seek.match,scenario.values.motion==='blend');assert.equal(seek.seek.played===seek.seek.seeked,scenario.values.motion==='blend');
+    const {timeline} = scenario.trace.steps.find(s => s.step === 'timeline')!.state as unknown as TimelineState;
+    assert.deepEqual(timeline.played.blend, timeline.played.nudge);
+    assert.deepEqual(timeline.seeked.blend.slice(15, 17), [-5.6, -5.2]);
+    assert.deepEqual(timeline.seeked.nudge.slice(15, 17), [-5.6, -5.6]);
     const check=scenario.trace.steps.find(step=>step.step==='check')!.state as unknown as {check:{frames:number;matched:{blend:number;nudge:number}}};assert.deepEqual(check.check,{frames:45,matched:{blend:45,nudge:16}});
   }
 });

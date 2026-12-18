@@ -259,8 +259,9 @@ scene's data (`this.play(...leaving.map((m) => new FadeOut(m)))`), whose array t
 its length, so the check is on the value.
 
 Use one `play(a, b)` for simultaneous operations, `Succession` for sequential
-operations and `AnimationGroup`/`LaggedStart` for grouped schedules. There is one scene
-clock, so one `play()`, `wait()` or `step()` runs at a time, and one started while
+operations and `AnimationGroup` for grouped schedules. To stagger the starts by a
+fifth of each preceding animation’s duration, use `new AnimationGroup(moves, { lagRatio: 0.2 })`.
+There is one scene clock, so one `play()`, `wait()` or `step()` runs at a time, and one started while
 another runs throws (`scene.phase` says which runs). Two simultaneous
 animations may not drive the same mobject or an ancestor and its descendant, and one
 animation may not be listed twice. `Scene.play()` checks and rejects both, as it begins and

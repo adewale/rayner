@@ -19,7 +19,7 @@ export function check(trace: Trace, values: Record<string, string>): void {
   for (const step of trace.steps.filter(s => ['yours', 'search'].includes(s.step))) {
     for (const key of ['applied', 'report', 'result']) assert.ok(!Object.hasOwn(step.after, key), `${step.step} reveals ${key} early`);
   }
-  for (const step of trace.steps) assertStepState(trace, step.step, { header: step.step === 'guard' ? '@@ -1,6 +1,7 @@' : head });
+  for (const step of trace.steps.filter(s => s.step !== 'interior')) assertStepState(trace, step.step, { header: step.step === 'guard' ? '@@ -1,6 +1,7 @@' : head });
   // The author's file, and the patch applied to it where its header says.
   for (const step of ['patch', 'header']) assertStepState(trace, step, { file: BEFORE });
   assertStepState(trace, 'apply', { file: BEFORE, tried: [2], at: 2, offset: 0, applied: true, result: AFTER, report: report(made, NAME) });

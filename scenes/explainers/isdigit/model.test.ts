@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CHARS, TWO, LINEUP, intOf, predicates, PREDICATES, COUNTS, fields, flags, numericType, asciiFor, guarded, accepts, UNSHOWN, UNSHOWN_DECIMAL, SPACE, rewrite } from './model.ts';
+import { CHARS, TWO, LINEUP, intOf, predicates, PREDICATES, COUNTS, MISSED_BY_GUARD, fields, flags, numericType, asciiFor, guarded, accepts, UNSHOWN, UNSHOWN_DECIMAL, SPACE, rewrite } from './model.ts';
 import { grouped } from '../lib/format.ts';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -16,12 +16,12 @@ test('ASCII 2 and superscript ² pass isdigit together but only 2 parses', (t) =
   assert.deepEqual(pair, [['2', true, 2], ['²', true, 'ValueError']]);
   if (skipOracle(t, !ANY_PY && 'no python3 on PATH or in $PYTHON')) return;
   const r = spawnSync(ANY_PY!, ['-I', '-c', `import json
-for c in ("2", "²", "-7"):
+for c in ("2", "²", "-7", "٣_٤", "２²"):
     try: n = int(c)
     except ValueError: n = "ValueError"
     print(json.dumps([c, c.isdigit(), n]))`], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(r.stdout.trim().split('\n').map((line) => JSON.parse(line)), [...pair, ['-7', false, -7]]);
+  assert.deepEqual(r.stdout.trim().split('\n').map((line) => JSON.parse(line)), [...pair, ['-7', false, -7], ['٣_٤', false, 34], ['２²', true, 'ValueError']]);
 });
 
 test('the answer’s claim: of the lineup, isdigit() passes and int() rejects ² alone', () => {
@@ -75,6 +75,7 @@ for c in ${JSON.stringify(LINEUP.map((k) => CHARS[k].char))}:
     except ValueError as e: n = str(e)
     rows[c] = [c.isdecimal(), c.isdigit(), c.isnumeric(), n]
 counts = dict(isdecimal=0, isdigit=0, isnumeric=0, int=0)
+misses = dict(isdecimal=0, isdigit=0, isnumeric=0)
 nested = True
 for cp in range(0x110000):
     if 0xD800 <= cp <= 0xDFFF: continue
@@ -83,8 +84,12 @@ for cp in range(0x110000):
     try: int(c); ok = True
     except ValueError: ok = False
     counts['isdecimal'] += a; counts['isdigit'] += b; counts['isnumeric'] += n; counts['int'] += ok
+    if ok:
+        misses['isdecimal'] += not a
+        misses['isdigit'] += not b
+        misses['isnumeric'] += not n
     nested = nested and (not a or b) and (not b or n) and ok == a
-print(json.dumps(dict(unidata=unicodedata.unidata_version, rows=rows, counts=counts, nested=nested), ensure_ascii=False))
+print(json.dumps(dict(unidata=unicodedata.unidata_version, rows=rows, counts=counts, misses=misses, nested=nested), ensure_ascii=False))
 `;
 
 /** A python3 whose unicodedata is Unicode 17.0.0, from $PYTHON or PATH; null if there is none. */
@@ -202,11 +207,12 @@ test('python3, run now, gives the frozen answers', (t) => {
   if (skipOptionalOracle(t, !PY && 'no python3 with Unicode 17.0.0 on PATH or in $PYTHON')) return;
   const r = spawnSync(PY!, ['-I', '-c', SCRIPT], { encoding: 'utf8', timeout: 120_000 });
   assert.equal(r.status, 0, r.stderr);
-  const got = JSON.parse(r.stdout) as { unidata: string; rows: Record<string, unknown[]>; counts: object; nested: boolean };
+  const got = JSON.parse(r.stdout) as { unidata: string; rows: Record<string, unknown[]>; counts: object; misses: object; nested: boolean };
   assert.equal(got.unidata, '17.0.0');
   for (const id of LINEUP) assert.deepEqual(got.rows[CHARS[id].char], [...CPYTHON[id]], id);
   assert.deepEqual(got.counts, CPYTHON_COUNTS);
   assert.equal(got.nested, true);
+  assert.deepEqual(got.misses, MISSED_BY_GUARD);
 });
 
 test('unshown rows follow from the model: ⑤’s and 𝟗’s fields and the rewrite of ٣4²', () => {

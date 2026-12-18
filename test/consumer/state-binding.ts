@@ -234,7 +234,7 @@ explain({
 
 // A representation is structural. Its model and event domain remain checked
 // even when selected next to an ordinary drawing.
-const column: import('rayner/explain').Representation<{ count: number }, 'add'> = {
+const column: import('rayner/drawing').Representation<{ count: number }, 'add'> = {
   draw: bar, describe: st => String(st.count),
   animation: { transition(parts, change) {
     const accepted: 'add' = change.event;
@@ -247,7 +247,7 @@ explain({
   narrative(say) {
     say('more', { ...words, send: ['add'], draw: column });
     // @ts-expect-error An event strategy must handle the events the model can send.
-    say('bad', { ...words, draw: column as import('rayner/explain').Representation<{ count: number }, 'remove'> });
+    say('bad', { ...words, draw: column as import('rayner/drawing').Representation<{ count: number }, 'remove'> });
   },
 });
 explain({
@@ -255,5 +255,18 @@ explain({
     say('still', { ...words, example: { count: 2 }, draw: column });
     // @ts-expect-error A column needs a number.
     say('bad', { ...words, example: { count: 'two' }, draw: column });
+  },
+});
+
+const seats = ({ used }: { used: number }) => ({ Free: 3 - used, Full: used === 3 });
+explain({
+  model: () => ({ used: 1 }), draw: seats,
+  narrative(say) {
+    say('available', words);
+    say('occupied', { ...words, change: { used: 3 }, draw: { draw: seats } });
+    // @ts-expect-error Rows cannot mix positioned shapes with plain measurements.
+    say('mixed', { ...words, draw: () => ({ Free: 2, Seat: new Rectangle() }) });
+    // @ts-expect-error Readings do not become part of the model.
+    say('derived', { ...words, change: { Free: 0 } });
   },
 });

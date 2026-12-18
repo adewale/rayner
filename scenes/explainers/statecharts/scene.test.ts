@@ -32,6 +32,8 @@ test('every oracle coffee and frother configuration fits the whole phone picture
         const drawn = picture.draw({ config, current: activeStates(chart, config) }, scene.shown);
         const labels = drawn.family().filter(m => m instanceof Text);
         assert.ok(labels.length > 0);
+        if (step.name === 'frother') assert.equal(labels.find(label => label.key === 'note')?.text,
+          '8 boxes · 4 × 2 active pairs + off = 9 configurations');
         for (const label of labels) {
           assert.ok(label.textSize() >= TYPE.small - 1e-6, label.text);
           const box = label.box()!;

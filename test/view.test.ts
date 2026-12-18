@@ -3,12 +3,11 @@
 // anchor, registers no updater (so seeks skip its frames), and the picture at
 // every step is what the state renders (the fidelity helper).
 import { test } from 'node:test';
-import type { Stage } from '../explain/testing.ts';
+import type { Stage, View } from '../explain/testing.ts';
 import type { SyncOptions } from '../explain/view.ts';
 import { ViewSync } from '../explain/view.ts';
-import { having } from '../explain/index.ts';
+import { having } from '../explain/model.ts';
 import { view } from '../explain/view.ts';
-import type { View } from '../explain/testing.ts';
 import { card, described, emphasised } from '../explain/drawing.ts';
 import { emphasisOf, partsSeen } from '../explain/look.ts';
 import type { Card } from '../explain/drawing.ts';

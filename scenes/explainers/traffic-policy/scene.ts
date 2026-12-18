@@ -1,14 +1,12 @@
-import type { View } from '../lib/production.ts';
-import type { Diagram } from '../../../explain/index.ts';
+import type { Diagram, DrawContext, DiagramPicture, PictureNote } from '../../../explain/drawing.ts';
 import type { Mobject } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
 import { Group, keyed } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
-import { explain } from '../../../explain/index.ts';
-import { studio } from '../lib/production.ts';
-import { setting, regionBox, mermaid, having } from '../../../explain/index.ts';
-import { card } from '../../../explain/drawing.ts';
-import type { DiagramPicture, PictureNote, Having } from '../../../explain/index.ts';
+import { explain, setting } from '../../../explain/index.ts';
+import { studio, type View } from '../../../explain/testing.ts';
+import { regionBox, mermaid, card } from '../../../explain/drawing.ts';
+import { having } from '../../../explain/model.ts';
+import type { Having } from '../../../explain/model.ts';
 import {
   CLIENT_IP,
   PLACEMENTS,
@@ -188,9 +186,9 @@ export default explain({
         answer: even ? 'Yes' : 'No',
         reveal: 'shares',
       },
-      title: `${n} pods on three nodes behind one load balancer`,
+      title: `Who gets the next 600 requests?`,
       line: `With externalTrafficPolicy ${POLICY[policy]}, will the pods get equal shares?`,
-      caption: `A request reaches a pod in two stages. First the load balancer picks a healthy node, a machine in the cluster. Then that node’s kube-proxy rules hand every request to a pod. ${placementWords(counts)}. Cluster lets the node choose from the whole Service. Local allows only the pods on that node. That second choice decides how far one node’s share has to stretch.` });
+      caption: `Your Kubernetes Service has ${n} identical copies of an application, each in its own pod. You’re planning for 600 requests, each on a new connection. Can you budget for ${600 / n} per pod?\n\n${placementWords(counts)}. In this example the load balancer chooses among healthy nodes with equal probability. Each node’s kube-proxy rules then hand every request to a pod. The Service setting externalTrafficPolicy decides which pods are eligible. Cluster allows the whole Service. Local allows only the pods on that node. We’ll try ${POLICY[policy]} first.` });
     // ------------------------------------------------------------------ rules
     // The chain shown: every pod under Cluster (the same on every node); Node 1's own pods under Local.
     const chainPods = endpointsOn(counts, policy, 0).map((p) => p.id);
@@ -211,14 +209,7 @@ export default explain({
           : `Probabilities 1/(n−i) give each pod ${frac(each[0]!)} of the node’s requests.`,
       // proxier.go:1464-1471: rule i of n has --probability 1/(n-i); the last has none and always matches.
       caption:
-        `In iptables mode kube-proxy tries one rule per pod in order. ` +
-        (chain.length > 1 ? 'Read the prefix before each --probability. ' : '') +
-        `Rule i (from zero) takes 1/(n−i) of what reaches it. With three pods, the first takes 1/3, the second takes half the remaining 2/3, and the last takes the final 1/3. ` +
-        (policy === 'cluster'
-          ? `Under Cluster every node lists all ${n} pods: ${spelled}, so each gets 1/${n} of what the node receives.`
-          : chainPods.length === 1
-            ? `Under Local Node 1 lists only its one pod, in a single rule that always matches.`
-            : `Under Local Node 1 lists only its ${chainPods.length} pods: ${spelled}, so each gets ${frac(each[0]!)} of what Node 1 receives.`) });
+        `Start with a request that has reached Node 1. In iptables mode kube-proxy tries one rule per eligible pod, in order. The last rule always matches. That sounds like quite an advantage.\n\nConsider three pods. The first rule takes a third. The second takes half of the remaining two thirds. The last gets whatever is left. Each expects a third of what came in.\n\n${policy === "cluster" ? `Under Cluster every node lists all ${n} pods.` : `Under Local Node 1 lists only its ${counted(chainPods.length, "pod")}.`} Read the sequence ${spelled} from left to right. Each listed pod expects ${frac(each[0]!)} of what Node 1 receives. How much reaches Node 1?` });
     const localNode = nodeShares(counts, 'local'), clusterNode = nodeShares(counts, 'cluster');
     const node = policy === 'local' ? localNode : clusterNode;
     const target = policy === 'cluster' ? hopTarget(counts) : 'a';
@@ -232,9 +223,7 @@ export default explain({
         title: `Under Cluster, ${inN(hop)} requests leave the node they reach`,
         line: `Node 3 can pick pod ${target} on Node 2 because both nodes list the same ${n} pods.`,
           // source-ip.md:204-209: the node that receives the packet sends it on to the node with the endpoint.
-          caption: `Under Cluster, each node gets a third of the requests. All three draw from the same pool of ${n} pods. A request leaves its node when the pick runs elsewhere: ${counts
-            .map((_, j) => `${inN(leave[j]!)} on ${NODES[j]}`)
-            .join(', ')}. Here Node 3 sends one to pod ${target} on Node 2.` });
+          caption: `All three nodes can reach the whole pool under Cluster, so each expects a third of the connections, or 200. Imagine a request entering Node 3. Its rules choose pod ${target} on Node 2. Forwarding it there costs another hop.\n\nThe chance of forwarding depends on how many eligible pods live elsewhere. It’s ${counts.map((_, j) => `${inN(leave[j]!)} on ${NODES[j]}`).join(", ")}. With all these routes, will the pods get equal shares?` });
     }
     const failing = health.flatMap((ok, j) => ok ? [] : [j]);
     if (!(policy === 'cluster')) {
@@ -246,9 +235,7 @@ export default explain({
         line: `${nodeList(healthy)} answer 200 and each get ${frac(node[healthy[0]!]!)} of requests.`,
           // service_health.go:257-261: 200 when the node has local endpoints, 503 when it has none.
           // source-ip.md:362-363: nodes without endpoints fail the load balancer's health checks.
-          caption: `Under Local, kube-proxy answers the load balancer’s health check on each node: 200 when the node runs a pod of the Service, 503 when it runs none. ${
-            failing.length ? `The load balancer stops sending to ${nodeList(failing)}. It divides requests equally among healthy nodes, regardless of their pod counts, so ` : 'So '
-          }${nodeList(healthy)} each get ${frac(node[healthy[0]!]!)} of the requests. Node 1 has ${counted(counts[0]!, 'pod')}. What fraction of the total reaches pod a?` });
+          caption: `The load balancer asks each node whether it can serve this Service. Under Local, kube-proxy answers 200 if the node has an eligible local pod, 503 if it has none. ${failing.length ? `${nodeList(failing)} drops out.` : "All three pass."}\n\n${nodeList(healthy)} each expect ${frac(node[healthy[0]!]!)} of the connections. That’s ${600 / healthy.length} apiece. A single pod is enough to earn a node its full share. Will the pods themselves get equal shares?` });
     }
     // ------------------------------------------------------------------ shares
     const top = ranked[0]!,
@@ -264,25 +251,7 @@ export default explain({
           ? `Each node splits its 1/3 among all ${n} pods.`
           : `Node 1 gets ${frac(node[0]!)}. Its ${counted(counts[0]!, 'pod')} ${counts[0] === 1 ? 'keeps it all' : `get ${frac(share.a!)} each`}.`,
       caption:
-        policy === 'cluster'
-          ? `${answer}: it gives each node 1/3, and under Cluster each node’s rules give each of the ${n} pods 1/${n} of that. Summed over the three nodes, each pod gets 1/${n} of all requests, wherever it runs.`
-          : `${answer}: ${nodeList(healthy)} each get ${frac(node[0]!)}. ` +
-            (counts.every((c) => c <= 1)
-              ? 'Each sends all of its share to its one pod'
-              : counts
-                  .flatMap((c, j) =>
-                    c === 0
-                      ? []
-                      : [
-                          c === 1
-                            ? `${NODES[j]} sends all of its ${frac(node[j]!)} to pod ${pods.find((p) => p.node === j)!.id}`
-                            : `${NODES[j]} splits its ${frac(node[j]!)} ${numberWord(c)} ways`,
-                        ],
-                  )
-                  .join('; ')) +
-            (even
-              ? ', so every pod gets the same.'
-              : `, so pod ${top[1][0]} gets ${ratio} times as many requests as pod ${low[1][0]}.`) });
+        `${answer}. ${policy === "cluster" ? `Each of the three nodes sends an expected 1/${n} of its 200 connections to each pod. Together those contributions add up to ${600 / n} per pod.` : `${nodeList(healthy)} each receive an expected ${600 / healthy.length}. ${counts[0] === 1 ? "Node 1 gives its whole share to its one pod." : `Node 1 splits its share among ${counted(counts[0]!, "pod")}.`} ${even ? `The other healthy nodes make the same split, so every pod gets the same expected ${600 / n} connections.` : `That gives pod ${low[1][0]} an expected ${600 * value(low[0])}. Pod ${top[1][0]} has its node to itself and expects ${600 * value(top[0])}. It expects ${ratio} times the traffic even though the load balancer divided its work evenly.`}`}\n\nThese are averages. A real batch of 600 can land differently.` });
     // ------------------------------------------------------------------ flow: both policies as bands
     const localRanked = byShare(localShare);
     const lUneven = localRanked.length > 1,
@@ -308,14 +277,9 @@ export default explain({
       title: lUneven
         ? `Under Local, ${NODES[fedBy(lHigh[1][0]!)]}’s whole ${frac(localNode[fedBy(lHigh[1][0]!)]!)} flows into pod ${lHigh[1][0]}`
         : `Both policies give each pod ${frac(lHigh[0])}; only Cluster’s bands cross nodes`,
-      line: 'Band width is share of requests; colour is the node a request enters.',
+      line: 'Width shows expected share. Each coloured bar gives the node number and its fraction.',
       caption:
-        `The load balancer cuts by node; each node’s rules cut among the pods they list. ` +
-        `Under Cluster each node’s ${frac(clusterNode[0]!)} fans out to all ${n} pods, so every pod bar collects ${numberWord(counts.length)} colours and ends at ${frac(q(1, n))}. ` +
-        `Under Local ${cutWords}` +
-        (lUneven
-          ? `, so pod ${lHigh[1][0]}’s bar ends ${value(lHigh[0]) / value(lLowest[0])} times as wide as pod ${lLowest[1][0]}’s.`
-          : `, so every pod ends at ${frac(lHigh[0])}, as under Cluster, but no band crosses nodes.`) });
+        `Keep the pods in place and change the policy. Think of the connections entering each node as a band of a different colour. Under Cluster each node’s ${frac(clusterNode[0]!)} fans out to all ${n} pods. So every pod bar collects ${numberWord(counts.length)} colours and ends at ${frac(q(1, n))}.\n\nUnder Local each colour stays on its own node. ${cutWords}. ${lUneven ? `That makes pod ${lHigh[1][0]}’s band ${value(lHigh[0]) / value(lLowest[0])} times as wide as pod ${lLowest[1][0]}’s.` : `Here every pod ends at ${frac(lHigh[0])} under either policy. Could the application tell the difference?`}` });
     if (policy === 'cluster') {
       say('snat', {
         render: paintAddress,
@@ -336,23 +300,18 @@ export default explain({
     }
     say('compare', {
       render: paintCompare,
-      title: lUneven
-        ? `With ${counts.join(', ')} pods, Local trades even load for the client’s address`
-        : `With ${counts.join(', ')} pods, Local keeps both even load and the client’s address`,
+      title: `Can the access log tell the policies apart?`,
       line: `Cluster sends ${inN(hop)} requests to another node; Local sends none.`,
       caption:
-        `Start at 3, 1, 0 and move one pod from Node 1 to Node 2. Under Local the same two nodes still get half each. Now each splits its half in two. With 2, 2, 0 both policies give quarters. The source address distinguishes the policies even when shares match. Under Cluster every pod sees a node’s address. Under Local it sees the client’s. ` +
-        (lUneven
-          ? `With ${counts.join(', ')}, pod ${lHigh[1][0]} takes ${value(lHigh[0]) / value(lLowest[0])} times the load of pod ${lLowest[1][0]}.`
-          : `Here each node with pods runs the same number, so splitting by node splits evenly by pod.`) });
+        `${counts[2] ? "With one pod on each node, Local gives it the node’s third. Cluster gives it a third of each of three nodes’ shares." : "Try moving a pod. Start with three on one node and one on the other. Under Local each of the three gets a sixth, the lone pod a half. Move one of the three across. Both halves now split into quarters."}\n\nEqual shares alone cannot identify the policy. In this setup the address in the log can. Under Cluster every pod sees a node’s address. Under Local it sees the client’s.` });
     say('caveats', {
       render: paintCaveats,
-      title: 'What these shares leave out',
+      title: `Change the weights, keep the pods`,
       line: 'Shares are iptables-mode averages; IPVS defaults to round robin.',
       // ipvs/proxier.go:91-92 defaultScheduler "rr"; service_health.go:255 the weight header;
       // create-external-load-balancer.md:161 "some cloud providers do not let you configure different weights".
       caption:
-        'The shares are long-run averages for kube-proxy’s iptables mode; IPVS mode defaults to round robin. kube-proxy’s health check reports each node’s pod count in a header, but the docs warn that some cloud load balancers cannot weight nodes. Topology-aware routing and session affinity are left out.' });
+        `Suppose you need the client address and want to keep three pods on one node and one on another. Give the first node 75% of the traffic and the other 25%. Under Local the three pods split 75% equally. All four now expect 150 of our 600 connections.\n\nThe health check reports pod counts, but some cloud load balancers cannot use them as weights. We assumed iptables mode with independent choices and no session affinity or topology preferences. IPVS defaults to round robin. Before budgeting for a pod, check how the load balancer chooses a node and which pods that node can reach.` });
 
     const { scene: canvas, stage: s } = studio(this);
     const groups = counts.map((_, j) => `group:n${j + 1}`);

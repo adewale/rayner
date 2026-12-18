@@ -1,38 +1,49 @@
 import { setting, explain } from '../../../explain/index.ts';
-import { MOVES, finished, next, plan, start } from './model.ts';
-import { tower } from './picture.ts';
+import { rules, start } from './model.ts';
+import { plan } from './strategy.ts';
+import { rhythm } from './rhythm.ts';
+import { tower, target } from './picture.ts';
+import { map } from './map.ts';
 
 export default explain({
-  meta: { sources: ['https://en.wikipedia.org/wiki/Tower_of_Hanoi'] },
+  meta: { sources: ['https://en.wikipedia.org/wiki/Tower_of_Hanoi', 'https://arxiv.org/abs/math/0310109', 'https://courses.csail.mit.edu/6.042/spring18/mcs.pdf'] },
   settings: [setting('disks', 'Disks', ['3', '4'], '3')],
   headingSize: 0.54,
-  model: (options) => start(Number(options.disks)),
-  events: MOVES, next, end: t => finished(t, t.pegs.flat().length) ? 'the tower is on C' : undefined,
-  draw: tower, runTime: 1,
+  model: options => start(Number(options.disks)),
+  ...rules(3), end: ({ pegs: [a, b] }) => !a!.length && !b!.length ? 'the tower is on C' : undefined,
+  draw: [tower, target], runTime: 1,
+
   narrative(say) {
     const n = this.state.pegs[0]!.length;
     const [clear, largest, rebuild] = plan(n);
+    const [from, goal] = largest.split('→');
     const pegs = ['A', 'B', 'C'];
-    const spare = pegs.find(peg => !largest.includes(peg))!;
-    const half = clear.length, total = half + 1 + rebuild.length;
-    const transfer = `${half} ${half === 1 ? 'move' : 'moves'}`;
+    const spare = pegs.find(peg => peg !== from && peg !== goal)!;
 
     say('start', {
-      title: 'Move the tower from A to C',
-      caption: 'Move one top disk at a time, onto an empty peg or onto a larger disk. Plan around the bottom disk. It has to reach C, but every disk above it is in the way.',
-      predict: { prompt: `Where must the smaller disks wait so disk ${n} can go straight to C?`, options: pegs, answer: spare },
+      title: `Move the tower from ${from} to ${goal}`,
+      caption: `There are three pegs. All ${n} disks start on ${from}, smallest on top. You can move one top disk at a time, onto an empty peg or onto a larger disk. How few moves will get the whole tower to ${goal}?\n\nDisk 1 can go either way. Before you choose, think about the disk at the bottom. What would have to be true for disk ${n} to go straight to ${goal}?`,
+      predict: { prompt: `Where must the smaller disks wait so disk ${n} can go straight to ${goal}?`, options: pegs, answer: spare },
     });
+
     say('clear', {
-      title: 'Park the smaller tower on B', send: clear, live: true,
-      caption: `To move disk ${n}, clear the top of A. C must be empty too. Even the smallest disk would block the landing. That leaves B. Borrow C as the spare peg to build the smaller tower on B in this order. ${clear.join(', ')}. Try moving the top disk from B to C now. A is still clear above disk ${n}. Can it land? Move the small disk back to B and try again.`,
+      draw: [tower, map],
+      title: `The smaller tower must wait on ${spare}`,
+      caption: `Disk ${n} must be uncovered and ${goal} must be empty. Even disk 1 would block the landing. That leaves ${spare} for the entire smaller tower.\n\nWe’ve solved a smaller puzzle to get here. We could use all three pegs because every smaller disk fits on disk ${n}. On the map, each dot represents a board and each line one legal move. The ring marks our board.`,
+      send: clear, line: clear.join('   '), live: true,
     });
+
     say('largest', {
-      title: `Disk ${n} goes to C`, send: [largest], live: true,
-      caption: `Disk ${n} moves ${largest}. Every smaller disk fits on it, so C works like an empty peg again. Look at B. We have the same smaller puzzle to solve a second time. The goal is now C and the spare peg is A.`,
+      title: `Disk ${n} crosses the bridge`,
+      caption: `Group the boards by where disk ${n} sits. Each group is a copy of the smaller puzzle. Only one line connects the ${from} and ${goal} groups directly. Its ends are the two boards with the smaller tower on ${spare} and disk ${n} on ${from} or ${goal}.\n\nMove disk ${n} to ${goal}. The smaller tower hasn’t moved. Solve its puzzle again, from ${spare} to ${goal}, using ${from} as the spare.`,
+      send: [largest], line: largest, live: true,
     });
+
     say('solved', {
-      title: `${half} + 1 + ${half} = ${total} moves`, send: rebuild, live: true,
-      caption: `From B to C the moves are ${rebuild.join(', ')}. The smaller tower moves twice and the largest disk once. Each smaller trip takes ${transfer}. For any taller tower, use the same plan. Park all but the bottom disk on the spare peg, move the bottom disk home, then bring the smaller tower home. Each time you reach a single disk, just move it.`,
+      draw: [tower, map, rhythm],
+      title: `${clear.length} + 1 + ${rebuild.length} = ${clear.length + 1 + rebuild.length} moves`,
+      caption: `Each bar records one move. The smaller tower moves twice and the largest disk once. Even a detour requires a complete smaller tower on another peg before disk ${n} first moves. After its last move, we still need to bring that tower to ${goal}.\n\nOne disk takes one move. Each extra disk doubles the minimum and adds one crossing. A fourth peg would let the smaller disks split up, breaking that argument.`,
+      send: rebuild, line: rebuild.join('   '), live: true,
     });
   },
 });

@@ -2,7 +2,7 @@ import { textContextOf, usesOutlineLettering, withSceneLettering, dryRun, takeLe
 import type { LetteringSnapshot } from '../../src/internal.ts';
 import { diagramsOn, liveSteps, paperOf, paletteOf, checkWatch, adoptExplainer, readSnapshotStore, sceneIdOf, scriptOf, traceScenarios, checkScriptMeta, checkClaimsMeta, diagramKey, RENDERER, scenariosOf, bindSnapshots, scenarioName } from '../../explain/internal.ts';
 import type { Live } from '../../explain/internal.ts';
-import type { DiagramResolver } from '../../explain/index.ts';
+import type { DiagramResolver, Trace } from '../../explain/testing.ts';
 import type { Palette } from '../../src/index.ts';
 import { build } from 'esbuild';
 import type { Plugin } from 'esbuild';
@@ -13,11 +13,11 @@ import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { Scene } from '../../src/index.ts';
 import { NullSink } from '../../src/internal.ts';
-import type { Trace } from '../../explain/testing.ts';
 
 import { resolveSettings } from '../../explain/internal.ts';
 import { withSettings } from '../../explain/testing.ts';
-import type { ExplainerClass, SnapshotStore, Settings } from '../../explain/index.ts';
+import type { ExplainerClass, Settings } from '../../explain/index.ts';
+import type { SnapshotStore } from '../../explain/testing.ts';
 import { lostLabelWarnings } from './explain-warnings.ts';
 import { letteringRequest, prepareLettering, useProjectLettering } from './explain-lettering.ts';
 import type { Lettering } from './explain-lettering.ts';

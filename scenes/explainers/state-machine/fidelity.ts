@@ -15,7 +15,7 @@ export async function check(trace: Trace, values: Record<string, string>): Promi
     assert.equal(trace.steps.find(s => s.step === 'open')!.meta.predict?.answer, '1');
     assertStepState(trace, 'answer', { ready: 'CONNECTING', event: 'send()', result: 'throws InvalidStateError', branch: 'throw', delivered: 0 });
     assertStepState(trace, 'open', { ready: 'OPEN', event: 'server accepts', result: 'fires open', branch: null, delivered: 0 });
-    assertStepState(trace, 'send', { ready: 'OPEN', event: 'send()', result: 'sends the message', branch: 'queue', delivered: 1 });
+    assertStepState(trace, 'send', { ready: 'OPEN', event: 'send()', result: 'queues the message', branch: 'queue', delivered: 1 });
   } else {
     assertStepState(trace, 'answer', { ready: 'CLOSING', event: 'send()', result: 'returns, sends nothing', branch: 'return', delivered: 1 });
     assertStepState(trace, 'closed', { ready: 'CLOSED', event: 'server answers close()', result: 'fires close', branch: null, delivered: 1 });

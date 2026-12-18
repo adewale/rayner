@@ -212,7 +212,7 @@ test('Hanoi\'s scene declares no title, answer or questions, and its page shows 
   const meta = project.Scene.meta as Record<string, unknown>;
   assert.equal(meta.title, 'How do you solve the Tower of Hanoi?');
   assert.equal(meta.answer, 'the smaller tower moves twice and the largest disk once');
-  assert.equal((meta.questions as unknown[]).length, 3);
+  assert.equal((meta.questions as unknown[]).length, 4);
   const folder = await mkdtemp(join(tmpdir(), 'rayner-intent-'));
   try {
     const { html } = await buildExplainer(project, join(folder, 'hanoi.html'));
@@ -222,6 +222,7 @@ test('Hanoi\'s scene declares no title, answer or questions, and its page shows 
     assert.match(html, /<details class="grounding-details">.*?a search of every arrangement from two through six disks/);
     assert.match(html, /Change the goal from C to B/);
     assert.match(html, /Where must both small disks go before disk 3 can move directly to C/);
+    assert.match(html, /Could nine moves in all suffice/);
   } finally {
     await rm(folder, { recursive: true, force: true });
   }

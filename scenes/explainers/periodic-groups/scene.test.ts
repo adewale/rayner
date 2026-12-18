@@ -188,7 +188,8 @@ test('reader descriptions match the run fills and complete block fills in every 
         for (const description of [pictured.summary, pictured.full]) {
           assert.ok(description.length > 0, `${label}: reader description exists`);
           if (step.name === 'stack') {
-            assert.match(description, /unlabelled 118-cell block schematic/i, label);
+            assert.match(description, /118-cell block schematic/i, label);
+            assert.match(description, /Mg sits over Ca. Al \(3s² 3p¹\) sits over Ga \(4s² 4p¹\)/, label);
             assert.doesNotMatch(description, /dashed outline/i, label);
           }
           if (step.name === 'stack' || step.name === 'names') {
@@ -288,6 +289,15 @@ test('the opening comparison and the answer note show the independently expected
             const [x, y] = dots[0]!.center(), [cx, cy] = cell(z).center();
             assert.ok(Math.hypot(x - cx, y - cy) < 1e-5);
           }
+          for (const [z, symbol] of [[12, 'Mg'], [13, 'Al'], [20, 'Ca'], [31, 'Ga']] as const) {
+            const glyph = words(symbol, table);
+            assert.equal(glyph.key, `periodic-symbol:${z}`);
+            const [x, y] = glyph.center(), [cx, cy] = cell(z).center();
+            assert.ok(Math.hypot(x - cx, y - cy) < 1e-5, `${symbol} stays on its card`);
+          }
+          for (const [upper, lower] of [[12, 20], [13, 31]] as const)
+            assert.equal(cell(upper).center()[0], cell(lower).center()[0]);
+          words('Al  3s² 3p¹     Ga  4s² 4p¹');
           const he = cell(2), be = cell(4), ne = cell(10);
           assert.ok(Math.abs(he.center()[0] - be.center()[0]) < 0.05 && he.center()[1] > be.center()[1], `${element}: helium over beryllium`);
           assert.ok(Math.abs(he.center()[0] - ne.center()[0]) > 1, `${element}: helium not yet over neon`);

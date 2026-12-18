@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { diagramOf, loadFonts, loadProject, loadSnapshots } from '../../../explain/testing.ts';
-import type { DiagramSnapshot } from '../../../explain/index.ts';
+import type { DiagramSnapshot } from '../../../explain/drawing.ts';
 import { COLOURS, GROUPS, MEANING, PARTICIPANTS, SCORE, gaveUp, journey, source } from './model.ts';
 import type { Participant } from './model.ts';
 import { Text } from '../../../src/index.ts';

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { pictureWordsAt, assertStepState } from '../../../explain/testing.ts';
 import type { TraceOf } from '../../../explain/testing.ts';
-import { having } from '../../../explain/index.ts';
+import { having } from '../../../explain/model.ts';
 import type SeasonsExplainer from './scene.ts';
 import { Text } from '../../../src/index.ts';
 import type { SceneClass, Sink } from '../../../src/index.ts';

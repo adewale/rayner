@@ -6,10 +6,23 @@ import RingBufferScene from './scene.ts';
 import { readFileSync } from 'node:fs';
 import { renderAsync } from '@resvg/resvg-js';
 import { Scene, Cross, Text, VMobject, toSvgString } from '../../../src/index.ts';
-import { drawOverview, drawRing, pointerAt, sayOverview, sayRing } from './picture.ts';
+import { drawOverview, drawRing, pointerAt, sayOverview, sayRing, shiftExample } from './picture.ts';
 import { ringBound, ringNext, ringStart } from './model.ts';
 import type { RingState, RingEvent } from './model.ts';
 const RingBufferExplainer = withIntent(RingBufferScene, readFileSync('scenes/explainers/ring-buffer/script.md', 'utf8'), 'scenes/explainers/ring-buffer/script.md');
+
+test('the opening array takes the first job with shift(), while array pop() takes the last', async () => {
+  await loadViewFonts();
+  const { example, draw, caption } = shiftExample();
+  const jobs = [...example.before];
+  assert.notEqual(example.popped, [...jobs].pop());
+  assert.equal(example.popped, jobs.shift());
+  assert.deepEqual(example.after, jobs);
+  assert.match(caption, /shift\(\)/);
+  const result = draw(example, stage(new Scene({ async frame() {} })).drawing).find('shift-result');
+  assert.ok(result instanceof Text);
+  assert.equal(result.text, 'shift() returned 1 and moved 4 values');
+});
 
 test('ring-buffer views show the traced state at every step, in both scenarios', async () => {
   await loadViewFonts();
@@ -58,6 +71,8 @@ test('the reading path asks whether matching markers determine pop success and i
   const { scenarios } = await describeExplainer(RingBufferExplainer, { drawings: false });
   assert.deepEqual(scenarios.map(s => s.values.operations), ['wrap', 'full']);
   for (const scenario of scenarios) {
+    const capacity = scenario.steps.find(s => s.step === 'capacity')!;
+    assert.deepEqual(capacity.state, { read: 0, write: 4, cells: 5, length: 4 });
     const slots = scenario.steps.find(s => s.step === 'slots')!;
     assert.match(slots.predict?.prompt ?? '', /head and tail alone.*can pop/i);
     assert.equal(slots.predict!.reveal, 'fill');

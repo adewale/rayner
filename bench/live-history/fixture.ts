@@ -1,6 +1,7 @@
 // A bounded benchmark input, not a lesson: count changes and reducer calls are independently observable.
 export const historyScene = `import {Scene,Text,Group,keyed} from 'rayner';
-import { Machine, refuse } from 'rayner/explain';
+import { Machine } from 'rayner/drawing';
+import { refuse } from 'rayner/model';
 import { stage, settingsOf } from 'rayner/testing';
 export default class History extends Scene {
 static meta={id:'history-cost'};

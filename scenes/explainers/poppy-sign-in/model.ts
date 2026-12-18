@@ -1,5 +1,5 @@
-import { refuse } from '../../../explain/index.ts';
-import type { Refusal } from '../../../explain/index.ts';
+import { refuse } from '../../../explain/model.ts';
+import type { Refusal } from '../../../explain/model.ts';
 import { AGENT, COMPANY, SCOPES, SID, THIEF, USER_IDS } from '../poppy/model.ts';
 import type { Scope } from '../poppy/model.ts';
 

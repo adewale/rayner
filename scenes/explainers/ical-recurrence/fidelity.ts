@@ -46,7 +46,17 @@ export function check(trace: Trace, values: Record<string, string>): void {
   const mine = copyOf(change, copy);
   // The copy's VEVENTs too: Bob's copy is a staged step whose stored object is drawn from them.
   assertStepState(trace, 'copy', { copy: { copy, ...expected(mine) } });
-  if (copy === 'guest') assertStepState(trace, 'copy', { messages: guestCopy(change).messages.map((m) => m.method) });
+  if (copy === 'guest') {
+    const cancellation = bob.messages.find(m => m.method === 'CANCEL')?.components[0] ?? null;
+    assertStepState(trace, 'copy', { messages: bob.messages.map(m => m.method), cancellation });
+    if (change === 'skip') {
+      const words = pictureWordsAt(trace, 'copy').full;
+      assert.ok(words.includes('RECURRENCE-ID: absent'), words);
+      assert.ok(words.includes('DTSTART: Mon 2 Nov, 09:00'), words);
+      assert.ok(words.includes(`RECURRENCE-ID:${GUEST_MEETING}`), words);
+      assert.ok(words.includes('STATUS:CANCELLED'), words);
+    }
+  }
   assertStepState(trace, 'server', {
     server: {
       relations: schema('sabre'),

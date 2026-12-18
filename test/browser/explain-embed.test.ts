@@ -64,6 +64,7 @@ before(async () => {
   // Count actual scene executions and delay the second drawing without a player hook.
   const probe=join(folder,'playback-probe');await mkdir(probe);
   await writeFile(join(probe,'scene.ts'),`import{Scene,Text,FadeIn}from'rayner';
+    import{stage}from'rayner/testing';
     export default class PlaybackProbe extends Scene {
       override async construct(){
         const w=globalThis as any;w.__sceneRuns=(w.__sceneRuns??0)+1;
@@ -77,6 +78,10 @@ before(async () => {
           }
           await this.play(new FadeIn(new Text('Picture '+i)),{runTime:2});
         }
+        await stage(this).present([4,5,6].map(n=>({
+          id:'step-'+n,title:'Step '+n,caption:'Read the new number.',
+          example:{n},draw:({n})=>new Text('Picture '+n),
+        })));
       }
     }`);
   playbackProbe=await collectProject(probe,{write:false});
@@ -493,8 +498,10 @@ test('reader shell recognizes phone event controls without accepting empty gaps 
   const { PRODUCT } = await import('../../scenes/explainers/catalog.ts');
   const project = projects.get('token-bucket')!, scenario = defaultScenario(project);
   const step = [...scenario.live!.keys()][0]!;
+  // The six requests form one scrubbable burst. The teaching steps are in the rail.
+  assert.equal(scenario.trace.steps.find(s => s.step === 'burst')?.meta.raynerMoveCount, 6);
   const contract = { chrome: readerChrome(chromeFor(project.Scene.meta?.lang)), home: PRODUCT.home,
-    scenarios: project.Scene.settings?.length ?? 0, steps: teachingSpecs(project, scenario.values).map(s => s.step) };
+    timed: true, scenarios: project.Scene.settings?.length ?? 0, steps: teachingSpecs(project, scenario.values).map(s => s.step) };
   await readerPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' },
     `${embed}/token-bucket.html?${new URLSearchParams({ ...scenario.values, step })}`, async page => {
       const row = page.locator('.player > .live:not([hidden])');
@@ -730,16 +737,16 @@ test('the current segment fills while a step plays and is full when it rests', o
       new MutationObserver((records) => {
         for (const r of records) {
           const b = r.target as HTMLElement;
-          if (b.matches?.('.step-bar button[data-step="reader-outcome"]')) w.__fills.push(getComputedStyle(b).getPropertyValue('--progress').trim());
+          if (b.matches?.('.step-bar button[data-step="step-1"]')) w.__fills.push(getComputedStyle(b).getPropertyValue('--progress').trim());
         }
       }).observe(document, { subtree: true, attributes: true, attributeFilter: ['style'] });
     });
-    const { page, errors } = await counted(context, `${embed}/mr-cache.html?step=reader-request&request=hit`);
+    const { page, errors } = await counted(context, `${embed}/playback-probe.html?step=step-0`);
     await quiet(page);
     const fills = () => page.evaluate(() => (window as unknown as { __fills: Array<string | 'settled'> }).__fills);
     const before = (await fills()).length;
     await page.getByRole('button', { name: 'Next step', exact: true }).click();
-    await page.waitForFunction(() => (window as unknown as { __last: { step: string } | null }).__last?.step === 'reader-outcome', undefined, { timeout: 30_000 });
+    await page.waitForFunction(() => (window as unknown as { __last: { step: string } | null }).__last?.step === 'step-1', undefined, { timeout: 30_000 });
     await quiet(page);
     const seen = (await fills()).slice(before),
       settled = seen.indexOf('settled');
@@ -783,13 +790,12 @@ test('arrow keys inside the step bar move the step and the focus', options, asyn
 });
 
 test('pressing the current segment while a step plays rests the picture', options, async () => {
-  const p = projects.get('mr-cache')!,
-    step = p.scenarios.find((v) => v.values.request === 'hit')!.trace.steps[1]!,
+  const step = playbackProbe.scenarios[0]!.trace.steps[1]!,
     motion = (step.hold ?? step.t1) - step.t0;
-  assert.equal(step.step, 'reader-outcome');
+  assert.equal(step.step, 'step-1');
   await readerContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'no-preference' }, async context => {
 
-    const { page, errors } = await counted(context, `${embed}/mr-cache.html?step=reader-request&request=hit`);
+    const { page, errors } = await counted(context, `${embed}/playback-probe.html?step=step-0`);
     await quiet(page);
     await page.getByRole('button', { name: 'Next step', exact: true }).click();
     // Early in the step's motion, press its segment.
@@ -801,7 +807,7 @@ test('pressing the current segment while a step plays rests the picture', option
           const look = () => {
             const b = document.querySelector<HTMLButtonElement>('.step-bar [aria-current=step]')!,
               progress = Number(getComputedStyle(b).getPropertyValue('--progress'));
-            if (b.dataset.step === 'reader-outcome' && progress > 0 && progress < 0.5) {
+            if (b.dataset.step === 'step-1' && progress > 0 && progress < 0.5) {
               const settles = w.__settles;
               b.click();
               resolve({ progress, settles, at: performance.now() });
@@ -822,7 +828,7 @@ test('pressing the current segment while a step plays rests the picture', option
     );
     const remaining = (1 - pressed.progress) * motion * 1000;
     assert.ok(rested - pressed.at < remaining, `rested ${Math.round(rested - pressed.at)} ms after the press, before the ${Math.round(remaining)} ms of motion left`);
-    assert.equal(await page.evaluate(() => (window as unknown as { __last: { step: string } }).__last.step), 'reader-outcome');
+    assert.equal(await page.evaluate(() => (window as unknown as { __last: { step: string } }).__last.step), 'step-1');
     assert.equal((await stepBarOf(page))[1]!.progress, '1', 'full once rested');
     await quiet(page);
     // Pressing the current segment at rest does nothing.
@@ -830,7 +836,7 @@ test('pressing the current segment while a step plays rests the picture', option
     await page.locator('.step-bar [aria-current=step]').click();
     await page.waitForTimeout(300);
     assert.equal(await page.evaluate(() => (window as unknown as { __settles: number }).__settles), settles, 'a press at rest changes nothing');
-    const link = await counted(context, `${embed}/mr-cache.html?step=reader-outcome&request=hit`);
+    const link = await counted(context, `${embed}/playback-probe.html?step=step-1`);
     assert.equal(await stagePicture(page), await stagePicture(link.page), 'the rested picture is the link\'s picture');
     assert.deepEqual([...errors, ...link.errors], []);
   });
@@ -2724,6 +2730,26 @@ const scenarioQuery = (p: Project, values: Settings, step: string) => {
   q.set('step', step);
   return q.toString();
 };
+
+test('Next across independent examples reuses the original drawings with motion enabled', options, async () => {
+  await readerContext({ reducedMotion: 'no-preference' }, async context => {
+    const { page, errors } = await counted(context, `${embed}/playback-probe.html?step=step-4`);
+    const runs = () => page.evaluate(() => (window as any).__sceneRuns);
+    await quiet(page);
+    assert.equal(await runs(), 1, 'a still next step needs no background run');
+    const first = await stagePicture(page);
+    await page.getByRole('button', { name: 'Next step', exact: true }).click();
+    await stepReady(page, []);
+    await quiet(page);
+    assert.equal(await runs(), 1, 'no playback or preparation of the following still');
+    assert.equal(new URL(page.url()).searchParams.get('step'), 'step-5');
+    const next = await stagePicture(page);
+    assert.notEqual(next, first);
+    const direct = await counted(context, `${embed}/playback-probe.html?step=step-5`);
+    assert.equal(next, await stagePicture(direct.page));
+    assert.deepEqual([...errors, ...direct.errors], []);
+  });
+});
 
 test('player: readiness waits for a 1000 ms asynchronous drawing and a later step reuses it', options, async () => {
   await readerContext({reducedMotion:'reduce'}, async context => {

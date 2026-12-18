@@ -14,14 +14,14 @@
    The pops return 3, 4, 5, and head wraps to slot 0. Tail is still at slot 2, so 8 goes there. Reading from head gives 6, 7, 8: the order comes from head, not from the slot numbers.
 2. A ring of eight slots takes eight pushes and then eight pops. Where are head and tail, and how does the ring know it is empty?
    Both are at slot 0, just where they were when it was full (head 0, tail 0). Only length, 0 now against 8 then, tells empty from full.
-3. A queue of 1,000 values is drained by 1,000 pops. How many value copies does the array queue make in all, and how many does the ring make?
-   The array makes 499,500: each pop copies every value still behind the front, 999, then 998, down to 0. The ring copies no surviving value. A pop clears one slot, advances head and reduces the length.
+3. Drain 1,000 values from the front of each queue. How many value copies does the array queue make in all, and how many does the ring make?
+   The array makes 499,500 copies. Each shift() copies the values behind the front, 999, then 998, down to 0. The ring copies no surviving value. A pop clears one slot, advances head and reduces the length.
 
 ## Why this explainer
 
 Suppose both markers read 3. Push three times and pop three times to reach that empty state. Five more pushes bring tail all the way round to 3 again. A pop now succeeds. The markers alone lose the evidence of a whole lap.
 
-The motivation is a cost the reader already pays without seeing it: an array queue's pop moves every value behind the front. The ring removes that cost by moving two markers instead of the values, and the step that should stick is the wrapped one, where the slots read 6, 7, 3, 4, 5 left to right but the queue is 3, 4, 5, 6, 7 read from head. The markers define order; the layout of the slots does not. Never sort the displayed slots or let the picture invite reading them left to right.
+The motivation is a cost the reader already pays without seeing it: shift() moves every value behind the front of the array. The ring removes that cost by moving two markers instead of the values, and the step that should stick is the wrapped one, where the slots read 6, 7, 3, 4, 5 left to right but the queue is 3, 4, 5, 6, 7 read from head. The markers define order; the layout of the slots does not. Never sort the displayed slots or let the picture invite reading them left to right.
 
 The opening pair conceals the values so that the markers are the only evidence. After five pushes head and tail coincide just as they did when the ring was empty, which is why this buffer keeps length. The second scenario exists because a fixed capacity needs a policy; this one refuses and keeps the queued values, and the page says that other ring buffers overwrite instead.
 

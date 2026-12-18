@@ -1,5 +1,5 @@
-import { refuse, isRefusal } from '../../../explain/index.ts';
-import type { Refusal } from '../../../explain/index.ts';
+import { refuse, isRefusal } from '../../../explain/model.ts';
+import type { Refusal } from '../../../explain/model.ts';
 // A controlled JavaScript promise run, not a network benchmark. Search A is
 // started first; search B is the latest intent. We choose the completion order
 // by resolving their promises explicitly, without sleeps or invented latency.
@@ -151,10 +151,11 @@ export const REPLIES = [
 
 // The story can replay a fixed schedule synchronously. The fidelity checks run
 // the same schedule through createSearch with real promises.
-export function repeatedPages() {
-  const latest = REPLIES.find(r => r.ticket === REPLIES.length)!;
+export function repeatedPages(order: CompletionOrder = 'new-first') {
+  const replies = REPLIES.toSorted((a, b) => order === 'new-first' ? b.ticket - a.ticket : a.ticket - b.ticket);
+  const latest = replies.find(r => r.ticket === replies.length)!;
   let byText: number | null = null, byTicket: number | null = null;
-  return REPLIES.map(reply => {
+  return replies.map(reply => {
     if (reply.query === latest.query) byText = reply.hits;
     if (reply.ticket === latest.ticket) byTicket = reply.hits;
     return { ...reply, byText, byTicket };

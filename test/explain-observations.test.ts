@@ -1,10 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene, Transform } from '../src/index.ts';
-import { Machine } from '../explain/index.ts';
+import { Machine, card } from '../explain/drawing.ts';
 import { stage } from '../explain/testing.ts';
 import { view } from '../explain/view.ts';
-import { card } from '../explain/drawing.ts';
 import { traceRun } from '../src/trace.ts';
 import { observedValue } from '../explain/internal.ts';
 import { describeScenario } from '../explain/describe.ts';
@@ -25,7 +24,7 @@ function pageScene(observe?: (state: Readonly<RaceState>) => unknown, constant =
       const s = stage(this, { heading: false }), drawing = s.drawing;
       await this.step('page', { caption: 'The published page.' });
       const page = view(this, state => card(drawing, [['Result', constant ? 'Blank' : state.page ?? 'Blank']], { title: 'Published page', width: 8, size: .65 }));
-      const transition = Object.fromEntries(RACE_EVENTS.map(event => [event, (t: import('../explain/index.ts').Transition<RaceState, RaceEvent>) => {
+      const transition = Object.fromEntries(RACE_EVENTS.map(event => [event, (t: import('../explain/drawing.ts').Transition<RaceState, RaceEvent>) => {
         edges.push([...t.before.log, t.event].join('|'));
         return new Transform(page.current, t.target(page).copy().shift(corrupt ? [1, 0] : [0, 0]), { runTime: .08 });
       }]));

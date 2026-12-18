@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mermaid } from '../explain/index.ts';
+import { mermaid } from '../explain/drawing.ts';
 
 test('mermaid.frontMatter writes the config block two spaces a level, quoting what YAML would misread', () => {
   assert.equal(mermaid.frontMatter({ flowchart: { rankSpacing: 24, nodeSpacing: 16 } }), '---\nconfig:\n  flowchart:\n    rankSpacing: 24\n    nodeSpacing: 16\n---');

@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { fc, params } from '../lib/pbt.ts';
 import { skipOracle } from '../lib/oracle.ts';
-import { WORDS, apart, byteHex, bytes, clusters, codePoints, cut, cutStory, hex, kindOf, lengths, utf8, word } from './model.ts';
+import { WORDS, apart, byteHex, bytes, clusters, codePoints, cut, cutStory, fitClusters, hex, kindOf, lengths, utf8, word } from './model.ts';
 import { FIT, HELLO, SALAM } from './answers.ts';
 
 // ---- Node, asked now ----
@@ -151,6 +151,20 @@ test('cutting a text: whole characters survive a cut by characters, and a cut by
     assert.ok(s.startsWith(cut(s, n, 'points')) && s.startsWith(cut(s, n, 'bytes')));
     assert.ok(bytes(cut(s, n, 'bytes')).length <= n);
   }), params(500));
+});
+
+test('a byte budget can split a code point and a cluster at different positions', () => {
+  const encoder = new TextEncoder(), decoder = new TextDecoder('utf-8', { fatal: true });
+  for (const [text, limit, valid, whole] of [['नमस्ते', 10, 9, 6], ['e\u0301', 2, 1, 0]] as const) {
+    const raw = encoder.encode(text).slice(0, limit);
+    assert.throws(() => decoder.decode(raw), TypeError);
+    assert.equal(cut(text, limit, 'bytes'), decoder.decode(raw.slice(0, valid)));
+    const kept = cut(text, fitClusters(text, limit), 'characters');
+    assert.equal(kept, decoder.decode(raw.slice(0, whole)));
+    const original = ask(text).clusters;
+    assert.ok(encoder.encode(original.slice(0, fitClusters(text, limit) + 1).join('')).length > limit);
+    assert.equal(fitClusters(text, whole), fitClusters(text, limit), 'an exact fit counts');
+  }
 });
 
 test('the page’s words taken apart: each code point’s bytes and kind, and the check answers’ cases', () => {

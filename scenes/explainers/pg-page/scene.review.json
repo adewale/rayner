@@ -1,7 +1,7 @@
 {
   "version": 2,
   "subjects": [
-    { "step": "swap", "settings": { "column": "int4" }, "targets": [{ "text": "int4: 32-byte tuple" }, { "text": "int8: 32-byte tuple" }, { "text": "padding here" }, { "text": "int8’s value here" }] },
-    { "step": "swap", "settings": { "column": "int4-text" }, "targets": [{ "text": "int4 + text: 40-byte tuple" }, { "text": "int8 + text: 48-byte tuple" }, { "text": "ends at 40 bytes" }, { "text": "8 more bytes" }] }
+    { "step": "swap", "settings": { "column": "int4" }, "targets": [{ "text": "int4 ends at 28 bytes" }, { "text": "int8 ends at 32 bytes" }, { "text": "padding here" }, { "text": "int8’s value here" }] },
+    { "step": "swap", "settings": { "column": "int4-text" }, "targets": [{ "text": "int4 + text ends at 40 bytes" }, { "text": "int8 + text ends at 44 bytes" }, { "text": "ends at 40 bytes" }, { "text": "8 more bytes" }] }
   ]
 }

@@ -393,7 +393,8 @@ test('direct public description rejects arbitrary source channels even for an em
 
 test('an empty kept log resets on its first event and matches a fresh start-origin replay and readouts', async () => {
   const { Scene } = await import('../src/index.ts');
-  const { Machine, refuse } = await import('../explain/index.ts');
+  const { Machine } = await import('../explain/drawing.ts');
+  const { refuse } = await import('../explain/model.ts');
   const { stage } = await import('../explain/testing.ts');
   const { view } = await import('../explain/view.ts');
   const { card } = await import('../explain/drawing.ts');

@@ -991,10 +991,6 @@ export class AnimationGroup extends AnimationTiming {
   }
 }
 
-export class LaggedStart extends AnimationGroup {
-  constructor(animations: ScheduledAnimation[], opts: AnimationOptions = {}) { super(animations, { lagRatio: 0.2, ...opts }); }
-}
-
 /** What play() accepts: an animation, or a `mobject.animate` builder. */
 export type Playable = ScheduledAnimation | AnimateBuilderBase;
 
@@ -1255,7 +1251,7 @@ export class Succession extends AnimationGroup {
   override [refuseTiming](api: string, { rateFunc, lagRatio }: Timing, play = false): void {
     if (play && this[passesEasing]) return;
     const what = this[madeBy] ? 'it plays its parts' : 'a Succession runs its members';
-    if (lagRatio != null) throw new RangeError(`${api}: ${what} one after another, so it takes no lagRatio, and it was given ${lagRatio}; stagger them in a LaggedStart or an AnimationGroup instead`);
+    if (lagRatio != null) throw new RangeError(`${api}: ${what} one after another, so it takes no lagRatio, and it was given ${lagRatio}; stagger them in an AnimationGroup instead`);
     if (rateFunc) assertForward(api, rateFunc, timingsOf(this), maxEndOf(this));
   }
 

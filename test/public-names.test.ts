@@ -33,14 +33,14 @@ test('example use neither admits an export nor determines whether it can stay', 
   // Drop the purpose, preserving the guide, test, check and actual users. Each entry must still fail.
   const l = copy();
   for (const [entry, name] of [
-    ['rayner', 'Scene'], ['rayner', 'Brace'], ['rayner/drawing', 'tones'], ['rayner/extras', 'GrowFromEdge'],
+    ['rayner', 'Scene'], ['rayner', 'Brace'], ['rayner/drawing', 'tile'], ['rayner/extras', 'GrowFromEdge'],
   ] as const) {
     assert.equal(classOf(u, entry, name), 'used', name);
     delete l.names[entry]![name]!.reason;
   }
   const found = await problems(l, ROOT, u);
   assert.deepEqual(found.map((issue) => issue.split(' has no reason to be public:')[0]).sort(),
-    ['Brace (rayner)', 'GrowFromEdge (rayner/extras)', 'Scene (rayner)', 'tones (rayner/drawing)']);
+    ['Brace (rayner)', 'GrowFromEdge (rayner/extras)', 'Scene (rayner)', 'tile (rayner/drawing)']);
 });
 
 test('a missing purpose points to the ledger and the source of the export', async () => {
@@ -129,7 +129,7 @@ test('the feature index points each feature at a catalogued explainer that uses 
   assert.match(await found((l) => l.lookup[restore]!.scenes.push('glyph')), /lookup "An object put back where it was": glyph uses none of saveState, Transform\(m, 'saved'\)/);
   // A feature no explainer uses says so, until one does.
   const arcs = (l: Ledger) => l.lookup.push({ feature: 'An arc of a circle', uses: '`Arc`', guide: '[Scene](REFERENCE.md#scene)', scenes: [], names: ['Arc'] });
-  assert.match(await found(arcs), /lookup "An arc of a circle": seasons uses Arc; name it in its scenes/);
+  assert.match(await found(arcs), /lookup "An arc of a circle": great-circle, seasons use Arc; name one in its scenes/);
   // The page links the file that uses the feature, in the repository, since the package does not ship the collection.
   const index = rendered(ledger, ROOT, u);
   const page = index.get([...index.keys()].find((f) => f.endsWith('FEATURE-TOUR.md'))!)!;
@@ -155,8 +155,8 @@ test('every public value, type and member is documented in docs/, or listed as h
 
 test('the docs check rejects a public name no guide names, and a stale entry among the undocumented', () => {
   const missing = { ...docs, rows: docs.rows.map((r) => (r.name === 'having' ? { ...r, documented: false } : r)) };
-  assert.match(docsProblems(missing).join('\n'), /having \(rayner\/explain\) is public but no guide in docs\/ names it/);
-  assert.match(docsProblems(docs, { ...UNDOCUMENTED, 'having (rayner/explain)': 'x' }).join('\n'), /having \(rayner\/explain\) is listed as undocumented but a guide documents it/);
+  assert.match(docsProblems(missing).join('\n'), /having \(rayner\/model\) is public but no guide in docs\/ names it/);
+  assert.match(docsProblems(docs, { ...UNDOCUMENTED, 'having (rayner/model)': 'x' }).join('\n'), /having \(rayner\/model\) is listed as undocumented but a guide documents it/);
   assert.match(docsProblems(docs, { ...UNDOCUMENTED, 'Gone (rayner)': 'x' }).join('\n'), /Gone \(rayner\) is listed as undocumented but is not public/);
   // The rules: a value or type by its name in code, an options bag by a documented signature, a member by `.name` or a
   // span it leads in a section that names its owner, or by `r.name` for one of its owner's receivers.

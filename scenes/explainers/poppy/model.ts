@@ -1,5 +1,5 @@
-import { isRefusal, refuse } from '../../../explain/index.ts';
-import type { Refusal } from '../../../explain/index.ts';
+import { isRefusal, refuse } from '../../../explain/model.ts';
+import type { Refusal } from '../../../explain/model.ts';
 
 // Poppy (Personal Agent Protocol, draft 1.0): how a Company decides what one request from a
 // Personal Agent may do. Two proofs travel separately. The Session header (5.2) is a JWT the agent

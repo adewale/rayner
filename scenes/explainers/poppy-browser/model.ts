@@ -1,5 +1,5 @@
-import { isRefusal, refuse } from '../../../explain/index.ts';
-import type { Refusal } from '../../../explain/index.ts';
+import { isRefusal, refuse } from '../../../explain/model.ts';
+import type { Refusal } from '../../../explain/model.ts';
 import { AGENT, COMPANY, POPPY_JSON, SID, THIEF, USER_IDS, answer as verifySession, sign } from '../poppy/model.ts';
 import type { AccessToken, Scope, SessionJwt } from '../poppy/model.ts';
 
@@ -276,11 +276,15 @@ export const userToken = (scopes: readonly WebScope[], account: string = ACCOUNT
  * four steps for real, with the agent's own browser, and then ends the Session's sign-in.
  * `tokenFor` is the account of the access token sent in step 2, or null for a join without one.
  */
-export function joinEffect(before: string | null, tokenFor: string | null): { whileJoined: Visit; afterSignInEnds: Visit } {
+export function exampleJoin(before: string | null, tokenFor: string | null) {
   const loaded = load(emptyCompany(), newBrowser('agent’s browser', before));
   const token = tokenFor ? userToken(['orders:read', 'orders:write', BROWSER_SIGN_IN], tokenFor) : undefined;
   const authorized = authorize(loaded.company, authorizeRequest(AGENT, loaded.code, USER_IDS[COMPANY.domain], SID, token));
-  const joined = submit(authorized.company, loaded.browser, loaded.code);
+  return submit(authorized.company, loaded.browser, loaded.code);
+}
+
+export function joinEffect(before: string | null, tokenFor: string | null): { whileJoined: Visit; afterSignInEnds: Visit } {
+  const joined = exampleJoin(before, tokenFor);
   return { whileJoined: browse(joined.browser), afterSignInEnds: browse(endSignIn(joined.browser)) };
 }
 
@@ -427,7 +431,7 @@ export type Last =
   | { event: 'fetch'; status: number; session: boolean; token: boolean }
   | { event: 'load'; status: number; code: string }
   | { event: 'authorize'; code: string; withToken: boolean; answer: Answer }
-  | { event: 'submit'; code: string; answer: SubmitAnswer }
+  | { event: 'submit'; code: string; answer: SubmitAnswer; fresh?: SubmitAnswer }
   | { event: 'browse'; status: number; visit: Visit }
   | { event: 'forge'; code: string; answer: SubmitAnswer }
   | { event: 'phish'; code: string; declined: string; answer: SubmitAnswer };
@@ -511,8 +515,12 @@ export function next(w: World, event: JoinEvent): World | Refusal {
     case 'submit': {
       if (!w.page) return refuse('the browser has no browser-session form to submit, so it loads the page first');
       const sent = submit(w.company, w.browser, w.page);
+      // Compare first attempts from the same stamped, unused code. Only the
+      // original browser's submission advances the Company and its cookie jar.
+      const comparison = sent.answer.status === 303
+        ? { fresh: submit(w.company, newBrowser('fresh browser'), w.page).answer } : {};
       // Either way the browser leaves the form: redirected into the website, or shown an error page.
-      return { ...w, company: sent.company, browser: sent.browser, page: null, last: { event: 'submit', code: w.page, answer: sent.answer } };
+      return { ...w, company: sent.company, browser: sent.browser, page: null, last: { event: 'submit', code: w.page, answer: sent.answer, ...comparison } };
     }
     case 'browse':
       // 6: a Company that lists browser_session_endpoint is browsed only by a joined browser.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { TraceOf } from '../../../explain/testing.ts';
-import { having } from '../../../explain/index.ts';
+import { having } from '../../../explain/model.ts';
 import { assertStepState, pictureWordsAt } from '../../../explain/testing.ts';
 import { TYPED, REPLIES, repeatSearch, runSearch, raceLifetimes, racePage, raceReplay } from './model.ts';
 import type { RaceState } from './model.ts';
@@ -45,13 +45,14 @@ export async function check(trace: TraceOf<typeof LatestSearchExplainer>, values
   assert.ok(differing.meta.caption?.includes(`Without the guard you see ${a}. With it you see ${newFirst ? b : 'nothing yet'}.`));
   // Derive each cell independently from the replies seen so far, without calling the handler.
   const latest = REPLIES.find(r => r.ticket === REPLIES.length)!;
-  const arrivals = REPLIES.map((reply, i) => {
-    const seen = REPLIES.slice(0, i + 1);
+  const replies = REPLIES.toSorted((a, b) => newFirst ? b.ticket - a.ticket : a.ticket - b.ticket);
+  const arrivals = replies.map((reply, i) => {
+    const seen = replies.slice(0, i + 1);
     return { ...reply, byText: seen.findLast(r => r.query === latest.query)?.hits ?? null,
       byTicket: seen.includes(latest) ? latest.hits : null };
   });
   assertStepState(trace, 'repeat', { arrivals });
-  assert.deepEqual(arrivals, await repeatSearch(), 'both display histories match real promise replies');
+  assert.deepEqual(arrivals, await repeatSearch(replies), 'both display histories match real promise replies');
   const repeated = pictureWordsAt(trace, 'repeat').full;
   const cells = arrivals.flatMap(r => [r.ticket, r.query, r.hits, r.byText ?? '—', r.byTicket ?? '—']);
   assert.ok(repeated.includes(`Ticket. Query. Hits. By text. By ticket. ${cells.join('. ')}.`), repeated);

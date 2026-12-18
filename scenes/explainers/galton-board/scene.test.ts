@@ -19,6 +19,15 @@ test('galton-board: the bars are as tall as the model’s counts, the labels say
         return found;
       };
       seen.push(step.name);
+      if (step.name === 'orders') {
+        assert.equal((part('incoming-L') as Text).text, '2');
+        assert.equal((part('incoming-R') as Text).text, '1');
+        // The merged final L must still account for two separate histories.
+        const words = scene.familyMembers().filter((m): m is Text => m instanceof Text)
+          .sort((a, b) => b.center()[1] - a.center()[1])
+          .map(t => t.text).filter(t => /^(Last turn [LR]|[LR] [LR] [LR])$/.test(t));
+        assert.deepEqual(words, ['Last turn R', 'L L R', 'Last turn L', 'L R L', 'R L L']);
+      }
       if (step.name === 'drop') {
         // The first ball rests on the floor of the bin its rights name.
         const [x, y] = part('ball').center(), [rx, ry] = restAt(ROWS, binOf(FIRST));

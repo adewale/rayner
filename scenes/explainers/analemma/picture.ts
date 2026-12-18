@@ -1,8 +1,8 @@
 import { Circle, Group, Line, Polygon, Rectangle, VMobject, keyed } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { label } from '../../../explain/drawing.ts';
-import { date, sundial } from './model.ts';
+import { date, sundial, noon, observations, YEAR } from './model.ts';
 import type { Observation, State } from './model.ts';
 
 const ink = '#173654', sea = '#106775', amber = '#fba02d', coral = '#ad3c0b';
@@ -58,7 +58,7 @@ export function sky(s: State, c: DrawContext, samples: Observation[], sun: Obser
   return keyed(g.shift([0, -0.36]), 'camera');
 }
 
-export function dial(c: DrawContext, samples: Observation[], p: Observation) {
+export function dial(c: DrawContext, samples: Observation[], p: Observation, previous?: Observation, elapsed?: Observation[]) {
   const [u, v] = chart(p), x = 3.38;
   const g = new Group(box(x, -0.55, 6.34, 5.93, '#f0f5f5'));
   // One vertical line per ten minutes on a sundial. Zero is due south.
@@ -69,10 +69,50 @@ export function dial(c: DrawContext, samples: Observation[], p: Observation) {
   g.add(line([0.46, 0.12], [6.3, 0.12], '#beced3', 0.022),
     // A moving horizontal guide cuts the finished loop twice at the same declination.
     keyed(line([0.46, v], [6.3, v], '#98b4b5', 0.027), 'height-guide'),
-    line([x,v],[u,v],coral,0.055),
-    keyed(trail(samples, chart, sea, 0.072), 'record'),
-    keyed(new Group(keyed(dot(u, v, 0.155, amber, coral, 0.05), 'clock-sun')), 'sun:clock'),
+    line([x,v],[u,v],elapsed ? '#577486' : coral,0.055),
+    keyed(trail(samples, chart, sea, 0.072), 'record'));
+  if (elapsed) g.add(
+    keyed(trail(elapsed, chart, coral, 0.14), 'drift-arc'),
+    keyed(dot(...chart(elapsed[0]!), 0.21, '#f0f5f5', coral, 0.06), 'drift-start'));
+  g.add(keyed(new Group(keyed(dot(u, v, 0.155, amber, coral, 0.05), 'clock-sun')), 'sun:clock'),
     text(c, 'East', [1.1,-3.05]), text(c,'South',[x,-3.05]), text(c,'West',[5.65,-3.05]),
     keyed(text(c, 'Sundial  ' + sundial(p.minutes), [x, 2.84], sea), 'reading'));
+  if (previous) g.add(keyed(dot(...chart(previous), 0.18, 'none', coral, 0.05), 'previous-noon'));
   return keyed(g.shift([0, -0.36]), 'plot');
+}
+
+// Longitude on the celestial equator is right ascension. Recover its increment
+// from the difference between mean and apparent noon, four minutes per degree.
+export function strides(c: DrawContext, st: State) {
+  const clock = 360 / YEAR, p = noon(st.day, st), x = -3.42;
+  // One noon per point from 21 June to 6 August. Hold future samples at
+  // the cursor, keeping the full year and its original chart scale fixed.
+  const elapsed = Array.from({ length: 217 - 171 + 1 }, (_, i) => 171 + i < st.day ? noon(171 + i, st) : p);
+  const g = new Group(dial(c, observations(st), p, undefined, elapsed),
+    text(c, 'Clock  ' + clock.toFixed(3) + '° per day', [x, 2.52]));
+  for (const [day, y] of [[80, 0.84], [171, -1.12]] as const) {
+    const a = noon(day, st), delta = noon(day + 1, st).minutes - a.minutes;
+    const row = keyed(new Group(), 'stride-' + day);
+    const left = -5.88, scale = 1.11;
+    row.add(text(c, date(day) + '   ' + (clock - delta / 4).toFixed(3) + '° east', [x, y + 0.99], sea));
+    let prev: Vec | undefined;
+    for (let i = 0; i <= 4; i++) {
+      const b = noon(day + i, st), tick = left + i * clock * scale;
+      const at: Vec = [tick - scale * (b.minutes - a.minutes) / 4, y + scale * (b.declination - a.declination) * 0.43 - 0.16];
+      row.add(keyed(line([tick, y - 0.51], [tick, y + 0.54], '#a3bbc1', 0.042), 'tick-' + day + '-' + i));
+      if (prev) row.add(line(prev, at, sea, 0.055));
+      row.add(keyed(dot(...at, 0.107, amber, coral), 'day-' + day + '-' + i));
+      prev = at;
+    }
+    g.add(row);
+  }
+  const june = elapsed[0]!.minutes;
+  let total = june;
+  for (let i = 1; i < elapsed.length; i++) total += elapsed[i]!.minutes - elapsed[i - 1]!.minutes;
+  return g.add(text(c, 'First June step  ' + ((noon(172, st).minutes - june) * 60).toFixed(1) + ' s', [x,-2.23]),
+    dot(x - 2.55, -2.94, 0.21, '#ffffff', coral, 0.06),
+    text(c, '21 Jun   +' + june.toFixed(2) + ' min', [x + 0.25, -2.94]),
+    dot(x - 2.55, -3.65, 0.155, amber, coral, 0.05),
+    keyed(text(c, date(st.day).padStart(6, '0') + '   ' + (total >= 0 ? '+' : '') + total.toFixed(2) + ' min',
+      [x + 0.25, -3.65], coral), 'drift-total'));
 }

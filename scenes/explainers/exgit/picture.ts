@@ -3,7 +3,7 @@
 // object diagram is Mermaid, laid out by the scene's live diagram.
 import { Text, Rectangle, Group, Arrow, BraceLabel, keyed } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
-import type { Look } from '../../../explain/index.ts';
+import type { Look } from '../../../explain/drawing.ts';
 
 /** The stage's colours these pictures use: text, secondary text and the emphasis colour. */
 export type Ink = Pick<Look, 'ink' | 'soft' | 'emphasis'>;

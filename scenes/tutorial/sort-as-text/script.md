@@ -16,6 +16,9 @@
 2. Why do 2 and 25 stay in the same order when you switch rules, but 25 and 9 trade places?
    "2" is a prefix of "25" and 2 is smaller than 25. For "25" and "9", the first characters decide the text order. The digit 2 precedes 9 even though 25 is larger than 9.
 
+3. Run const a = [31, 4, 3], saved = [...a], b = a.sort(). Which variable still begins with 31? Why?
+   Only saved. The copy keeps the old order. The call changes a to [3, 31, 4] and returns the very same array as b.
+
 ## Why this explainer
 
 The first sort puts 10 between 1 and 9 by default. Inserting 100 tests whether the same prefix rule works with a longer key. Adding 25 and 2 gives the reader two comparisons to check under both rules.

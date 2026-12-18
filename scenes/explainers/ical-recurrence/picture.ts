@@ -1,5 +1,5 @@
 import { Group, Rectangle, Text, keyed } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { DTSTART, GUEST, MOVED_FROM, MASTER, counts, expand, occurrences, parseRule, short } from './model.ts';
 import type { Change, VEvent, Meeting, Week } from './model.ts';
 import { counted } from '../lib/format.ts';
@@ -100,8 +100,10 @@ export const copiesPicture = (st: { copies: CopiesState }, s: DrawContext) => {
   };
   const strip = (c: CopyState, name: string, top: number) => {
     const shown = c.meetings;
-    const n = shown.length;
-    const parts: (Text | Rectangle)[] = [text(`${name}: ${counted(n, 'meeting', { words: true })}`, WEEK, s.look.ink, [-3.6, top], 'start', 'bold')];
+    const cancelled = shown.filter(m => m.cancelled).length;
+    const attending = counted(shown.length - cancelled, 'meeting');
+    const summary = cancelled ? `${counted(cancelled, 'stored cancellation')} · ${attending} to attend` : attending;
+    const parts: (Text | Rectangle)[] = [text(`${name} · ${summary}`, WEEK, s.look.ink, [0, top], undefined, 'bold')];
     const cell = 1.14,
       gap = 0.06;
     c.weeks.forEach((w, i) => {

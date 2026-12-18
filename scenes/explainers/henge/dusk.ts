@@ -1,7 +1,7 @@
 import { Circle, Group, Line, Polygon, Rectangle, keyed } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
 import { label } from '../../../explain/drawing.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { INK } from './sky.ts';
 import { slotWidth } from './place.ts';
 import type { Dusk } from './model.ts';
@@ -65,12 +65,18 @@ export function planAt(d: Dusk, s: DrawContext) {
 }
 
 /** A fixed graph of the street-relative directions actually visited that evening. */
-export function plotAt(d: Dusk, path: Dusk[], s: DrawContext) {
+export function plotAt(d: Dusk, path: Dusk[], s: DrawContext, centre: Dusk, half: Dusk) {
   const x = 3.77, y = -2.28;
   const at = (p: Dusk): Vec => [x + 3.6 * p.horizontal, y + 1.52 * p.height];
   const g = new Group(keyed(text(s, 'Height above horizon', [x, -0.06]), 'dusk-scale'),
     box(x, -1.7, 5.25, 2.26, '#f6f3f0'), line([x, -2.8], [x, -0.59], axis), line([1.16, y], [6.38, y], axis));
   for (let i = 1; i < path.length; i++) g.add(line(at(path[i-1]!), at(path[i]!), '#c3754b', 0.055));
+  // Rings persist when the moving dot leaves a stop.
+  for (const [key, stop] of [['centre', centre], ['half', half]] as const)
+    g.add(keyed(new Circle({ radius: 0.19, fill: 'none', stroke: rim, strokeWidth: 0.045 })
+      .moveTo(at(stop)), `dusk-stop-${key}`));
+  g.add(text(s, '0 s', [3.05, -2.55]),
+    text(s, `+${Math.round((half.utc - centre.utc) / 1000)} s`, [5.38, -1.46]));
   const [u, v] = at(d);
   g.add(keyed(new Group(dot(u, v, 'dusk-plot-sun')), 'sun:plot'), text(s, 'Left     Centre     Right', [x, -3.31]));
   return keyed(g, 'dusk-plot');

@@ -103,7 +103,6 @@ export const ANIMATIONS: Record<string, (C: any) => ScheduledAnimation> = {
   GrowFromEdge: (C) => new C(new Rectangle(), [0, -1]),
   Create: (C) => new C(new Group(new Circle(), new Rectangle().shift([2, 0]))),
   AnimationGroup: (C) => new C([new FadeIn(new Circle()), new Create(new Rectangle().shift([2, 0]))], { lagRatio: 0.5 }),
-  LaggedStart: (C) => new C([new FadeIn(new Circle()), new FadeIn(new Rectangle().shift([2, 0]))]),
   Succession: (C) => { const d = new Rectangle(); return new C([new FadeIn(d), d.animate.shift([-1, -1]), new Transform(d, new Circle().shift([0, -2]))]); },
   MoveAlongPath: (C) => new C(new Dot(), new Line([-2, 0], [2, 1])),
   PulseAlongPath: (C) => new C(new Dot(), new Line([-2, 0], [2, 1])),

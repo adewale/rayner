@@ -4,7 +4,7 @@ import { SetState } from '../explain/state.ts';
 import { card } from '../explain/drawing.ts';
 import { isFurniture } from '../explain/stage.ts';
 import assert from 'node:assert/strict';
-import { Scene, MoveAlongPath, Group, Rectangle, Circle, Dot, Line, Text, FadeIn, AnimationGroup, LaggedStart, Succession, linear, keyed } from '../src/index.ts';
+import { Scene, MoveAlongPath, Group, Rectangle, Circle, Dot, Line, Text, FadeIn, AnimationGroup, Succession, linear, keyed } from '../src/index.ts';
 import { GrowFromEdge, PulseAlongPath } from '../extras/index.ts';
 import { StringSink, toSvgString } from '../src/svg.ts';
 import { NullSink, renderFrame } from '../src/timeline.ts';
@@ -202,10 +202,10 @@ test('extracted animations compose in nested schedules and preserve every seeked
       const bar = new Rectangle().shift([-3, 0]), token = new Dot(), route = new Line([0, 0], [3, 0]);
       const label = new Text('travel').shift([0, 2]);
       await this.step('effects');
-      await this.play(new LaggedStart([
+      await this.play(new AnimationGroup([
         new GrowFromEdge(bar, DOWN, { runTime: 0.4 }),
         new AnimationGroup([new PulseAlongPath(token, route, { runTime: 0.6 }), new FadeIn(label, { runTime: 0.6 })]),
-      ]));
+      ], { lagRatio: 0.2 }));
       await this.play(new SetState(this, { done: true }));
       await this.step('end'); await this.wait(0.1);
     }

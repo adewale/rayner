@@ -22,8 +22,13 @@ export async function check(trace: Trace, values: Record<string, string>): Promi
   const renamed = repo.tree([['100644', 'greeting.txt', hello]]);
   const commit = repo.commit({ tree: renamed, parents: [c1], author: AUTHOR, message: 'second\n' });
   assertStepState(trace, 'rename', { rows: [
-    { file: 'hello.txt', blob: hello, tree: t1, commit: c1 },
-    { file: 'greeting.txt', blob: hello, tree: renamed, commit },
+    { file: 'hello.txt', mode: '100644', blob: hello, tree: t1, commit: c1 },
+    { file: 'greeting.txt', mode: '100644', blob: hello, tree: renamed, commit },
+  ] });
+  const chmod = repo.tree([['100755', 'hello.txt', hello]]);
+  assertStepState(trace, 'mode', { rows: [
+    { file: 'hello.txt', mode: '100644', blob: hello, tree: t1, commit: c1 },
+    { file: 'hello.txt', mode: '100755', blob: hello, tree: chmod, commit: repo.commit({ tree: chmod, parents: [c1], author: AUTHOR, message: 'second\n' }) },
   ] });
   // The browser checks that the entire panel is visible. Read back the highlighted
   // entry and both hex ids independently, including all digits after each short name.

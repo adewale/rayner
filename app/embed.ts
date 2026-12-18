@@ -1,3 +1,4 @@
+import { mountEssay, essayKey } from './embed-essay.ts';
 import { StateScope, wait } from './embed-scope.ts';
 import { traceRun, isHex, canonicalJson, STAGE_BOX } from '../src/internal.ts';
 import type { Palette } from '../src/index.ts';
@@ -5,8 +6,10 @@ import { withSettings } from '../explain/testing.ts';
 import { bindSnapshots, settingsProblem, stepQuery, PAGE_QUERY, pictureChange, pictureHtml, pictureSummary, stepWords, paletteOf, paperOf, offPath, liveBase, liveSteps, runLive, predictionsOf } from '../explain/internal.ts';
 import type { Live, Prediction, LiveDraw, LivePlace, LiveRun, LogStart } from '../explain/internal.ts';
 import { StopScene } from '../src/internal.ts';
-import { afterMoves, prepareInterval, resolveSettings } from '../explain/internal.ts';
-import type { ExplainerClass, Settings, SnapshotStore } from '../explain/index.ts';
+import { sampler } from './embed-sample.ts';
+import { resolveSettings } from '../explain/internal.ts';
+import type { ExplainerClass, Settings } from '../explain/index.ts';
+import type { SnapshotStore } from '../explain/testing.ts';
 import { livePlaces, playerTrace, playerDerived } from './embed-trace.ts';
 import type { PlayerStep, PlayerTrace } from './embed-trace.ts';
 import { playerProperties } from './embed-style.ts';
@@ -21,7 +24,7 @@ import { Lru } from './embed-lru.ts';
 import type { WatchReading } from '../explain/internal.ts';
 import { watchText, watchHeading, chromeFor, descriptionsLang } from './embed-strings.ts';
 import { HOME, SHARE_META, SHARE_STEPS_META, shareable } from './embed-share.ts';
-import { storyIndices, adjacentStep } from './embed-steps.ts';
+import { storyIndices, adjacentStep, playsNext } from './embed-steps.ts';
 import { SENT, acceptedLogEnd, eventLabel, decodeLog, encodeLog, exploreAndClose, outcomes } from './embed-live.ts';
 import type { Exploration, ExploreAction } from './embed-live.ts';
 
@@ -71,6 +74,18 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   // explain/words.ts has the language (else they are English and marked so).
   const lang = Source.meta?.lang ?? 'en',
     t = chromeFor(lang);
+  const modeKey = essayKey(Source);
+  if (params.get(modeKey) === 'essay') {
+    const request: Settings = Object.fromEntries((Source.settings ?? [])
+      .filter(s => params.has(s.id)).map(s => [s.id,params.get(s.id)!]));
+    let settings: Settings, notice = '';
+    try { settings = resolveSettings(Source, request); }
+    catch (error) { settings = resolveSettings(Source); notice = t.fallback(settingsProblem(error)); }
+    const record = (choice: Settings) => scenarioRun(canonicalJson(choice), withSettings(Bound, choice));
+    mountEssay(root, Source, settings, await record(settings), notice, record);
+    reportHeight(root);
+    return;
+  }
   let values: Settings,
     trace: PlayerTrace,
     wanted: Settings | undefined,
@@ -342,6 +357,8 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   sayHint();
   coarse.addEventListener('change', sayHint);
   foot.append(mark, hint);
+  const essay = el('a', t.essay, 'essay-link');
+  if (window.parent === window) head.append(essay);
   const wayOut = el('a', t.open, 'open');
   wayOut.target = '_blank';
   wayOut.rel = 'noopener';
@@ -733,11 +750,16 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     return url;
   }
   function link(push: boolean, log = sentLog()) {
+    // A deep link can arrive before the live machine has replayed its events.
+    // Use the requested log for both destinations, then correct it if replay refuses a move.
     const url = urlFor(false, log);
-    if (!push && url.href === location.href && wayOut.href === urlFor(true).href) return;
+    const reading = urlFor(true, log);
+    if (!push && url.href === location.href && wayOut.href === reading.href) return;
     // Re-showing the step already in the address bar adds no history entry Back would have to skip.
     (push && url.href !== location.href ? history.pushState : history.replaceState).call(history, null, '', url);
-    wayOut.href = urlFor(true).href;
+    wayOut.href = reading.href;
+    reading.searchParams.set(modeKey, 'essay');
+    essay.href = reading.href;
   }
   const mainIndices = () => storyIndices(trace.steps);
   const firstMain = () => mainIndices()[0] ?? 0;
@@ -1186,7 +1208,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     }
     return found;
   }
-  let interval: { step: PlayerStep; sample: ReturnType<typeof prepareInterval> } | undefined;
+  let interval: { step: PlayerStep; sample: ReturnType<typeof sampler> } | undefined;
   /**
    * `step`'s resting picture with `log` sent to its machine, drawn into `container` (the most recent
    * `KEPT_PICTURES` DOM copies are kept). With no log the recorded drawing is enough.
@@ -1194,15 +1216,8 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
    */
   function restingPicture(at: Entry, step: PlayerStep, now: LiveNow | null, log: readonly string[], container: HTMLElement, scope: StateScope): Promise<SceneStateLike | undefined> {
     if (offset) {
-      const frame = offset;
-      const sample = async () => {
-        if (step.meta.raynerMoveCount) return afterMoves(at.Scene, step.step, frame);
-        if (interval?.step !== step) interval = { step, sample: prepareInterval(at.Scene, step.step) };
-        const draw = await interval.sample;
-        scope.signal.throwIfAborted();
-        return draw(frame);
-      };
-      return sample().then(async scene => {
+      if (interval?.step !== step) interval = { step, sample: sampler(at.Scene, step) };
+      return interval.sample(offset).then(async scene => {
         scope.signal.throwIfAborted();
         // The heading belongs to the destination. Even on a wide screen it
         // can give away a result that has not yet happened in this picture.
@@ -1412,9 +1427,9 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     if (offset) return show(selected);
     const target = adjacentStep(trace.steps, selected, 1);
     if (target === selected) return;
-    revealStage();
     // A source run cannot animate across omitted reference steps without flashing them.
-    if (reduced() || target !== selected + 1) return show(target);
+    if (reduced() || !playsNext(trace.steps, selected, target)) return show(target);
+    revealStage();
     offset = 0;
     select(target);
     explored({ kind: 'leave' });
@@ -1551,7 +1566,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   /** Once the reader is on a step, run the scene to the next one, so Next starts at once. */
   function primeNext(at: Entry) {
     const index = adjacentStep(at.trace.steps, selected, 1), scope = playback.scope;
-    if (index === selected || index >= at.trace.steps.length || reduced()) return;
+    if (reduced() || !playsNext(at.trace.steps, selected, index)) return;
     void scope.run(function* () {
       yield* wait(new Promise<void>(r => setTimeout(r)));
       const run = prepare(at, index);

@@ -25,6 +25,8 @@ test('the Mermaid explainer’s check answers are what the pinned verifier repor
     return { ok: r.ok, warnings: (r.warnings ?? []).map((w) => `${w.code} ${(w as { edge?: string }).edge}`) };
   };
   const [undeclared, second, rectangle, single] = scriptMeta.questions!;
+  // Sending both branches to Reply passes a hit-only test and still misses the lookup.
+  assert.deepEqual(report('graph LR\nA{Cached} -->|yes| B[Reply]\nA -->|no| B'), { ok: true, warnings: [] });
   // Both edges labelled yes: the verifier does not compare what labels say (no longer a check question; the claim stands).
   assert.deepEqual(report('graph LR\nA{Cached} -->|yes| B[Reply]\nA -->|yes| C[Database]'), { ok: true, warnings: [] });
   // A node used only as an edge's target: Mermaid creates it as a rectangle labelled with its id.
@@ -84,6 +86,11 @@ test('the two hit tests keep their own edges after either edit and refuse a swap
       const views = scene.mobjects.filter((m): m is View => 'draw' in m && typeof m.draw === 'function');
       const sources = (scene as InstanceType<typeof MermaidExplainer>).state.sources;
       for (const slot of ['wrong', 'right'] as const) {
+        const summary = scene.find('mermaid-report-' + slot)!;
+        assert.equal(summary.children.length, 2, 'tool output and task tests have separate panels');
+        const [tool, tests] = summary.children;
+        assert.ok(tool!.box()![1] > tests!.box()![3]);
+        assert.ok(tests!.box()![1] >= -4.5);
         const diagram = views.filter(v => v.current.find(slot + ':A'));
         assert.equal(diagram.length, 1);
         const edges = diagram[0]!.current.family().map(m => m.key).filter(k => k?.startsWith(slot + ':edge:'));

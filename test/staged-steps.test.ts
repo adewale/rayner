@@ -5,16 +5,18 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Scene, Group, Line, Text, FadeIn, keyed, renderFrame, toSvgString } from '../src/index.ts';
-import { stage, TraceSink, assertStepState } from '../explain/testing.ts';
-import { measure } from '../explain/collection.ts';
+import { Scene, Group, Rectangle, Line, Text, FadeIn, keyed, renderFrame, toSvgString } from '../src/index.ts';
+import { stage, measure, TraceSink, assertStepState } from '../explain/testing.ts';
 import { machinesOf } from '../explain/machine.ts';
 import { openingOf, emphasisOf } from '../explain/look.ts';
 import { production } from '../scenes/explainers/lib/production.ts';
-import { explain, Machine, refuse, type AnimationPolicy, type Representation } from '../explain/index.ts';
+import { explain } from '../explain/index.ts';
+import { Machine, type AnimationPolicy, type Representation } from '../explain/drawing.ts';
+import { refuse } from '../explain/model.ts';
 import { afterMoves, prepareInterval } from '../explain/internal.ts';
 import { liveSteps, runLive } from '../explain/live.ts';
-import type { StagedStep, DrawContext } from '../explain/index.ts';
+import type { StagedStep } from '../explain/index.ts';
+import type { DrawContext } from '../explain/drawing.ts';
 import { FanSink, ViewSink, KeySink, restingTextProblems } from '../tools/lib/explain-check.ts';
 
 const words = (s: DrawContext, n: number) => new Group(new Text(`count ${n}`, { fontSize: 0.5, color: s.look.ink, shaping: s.shaping }));
@@ -1465,5 +1467,129 @@ test('a specialist can add an engine animation to one stop without writing anoth
     assert.deepEqual(step.after, { count: 2 });
     assert.deepEqual((step.derived!.picture as { entries: { what: string }[] }).entries.map(e => e.what),
       ['Two units together']);
+  }
+});
+
+test('a plain observation follows guided events without replacing the model with its labels', async () => {
+  const read = ({ used }: { used: number }) => ({ Free: 3 - used, Full: used === 3 });
+  assert.deepEqual(read({ used: 1 }), { Free: 2, Full: false });
+  const Lesson = explain({
+    model: () => ({ used: 1 }), draw: read,
+    events: ['take'] as const, next: ({ used }) => ({ used: used + 1 }),
+    narrative(say) {
+      say('one', { title: 'One taken', caption: 'Two empty seats.' });
+      say('three', { title: 'Full', send: ['take', 'take'], caption: 'Every seat is taken.' });
+    },
+  });
+  const sink = new TraceSink();
+  const scene = await new Lesson(sink).run();
+  assert.deepEqual(sink.steps().map(s => s.after), [{ used: 1 }, { used: 3 }]);
+  const parts = scene.familyMembers().filter(m => m instanceof Text).map(m => [m.key, m.text]);
+  assert.ok(parts.some(([key, text]) => key === 'value:Free' && text === '0'));
+  assert.ok(parts.some(([key, text]) => key === 'value:Full' && text === 'true'));
+});
+
+test('the names of parts survive a change of order and determine which objects move', async () => {
+  const Lesson = explain({
+    model: () => ({ x: -2 }),
+    draw: ({ x }) => {
+      const still = new Text('still').moveTo([0, 1]), moving = new Text('moving').moveTo([x, -1]);
+      return x < 0 ? { still, moving } : { moving, still };
+    },
+    narrative(say) {
+      say('left', { title: 'Start', caption: 'Start left.' });
+      say('right', { title: 'Finish', change: { x: 2 }, caption: 'Move only the lower word.' });
+    },
+  });
+  let crossed = false;
+  await new Lesson({ async frame(scene) {
+    if (scene.currentStep?.name !== 'right') return;
+    for (const m of scene.familyMembers()) {
+      if (m.key === 'still') assert.ok(Math.abs(m.center()[0]) < 1e-6);
+      if (m.key === 'moving' && Math.abs(m.center()[0]) < 1) crossed = true;
+    }
+  } }).run();
+  assert.ok(crossed);
+});
+
+test('a reading cannot give two names to one part, mix parts and values or report nonfinite numbers', async () => {
+  const one = new Rectangle(), child = new Rectangle(), nested = new Group(child);
+  for (const draw of [() => ({ a: one, b: one }), () => ({ nested, child }), () => ({ a: new Text('x'), b: 2 }),
+    () => ({ a: keyed(new Text('test'), 'b') }), () => ({ a: Infinity }), () => new Date(),
+    () => Object.fromEntries(Array.from({ length: 12 }, (_, i) => [String(i), i]))]) {
+    const Bad = explain({
+      model: () => ({ x: 1 }), draw: draw as () => Record<string, number>,
+      narrative(say) { say('bad', { title: 'Broken', caption: 'Invalid observation.' }); },
+    });
+    await assert.rejects(new Bad(new TraceSink()).run(), /draw\(\):/);
+    assert.equal(one.key, undefined);
+    assert.equal(child.parent, nested);
+  }
+});
+
+test('facts are read once and two automatically positioned tables cannot obscure each other', async () => {
+  let reads = 0;
+  const facts = () => {
+    let local = 0;
+    return { get Seats() { reads++; return ++local === 1 ? 3 : Infinity; } };
+  };
+  const narrative = (say: (id: string, step: { title: string; caption: string }) => void): undefined => {
+    say('capacity', { title: 'Capacity', caption: 'Three seats.' });
+  };
+  const Single = explain({ model: () => ({}), draw: facts, narrative });
+  const scene = await new Single(new TraceSink()).run();
+  assert.ok(reads > 0);
+  assert.ok(scene.familyMembers().some(m => m instanceof Text && m.text === '3'));
+  const Double = explain({ model: () => ({}), draw: [facts, () => ({ Free: 1 })], narrative });
+  const Local = explain({ narrative(say) {
+    say('two', { title: 'Two', caption: 'Two tables.', draw: [facts, () => ({ Free: 1 })] });
+  } });
+  const Later = explain({
+    model: () => ({ used: 1 }), events: ['take'] as const, next: () => ({ used: 2 }),
+    draw: [facts, ({ used }) => used === 1 ? new Rectangle() : { Free: 1 }],
+    narrative(say) { say('two', { title: 'Two', caption: 'Two tables.', send: ['take'] }); },
+  });
+  for (const Lesson of [Double, Local, Later])
+    await assert.rejects(new Lesson(new TraceSink()).run(), /combine named facts/);
+});
+
+test('compared readings follow row and case names through a reorder and leave on cue', async () => {
+  const Story = explain({
+    model: () => ({ count: 1 }),
+    draw: ({ count }) => ({ Count: count }),
+    narrative(say) {
+      say('one', { title: 'One', caption: 'One item.' });
+      say('two', { title: 'Two', caption: 'Same facts, different order.',
+        draw: ({ count }) => {
+          const small = { Used: count, Free: 2 - count }, large = { Free: 4 - count, Used: count };
+          return count === 1 ? { Small: small, Large: large } : { Large: large, Small: small };
+        },
+      });
+      say('more', { change: { count: 2 }, title: 'More', caption: 'One more item.' });
+      say('end', { draw: ({ count }) => ({ Count: count }), title: 'End', caption: 'Keep the count.' });
+    },
+  });
+  const seen: unknown[] = [];
+  await new Story({ skipUntil: Infinity, async frame() {}, async stepEnd(scene, step) {
+    const names = ['Small','Large'].map(c => scene.find('value:' + JSON.stringify(['Free', c])));
+    seen.push([step.name, ...names.map(m => m instanceof Text ? m.text : undefined)]);
+    if (names[0] && names[1]) assert.equal(names[0].center()[1], names[1].center()[1]);
+  }}).run();
+  assert.deepEqual(seen, [['one',undefined,undefined], ['two','1','3'], ['more','0','2'], ['end',undefined,undefined]]);
+});
+
+test('a comparison cannot silently omit a field, compare a nonfinite value or hide an oversized case', async () => {
+  const invalid: Record<string, Record<string, number | string>>[] = [
+    { A: { Wins: 1 }, B: { Losses: 1 } },
+    { A: { Wins: 1 }, B: { Wins: Infinity } },
+    { A: { Wins: 1 }, B: { Wins: 'X'.repeat(120) } },
+    { A: { Wins: 1 }, B: { Wins: 1, More: 0 } },
+  ];
+  for (const reading of invalid) {
+    const Story = explain({
+      model: () => ({}), draw: () => reading,
+      narrative(say) { say('bad', { title: 'Bad', caption: 'Broken comparison.' }); },
+    });
+    await assert.rejects(new Story(new TraceSink()).run(), /draw\(\):/);
   }
 });

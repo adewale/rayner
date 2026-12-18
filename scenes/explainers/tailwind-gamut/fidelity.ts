@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import type { Trace } from '../../../explain/testing.ts';
 import { assertStepState, assertSteps } from '../../../explain/testing.ts';
 import { idsOf } from '../../../test/lib/steps.ts';
-import { SHADES, rows, summarize } from './model.ts';
+import { SHADES, cssMap, edge, rows, summarize } from './model.ts';
 import type { Shade } from './model.ts';
 
 /** Every scenario's step state equals the gamut model's answers for that shade and screen. */
@@ -16,7 +16,13 @@ export function check(trace: Trace, values: Record<string, string>): void {
 
   assert.equal(trace.steps.find(s => s.step === 'two-colours')!.meta.predict?.answer, 'cyan');
   assertStepState(trace, 'two-colours', { pair: all.filter(r => r.family === 'lime' || r.family === 'cyan')
-    .map(r => [r.family, r.C.toFixed(3), r.srgb.toFixed(3)]) });
+    .map(r => [r.family, r.C.toFixed(3), edge(r.L, r.h, 'srgb').toFixed(6)]) });
+  const requested = all.find(row => row.family === sum.mostOfSrgb.family)!;
+  const substitute = cssMap(requested.L, requested.C, requested.h, 'srgb');
+  const reading = ({ L, C, h }: typeof substitute) => ({
+    chroma: C.toFixed(6), lightness: `${(L * 100).toFixed(1)}%`, hue: `${h.toFixed(1)}°`, limit: edge(L, h, 'srgb').toFixed(6),
+  });
+  assertStepState(trace, 'reader-display', { original: reading(requested), replacement: reading(substitute) });
   assertStepState(trace, 'srgb-edge', { palette: all.map((r) => [r.family, r.L, r.C, r.h]), srgbEdge: all.map((r) => r.srgb) });
   assert.equal(trace.steps.find(s => s.step === 'palette')!.meta.predict?.answer, shade === '300' ? 'Yes' : 'No');
   assertStepState(trace, 'palette', { outsideSrgb: sum.outsideSrgb, furthest: sum.furthest });

@@ -1,7 +1,7 @@
 import { AnimationGroup, Succession, Text } from '../../../src/index.ts';
 import type { Animation } from '../../../src/index.ts';
 import { explain } from '../../../explain/index.ts';
-import type { Choreography } from '../../../explain/index.ts';
+import type { Choreography } from '../../../explain/drawing.ts';
 import { POPPY_STAGE, storyStates, beats, flight } from '../lib/poppy-kit.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
 import { STEPS, TABLE_EVENTS, LINES, activeOf, authorOf, roleOf, bound, next, openDirectOf, start } from './model.ts';
@@ -151,9 +151,9 @@ export default explain({
       ...(authorOf('agent') !== authorOf('you') ? ['author.type'] : []),
     ];
     say('open', { send: [STEPS[0]],
-      title: `Who wrote “${LINES.cold}”?`,
+      title: `Who started the return?`,
       line: 'Compare two ways to open the same conversation.',
-      caption: `Your agent opens with “${LINES.cold}” You could have typed the very same words. Both messages would come from your side of the table. In Poppy, the Personal Agent Protocol, a 201 tells us the conversation opened. To learn who spoke we need to look inside the message.`,
+      caption: `“${LINES.cold}” That’s the first line in the shop’s chat history. Did you type it yourself, or did an AI ask on your behalf? The words could be identical. Either way, the shop would send back 201 to say it created the conversation.\n\nIn this exchange your agent wrote the opening line. The 13 November 2026 draft of Poppy, the Personal Agent Protocol, gives the shop a way to tell.`,
       predict: {
         prompt: 'Which field changes when the writer switches from your agent to you?',
         options: ['role', 'author.type', 'Both'],
@@ -165,15 +165,15 @@ export default explain({
     const question = after.find(w => w.said?.line === 'size')!.said!;
     const confirmation = after.find(w => w.said?.line === 'confirm')!.said!;
     say('read', { send: [STEPS[1]], live: true,
-      title: 'Read the two marks',
+      title: 'Same side, different writer',
       line: `The offer has role ${roleOf(offer.speaker)} and author.type ${authorOf(offer.speaker)}.`,
-      caption: `The role names the side. For both copies it is ${roleOf('you')}. The second mark, author.type, identifies the writer. Your copy says ${authorOf('you')} and your agent’s says ${authorOf('agent')}. Now compare the two AIs. The shop’s reply keeps author.type set to agent and changes role to company. ${this.answer}.`,
+      caption: `The first message has role ${roleOf("you")}. That means it came from your side. If you had typed it yourself, author.type would say ${authorOf("you")}. Here it says ${authorOf("agent")}.\n\nThe shop replies “${LINES[offer.line]}” Both writers are AIs, so both messages have author.type agent. This time the role is company.\n\n${this.answer}.`,
     });
 
     say('person', { send: STEPS[2],
       title: 'Alex takes over at the shop',
       line: `“${LINES[question.line]}” has role ${roleOf(question.speaker)} and author.type ${authorOf(question.speaker)}.`,
-      caption: 'While the shop looks for a person, its AI can still reply. Had nobody been free, the AI would explain why. When Alex joins, responder changes to human. Compare Alex’s message with the AI’s. Both have role company. Now Alex wants to speak directly to you.',
+      caption: `Faced with a $70 upgrade, your agent asks for a person. The shop’s AI can still reply while it looks for someone. Had nobody been free, it would have explained why.\n\nAlex joins. The shop changes its responder to human. “${LINES[question.line]}” The message still has role company. Alex would like you to answer in person.`,
       predict: {
         prompt: 'Will that invitation alone open a Direct Conversation?',
         options: ['Yes', 'No'], answer: openDirectOf(after.find(w => w.invited)!) ? 'Yes' : 'No',
@@ -183,34 +183,44 @@ export default explain({
     say('invite', { send: [STEPS[3]],
       title: 'Alex can ask. You can decline.',
       line: 'The invitation lands with your agent.',
-      caption: 'The shop cannot seat you at the table. It can only add a user_requested event with a reason. The four conversation fields stay unchanged. Your agent asks whether you want to talk and can decline on your behalf.',
+      caption: 'Can the shop put you straight through to Alex? It can only add a user_requested event with Alex’s reason for wanting to speak to you. You’re still out of the chat. Your agent can carry on without you, or ask if you want to join.',
     });
 
     say('direct', { send: STEPS[4],
       title: 'You agree to a second conversation',
       line: 'Only your agent can open it.',
-      caption: 'The smaller table is a Direct Conversation linked to the first. You speak for yourself and your agent can observe. The specialist asks you the same question about size that Alex asked your agent. The shop keeps the earlier history. A new message at the first table now gets 409 direct_conversation_open.',
+      caption: 'You say yes. Your agent opens a Direct Conversation linked to the original. The shop keeps the earlier history. A specialist joins and asks you the same question Alex asked your agent.\n\nYour agent can follow along. If it tries to send another message to the original conversation, the shop replies 409 direct_conversation_open. That conversation has to wait.',
     });
 
-    say('words', { send: STEPS[5],
-      title: '“Medium, please.” Who wrote that?',
+    say('words', { send: [STEPS[5][0]],
+      title: '“Medium, please.”',
+      line: 'Which field distinguishes you from your agent?',
+      caption: 'You type the answer yourself. Your agent forwards it unchanged, with role user and author.type human. In Poppy only your own words count as yours. A translation or summary by the agent would carry the agent mark, even if it captured your meaning perfectly.',
+      predict: {
+        prompt: 'A specialist takes over from the shop’s AI and repeats its line. Which field changes?',
+        options: ['role', 'author.type', 'Both'], answer: 'author.type',
+      },
+    });
+
+    say('confirmation', { send: [STEPS[5][1]],
+      title: 'Two humans, one on each side',
       line: `The specialist replies “${LINES[confirmation.line]}” Whose role is company?`,
-      caption: 'You typed “Medium, please.” The specialist wrote the confirmation on the table. Both messages carry the human mark. The role changes from user to company. A summary written by your agent carries the agent mark, even if it says exactly the same thing. In this protocol only your own words count as yours. An unknown author type is treated as AI.',
+      caption: `“${LINES[confirmation.line]}” The specialist wrote that confirmation. Both your message and the reply carry the human mark. The change from role user to role company tells us who asked for the medium and who confirmed it. An unfamiliar author type gives the reader no such assurance of a human writer. Poppy treats it as AI.`,
     });
 
     say('owner', {
-      title: 'Who may continue this conversation',
+      title: 'Could someone else pick up the chat?',
       kind: 'detail',
       line: 'A mismatch looks like no conversation at all.',
       caption:
-        'Suppose the Company Agent had needed your account. It adds an authorization event; your agent signs you in and carries on in the same conversation with an access token. From then on the conversation belongs to agent.example, User ID usr_Q7c1vK and account A, whatever Session asks. Signed out, the agent gets a challenge to sign in again. Another User ID, or account B, gets 404, as if it did not exist.',
+        'Suppose the shop had needed your account. It could request authorization in the same conversation. Once your agent presents a token for account A, the chat belongs to that agent (agent.example), your User ID (usr_Q7c1vK) and account A.\n\nYour agent can return on a new visit, called a Session. If signed out, it gets a request to sign in again. A different User ID or account B gets 404, as though the chat didn’t exist.',
       shown: { owner: true },
     });
 
     say('close', { send: [STEPS[6]], live: true,
       title: 'The original conversation resumes',
       line: 'A closed chat can still have an exchange in progress.',
-      caption: 'Your agent waits for the reply before closing the small table, since a close can drop an unprocessed message. Closing the chat leaves the exchange intact. A person can enter or leave the discussion without changing sides. Keeping the side and the writer separate lets the shop follow who actually spoke.',
+      caption: 'Closing too soon could drop a message before the shop handles it. Your agent waits for the reply to finish, then closes the Direct Conversation. The original chat resumes. The exchange can still be in progress.\n\nRead the first two messages from your side together. “Return jacket 1042.” “Medium, please.” Both came from the user side. You wrote the second one yourself. That’s why each message needs its own record of who wrote it.',
       shown: {},
     });
   },

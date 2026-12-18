@@ -129,7 +129,7 @@ export function trial(): StagedStep<{ groups: string[][] }> {
     id: 'trial',
     title: 'Would a visible Undo button help?',
     line: 'Run the same task with two new groups. Neither outcome is known.',
-    caption: 'Randomly assign new users to the two versions. Give identical instructions, then compare the fraction who abandon Undo. If only the button group gets training, a better result could come from training. The six original sessions give us a reason to test this change, but no result for either new group.',
+    caption: 'Give one group the menu and another the same menu plus a visible Undo button. Assign new users to these groups at random. Give identical instructions, then compare the fraction who abandon Undo. If only the button group gets training, a better result could come from training. The six sessions tell us where people struggled. We need the comparison to learn whether the button helps.',
     example: { groups: [['A', 'Menu only', 'Unknown'], ['B', 'Menu + button', 'Unknown']] },
     draw: (st, s) => table(s, ['Group', 'Undo', 'Gave up'], st.groups, {
       key: 'trial', columns: [-5.3, 0, 5.3], at: [0, 2], gap: 1.6,

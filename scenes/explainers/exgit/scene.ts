@@ -1,15 +1,12 @@
-import type { Diagram } from '../../../explain/index.ts';
-import type { CodeBlock } from '../../../explain/drawing.ts';
+import type { Diagram, CodeBlock, DiagramPicture, DrawContext, Side } from '../../../explain/drawing.ts';
 import type { Arrow, BraceLabel, Group, Text } from '../../../src/index.ts';
 import type { Scene } from '../../../src/index.ts';
 import type { Evidence, Box } from '../../../src/index.ts';
-import { table } from '../../../explain/drawing.ts';
+import { table, regionBox } from '../../../explain/drawing.ts';
 import { FadeOut } from '../../../src/index.ts';
-import { explain } from '../../../explain/index.ts';
-import { studio } from '../lib/production.ts';
-import { setting, regionBox, having } from '../../../explain/index.ts';
-import type { DiagramPicture, DrawContext, Side } from '../../../explain/index.ts';
-import type { View } from '../lib/production.ts';
+import { explain, setting } from '../../../explain/index.ts';
+import { studio, type View } from '../../../explain/testing.ts';
+import { having } from '../../../explain/model.ts';
 import { type Repo, parseTree } from './model.ts';
 import { objectLines, secondCommit } from './objects.ts';
 import { short, blobCells, blobIdRow, rowWords, hashArrow, abbrevBrace, commitRows, sharedBlob, idLabel, changedId, pairCounts } from './picture.ts';
@@ -108,37 +105,35 @@ export default explain({
       all = [...header, ...object.bytes];
     say('blob', {
       render: paintBlob,
-      title: `Git hashes ${all.length} bytes to name this blob`,
+      title: `Where is hello.txt in these ${all.length} bytes?`,
       line: 'Does a complete snapshot require another copy of the files?',
-      caption: `A blob holds a file’s contents. Count the five letters of hello and the newline. That explains the length in the header “blob ${object.bytes.length}”. A zero byte separates it from the contents. Git feeds all ${all.length} bytes to SHA-1 to get the id starting ${short(hello)}. The name hello.txt is missing. Git needs another object to connect this content to a name.` });
+      caption: `Change one file in a project of a thousand. If each commit preserves a complete snapshot, must Git copy the other 999?\n\nStart with hello.txt. The five letters “hello” and a newline make a ${object.bytes.length}-byte blob. Git puts “blob ${object.bytes.length}” and a zero byte in front. In this repository it hashes all ${all.length} bytes with SHA-1. The resulting id begins ${short(hello)}. Where did the filename go?` });
     say('tree', {
       render: paintTree,
       title: 'A tree gives those bytes a name',
       line: 'The name hello.txt is in the tree entry, not in the blob.',
-      caption: 'Git stores mode 100644, the name hello.txt, a zero byte and the blob’s 20-byte id. Different trees can name the same blob without copying it. The labels “blob” and “sha1” identify the blob’s id and the tree’s own hash. Read each as seven hex digits followed by 33 on the next line.' });
+      caption: `A tree describes a directory. Its entry for this file starts with 100644, the mode for a regular file that isn’t executable. Next come hello.txt, a zero byte and the blob’s 20-byte id.\n\nThink of making a second entry for copy.txt with the same id. You’d have two names and just one set of contents.` });
     say('commit', {
       render: paintCommit,
-      title: 'A commit names a tree; a branch names a commit',
+      title: 'How main leads back to hello.txt',
       line: 'main → commit → tree → blob: each holds the next one’s id.',
       predict: {
         prompt: `You ${add ? 'add world.txt' : 'edit hello.txt'}. Will the new tree still name the original hello blob?`,
         options: ['Yes', 'No'],
         answer: reused ? 'Yes' : 'No',
       },
-      caption: 'The branch main holds a commit’s id, and that commit names a tree. Following the references reaches the snapshot’s file names and contents. The commit describes the whole snapshot by naming objects that other commits can name too, without holding any file’s bytes itself.' });
+      caption: `The branch named main holds the id of a commit. The commit records the id of the root tree. Look up hello.txt in that tree and you get the id of the blob. Now you can read all six bytes.\n\nMake a second commit. This time ${add ? 'add world.txt' : 'edit hello.txt'}. Will the original blob still be part of the snapshot?` });
     // ── change: a second commit writes only what is new ────────────────
     const mainMove = `${short(c1)} → ${short(c2)}`;
     say('change', {
       render: paintChange,
-      title: reused
-        ? `Answer: yes. Tree two names blob ${short(hello)} again`
-        : `Answer: no. A new blob, a new tree and a new commit`,
+      title: reused ? `Tree two names blob ${short(hello)} again` : 'A change to hello.txt reaches the commit',
       line: reused
         ? `${written.length} new objects: world’s blob, tree two and commit two.`
         : 'Changed bytes change every id above them.',
       caption: reused
-        ? `${answer}. Compare hello.txt in the two rows. Both point to ${short(hello)}. The new tree adds world.txt, so Git writes its blob, the new tree and the new commit. Both snapshots share the original hello blob. The arrow from main still points to ${short(c1)}.`
-        : `${answer}. Compare hello.txt in the two rows. The name stays the same, but the blob changes from ${short(hello)} to ${short(nextBlob!)}. The new blob id changes the tree, and its id changes the commit. The arrow from main still points to ${short(c1)}.` });
+        ? `Both trees point to ${short(hello)} for hello.txt. The second tree also needs an entry for world.txt. Git writes three objects here, the new file’s blob, the tree and a commit naming that tree.\n\n${answer}. There’s still one loose end. The branch main points to the first commit, ${short(c1)}.`
+        : `The name stays the same, but the blob id changes from ${short(hello)} to ${short(nextBlob!)}. The new id changes the tree’s bytes. Its new id goes into the commit. That makes three new objects.\n\n${answer}. The branch main still points to the first commit, ${short(c1)}.` });
     // ── head: the branch moves; HEAD follows it ─────────────────────────
     const renamed = secondCommit('rename');
     say('head', {
@@ -149,7 +144,7 @@ export default explain({
       },
       title: 'Moving main to commit two changes one reference',
       line: `main moves ${mainMove}. Both commit rows stay the same.`,
-      caption: `Commit two already existed while main named commit one. Follow HEAD through main to ${short(c2)}. The branch now selects the second snapshot without copying a file. Its parent link still reaches ${short(c1)}. Compression on disk is a separate question.` });
+      caption: `To finish the commit, Git updates main to ${short(c2)}. HEAD names main, so following HEAD now gets you the new snapshot. You can still reach ${short(c1)} through the second commit’s parent link.\n\nNeither snapshot had to change when the branch moved. What if you just wanted a new filename?` });
     // ── hashes: every id covers the ids beneath it ──────────────────────
     // Positions where the new id holds the old id's digit: the coloured digits, counted place for place.
     const inPlace = { tree: samePlace(t1, t2), commit: samePlace(c1, c2) },
@@ -159,22 +154,36 @@ export default explain({
       kind: 'detail',
       title: 'Commit two’s bytes hold its tree’s and parent’s ids',
       line: `${kept} of 80 digits match in place, about the ${80 / 16} chance gives.`,
-      caption: `The tree and parent ids are part of the commit’s bytes, and a tree’s bytes hold its blobs’ ids in turn, so a change to any file below changes the commit’s id even when most of its text stays the same. The new ids share digits with the old ones about as often as random digits would, so the matches say nothing about how similar the files are.` });
+      caption: `The second commit contains its tree id and its parent’s id. Both are part of the bytes Git hashes. Even a new commit message can change a commit id while leaving the tree alone.\n\nA few matching digits can occur by chance. These short prefixes are handy in conversation. Compare the full ids to check whether two references name the same object.` });
     const entry = treeOf(renamed.repo, renamed.t2).entries[0]!;
     const renamedFiles = {
       rows: [
-        { file: 'hello.txt', blob: hello, tree: t1, commit: c1 },
-        { file: entry.name, blob: entry.id, tree: renamed.t2, commit: renamed.c2 },
+        { file: 'hello.txt', mode: '100644', blob: hello, tree: t1, commit: c1 },
+        { file: entry.name, mode: entry.mode, blob: entry.id, tree: renamed.t2, commit: renamed.c2 },
       ],
     };
+    const drawEntries = (st: typeof renamedFiles, drawing: DrawContext) => table(drawing, ['File', 'Mode', 'Blob', 'Tree', 'Commit'],
+        st.rows.map(r => ({ key: r.file + r.mode, cells: [r.file, r.mode, short(r.blob), short(r.tree), short(r.commit)] })),
+        { key: 'rename-ids', columns: { left: -7.5, right: 7.5 }, at: [0, 1.5], gap: 1.5, size: 0.56 });
+    const executable = secondCommit('mode');
+    const mode = treeOf(executable.repo, executable.t2).entries[0]!;
     say('rename', {
-      example: renamedFiles,
-      draw: (st: typeof renamedFiles, drawing: DrawContext) => table(drawing, ['File', 'Blob', 'Tree', 'Commit'],
-        st.rows.map(r => ({ key: r.file, cells: [r.file, short(r.blob), short(r.tree), short(r.commit)] })),
-        { key: 'rename-ids', columns: { left: -7.5, right: 7.5 }, at: [0, 1.5], gap: 1.5, size: 0.58 }),
+      example: renamedFiles, draw: drawEntries,
+      predict: {
+        prompt: 'Keep hello.txt and its bytes. Change just the mode to 100755. Which object changes first?',
+        options: ['Blob', 'Tree', 'Commit'], answer: mode.id === hello ? 'Tree' : 'Blob',
+      },
       title: 'A rename writes a tree and a commit',
-      line: 'Which column keeps the same id?',
-      caption: `Renaming hello.txt to greeting.txt brings us back to the six bytes we began with. The same six bytes still give ${short(hello)}. Look for the first object whose bytes change. The new name changes the tree, so Git writes two objects, the tree and its commit. Changing “hello” to “hello again” changes the blob first, so the count rises to three.` });
+      line: 'The filename changes. The six content bytes stay put.',
+      caption: `Go back to commit one and rename hello.txt to ${entry.name}. The name belongs to the tree. The blob still starts ${short(hello)}. Git writes just ${renamed.written.length} objects, the new tree and the commit that names it.\n\nCan a tree change even when both the names and file contents stay the same?` });
+
+    say('mode', {
+      example: { rows: [renamedFiles.rows[0]!, { file: mode.name, mode: mode.mode, blob: mode.id, tree: executable.t2, commit: executable.c2 }] },
+      draw: drawEntries,
+      title: 'The executable bit belongs to the tree entry',
+      line: 'Compare the mode and blob columns for the same path.',
+      caption: `Keep the name and all six bytes. Change the mode from 100644 to 100755 to mark hello.txt executable. The tree and commit change again. The blob survives.\n\nIn the thousand-file project, a new snapshot can still reach all 999 unchanged files by reusing their ids. That explains which objects a commit needs. How much space they occupy after packing and compression is a separate question.`,
+    });
 
     const { scene: canvas, stage: s } = studio(this);
     const emphasis = s.look.emphasis;

@@ -241,7 +241,7 @@ export function organiserCopy(change: Change): VEvent[] {
 export interface Message {
   method: 'REQUEST' | 'CANCEL';
   recipient: string;
-  /** For REQUEST, the VEVENTs the attendee is in; CANCEL carries no instance list the model uses. */
+  /** REQUEST contains the invited overrides. CANCEL contains one event for the series. */
   components: VEvent[];
 }
 /**
@@ -255,7 +255,15 @@ export function messageFor(previous: readonly VEvent[] | null, next: readonly VE
     after = mine(next);
   if (!before.length && !after.length) return null;
   if (after.some((c) => c.recurrenceId === null)) throw new Error('an attendee of the master is not modelled');
-  return after.length ? { method: 'REQUEST', recipient: attendee, components: after.map((c) => ({ ...c })) } : { method: 'CANCEL', recipient: attendee, components: [] };
+  if (after.length) return { method: 'REQUEST', recipient: attendee, components: after.map((c) => ({ ...c })) };
+  // Broker.php:513–539 uses the first VEVENT's start for the series-wide cancellation.
+  // The organiser keeps the master first in all the saves we model.
+  const first = next[0];
+  if (!first || first.recurrenceId !== null) throw new Error('the cancellation needs the organiser’s master first');
+  return {
+    method: 'CANCEL', recipient: attendee,
+    components: [vevent({ uid: first.uid, dtstart: first.dtstart, attendees: [attendee] })],
+  };
 }
 /** The attendee's stored copy after a message (Broker.php:269–317). */
 export function deliver(message: Message, existing: readonly VEvent[] | null): VEvent[] | null {

@@ -1,6 +1,6 @@
 import { Group, Arrow, Circle, Text, keyed } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { currentFiles, unreachable } from './model.ts';
 import type { GitFrame } from './model.ts';
 import { label, tile, table } from '../../../explain/drawing.ts';

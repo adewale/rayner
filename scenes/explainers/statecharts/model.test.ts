@@ -1,5 +1,5 @@
 import { test } from 'node:test';
-import { isRefusal } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
 import assert from 'node:assert/strict';
 import { activeStates, coffeeWithFrother, flatten, player, coffee, FROTHER, initial, send, run, events, flatName, chartCounts, flatCounts, byHand, drivenStart, drivenNext, CONTROLS, RUNS } from './model.ts';
 import { frotherInBrewing, frotherOutside } from './answers.ts';
@@ -192,4 +192,15 @@ test('generated event sequences: the model and XState end every event in the sam
       params(200),
     );
   }
+});
+
+test('cleaning in every brewing state adds four pairs and leaves off alone', () => {
+  const chart = coffeeWithFrother();
+  const modes = chart.children!.find(c => c.id === 'on')!.children!.find(c => c.id === 'frother')!.children!;
+  modes[0]!.on!.CLEAN = 'cleaning';
+  modes.push({ id: 'cleaning', type: 'atomic', on: { STOP: 'still' } });
+  const configs = Object.values(flatten(chart).configurations);
+  assert.equal(configs.length, 13);
+  assert.equal(configs.filter(c => c.includes('cleaning')).length, 4);
+  assert.deepEqual(configs.filter(c => c.includes('off')), [['off']]);
 });

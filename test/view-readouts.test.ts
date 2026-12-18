@@ -77,10 +77,23 @@ test('token-bucket: reader labels and comparison marks pair balances, refill tim
         assert.deepEqual(marks.sort(), expected.sort(), 'all thirty pictured outcomes agree with the independently fixed schedule');
         continue;
       }
+      // R7 arrives at 0.5 s, R8 and R9 at 1 s. Compute from the empty bucket after R6.
+      const ledger: string[] = [];
+      const calls = state.calls as unknown[];
+      if (calls.length >= 7) {
+        ledger.push('Found', 'Spent', 'Left');
+        let left = 0;
+        for (let i = 7; i <= Math.min(calls.length, 9); i++) {
+          const found = left + (i === 9 ? 0 : Number(rate) / 2);
+          const spent = Number(found >= 1);
+          left = found - spent;
+          ledger.push('R' + i, tenths(found), String(spent), tenths(left));
+        }
+      }
       const { tokens, lastRefill, allowed, rejected } = state as { tokens: number; lastRefill: number; allowed: number; rejected: string[] };
       assert.deepEqual(
         shown,
-        ['Bucket balance', 'Tokens left', tenths(tokens), 'Last refill (s)', tenths(lastRefill), 'Accepted', String(allowed), 'Rejected', rejected.length ? rejected.join(', ') : 'none'],
+        ['Bucket balance', 'Tokens left', tenths(tokens), 'Last refill (s)', tenths(lastRefill), 'Accepted', String(allowed), 'Rejected', rejected.length ? rejected.join(', ') : 'none', ...ledger],
         `rate ${rate}, step "${step}"`,
       );
     }

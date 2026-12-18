@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ADDR, TRUSTED_RANGES, reqIp, MACHINES, REQUESTS, REQUEST_KEYS, TABLE, TRUSTS, TRUST_KEYS, arrivals, atExpress, compileTrust, forwarded, inRange, readAddresses, reqIps, positions } from './model.ts';
+import { SHARED_RANGE_SENDER, SHARED_RANGE_ANSWER, ADDR, TRUSTED_RANGES, reqIp, MACHINES, REQUESTS, REQUEST_KEYS, TABLE, TRUSTS, TRUST_KEYS, arrivals, atExpress, compileTrust, forwarded, inRange, readAddresses, reqIps, positions } from './model.ts';
 import { TWO_FORGED_IP, TWO_FORGED_XFF, WAF, WAF_LIST_IP, WAF_XFF } from './answers.ts';
 import { fc, params } from '../lib/pbt.ts';
 import type { Trust } from './model.ts';
@@ -265,4 +265,12 @@ test('the routes view: a hop count trusts the same positions on both routes, the
     }),
     params(),
   );
+});
+
+test('model prediction: moving only the direct sender inside the trusted range exposes its claim', () => {
+  assert.equal(TABLE.list.direct.ip, '198.51.100.9');
+  assert.equal(SHARED_RANGE_SENDER, '10.0.0.9');
+  assert.equal(SHARED_RANGE_ANSWER, '1.2.3.4');
+  assert.deepEqual(readAddresses(SOCKET, '1.2.3.4, 10.0.0.9', TRUSTED_RANGES).map(r => r.verdict),
+    ['trusted', 'trusted', 'answer']);
 });

@@ -1,5 +1,5 @@
-import { refuse } from '../../../explain/index.ts';
-import type { Refusal } from '../../../explain/index.ts';
+import { refuse } from '../../../explain/model.ts';
+import type { Refusal } from '../../../explain/model.ts';
 import { CHANNELS, COMPANY, ISSUER_METADATA, POPPY_JSON, USER_IDS } from '../poppy/model.ts';
 import type { Channel } from '../poppy/model.ts';
 

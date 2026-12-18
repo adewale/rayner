@@ -1,10 +1,10 @@
 import { AnimationGroup } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
 import { setting, explain } from '../../../explain/index.ts';
-import type { Choreography, Transition } from '../../../explain/index.ts';
+import type { Choreography, Transition } from '../../../explain/drawing.ts';
 import { POPPY_STAGE, beats, flight, storyStates } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
-import { OTHER_USER, STEPS, TAMPERS, WINDOW, next, receive, renewedExchange, start } from './model.ts';
+import { OTHER_USER, STEPS, TAMPERS, TIME, WINDOW, attempt as requestAt, clock, next, receive, renewedExchange, start } from './model.ts';
 import type { SealWorld, Tamper } from './model.ts';
 import { ALL_SHOWN, SOURCE, TICKET_PORT, drawWorld, punchOrder, sayWorld, sourceOf } from './picture.ts';
 import type { Shown } from './picture.ts';
@@ -129,12 +129,15 @@ export default explain({
     };
 
     const after = storyStates(this.state, STEPS.flat(), next);
+    const sentAt = clock(TIME.signed), expiresAt = clock(TIME.expires).slice(0, 5);
+    const originalAt = clock(requestAt('send').now), lateAt = clock(requestAt('late').now);
+    const age = requestAt('late').now - TIME.signed;
     say('stranger', {
       draw: drawWorld, describe: sayWorld,
       title: 'One signed request, two clocks',
-      line: 'Signed at 00:13:20. The signing key lasts until 06:00.',
+      line: `Signed at ${sentAt}. The delegation lasts until ${expiresAt}.`,
       caption:
-        'Your agent signs a jacket exchange. The seal is the signed Session header in Poppy, the Personal Agent Protocol. The same signed exchange arrives again at 00:15:20. The signing key can still be valid even when the message it signed has grown old.',
+        `You asked for one jacket exchange. At ${sentAt} your agent signs the request. Two minutes later the shop receives an exact copy. The signature on the copy is just as good as the original. What could stop the shop from acting twice?\n\nIn the 13 November 2026 draft of Poppy, the Personal Agent Protocol, each request carries a signed record of the visit, called a Session header. There’s more to checking that seal than checking the signature.`,
     });
 
     const attempt = (tamper: Tamper) => after.find(w => w.last?.tamper === tamper)!;
@@ -156,12 +159,12 @@ export default explain({
 
     const late = alternate('late'), lateVerdict = late.verdict;
     const lateResult = lateVerdict.failed === 'time'
-      ? `The shop rejects its signing time (iat) with ${lateVerdict.answer.status} even though the delegation lasts until 06:00.`
+      ? `The shop rejects its signing time (iat) with ${lateVerdict.answer.status} even though the delegation lasts until ${expiresAt}.`
       : lateVerdict.failed
         ? `The shop returns ${lateVerdict.answer.status} because ${lateVerdict.answer.reason}.`
         : `The shop accepts the copy with ${lateVerdict.answer.status}. It is inside the time window and this shop skips the request ID check.`;
     const quickResult = replay.failed === 'replay'
-      ? 'the shop recognises the request ID (jti) and refuses the copy.'
+      ? 'the shop recognizes the request ID (jti) and refuses the copy.'
       : replay.failed ? `the shop refuses the copy because ${replay.answer.reason}.`
         : `the shop skips the jti check and answers ${replay.answer.status}.`;
 
@@ -171,58 +174,64 @@ export default explain({
       kind: 'detail',
       line: 'The iss URL leads to the agent’s public keys.',
       caption:
-        'The iss field gives the agent’s address, https://agent.example/agent.json. The shop fetches that document, checks that its client_id matches the address and finds the agent’s public keys on the same domain. Anyone can use a public key to check a signature. Creating the signature requires the matching private key.',
+        'The seal names its signer in a field called iss. It reads https://agent.example/agent.json. Anyone could write that address down.\n\nThe shop fetches the document, checks that its client_id matches the address and finds the public keys on the same domain. Anyone can check a signature with a public key. Creating it takes the matching private key.',
     });
 
     say('delegation', {
       shown: ALL_SHOWN,
-      title: 'The published key never touches a request',
+      title: 'Two signatures to check',
       line: `The shop allows ${WINDOW} seconds for a signed request.`,
-      predict: {
-        prompt: 'At 00:15:20, which check stops the copy first?',
-        options: ['Key expiry', 'Request age', 'Neither'],
-        answer: lateVerdict.failed === 'time' ? 'Request age' : lateVerdict.failed === 'delegation' ? 'Key expiry' : 'Neither',
-      },
-      caption: `${this.answer}. The agent uses its long-term private key to sign a pass called a delegation. It names a temporary key and expires within 24 hours, here at 06:00. The agent signs each request with that temporary key. The shop checks the pass first and the request second. The pass itself names neither you nor the shop.`,
+      caption: `Your agent signs a pass, called a delegation, with its long-term key. The shop checks that pass, then checks the request against the temporary key the pass names.\n\n${this.answer}.\n\nThe pass expires at ${expiresAt}. The shop gives each request just ${WINDOW} seconds from signing.`,
     });
 
     say('send', { ...controls, send: [STEPS[0]],
-      title: 'The original arrives in time',
+      title: 'The original arrives one second after signing',
       line: remembers ? `All ${sent.passed.length} checks hold, two of them optional.` : `All ${sent.passed.length} required checks hold.`,
-      caption: `The original gets ${sent.answer.status}. Compare a copy arriving at 00:15:20. The request is 120 seconds old. ${lateResult} Inspect “An exact copy, two minutes later” to see the checks on the ticket. ${
-        remembers ? 'For a fresh request this shop also remembers its ID (jti) and which User the key signed for.' : 'This shop skips the two optional checks, so the once and who rows stay unpunched.'
+      caption: `Signed at ${sentAt} and received at ${originalAt}, the original request is within the ${WINDOW}-second window. Its delegation is valid and it carries permission to change the order. The exchange succeeds (${sent.answer.status}).\n\nWhat could stop a second exchange while the signature is still fresh? ${
+        remembers ? 'This shop also records the request ID (jti) and which User the signing key served.' : 'This shop skips two optional checks. It keeps no record of request IDs (jti) or which User a signing key served.'
       }`,
     });
 
     say('moved', { ...controls, send: STEPS[1],
-      title: 'Copied to another address',
+      title: 'Could the copy work somewhere else?',
       kind: 'detail',
       line: 'Another URL, or another shop: refused.',
-      caption: `A thief copies the whole request, seal and token, to read the order instead: the seal says POST /exchanges, so ${url.answer.status} ${url.answer.error}. Next, shoes.example. Its own poppy.json named example.com’s cart URL, which nobody checks, so the agent signed for that URL with aud shoes.example. Replayed here, every signature is genuine, and aud refuses it. Look at who: you are usr_m4Tz9P there, under another key.`,
+      caption: `The agent signed both the HTTP method and the destination, POST /exchanges. Move that seal to the order lookup and the shop replies ${url.answer.status} ${url.answer.error}.\n\nNow suppose shoes.example advertises the real shop’s cart address as its own. The address matches, but the request still names shoes.example as its intended audience (aud). The shop rejects a request addressed to another company.`,
     });
 
     say('signer', { ...controls, send: STEPS[2],
-      title: 'Can a fresh copy still fail?',
+      title: 'What if someone signs again?',
       line: 'What if the original request arrives again ten seconds after signing?',
       predict: { options: ['Accepted', 'Refused'], answer: replay.answer.status === 200 ? 'Accepted' : 'Refused' },
       caption:
-        'A thief’s key fails the token check. The ticket here shows a different failure. The agent signed directly with its published key, so the delegation is missing. An exact copy of the original has a valid delegation. What could give that copy away after just ten seconds?',
+        'A thief copies the access token that grants permission to change the order. The thief can make a perfectly good signature with its own key, but the shop issued that token to your agent. Even your agent would fail if it signed with its long-term key and skipped the delegation.\n\nAn exact copy avoids both problems. It still has the right signature, the pass and the token. It also has the original request ID.',
     });
 
     const fresh = renewedExchange();
     const checked = receive(fresh.request, fresh.now, policy, expired.memory);
-    say('clock', { ...controls, send: STEPS[3],
-      title: 'Age and reuse are separate checks',
-      line: `Quick copy ${replay.answer.status}. Fresh request with expired delegation ${expired.last!.verdict.answer.status}.`,
-      caption: `After ten seconds ${quickResult} At 07:00 a thief signs a new request with the leaked key. The timestamp is fresh. The pictured request gets ${expired.last!.verdict.answer.status} because the delegation expired at 06:00. Must the Session ID change? Assume the Session is still open. Imagine a different request signed with newly delegated key ${fresh.request.session.signedBy}, keeping ID ${fresh.request.session.sid}. The header ${checked.failed ? 'fails' : 'passes'}. Without a token the exchange gets ${checked.answer.status}.`,
+    say('copies', { ...controls, send: [STEPS[3][0]],
+      title: 'Ten seconds later',
+      line: `Ten seconds later this shop answers ${replay.answer.status}. What changes at two minutes?`,
+      caption: `After ten seconds ${quickResult} ${remembers ? "A shop that skipped this optional check would accept the same copy with 200." : "A shop that kept a record of the first ID would refuse the repeat, even with a fresh timestamp."}\n\nThat leaves a different worry. What if someone steals the temporary signing key itself and can put a fresh time and a new ID on a request of their own?`,
+    });
+
+    say('clock', { ...controls, send: [STEPS[3][1]],
+      title: 'A fresh request with an expired delegation',
+      line: `The key expired at 06:00. A new timestamp still gets ${expired.last!.verdict.answer.status}.`,
+      caption: `At 07:00 a thief signs a fresh request with the leaked temporary key. The pictured request gets ${expired.last!.verdict.answer.status} because the delegation ended at 06:00. Must the Session ID change? Assume the Session is still open. Imagine a different request signed with newly delegated key ${fresh.request.session.signedBy}, keeping ID ${fresh.request.session.sid}. The header ${checked.failed ? "fails" : "passes"}. Without a token the exchange gets ${checked.answer.status}.\n\nA fresh signature can identify the agent on the same visit. Account permission is a separate question.`,
     });
 
     say('one-user', { ...controls, send: [STEPS[4]], live: true,
-      title: 'One key, one User',
-      line: 'Change the memory setting. Which copy changes verdict?',
+      title: 'Before the pass expires',
+      line: 'The thief chose a new request ID. Does the shop remember the User?',
+      predict: {
+        prompt: `Back to the original request. At ${lateAt}, which check stops an exact copy first?`,
+        options: ['Key expiry', 'Request age', 'Neither'],
+        answer: lateVerdict.failed === 'time' ? 'Request age' : lateVerdict.failed === 'delegation' ? 'Key expiry' : 'Neither',
+      },
       caption: remembers
-        ? 'The agent gives every User ID its own delegated key, so a leaked key exposes one User at one shop. A thief signs with your key for another User; this shop remembers, an optional check, that the key signed for usr_Q7c1vK, and refuses. Press the tampers and predict each check. The details show the leaked key used first, and an exact copy arriving after two minutes.'
-        : `The agent gives every User ID its own delegated key, so a leaked key exposes one User at one shop. A thief signs with your key for another User. This shop skips the optional check, so it accepts the header as that User, signed out: ${leaked.answer.status}, naming ${leaked.answer.needs}. No account opens. Press the tampers and predict each check. The detail compares an exact copy's signing and arrival times.`,
+        ? `Go back to when the leaked key still worked. The agent gives every User ID its own delegated key. A thief uses yours to sign for a different User. The request ID is new, so a list of past requests wouldn’t help.\n\nThis shop also recorded the first User ID it saw with this key, usr_Q7c1vK. The change gives the thief away (${leaked.answer.status}).`
+        : `Go back to when the leaked key still worked. The agent gives every User ID its own delegated key. A thief uses yours to sign for a different User. The pass names the key and says nothing about the User.\n\nThis shop kept no record of the previous User, so the header passes. The thief still lacks account permission. The exchange gets ${leaked.answer.status}, asking for ${leaked.answer.needs}.`,
     });
 
     // A detail, where the shop remembers: the other history, in which the leaked key is used before
@@ -231,24 +240,23 @@ export default explain({
       const first = alternate('other-user');
       say('first-use', {
         state: first.state, shown: first.shown,
-        title: 'If the leaked key comes first',
+        title: 'What if the thief signs first?',
         line: 'The shop refuses your own request.',
         kind: 'detail',
-        caption: `Now the copy arrives first, under another User. This shop accepts that header as the other User, signed out, and notes, an optional check, that the key signed for ${OTHER_USER}. Then your agent's genuine exchange arrives under the same key and is refused: ${first.verdict.answer.reason}. The shop knows which request arrived first. It cannot tell which signer was legitimate.`,
+        caption: `The shop records ${OTHER_USER} against the key. When your agent’s genuine exchange arrives, the shop refuses it because ${first.verdict.answer.reason}. The record can reveal a change of User. It can’t tell the shop which signer was legitimate.`,
       });
     }
 
     // The minute-old limit is independent of optional replay memory and the
     // delegation's lifetime. Keep the eight tamper controls, and show this other
-    // history as a separately keyed detail, as with the leaked key used first.
+    // history on a separately keyed ticket at the end of the main reading.
     say('late-copy', {
       state: late.state, shown: late.shown,
-      title: 'An exact copy, two minutes later',
+      title: 'Two minutes later, both shops reject the copy',
       line: lateVerdict.failed === 'time' ? 'The delegation is valid. The request is too old.' : lateResult,
-      kind: 'detail',
-      caption: `After ten seconds ${quickResult} Try the same copy after two minutes. ${lateResult}` +
+      caption: `Return to the original exchange. The copy arrives at ${lateAt}. The request is ${age} seconds old. ${lateResult} After just ten seconds ${quickResult}` +
         (lateVerdict.failed === 'time'
-          ? ` The when row tears at iat because ${lateVerdict.answer.reason}. Both shops reject the old timestamp before reaching the optional jti check.`
+          ? `\n\nBoth shops check age before checking the ID. With ID checks off, a copy at 60 seconds passes and one at 61 fails. Remembering IDs closes the gap while a copy is still fresh.`
           : ' Change the memory setting and compare the two replies.'),
     });
   },

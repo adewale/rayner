@@ -4,7 +4,7 @@
 // its diagram snapshots bound.
 import { dirname, join } from 'node:path';
 import {readFile} from 'node:fs/promises';
-import { Scene, MoveAlongPath, Rectangle, Circle, Arrow, Line, Dot, Text, Code, DecimalNumber, FadeIn, FadeOut, Create, Transform, LaggedStart } from '../../src/index.ts';
+import { Scene, MoveAlongPath, Rectangle, Circle, Arrow, Line, Dot, Text, Code, DecimalNumber, FadeIn, FadeOut, Create, Transform, AnimationGroup } from '../../src/index.ts';
 import { Indicate } from './transient.ts';
 import { NEUTRAL_COLORS } from '../../src/color.ts';
 import { followScene } from '../../src/mobject.ts';
@@ -54,7 +54,7 @@ export class Fixture extends Scene {
     }
 
     await this.step('end', { caption: 'The shapes pulse, then the code leaves.' });
-    await this.play(new LaggedStart([new Indicate(box), new Indicate(ring)]));
+    await this.play(new AnimationGroup([new Indicate(box), new Indicate(ring)], { lagRatio: 0.2 }));
     await this.play(new Transform(ring, new Rectangle({ width: 1.2, height: 1.2, stroke: GOLD }).moveTo([3, 1])));
     await this.play(new FadeOut(code), new FadeOut(bar));
   }

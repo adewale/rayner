@@ -1,10 +1,10 @@
 import { Circle, Group, Line, Polygon, Rectangle, Text } from '../../../src/index.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { keyedParts, route } from '../../../explain/drawing.ts';
-import { MARGIN, RADIUS, STROKE, TICKET, TONE, TYPE, addAll, answer, barrier, browserWindow, codeSlip, cookie, person, counter, key, seal, station, stationExit, stationHolds, stop, ticket, label } from '../lib/poppy-kit.ts';
+import { MARGIN, RADIUS, STROKE, TICKET, TONE, TYPE, answer, barrier, browserWindow, codeSlip, cookie, person, counter, key, seal, station, stationExit, stationHolds, stop, ticket, label } from '../lib/poppy-kit.ts';
 import { AGENT, SID } from '../poppy/model.ts';
-import { ACCOUNT, ATTACKER, ATTACK_CODE, CODES, PHISH_CODE, joinEffect } from './model.ts';
+import { ACCOUNT, ATTACKER, ATTACK_CODE, CODES, PHISH_CODE, exampleJoin, joinEffect } from './model.ts';
 import type { CodeRecord, SignIn, Visit, World } from './model.ts';
 
 // One state as a picture, drawn with the series' kit. Three actors: your agent on the left (its
@@ -199,8 +199,11 @@ export function sayWorld(w: World, shown: Shown): string {
     : last.event === 'browse' ? `The browser opened /orders: ${last.status}, ${sayVisit(last.visit)}.`
     : last.event === 'forge' ? `A page on ${ATTACKER.site} made the agent’s browser post ${last.code}: 400, ${last.answer.status === 400 ? last.answer.failed.join('; ') : ''}.`
     : `A message gave the agent ${last.code}; it declined, since ${last.declined}. The attacker’s browser submitted it: 400, ${last.answer.status === 400 ? last.answer.failed.join('; ') : ''}.`;
+  const comparison = last?.event === 'submit' && last.fresh?.status === 400
+    ? ` A fresh browser trying the same unused code gets ${last.fresh.status} because ${last.fresh.failed.join(' and ')}.`
+    : last?.event === 'browse' ? ' Both joins return 303. With no previous login, a key with browser sign-in links account A. Joining without a key leaves the browser signed out.' : '';
   const yours = shown.attacker ? '' : ' Your own browser, lower right, is never joined.';
-  return `Your agent holds its seal and ${key}. ${page} ${shelf} ${rack}${evil}${yours} ${sent}`;
+  return `Your agent holds its seal and ${key}. ${page} ${shelf} ${rack}${evil}${yours} ${sent}${comparison}`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -212,7 +215,7 @@ export function drawWorld(w: World, s: DrawContext, shown: Shown): Group {
 
   // Your agent: its station, with its seal and its key (or the empty slot for one).
   const agent = station(s, { at: STATION, r: STATION_R, keyTeeth: teeth });
-  addAll(parts, agent);
+  parts.add(agent);
   const browser = browserWindow(s, { at: WIN, width: WIN_W, height: WIN_H, lines: w.page || w.browser.session || last?.event === 'submit' ? 0 : 3 });
   const page = w.page ? stub(s, { at: PAGE_AT, code: w.page, width: 2.3 }) : undefined;
   const port = readingPort(browser, page, agent.find(part => part.key === 'agent:name')!, codeSlip(s, {code: shortCode(w.page ?? CODES[0])}));
@@ -220,7 +223,7 @@ export function drawWorld(w: World, s: DrawContext, shown: Shown): Group {
   parts.add(route(READ_FROM, [port[0], READ_FROM[1]], port).setStyle({ stroke: TONE.steel, strokeWidth: STROKE.line, dashArray: '0.16 0.12' }), 'reads');
 
   // The Company's counter, and the two roads that reach it.
-  addAll(parts, counter(s, { x: COUNTER_X, top: MARGIN.top, bottom: -1.75 }));
+  parts.add(counter(s, { x: COUNTER_X, top: MARGIN.top, bottom: -1.75 }));
   const agentRoad = last?.event === 'fetch' || last?.event === 'authorize';
   const agentReached = last?.event === 'fetch' || (last?.event === 'authorize' && last.answer.status === 204);
   // The agent's road carries no name on it: its tickets travel the whole of it, and a name there would be run over.
@@ -251,7 +254,7 @@ export function drawWorld(w: World, s: DrawContext, shown: Shown): Group {
 
   // Its cookie shelf: the join cookie half until a join clears it (a failed one leaves it), the Session's cookie once joined.
   parts.add(new Rectangle({ width: WIN_W - 0.3, height: 0.1, fill: TONE.steel, stroke: 'none', cornerRadius: 0.05 }).moveTo([WIN[0], SHELF_Y]), 'shelf');
-  parts.add(label(s, 'cookies', { at: [WIN[0] - WIN_W / 2 + 0.15, SHELF_Y + 0.42], color: TONE.soft, align: 'start' }), 'shelf:name');
+  parts.add(label(s, w.browser.join ? 'Join' : w.browser.session ? 'Session' : 'cookies', { at: [WIN[0] - WIN_W / 2 + 0.15, SHELF_Y + 0.42], color: TONE.soft, align: 'start' }), 'shelf:name');
   const open = w.company.codes.find((r) => r.cookie === w.browser.join);
   if (open) parts.add(cookieHalf(s, { left: JOIN_AT[0] - HALF_W / 2, y: JOIN_AT[1], code: open.code }), 'shelf:join');
   if (w.browser.session) {
@@ -291,8 +294,26 @@ export function drawWorld(w: World, s: DrawContext, shown: Shown): Group {
   }
 
   // Under the browser: what was asked, and what came back.
-  if (report)
-    addAll(parts, answer(s, {
+  if (last?.event === 'submit' && last.fresh) {
+    const rows = [
+      `First attempt with ${shortCode(last.code)}`,
+      `Original · cookie · ${last.answer.status}`,
+      `Fresh · no cookie · ${last.fresh.status}`,
+    ];
+    rows.forEach((line, i) => parts.add(label(s, line, {
+      at: [MARGIN.left, -2.05 - i * 0.87], bold: i === 0, align: 'start',
+    }), `answer:trial:${i}`));
+  } else if (last?.event === 'browse') {
+    parts.add(label(s, `/orders · ${last.status} · ${last.visit.account ? 'account ' + last.visit.account : 'signed out'}`,
+      { at: [MARGIN.left, -2.05], bold: true, align: 'start' }), 'answer:orders');
+    [null, ACCOUNT].forEach((account, i) => {
+      const { browser, answer } = exampleJoin(null, account);
+      const granted = browser.session?.grant.account;
+      const line = `${account ? 'With key' : 'No key'}  ·  ${answer.status}  ·  ${granted ? 'account ' + granted : 'signed out'}`;
+      parts.add(label(s, line, { at: [MARGIN.left, -2.98 - i * 0.83], align: 'start', bold: account === w.browser.session?.grant.account }), `answer:join:${i}`);
+    });
+  } else if (report)
+    parts.add(answer(s, {
       at: [MARGIN.left, -1.82], asked: report.asked, number: report.number, phrase: PHRASE[Number(report.number)]!, meaning: report.meaning,
       emphasis: `the answer: ${report.number} ${PHRASE[Number(report.number)]}, ${report.meaning}`,
     }));

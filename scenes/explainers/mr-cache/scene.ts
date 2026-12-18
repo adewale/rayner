@@ -2,7 +2,7 @@ import { Code, Group, Create, FadeIn, FadeOut, Transform, TransformDiff, diffLin
 import type { Box, Mobject } from '../../../src/index.ts';
 import { production } from '../lib/production.ts';
 import { setting } from '../../../explain/index.ts';
-import type { Side } from '../../../explain/index.ts';
+import type { Side } from '../../../explain/drawing.ts';
 // The merge request: the two texts TransformDiff animates, which
 // fidelity.ts holds to the real git diff.
 import { BEFORE_CODE, AFTER_CODE, BEFORE_SPANS, AFTER_SPANS, PATH, readCount, type Request } from './code.ts';

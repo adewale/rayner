@@ -21,6 +21,7 @@ export function check(trace:Trace,values:Record<string,string>) {
   assertStepState(trace,'absent',{exactLookups:0});
   for(const name of ['present','predict']) assertStepState(trace,name,{exactLookups:1});
   assertStepState(trace,'false-positive',{exactLookups:m.size===16?2:1});
+  assertStepState(trace, 'signup', { exactLookups:m.size===16?3:2, stored:['cat','dog','wolf'] });
   // wolf passes 16 bits on cat's and dog's bits and fails 32, so it costs a read only at 16.
   assertStepState(trace,'pipeline',{queries:m.queries,exactLookups:m.size===16?2:1,setBits:m.setBits,passChance:m.passChance,sampleSize:10000,sampleFalsePositives:m.sampleFalsePositives});
   // The fills are the model's owners: none before cat, cat's bits after it, then both names'.

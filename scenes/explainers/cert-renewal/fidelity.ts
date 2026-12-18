@@ -76,6 +76,15 @@ export function check(trace: Trace, values: Record<string, string>): void {
   assert.equal(trace.steps.find(s => s.step === 'year')!.meta.predict?.answer, delta === 0 ? 'The same' : delta > 0 ? 'More' : 'Fewer');
   const ariWords = pictureWordsAt(trace, 'ari').full;
   assert.ok(ariWords.includes(`(${mine.renewalsPerYear} with no answer)`), ariWords);
+  assert.ok(ariWords.includes('Window after issue'), ariWords);
+  if (key === '160h') {
+    // Boulder gives 284029 and 295478 seconds from notBefore. The issuing run is 3510 seconds later.
+    const window = 'hour 77.9 to hour 81.1';
+    assert.ok(ariWords.includes(window), ariWords);
+    const advice = trace.steps.find(s => s.step === 'ari')!.meta;
+    assert.ok(String(advice.title).includes(`${window} after issue`));
+    assert.match(String(advice.caption), /159\.025 hours remain/);
+  }
   // The headings say the model's counts.
   const title = (step: string) => String(trace.steps.find((s) => s.step === step)!.meta.title);
   assert.ok(title('year').includes(`${run(rule).issued.length - 1} renewals`), title('year'));

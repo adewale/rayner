@@ -62,7 +62,7 @@ function cli() {
   return { dir, git, objects, done: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
-const CHANGES: Change[] = ['add', 'edit', 'rename', 'copy'];
+const CHANGES: Change[] = ['add', 'edit', 'rename', 'copy', 'mode'];
 
 test('Git writes only the objects whose bytes are new: the Git CLI’s second commit writes the model’s objects', () => {
   for (const change of CHANGES) {
@@ -77,6 +77,7 @@ test('Git writes only the objects whose bytes are new: the Git CLI’s second co
       if (change === 'rename') renameSync(join(dir, 'hello.txt'), join(dir, 'greeting.txt'));
       if (change === 'copy') writeFileSync(join(dir, 'copy.txt'), 'hello\n');
       git('add', '-A');
+      if (change === 'mode') git('update-index', '--chmod=+x', 'hello.txt');
       git('commit', '-q', '-m', 'second');
       const written = [...objects()].filter((id) => !before.has(id)).sort();
       const model = secondCommit(change);

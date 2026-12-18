@@ -1,7 +1,7 @@
 # What happens when you unlock a door?
 
 - **Reader:** Someone learning how a machine can accept or refuse an action.
-- **Answer:** A locked door must unlock before it opens
+- **Answer:** The key withdraws the bolt. Opening still takes a push
 - **Changed condition:** Try open with the bolt in place and again after unlock.
 - **Reader's own work:** Predict what the key moves. Try open, unlock and open. Compare the two attempts.
 - **Checked against:** Nothing external. `model.test.ts` checks all 12 state and event pairs, every refusal reason and reachability from the locked door.
@@ -14,6 +14,8 @@
    Close, then lock. An open door cannot lock.
 2. You switch a document from viewing to editing. What should stay the same? How could you test what changed?
    The text stays the same. Try typing one letter before and after enabling editing. The first attempt leaves the text alone. The second inserts a letter.
+3. Start locked. Press unlock twice, then open. Does the second unlock put the bolt back?
+   No. The second unlock is refused because the door is already unlocked. The door stays closed until the push opens it.
 
 ## Why this explainer
 

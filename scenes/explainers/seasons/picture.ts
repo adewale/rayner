@@ -799,3 +799,27 @@ export function drawTags(st: SeasonState, axes: Axes, paper: string) {
   }
   return new Group(...tags);
 }
+
+// Start at midnight, split at 24 equal angles and cut the circle open there.
+export function dayClock(daylight: number, ink: string) {
+  const center: Vec = [3.65, 0.48], hour = Math.PI / 12;
+  const point = (h: number, r: number): Vec =>
+    [center[0] - r * Math.sin(h * hour), center[1] - r * Math.cos(h * hour)];
+  const g = new Group(), label = labeller(ink);
+  const strip = (h: number): Vec => [center[0] + (h - 12) * 0.23, -2.31];
+  for (const [duration, stroke] of [[24, DIMLINE], [daylight, SUN]] as const) {
+    if (!duration) continue;
+    g.add(new Arc({ center, radius: 1.63, startAngle: (12 - duration) * hour / 2 - Math.PI / 2,
+      angle: duration * hour, stroke, strokeWidth: 0.27 }),
+      new Line(strip(12 - duration / 2), strip(12 + duration / 2), { stroke, strokeWidth: 0.34 }));
+  }
+  for (let h = 0; h <= 24; h++) {
+    if (h < 24) g.add(keyed(new Line(point(h, 1.42), point(h, 1.85), { stroke: ink, strokeWidth: 0.034 }), 'hour-' + h));
+    const x = strip(h)[0];
+    g.add(new Line([x, -2.56], [x, -2.06], { stroke: ink, strokeWidth: 0.027 }));
+    if (h % 6 === 0) g.add(label(String(h), [x, -2.97], { size: 0.46 }));
+  }
+  g.add(label('Noon', point(12, 2.21), { size: 0.46 }),
+    label(hours(daylight), center, { size: 0.55, color: SUN }));
+  return keyed(g, 'day-clock');
+}

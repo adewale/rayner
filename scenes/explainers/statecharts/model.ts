@@ -1,5 +1,5 @@
-import { refuse } from '../../../explain/index.ts';
-import type { Refusal } from '../../../explain/index.ts';
+import { refuse } from '../../../explain/model.ts';
+import type { Refusal } from '../../../explain/model.ts';
 import { listed } from '../lib/format.ts';
 // A small statechart model: compound and parallel states with event transitions, run with the
 // SCXML 1.0 selection rules this subset needs (W3C Recommendation, 2015, Appendix D). No guards,

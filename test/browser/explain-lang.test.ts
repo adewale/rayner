@@ -337,8 +337,8 @@ const GOLDEN_DESCRIPTIONS = [
   {
     id: "glyph",
     step: "letterforms",
-    summary: "Lines join each of the 14 glyphs of the top row to its smaller copy; nothing joins the JetBrains Mono row; 5 labels.",
-    html: "<ul><li>Lines join each of the 14 glyphs of the top row to its smaller copy; nothing joins the JetBrains Mono row;</li><li>5 labels:<ul><li>Hello, outlines;</li><li>Hello, outlines;</li><li>Hello, outlines;</li><li>14 of 14 paired;</li><li>0 of 14 paired.</li></ul></li></ul>",
+    summary: "The outlined space advances the pen without drawing any ink; Lines join each of the 14 ink outlines of the top row to its smaller copy; nothing joins the JetBrains Mono row; 5 labels.",
+    html: "<ul><li>The outlined space advances the pen without drawing any ink;</li><li>Lines join each of the 14 ink outlines of the top row to its smaller copy; nothing joins the JetBrains Mono row;</li><li>5 labels:<ul><li>Hello, outlines;</li><li>Hello, outlines;</li><li>Hello, outlines;</li><li>14 of 14 ink outlines pair;</li><li>0 of 14 ink outlines pair.</li></ul></li></ul>",
   },
   {
     id: "exgit",

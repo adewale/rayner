@@ -1,4 +1,4 @@
-import { having, type Having } from '../../../explain/index.ts';
+import { having, type Having } from '../../../explain/model.ts';
 
 /** Require the selected key. A dynamic choice reads one field, never all alternatives together. */
 export function field<S extends object, K extends string & (S extends unknown ? keyof S : never)>(state: S, key: K) {

@@ -1,5 +1,5 @@
-import { isRefusal, refuse } from '../../../explain/index.ts';
-import type { Refusal } from '../../../explain/index.ts';
+import { isRefusal, refuse } from '../../../explain/model.ts';
+import type { Refusal } from '../../../explain/model.ts';
 import { AGENT, COMPANY, POPPY_JSON, USER_IDS } from '../poppy/model.ts';
 
 // Poppy (Personal Agent Protocol, draft 1.0), section 8: a conversation between the User's Personal

@@ -9,9 +9,13 @@ export interface AnimationPolicy<S, E extends string> {
   transition: (parts: Choreography, change: { event: E; before: S; after: S }, drawing: DrawContext) => Animation | AnimationGroup;
 }
 
+type Facts = Readonly<Record<string, string | number | boolean>>;
+/** A second level of names compares cases by the same facts, regardless of field order. */
+export type Reading = Mobject | Facts | Readonly<Record<string, Facts>> | Readonly<Record<string, Mobject>>;
+
 /** A reusable drawing. One instance identifies one picture throughout the narrative. */
 export interface Representation<S, E extends string = string, Sh = object> {
-  draw: (state: S, drawing: DrawContext, shown: Sh) => Mobject;
+  draw: (state: S, drawing: DrawContext, shown: Sh) => Reading;
   describe?: (state: S, shown: Sh) => string;
   /** Used for discrete model events. Without it, keyed parts move to their new positions. */
   animation?: AnimationPolicy<S, E>;

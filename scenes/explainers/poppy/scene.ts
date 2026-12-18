@@ -107,64 +107,64 @@ export default explain({
       return {
         errand: {
           title: 'Does signing out empty the cart?',
-          line: 'Follow one jacket, one agent and one cart.',
+          line: 'One jacket is in the cart. The other is on a paid order.',
           caption:
-            'Your agent puts a medium jacket in the cart at example.com and asks to exchange the one you bought. The shop can keep a cart for a visitor. Changing an order is different. It belongs to an account. In Poppy, the Personal Agent Protocol, the shop learns who is asking and what you have approved in separate steps.',
+            'Your new jacket is too small. You ask your AI agent to put a medium in the cart at example.com and arrange an exchange for the jacket you bought. Once it’s done, you’ll sign the agent out. Which jacket will the shop still let it see?\n\nFollow the two jackets through a shop using the 13 November 2026 draft of Poppy, the Personal Agent Protocol.',
         },
         discover: {
-          title: 'First, the shop says how to reach it',
+          title: 'Where does an agent start?',
           kind: 'detail' as const,
           line: 'One file lists the ways in.',
           caption:
-            'The agent fetches example.com/.well-known/poppy.json. The file names three ways to work with the shop, called the Company in Poppy. The agent can call its APIs, use its website or chat with its AI. A separate lookup finds the sign-in service, the fourth lane. The agent checks that the file names the domain that served it and that the sign-in service lists that domain too.',
+            'At example.com/.well-known/poppy.json the shop publishes a directory for agents. It lists ways to call the shop’s software directly through an API, browse its website or talk to its AI. A separate lookup finds the sign-in service. The agent checks that the file names the domain that served it and that the sign-in service lists that domain too. Poppy calls the shop the Company.',
         },
         seal: {
           title: 'The medium goes into the cart',
           line: 'Can the agent now change your order?',
-          caption: `The shop checks the agent’s signature on the Session header, drawn as a seal. The Session ID lets it find this cart again. The User ID is your nickname here. So far the agent has supplied no account credentials. ${this.answer}.`,
+          caption: 'The agent adds the medium through the API without signing you in. How can the shop keep your cart apart from everyone else’s?\n\nThe agent signs a little record called a Session header. Think of it as a seal on the request. The signature identifies the agent. Inside are a User ID, your nickname at this shop, and a Session ID, the number of this visit. The shop files the cart under that number.',
         },
         lanes: {
-          title: 'One Session, three lanes',
+          title: 'The jacket turns up on the website',
           kind: 'detail' as const,
           line: 'The website and the chat join the same Session.',
           caption:
-            'A fresh seal identifies the same agent on each lane. The agent’s browser joins the Session with a one-time code, so the website sees the same visitor and the same cart. In the chat, the Company’s own agent answers a question about sizes, and each message says whether a person or an AI wrote it. Look at what the Company knows: the Session has not changed.',
+            'Your agent opens the website in a browser. A one-time code lets the browser join the same Session. There’s the medium, already in the cart. The agent can even ask the shop’s AI about sizes in that Session. Each chat message says whether a person or an AI wrote it.\n\nSo the shop recognizes the visit wherever the agent goes. Is that enough to exchange the jacket?',
         },
         challenge: {
-          title: 'A seal is not a key',
+          title: 'The shop knows the agent and still refuses',
           line: `Exchange refused: ${challenge.status}, it needs ${challenge.needs}.`,
-          caption: `Adding to a cart needed no account. Exchanging the jacket changes an existing order. The shop accepts the seal but replies ${challenge.status}, asking for ${challenge.needs}. That permission is called a scope. A Session header never grants account access. Who can grant it?`,
+          caption: `The jacket you bought is on a paid order. Anyone can start a visit, so a Session header never grants account access. The shop accepts the seal and still replies ${challenge.status}. It asks for ${challenge.needs}, permission to change orders. Poppy calls a permission like this a scope.\n\n${this.answer}.`,
         },
         approve: {
-          title: 'You hand over a key, not your password',
+          title: 'You choose what the agent can do',
           line: `You approve ${scopes}. Will the shop accept the exchange now?`,
           predict: { options: ['Accept', 'Refuse'], answer: made ? 'Accept' : 'Refuse' },
-          caption: `On the shop’s own page you approve ${scopes}. The shop issues an access token, drawn as a key with one tooth per granted scope. The agent gets this key without learning your password. Look at the shop’s record. The cart is still there and the account still says “not linked”. The shop links it to your account when the agent presents the key.`,
+          caption: `On the shop’s own sign-in page you approve ${scopes}. Your password stays with the shop. The agent receives an access token, a key with one tooth for each permission you granted.\n\nThe agent now holds the key. The shop has yet to see it on a request in this Session.`,
         },
         both: {
-          title: made ? 'Seal and key together' : 'A key cut for reading cannot exchange',
+          title: made ? 'The shop makes the exchange' : 'The agent can read the order but can’t change it',
           line: made ? `${both.status}: the exchange is made.` : `${both.status}: the key lacks ${both.needs}.`,
           predict: {
             prompt: 'After sign-out, which can the agent still see?',
             options: ['Cart', 'Order', 'Both', 'Neither'],
             answer: signedOut.cart ? (afterRead === 200 ? 'Both' : 'Cart') : (afterRead === 200 ? 'Order' : 'Neither'),
           },
-          caption: `The same exchange got ${challenge.status} with a seal alone. Presenting the key links the Session to your account. Reading the order would get ${beforeRead}. ${
+          caption: `The agent tries the exchange again, this time with a fresh seal and the key. Presenting the key links this visit to your account. An order lookup would now succeed (${beforeRead}). ${
             made
-              ? 'Write permission covers this change. This shop models the scope check and leaves approval of exact terms open.'
-              : `Reading an order gives no permission to change it. Even for another item on that order the agent would need ${both.needs}. This shop leaves approval of exact terms open.`
-          }`,
+              ? `The exchange succeeds too (${both.status}) because you granted orders:write.`
+              : `The shop refuses the exchange (${both.status} ${both.error}). The key lacks ${both.needs}.`
+          }\n\nThis example checks permissions. A shop may still need your approval of the exact terms.`,
         },
         thief: {
-          title: 'A stolen key will not turn',
+          title: 'The thief signs with the wrong seal',
           kind: 'detail' as const,
           line: `${thief.status} ${thief.error}: the key belongs to another seal.`,
-          caption: `Suppose a thief copies the key. It has to send it under a seal of its own, and the Company sees a key issued to agent.example arriving under another agent’s seal: ${thief.status} ${thief.error}. What the Company knows does not change. A whole request copied in transit could be replayed to the same address for a short time, which is why the agent signs a fresh seal for each request.`,
+          caption: `Suppose a thief copies the key. The shop issued it to agent.example, but the thief signs the request as a different agent. The shop spots the mismatch and replies ${thief.status} ${thief.error}. An exact copy of the whole signed request is a different risk. It may still work briefly at the original address.`,
         },
         'sign-out': {
-          title: 'Take the key back, keep the Session',
+          title: 'The medium is still in the cart',
           line: `Same cart. Read ${beforeRead} → ${afterRead}. Exchange ${both.status} → ${retry.status}.`,
-          caption: `The medium is still in the cart. The shop recognises the same Session ID on each freshly signed request. Now try reading the order and requesting another exchange. Both need an account key, so both get ${retry.status}. Even the permission to read went away at sign-out.`,
+          caption: `You sign the agent out. It signs fresh requests as before, but now it has no account key. Reading the order goes from ${beforeRead} to ${afterRead}. Another exchange gets ${retry.status}.\n\nThe shop can still find the medium. This shop keeps carts by Session, and the visit number hasn’t changed. You ended the agent’s permission to act on your account. You didn’t end its visit.`,
         },
       };
     };

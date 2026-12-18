@@ -1,14 +1,12 @@
-import { Group, Line, Rectangle, Text } from '../../../src/index.ts';
+import { Group, Line, Rectangle, Text, keyed } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
-import { cssMap, linearRgb, THEME_LINES } from './model.ts';
+import { cssMap, edge, linearRgb, THEME_LINES } from './model.ts';
 import type { Row, Summary, Space } from './model.ts';
-import { label, table } from '../../../explain/drawing.ts';
-import type { Diagram, DrawContext } from '../../../explain/index.ts';
-import { mermaid, regionBox } from '../../../explain/index.ts';
+import { label, mermaid, regionBox } from '../../../explain/drawing.ts';
+import type { Diagram, DrawContext } from '../../../explain/drawing.ts';
 
-/** The colour an sRGB screen paints for `written`, as #rrggbb, after CSS Color 4's gamut mapping. */
-function painted(L: number, C: number, h: number): string {
-  const mapped = cssMap(L, C, h, 'srgb');
+/** The swatch preview rounds mapped RGB channels to eight bits. The limits use the unrounded colour. */
+function painted(mapped: ReturnType<typeof cssMap>): string {
   const rgb = linearRgb(mapped.L, mapped.C, mapped.h, 'srgb').map((v) =>
     Math.round(255 * Math.min(1, Math.max(0, v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055))),
   );
@@ -22,38 +20,64 @@ function painted(L: number, C: number, h: number): string {
 export function frames(sum: Summary, screen: Space) {
   const { shade, rows } = sum;
   const most = rows.find((r) => r.family === sum.mostOfSrgb.family)!;
-  const preview = painted(most.L, most.C, most.h);
+  const mapped = cssMap(most.L, most.C, most.h, 'srgb');
+  const preview = painted(mapped);
   const written = /oklch\([^)]*\)/.exec(THEME_LINES[most.line]!)![0];
   const name = `${most.family}-${shade}`;
   const pair = rows.filter(r => r.family === 'lime' || r.family === 'cyan');
   const leader = pair.reduce((a, b) => a.ofSrgb > b.ofSrgb ? a : b);
-  const chromaRows = { pair: pair.map(r => [r.family, r.C.toFixed(3), r.srgb.toFixed(3)]) };
+  const chromaRows = { pair: pair.map(r => [r.family, r.C.toFixed(3), edge(r.L, r.h, 'srgb').toFixed(6)] as const) };
+  const rulers = (st: typeof chromaRows, s: DrawContext, divided: boolean) => {
+    const g = new Group();
+    st.pair.forEach(([family, request, limit], i) => {
+      const y = 1.65 - i * 2.75;
+      const scale = divided ? 8 / Number(limit) : 35;
+      const x = (value: string) => -4.25 + Number(value) * scale;
+      const share = 100 * Number(request) / Number(limit);
+      g.add(label(s, family, { at: [-5.63, y], size: 0.62 }),
+        label(s, divided ? `${request} ÷ ${limit} ≈ ${share.toFixed(1)}%` : `Written ${request}    Limit ${limit}`,
+          { at: [0, y + 0.83], size: 0.61 }),
+        new Line([-4.25, y], [6.1, y], { stroke: s.look.soft, strokeWidth: 0.03 }),
+        keyed(new Line([-4.25, y], [x(request), y], { stroke: s.look.emphasis, strokeWidth: 0.22 }), 'request-' + family),
+        keyed(new Line([x(limit), y - 0.38], [x(limit), y + 0.38], { stroke: s.look.ink, strokeWidth: 0.07 }), 'limit-' + family));
+    });
+    return g.add(label(s, divided ? 'Each tick now means 100%' : 'Bar shows request · Tick marks limit', { at: [0, -3.15], size: 0.61 }));
+  };
   const firstPicture = {
     kind: 'short' as const, id: 'two-colours',
     title: `Lime or cyan at shade ${shade}?`,
     line: 'Chroma measures distance from grey. Each colour has its own display limit.',
-    caption: 'The middle column gives the chroma Tailwind asks for. Divide it by the limit on the right to see how much of the available range each colour uses. A result above one means the screen cannot show that colour as written. Does the larger chroma also use the larger share?',
+    caption: `You’re choosing between lime-${shade} and cyan-${shade} for a button. Can an ordinary sRGB screen show the colour you picked? Tailwind writes each colour as three OKLCH numbers. The first sets lightness, the last sets hue and the middle one sets chroma, the distance from grey.\n\nLime asks for more chroma. But at lime’s lightness and hue the screen can also supply more. Which colour uses more of its allowance?`,
     predict: {
       prompt: 'Which uses the larger share of its sRGB limit?',
       options: pair.map(r => r.family),
       answer: leader.family,
     },
     example: chromaRows,
-    draw: (st: typeof chromaRows, s: DrawContext) => table(s, ['Colour', 'Written', 'sRGB limit'], st.pair, {
-      key: 'pair', columns: [-5, 0, 5], at: [0, 2], gap: 1.6,
-    }),
+    draw: (st: typeof chromaRows, s: DrawContext) => rulers(st, s, false),
   };
-  const displayShares = { shares: pair.map(r => r.family + ' ' + r.ofSrgb.toFixed(1) + '%').join('   ·   '),
-    shade, screen, colour: name, written: most.C, writtenAs: written, edge: most.srgb, shown: most.shown, preview };
+  const ratios = {
+    kind: 'short' as const, id: 'ratios',
+    title: `${leader.family[0]!.toUpperCase() + leader.family.slice(1)} uses more of its own limit`,
+    line: 'Align the ticks by dividing each length by the limit on that row.',
+    caption: `Hold lightness and hue fixed and increase chroma until you reach the last colour sRGB can make. That’s the limit. Divide each request by its own limit.\n\n${chromaRows.pair.map(([family, request, limit], i) => `For ${family}, ${request} ÷ ${limit} gives about ${pair[i]!.ofSrgb.toFixed(1)}%.`).join(' ')} ${pair.every(r => r.outsideSrgb) ? 'Both exceed 100%. A screen limited to sRGB will have to substitute another colour for each.' : 'Both fit below 100%. Neither needs a substitute on sRGB.'}`,
+    example: chromaRows,
+    draw: (st: typeof chromaRows, s: DrawContext) => rulers(st, s, true),
+  };
+  // Both columns use the same gamut. Each limit belongs to its own lightness and hue.
+  const coordinates = ({ L, C, h }: typeof mapped) => ({
+    lightness: `${(100 * L).toFixed(1)}%`, hue: `${h.toFixed(1)}°`,
+    chroma: C.toFixed(6), limit: edge(L, h, 'srgb').toFixed(6),
+  });
+  const original = coordinates(most), replacement = coordinates(mapped);
+  const display = { shade, screen, colour: name, writtenAs: written, original, replacement, preview };
   const secondPicture = {
     kind: 'short' as const, id: 'reader-display',
-    title: `You wrote ${name}; an sRGB screen paints ${preview}`,
-    line: 'Left: the colour as written, which sRGB cannot show. Right: what an sRGB screen paints instead.',
-    caption: `${leader.family} wins the pair. Using unrounded limits, ${pair.map(r => r.family + ' uses ' + r.ofSrgb.toFixed(1) + '%').join(' and ')}. Now look at the largest share across all 17 colours, ${name}. The hatching stands for a colour sRGB cannot show. CSS Color 4 gamut mapping gives ${preview}, with chroma reduced from ${most.C.toFixed(3)} to ${most.shown.toFixed(3)}.`,
-    // `written` is the chroma as written; `writtenAs`, the theme's oklch() value the picture shows.
-    example: displayShares,
-    draw: (st: typeof displayShares, s: DrawContext) => {
-      const split = st.writtenAs.indexOf(' ');
+    title: `Why the substitute for ${name} fits sRGB`,
+    line: `The sRGB limit moves from ${original.limit} to ${replacement.limit} when lightness and hue change.`,
+    caption: `${name} uses the largest share of its limit among these ${sum.count} colours. Its ${written} lies outside the sRGB gamut, the colours sRGB can show. Hatching marks the unavailable colour.\n\nOne CSS mapping lowers chroma and clips RGB channels to their allowed range. This shifts lightness to ${replacement.lightness} and hue to ${replacement.hue}. That moves the limit from ${original.limit} to ${replacement.limit}. So a chroma of about ${mapped.C.toFixed(3)} fits. The swatch previews it as ${preview}.`,
+    example: display,
+    draw: (st: typeof display, s: DrawContext) => {
       const w = 5.2,
         h = 2.1,
         y = 0.75;
@@ -81,17 +105,17 @@ export function frames(sum: Summary, screen: Space) {
         new Rectangle({ width: w, height: h, fill: st.preview, stroke: s.look.soft, strokeWidth: 0.03 }).moveTo([right, y]),
         label(s, 'As written', { at: [left, y + h / 2 + 0.5], size: 0.66 }),
         label(s, 'On an sRGB screen', { at: [right, y + h / 2 + 0.5], size: 0.66 }),
-        label(s, st.writtenAs.slice(0, split), { at: [left, y - h / 2 - 0.5], size: 0.66 }),
-        label(s, st.writtenAs.slice(split + 1), { at: [left, y - h / 2 - 1.3], size: 0.66 }),
-        label(s, `sRGB shares    ${st.shares}`, { at: [0, -3.65], size: 0.62 }),
-        label(s, st.preview, { at: [right, y - h / 2 - 0.5], size: 0.66 }),
-        label(s, `Chroma ${st.written.toFixed(3)}`, { at: [left, y - h / 2 - 2.35], color: s.look.emphasis, size: 0.66 }),
-        label(s, `Chroma ${st.shown.toFixed(3)}`, { at: [right, y - h / 2 - 2.35], color: s.look.emphasis, size: 0.66 }),
       );
+      for (const [x, colour] of [[left, st.original], [right, st.replacement]] as const) {
+        const lines = [`Lightness ${colour.lightness}`, `Hue ${colour.hue}`, `Chroma ${colour.chroma}`, `Limit ${colour.limit}`];
+        lines.forEach((text, i) => g.add(label(s, text, {
+          at: [x, y - h / 2 - 0.53 - i * 0.88], size: 0.62, color: i === 3 ? s.look.emphasis : s.look.ink,
+        })));
+      }
       return g;
     },
   };
-  return [firstPicture, secondPicture] as const;
+  return [firstPicture, secondPicture, ratios] as const;
 }
 
 // ------------------------------------------------------------------ the radar and its side column

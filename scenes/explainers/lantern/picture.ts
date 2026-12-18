@@ -1,6 +1,6 @@
 import { Rectangle, Dot, Circle, Line, Text, Group, VMobject, keyed } from '../../../src/index.ts';
 import type { Box, Mobject, Vec } from '../../../src/index.ts';
-import type { Look } from '../../../explain/index.ts';
+import type { Look } from '../../../explain/drawing.ts';
 
 // How the lantern explainer draws a state: the tiny scene redrawn from a recorded frame, two frames
 // side by side, the dot's place at every frame played and seeked, and a strip of cells per motion.
@@ -125,6 +125,20 @@ export function timelinePicture(st: TimelineState, c: Ink) {
     ),
     new Text('frame', { fontSize: 0.26, color: soft }).moveTo([0, bottom - 0.32]),
   );
+  // Enlarge the first two moving frames in units of one playback step.
+  const { moveStarts, played, seeked } = st.timeline;
+  const step = played.blend[moveStarts - 1]! - START[0];
+  const close = (motion: Motion, x: number) => {
+    const count = (xs: number[], f: number) => Math.round((xs[f - 1]! - START[0]) / step);
+    return new Group(...[moveStarts, moveStarts + 1].map((f, i) =>
+      new Text(`Frame ${f}   play ${count(played[motion], f)}   seek ${count(seeked[motion], f)}`, {
+        fontSize: 0.42, color: i && motion === 'nudge' ? emphasis : ink,
+      }).moveTo([x, 2.45 - i * 0.68])));
+  };
+  notes.add(close('blend', -4), close('nudge', 4),
+    new Text('Steps from start · Updaters or a Succession can require earlier frames', {
+      fontSize: 0.35, color: soft,
+    }).moveTo([0, -3.18]));
   return new Group(blend.frame, nudge.frame, blend.marker, nudge.marker, new Group(blend.played, nudge.played), new Group(blend.seeked, nudge.seeked), blend.words, nudge.words, notes);
 }
 
@@ -153,9 +167,11 @@ function strip(matches: readonly boolean[], y: number, label: string, { ink, goo
 export function checkPicture(st: CheckState, c: Ink & Verdict) {
   const { emphasis, soft } = c;
   const axis = new Group();
-  for (const f of [1, 15, st.seek.frame, st.check.frames]) {
+  const firstMismatch = st.matches.nudge.indexOf(false) + 1;
+  for (const f of [1, firstMismatch, st.seek.frame, st.check.frames]) {
     const x = x1 + cell * (f - 0.5);
-    axis.add(new Text(String(f), { fontSize: 0.26, font: 'mono', color: soft }).moveTo([x, -2.05]));
+    axis.add(new Text(String(f), { fontSize: 0.26, font: 'mono', color: f === firstMismatch ? emphasis : soft }).moveTo([x, -2.05]));
+    if (f === firstMismatch) axis.add(new Line([x, -1.55], [x, -1.83], { stroke: emphasis, strokeWidth: 0.04 }));
   }
   axis.add(new Text('frame', { fontSize: 0.26, color: soft, anchor: 'end' }).moveTo([x1 - 0.2, -2.05], [1, 0]));
   // The still the story followed, marked across both rows.

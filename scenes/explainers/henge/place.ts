@@ -17,10 +17,11 @@ import type { Vec } from '../../../src/index.ts';
 import type { Part, Vec3, Viewpoint, SeenOptions } from '../../../explain/geo.ts';
 import { seenFrom, project, circleOn, greatArc, latLon, toLatLon } from '../../../explain/geo.ts';
 import { TYPE, label } from '../../../explain/drawing.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { LAND } from './land.ts';
 import { REFRACTION, TILT, along } from './model.ts';
 import { INK, SUN, SUMMER, MUTED, ROAD, WALL, azAlt, facing, pinhole, flat, canyon, shape } from './sky.ts';
+import { sunlight, type Lighting } from './sunlight.ts';
 import type { Canyon } from './sky.ts';
 
 const rad = Math.PI / 180;
@@ -33,7 +34,7 @@ const BIG = 0.6;
 /** One evening's Sun as the street view draws it: azimuth, apparent altitude (refraction added) and semidiameter. */
 export interface Disc { key: string; name: string; azimuth: number; altitude: number; semidiameter: number }
 /** A street view's state: the street, the Suns it shows, and one Sun too far aside to show, named at the edge. */
-export interface StreetState { bearing: number; metres: number; suns: readonly Disc[]; skyline?: number; aside?: { name: string; azimuth: number } }
+export interface StreetState { light?: Lighting & { city: string }; bearing: number; metres: number; suns: readonly Disc[]; skyline?: number; aside?: { name: string; azimuth: number } }
 /** Where a street view goes on the stage, and how wide its view is: `field` degrees either side of the street. */
 export interface Frame { at: Vec; width: number; height: number; field: number; horizon: number }
 /** The street in metres: 42nd Street's 100 ft, walls of one height, the eye at standing height. */
@@ -133,13 +134,14 @@ function windows(boxes: (readonly [number, number, number, number])[], paper: st
   return [keyed(mask, `${key}-frame`), ...edges];
 }
 /** The street-view step's window: five degrees either side of the street. */
-export const WIDE: Frame = { at: [0, 0.15], width: 11.8, height: 5.2, field: 5, horizon: 0.35 };
+export const WIDE: Frame = { at: [-2.75, 0.15], width: 9.4, height: 5.2, field: 5, horizon: 0.35 };
 /** The street-view step: one view down the street, every Sun the state names at true size. */
 export function streetView(st: StreetState & { legend?: string }, s: DrawContext, key = 'henge-view'): Group {
   const frame = WIDE;
   const { g, box } = streetParts(st, frame, s.look.paper, s, key);
   const parts = [g, ...windows([box], s.look.paper, key)];
-  if (st.legend) parts.push(keyed(label(s, st.legend, { color: INK, size: NAME }).moveTo([0, box[1] - 0.42]), `${key}-legend`));
+  if (st.light) parts.push(sunlight(st.light, s, st.light.city + ' · Day 0'));
+  if (st.legend) parts.push(keyed(label(s, st.legend, { color: INK, size: NAME }).moveTo([0, box[1] - 0.65]), `${key}-legend`));
   return keyed(new Group(...parts), key);
 }
 /** Two close views side by side, with the same lens and level horizon in both. */

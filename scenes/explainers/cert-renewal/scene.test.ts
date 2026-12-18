@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Code } from '../../../src/index.ts';
+import { Code, Text } from '../../../src/index.ts';
 import { loadFonts, loadProject } from '../../../explain/testing.ts';
 import CertificateRenewal from './scene.ts';
 
@@ -31,11 +31,21 @@ test('Certbot excerpts preserve logical highlights and both Go functions fit com
           }
         }
         if (step.name === 'ari') {
+          if (values.lifetime === '160h') {
+            const labels = scene.familyMembers().filter((m): m is Text => m instanceof Text).map(t => t.text);
+            assert.ok(labels.includes('Window after issue'));
+            assert.ok(labels.includes('hour 77.9 to hour 81.1'));
+          }
           assert.equal(source[4], 'random_seconds = random.uniform(0, delta_seconds)');
           assert.equal(source[8], 'if renewal_time and now > renewal_time:');
           const settingFirst = values.rule === 'fixed30' && values.lifetime !== '90d';
           assert.deepEqual(highlighted, settingFirst ? [10, 11, 12] : [4, 5, 6, 7, 8, 9]);
         } else if (step.name === 'new-rule') {
+          if (values.lifetime === '160h') {
+            const marks = ['early', 'threshold', 'renew'].map(id => scene.find('poll:' + id)!);
+            assert.deepEqual(marks.map(m => m.children[2]).map(m => m && 'text' in m && m.text), ['72 h', '79.025 h', '84 h']);
+            assert.ok(marks[0]!.box()![2] < marks[1]!.box()![0] && marks[1]!.box()![2] < marks[2]!.box()![0]);
+          }
           assert.equal(source[6], '    if lifetime.total_seconds() < 10 * 86400:');
           assert.deepEqual(highlighted, [6, 7, 8, 9]);
         } else {

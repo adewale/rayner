@@ -1,10 +1,10 @@
 import { frames as readerFrames, files, prints, shellsPicture, shellsWords, commandLine, faded } from './picture.ts';
-import type { Choreography, Diagram, DiagramPicture, PictureNote } from '../../../explain/index.ts';
+import type { Choreography, Diagram, DiagramPicture, PictureNote, CardRow } from '../../../explain/drawing.ts';
 import { Text, Transform, AnimationGroup, Succession } from '../../../src/index.ts';
 import type { Animation } from '../../../src/index.ts';
 import { production } from '../lib/production.ts';
-import { regionBox, Machine, having } from '../../../explain/index.ts';
-import type { CardRow } from '../../../explain/drawing.ts';
+import { regionBox, Machine } from '../../../explain/drawing.ts';
+import { having } from '../../../explain/model.ts';
 import { exec, FILE, PIPELINE } from './model.ts';
 import type { Shell } from './model.ts';
 import { sessionOfShells, sessionNextShell, scriptBound, BASH_EVENTS } from './model.ts';
@@ -284,7 +284,7 @@ export default production({
       title: 'Keep the returned shell: the caller holds both and can cat either',
       line: `On s1 cat ${prints(newResult)}, on s0 it ${prints(oldResult)}; s0.fs is still ${JSON.stringify(old.fs)}.`,
       caption:
-        'exec returns a new shell s1 and leaves s0 alone. Only s1 holds the file. The next cat can read HELLO because it receives s1. Giving it the original shell would take it back to the moment before the write.',
+        'exec returns a new shell s1 and leaves s0 alone. Only s1 holds the file. The next cat can read HELLO because it receives s1. Giving it the original shell takes it back to the moment before the write. The silence was a clue about which version you were reading.',
     };
     this.shown = {};
     // The caller's shells, drawn from the session: each command line is an event of a machine whose model is exec.

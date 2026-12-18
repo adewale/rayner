@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import type { View } from '../../../explain/testing.ts';
 import assert from 'node:assert/strict';
-import { describeExplainer, withSettings, loadFonts, assertViewFollowsState } from '../../../explain/testing.ts';
+import { loadProject, describeExplainer, withSettings, loadFonts, assertViewFollowsState } from '../../../explain/testing.ts';
 import TokenBucketExplainer from './scene.ts';
 import { RATES, TIMES } from './example.ts';
 import { TokenBucket } from './model.ts';
@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { stage, withIntent } from '../../../explain/testing.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 
-import {Scene, Rectangle, Transform, linear} from '../../../src/index.ts';
+import {Scene, Text, Rectangle, Transform, linear} from '../../../src/index.ts';
 import {drawAxes, drawLevel, drawShell, SHELL_X} from './picture.ts';
 import {paintedPixels} from '../lib/native-ink.ts';
 
@@ -158,4 +158,28 @@ test('positive to zero to positive morphs retain filled positive balances and th
   assertFilled(await animate());
   const hollowFrames = await animate(true);
   assert.throws(() => assertFilled(hollowFrames), /positive intermediate balance/);
+});
+
+test('two refused probes preserve the credit needed at one second', () => {
+  const bucket = new TokenBucket(1, 5, { at: 0, after: 0 });
+  assert.deepEqual([0.25, 0.75, 1].map(t => [bucket.allow(t), bucket.tokens]), [[false, 0.25], [false, 0.75], [true, 0]]);
+});
+
+test('R7 keeps the half-token and R8 spends the full token beside the final empty gauge', async () => {
+  let checked = 0;
+  await loadProject(TokenBucketExplainer, import.meta.dirname, {
+    atRest(scene, step, settings) {
+      if (step.name !== 'refill' || settings.rate !== '1') return;
+      const row = (i: number) => [0, 1, 2, 3].map(j => {
+        const cell = scene.find(`ledger:${i}:${j}`);
+        assert.ok(cell instanceof Text);
+        return cell.text;
+      });
+      assert.deepEqual(row(1), ['R7', '0.5', '0', '0.5']);
+      assert.deepEqual(row(2), ['R8', '1', '1', '0']);
+      assert.deepEqual(row(3), ['R9', '0', '0', '0']);
+      checked++;
+    },
+  });
+  assert.equal(checked, 1);
 });

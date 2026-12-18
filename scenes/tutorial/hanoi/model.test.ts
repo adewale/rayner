@@ -1,12 +1,13 @@
 import { exploreModel } from '../../../explain/testing.ts';
 import test from 'node:test';
-import { isRefusal } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
 import assert from 'node:assert/strict';
-import { MOVES, next, solve, start } from './model.ts';
+import { rules, next, start } from './model.ts';
+import { solve, progress } from './strategy.ts';
 
 /** Every arrangement reachable from the start, and the fewest moves to the finished tower on C. */
 function search(n: number) {
-  const routes = exploreModel({ start: start(n), events: MOVES, next, limit: 3 ** n });
+  const routes = exploreModel({ start: start(n), ...rules(3), limit: 3 ** n });
   const goal = routes.find(r => r.state.pegs[2]!.length === n);
   return { arrangements: routes.length, fewest: goal?.path.length };
 }
@@ -58,5 +59,37 @@ test('when the largest disk moves, the smaller tower waits intact on the spare p
       assert.deepEqual(state.pegs['ABC'.indexOf(target)], []);
       assert.equal(moves[half], `A→${target}`);
     }
+  }
+});
+
+test('the same local rules work with extra pegs, including multi-character names', () => {
+  for (const [count, disks, minimum] of [[3, 3, 7], [4, 3, 5], [4, 4, 9], [5, 3, 5]] as const) {
+    const model = rules(count);
+    const seen = exploreModel({ ...model, start: start(disks, count), limit: count ** disks });
+    assert.equal(model.events.length, count * (count - 1));
+    assert.equal(seen.length, count ** disks);
+    assert.equal(seen.find(r => r.state.pegs[2]!.length === disks)?.path.length, minimum);
+    for (const { state } of seen) {
+      assert.deepEqual(state.pegs.flat().sort((a,b) => b - a), start(disks).pegs[0]);
+      for (const stack of state.pegs) assert.ok(stack.every((d,i) => i === 0 || stack[i-1]! > d));
+    }
+  }
+  const board = start(2, 28);
+  const result = next(board, 'A→P28');
+  assert.ok(!isRefusal(result));
+  assert.deepEqual(result.pegs[27], [1]);
+  assert.deepEqual(next(result, 'P28→A'), board);
+  assert.deepEqual(board.pegs[0], [2,1]);
+  for (const bad of ['A→A','A→P29','A→B→C'] as const) assert.ok(isRefusal(next(board, bad)));
+  assert.throws(() => start(-1));
+  assert.throws(() => rules(0));
+});
+
+test('every position on the recursive route has the correct rank, including the base case', () => {
+  for (let n = 1; n <= 5; n++) {
+    const seen = exploreModel({ ...rules(3), start: start(n), limit: 3 ** n });
+    const onPath = seen.filter(({ state }) => progress(state) !== undefined);
+    assert.equal(onPath.length, 2 ** n);
+    for (const { state, path } of onPath) assert.equal(progress(state), path.length);
   }
 });

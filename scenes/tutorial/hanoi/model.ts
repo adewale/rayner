@@ -1,44 +1,37 @@
-import { refuse } from '../../../explain/index.ts';
-// The Tower of Hanoi's constraints: three pegs, one disk moved at a time from the top of a peg,
-// onto an empty peg or a larger disk. What it leaves out: more than three pegs; and the fewest-move
-// counts are proved by searching every arrangement from two through six disks (model.test.ts),
-// so larger towers rest on the pattern solve() follows, not on a search.
+import { refuse, type Model } from '../../../explain/model.ts';
 
-export const MOVES = ['A→B', 'A→C', 'B→A', 'B→C', 'C→A', 'C→B'] as const;
-export type Move = typeof MOVES[number];
-/** Each peg's disks, bottom first; disk 1 is the smallest. */
+/** Each peg lists its disks from bottom to top. Disk 1 is the smallest. */
 export type Tower = { pegs: number[][] };
+export type Move = `${string}→${string}`;
 
-/** `n` disks on peg A, the largest at the bottom. */
-export const start = (n: number): Tower => ({ pegs: [Array.from({ length: n }, (_, i) => n - i), [], []] });
-
-/** A move names its source and target pegs in order. */
-export function endpoints({ pegs }: Tower, move: Move) {
-  const peg = (name: string) => pegs['ABC'.indexOf(name)]!;
-  return { from: peg(move[0]!), to: peg(move[2]!) };
+export function pegNames(count: number): string[] {
+  if (!Number.isSafeInteger(count) || count < 1) throw new RangeError('Supply a positive number of pegs');
+  return Array.from({ length: count }, (_, i) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i] ?? `P${i + 1}`);
 }
 
-/** The tower after `move`, or the rule that refuses it. */
+export function start(disks: number, pegs = 3): Tower {
+  if (!Number.isSafeInteger(disks) || disks < 0) throw new RangeError('Supply a nonnegative number of disks');
+  const stack = Array.from({ length: disks }, (_, i) => disks - i);
+  return { pegs: pegNames(pegs).map((_, i) => i === 0 ? stack : []) };
+}
+
+export function rules(count: number) {
+  const names = pegNames(count);
+  const events = names.flatMap(a => names.filter(b => a !== b).map(b => `${a}→${b}` as const));
+  return { events, next } satisfies Model<Tower, Move>;
+}
+
+/** The two constraints are local. The number of other pegs is irrelevant. */
 export function next(tower: Tower, move: Move) {
-  const copy = { pegs: tower.pegs.map(p => p.slice()) };
-  const { from, to } = endpoints(copy, move);
-  const disk = from.pop(), under = to.at(-1);
-  if (disk === undefined) return refuse(`peg ${move[0]} is empty`);
+  const names = pegNames(tower.pegs.length);
+  const [a, b, extra] = move.split('→');
+  const from = names.indexOf(a!), to = names.indexOf(b!);
+  if (extra !== undefined || from < 0 || to < 0 || from === to) return refuse('choose two different pegs on the board');
+  const disk = tower.pegs[from]!.at(-1), under = tower.pegs[to]!.at(-1);
+  if (disk === undefined) return refuse(`peg ${a} is empty`);
   if (under !== undefined && under < disk) return refuse(`disk ${disk} cannot sit on the smaller disk ${under}`);
-  to.push(disk);
-  return copy;
+  const pegs = tower.pegs.map(stack => stack.slice());
+  pegs[from]!.pop();
+  pegs[to]!.push(disk);
+  return { pegs };
 }
-
-/** Clear the largest disk, carry it, then bring the smaller tower back on top. */
-export function plan(n: number, from = 'A', to = 'C', spare = 'B'): [Move[], Move, Move[]] {
-  if (n < 1) throw new RangeError('A tower needs at least one disk');
-  return [solve(n - 1, from, spare, to), `${from}→${to}` as Move, solve(n - 1, spare, to, from)];
-}
-
-/** All moves in order. With no smaller disks there is nothing to move. */
-export function solve(n: number, from = 'A', to = 'C', spare = 'B'): Move[] {
-  return n === 0 ? [] : plan(n, from, to, spare).flat();
-}
-
-/** Whether all `n` disks are on C, where the story ends. */
-export const finished = (t: Tower, n: number) => t.pegs[2]!.length === n;

@@ -85,7 +85,7 @@ function currentEdit(edit: Edit): Edit {
     return { ...edit, find: shift(edit.find), replace: shift(edit.replace) };
   };
   switch (id) {
-    case 'sign-in-poll-over-card': return indent(2);
+    case 'sign-in-poll-over-card': return { ...edit, find: edit.find.replace(/^  /gm, '') };
     case 'sign-in-password-hand-and-flight':
     case 'sign-in-tag-over-scopes': return indent(4);
     case 'sign-in-ask-people-slide': {
@@ -135,8 +135,25 @@ export async function buildVariantWithEdits(entry: Variant, root = ROOT, { from 
   const substitutions = from === 'current' ? entry.edits : [{
     file: `${entry.chapter}/scene.ts`,
     find: "import { isRefusal, stage, Machine } from '../../../explain/index.ts';",
-    replace: "import { isRefusal, Machine } from '../../../explain/index.ts';\nimport { stage } from '../../../explain/testing.ts';",
+    replace: "import { isRefusal } from '../../../explain/model.ts';\nimport { Machine } from '../../../explain/drawing.ts';\nimport { stage } from '../../../explain/testing.ts';",
   }, ...entry.edits];
+  if (from !== 'current') {
+    for (const f of POPPY_FOLDERS) {
+      for (const name of ['model.ts', 'answers.ts', f === 'lib' ? 'poppy-kit.ts' : 'picture.ts']) {
+        const path = join(dir, f, name);
+        const text = await readFile(path, 'utf8').catch((e: NodeJS.ErrnoException) => {
+          if (e.code !== 'ENOENT') throw e;
+        });
+        if (!text) continue;
+        // The historical kit passed lists of keyed parts to a standalone helper.
+        // Keep the frozen sources intact and use the collector on the runnable copy.
+        const migrated = name === 'model.ts' || name === 'answers.ts'
+          ? text.replaceAll('explain/index.ts', 'explain/model.ts')
+          : text.replaceAll(', addAll, ', ', ').replaceAll('addAll(parts, ', 'parts.add(');
+        if (migrated !== text) await writeFile(path, migrated);
+      }
+    }
+  }
   for (const original of substitutions) {
     const file = original.file, where = `${entry.id}, ${file}`;
     const text = files.get(file) ?? await readFile(join(dir, file), 'utf8');

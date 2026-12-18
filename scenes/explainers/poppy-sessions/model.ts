@@ -1,5 +1,5 @@
-import { isRefusal, refuse } from '../../../explain/index.ts';
-import type { Refusal } from '../../../explain/index.ts';
+import { isRefusal, refuse } from '../../../explain/model.ts';
+import type { Refusal } from '../../../explain/model.ts';
 import { AGENT, COMPANY, OPERATIONS, SCOPES, SID, THIEF, USER_IDS, answer, hashOf, sign } from '../poppy/model.ts';
 import type { AccessToken, Answer, HttpRequest, OperationKey } from '../poppy/model.ts';
 
@@ -343,7 +343,7 @@ export type Tamper = 'send' | 'replay' | 'late' | 'url' | 'aud' | 'thief' | 'pub
 /**
  * The tampers the player offers, in the order it shows its buttons: eight, which a phone can hold.
  * `late` (the same copy two minutes later, refused by iat) stays in the model and its tests; the
- * story shows it in a separate late-copy detail.
+ * story returns to it in the final comparison.
  */
 export const TAMPERS: readonly Tamper[] = ['send', 'replay', 'url', 'aud', 'thief', 'published', 'expired', 'other-user'];
 /** The tampers made from the genuine request as it travelled, so nothing exists to copy before it is sent. */

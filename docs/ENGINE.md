@@ -18,14 +18,14 @@ Three records say what happened, each answering a different question. The **trac
 
 ## Which guide answers which question
 
-Modules are in `src/` (the engine taken from Lantern) unless named with `explain/` or `extras/`. Views, machines and choreography are Rayner's pictures of state, so they live in `explain/` and are exported from `rayner/explain`, not from `rayner`.
+Modules are in `src/` (the engine taken from Lantern) unless named with `explain/` or `extras/`. Pure event rules live in `rayner/model`. Narratives use `rayner/explain`. Representations and specialist motion, including machines, use `rayner/drawing`.
 
 | Module | Doc | The question it answers |
 | --- | --- | --- |
 | `scene.ts`, `trace.ts`; `explain/stage.ts`, `explain/view.ts`, `explain/machine.ts` | [Domain model](DOMAIN-MODEL.md) | How do authored state, presentation, local examples, pictures, events and evidence fit together? |
 | `mobject.ts`, `vmobject.ts`, `shapes.ts`, `scene.ts`; `extras/` (`rayner/extras`) | [Fundamentals](ENGINE-FUNDAMENTALS.md) and [extending Rayner](EXTENDING.md) | What is a scene made of, how does ownership work, and how do I extend it without internal APIs? |
 | `animation.ts`: `Transform` and its options (`'saved'`, `fromCopy`), `Succession` (`saveState` in `mobject.ts`) | [ANIMATIONS.md](ANIMATIONS.md) | How do I come back to a saved look, derive one thing from another, or run animations one after another in one play? |
-| `extras/animations.ts`: `GrowFromEdge`, `PulseAlongPath`; `mobject.ts`: `become`; in `explain/`: `view.ts` (`tween`, `tweenState`), `choreograph.ts` (`follow`) | [Reusable choreography](CHOREOGRAPHY.md) | How do I grow a bar or task, send a transient token, or drive several drawings from one sampled number? |
+| `extras/animations.ts`: `GrowFromEdge`, `PulseAlongPath`; `mobject.ts`: `become`; in `explain/`: `model.ts`, `representation.ts`, `view.ts` (`tween`, `tweenState`), `choreograph.ts` (`follow`) | [Reusable choreography](CHOREOGRAPHY.md) | How do I grow a bar or task, send a transient token, or drive several drawings from one sampled number? |
 | `animation.ts`: `Transform`'s `match` (`'text'`, `'shapes'`, `'key'`, a `KeyMatch` or a `MatchKey`) (`shapeKey()` in `vmobject.ts`) | [MATCHING.md](MATCHING.md) | How do I morph by what the parts are instead of where they sit in the family, and keep a keyed cell or node as one component? |
 | `animation.ts`: `Circumscribe`; `shapes.ts`: `SurroundingRectangle`, `Cross`, `Brace`, `BraceLabel` | [EMPHASIS.md](EMPHASIS.md) | How do I point at part of the picture so the step's resting picture still shows it? |
 | `frame.ts` (`scene.frame`); `svg.ts`: `cull` | [CAMERA.md](CAMERA.md) | How do I zoom and pan without moving anything I drew? |
@@ -50,10 +50,10 @@ The code is a stack, and each layer imports only the layers under it. From the b
 | --- | --- | --- |
 | Engine | `src/` | Nothing else in the repository but the vendored shaper, `vendor/glyph.js` |
 | Extras | `extras/`, the `rayner/extras` entry point | The engine's entry point, `src/index.ts`, alone, as an author's module would |
-| Explain core | `explain/`: `view.ts`, `observation.ts`, `state.ts`, `machine.ts`, `machine-offers.ts`, `live.ts`, `choreograph.ts` (views, machines, the run to a live step, and state); `action.ts` (what a stage or diagram action returns); `look.ts`, `palettes.ts`, `layout-direction.ts`, `draw-context.ts` (the look and detached drawing inputs); `words.ts`, `trace.ts`, `script.ts`, `claims.ts`, `caption-looks.ts` (words); `diagram-snapshot.ts`, `diagram-text.ts` (diagram snapshots: their types, keys, validation and findings, and a captured label's text); `settings.ts`, `page-query.ts`, `intent.ts`, `grounding.ts`, `mermaid.ts`, `audio.ts` | The extras (by their entry point) and the engine |
+| Explain core | `explain/`: `model.ts`, `representation.ts`, `view.ts`, `observation.ts`, `state.ts`, `machine.ts`, `machine-offers.ts`, `live.ts`, `choreograph.ts` (views, machines, the run to a live step, and state); `action.ts` (what a stage or diagram action returns); `look.ts`, `palettes.ts`, `layout-direction.ts`, `draw-context.ts` (the look and detached drawing inputs); `words.ts`, `trace.ts`, `script.ts`, `claims.ts`, `caption-looks.ts` (words); `diagram-snapshot.ts`, `diagram-text.ts` (diagram snapshots: their types, keys, validation and findings, and a captured label's text); `settings.ts`, `page-query.ts`, `intent.ts`, `grounding.ts`, `mermaid.ts`, `audio.ts` | The extras (by their entry point) and the engine |
 | Diagrams and panels | `explain/diagrams.ts`, `explain/labels.ts`, `explain/panels.ts` | The core, the extras and the engine |
 | Drawing kit | `explain/drawing.ts` (`rayner/drawing`), `explain/annotate.ts`, `explain/geo.ts`, `explain/seen-from.ts` | Diagrams and panels, the core, the extras and the engine |
-| Explanation | `explain/stage.ts` compiles the narrative and manages drawings. `explain/index.ts` exports `explain`. The stage harness is in `rayner/testing`. | Every layer above |
+| Stage | `explain/stage.ts` compiles the narrative and manages drawings. `explain/index.ts` exports `explain`. The stage harness is in `rayner/testing`. | Every layer above |
 | Author tooling | `explain/describe.ts`, `explain/project.ts`, `explain/test-helpers.ts`, `explain/testing.ts` (with the engine's half, `src/testing.ts`) | The library |
 | Internal interface | `src/internal.ts`, `explain/internal.ts`: what the player, the command and diagram capture use beyond the entry points | The library |
 | Player | `app/` | The library |
@@ -120,7 +120,7 @@ A selection keeps pictures by drawing identity. A separate example presents its 
 
 ## Public names
 
-The package has an entry point per audience. A scene is written with `rayner` (which also draws a scene's frames outside the built page, for a host page or a tool), `rayner/explain` and `rayner/drawing`, and opts in to `rayner/geo` (3D and the globe) and `rayner/extras` (animations, a shape and easings built on `rayner` alone, [the worked example of extending Rayner](EXTENDING.md#the-extras)). `rayner/testing` holds what an author's tests and tools use; no scene may import it ([the reference lists it](REFERENCE.md#testing-and-tooling-api)).
+The package has an entry point per audience. A scene is written with `rayner` (which also draws a scene's frames outside the built page, for a host page or a tool), `rayner/explain` and `rayner/drawing`, with optional rules from `rayner/model`, and opts in to `rayner/geo` (3D and the globe) and `rayner/extras` (animations, a shape and easings built on `rayner` alone, [the worked example of extending Rayner](EXTENDING.md#the-extras)). [`rayner/testing`](REFERENCE.md#testing-and-tooling-api) holds what an author's tests and tools use. The collection permits only `studio`, `measure` and the `View` type in an explainer’s `scene.ts` for custom artwork. Only the regression fixture helper (`scenes/explainers/lib/production.ts`) imports `stage`, `settingsOf` and the `EngineFixture` type outside tests. The package smoke test checks both against the same public entry points outside the checkout.
 
 The package also carries the `rayner` command, as its `bin`, and the command's dependencies. The package exports its entry points and nothing else, so an outside project can import no other module. The command shares the library's compiled modules with the scenes it loads without an export, by relative path within the package ([the command's contract](#the-internal-interface-and-the-commands-contract)). `npm run pack:smoke` checks that an outside project cannot import `rayner/internal/...`, `rayner/dist/...` or the command.
 

@@ -36,7 +36,9 @@ test('the birthday story: thresholds, pairs, the shortcut, dates, and the answer
     // The shortcut is exact for comparisons against one fixed birthday.
     close(pairShortcut(n-1),birthdayChance(n,'one'));
   }
-  assert.equal(scriptMeta.answer,`A room of ${evenOdds('any')} people gives a better than even chance that two share a birthday, because ${evenOdds('any')} people make ${pairCount(evenOdds('any'))} pairs, each a chance to match`);
+  const threshold = evenOdds('any');
+  const odds = (n: number) => (100 * birthdayChance(n, 'any')).toFixed(1) + '%';
+  assert.equal(scriptMeta.answer, `The chance of a shared birthday rises from ${odds(threshold - 1)} with ${threshold - 1} people to ${odds(threshold)} with ${threshold}`);
   // Dates of a 365-day year, checked against the calendar of a non-leap year.
   const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   for(let day=1;day<=365;day++){
@@ -151,4 +153,32 @@ test('birthday pair squares contribute native paint, and a hidden duplicate unde
       assert.ok(baseline.equals(await pixels(removedSVG)), 'a wholly hidden backing cannot prove a visible pair');
     }
   }
+});
+
+test('the no-match product agrees with the independent fractions before arrival adds one blocked day per previous card', async () => {
+  const { loadProject } = await import('../../../explain/testing.ts');
+  const { Text } = await import('../../../src/index.ts');
+  const counted: number[] = [], arrivals: number[] = [];
+  const previous = recorded(23, 'any').sample.first;
+  assert.equal(Array.from({ length: 365 }, (_, i) => i + 1).filter(day => !previous.includes(day)).length, 344);
+  await loadProject(BirthdayParadox, import.meta.dirname, { atRest(scene, step, values) {
+    const n = Number(values.people);
+    if (step.name === 'exact') {
+      const intact = ((1 - recorded(n, 'any').chance) * 100).toFixed(2);
+      const product = scene.find('birthday-days')!.children.find(m => m instanceof Text && m.text.startsWith('364/365'));
+      assert.ok(product instanceof Text);
+      assert.equal(product.text, `364/365 × 363/365 × … × ${366 - n}/365 ≈ ${intact}%`);
+      counted.push(n);
+    }
+    if (step.name !== 'arrival') return;
+    arrivals.push(n);
+    assert.deepEqual(arrivals, counted);
+    assert.equal(scene.find('birthday-matched-pairs')!.children.length, 0);
+    const days = scene.find('birthday-blocked')!.children;
+    assert.equal(days.length, Number(values.people));
+    const row = scene.find('birthday-pair-lines')!.children.slice(-days.length - 1, -1);
+    days.forEach((day, i) => assert.ok(Math.abs(day.center()[0] - row[i]!.center()[0]) < 1e-5));
+  } });
+  assert.deepEqual(counted, selected);
+  assert.deepEqual(arrivals, selected);
 });

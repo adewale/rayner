@@ -11,6 +11,20 @@ import { DESK } from './picture.ts';
 
 await loadFonts();
 
+test('both token deliveries show collection by the agent, distinct from approval by the user', async () => {
+  const observed: string[] = [];
+  await loadProject(SignIn, import.meta.dirname, { atRest(scene, step) {
+    if (!['reask', 'key', 'replace'].includes(step.name)) return;
+    const who = scene.find('answer:asked');
+    assert.ok(who instanceof Text);
+    const flow = scene.state.flow;
+    assert.equal(who.text, step.name === 'reask' ? 'Approved · both scopes'
+      : flow === 'direct' ? 'Agent redeems the code' : 'Agent polls the shop');
+    observed.push(`${flow} ${step.name}`);
+  } });
+  assert.deepEqual(observed.sort(), ['device key', 'device reask', 'device replace', 'direct key', 'direct reask', 'direct replace']);
+});
+
 test('password cards enter the field with the scope words still visible in each sign-in layout', async () => {
   const project = await loadProject(SignIn, import.meta.dirname);
   assert.deepEqual(project.scenarios.map(scenario => scenario.values.flow).sort(), ['device', 'direct']);
@@ -293,11 +307,16 @@ test('approval preserves the keyring silhouette on every emitted frame', async (
 });
 
 test('both routes keep read access pending delivery and add write access on replacement', async () => {
-  const { scenarios } = await loadProject(SignIn, import.meta.dirname);
+  const { scenarios } = await loadProject(SignIn, import.meta.dirname, { atRest(scene, step) {
+    if (step.name !== 'reask') return;
+    const held = scene.find('answer:phrase'), granted = scene.find('answer:meaning');
+    assert.ok(held instanceof Text && granted instanceof Text);
+    assert.deepEqual([held.text, granted.text], ['Held access token', 'orders:read only']);
+  } });
   assert.equal(scenarios.length, 2);
   for (const { trace } of scenarios) {
     const pending = trace.steps.find(s => s.step === 'reask')!, issued = trace.steps.find(s => s.step === 'replace')!;
-    assert.equal(pending.meta.predict?.answer, 'Old tag');
+    assert.equal(pending.meta.predict?.answer, 'Read only');
     assert.deepEqual(pending.after.holds, { scopes: ['orders:read'], card: 0 });
     assert.deepEqual(issued.after.holds, { scopes: ['orders:read', 'orders:write'], card: 1 });
   }

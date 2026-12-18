@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { pictureWordsAt, assertSteps } from '../../../explain/testing.ts';
 import type { TraceOf } from '../../../explain/testing.ts';
-import { having } from '../../../explain/index.ts';
+import { having } from '../../../explain/model.ts';
 import type FontMetrics from './scene.ts';
 import type { LayoutState, RulersState } from './picture.ts';
 import type { FidelityRun } from '../../../test/lib/fidelity.ts';

@@ -1,12 +1,10 @@
-import type { DrawContext } from '../../../explain/index.ts';
-import { Group, Text, FadeOut, SurroundingRectangle, keyed, Transform } from '../../../src/index.ts';
-import type { Mobject } from '../../../src/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
+import { Cross, Group, Rectangle, keyed } from '../../../src/index.ts';
 import { explain } from '../../../explain/index.ts';
-import { studio } from '../lib/production.ts';
 import { bars, table } from '../../../explain/drawing.ts';
-import { WORDS, apart, byteHex, cutStory, lengths, word } from './model.ts';
+import { WORDS, apart, byteHex, cutStory, fitClusters, lengths, word } from './model.ts';
 import type { LengthState } from './model.ts';
-import { CELL, byteBoxes, cell, cells, grouped, names, spread, words } from './picture.ts';
+import { characterGroups, describeHindi, identifiers, pointRow, shalom, storage, words } from './picture.ts';
 import { numberWord } from '../lib/format.ts';
 
 const count = (n: number) => numberWord(n);
@@ -46,47 +44,44 @@ export default explain({
         ], st.bytes, { key: 'lengths' });
         chart.scale(0.86).moveTo([2.75, -0.35]);
         return new Group(
-          keyed(new Text(st.text, { fontSize: 1.35, color: s.look.ink, shaping: s.shaping }).moveTo([-5.15, 0.6]), 'word'),
+          keyed(words(s, st.text, [-5.15, 0.6], { size: 1.35 }), 'word'),
           words(s, 'namaste: a greeting', [-5.15, -0.6], { soft: true }),
           chart,
         );
       },
       title: `One word, three lengths: ${hi.bytes}, ${hi.points} and ${hi.characters}`,
       line: 'The form accepts this name. Why might storage reject it?',
-      caption: `A name field accepts ten characters. The database allows ten bytes. Someone enters ${hi.text}, namaste. We can count ${hi.bytes} bytes, ${hi.points} code points, or the ${hi.characters} characters a reader sees. The name fits the form but overflows the database field. ${this.answer}.` });
+      caption: `You set a limit of ten on a form and ten on the database field behind it. “hello” sails through. Someone enters ${hi.text}, pronounced namaste. The form accepts it. The database refuses to save it.\n\nBoth checks counted correctly. The same word measures ${hi.bytes} bytes, ${hi.points} code points, or the ${hi.characters} characters a reader sees. Which ten did you promise?` });
+    const shown = (w: typeof hi) => w.parts.map(p => ({ hex: p.hex, bytes: p.bytes.map(byteHex), cluster: p.cluster }));
+    const hindiParts = { ...whole, shown: shown(hi) };
     say('points', {
-      render: paintPoints,
+      state: { ...hindiParts, view: 'points' }, draw: [pointRow, identifiers], describe: describeHindi,
       title: `${Count(hi.points)} code points: the numbered parts the word is stored as`,
       line: 'Each cell is one code point; U+0928 is its number in Unicode.',
-      caption: `Unicode assigns numbers to letters and marks. U+0928 is the letter na. Four cells hold letters. U+094D is a virama, which helps join two letters here. The last cell holds a vowel mark. Dotted rings stand in for the letters that carry marks. Python’s len() counts all ${hi.points} code points.` });
-    // The row enters as one group, cell after cell, so that the regrouping later moves this group's own cells.
-    const closeX = grouped(hi, 1.3);
-    const groups = hi.read.map((text, k) => {
-      const points = hi.parts.filter(p => p.cluster === k);
-      const first = closeX[points[0]!.index]!, last = closeX[points.at(-1)!.index]!;
-      return { text, first, last, center: (first + last) / 2, count: points.length, bytes: points.flatMap(p => p.bytes).length };
-    });
+      caption: `Start by asking Python for the length of ${hi.text}. It says ${hi.points}. Python counts code points, the numbers Unicode assigns to letters and marks.\n\nThe first, U+0928, stands for न. Four of the six numbers stand for letters. The other two are a virama (U+094D), which joins consonants here, and a vowel mark. A dotted ring shows where a mark sits on a letter.` });
     say('bytes', {
-      render: paintBytes,
+      state: { ...hindiParts, view: 'bytes' }, draw: [pointRow, identifiers, storage], describe: describeHindi,
       title: `${Count(hi.bytes)} bytes: UTF-8 writes each of these code points as three`,
       line: 'One column of three bytes per cell puts the word over the ten-byte limit.',
-      caption: `UTF-8 uses one to four bytes per code point. The code points here each take three bytes, including every letter in this example. So the first code point, ${hi.parts[0]!.hex}, becomes ${hi.parts[0]!.bytes.map(byteHex).join(' ')}, and the ${count(hi.points)} code points become ${hi.bytes} bytes. Ten bytes cannot hold this name.` });
+      caption: `The database stores those numbers in UTF-8. It uses one to four bytes per code point. Here each takes three, including every letter in this example.\n\nSo the first code point, ${hi.parts[0]!.hex}, becomes ${hi.parts[0]!.bytes.map(byteHex).join(' ')}, and the ${count(hi.points)} code points become ${hi.bytes} bytes. After three code points the field has just one byte left. The fourth won’t fit.` });
     say('characters', {
-      render: paintCharacters,
+      state: { ...hindiParts, view: 'characters' }, draw: [pointRow, characterGroups], describe: describeHindi,
+      match: 'key', runTime: 1.3,
       title: `${Count(hi.characters)} characters: a mark or a joined letter belongs to the letter before`,
       line: 'What a reader sees, and a cursor steps over, as one: a grapheme cluster.',
-      caption: `The last character, ${hi.read.at(-1)}, takes ${groups.at(-1)!.bytes} bytes on its own. Its four cells hold two consonants, the virama between them and a vowel mark. A text editor can select them together as one unit. Unicode calls the group a grapheme cluster. We count one such cluster as one character here, however many code points it contains. That gives ${count(hi.characters)} characters, well within the form’s limit.` });
+      caption: `Try moving the cursor backwards from the end of ${hi.text}. An editor that steps over whole grapheme clusters can cross the last four code points in one move. Two consonants, the virama and a vowel mark make ${hi.read.at(-1)}.\n\nCounting each cluster as one character gives न, म and स्ते. That explains why the form accepted the word. The last character alone costs ${lengths(hi.read.at(-1)!).bytes} bytes.` });
+    const hebrew = { text: he.text, ...lengths(he.text) };
     say('predict', {
-      render: paintPredict,
+      state: { ...hebrew, view: 'characters' }, draw: shalom,
       title: `Shalom has ${count(he.characters)} characters. How many code points?`,
       line: 'Count the dots and dashes as well as the letters. What will Python count?',
-      caption: `Another greeting: shalom, in Hebrew, written with its points, the dots and dashes above and below the letters. A reader sees ${count(he.characters)} characters, read from the right. Which letters carry more than one code point? How many will Python’s len() count?`,
+      caption: `Could this happen without joining letters? Consider ${he.text}, the Hebrew greeting shalom. Read from the right. The first letter carries two little marks and the third carries one. Take those marks away and you still have four letters.\n\nWould Python notice?`,
       // The reader commits before the cells split; the answer is the model's count.
       predict: { options: [he.characters, he.points, he.bytes].map(String), answer: String(he.points) } });
     // 6. The answer: every code point in its own cell, the vowel points among them.
     const marks = he.parts.filter((p) => p.kind !== 'letter').length, plain = lengths(he.parts.filter((p) => p.kind === 'letter').map((p) => p.char).join(''));
     say('hebrew', {
-      render: paintHebrew,
+      state: { ...hebrew, view: 'points', shown: shown(he) }, draw: shalom,
       predict: {
         prompt: 'Replace é in café with e followed by an accent. Which count stays the same?',
         options: ['Bytes', 'Code points', 'Characters'],
@@ -94,10 +89,13 @@ export default explain({
       },
       title: `${Count(he.points)}: ${count(marks)} of them are points on a letter`,
       line: `${he.characters} characters, ${he.points} code points, ${he.bytes} bytes.`,
-      caption: `Each point is a code point of its own. The first letter carries two, its vowel and the dot that makes it sh, and the third carries one, so ${count(he.characters)} characters are ${he.points} code points, and at two bytes each in UTF-8, ${he.bytes} bytes. Written without its points, as everyday Hebrew usually is, the same word is ${plain.points} code points and ${plain.bytes} bytes. Its length to a reader has not changed: still ${plain.characters} characters.` });
+      caption: `Each mark has its own number, and every code point of this word takes two bytes. So ${count(he.characters)} characters are ${he.points} code points, and at two bytes each in UTF-8, ${he.bytes} bytes. Written without its points, as everyday Hebrew usually is, the same word is ${plain.points} code points and ${plain.bytes} bytes. For the reader it’s still ${plain.characters} characters.` });
     // 7 and 8. Five greetings and two spellings of café, then the cut: where a limit lands inside a character.
     const rows = WORDS.map((w) => ({ id: w.id, text: w.text, ...lengths(w.text) }));
-    const cuts = ([['bytes', 10], ['points', 4], ['characters', 2]] as const).map(([unit, n]) => cutStory(hi.text, n, unit));
+    const limit = 10, fit = fitClusters(hi.text, limit);
+    const byteCut = cutStory(hi.text, limit, 'bytes'), points = cutStory(hi.text, 4, 'points'), safe = cutStory(hi.text, fit, 'characters');
+    const cuts = [byteCut, points, safe];
+    const validBytes = lengths(byteCut.text).bytes, safeBytes = lengths(safe.text).bytes;
     const measurements = { ...whole, table: rows }, prefixes = { ...whole, cuts };
     say('table', {
       example: measurements,
@@ -108,95 +106,49 @@ export default explain({
           { key: 'greetings', columns: { left: -7.4, right: 7.4 }, at: [0, 2.5], gap: 0.88, size: 0.62 })),
       predict: {
         prompt: 'Back to namaste. Each code point takes three bytes. How many bytes can you keep in ten without splitting a character?',
-        options: ['6', '9', '10'],
-        answer: '6',
+        options: [safeBytes, validBytes, limit].map(String),
+        answer: String(safeBytes),
       },
       title: 'Why does café take more bytes in the last row?',
       line: 'Only hello has one length.',
-      caption: `The mismatch hides in hello, where all three counts give ${rows[0]!.bytes}. Even two copies of café can take different amounts of space. The first uses a single é (U+00E9). The second uses e (U+0065) followed by an acute accent (U+0301). The single é needs two bytes. The e takes one and the separate accent takes two. A five-byte field accepts the first spelling and rejects the second, even though both have four characters.` });
+      caption: `Take a five-byte field. The letters in “hello” each use one byte. Only hello has one length among these examples. The two characters in 你好 already cost six bytes.\n\nNow enter “café”. After “caf” you have two bytes left. A single é (U+00E9) fits exactly. An e followed by a separate acute accent takes one byte plus two. The field overflows even though both spellings look alike.` });
+    function labels(c: typeof byteCut) {
+      const used = lengths(c.text).bytes;
+      switch (c.unit) {
+        case 'bytes': return [`${c.n} raw bytes`, `${used} complete UTF-8 bytes`] as const;
+        case 'points': return [`${c.n} code points`, `${used} bytes, ending on a joiner`] as const;
+        case 'characters': return [`${c.n} characters`, `${used} bytes in whole original clusters`] as const;
+      }
+    }
     say('cut', {
       example: prefixes,
+      describe: (st: typeof prefixes) => st.cuts.map(c => {
+        const [title, detail] = labels(c);
+        const discard = c.unit === 'bytes' ? ` Byte ${c.n} is crossed out. The last character is cut short.` : '';
+        return `${title} leaves ${c.text}. ${detail} against a limit of ${st.cuts[0]!.n}.${discard}`;
+      }).join(' '),
       draw: (st: typeof prefixes, s: DrawContext) =>
         new Group(...st.cuts.flatMap((c, i) => {
-          const y = 1.9 - i * 2.1, unit = { bytes: 'bytes', points: 'code points', characters: 'characters' }[c.unit];
+          const y = 1.9 - i * 2.1, [title, detail] = labels(c);
+          const capacity = st.cuts[0]!.n, used = lengths(c.text).bytes;
+          const boxes = Array.from({ length: Math.max(capacity, used) }, (_, j) => {
+            const status = j < used ? 'byte' : c.unit === 'bytes' && j < c.n ? 'discarded' : 'empty';
+            const box = keyed(new Rectangle({
+              width: 0.3, height: j < capacity ? 0.22 : 0.36, strokeWidth: 0.025,
+              stroke: j < capacity ? s.look.ink : s.look.bad,
+              fill: j < used ? (j < capacity ? s.look.emphasis : s.look.bad) : 'none',
+            }).moveTo([1.89 + 0.38 * j, y - 0.76]), `kept:${c.unit}:${status}:${j}`);
+            return status === 'discarded' ? new Group(box, keyed(new Cross(box, { stroke: s.look.bad }), `discard:${j}`)) : box;
+          });
           return [
-            words(s, `The first ${c.n} ${unit}`, [0, y + 0.36]).moveTo([-7.2, y + 0.36], [-1, 0]),
-            words(s, { whole: 'whole characters', joiner: 'ends on a joiner', short: 'the last character is cut short' }[c.ends], [0, y - 0.36], { soft: true }).moveTo([-7.2, y - 0.36], [-1, 0]),
-            keyed(new Text(c.text, { fontSize: 1.3, color: s.look.ink, shaping: s.shaping }).moveTo([3.6, y]), `cut:${c.unit}`),
+            keyed(words(s, title, [0, 0]).moveTo([-7.2, y + 0.36], [-1, 0]), `cut:${c.unit}:title`),
+            keyed(words(s, detail, [0, 0], { soft: true }).moveTo([-7.2, y - 0.36], [-1, 0]), `cut:${c.unit}:detail`),
+            keyed(words(s, c.text, [3.6, y + 0.16], { size: 1.3 }), `cut:${c.unit}`),
+            ...boxes,
           ];
         })),
       title: 'Cut by bytes or code points and a character can be cut in half',
-      line: 'A ten-byte field must store whole characters. Which cut preserves them?',
-      caption: `Keep ${cuts[0]!.n} bytes and the first nine give three complete code points. The tenth starts the virama, so this cut drops it and leaves three bare letters. Keep ${cuts[1]!.n} code points and the virama has no following consonant to join. Keep ${cuts[2]!.n} characters and both are whole. They take six bytes. The next character needs twelve, so a ten-byte field has to leave four bytes unused to preserve whole characters.` });
-
-    const { scene: canvas, stage: s } = studio(this);
-    const shown = (w: typeof hi) => w.parts.map((p) => ({ hex: p.hex, bytes: p.bytes.map(byteHex), cluster: p.cluster }));
-    const fade = (...mobs: Mobject[]) => mobs.map((m) => new FadeOut(m, { runTime: 0.3 }));
-    const big = (text: string, at: [number, number], size = 1.3) => new Text(text, { fontSize: size, color: s.look.ink, shaping: canvas.textShaping }).moveTo(at);
-    let apartX: number[];
-    let row: Group;
-    let named: Group;
-    let regrouped: string;
-    let reveal: { runTime: number; lagRatio: number; };
-    let stored: Group;
-    let heX: number[];
-    let heRead: Group;
-    let heNote: Text;
-
-    async function paintPoints() {
-      canvas.state = { ...whole, view: 'points', shown: shown(hi) };
-      apartX = spread(hi.parts.length, 2.35);
-      row = cells(s.drawing, hi, apartX, 1.7, 'cp');
-      named = names(s.drawing, hi, apartX, 0.45, 'cp');
-      // The caption's dotted ring, said on the stage too.
-      named.add(words(s.drawing, 'Dotted ring: the letter a mark or a joiner sits on', [0, -1.05], { soft: true }));
-      regrouped = `The same ${count(hi.points)} cells, drawn together where they make one character: ${groups.map(g => g.count).join(', ')} cells`;
-      reveal = { runTime: 1.4, lagRatio: 0.12 };
-      await s.action({ draw: row, ...reveal, describe: () => canvas.state.view === 'characters' ? regrouped
-        : `${Count(hi.points)} cells, one for each code point of ${hi.text}`
-      });
-      await s.action({ add: named, describe: `Under each cell its code point and what it is: ${hi.parts.map((p) => `${p.hex} ${p.kind}`).join(', ')}` });
-    }
-
-    async function paintBytes() {
-      canvas.state.view = 'bytes';
-      stored = byteBoxes(s.drawing, hi, apartX, -1.95, 'cp', 0);
-      await s.action({ add: stored, describe: `Under each code point its three UTF-8 bytes, first byte on top; the first, ${hi.parts[0]!.hex}, is ${hi.parts[0]!.bytes.map(byteHex).join(' ')}` });
-    }
-
-    async function paintCharacters() {
-      canvas.state.view = 'characters';
-      await canvas.play(...fade(named, stored));
-      const together = cells(s.drawing, hi, closeX, 0.2, 'cp');
-      // The cells are keyed by their place in the word, so each travels to its place in its character.
-      await canvas.play(new Transform(row, together, { match: 'key', runTime: 1.3 }));
-      s.keep(together, { describe: regrouped });
-      const frames = groups.map(({ first, last }, k) =>
-        keyed(new SurroundingRectangle([first - CELL / 2, 0.2 - CELL / 2, last + CELL / 2, 0.2 + CELL / 2],
-          { buff: 0.14, cornerRadius: 0.2, stroke: s.look.emphasis, strokeWidth: 0.06 }), `character:${k}`));
-      const read = groups.map(({ text, center }, k) => keyed(big(text, [center, 2.15]), `read:${k}`));
-      const tally = groups.map(({ count, center }) => words(s.drawing, String(count), [center, -1.3], { size: 0.8, bold: true }));
-      tally.push(words(s.drawing, 'code points in each character', [0, -2.2], { soft: true }));
-      await s.action({ add: [...frames, ...read, ...tally], describe: `Each character as a reader sees it, over the code points that make it: ${groups.map(g => `${g.text} from ${g.count}`).join(', ')}` });
-
-      // 5. Another word, and a prediction: its characters are shown, its code points are not yet.
-      heX = spread(he.read.length, 2.6, true);
-    }
-
-    async function paintPredict() {
-      canvas.state = { text: he.text, bytes: he.bytes, points: he.points, characters: he.characters, view: 'characters' };
-      const heWord = keyed(big(he.text, [0, 2.3], 1.35), 'word');
-      heRead = new Group(...he.read.map((c, k) => cell(s.drawing, c, [heX[k]!, 0.2], `he:character:${k}`)));
-      heNote = words(s.drawing, 'shalom: a greeting, read from the right', [0, -1.25], { soft: true });
-      await s.action({ draw: [heWord, heRead, heNote], describe: () => `${he.text}, shalom, and its ${count(he.characters)} characters in cells, read from the right` });
-    }
-
-    async function paintHebrew() {
-      canvas.state = { ...canvas.state, view: 'points', shown: shown(he) };
-      const hePointsX = spread(he.parts.length, 2.2, true), heRow = cells(s.drawing, he, hePointsX, 0.2, 'he:cp'), heNamed = names(s.drawing, he, hePointsX, -1.05, 'he:cp');
-      await canvas.play(...fade(heRead, heNote));
-      await s.action({ add: heRow, ...reveal, describe: `${Count(he.points)} cells, one for each code point of ${he.text}, from the right` });
-      await s.action({ add: heNamed, describe: `Under each cell its code point and what it is: ${he.parts.map((p) => `${p.hex} ${p.kind}`).join(', ')}` });
-    }
+      line: 'Crossed out means discarded. Taller boxes exceed the ten-byte limit.',
+      caption: `Keep ${limit} bytes of namaste. Byte ten starts the virama. Dropping it leaves ${validBytes} bytes and splits the last cluster. Keep ${points.n} code points and you need twelve bytes, ending on a joiner. Keep ${fit} characters and both are whole. They use ${safeBytes} bytes.\n\n${this.answer}. Specify the unit. Cut between whole clusters.` });
   },
 });

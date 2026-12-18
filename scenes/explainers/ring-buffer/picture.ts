@@ -1,8 +1,7 @@
 import { Group, Arrow, Circle, Text, SurroundingRectangle, VMobject, keyed } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import { keyedParts } from '../../../explain/drawing.ts';
-import { TYPE, label, tile, emphasised } from '../../../explain/drawing.ts';
-import type { DrawContext, Look } from '../../../explain/index.ts';
+import { keyedParts, TYPE, label, tile, emphasised } from '../../../explain/drawing.ts';
+import type { DrawContext, Look } from '../../../explain/drawing.ts';
 import { LAST_PUSH, queueOrder, ringBound, type RingState } from './model.ts';
 
 /**
@@ -28,9 +27,9 @@ export function shiftExample() {
     H = 1.05;
   return {
     kind: 'short' as const,
-    title: 'A queue in an array: each pop moves every value left',
-    line: `Predict: how could pop take ${q.popped} without moving the other ${q.moved}?`,
-    caption: `The simplest queue keeps its values in order in an array. Push writes at the end; pop takes the front, then copies every other value one slot left, as the language’s definition of Array.prototype.shift does. Popping from five values moves ${q.moved}; from a thousand, ${big.moved}. Engines may store some arrays differently, but these are the copies the definition describes. The order stays right because every pop pays for every value left behind.`,
+    title: 'Why move four values to remove one?',
+    line: `How could a queue take job ${q.popped} without moving the other ${q.moved}?`,
+    caption: `Five print jobs are waiting in an array. The array’s shift() sends job ${q.popped} to the printer. If the next job must occupy slot 0, the other ${q.moved} jobs each need to move one slot left.\n\nWith a thousand jobs, the rule for Array.prototype.shift describes ${big.moved} copies. An engine can optimise that work. Could we design a queue where removing the first job leaves the others exactly where they are?`,
     example: q,
     draw: (st: typeof q, s: DrawContext) => {
       const g = new Group();
@@ -55,7 +54,7 @@ export function shiftExample() {
           }),
         );
       g.add(
-        keyed(label(s, `pop() returned ${st.popped} and moved ${st.moved} values`, { at: [0, -2.75], color: s.look.bad, size: 0.58 }), 'shift-result'),
+        keyed(label(s, `shift() returned ${st.popped} and moved ${st.moved} values`, { at: [0, -2.75], color: s.look.bad, size: 0.58 }), 'shift-result'),
       );
       return g;
     },
@@ -235,7 +234,7 @@ export function drawOverview(st: RingState, s: DrawContext, full: RingState): Gr
             label(s, n === head && n === tail ? 'H T' : '?', { at, size: 0.64, color: n === head ? s.look.emphasis : s.look.ink }),
           ), `hidden:${i}:${n}`);
         }),
-        label(s, `Head ${head}   Tail ${tail}`, { at: [x, -3.45], size: 0.62 }),
+        label(s, `Next read ${head} · write ${tail}`, { at: [x, -3.45], size: 0.62 }),
       ];
     }));
   }
@@ -245,18 +244,18 @@ export function drawOverview(st: RingState, s: DrawContext, full: RingState): Gr
     const marked = st.marks.find(m => m.slot === i), value = st.data[i];
     g.add(
       keyed(new Circle({ radius: 0.76, fill: value == null ? s.look.paper : s.look.raised, stroke: marked ? marked.kind === 'refused' ? s.look.bad : s.look.emphasis : st.reused[i] ? s.look.good : s.look.soft, strokeWidth: marked ? 0.075 : 0.035 }).moveTo(at(i)), `overview:slot:${i}`),
-      keyed(new Text(value == null ? '–' : String(value), { fontSize: 0.8, color: s.look.ink }).moveTo([at(i)[0], at(i)[1] + 0.28]), `overview:value:${i}`),
-      keyed(new Text(String(i), { fontSize: 0.6, font: 'mono', color: s.look.soft }).moveTo([at(i)[0], at(i)[1] + 1.1]), `overview:index:${i}`),
+      keyed(new Text(value == null ? '–' : String(value), { fontSize: 0.69, color: s.look.ink }).moveTo([at(i)[0], at(i)[1] + 0.28]), `overview:value:${i}`),
+      keyed(new Text(String(i), { fontSize: 0.6, font: 'mono', color: s.look.soft }).moveTo([at(i)[0], at(i)[1] + 1.13]), `overview:index:${i}`),
     );
   }
   for (const [name, slot, dx] of [['H', st.head, -0.24], ['T', st.tail, 0.24]] as const) {
     const [x, y] = at(slot);
-    g.add(keyed(new Text(name, { fontSize: 0.6, color: name === 'H' ? s.look.emphasis : s.look.good }).moveTo([x + dx, y - 0.48]), `overview:marker:${name}`));
+    g.add(keyed(new Text(name, { fontSize: 0.6, color: name === 'H' ? s.look.emphasis : s.look.good }).moveTo([x + dx, y - 0.52]), `overview:marker:${name}`));
   }
   const order = queueOrder(st);
   const words = [
     ['Queue order', 0.62, 2.1], [order.join('  ') || 'empty', 0.8, 1.2],
-    [`H head: ${st.head}   T tail: ${st.tail}`, 0.6, 0.25], [`Length: ${st.length} / ${SLOTS}`, 0.62, -0.65],
+    [`Next read ${st.head} · write ${st.tail}`, 0.6, 0.25], [`Length: ${st.length} / ${SLOTS}`, 0.62, -0.65],
     [st.operation ? `${st.operation}: ${outcome(st)}` : 'No operation yet', 0.62, -1.65],
     [nextPush(st), 0.6, -2.5],
     [st.tray ? `${st.tray.refused ? 'Refused' : 'Popped'}: ${st.tray.values.join(' ')}` : 'No returned values', 0.6, -3.35],

@@ -4,7 +4,15 @@ import { loadProject } from '../../../explain/testing.ts';
 import Poppy from './scene.ts';
 
 test('the saved errand keeps both lanes together and compares the same exchange before and after approval', async () => {
-  const { scenarios } = await loadProject(Poppy, import.meta.dirname);
+  const { scenarios } = await loadProject(Poppy, import.meta.dirname, { atRest(scene, step, values) {
+    if (step.name !== 'sign-out') return;
+    const rows = [0, 1, 2, 3].map(i => scene.find(`answer:sign-out:${i}`));
+    assert.deepEqual(rows.map(row => row && 'text' in row && row.text), [
+      'Sign-out succeeded · 200', 'Shop predictions', 'Read  200 → 401',
+      values.approve === 'read-only' ? 'Exchange  403 → 401' : 'Exchange  200 → 401',
+    ]);
+    for (const row of rows) assert.ok(row!.box()![2] < 7.9);
+  } });
   assert.equal(scenarios.length, 2);
   for (const { trace, values } of scenarios) {
     const at = (id: string) => trace.steps.find(s => s.step === id)!;

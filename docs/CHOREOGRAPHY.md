@@ -2,7 +2,7 @@
 
 These animations were extracted from techniques the example collection repeated.
 They are ordinary animations on native mobjects: pass them to `play`,
-`AnimationGroup`, `LaggedStart` or `Succession`, with no stage or diagram controller.
+`AnimationGroup` or `Succession`, with no stage or diagram controller.
 `GrowFromEdge` and `PulseAlongPath` are in `rayner/extras`, built on `rayner`'s public
 animations alone, as an author's own would be ([extending Rayner](EXTENDING.md#write-an-animation-of-your-own)
 walks through `GrowFromEdge` line by line).
@@ -174,7 +174,7 @@ keyed part cannot silently vanish. `other` is not changed.
 
 The stage's and a diagram's verbs compose as these do. Each returns an
 [action](REFERENCE.md#actions): an animation that plays itself when awaited, or
-plays in the `play`, `AnimationGroup`, `LaggedStart` or `Succession` it is handed to.
+plays in the `play`, `AnimationGroup` or `Succession` it is handed to.
 
 ```ts
 await this.play(s.focus(d.get('cache')), d.walk([['client', 'cache']]));

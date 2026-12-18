@@ -1,8 +1,8 @@
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext, Card } from '../../../explain/drawing.ts';
 import { production } from '../lib/production.ts';
-import { setting, having } from '../../../explain/index.ts';
+import { setting } from '../../../explain/index.ts';
+import { having } from '../../../explain/model.ts';
 import { card, code } from '../../../explain/drawing.ts';
-import type { Card } from '../../../explain/drawing.ts';
 
 export const INITIAL = 123, UPDATED = 456;
 // The code panel leaves out the cards' width, font size and titles: they affect neither placement nor field order.
@@ -50,7 +50,7 @@ export default production({
         id: 'code',
         title: `One layout on a ${reading} stage: which side is Start?`,
         line: `Which side of ${INITIAL} will the Start card put Field on?`,
-        caption: 'A card can move across a page while its own columns stay in the same order. This layout never says left or right when placing the cards. The “at” option names a position on the stage. Start is where reading begins. The “direction” inside the card orders its columns. Start inherits the stage direction. End sets its own columns to ltr, left to right.',
+        caption: 'Imagine translating a form for someone who reads from right to left. Should the cards trade places? Should the numbers inside them turn around too?\n\nThis layout never says left or right when placing the cards. Start is where reading begins. Inside Start the columns follow the page. Inside End they always run left to right.',
         predict: { prompt: 'Will both field names appear on the same side?', options: ['Same side', 'Opposite sides'], answer: direction === layout.end.direction ? 0 : 1 },
         example: layout,
         draw: (st: typeof layout, s: DrawContext) =>
@@ -112,8 +112,8 @@ export default production({
       title: rtl ? 'A card placed at left stays on the left' : 'At left and at start name the same half here',
       line: `Compare Left with Start at the same value, ${INITIAL}.`,
       caption: rtl
-        ? 'Use left for the compass. Compare Left here with Start on the right in the first pair. Their Field names still sit to the right of the digits. Where would you put a chapter heading that should follow reading order? These Latin labels and digits show placement only. Arabic or Hebrew shaping is a separate question.'
-        : 'Here Left and Start look alike. Try rtl to test your compass. Left stays put while Start crosses the stage. A chapter heading that follows reading order needs start. These Latin labels and digits show placement only. Arabic or Hebrew shaping is a separate question.',
+        ? 'Keep a compass on the left and it stays there. Put a chapter heading at Start and it follows the reader to the right. Both cards can still put Field to the right of the digits. A card’s place on the page and the order inside it are separate decisions. These Latin labels and digits show placement only. Arabic or Hebrew shaping is a separate question.'
+        : 'Here Left and Start look alike. Try rtl to test your compass. Left stays put while Start crosses the stage. A chapter heading that follows reading order needs start. A card’s place on the page and the order inside it are separate decisions. These Latin labels and digits show placement only. Arabic or Hebrew shaping is a separate question.',
     };
     stopMeasuringStart();
     this.state.field = INITIAL;

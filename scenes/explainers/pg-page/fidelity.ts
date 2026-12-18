@@ -17,6 +17,7 @@ export function check(trace: Trace, values: Record<string, string>): void {
     label: x.label,
     bytes: x.tuple.bytes,
     stored: x.tuple.stored,
+    lpLen: x.tuple.lpLen,
     padding: x.tuple.padding,
     data: x.tuple.data,
   });

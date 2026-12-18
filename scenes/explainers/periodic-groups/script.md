@@ -17,4 +17,4 @@
 
 ## Why this explainer
 
-Start with the jumps 8 and 18 from sodium down its column. Derive the gaps from equal-width runs before naming subshells. Returning the detached rows restores two widths of 32. Helium above neon needs the chemistry of a completed shell. Copper’s listed configuration differs from the Madelung rule, yet both put 11 electrons beyond argon.
+Start with the ten spaces between magnesium and aluminium. Use the filling rule to compare rows 3 and 4. The 3d run waits until after 4s, so ten extra cards enter before gallium. Keep Mg, Al, Ca and Ga visible while the rows slide. Aluminium and gallium have the same outer pattern, with two s electrons and one p electron. Aligning those relatives opens the gap. Helium above neon needs the chemistry of a completed shell. In copper’s case the listed configuration differs from the rule, yet both put 11 electrons beyond argon.

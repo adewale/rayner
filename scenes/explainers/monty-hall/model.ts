@@ -1,5 +1,5 @@
-import { refuse } from '../../../explain/index.ts';
-import type { Refusal } from '../../../explain/index.ts';
+import { refuse } from '../../../explain/model.ts';
+import type { Refusal } from '../../../explain/model.ts';
 // The Monty Hall explainer's model: the rounds a first pick can lead to, each with its chance, and one
 // round a reader can play. Its odds condition on the particular observation "this door opened to a goat",
 // not merely on some goat being shown, so the informed host's random tie-break between two goats is part

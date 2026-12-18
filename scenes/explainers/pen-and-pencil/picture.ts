@@ -3,7 +3,7 @@ import type { Mobject, Vec } from '../../../src/index.ts';
 import { hand, HAND, FREEHAND, freehand, rng, deviation, boxPolygon, boundsOf, hatch, unowned, tag, hershey, fit, pencilWidth, TITLE } from './model.ts';
 import type { Pt, Box, Layer } from './model.ts';
 import { TYPE, label } from '../../../explain/drawing.ts';
-import type { Diagram, DrawContext } from '../../../explain/index.ts';
+import type { Diagram, DrawContext } from '../../../explain/drawing.ts';
 
 // Only these two seeds are pictured. The layout's construction is shared between them; the
 // decorative marks (sea strokes, gulls) depend on the seed. The magnifier compares each drawing's
@@ -114,9 +114,9 @@ export function frames(seed: number) {
   const seedComparison = { seeds: { first: SEEDS.first, second: SEEDS.second }, apart: apart.map((d) => Number(d.toFixed(3))), fromLayout: fromLayout.map((d) => Number(d.toFixed(3))) };
   const firstPicture = {
     kind: 'short' as const, id: 'reader-drift',
-    title: 'If the hand places the boxes, a second drawing moves them',
+    title: `Try the four names again`,
     line: 'Grey: the first drawing. Dark: the second. Dashed: where the boxes belong.',
-    caption: `Each imperfect move changes where the next one begins, so every error is carried into every later corner. Across four boxes the small deviations accumulate: two seeds place the same box as much as ${worst.toFixed(2)} units apart. Could the pen wobble without deciding the next box’s position?`,
+    caption: `Keep just Dusk, Midnight, Small hours and Dawn in a row. Leave the names on the paper and draw the boxes twice. A new starting number, called a seed, gives the hand a fresh sequence of small errors.\n\nEach move begins where the last ended, so every error is carried into every later corner. Corresponding corners finish as much as ${worst.toFixed(2)} units apart. A steady hand could draw a perfect box in entirely the wrong place.`,
     predict: {
       prompt: 'Trace one fixed route twice. Will the ink match exactly under magnification?',
       options: ['Identical strokes', 'Different strokes on the same route'],
@@ -135,9 +135,9 @@ export function frames(seed: number) {
   const separation = { seed, seeds: { first: SEEDS.first, second: SEEDS.second }, stray, between, target, ink: seed === SEEDS.first ? ink.first : ink.second };
   const secondPicture = {
     kind: 'short' as const, id: 'reader-separate',
-    title: 'With the route fixed first, two drawings stay on it',
+    title: `Give the pen a route`,
     line: 'Blue band: the route the layout fixed. Grey and dark: two drawings of it.',
-    caption: `The largest gap between matching box corners is ${worst.toFixed(2)} units. Trace a fixed route with the same two seeds and the largest gap between strokes is about ${between.toFixed(3)} units. Look inside the magnifier. A damped spring pulls the pen toward the route. The fix is to lay the chart out first and let the hand only trace it, so a new drawing changes each stroke’s wobble and leaves every box where the layout put it.`,
+    caption: `This time save the corners before drawing. Trace the same rectangle twice. The two strokes wander apart by as much as ${between.toFixed(3)} units, yet the rectangle stays where it belongs.\n\nLay the chart out first and let the hand only trace it, so a new drawing changes each stroke’s wobble and leaves every box where the layout put it.`,
     example: separation,
     draw: (st: typeof separation, s: DrawContext) => {
       const { ink, far, lensed } = traced(st.target, st.seeds);
@@ -549,14 +549,18 @@ export const ringBand = (focus: Part) => polylines([focus.ring], CONSTRUCTION, I
 export const markerMarks = (focus: Part) => polylines([focus.string, focus.dot], CONSTRUCTION, 0.014, { opacity: 0.85 });
 /** The pen's ink on the ring, at the close-up's width. */
 export const ringInkLine = (ringInk: readonly Pt[]) => polylines([ringInk], INK, INK_WIDTH);
-/** The plate's chart again, traced on its marks, at height y: its tints, its ink, Midnight's ring and the words. */
-export const tracedChart = (tints: Group, inked: Group, ringInk: readonly Pt[], chartWords: readonly Pt[][][], chart: Box, y: number) =>
-  placeChart(new Group(tints.copy(), inked.copy(), polylines([ringInk], INK, 0.022), ...chartWords.map((l) => polylines(l, INK, 0.02))), y, chart);
+/** A single rail error, with exact moves thereafter. Both trials use identical marks and lettering. */
+export function railTrial(meant: Pt[][], shifted: Pt[][], chartWords: Pt[][][], chart: Box, y: number) {
+  const marks = polylines(meant, DASHED, 0.026);
+  marks.style.dashArray = '0.08 0.06';
+  return placeChart(new Group(marks, polylines(shifted, INK, 0.024),
+    ...chartWords.map(l => polylines(l, INK, 0.02))), y, chart);
+}
 /** The headings over the last step's two drawings. */
 export const panelHeads = (ink: string) =>
   new Group(
-    new Text('Each line begun at the end of the last', { fontSize: 0.3, color: ink, weight: 'bold', anchor: 'start' }).moveTo([-7.4, 2.75], [-1, 0]),
-    new Text('Traced on the layout’s marks', { fontSize: 0.3, color: ink, weight: 'bold', anchor: 'start' }).moveTo(
+    new Text('One rail error · exact moves from the previous endpoint', { fontSize: 0.3, color: ink, weight: 'bold', anchor: 'start' }).moveTo([-7.4, 2.75], [-1, 0]),
+    new Text('Same rail error · restart at Midnight’s mark', { fontSize: 0.3, color: ink, weight: 'bold', anchor: 'start' }).moveTo(
       [-7.4, -0.85],
       [-1, 0],
     ),

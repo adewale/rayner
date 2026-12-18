@@ -5,7 +5,7 @@
 // counterexample shrinks to a smaller scene. Everything is deterministic in
 // its seed or tape.
 import { fc } from './pbt.ts';
-import { Scene, MoveAlongPath, Group, Rectangle, Circle, Line, Polygon, Arc, Dot, Text, Labeled, Transform, FadeIn, FadeOut, Create, LaggedStart, AnimationGroup, linear, smooth } from '../../src/index.ts';
+import { Scene, MoveAlongPath, Group, Rectangle, Circle, Line, Polygon, Arc, Dot, Text, Labeled, Transform, FadeIn, FadeOut, Create, AnimationGroup, linear, smooth } from '../../src/index.ts';
 import { rushInto, thereAndBack } from '../../extras/index.ts';
 import { Indicate, Flash } from './transient.ts';
 import type { AnimateBuilder, Mobject, Playable, SceneClass, Style, Vec } from '../../src/index.ts';
@@ -101,7 +101,7 @@ function randomAnimation(r: Rng, pool: Mobject[]): import('../../src/index.ts').
     case 7: return new MoveAlongPath(m, new Line(r.bool() ? m.center() : [r(-5, 5), r(-3, 3)], [r(-5, 5), r(-3, 3)]));
     // Opacity alone changes, in place: what a cache keyed on points could miss
     case 8: return new Flash(m);
-    default: return new LaggedStart(pool.map((x) => new FadeIn(x)), { lagRatio: r(0, 1) });
+    default: return new AnimationGroup(pool.map((x) => new FadeIn(x)), { lagRatio: r(0, 1) });
   }
 }
 
@@ -128,7 +128,7 @@ export function makeScene(draws: Draws): SceneClass {
         // One play drives each mobject at most once (Scene.play enforces it)
         const free = [...pool].sort(() => r() - 0.5);
         const anims: Playable[] = Array.from({ length: r.int(1, Math.min(3, free.length)) }, () => randomAnimation(r, [free.pop()!]));
-        if (anims.some((a) => a instanceof AnimationGroup)) anims.splice(1); // a LaggedStart over the pool plays alone
+        if (anims.some((a) => a instanceof AnimationGroup)) anims.splice(1); // a staggered group over the pool plays alone
         const rate = r.pick([linear, smooth, rushInto, thereAndBack]);
         await this.play(...anims, { runTime: r(0.05, 0.8), rateFunc: rate });
         state.plays = i + 1;

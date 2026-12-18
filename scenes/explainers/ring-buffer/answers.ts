@@ -33,5 +33,5 @@ export const questions = {
   2: () =>
     `Both are at slot ${empty8.head}, just where they were when it was full (head ${full8.head}, tail ${full8.tail}). Only length, ${empty8.length} now against ${full8.length} then, tells empty from full.`,
   3: () =>
-    `The array makes ${grouped(arrayMoves)}: each pop copies every value still behind the front, 999, then 998, down to 0. The ring copies no surviving value. A pop clears one slot, advances head and reduces the length.`,
+    `The array makes ${grouped(arrayMoves)} copies. Each shift() copies the values behind the front, 999, then 998, down to 0. The ring copies no surviving value. A pop clears one slot, advances head and reduces the length.`,
 };

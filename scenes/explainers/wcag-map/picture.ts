@@ -1,9 +1,8 @@
 import { Group, Line, Rectangle, keyed } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { criteria, type compareVersions, CRITERIA, LEVELS, VERSIONS, inVersion, atLevel } from './model.ts';
 import type { Criterion, Level, Version } from './model.ts';
-import { tile, label, table } from '../../../explain/drawing.ts';
-import { legend } from '../../../explain/drawing.ts';
+import { tile, label, table, legend } from '../../../explain/drawing.ts';
 
 /**
  * Every criterion some version asks for at `level`, one column each: grouped by level, and within a
@@ -107,7 +106,7 @@ export function* frames(versions: ReturnType<typeof compareVersions>, guideline:
     kind: 'short' as const, id: 'checkout',
     title: 'You want to pay. Is it safe to press Enter?',
     line: 'A button has keyboard focus. Which one?',
-    caption: 'You returned to checkout with the keyboard. Enter activates whichever button has focus. Look for evidence that distinguishes the two possible outcomes before you commit.',
+    caption: 'You’ve filled in a checkout form using the keyboard. You’re ready to pay. You look away for a moment and lose your place. Enter will activate whichever button now has focus. Can you tell which one that is?',
     predict: {
       prompt: 'What can you tell from this screen?',
       options: ['Pay has focus', 'Cancel has focus', 'Cannot tell'],
@@ -175,7 +174,7 @@ export function* frames(versions: ReturnType<typeof compareVersions>, guideline:
     kind: 'short' as const, id: 'reader-versions',
     title: `Level ${level} asks for ${t20.total}, ${t21.total} or ${total.total} criteria, by version`,
     line: `One column per criterion, one row per version: 2.2 adds ${c22.added.length} and leaves a gap at 4.1.1 Parsing.`,
-    caption: `Each column is one criterion at ${level === 'A' ? 'level A' : `level ${level} or below`}, coloured by the version that added it; each row is one version’s list. WCAG 2.1 added ${c21.added.length}; 2.2 added ${c22.added.length} and removed 4.1.1 Parsing, the dashed gap in its row. A newer version is not the older list plus extras, so “level ${level}” without a version names no list. ${answer}.`,
+    caption: `Each row lists criteria through ${level}. Colour tells you when each arrived. WCAG 2.1 added ${c21.added.length}; 2.2 added ${c22.added.length} and removed 4.1.1 Parsing, the dashed gap in its row. ${answer}.\n\nBack at checkout, the outline tells you what Enter will do. A conformance claim needs both version and level. Together they tell you what else to check.`,
     example: versionCounts,
     draw: (st: typeof versionCounts, s: DrawContext) => lists(st, s),
   };

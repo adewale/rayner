@@ -21,6 +21,7 @@ import { choreograph } from './choreograph.ts';
 import type { Choreography } from './choreograph.ts';
 import type { SceneState } from '../src/scene.ts';
 import type { ScheduledAnimation } from '../src/animation.ts';
+import { isRefusal, type Model } from './model.ts';
 import { offerMachine } from './machine-offers.ts';
 
 /** Which keyed parts of a view must draw, or must be gone, during a named travel's move beat. */
@@ -47,23 +48,13 @@ export const motionObservers = new WeakMap<Scene, ObserveMotion>();
 
 type EventTransition<S extends object, E extends string> = (t: Transition<S, E>, seconds?: number) => Animation | AnimationGroup;
 
-interface MachineInput<S extends object, E extends string> {
+interface MachineInput<S extends object, E extends string> extends Model<S, E> {
   /** Pure observation the picture must distinguish; it must return a JSON value, which is checked when it runs (typed `unknown` so a value of an interface type is accepted). Omitted means the full model. Never changes exploration identity or which events are checked. */
   observe?: (state: Readonly<S>) => unknown;
   /** Exploration starts from a snapshot of scene.state at construction unless given another origin. */
   start?: S;
-  /** Every event the machine accepts, in order: what a reader's buttons would be. */
-  events: readonly E[];
   /** How the player's button names an event, where the event's own name would not read well (default: the event). */
   labels?: Partial<Record<E, string>>;
-  /**
-   * The model's step: pure, from the model module, and it returns a new state, or a refusal when
-   * the state refuses the event: `refuse(reason)`, the reason in the reader's words, or `undefined`
-   * for a refusal with no reason (a reader's button for it is disabled and says why, and
-   * exploration does not follow it). One function says what an event does and, where it is
-   * refused, why, so the buttons, their reasons and the model cannot disagree.
-   */
-  next: (state: S, event: E) => S | Refusal | undefined;
   /** A transient response, kept as shown.result for views and traces, outside durable state identity.
    * Called only for accepted events. Return undefined to clear the previous response. */
   result?: (t: { event: E; before: S; after: S }) => SceneState | undefined;
@@ -138,36 +129,6 @@ export interface Transition<S, E> {
 
 /** What one event does from a state: the next state, a refusal by the model (with its reason, if given), or the story's bound. */
 export type Outcome<S> = { next: S } | { refused: string | null } | { beyond: string };
-
-/** Marks a refusal however many copies of the library are loaded (a model module and a scene may reach different ones). */
-const REFUSAL = Symbol.for('rayner.refusal');
-
-/**
- * What a model's `next` returns where the state refuses an event, with the reason in the reader's
- * words: `refuse('the ring is empty, so there is nothing to pop')`. Made by `refuse`.
- */
-export class Refusal {
-  /** Why the model refuses the event, in the reader's words: what the player says of its button. */
-  readonly reason: string;
-  constructor(reason: string) {
-    if (!reason.trim()) throw new RangeError('refuse(): the reason must be words; return undefined from next for a refusal with no reason');
-    this.reason = reason;
-    Object.defineProperty(this, REFUSAL, { value: true });
-    Object.freeze(this);
-  }
-}
-
-/**
- * A model's refusal of an event, with its reason in the reader's words: return it from `next`
- * where the state refuses the event. The player says the reason on the event's disabled button,
- * and `outcome` gives it as `{ refused: reason }`.
- */
-export function refuse(reason: string): Refusal { return new Refusal(reason); }
-
-/** Whether a value `next` returned is a refusal: `refuse(reason)`, from this copy of the library or another. */
-export function isRefusal(value: unknown): value is Refusal {
-  return typeof value === 'object' && value !== null && (value as Record<symbol, unknown>)[REFUSAL] === true;
-}
 
 /**
  * A machine's spec as it keeps it: its defaults filled in, frozen, its lists and records its own

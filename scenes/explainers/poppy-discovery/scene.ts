@@ -1,7 +1,7 @@
 import { AnimationGroup, Succession, Text } from '../../../src/index.ts';
 import type { Animation, Mobject } from '../../../src/index.ts';
 import { explain } from '../../../explain/index.ts';
-import type { Choreography, DrawContext } from '../../../explain/index.ts';
+import type { Choreography, DrawContext } from '../../../explain/drawing.ts';
 import { POPPY_STAGE, storyStates, beats, pass, sheet } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
 import { EVENTS, GATE_NAME, STEPS, next, progress, start } from './model.ts';
@@ -47,7 +47,7 @@ const check = (c: Choreography, gate: number, drawing: DrawContext) => {
     if (gate === 2) return [...together(g(['sheet:head'])), ...together(g(['shop:mark', 'sheet:mark']))];
     // The closed register gives way as the arm is drawn out to it; then it stands open at its page.
     const shut = c.has('register:closed', 'from') && !c.has('register:closed', 'to') ? [c.leave('register:closed', { runTime: 0.3 })] : [];
-    if (gate === 3) return [...together([...g(['out:line'], ['out:line']), ...shut]), ...together(g(['out:head', 'out:plate', 'out:label', 'out:code', 'out:note', 'register:title', 'register:page', 'register:none']))];
+    if (gate === 3) return [...together([...g(['out:line'], ['out:line']), ...shut]), ...together(g(['out:head', 'out:plate', 'out:label', 'out:file', 'out:metadata', 'out:code', 'out:note', 'register:title', 'register:page', 'register:none']))];
     // The issuer's rows; then either the arrow back to the shop, or the empty slot and the ghost of an arrow that never arrives.
     return [...together(g(['register:row:0', 'register:row:1'])), ...together(g(['register:slot', 'register:slot:text', 'back:ghost', 'back:line'], ['back:line', 'back:ghost']))];
   };
@@ -110,9 +110,9 @@ export default explain({
   narrative(say) {
     const after = storyStates(this.state, STEPS.flat(), next);
     say('stranger', {
-      title: 'Anyone can copy the shop’s file',
+      title: 'Which sites belong to the same shop?',
       line: 'Which claim checks out, which fails and which is still open?',
-      caption: 'A shop can send your agent to another site to sign in. Anyone could copy that site’s address onto a page. The agent needs a reason to believe that the sign-in service actually represents this shop. Poppy, the Personal Agent Protocol, gives the agent two records to compare. The first comes from the shop itself.',
+      caption: 'You’ve shopped at example.com before. Now you visit example.co.uk. Your agent could save you a second introduction by using the same User ID, your nickname at the shop. But what if the new site is a stranger asking for your identity and your account tokens?\n\nUnder the 13 November 2026 draft of Poppy, the Personal Agent Protocol, several sites can belong to one Company. Start with the shop you know.',
     });
 
     const verdict = (server: Server) => {
@@ -124,7 +124,7 @@ export default explain({
     say('read', { send: STEPS[0]!,
       title: 'Who served the file?',
       line: 'Compare the final address with the letterhead.',
-      caption: 'Your agent asks www.example.com for /.well-known/poppy.json over HTTPS. A redirect takes it to the same path on example.com. The file lists ways into the shop and names example.com in organization.domain. That matches the final host.',
+      caption: 'Your agent asks for the shop’s directory at https://www.example.com/.well-known/poppy.json. The site redirects it to the same path on example.com.\n\nThe agent checks the final address. The file names its publisher in a field called organization.domain. That name and the host that actually served the file agree. Both say example.com.',
     });
 
     say('handshake', { send: STEPS[1]!,
@@ -134,7 +134,7 @@ export default explain({
         prompt: 'The same service leaves evil.example off its list. Accept its claim?',
         options: ['Yes', 'No'], answer: verdict('claim').accepted ? 'Yes' : 'No', reveal: 'claim',
       },
-      caption: `The shop publishes a second document naming auth.example.com as its issuer, the service that issues access tokens. Any site could name that issuer. So the agent asks the issuer which sites it serves. Its list includes example.com. ${this.answer}. A matching host establishes who served the file. The issuer’s reply establishes who can use its sign-in service.`,
+      caption: `A second document from the shop, its protected resource metadata, names auth.example.com as its issuer. That’s the service that hands out account access tokens. Anyone could name that service.\n\nSo the agent asks the issuer which sites it serves. Its own list includes https://example.com. ${this.answer}.`,
     });
 
     const copy = verdict('copy');
@@ -142,25 +142,25 @@ export default explain({
     say('copy', { send: STEPS[2]!,
       title: 'A copy on a lookalike domain',
       line: 'Compare the letter l with the digit 1.',
-      caption: `The copy still says example.com, but examp1e.com served it. It fails the ${GATE_NAME[copy.gate]} check. A lookalike naming itself could pass under the same logo. It would speak for examp1e.com alone. A familiar logo proves nothing about the domain.`,
+      caption: `A site at examp1e.com serves an exact copy of the real directory. Look closely. The host uses the digit 1 where the file says the letter l. That tiny difference trips the ${GATE_NAME[copy.gate]} check.\n\nCould a stranger simply write its own name in its own file?`,
     });
 
     say('claim', { send: STEPS[3]!,
-      title: 'A claim with no return arrow',
+      title: 'Who can put a site on the list?',
       line: 'Does the issuer list evil.example?',
-      caption: 'evil.example names itself and points at the real shop’s issuer. Poppy gives you a separate nickname, called a User ID, at each Company. If the agent trusted that first arrow alone, it could send your shop nickname and tokens to the wrong site. Look for https://evil.example in the issuer’s list. It is missing, so the agent stops. Only the issuer can add that entry. Changing the shop’s own file leaves the list untouched.',
+      caption: 'That’s exactly what evil.example does. It names itself in the directory and points to the real shop’s sign-in service. So far, everything checks out.\n\nBut https://evil.example is missing from the issuer’s list. Adding it takes control of the issuer’s list. The agent stops before sending your shop nickname or tokens there.',
     });
 
     say('upload', { send: STEPS[4]!,
       title: 'Right host, wrong path',
       line: 'Could an uploaded file speak for the whole shop?',
-      caption: 'deals.example redirects the agent to example.com/uploads/poppy.json. The host, letterhead and register all agree. Here every other check would pass. The exact path rule catches it. The final path must be exactly /.well-known/poppy.json with no query. Control of an uploads folder does not imply control of the shop’s configuration.',
+      caption: 'Suppose someone uploads a directory to example.com/uploads/poppy.json and makes deals.example redirect there. The file names example.com. The host agrees. Even the issuer vouches for that host.\n\nAn ordinary customer might be allowed to upload files. That hardly gives them the right to speak for the shop. The final address must use exactly /.well-known/poppy.json with no query. At the uploads address that rule fails, though every other check would pass.',
     });
 
     say('no-issuer', { send: STEPS[5]!,
       title: 'A shop with no issuer',
       line: 'No known issuer and a 404 let this shop use its domain.',
-      caption: 'At corner.example, the metadata request returns 404. This shop offers signed-out Sessions only. The agent uses the domain itself as the Company identifier. Suppose the metadata request at example.com times out instead.',
+      caption: 'Your agent visits corner.example for the first time and finds its directory. The request for protected resource metadata gets 404, meaning the document wasn’t found. With no known issuer, the agent can use the domain itself as the Company identifier. Poppy calls a visit a Session. This shop offers signed-out Sessions only.\n\nIf the agent already knew an issuer, this model would stop. One missing document is thin evidence that a shop has changed its identity.',
       predict: {
         prompt: 'May the agent use the domain alone after a timeout?',
         options: ['Yes', 'No'], answer: verdict('outage').accepted ? 'Yes' : 'No',
@@ -168,15 +168,15 @@ export default explain({
     });
 
     say('outage', { send: STEPS[6]!,
-      title: 'Silence leaves the issuer unknown',
+      title: 'The shop goes quiet',
       line: 'Changing the Company identifier would change the User ID.',
-      caption: 'A missing file and a missing reply carry different information. At corner.example a 404 confirmed the absence of an issuer. At example.com the agent already knows the issuer and a timeout says nothing about whether it changed. Falling back to example.com would silently change the Company from https://auth.example.com to https://example.com. After a timeout, an error status other than 404 or invalid metadata, the agent never falls back to the domain.',
+      caption: 'Back at example.com, the metadata request times out. There’s no answer at all. If the agent guessed that this shop too had no issuer, it would change the Company identifier from https://auth.example.com to https://example.com. Suddenly you’d have a different User ID at your usual shop.\n\nAfter a timeout, an error other than 404 or invalid metadata, the agent never falls back to the domain.',
     });
 
     say('one-company', { send: STEPS[7]!,
       title: 'Two domains, one Company',
       line: 'Compare example.co.uk with evil.example.',
-      caption: 'Both point to auth.example.com. Only example.co.uk appears in its register, so it shares the Company and User ID of example.com. The decisive arrow points back from the issuer to the shop. A stranger can copy the first arrow. Only the issuer can supply the return path.',
+      caption: 'So what about the UK shop? Both example.co.uk and evil.example name auth.example.com. The issuer lists example.co.uk alongside example.com. It leaves out evil.example.\n\nYour agent can use your familiar nickname at the UK branch. The decisive evidence came from the one place the stranger couldn’t edit, the issuer’s own list.',
     });
   },
 });

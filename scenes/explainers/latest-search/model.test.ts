@@ -1,6 +1,6 @@
 import { exploreModel } from '../../../explain/testing.ts';
 import { test } from 'node:test';
-import { isRefusal } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
 import assert from 'node:assert/strict';
 import { TYPED, createSearch, runSearch, repeatSearch, SEARCH_CODE, raceStart, raceNext, raceReplay, racePage, raceShowsStale, RACE_EVENTS } from './model.ts';
 import type { Lifetime, Query, RaceEvent } from './model.ts';
@@ -171,4 +171,11 @@ test('the guard cannot hide an actual stale write, and a later keystroke does no
   assert.deepEqual(racePage(broken).at(-1), { from: 3, to: null, shown: 'A', stale: true });
   assert.ok(raceShowsStale(broken));
   assert.equal(raceShowsStale(raceReplay(true, ['start A', 'A lands', 'start B'])), false);
+});
+
+test('a stale flash can disappear before the last reply', async () => {
+  const { repeatedPages } = await import('./model.ts');
+  const pages = (order: 'old-first' | 'new-first') => repeatedPages(order).map(r => [r.byText, r.byTicket]);
+  assert.deepEqual(pages('old-first'), [[2, null], [2, null], [8, 8]]);
+  assert.deepEqual(pages('new-first'), [[8, 8], [8, 8], [2, 8]]);
 });

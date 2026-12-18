@@ -8,11 +8,11 @@
 // projection rather than morphing: a morph's middle frames come from no viewpoint, so parts on their way
 // behind the globe would cross its face, which the depth check rejects. The globe's graticule starts at
 // the equator (see grid). Coastlines are Natural Earth 1:110m, coarse at this scale.
-import { Group, Rectangle, Circle, Line, keyed } from '../../../src/index.ts';
+import { Group, Rectangle, Circle, Line, Arc, keyed } from '../../../src/index.ts';
 import type { Model3D, Part, Viewpoint, Vec3, SeenOptions } from '../../../explain/geo.ts';
 import { seenFrom, project, latLon, circleOn } from '../../../explain/geo.ts';
 import type { Vec, Text } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { label, pin } from '../../../explain/drawing.ts';
 import { LAND } from './land.ts';
 import { greatCircle, rhumbLine, pole, tens, RADIUS_KM } from './model.ts';
@@ -208,4 +208,25 @@ export function turnWords(vp: Viewpoint, r: Ends): string {
     ? 'a straight line through the middle of the globe: the eye lies in the sheet'
     : `an arc bowing ${tilt > 0 ? 'below' : 'above'} the line between the pins, the eye ${Math.abs(tilt) < 0.5 ? 'less than 1' : Math.abs(tilt).toFixed(0)}° out of the sheet`;
   return `The globe seen from ${vp.pitch.toFixed(0)}° N, ${Math.abs(vp.yaw).toFixed(0)}° W. The red string from London to Los Angeles looks like ${shape}.`;
+}
+
+// A perpendicular view of the plane through both pins.
+export function cut(route: Route, s: DrawContext) {
+  const center: Vec = [-2.9, -0.7], radius = 2.85;
+  const short = route.km / RADIUS_KM, long = Math.PI * 2 - short;
+  const start = Math.PI / 2 - short / 2;
+  const g = new Group();
+  for (const [key, angle, color, y] of [['short', short, ROUTE, 1], ['long', long, SOFT, -1.4]] as const) {
+    g.add(keyed(new Arc({ center, radius, startAngle: start, angle: key === 'short' ? angle : -angle,
+      stroke: color, strokeWidth: 0.105 }), 'cut-' + key),
+      label(s, (key === 'short' ? 'Minor' : 'Major') + ' arc  ' + (angle / D).toFixed(1) + '°', { at: [3.3, y], size: 0.65, color }),
+      label(s, tens(angle * RADIUS_KM) + ' km', { at: [3.3, y - 0.85], size: 0.65, color }));
+  }
+  for (const [sign, name] of [[-1, 'Los Angeles'], [1, 'London']] as const) {
+    const pin: Vec = [center[0] + sign * radius * Math.cos(start), center[1] + radius * Math.sin(start)];
+    g.add(new Line(center, pin, { stroke: SOFT, strokeWidth: 0.04 }),
+      new Circle({ radius: 0.12, fill: INK, stroke: 'none' }).moveTo(pin),
+      label(s, name, { at: [pin[0] + sign * 0.85, pin[1] + 0.84], size: 0.56 }));
+  }
+  return g.add(new Circle({ radius: 0.11, fill: INK, stroke: 'none' }).moveTo(center));
 }

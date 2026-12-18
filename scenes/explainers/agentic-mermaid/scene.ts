@@ -1,11 +1,10 @@
-import type { CodeBlock } from '../../../explain/drawing.ts';
+import type { CodeBlock, Diagram, DiagramPicture, PictureNote } from '../../../explain/drawing.ts';
 import { Group, Text, keyed } from '../../../src/index.ts';
 import type { Box, Mobject } from '../../../src/index.ts';
-import { explain } from '../../../explain/index.ts';
-import { studio } from '../lib/production.ts';
-import { setting, regionBox, having } from '../../../explain/index.ts';
-import type { Diagram, DiagramPicture, PictureNote } from '../../../explain/index.ts';
-import { code } from '../../../explain/drawing.ts';
+import { explain, setting } from '../../../explain/index.ts';
+import { studio } from '../../../explain/testing.ts';
+import { regionBox, code } from '../../../explain/drawing.ts';
+import { having } from '../../../explain/model.ts';
 // This explainer has no model of its own: its reports are agentic-mermaid 0.5.1's, for small three-node
 // flowcharts, captured with each diagram's snapshot (the broken source's is written below). It does not
 // establish what Mermaid implementations in general accept, and the cache-hit check is our own
@@ -73,15 +72,15 @@ function reportOf(d: Diagram) {
 }
 
 /** Follow the drawn label to its owner, then read the destination node's text. */
-function hitOf({ snapshot: { parts, spec } }: Diagram) {
-  const yes = parts.filter(p => p.role === 'edge-label' && p.shapes.some(sh => sh.textRun?.text === 'yes'));
-  const edge = parts.find(p => p.id === yes[0]?.owner);
+function branchOf({ snapshot: { parts, spec } }: Diagram, label: 'yes' | 'no') {
+  const labels = parts.filter(p => p.role === 'edge-label' && p.shapes.some(sh => sh.textRun?.text === label));
+  const edge = parts.find(p => p.id === labels[0]?.owner);
   const node = parts.find(p => p.id === edge?.to)?.shapes.find(sh => sh.textRun)?.textRun?.text;
-  if (yes.length !== 1 || !edge?.from || !edge.to || !node) throw new Error(`${spec.source} needs one yes edge to a named node`);
+  if (labels.length !== 1 || !edge?.from || !edge.to || !node) throw new Error(`${spec.source} needs one ${label} edge to a named node`);
   return { edge: edge.id, from: edge.from, to: edge.to, node };
 }
 function compare(d: Diagram) {
-  return { report: reportOf(d), hit: hitOf(d) };
+  return { report: reportOf(d), hit: branchOf(d, 'yes'), miss: branchOf(d, 'no') };
 }
 
 // scene.test.ts runs the pinned verifier on each check question's diagram.
@@ -110,11 +109,7 @@ export default explain({
       swapped = edit === 'swapped';
     say('source', {
       render: paintSource,
-      title: swapped
-        ? 'This diagram sends a cache hit to the database'
-        : missing
-          ? 'Which branch out of Cached means a cache hit?'
-          : 'Both branches out of Cached carry a label',
+      title: `Can you approve the cache diagram?`,
       line: swapped
         ? 'Follow yes out of Cached: it reaches Database.'
         : missing
@@ -124,20 +119,13 @@ export default explain({
         options: ['Accept', 'Accept with warnings', 'Reject'],
         answer: missing ? 'Accept with warnings' : 'Accept',
       },
-      caption: `${swapped ? 'The cache already has the answer. A hit should go straight to Reply, yet the yes arrow sends it to Database. Both arrows have labels.' : missing ? 'A cache hit means we already have the answer and can go straight to Reply. Which arrow means yes? Neither one says.' : 'A cache hit means we already have the answer. Follow yes straight to Reply. A miss follows no to Database.'} We can read the diagram as a story about a cache. Agentic Mermaid’s verify(flow) reads it as a set of nodes and edges. The difference matters.` });
-    // Choose the assertion that distinguishes these two sources. The comparison below
-    // independently follows each rendered arrow to check its destination.
-    const assertions = [
-      ['A yes branch exists', '|yes|'],
-      ['Yes goes straight to Reply', '|yes| B[Reply]'],
-      ['Database is reachable', 'C[Database]'],
-    ] as const;
+      caption: `An agent asks you to review a flowchart for a cache. A cache hit means we already have the answer. The request should go straight to Reply. A miss needs a trip to Database first. Otherwise there’s nothing to send back.\n\nThe decision says “Cached”. ${swapped ? "The yes arrow goes to Database. The no arrow goes straight to Reply. Both routes are backwards." : missing ? "One arrow goes to Reply and the other to Database. Neither says which answer to follow." : "The yes arrow goes to Reply and the no arrow goes to Database. That looks right."} Before approving the edit, you run verify(flow) in Agentic Mermaid 0.5.1.` });
     say('verify', {
       render: paintVerify,
       predict: {
-        prompt: 'Two diagrams differ only in which arrow says yes. Which test catches a hit going to Database?',
-        options: assertions.map(([label]) => label),
-        answer: assertions.findIndex(([, fragment]) => GOOD.includes(fragment) && !SWAPPED.includes(fragment)),
+        prompt: 'Where should a hit go first, and where should a miss go first?',
+        options: ['Both to Reply', 'Hit → Reply, miss → Database', 'Hit → Database, miss → Reply', 'Both to Database'],
+        answer: 1,
         reveal: 'meaning',
       },
       title: missing ? 'verify(flow) returns ok: true, with two warnings' : 'verify(flow) returns ok: true, with no warnings',
@@ -146,42 +134,40 @@ export default explain({
         : swapped
           ? 'Yes leads to Database. The verifier accepts that route even though it mishandles a hit.'
           : 'Yes leads to Reply. Would swapping the labels change the report?',
-      caption: missing
-        ? `${UNLABELED}. ${NAMING} Both arrows still render. ${answer}.`
-        : `Both exits carry labels and the diagram renders. Follow yes to ${swapped ? 'Database, even though a cache hit should go straight to Reply' : 'Reply, exactly where a cache hit should go'}. Look at the last line of the report. ${answer}.` });
+      caption: `${missing ? `${UNLABELED}. ${NAMING} The two warnings point to the missing labels.` : `The renderer can draw the diagram. Both exits have labels. ${swapped ? "Even with both routes backwards, the report is clean." : "Would it still pass if we swapped the labels?"}`}\n\nThe report has a telling field, taskCorrectness, marked “not-checked”. ${answer}.` });
     say('broken', {
       example: { broken: { source: BROKEN[edit], ...BROKEN_REPORT } }, draw: brokenPicture,
       kind: 'detail',
-      title: 'Cut the end off an edge, and verify returns ok: false',
+      title: `An error the tool can catch`,
       line: 'With no node at the end of its last arrow, can this source be drawn at all?',
-      caption: `Compare the last line with the original edge to Database. Its arrow has no destination. This pinned renderer cannot draw it, so RENDER_FAILED makes ok false. UNSUPPORTED_SYNTAX identifies the dangling edge. The failure establishes a rendering problem without needing to know what a cache should do.` });
+      caption: `Delete the destination from the last arrow to Database. The arrow now points nowhere. The renderer can’t finish the drawing. RENDER_FAILED makes ok false, and UNSUPPORTED_SYNTAX tells you where the arrow broke off.\n\nThe tool can diagnose that mistake without knowing anything about caches.` });
     if (swapped) {
       say('flagged', {
         render: paintFlagged,
         kind: 'detail',
-        title: 'Two arrows without labels produce two warnings',
+        title: `Put the destination back`,
         line: 'Both arrows have destinations. Can the renderer draw them without labels?',
-        caption: `${UNLABELED}. ${NAMING} The warnings identify the unlabelled paths to Reply and Database. The diagram still renders, so ok stays true. A missing label is structural information the verifier can detect. Choosing the correct label needs task knowledge.` });
+        caption: `Restore Database and erase the words yes and no. Both arrows can be drawn, so ok goes back to true. Two warnings appear.\n\n${UNLABELED}. ${NAMING} The tool can tell you exactly which arrows need labels. It will take either label on either arrow.` });
     }
     if (missing) {
       say('repair', {
         render: paintRepair,
         kind: 'detail',
-        title: 'Two set_label operations clear both warnings',
+        title: `Give each arrow a name`,
         line: 'Each operation names the edge it changes by its id.',
-        caption: 'With both destinations intact, set_label changes the label of a named edge. Here yes goes on A->B#0 and no on A->C#0, removing the missing-label warnings. The warning disappears as soon as the arrows have names. Swapping those names will show how much the check understood.' });
+        caption: `Restore both destinations. Use set_label twice, putting yes on A->B#0, the arrow to Reply, and no on A->C#0, the arrow to Database. Both warnings disappear. Would the tool have objected if you’d got those two names backwards?` });
     }
     say('meaning', {
       render: paintMeaning,
-      title: 'Two clean reports. Which diagram handles a hit?',
-      line: 'Follow yes. Only one path takes a hit straight to Reply.',
-      caption: `${edit === 'complete' ? NAMING + ' ' : ''}The endpoints match. The two labels trade places. Both get ok: true with no warnings. Follow yes one arrow. It ends at Database on the left and Reply on the right. Only the right passes the hit test. Imagine sending both paths to Reply. The hit test still passes. Trace no as well. A miss must reach Database.` });
+      title: `Two clean reports, two different answers`,
+      line: 'Follow yes for a hit and no for a miss. We check those destinations ourselves.',
+      caption: `${edit === "complete" ? NAMING + " " : ""}Label the arrow to Database “yes” and the arrow to Reply “no”. Try a hit. It sends you to Database for an answer you already have. Try a miss and you reach Reply with no answer at all. Exchange the labels and both routes work. Both versions get ok with zero warnings.\n\nYou need two tests of your own. The hit has to reach Reply directly. The miss has to reach Database. A diagram that sends both answers straight to Reply would pass the first test and fail the second.` });
     say('history', {
       render: paintHistory,
       kind: 'detail',
-      title: 'The saved report still says the task was not checked',
+      title: `What to save with the edit`,
       line: 'Three commits in order, the last with the verifier’s findings.',
-      caption: `The history keeps source, edit and checked snapshot as separate commits. The snapshot records what this renderer drew and the findings it returned, including taskCorrectness: not-checked. To decide whether a cache hit really bypasses the database, we still have to follow the yes arrow.` });
+      caption: `The history keeps the original source, the edit and the checked snapshot in separate commits. The snapshot records what this version of the renderer drew and what it reported. The taskCorrectness field still says “not-checked”.\n\nSave the two route tests with the requirement. The next time someone edits the arrows, you’ll know both whether the diagram still renders and whether a cache miss can still find an answer.` });
 
     const { scene: canvas, stage: s } = studio(this);
     const first = FIRST[edit];
@@ -227,7 +213,7 @@ export default explain({
       await update({ notes: edgeNames(d) }, 0.35);
       await update({ marks: mark(['A', ...report.warnings.map(w => w.part)], 'flagged') });
     };
-    const follow = async (d: Diagram, update: ReturnType<typeof annotate>, hit: ReturnType<typeof hitOf>) => {
+    const follow = async (d: Diagram, update: ReturnType<typeof annotate>, hit: ReturnType<typeof branchOf>) => {
       await d.walk([[hit.from, hit.to]]);
       const color = hit.node === 'Reply' ? s.look.good : s.look.bad;
       await update({ marks: { [hit.edge]: { color, as: `yes, to ${hit.node}` } } });
@@ -266,7 +252,7 @@ export default explain({
     async function paintVerify() {
       canvas.state.report = reportOf(d);
       if (canvas.state.report.warnings.length) await showWarnings(d, main, canvas.state.report);
-      else await follow(d, main, hitOf(d));
+      else await follow(d, main, branchOf(d, 'yes'));
       // The verifier's report sits under the source it checked.
       await s.action({ add: (st) => {
         const report = block(reportLines(having(st, 'report').report));
@@ -322,18 +308,28 @@ export default explain({
       pair = canvas.state.comparison = { wrong: compare(wrong), right: compare(right) };
       const leftView = annotate(wrong, 'wrong'), rightView = annotate(right, 'right');
       if (edit === 'complete') await leftView({ notes: edgeNames(wrong) }, 0.35);
-      await follow(wrong, leftView, pair.wrong.hit);
-      await follow(right, rightView, pair.right.hit);
+      for (const [diagram, update, routes] of [[wrong, leftView, pair.wrong], [right, rightView, pair.right]] as const) {
+        const { hit, miss } = routes;
+        await diagram.walk([[hit.from, hit.to]]);
+        await diagram.walk([[miss.from, miss.to]]);
+        await update({ marks: {
+          [hit.edge]: { color: hit.node === 'Reply' ? s.look.good : s.look.bad, as: `yes, to ${hit.node}` },
+          [miss.edge]: { color: miss.node === 'Database' ? s.look.good : s.look.bad, as: `no, to ${miss.node}` },
+        } });
+      }
       // Align the reports across the centre gutter so both fit in the phone opening at reading size.
       const reportBelow = (slot: 'wrong' | 'right') =>
         (state: MermaidState) => {
-          const { report, hit: { node } } = having(state, 'comparison').comparison[slot];
-          const panel = block([`yes to ${node}`, `ok: ${report.ok}`, `warnings: ${report.warnings.length}`, `Hit test: ${node === 'Reply' ? 'pass' : 'fail'}`], 0.42);
+          const { report, hit: { node }, miss } = having(state, 'comparison').comparison[slot];
+          const tool = block(['Tool report', `ok: ${report.ok}   warnings: ${report.warnings.length}`], 0.34);
+          const tests = block(['Our cache tests', `Hit  → ${node}: ${node === 'Reply' ? 'pass' : 'fail'}`,
+            `Miss → ${miss.node}: ${miss.node === 'Database' ? 'pass' : 'fail'}`], 0.34);
+          const panel = new Group(...stack(tool, tests));
           panel.moveTo([slot === 'wrong' ? leftBox[2] : rightBox[0], regionBox('bottom')[3]], [slot === 'wrong' ? 1 : -1, 1]);
           return keyed(panel, `mermaid-report-${slot}`);
         };
       await s.action({ add: [reportBelow('wrong'), reportBelow('right')], runTime: 0.35 });
-      // On a phone the step opens on the two reports, whose first lines name where each yes path ends;
+      // On a phone the step opens on the two reports, followed by our separate tests;
       // the diagrams and their coloured paths follow in the close-up tour.
       s.opening('mermaid-report-wrong', 'mermaid-report-right');
     }

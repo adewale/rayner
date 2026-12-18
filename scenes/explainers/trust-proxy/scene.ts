@@ -1,14 +1,12 @@
-import type { Diagram, Look } from '../../../explain/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { Diagram, Look, DrawContext, DiagramPicture } from '../../../explain/drawing.ts';
 import { Text, Group, keyed } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
 import { explain } from '../../../explain/index.ts';
-import { studio } from '../lib/production.ts';
-import { regionBox, having } from '../../../explain/index.ts';
-import type { DiagramPicture } from '../../../explain/index.ts';
-import { card, code, legend } from '../../../explain/drawing.ts';
+import { studio } from '../../../explain/testing.ts';
+import { regionBox, card, code, legend } from '../../../explain/drawing.ts';
+import { having } from '../../../explain/model.ts';
 import {
-  ADDR,
+  ADDR, SHARED_RANGE_ANSWER, SHARED_RANGE_SENDER,
   MACHINES,
   REQUESTS,
   REQUEST_KEYS,
@@ -239,12 +237,12 @@ export default explain({
       line: `Predict: ${ASKED[reqKey]}. Whose address does Express report?`,
       // Whose address req.ip names, from the model Express 5.3.0 is held to; the read step says it.
       predict: { options: [`The ${req.sender.name}’s real address`, 'A proxy’s address', 'An address the sender invented'], answer: (['sender', 'proxy', 'forged'] as Outcome[]).indexOf(mine.outcome), reveal: 'read' },
-      caption: `Here every connection Express sees comes from the load balancer, ${ADDR.balancer}. Some requests arrive there through the CDN. Others take a shortcut. ${meaning} For this request the ${req.sender.name}’s real address is ${req.sender.addr}. Express has to work backwards from a different address to identify that sender.` });
+      caption: `You’re reading an Express access log. A burst of requests has one address in the req.ip field. Should you block it? Here every connection Express sees comes from the load balancer, ${ADDR.balancer}. Blocking it would affect everyone.\n\nTry a known sender at ${req.sender.addr}, the ${lowerFirst(REQUEST_LABEL[reqKey])}. ${meaning}` });
     say('follow', {
       render: paintFollow,
       title: 'The address trail runs backwards',
       line: `Beyond its own connection, Express sees only X-Forwarded-For: ${got.xff}.`,
-      caption: `The socket tells Express who connected to it directly. To look one step further back, read the rightmost entry of X-Forwarded-For. Each proxy here appends the address it saw, so moving left takes you further from Express. The sender can supply the first entries. With trust proxy set to ${TRUST_CODE[trustKey]}, stop at the first untrusted address or the end of the list.`,
+      caption: `How can the app see past the balancer? In this setup each proxy appends the address of the machine that connected to it to a header called X-Forwarded-For. Anything already there stays, including text the sender supplied.\n\nStart with the machine you observed directly, the socket peer. Then read the header backwards. Each step depends on trusting the machine that supplied the next address.`,
       predict: { prompt: 'Which address will become req.ip?', options: reading.map(r => r.addr), answer: mine.ip, reveal: 'read' } });
     // ------------------------------------------------------------------ read
     // proxy-addr index.js:68-72: the loop tests every address but the last, so the last one, if reached,
@@ -275,7 +273,7 @@ export default explain({
       line: last
         ? `Express trusts ${count(trusted.length, 'address')} and reaches the end of the list.`
         : `Express trusts ${count(trusted.length, 'address')}, then stops at the next.`,
-      caption: `${why} The walk ends where the chain of trust ends. The address at that stop becomes req.ip, even when it belongs to a proxy.` });
+      caption: `Here the header reads “${got.xff}”. Start at ${got.socket} and work left from the end of that header. ${why}\n\nThe first address you won’t step past becomes the log entry. If you reach the end, that last address wins by default.` });
     say('read', {
       render: paintRead,
       title:
@@ -290,7 +288,7 @@ export default explain({
         options: ['Same address', 'Different address'],
         answer: TABLE[trustKey].forged.ip === TABLE[trustKey].direct.ip ? 0 : 1,
       },
-      caption: `Compare the stop on row ${trusted.length + 1} with Sent by (${req.sender.addr}). ${stop} ${scriptAnswer}.${forgedUnread ? ` The trust check stops before ${ADDR.forged}.` : ''}` });
+      caption: `${stop} ${verdict}\n\n${scriptAnswer}.${forgedUnread ? ` The trust check stops before ${ADDR.forged}.` : ''} Can a change of route alter what gets logged?` });
     // ------------------------------------------------------------------ routes
     // The same attacker on both routes, each address tied to its source by the route (positions() in the
     // model). utils.js:205 trusts index i while i < n; the list tests the address against its ranges.
@@ -301,9 +299,9 @@ export default explain({
       byList = routesOf('list');
     const countSays =
       counted === 'true'
-        ? `trust proxy true trusts every position but the last, and Express takes the last without a test, so on both routes req.ip is ${WHO_ANSWER[answerOf(byCount.forged).who]}.`
-        : `trust proxy ${counted} trusts the first ${counted === '1' ? 'position' : `${numberWord(Number(counted), { zero: 'none' })} positions`}, whatever stands there: through the CDN req.ip is ${WHO_ANSWER[answerOf(byCount.forged).who]}; skipping the CDN, ${WHO_ANSWER[answerOf(byCount.direct).who]}.`;
-    const listSays = `The address list trusts ${TRUSTED_RANGES.join(' and ')}, not the attacker’s address, so on both routes req.ip is ${WHO_ANSWER.attacker}.`;
+        ? `With true the walk reaches ${WHO_ANSWER[answerOf(byCount.forged).who]} both times.`
+        : `With ${counted} the walk stops at ${WHO_ANSWER[answerOf(byCount.forged).who]} via the CDN. On the shortcut it stops at ${WHO_ANSWER[answerOf(byCount.direct).who]}.`;
+    const listSays = `A list trusting just the proxy networks stops at ${WHO_ANSWER.attacker} both times.`;
     say('routes', {
       render: paintRoutes,
       title:
@@ -315,7 +313,7 @@ export default explain({
             ? 'Position 1 is the load balancer on both routes; what comes next differs'
             : 'Position 2 is the CDN edge on one route and the attacker on the other',
       line: `Left: trust proxy ${counted} ${counted === 'true' ? 'trusts every position' : 'counts positions from Express'}. Right: the address list checks each address.`,
-      caption: `With ${setting(trustKey)}, removing the CDN ${TABLE[trustKey].forged.ip === TABLE[trustKey].direct.ip ? "keeps req.ip at " + TABLE[trustKey].direct.ip : "changes req.ip from " + TABLE[trustKey].forged.ip + " to " + TABLE[trustKey].direct.ip}. Start at the socket on both routes. In the second position, the sender takes the CDN’s place. Does the rule still trust whoever sits there? ${countSays} ${listSays}` });
+      caption: `The sender at ${ADDR.attacker} claims ${ADDR.forged} twice. One request goes through the CDN and the balancer. The other skips the CDN. Now the sender occupies position two.\n\n${countSays} ${listSays}` });
     say('code', {
       render: paintCode,
       title:
@@ -330,14 +328,7 @@ export default explain({
           : trustKey === 'list'
             ? 'The loop stops at the first address outside the ranges.'
             : `Only position counts: the loop trusts index i while i < ${trustKey}.`,
-      caption:
-        `The question is whether this address belongs to a trusted proxy, or merely occupies a trusted position. Express turns the setting into a trust function, called with each address and its index. ` +
-        (trustKey === 'true'
-          ? 'true returns a function that trusts everything. '
-          : trustKey === 'list'
-            ? 'A string is split on commas and compiled into ranges; an address is trusted when it falls in one. '
-            : 'A number returns function(a, i){ return i < val }, which never looks at the address a, only at its index. ') +
-        'proxy-addr’s loop tests every address but the last and cuts the list after the first one the function rejects; req.ip is the last address left.' });
+      caption: `Express turns the setting into a function. At each step it receives the address and a position, counting from zero at the socket. ${trustKey === 'true' ? 'With true the function trusts everything.' : trustKey === 'list' ? 'The list becomes a set of ranges. An address must fall inside one to pass.' : `The test is i < ${trustKey}. It never looks at the address a.`}\n\nThe proxy-addr loop tests every address but the last unless it stops early. It keeps the first address that fails and discards everything beyond it.` });
     // ------------------------------------------------------------------ requests
     const row = TABLE[trustKey];
     const wrong = REQUEST_KEYS.filter((q) => row[q].outcome !== 'sender');
@@ -357,19 +348,14 @@ export default explain({
           : wrong.length === 3
             ? 'None of the three requests gets the real sender’s address.'
             : `Only ${numberWord(3 - wrong.length, { zero: 'none' })} of three requests ${wrong.length === 2 ? 'gets' : 'get'} the real sender’s address.`,
-      caption:
-        `Keep the trust setting fixed and change the route into the app. ${
-          trustKey === 'list' ? 'A shorter route puts different machines at each position, and the list judges each by its address.' : 'A shorter route puts a different machine in the same trusted position.'
-        } ` +
-        REQUEST_KEYS.map((q) => `${REQUEST_LABEL[q]}: ${row[q].ip}, ${OUTCOME[row[q].outcome]}`).join('. ') +
-        '.' });
+      caption: `Here’s what Express 5.3.0 logged under ${setting(trustKey)}. Compare a normal request with two carrying a made-up address.\n\n${REQUEST_KEYS.map(q => `${REQUEST_LABEL[q]}: ${row[q].ip}, ${OUTCOME[row[q].outcome]}`).join('. ')}.` });
     say('why', {
       render: paintWhy,
       title:
         trustKey === 'true'
           ? 'true trusts whatever the sender wrote first'
           : trustKey === 'list'
-            ? 'An address list trusts a machine, not a position'
+            ? 'The list checks addresses. Who can use them?'
             : 'A hop count assumes every path has the same length',
       line:
         trustKey === 'true'
@@ -379,29 +365,24 @@ export default explain({
             : trustKey === '1'
               ? 'The CDN path has two proxies; the setting trusts one.'
               : 'The CDN path has two proxies; the short path has only one.',
-      caption:
-        trustKey === 'true'
-          ? 'Both proxies here append and neither removes the header, so the left-most entry is whatever the first sender wrote. Express’s guide warns that with true the last trusted proxy must remove or overwrite X-Forwarded-For.'
-          : trustKey === 'list'
-            ? `The attacker’s address, ${ADDR.attacker}, is in neither range, so Express stops there on both paths, and whatever the attacker wrote further left cannot affect req.ip. Express’s guide gives the rule, quoted below.`
-            : trustKey === '1'
-              ? `The path through the CDN has two proxies and the setting trusts one, so the answer is the CDN edge. The path that skips the CDN has one, so it gives the attacker’s real address. Express’s guide warns about paths of different lengths.`
-              : `The path through the CDN has two proxies; the path that skips it has one. Counting two trusted addresses on the short path trusts the attacker’s own address, and the next address is the one the attacker wrote. Express’s guide warns about this, quoted below.` });
+      caption: trustKey === 'true'
+        ? `Both proxies append. Neither removes a header supplied by the caller. So the farthest entry can be whatever the sender wrote. Express’s guide warns that with true the last trusted proxy must remove or overwrite X-Forwarded-For.`
+        : trustKey === 'list'
+          ? `The sender at ${ADDR.attacker} is outside both ranges. Express stops there on either route. Whatever the sender wrote further left cannot affect req.ip. That result depends on who else can use the trusted networks.`
+          : trustKey === '1'
+            ? `Trusting one position works when the load balancer is the sole proxy. Add the CDN and the log records its edge address. A rule that blocked this “client” could block many visitors sharing that edge.`
+            : `The long route has two proxies. The short route has one. Trusting two positions on the short route gives the sender the authority you intended for the CDN. Express’s guide warns about this when paths have different lengths.` });
     say('ranges', {
       render: paintRanges,
       title:
         trustKey === 'list'
           ? 'Counting two hops instead gives the attacker the short path'
-          : 'Trusting the proxies’ address ranges finds the real sender on every path',
+          : 'The proxy ranges work for these three requests',
       line:
         trustKey === 'list'
           ? `With 2, skipping the CDN gives ${TABLE['2'].direct.ip}, which the attacker wrote.`
           : `The list gets all three right; ${setting(trustKey)} gets ${numberWord(wrong.length, { zero: 'none' })} wrong.`,
-      caption:
-        `app.set('trust proxy', ${TRUST_CODE.list}) trusts the load balancer’s network and the CDN edge’s range, and nothing else. ` +
-        (trustKey === 'list'
-          ? `With 2 instead, the request that skips the CDN gives ${TABLE['2'].direct.ip}, an address the attacker wrote. The list is safe as long as each trusted range holds your proxies and no other machine.`
-          : `It gives the real sender for all three requests, where ${setting(trustKey)} gets ${numberWord(wrong.length)} wrong. The list is safe as long as each trusted range holds your proxies and no other machine.`) });
+      caption: `The address rule here is app.set(\'trust proxy\', ${TRUST_CODE.list}). It covers the balancer’s network and the CDN edge’s range. ${trustKey === 'list' ? `Counting two positions instead would log ${TABLE['2'].direct.ip} on the shortcut, an address the sender supplied.` : `The list identifies the real sender on all three requests. With ${setting(trustKey)}, ${numberWord(wrong.length)} went wrong.`}\n\nSo far, those ranges contain just proxies. What if that changes?` });
     // ------------------------------------------------------------------ table
     const rights = TRUST_KEYS.map((t) => REQUEST_KEYS.filter((q) => TABLE[t][q].outcome === 'sender').length);
     const allRight = TRUST_KEYS.filter((_, i) => rights[i] === REQUEST_KEYS.length).map((t) =>
@@ -411,7 +392,7 @@ export default explain({
       render: paintTable,
       title: 'Twelve answers from real Express 5.3.0',
       line: `Green: the real sender; ${allRight.length ? `only ${allRight.join(' and ')} ${allRight.length === 1 ? 'gets' : 'get'} all three` : 'no setting gets all three'}.`,
-      caption: `Each row is a setting and each column a request; green marks the real sender’s address. Out of three requests, true gets ${rights[0]} right, 1 gets ${rights[1]}, 2 gets ${rights[2]} and the address list gets ${rights[3]}. This scenario, ${TRUST_LABEL[trustKey]} with ${lowerFirst(REQUEST_LABEL[reqKey])}, is outlined.` });
+      caption: `In the twelve recorded cases, true logs the claim ${TABLE.true.direct.ip} on both attack routes. The list logs the sender ${TABLE.list.direct.ip} twice.\n\nNow change one assumption in the model. A sender at ${SHARED_RANGE_SENDER} shares a trusted range. The list accepts it and reaches the claimed ${SHARED_RANGE_ANSWER}. Before relying on a log entry, check every route, who can occupy each trusted address and how each proxy handles incoming headers.` });
 
     const { scene: canvas, stage: s } = studio(this);
     const ink = s.look.ink;
@@ -688,7 +669,7 @@ export default explain({
         describe: () => {
           const { table, setting } = canvas.state;
           return (
-            'A table of req.ip for each setting and request. ' +
+            'A table of req.ip for each setting and request. Only proxies occupy the trusted ranges. ' +
             TRUST_KEYS.map(
               (t) =>
                 `trust proxy ${TRUST_LABEL[t]}: ` +
@@ -697,7 +678,7 @@ export default explain({
                   return `${REQUEST_LABEL[q].toLowerCase()} ${cell.ip} (${cell.outcome === 'sender' ? 'real sender' : cell.whose})`;
                 }).join(', '),
             ).join('. ') +
-            `. This scenario, ${TRUST_LABEL[setting.trust]} with ${REQUEST_LABEL[setting.request].toLowerCase()}, is outlined.`
+            `. This scenario, ${TRUST_LABEL[setting.trust]} with ${REQUEST_LABEL[setting.request].toLowerCase()}, is outlined. Model prediction for non-proxy sender ${SHARED_RANGE_SENDER} in a trusted range: ${SHARED_RANGE_ANSWER}.`
           );
         },
       });

@@ -1,9 +1,9 @@
 import { Group, Line, Rectangle, keyed } from '../../../src/index.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { emphasised, keyedParts } from '../../../explain/drawing.ts';
-import { MARGIN, STROKE, TICKET, TONE, TYPE, addAll, aiMark, barrier, padlock, codeSlip, key, lane, laneRoute, ledger, person, seal, sheet, station, stationExit, stationHolds, ticket, label } from '../lib/poppy-kit.ts';
-import { AGENT, COMPANY, OPERATIONS, SID, THIEF, USER_IDS, ruleOf } from './model.ts';
+import { MARGIN, STROKE, TICKET, TONE, TYPE, aiMark, barrier, padlock, codeSlip, key, lane, laneRoute, ledger, person, seal, sheet, station, stationExit, stationHolds, ticket, label } from '../lib/poppy-kit.ts';
+import { AGENT, COMPANY, OPERATIONS, SID, THIEF, USER_IDS, agentRequest, answer, ruleOf } from './model.ts';
 import type { Channel, Exchange, Scope, World } from './model.ts';
 
 // One state as a picture, drawn with the series' kit as a line map. Left of the counter is the
@@ -71,6 +71,13 @@ export function knownBy(w: World): [string, string][] {
   ];
 }
 
+// Ask the shop about the same operations with and without the revoked grant.
+function orderPredictions(w: World) {
+  const status = (op: 'order' | 'exchange', grant: boolean) => answer(agentRequest({ ...w, grant }, op)).status;
+  return (['order', 'exchange'] as const).map(op =>
+    `${op === 'order' ? 'Read' : 'Exchange'}  ${status(op, true)} → ${status(op, false)}`);
+}
+
 /** The picture in words, for a reader who cannot see it; no two reachable states read alike. */
 export function sayWorld(w: World): string {
   const last = w.last, scopes = scopesOf(w.approves), rule = ruleOf(last);
@@ -78,7 +85,7 @@ export function sayWorld(w: World): string {
   const sent = !last ? 'Nothing has been sent.'
     : last.kind === 'discover' ? `The agent read the Company’s poppy.json, which lists ${last.channels.length} channels and where to sign in.`
     : last.kind === 'sign-in' ? `You signed in on the Company’s own page and approved ${scopesOf(last.granted)}; a key went to the agent.`
-    : last.kind === 'revoke' ? 'The agent revoked its refresh token and handed its key back.'
+    : last.kind === 'revoke' ? `Sign-out succeeded (200). Shop predictions before and after sign-out. ${orderPredictions(w).join('. ')}.`
     : `${last.by === 'thief' ? 'A thief' : 'The agent'} sent ${OPERATIONS[last.op].method} ${OPERATIONS[last.op].path} on the ${LANE_NAME[lane_(OPERATIONS[last.op].channel)]} lane, with a seal signed by ${last.by === 'thief' ? THIEF.name : AGENT.name} and ${
         last.token ? (last.by === 'thief' ? 'the agent’s copied key' : `a key for ${scopes}`) : 'no key'
       }; the Company answered ${last.answer.status}${last.answer.error ? ` ${last.answer.error}` : ''}${last.answer.needs ? `, naming ${last.answer.needs}` : ''}, and the ticket ${
@@ -192,15 +199,15 @@ export function drawWorld(w: World, s: DrawContext): Group {
   const agent = station(s, { at: STATION, r: STATION_R, keyTeeth: w.grant ? teeth : 0 }).map((m) => (m.key === 'agent:name' ? m.moveTo([STATION[0], STATION[1] + STATION_R + 0.45]) : m));
   const held = agent.find((m) => m.key === 'agent:key');
   if (held && last?.kind === 'sign-in') emphasised(held, `changed: the agent now holds a key for ${scopesOf(w.approves)}`);
-  addAll(parts, agent);
+  parts.add(agent);
 
   // The Company's shopfront; the lanes poppy.json opened, or, before it, a way that ends at a barrier.
   const delivered = report?.lane && report.delivered ? report.lane : null;
-  addAll(parts, shopfront(s, w.found, request ? delivered : null));
+  parts.add(shopfront(s, w.found, request ? delivered : null));
   if (w.found)
     for (const name of LANES) {
       const [from, , , end] = routeOf(name);
-      addAll(parts, lane(s, { id: name, name: LANE_NAME[name], y: LANE_Y[name], from: from!, trunk: TRUNK_X, to: end![0], nameX: NAME_X, fan: FAN, nameAt: 'above', active: report?.lane === name, reached: report?.lane === name && report.delivered }));
+      parts.add(lane(s, { id: name, name: LANE_NAME[name], y: LANE_Y[name], from: from!, trunk: TRUNK_X, to: end![0], nameX: NAME_X, fan: FAN, nameAt: 'above', active: report?.lane === name, reached: report?.lane === name && report.delivered }));
     }
   else {
     const y = STATION[1];
@@ -229,6 +236,12 @@ export function drawWorld(w: World, s: DrawContext): Group {
     parts.add(label(s, '?', { at: [ax - 0.06, numberY], size: TYPE.display, mono: true, bold: true, align: 'start' }), 'answer:code');
     parts.add(label(s, 'Who is asking?', { at: [ax, phraseY], size: TYPE.title, bold: true, align: 'start' }), 'answer:phrase');
     parts.add(label(s, 'a stranger at the door', { at: [ax, meaningY], align: 'start' }), 'answer:meaning');
+  } else if (last?.kind === 'revoke') {
+    const rows = [`Sign-out succeeded · ${report.number}`, 'Shop predictions', ...orderPredictions(w)];
+    rows.forEach((text, i) => {
+      const row = parts.add(label(s, text, { at: [ax - 1.1, BAND_TOP - i * 0.84], bold: i === 0, align: 'start' }), `answer:sign-out:${i}`);
+      if (i === 0) emphasised(row, text);
+    });
   } else {
     if (report.number !== null) parts.add(label(s, report.number, { at: [ax - 0.06, numberY], size: TYPE.display, mono: true, bold: true, align: 'start' }), 'answer:code');
     // A sign-in's answer is your account, opened to the agent: the key it cut is the step's object, on the left.
@@ -239,7 +252,7 @@ export function drawWorld(w: World, s: DrawContext): Group {
 
   // Behind the counter, headed by the shop's sign: what the Company knows. The row the last request changed carries a change bar.
   const verified = request && request.by === 'agent' && request.answer.error !== 'invalid_session' ? request : null;
-  addAll(parts, ledger(s, knownBy(w).map(([label, value]) => ({
+  parts.add(ledger(s, knownBy(w).map(([label, value]) => ({
     label, value,
     quiet: ['none yet', 'not met yet', 'not linked'].includes(value),
     changed: !!verified && (label === 'account' ? verified.token : label === 'session' && verified.op === 'cart'),

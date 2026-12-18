@@ -20,8 +20,8 @@ export function check(trace:Trace,values:Record<string,string>) {
   // One marked person's comparisons (the old marked-person question) and every pair in the room.
   assertStepState(trace,'you',{others:m.people-1,one:birthdayChance(m.people,'one'),evenOthers:253});
   assertStepState(trace,'pairs',{pairs:m.people*(m.people-1)/2,others:m.people-1,chance:birthdayChance(m.people,'any'),even:23,evenPairs:253});
-  assertStepState(trace, 'arrival', { people: people + 1, pairs: m.pairs + people, chance: birthdayChance(people + 1, 'any'), matchedPairs: m.matchedPairs });
-  assert.equal(trace.steps.find(s => s.step === 'pairs')!.meta.predict?.answer, String(people));
+  assertStepState(trace, 'arrival', { people: people + 1, pairs: m.pairs + people, chance: birthdayChance(people + 1, 'any'), matchedPairs: [], free: 365 - people });
+  assert.equal(trace.steps.find(s => s.step === 'exact')!.meta.predict?.answer, String(people));
   // The default room has 253 pairs. Naming that threshold early spoils the prediction.
   const ask = trace.steps.findIndex(s => s.step === 'you');
   const pairs = String(m.people * (m.people - 1) / 2);
@@ -37,6 +37,10 @@ export function check(trace:Trace,values:Record<string,string>) {
   assertStepState(trace,'pairs',{doubling:[5,10].map(n=>({people:n,pairs:pairCount(n),chance:birthdayChance(n,'any')}))});
   assert.ok(!trace.steps.some(s=>s.step==='growth'));
   assertStepState(trace,'estimate',{pairs:m.pairs,shortcut:1-(364/365)**m.pairs,chance:m.chance});
+  const exact = trace.steps.findIndex(s => s.step === 'exact');
+  assert.equal(exact, trace.steps.findIndex(s => s.step === 'pairs') + 1);
+  assert.notEqual(trace.steps[exact]!.meta.kind, 'detail');
+  assert.equal(trace.steps[exact + 1]!.step, 'arrival');
   assertStepState(trace,'exact',{factors:m.factors,noMatch:m.noMatch,chance:m.chance,occupied:m.people-1});
   // Check the selected room, prediction and both percentages against independent fractions.
   const any = recorded(people, 'any'), one = recorded(people, 'one');

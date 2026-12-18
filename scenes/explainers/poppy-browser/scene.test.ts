@@ -29,7 +29,7 @@ import type { Mobject } from '../../../src/index.ts';
 import { drawWorld, shortCode } from './picture.ts';
 import { next } from './model.ts';
 import type { World } from './model.ts';
-import { isRefusal } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
 
 await loadFonts();
 
@@ -128,4 +128,21 @@ test('predictions distinguish account access from joining with a matching cookie
       assert.ok(step.meta.line?.includes(missing));
     }
   }
+});
+
+test('submit varies the cookie on a fresh code, then browse varies account access on two successful joins', async () => {
+  let cases = 0, trials = 0;
+  await loadProject(PoppyBrowser, import.meta.dirname, { atRest(scene, step) {
+    if (step.name === 'submit') {
+      const rows = scene.familyMembers().filter((m): m is Text => m instanceof Text && !!m.key?.startsWith('answer:trial:'));
+      assert.deepEqual(rows.map(m => m.text), ['First attempt with Vn3q', 'Original · cookie · 303', 'Fresh · no cookie · 400']);
+      assert.equal(scene.find('answer:join:0'), undefined);
+      trials++;
+    }
+    if (step.name !== 'browse') return;
+    const lines = scene.familyMembers().filter((m): m is Text => m instanceof Text && !!m.key?.startsWith('answer:join:'));
+    assert.deepEqual(lines.map(m => m.text), ['No key  ·  303  ·  signed out', 'With key  ·  303  ·  account A']);
+    cases++;
+  } });
+  assert.deepEqual([trials, cases], [3, 3]);
 });

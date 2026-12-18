@@ -14,7 +14,7 @@ import type { FollowSpec } from './state.ts';
 import type { Mobject } from '../src/mobject.ts';
 import type { VMobject } from '../src/vmobject.ts';
 import { linear } from '../src/rate.ts';
-import { keyed } from '../src/index.ts';
+import { keyed } from '../src/mobject.ts';
 import { TargetSlots } from '../src/target-slots.ts';
 
 /**

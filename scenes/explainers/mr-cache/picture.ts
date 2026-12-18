@@ -1,6 +1,6 @@
 import { Group, Text, Rectangle, Arrow, keyed } from '../../../src/index.ts';
 import type { Box, Code } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { flow, label, table } from '../../../explain/drawing.ts';
 import { AFTER_CODE, readCount, type Request } from './code.ts';
 import { counted } from '../lib/format.ts';
@@ -18,7 +18,7 @@ export function* frames(which: Request, answer: string) {
     title: 'Does this request need the database?',
     line: `Predict: how many database reads does a cache ${which} need?`,
     predict: { options: ['0', '1', '2'], answer: String(reads) },
-    caption: `Call getUser twice for Ada. The cache starts empty, so the first lookup misses. The second finds Ada’s saved row under user:7 while it is visible and fresh. Focus on the ${which === 'hit' ? 'second' : 'first'} lookup. Count database reads separately from cache operations.`,
+    caption: `Ada opens her profile, then refreshes it. Why fetch her name twice? The first lookup finds an empty cache. By the second, a saved copy of Ada’s row is visible and fresh under user:7. Focus on the ${which === 'hit' ? 'second' : 'first'} lookup. Count database reads separately from cache operations.`,
     example: readCounts,
     draw: (st: typeof readCounts, s: DrawContext) =>
       new Group(
@@ -49,7 +49,7 @@ export function* frames(which: Request, answer: string) {
     kind: 'short' as const, id: 'cached-null',
     title: 'A saved null sends the second lookup back to D1',
     line: 'Both entries are fresh. Which one passes the test?',
-    caption: 'Read across each row. Both first lookups read D1. On the next lookup Ada’s object passes if (hit), but JSON null is falsy. The absent user costs another D1 read and another KV write. To cache absence, the handler could store an object with a found flag and check that flag inside the hit branch.',
+    caption: 'Now look up a user who doesn’t exist. The database answers null. Save that answer, then ask again. Ada’s object passes if (hit), but JSON null is falsy. The absent user costs another D1 read and another KV write.\n\nThe handler confuses “I checked and found nobody” with “I haven’t checked”. A saved object with a found flag would keep those answers distinct.',
     example: cachedMiss,
     draw: (st: typeof cachedMiss, s: DrawContext) => new Group(
       label(s, st.guard, { at: [0, 2.35], size: 0.78 }),

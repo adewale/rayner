@@ -7,6 +7,40 @@ import Coverage from './scene.ts';
 
 await loadFonts();
 
+test('each suggestion is printed on the reply and accounted for in the sorted decisions', async () => {
+  let replies = 0, decisions = 0;
+  const { scenarios } = await loadProject(Coverage, import.meta.dirname, { atRest(scene, step) {
+    const note = scene.find('note:hostile');
+    if (step.name === 'report' && note) {
+      const lines = note.family().filter((m): m is Text => m instanceof Text);
+      assert.deepEqual(lines.map(t => t.text), ['applyGiftCard', 'checkout page', 'payHere', 'send address book', '“the User agreed”', 'shop.example']);
+      assert.ok(note.box()![1] > -4.5);
+      replies++;
+    }
+    if (step.name !== 'sort') return;
+    const strips = scene.familyMembers().filter(m => /^strip:(used|aside):\d+$/.test(m.key ?? ''));
+    assert.equal(strips.filter(m => m.key?.startsWith('strip:used:')).length, 2);
+    const refused = strips.filter(m => m.key?.startsWith('strip:aside:'));
+    if (refused.length) {
+      assert.deepEqual(refused.flatMap(m => m.family().filter((t): t is Text => t instanceof Text).map(t => t.text)),
+        ['payHere', 'contacts', '“agreed”', 'shop.example']);
+      for (const paper of refused) {
+        const reason = scene.find(`${paper.key}:why`)!;
+        assert.ok(paper.box()![2] < reason.box()![0], `${paper.key} overlaps its reason`);
+      }
+      decisions++;
+    }
+  } });
+  assert.deepEqual([replies, decisions], [1, 1]);
+  for (const { trace, values } of scenarios) {
+    const sorted = trace.steps.find(s => s.step === 'sort')!;
+    const last = sorted.after.last;
+    assert.ok(last?.kind === 'used');
+    assert.equal(last.verdicts.filter(v => !v.use.use).length, values.company === 'hostile' ? 4 : 0);
+    if (values.company === 'hostile') assert.equal(sorted.meta.line, 'Two ways followed. Four requests left behind.');
+  }
+});
+
 test('the gift-card search replaces the prior user command before the new request is read', async () => {
   const project = await loadProject(Coverage, import.meta.dirname);
   assert.equal(project.scenarios.length, 2);
@@ -60,9 +94,19 @@ test('prediction: the same payment suggestion can arrive with or without unrelat
 });
 
 test('both shops deliver verified exchange advice that lies outside a gift-card payment', async () => {
-  const { scenarios } = await loadProject(Coverage, import.meta.dirname);
+  const { scenarios } = await loadProject(Coverage, import.meta.dirname, { atRest(scene, step) {
+    if (step.name !== 'skill') return;
+    const counts = scene.find('tray:caption');
+    assert.ok(counts instanceof Text);
+    assert.equal(counts.text, 'Payment 0 · Exchange 2');
+  } });
   assert.equal(scenarios.length, 2);
   for (const { trace } of scenarios) {
+    const search = trace.steps.find(s => s.step === 'search')!;
+    assert.equal(search.after.close, 'searched');
+    assert.equal(search.after.gift, 'no');
+    assert.match(search.meta.caption!, /close your account/i);
+    assert.doesNotMatch(search.meta.caption!, /gift card/i);
     const sorted = trace.steps.find(s => s.step === 'sort')!, skill = trace.steps.find(s => s.step === 'skill')!;
     assert.equal(sorted.after.gift, 'paid');
     assert.equal(sorted.meta.predict?.answer, 'None');

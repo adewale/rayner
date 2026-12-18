@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, Rectangle, Scene, Succession, keyed } from '../src/index.ts';
 import { loadFonts } from '../src/fonts.ts';
-import { Machine } from '../explain/index.ts';
+import { Machine } from '../explain/drawing.ts';
 import { stage } from '../explain/testing.ts';
 import { modelViews } from '../explain/view.ts';
 

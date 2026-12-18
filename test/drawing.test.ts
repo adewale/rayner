@@ -13,12 +13,12 @@ import { pathToFileURL } from 'node:url';
 import { ROOT } from '../tools/lib/roots.ts';
 import { entryPoints } from '../tools/lib/entry-points.ts';
 import { view } from '../explain/view.ts';
-import type { DrawContext } from '../explain/index.ts';
+import type { DrawContext } from '../explain/drawing.ts';
 import type { Stage } from '../explain/testing.ts';
 import { choreograph } from '../explain/choreograph.ts';
-import { MARGIN, PLATE_HEIGHT, RADIUS, SPACE, STROKE, TYPE, addAll, beats, connector, flight, keyedParts, label, pass, plate, route, tile, tones } from '../explain/drawing.ts';
+import { MARGIN, PLATE_HEIGHT, RADIUS, SPACE, STROKE, TYPE, beats, connector, flight, keyedParts, label, pass, plate, route, tile } from '../explain/drawing.ts';
 import * as poppy from '../scenes/explainers/lib/poppy-kit.ts';
-import { Scene, Group, Line, Text } from '../src/index.ts';
+import { Scene, Group, Line, Text, keyed } from '../src/index.ts';
 import type { Box, Mobject, Vec } from '../src/index.ts';
 import { NullSink } from '../src/timeline.ts';
 import { StringSink, toSvgString } from '../src/svg.ts';
@@ -27,10 +27,10 @@ import { bindTextContext, withTextContext } from '../src/text-context.ts';
 import type { TextShaping } from '../src/text-context.ts';
 import { stage, loadFonts } from '../explain/testing.ts';
 
-test('rayner/drawing exports exactly the kit, and package.json publishes it', () => {
+test('rayner/drawing exports exactly the representation and motion kit, and package.json publishes it', () => {
   assert.deepEqual(Object.keys(drawing).sort(), [
-    'MARGIN', 'PLATE_HEIGHT', 'RADIUS', 'SPACE', 'STROKE', 'TYPE', 'addAll', 'bars', 'beats', 'callout', 'card', 'carry', 'code', 'connector', 'described', 'dimension', 'drawContext', 'emphasised',
-    'flight', 'flow', 'keyedParts', 'label', 'legend', 'pass', 'pin', 'plate', 'route', 'stat', 'table', 'tile', 'tones',
+    'Diagram', 'MARGIN', 'Machine', 'PLATE_HEIGHT', 'RADIUS', 'SPACE', 'STROKE', 'TYPE', 'bars', 'beats', 'callout', 'card', 'carry', 'code', 'connector', 'described', 'dimension', 'drawContext', 'emphasised',
+    'flight', 'flow', 'keyedParts', 'label', 'legend', 'mermaid', 'pass', 'pin', 'plate', 'regionBox', 'route', 'stat', 'table', 'tile',
   ]);
   const exports = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).exports;
   assert.deepEqual(exports['./drawing'], { types: './dist/explain/drawing.d.ts', default: './dist/explain/drawing.js' });
@@ -162,6 +162,16 @@ test('keyedParts keys each part in order, groups them, and refuses a key used tw
   const p = keyedParts();
   const a = p.add(new Circle(), 'slot:0'), b = p.add(new Circle(), 'slot:1');
   assert.deepEqual(p.group().children.map((m) => m.key), ['slot:0', 'slot:1']);
+  const other = keyed(new Circle(), 'slot:2');
+  p.add([other] as const);
+  const last = p.add(new Circle(), 'slot:3');
+  assert.deepEqual(p.group().children.map(m => m.key), ['slot:0', 'slot:1', 'slot:2', 'slot:3']);
+  assert.equal(p.group().children[2], other);
+  assert.equal(p.group().children[3], last);
+  assert.throws(() => p.add([keyed(new Circle(), 'slot:0')]), /two parts are keyed "slot:0"/);
+  assert.throws(() => p.add(new Circle(), 'slot:2'), /two parts are keyed "slot:2"/);
+  assert.throws(() => keyedParts().add([other, other]), /two parts are keyed "slot:2"/);
+  assert.throws(() => p.add(new Circle(), ''), { name: 'RangeError', message: /non-empty key/ });
   assert.equal(a.key, 'slot:0'); assert.equal(b.key, 'slot:1');
   assert.throws(() => p.add(new Circle(), 'slot:0'), /keyedParts\(\)\.add\(\): two parts are keyed "slot:0"/);
 });
@@ -274,13 +284,17 @@ test('label anchors the middle, start or end of the line at `at`, at its vertica
   assert.equal(drawn(label(s.drawing, 'x = 1', { color: '#ff0000' })).includes('fill="#ff0000"'), true);
 });
 
-test('tones names the stage look by role', async () => {
+test('the drawing context carries all nine stage colours and honours explicit connector colours', async () => {
   const s = await stageOf({ style: 'nord' });
-  const t = tones(s.drawing), l = s.look;
-  assert.deepEqual(t, { ground: l.paper, ink: l.ink, soft: l.soft, idle: l.muted, raised: l.raised, rule: l.rule, accent: l.emphasis, good: l.good, bad: l.bad });
+  const l = s.look;
+  assert.deepEqual(s.drawing.look, { paper: l.paper, ink: l.ink, soft: l.soft, muted: l.muted, raised: l.raised, rule: l.rule, emphasis: l.emphasis, good: l.good, bad: l.bad });
+  for (const active of [true, false]) {
+    const line = connector(s.drawing, [[0, 0], [1, 0]], { active, color: '#102030' });
+    assert.match(drawn(line), /stroke="#102030"/);
+  }
 });
 
-test('a raised tile is a structure\'s body sized to its words, keyed by part, idle or in use; addAll adds its parts by their own keys', async () => {
+test('a raised tile sizes to its words, reflects active state and exposes separately keyed parts for parts.add', async () => {
   const s = await stageOf();
   const raised = (text: string, options: Omit<Parameters<typeof tile>[2], 'raised'>) => tile(s.drawing, text, { size: TYPE.small, ...options, raised: true });
   const [body, label] = raised('cache', { at: [2, 1], key: 'c' }).children;
@@ -304,13 +318,13 @@ test('a raised tile is a structure\'s body sized to its words, keyed by part, id
   assert.equal(flat.find('f:box')!.style.fill, s.look.paper);
   assert.equal(flat.find('f:box')!.style.stroke, s.look.emphasis);
   assert.equal(drawn(flat.find('f:label')!), drawn(tile(s.drawing, 'cache', { key: 'f', width: 3, height: 1 }).find('f:label')!), 'its words are not bold');
-  // addAll adds a keyed composite's parts, or a list of parts, by their own keys, and leaves the composite out; an unkeyed part is refused.
+  // Add the children separately so each keeps its own key.
   const parts = keyedParts();
-  addAll(parts, raised('cache', { key: 'c' }));
-  addAll(parts, plate(s.drawing, 'lane', { at: [0, -2], key: 'n' }));
+  parts.add(raised('cache', { key: 'c' }).children);
+  parts.add(plate(s.drawing, 'lane', { at: [0, -2], key: 'n' }));
   assert.deepEqual(parts.group().children.map((m) => m.key), ['c:box', 'c:label', 'n:plate', 'n:label']);
-  assert.throws(() => addAll(keyedParts(), [new Line([0, 0], [1, 0])]), /addAll\(\): a part has no key/);
-  assert.throws(() => addAll(keyedParts(), tile(s.drawing, 'unkeyed', { width: 2, height: 1 })), /addAll\(\): a part has no key/);
+  assert.throws(() => keyedParts().add([new Line([0, 0], [1, 0])]), /keyedParts\(\)\.add\(\): a part has no key/);
+  assert.throws(() => keyedParts().add(tile(s.drawing, 'unkeyed', { width: 2, height: 1 }).children), /keyedParts\(\)\.add\(\): a part has no key/);
 });
 
 test('label sets its words at TYPE.small unless given a size, takes a number as its words, and goes above the floor', async () => {
@@ -372,7 +386,7 @@ const marks = (m: Mobject) => drawn(m).split('/>').sort().join('/>');
 function pictures(s: Stage) {
   const picture = (x: number, value: string, token: Vec) => {
     const parts = keyedParts();
-    addAll(parts, tile(s.drawing, value === '1' ? 'idle' : 'in use', { at: [x, 2], key: 'b', raised: true, size: TYPE.small, active: value !== '1' }));
+    parts.add(tile(s.drawing, value === '1' ? 'idle' : 'in use', { at: [x, 2], key: 'b', raised: true, size: TYPE.small, active: value !== '1' }).children);
     parts.add(label(s.drawing, value, { at: [-6, -2] }), 'value');
     parts.add(new Group(label(s.drawing, 'request', { at: token })), 'token');
     return parts.group();

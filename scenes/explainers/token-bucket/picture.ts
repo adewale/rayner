@@ -1,8 +1,7 @@
 import { Axes, Circle, Cross, Group, Rectangle, Text, keyed } from '../../../src/index.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
-import type { DrawContext, Look } from '../../../explain/index.ts';
+import type { DrawContext, Look, CodeBlock } from '../../../explain/drawing.ts';
 import { keyedParts, card } from '../../../explain/drawing.ts';
-import type { CodeBlock } from '../../../explain/drawing.ts';
 import type { BucketCall as Call, BucketState } from './model.ts';
 
 /** The stage's colours the pictures are drawn in. */
@@ -256,12 +255,22 @@ export function drawReadout(s: DrawContext, state: BucketState) {
       ['Accepted', String(state.allowed)],
       ['Rejected', state.rejected.join(', ') || 'none'],
     ],
-    { title: 'Bucket balance', size: 0.22, at: [3.3, -4.45, 6.6, -2.3], align: 'top', panel: false },
+    { title: 'Bucket balance', size: 0.22, at: [4.98, -4.45, 7.78, -2.3], align: 'top', panel: false },
   );
   // scene.review.json and the embed tests target the balance row by these keys.
   keyed(balance.labels.get('Tokens left')!, 'balance:label');
   keyed(balance.values.get('Tokens left')!, 'balance:value');
-  return balance;
+  const ledger = new Group();
+  if (state.calls.length >= 7) {
+    const rows = [['', 'Found', 'Spent', 'Left'], ...state.calls.slice(6, 9).map((call, i) =>
+      [name(i + 6), String(call.found), String(Number(call.ok)), String(call.after)])];
+    rows.forEach((row, i) => row.forEach((word, j) => {
+      if (!word) return;
+      const text = new Text(word, { fontSize: 0.23, color: i ? s.look.ink : s.look.soft });
+      ledger.add(keyed(text.moveTo([[2.25, 2.95, 3.74, 4.47][j]!, -2.68 - i * 0.43]), `ledger:${i}:${j}`));
+    }));
+  }
+  return new Group(balance, ledger);
 }
 
 /** The lit bar's place on lines a..b, as a code panel's `lit` draws it, for use inside a Succession. */

@@ -1,9 +1,10 @@
 import { AnimationGroup, Circle, Group, Rectangle, VMobject, keyed } from '../../../src/index.ts';
 import type { Mobject, Style, Vec } from '../../../src/index.ts';
 // The series' measures, words, parts and choreography are rayner/drawing's; this file adds the Poppy palette and objects.
-import { TYPE, STROKE, SPACE, MARGIN, PLATE_HEIGHT, RADIUS as KIT_RADIUS, label, addAll, connector, plate, route, flight, pass, carry, beats as kitBeats, emphasised } from '../../../explain/drawing.ts';
+import { TYPE, STROKE, SPACE, MARGIN, PLATE_HEIGHT, RADIUS as KIT_RADIUS, label, connector, plate, route, flight, pass, carry, beats as kitBeats, emphasised } from '../../../explain/drawing.ts';
 import type { LabelOptions, Parts, Beat, BeatsOptions, FlightTiming } from '../../../explain/drawing.ts';
-import { isRefusal, type Choreography, type DrawContext, type Refusal } from '../../../explain/index.ts';
+import { isRefusal, type Refusal } from '../../../explain/model.ts';
+import { type Choreography, type DrawContext } from '../../../explain/drawing.ts';
 
 /** State zero and each subsequent state, using the same model events as the animation. */
 export function storyStates<S extends object, E extends string>(
@@ -83,7 +84,7 @@ export function storyStates<S extends object, E extends string>(
  * object's centre unless its JSDoc says otherwise, and returns plain mobjects. A single object
  * (seal, key, ticket, sheet...) returns one unkeyed Group: key it with keyedParts().add(m, key).
  * A composite whose words change between states (station, lane, counter, ledger, answer) takes a
- * `key` and returns a list of parts already keyed `<key>:<part>`; add them with addAll(parts, list).
+ * `key` and returns a list of parts already keyed `<key>:<part>`; add them with parts.add(list).
  */
 
 // ---------------------------------------------------------------------------------------------
@@ -115,7 +116,7 @@ export const PALETTE = { paper: TONE.ground, ink: TONE.ink, accent: TONE.wax, mu
 /** Each chapter fills the stage with its own artwork, without a separate step heading. */
 export const POPPY_STAGE = { palette: PALETTE, heading: false } as const;
 
-export { TYPE, STROKE, SPACE, MARGIN, PLATE_HEIGHT, label, addAll, route, flight, pass, carry };
+export { TYPE, STROKE, SPACE, MARGIN, PLATE_HEIGHT, label, route, flight, pass, carry };
 export type { LabelOptions, Parts, Beat, FlightTiming };
 
 /** Start the flights together. Each phase waits for the slowest flight before the next begins. */

@@ -3,7 +3,7 @@ import type { Mobject } from '../../../src/index.ts';
 import { exec, FILE, PIPELINE, sessionOfShells } from './model.ts';
 import type { Shell, ShellSession } from './model.ts';
 import { flow, keyedParts, label, table, emphasised } from '../../../explain/drawing.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 
 export const files = (sh: Shell) => Object.keys(sh.fs).join(', ') || 'none';
 /** What cat's stdout amounts to, in words. */
@@ -24,7 +24,7 @@ export function* frames(answer: string) {
       options: ['Original', 'Returned', 'Both', 'Neither'],
       answer: old ? next ? 'Both' : 'Original' : next ? 'Returned' : 'Neither',
     },
-    caption: `Start with an empty shell, s0. Keep the shell returned by exec as s1. The redirect sends HELLO to ${FILE}, but cat on s0 ${prints(old)}. This model prints nothing for a missing file or an empty one. What would you check on each shell to tell those cases apart?`,
+    caption: `You ask a shell to turn hello into HELLO and save it in ${FILE}. The command succeeds. You try to read the file with cat and get silence. Did you save an empty file?\n\nKeep both values. The shell you started with is s0. The one exec returned is s1. On s0, cat ${prints(old)}. A missing file and an empty one sound exactly alike in this model.`,
     example: redirect,
     draw: (st: typeof redirect, s: DrawContext) =>
       new Group(
@@ -45,7 +45,7 @@ export function* frames(answer: string) {
     },
     title: 'Answer: the file is in the shell exec returned',
     line: 'Same command, two shell values: only the returned one holds shout.txt.',
-    caption: `Check each file list. The original has no entry for ${FILE}. The returned shell has an entry and cat reads HELLO from it. The shells diverge at the write because ${answer}. Which file list should a second write copy?`,
+    caption: `Check each file list. The original has no entry for ${FILE}. The returned shell has an entry and cat reads HELLO from it. The shells diverge at the write because ${answer}. If you want a second write to keep the first file, you have to pass it s1.`,
     example: bothShells,
     draw: (st: typeof bothShells, s: DrawContext) =>
       table(

@@ -94,9 +94,10 @@ test('a reader can pause, resume, replay or leave a timed step, and change only 
     await go('window');
     await change('Next day', '26 May');
     await change('Next day', '27 May');
+    assert.match(await summary.innerText(), /27 May.*Flat horizon.*0.37° right.*0.37° above/);
     const flat = await ink();
     await change('Toggle skyline', '0.13° below');
-    assert.match(await summary.innerText(), /27 May.*0.37° right/);
+    assert.match(await summary.innerText(), /27 May.*Skyline raised.*0.13° left.*0.13° below/);
     const raised = await ink();
     assert.ok(!flat.equals(raised));
     assert.match(decodeURIComponent(page.url()), /sent=later,later,skyline/);

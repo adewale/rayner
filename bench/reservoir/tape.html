@@ -1,0 +1,19 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>One recording</title>
+<style>body{font:19px/1.5 system-ui;background:#f4f0e8;color:#102e39;max-width:36em;margin:6vh auto;padding:16px}h1{font: bold 2em Georgia}output{display:block;padding:1.3em;background:#113444;color:white;border-radius:8px}strong{color:#ffca8c;font-size:2em}input[type=range]{width:95%}</style>
+<h1>Who gets played on air?</h1><p>The phone lines could close after any call. Keep one recording. Give the next caller a chance to replace it.</p>
+<label><input id=coin type=checkbox> Always toss a coin</label><p><label>Calls received <input type=range id=n min=1 max=5 value=3></label></p>
+<output id=screen aria-live=polite></output><p>Switch the rule at call three. Go to call five. The same final voice can hide quite different chances of being selected.</p>
+<p>The slider replays the same fixed draws under both rules. The recorder itself needs only a count and one saved message.</p>
+<script>
+function update(){
+ let keep='A',line='Keep the first call.';
+ for(let i=2;i<=+n.value;i++){
+  const u=[0,0,.76,.42,.86,.08][i],cut=coin.checked?.5:1/i;
+  const name='ABCDE'[i-1];
+  if(u<cut)keep=name;
+  line='Call '+name+' · Draw '+u+' is '+(u<cut?'below ':'at least ')+(coin.checked?'1/2':'1/'+i)+'. '+(u<cut?'Replace.':'Keep.');
+ }
+ screenOut.innerHTML=line+'<br>Saved message &nbsp; <strong>'+keep+'</strong>'
+}
+const screenOut=document.querySelector('output');n.oninput=coin.onchange=update;update()
+</script></html>

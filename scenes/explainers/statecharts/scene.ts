@@ -1,7 +1,9 @@
 import { Dot, keyed, AnimationGroup, Succession, CurvedArrow } from '../../../src/index.ts';
 import type { Match, Box, Mobject, Arrow } from '../../../src/index.ts';
-import type { DrawContext, Choreography, Transition } from '../../../explain/index.ts';
-import { regionBox, having, explain } from '../../../explain/index.ts';
+import type { DrawContext, Choreography, Transition } from '../../../explain/drawing.ts';
+import { regionBox } from '../../../explain/drawing.ts';
+import { having } from '../../../explain/model.ts';
+import { explain } from '../../../explain/index.ts';
 import { CONTROLS, RUNS, player, coffee, coffeeWithFrother, flatten, playerRun, activeStates, chartCounts, flatCounts, send, drivenStart, drivenNext, events as chartEvents } from './model.ts';
 import type { StateNode, Driven } from './model.ts';
 import { SUBTITLES, FLAT, CHART, TRACE, COFFEE, fit, scaleFor, coffeeLayout, coffeePicture, flatPicture, chartPicture, tracePicture } from './picture.ts';
@@ -29,7 +31,7 @@ export default explain({
     // Sentences that reach past the charts on screen, and the test that holds each against the model and XState.
     claims: [
       { says: 'is always in exactly one of four boxes', test: 'model.test.ts: the coffee machine is always in exactly one state' },
-      { says: 'A POWER_OFF copied onto every state, and one copy missed', shown: true as const },
+      { says: 'The switch works during grinding but fails during brewing', test: 'model.test.ts: a flat coffee machine copied by hand without brewing’s POWER_OFF cannot be switched off while brewing' },
       { says: 'playback and volume never affect each other', test: 'model.test.ts: every arrow between them changes one word and keeps the other' },
       { says: 'Every name is two words, one per feature', test: 'model.test.ts: every flat state while on names one state per region' },
       { says: 'a further feature adds a region of two states where the flat machine doubles', test: 'model.test.ts: each on/off feature adds a region of two states' },
@@ -142,79 +144,79 @@ export default explain({
 
     // 1. A concrete machine, and the change that will hurt it.
     say('machine', {
-      title: 'A coffee machine, one box at a time',
+      title: `A power switch for the coffee machine`,
       line: 'Predict: how many arrows let you turn it off from any state and back on again?',
       // The flat machine's transitions beyond the plain cycle's, from the model.
       predict: { options: ['1', '2', '4', '5'], answer: String(coffeeFlat.transitions - coffeePlain) },
-      caption: 'The coffee machine is always in exactly one of four boxes. Each box is a state, each arrow a transition. START, GROUND, BREWED and TAKE lead back to the beginning. The power switch breaks that tidy cycle because it should work at any stage.',
+      caption: `You start a coffee, then notice there’s no cup under the spout. You press the power switch. The coffee keeps coming.\n\nIn the first draft of the controller the coffee machine is always in exactly one of four boxes. It starts idle, grinds the beans, brews the coffee and signals ready. Each box is a state. Each arrow is a transition to another state. To leave brewing, the machine must finish the coffee.`,
       draw, describe,
     });
 
     // 2. Shared behaviour is copied.
     say('copies', {
-      title: 'A POWER_OFF copied onto every state, and one copy missed',
+      title: 'The switch works during grinding but fails during brewing',
       line: 'Predict: the marked arrows all do the same thing. How could one arrow do the job?',
-      caption: `Grinding has a POWER_OFF arrow. Brewing has none. A switch that works during grinding fails during brewing. The full design needs four POWER_OFF arrows and one POWER_ON, adding ${coffeeFlat.transitions - coffeePlain} to the original ${coffeePlain}. All four arrows express one rule about being on.`,
+      caption: `You add an off state. From each stage of the cycle you need a POWER_OFF transition to off, and from off you need POWER_ON to get back to idle. That adds ${coffeeFlat.transitions - coffeePlain} arrows to the original ${coffeePlain}.\n\nIn this hand-written version someone missed a copy. Brewing still has no way out. Why write the same rule four times?`,
       state: { current: null }, shown: { chapter: 'copies' }, match: byKey, staged: false, runTime: 1.2,
     });
 
     // 3. The box: a parent takes what its children don't. The name arrives here.
     say('parent', {
-      title: 'A box around the four states takes the one POWER_OFF',
+      title: `Brewing is one way of being on`,
       line: 'Press POWER_OFF while brewing. Which box handles the event?',
-      caption: `Brewing still has no POWER_OFF arrow of its own. In XState and SCXML the search continues at its parent, on. Press POWER_OFF. That one exit covers all four stages, cutting the complete design from ${coffeeFlat.transitions} transitions to ${coffeeChart.transitions}. A statechart is a state machine whose states can contain other states, active one at a time or several at once.`,
+      caption: `Put idle, grinding, brewing and ready inside a larger state called on. Give on one exit for POWER_OFF. During brewing the controller is now in two states at once. It is brewing, and it is on.\n\nThe search for a transition starts inside. Brewing has no rule for POWER_OFF, so the search continues to its parent, on. That rule shuts the machine down. This is how XState and SCXML handle the event here. The controller needs ${coffeeChart.transitions} transitions instead of ${coffeeFlat.transitions}.`,
       ...replay(brew, 'parent', RUNS.coffee.slice(0, 3)),
     });
 
     // 4. the reader places a new feature.
     say('question', {
-      title: 'Your turn: add a milk frother',
+      title: `Meanwhile, the milk is frothing`,
       line: 'Predict: where does the frother go, and how big is the flat machine?',
       predict: { prompt: 'How many states would a flat machine need, off included?', options: ['6', '8', '9', '16'], answer: String(frotherFlat.states) },
       caption:
-        'The frother presents a different problem. Making it the next stage after brewing would force the milk to wait. In fact the frother can run while the beans grind. Each stage now comes in two versions, with the frother running or still.',
+        `For a cappuccino you want to start the frother while the grinder runs. Put frothing after grinding and the milk has to wait. Replace grinding with frothing and you lose track of what the grinder was doing.\n\nA statechart is a state machine whose states can contain other states, active one at a time or several at once. We can give on two parallel regions, one for the coffee and one for the milk.`,
       state: { current: null }, shown: { chapter: 'question' }, runTime: 0.6,
     });
 
     // 5. a second region.
     say('frother', {
-      title: 'The frother is a second region, beside the brewing cycle',
+      title: `Stop the milk or stop the machine?`,
       line: `A flat machine would need ${frotherFlat.states} states and ${frotherFlat.transitions} transitions; the statechart draws ${frotherChart.transitions} arrows.`,
-      caption: `Grinding and frothing are both active. Press STOP. Grinding continues because STOP belongs to the frother alone. Undo and try POWER_OFF from the same pair. Follow the outer boundary. Leaving on stops both regions, so even the still state of the frother is inactive. Every state while on would pair one of the four brewing states with still or frothing, giving ${frotherFlat.states - 1} pairs plus one shared off state. Open Details to test the same idea on a player.`,
+      caption: `Start with the beans grinding and the milk frothing. STOP changes the frother to still. The beans keep grinding. From that same starting point, POWER_OFF leaves on entirely. Both regions become inactive. Even the frother’s idle state, called still, is gone.\n\nIn a flat machine every state while on would pair one of the four brewing states with still or frothing. That gives ${frotherFlat.states - 1} pairs, plus off, or ${frotherFlat.states} possible configurations. The eight boxes in the chart describe them all.`,
       ...replay(frother, 'frother', RUNS.frother.slice(0, 3)),
     });
 
     // 6. Independent features multiply.
     say('multiply', {
       kind: 'detail',
-      title: 'A media player: two on/off features make four flat states',
+      title: `Pause a muted song`,
       line: `Predict: add a third on/off feature, ${SUBTITLES.region}. How many combinations must the flat states name?`,
       predict: { options: ['6', '8', '9', '12'], answer: String(threeFlat) },
-      caption: `Pause a muted player. It should stay muted. In this model playback and volume never affect each other. A flat machine needs a box for each combination while on. Every name is two words, one per feature. An arrow like PAUSE changes one word and keeps the other. Independent pairs are the second sign. Two choices times two give four combinations. Count off separately for ${playerFlat.states} states and ${playerFlat.transitions} transitions.`,
+      caption: `A music player has the same problem. Pause a muted song, then resume it. You expect silence. In this model playback and volume never affect each other.\n\nWrite down the combinations while on. Playing and paused each come in muted and unmuted versions. Every name is two words, one per feature. Add off and the flat player needs ${playerFlat.states} states and ${playerFlat.transitions} transitions.`,
       state: { current: null }, shown: { chapter: 'multiply' }, runTime: 0.6,
     });
 
     // 7. Regions: the grid's own words move into two small machines.
     say('regions', {
       kind: 'detail',
-      title: 'Split the box on into two small machines, called regions',
+      title: `What happens when you add subtitles?`,
       line: `Send ${RUNS.player.join(', ')}. Will the flat player and the chart ever disagree?`,
       // No, when the flattened player ends every event of the run in the chart's own configuration, as the next step's rows show.
       predict: {
         options: ['Yes', 'No'],
         answer: comparison.rows.every(row => row.same) ? 'No' : 'Yes',
       },
-      caption: `Draw a line through on. Each side is a region with one active state. Both regions run at once. To read playing · muted, look for playing in playback and muted in volume. Now add ${SUBTITLES.region}. A switch can be on or off for each existing combination. So a further feature adds a region of two states where the flat machine doubles. That gives ${threeFlat} combinations but just ${threeChart} states across three regions.`,
+      caption: `Take playing · muted. Subtitles could be shown or hidden. The same choice goes with paused · muted and with each unmuted state. Four combinations become ${threeFlat}.\n\nIn this example a further feature adds a region of two states where the flat machine doubles. Three regions need just ${threeChart} states between them. The possible combinations are all still there.`,
       state: { current: active }, shown: { chapter: 'regions' }, match: byKey, staged: false, runTime: 1.2,
     });
 
     // 8. Same behaviour, smaller drawing.
     say('flatten', {
       kind: 'detail',
-      title: 'No. Both players reach the same states after each event',
+      title: `Two controllers play the same song`,
       line: 'Flatten the player and send the same events through both machines.',
       caption:
-        'Find playing and muted in the MUTE row. Compare it with PLAY. Muting changes volume while playback stays on playing in both machines. Only the drawing changes. The chart saves space by describing each feature once, even though all the combinations remain possible.',
+        `Try the original two features in two versions of the player, one flat and one with parallel regions. Switch both players on. PLAY starts the music. MUTE changes the volume while playback continues. POWER switches off both features. After each event both controllers reach the same configuration. Only the drawing changes.\n\nNesting lets a single switch govern the whole coffee machine. Parallel regions let you stop the milk without stopping the grinder. You save work by writing a shared rule once and keeping independent choices separate. When one choice really does depend on another, the controller still needs a rule for that dependency.`,
       state: { current: null }, shown: { chapter: 'flatten' }, runTime: 0.6,
     });
   },

@@ -7,7 +7,7 @@
 // function of time and a link with the log reopens the same picture. See docs/MACHINES.md, "The player".
 
 import { cloneJson } from '../src/internal.ts';
-import type { Machine } from '../explain/index.ts';
+import type { Machine } from '../explain/drawing.ts';
 import type { LiveSession } from '../explain/internal.ts';
 import { PAGE_QUERY } from '../explain/internal.ts';
 

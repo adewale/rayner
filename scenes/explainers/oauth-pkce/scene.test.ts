@@ -2,6 +2,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {loadProject} from '../../../explain/testing.ts';
 import OAuth from './scene.ts';
+import {signInStart, signInNext, type SignInEvent} from './model.ts';
+import {isRefusal} from '../../../explain/model.ts';
+import {signInWords} from './picture.ts';
 import {labelPaperPixels} from '../lib/oracle/diagram-paper-native.ts';
 
 test('both PKCE secret derivation labels retain all captured papers, visible borders and unobscured words at desktop raster widths', async () => {
@@ -21,4 +24,23 @@ test('both PKCE secret derivation labels retain all captured papers, visible bor
     }
   }}).run();
   assert.equal(cases, 8);
+});
+
+test('PKCE server note distinguishes an unused code after a wrong guess from a code already redeemed', () => {
+  const walk = (...events: SignInEvent[]) => {
+    let state = signInStart();
+    for (const event of events) {
+      const result = signInNext(state, event);
+      assert.ok(!isRefusal(result));
+      state = result;
+    }
+    return signInWords(state);
+  };
+  const start = ['AUTHORIZE_S256', 'INTERCEPT', 'REDIRECT'] as const;
+  assert.doesNotMatch(walk('AUTHORIZE_S256'), /code (?:un)?used/);
+  assert.match(walk(...start, 'APP_REDEEMS', 'CLIENT_REDEEMS'), /unused at arrival · hash mismatch.*code used now/);
+  assert.match(walk(...start, 'CLIENT_REDEEMS', 'APP_REDEEMS'), /spent at arrival.*code used now/);
+  assert.match(walk(...start, 'APP_REDEEMS'), /invalid_grant.*code unused/);
+  assert.match(walk(...start, 'CLIENT_REDEEMS', 'APP_REDEEMS'), /invalid_grant.*code used/);
+  assert.match(walk('AUTHORIZE', 'INTERCEPT', 'APP_REDEEMS'), /Access token.*code used/);
 });

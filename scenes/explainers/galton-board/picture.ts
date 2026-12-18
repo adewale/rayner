@@ -4,7 +4,7 @@
 import { Axes, Brace, Dot, Group, Line, Rectangle, Text, VMobject, keyed } from '../../../src/index.ts';
 import { ArcBetweenPoints } from '../../../extras/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { bell } from './model.ts';
 import type { BoardStory, Turn } from './model.ts';
 

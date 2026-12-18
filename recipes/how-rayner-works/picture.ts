@@ -1,5 +1,5 @@
 import { Arc, Group, Line, Polygon, Rectangle, Text, keyed, type Vec, type Mobject } from 'rayner';
-import type { DrawContext } from 'rayner/explain';
+import type { DrawContext } from 'rayner/drawing';
 import { pieces, squares, triangle, type Board } from './model.ts';
 
 export type Focus = { focus: 'question' | 'angles' | 'pieces' | 'areas' | 'answer' };
@@ -66,6 +66,10 @@ function frame(state: Board, side: 'original' | 'copy', focus: Focus['focus']) {
   pieces(left ? { ...state, slide: 0 } : state).forEach((p, i) => add(i, tile(p.map(at))));
   const edge = (text: string, p: Vec, id = text) => add(id, label(text, at(p)));
   const inside = (text: string, p: Vec, size: number) => add(text, label(text, at(p), size, paper));
+  if (focus === 'areas') {
+    const area = width * width, covered = 2 * a * b;
+    add('subtract', label(`${area} − ${covered} = ${area - covered}`, [left ? -3.88 : 3.88, 3.94], 0.64));
+  }
   if (left) {
     board.add(corner(at([0, 0]), 0.33));
     edge('a', [a / 2, -d]);

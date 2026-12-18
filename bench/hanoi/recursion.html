@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inside a tower · A three-peg puzzle</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f6f3eb;color:#102d32;font:17px/1.52 system-ui;margin:0}
+main{max-width:970px;margin:auto;padding:clamp(18px,4vw,48px)}
+header,.controls,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{border-top:5px solid;padding:14px 0;justify-content:space-between}
+small,header{font-size:13px;letter-spacing:.09em;font-weight:730;text-transform:uppercase}
+h1,h2{font-family:Georgia,serif;font-weight:500;line-height:1.08;letter-spacing:-.04em;margin:.4em 0}
+h1{font-size:clamp(40px,7vw,72px)}
+h2{font-size:clamp(29px,4vw,42px)}
+p{max-width:65ch;margin:.85em 0}
+button,input{color:inherit;background:transparent;border:1px solid #849b95;padding:10px 15px;font:inherit;border-radius:6px;min-height:44px}
+button{cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#12383f;color:white}
+:focus-visible{outline:3px solid #b9491c;outline-offset:3px}
+input{width:5em;background:white}
+.controls{margin:24px 0}
+nav{gap:6px}
+nav button{font-size:15px;padding:6px 10px}
+#task{margin-top:20px;background:white;border:1px solid #cfd7cf;border-radius:12px;padding:clamp(14px,3vw,30px)}
+.row{gap:6px;margin:20px 0}
+.half,.single{display:grid;gap:6px;justify-items:center;text-align:center;padding:15px 8px;min-width:0;border-radius:6px;flex:1 1 0}
+.half{background:#e0efe9;border:1px solid #89b6a6}
+.single{background:#ffc891;color:#4c2600}
+b{font-size:clamp(19px,3vw,28px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.range{font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#count{font:500 clamp(22px,4vw,38px)/1.25 Georgia;overflow-wrap:anywhere}
+aside{margin-top:22px;border-top:1px solid #9aaca4;padding-top:10px}
+@media(max-width:650px){.row{display:grid;grid-template-columns:minmax(0,1fr)}.half,.single{grid-template-columns:1fr 1fr;align-items:center}.half small,.single small{font-size:11px}}
+</style>
+<main>
+<header>Hanoi &nbsp; / &nbsp; Three pegs <span>Inside the solution</span></header>
+<h1>Where does the tower go?</h1>
+<p>Move a full tower from A to C. Only a top disk can move, and it must land on a larger disk or an empty peg. Try the two smaller journeys below. The number of moves is the same. The jobs of the pegs change.</p>
+<div class="controls">
+<label>Disks <input id="height" type="number" min="1" max="64" value="4"></label>
+<button data-n="3">3</button><button data-n="4">4</button><button data-n="10">10</button><button data-n="64">64</button>
+</div>
+<nav aria-label="Return to a larger puzzle"></nav>
+<section id="task" aria-live="polite"></section>
+<aside><b>Why just three pegs?</b>
+<p>To lift the bottom disk from A and land it on C, all the smaller disks must be off both pegs. That leaves only B. A fourth peg breaks this argument. With three disks, park 1 on D and 2 on B, move 3 to C, then put 2 and 1 on top. Five moves instead of seven.</p></aside>
+</main>
+<script>
+const input = document.querySelector('input'), nav = document.querySelector('nav'), task = document.querySelector('#task');
+const moves = n => (1n << BigInt(n)) - 1n;
+const format = n => n.toLocaleString('en-GB');
+const disks = n => n === 1 ? '1 disk' : n + ' disks';
+function go(n, path='') {
+  if (Number.isInteger(n) && n >= 1 && n <= 64) location.hash = n + '/' + path;
+  else input.reportValidity();
+}
+input.onchange = () => go(input.valueAsNumber);
+for (const button of document.querySelectorAll('[data-n]')) button.onclick = () => go(+button.dataset.n);
+function render() {
+  const parts = /^#(\d{1,2})\/([LR]*)$/.exec(location.hash);
+  const size = parts && +parts[1] >= 1 && +parts[1] <= 64 ? +parts[1] : 4;
+  const path = parts ? parts[2].slice(0, size-1) : '';
+  input.value = size;
+  for (const b of document.querySelectorAll('[data-n]')) b.setAttribute('aria-pressed', +b.dataset.n === size);
+  let a = 'A', b = 'B', c = 'C', start = 1n, n = size;
+  nav.replaceChildren();
+  for (let depth = 0; depth < path.length; depth++) {
+    const up = document.createElement('button');
+    up.textContent = disks(n) + ' · ' + a + ' → ' + c;
+    up.onclick = () => go(size, path.slice(0, depth));
+    nav.append(up);
+    if (path[depth] === 'L') [b,c] = [c,b];
+    else { start += moves(n-1) + 1n; [a,b] = [b,a]; }
+    n--;
+  }
+  const half = moves(n-1), middle = start + half;
+  const range = i => half === 1n ? 'Move ' + format(i) : 'Moves ' + format(i) + '–' + format(i+half-1n);
+  const side = (heading, from, to, offset, direction) => `<button class="half" data-side="${direction}"><small>${heading}</small><b>${from} → ${to}</b><span>Move ${disks(n-1)}</span><span class="range">${range(offset)}</span></button>`;
+  const one = `<div class="single"><small>${n===1?'Base case':'Cross'}</small><b>${a} → ${c}</b><span>Move disk ${n}</span><span class="range">Move ${format(middle)}</span></div>`;
+  task.innerHTML = `<small>${path ? 'Inside the '+size+'-disk solution' : 'The whole puzzle'}</small>
+    <h2 tabindex="-1">${disks(n)} from ${a} to ${c}</h2>
+    ${n === 1 ? '<p>Nothing lies on disk 1. It fits on every larger disk. One move completes this job.</p>' :
+    `<p>First free disk ${n} and leave ${c} clear of smaller disks. That forces the top ${disks(n-1)} onto ${b}. Once disk ${n} lands, it works like an empty peg for every smaller disk.</p>`}
+    <div class="row">${n === 1 ? one : side('Open first half',a,b,start,'L')+one+side('Open second half',b,c,middle+1n,'R')}</div>
+    <div id="count">${n === 1 ? '1 move' : format(half)+' + 1 + '+format(half)+' = '+format(moves(n))+' moves'}</div>
+    ${n===1?'':'<p>Each extra disk doubles the work and adds one crossing. Starting from zero moves for an empty tower, that gives 2<sup>n</sup> − 1 moves for n disks.</p>'}`;
+  for (const side of task.querySelectorAll('button')) side.onclick = () => go(size, path+side.dataset.side);
+}
+window.onhashchange = () => { render(); task.querySelector('h2').focus(); };
+render();
+</script>
+</html>

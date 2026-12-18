@@ -1,4 +1,4 @@
-# Can an agent use a key it never sees?
+# Which value reaches the agent when the app starts?
 
 - **Reader:** a developer who lets a coding agent run commands and wants it to start an app that needs an API key, without pasting the key into the conversation; knows what an environment variable is, not how 1Password's `op` CLI resolves references.
 - **Answer:** The agent handles only an op:// reference, and op puts the value into the app’s environment

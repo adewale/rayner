@@ -139,7 +139,7 @@ import { stage, type Stage } from 'rayner/testing';
 // @ts-expect-error Only the testing entry point exposes the low-level harness type.
 import type { Stage as AuthorStage } from 'rayner/explain';
 import type { View } from 'rayner/testing';
-import type {LayoutDirection, StageRegion, DiagramSpec} from 'rayner/explain';
+import type {LayoutDirection, StageRegion, DiagramSpec} from 'rayner/drawing';
 export async function authorLayout(scene: Scene): Promise<void> {
   const direction: LayoutDirection = 'rtl', at: StageRegion = 'start';
   const s = stage(scene, {direction});
@@ -207,9 +207,8 @@ export function drawingKit(scene: Scene) {
 
 // What the collection writes, an outside author can write: emphasis a scene draws itself, a card
 // and code rebuilt inside a view, a diagram laid out before it is drawn, and colours mixed from the palette.
-import { Diagram } from 'rayner/explain';
-import type { Look } from 'rayner/explain';
-import { described, emphasised, card, code } from 'rayner/drawing';
+import { Diagram, described, emphasised, card, code } from 'rayner/drawing';
+import type { Look } from 'rayner/drawing';
 import { lerpColor } from 'rayner';
 export async function publicCollection(scene: Scene & { state: { status?: string } }): Promise<void> {
   const s = stage(scene);
@@ -234,12 +233,14 @@ export async function publicCollection(scene: Scene & { state: { status?: string
 
 // The rest of what the collection's scenes import, and the members they use, written as an outside
 // author writes them. Every view draws from its state.
-import { Group, Mobject, VMobject, Circle, Polygon, Arc, Cross, CurvedArrow, BraceLabel, DecimalNumber, FadeOut, LaggedStart, Animation, linear, smooth, shaperFor, keyed } from 'rayner';
+import { Group, Mobject, VMobject, Circle, Polygon, Arc, Cross, CurvedArrow, BraceLabel, DecimalNumber, FadeOut, Animation, linear, smooth, shaperFor, keyed } from 'rayner';
 import type { Box, Vec, SceneState, ScheduledAnimation, MatchKey, FadeOptions, FontName, SceneClass, Sink, Style, Palette } from 'rayner';
-import { callout, dimension, pin, legend, keyedParts } from 'rayner/drawing';
-import { Machine, refuse, isRefusal, regionBox, mermaid } from 'rayner/explain';
+import { callout, dimension, pin, legend, keyedParts, Machine, regionBox, mermaid } from 'rayner/drawing';
+import { refuse, isRefusal } from 'rayner/model';
 import { settingsOf } from 'rayner/testing';
-import type { Refusal, Transition, MachineSpec, Choreography, Side, PictureNote, DiagramPicture, ExplainerClass, ExplainerMeta, Setting, StepKind, Description } from 'rayner/explain';
+import type { Refusal } from 'rayner/model';
+import type { Transition, MachineSpec, Choreography, Side, PictureNote, DiagramPicture, Description } from 'rayner/drawing';
+import type { ExplainerClass, ExplainerMeta, Setting, StepKind } from 'rayner/explain';
 import { MoveAlongPath } from 'rayner';
 import { seenFrom, seenPictures, depthOrder, latLon, toLatLon, greatArc, circleOn, between, project } from 'rayner/geo';
 import type { Model3D, Part, SeenPiece, SeenOptions, SeenPicture, Vec3, Viewpoint } from 'rayner/geo';
@@ -296,7 +297,7 @@ export class Collection extends Scene {
     await s.present({ add: keyed(picture, 'shapes') });
     // @ts-expect-error a key is read-only: keyed() sets it
     picture.key = 'other';
-    const all: ScheduledAnimation[] = [new LaggedStart(shapes.map((m) => new Pulse(m, { rateFunc: linear }))), new MoveAlongPath(new Dot(), path, { rateFunc: rushInto })];
+    const all: ScheduledAnimation[] = [new AnimationGroup(shapes.map((m) => new Pulse(m, { rateFunc: linear })), { lagRatio: 0.2 }), new MoveAlongPath(new Dot(), path, { rateFunc: rushInto })];
     await this.play(...all);
     await this.play(new FadeOut(picture, fade), new Transform(new Text('done'), new Text('done!'), { fromCopy: true }), new ArcBetweenPoints(at, [0, 0]).animate.shift([0, 1]));
     await s.clear();
@@ -411,7 +412,7 @@ export function colours(palette: Palette): string {
 
 import { loadProject, loadSnapshots, pictureWordsAt, diagramFindings } from 'rayner/testing';
 import type { LoadedProject, LoadedScenario, PictureWords } from 'rayner/testing';
-import type { Finding } from 'rayner/explain';
+import type { Finding } from 'rayner/drawing';
 
 export async function authorTest(Explainer: SceneClass, folder: string): Promise<string> {
   const project: LoadedProject = await loadProject(Explainer, folder);
@@ -439,19 +440,34 @@ export class Composed extends Scene {
   }
 }
 
-import { TYPE, SPACE, addAll, beats, connector, flight, plate, tones } from 'rayner/drawing';
-import type { Tones, LabelOptions, Beat, Parts } from 'rayner/drawing';
+import { TYPE, SPACE, beats, connector, flight, plate } from 'rayner/drawing';
+import type { LabelOptions, Beat, Parts } from 'rayner/drawing';
 
 /** A picture drawn with the drawing kit's measures and parts, and a transition between two of them in beats. */
 export function kitPicture(s: DrawContext, used: string) {
-  const t: Tones = tones(s), parts: Parts = keyedParts();
-  const options: LabelOptions = { size: TYPE.title, bold: true, color: t.soft };
+  const parts: Parts = keyedParts();
+  const options: LabelOptions = { size: TYPE.title, bold: true, color: s.look.soft };
   parts.add(label(s, used, { align: 'start', ...options }), 'used');
-  addAll(parts, tile(s, 'cache', { key: 'cache', at: [0, SPACE.l], raised: true, active: true }));
-  addAll(parts, plate(s, 'lane', { key: 'lane', at: [-2, 0] }));
+  parts.add(tile(s, 'cache', { key: 'cache', at: [0, SPACE.l], raised: true, active: true }).children);
+  parts.add(plate(s, 'lane', { key: 'lane', at: [-2, 0] }));
   parts.add(connector(s, [[-3, 0], [3, 0]]), 'line');
+  // @ts-expect-error A single object needs an explicit key.
+  parts.add(label(s, 'unkeyed'));
+  // @ts-expect-error A list already supplies its keys.
+  parts.add(plate(s, 'lane', { key: 'other', at: [0, 0] }), 'second-key');
   // @ts-expect-error plate needs the key its parts are keyed under.
   plate(s, 'unkeyed', { at: [0, 0] });
   return { picture: parts.group(), floor: TYPE.small };
 }
 export const kitTransition = (c: Choreography): Beat => beats(c, flight(c, 'token', [[-6, 0]]), { fresh: ['token'] });
+
+import type { Model } from 'rayner/model';
+
+const counter = {
+  events: ['down'],
+  next: ({ count }, event) => count ? { count: count - 1 } : refuse('already empty'),
+} satisfies Model<{ count: number }, 'down'>;
+// @ts-expect-error Only the declared event can be attempted.
+counter.next({ count: 1 }, 'left');
+// @ts-expect-error A state containing a reason is not a branded refusal.
+const refusal: Refusal = { reason: 'pending' };

@@ -2,7 +2,7 @@ import { frames as readerFrames } from './picture.ts';
 
 import { production } from '../lib/production.ts';
 import { setting } from '../../../explain/index.ts';
-import type { DiagramPicture } from '../../../explain/index.ts';
+import type { DiagramPicture } from '../../../explain/drawing.ts';
 import {
   GUIDELINES,
   LEVELS,

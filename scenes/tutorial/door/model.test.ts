@@ -1,6 +1,6 @@
 import { exploreModel } from '../../../explain/testing.ts';
 import test from 'node:test';
-import { isRefusal } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
 import assert from 'node:assert/strict';
 import { DOOR_EVENTS, doorNext, doorStart, type Door, type DoorEvent } from './model.ts';
 
@@ -11,6 +11,11 @@ const after = (door: Door, event: DoorEvent) => {
 };
 
 test('an open door closes, a closed door locks or opens, and a locked door only unlocks', () => {
+  const first = doorNext(doorStart(), 'unlock');
+  assert.ok(!isRefusal(first));
+  assert.deepEqual(first, { door: 'closed' });
+  assert.ok(isRefusal(doorNext(first, 'unlock')));
+  assert.deepEqual(doorNext(first, 'open'), { door: 'open' });
   const table = (['open', 'closed', 'locked'] as const).map((door) => DOOR_EVENTS.map((e) => after(door, e)));
   assert.deepEqual(table, [
     ['refused: the door is open already', 'closed', 'refused: an open door cannot lock, so close it first', 'refused: the door is open, not locked'],

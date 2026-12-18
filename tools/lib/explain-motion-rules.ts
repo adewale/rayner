@@ -1,7 +1,7 @@
 // Check event-specific assertions against actual travel animations, independently of the code
 // arranging the beats. A declaration cannot make its own source disappear or its prerequisite paint.
 import { motionObservers, type ObserveMotion } from '../../explain/internal.ts';
-import type { MotionRule } from '../../explain/index.ts';
+import type { MotionRule } from '../../explain/drawing.ts';
 import { UNITS, clipPathOf, intersect, isGlyph, isHex, mobjectId, pad, paintReach, renderElements, serializeElement, userBox } from '../../src/internal.ts';
 import type { Animation, Box, Mobject, Scene, Sink, Vec } from '../../src/index.ts';
 import { rasterize } from './explain-raster.ts';

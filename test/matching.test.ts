@@ -2,7 +2,7 @@
 // do, and the invariants every animation keeps (seek-exact, no jumps).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Scene, Group, Text, Code, Circle, Rectangle, Polygon, Line, Arc, Labeled, Arrow, VMobject, FadeIn, Transform, LaggedStart, keyed } from '../src/index.ts';
+import { Scene, Group, Text, Code, Circle, Rectangle, Polygon, Line, Arc, Labeled, Arrow, VMobject, FadeIn, Transform, AnimationGroup, keyed } from '../src/index.ts';
 import { StringSink } from '../src/svg.ts';
 import { renderFrame } from '../src/timeline.ts';
 import { SnapshotSink } from '../src/svg.ts';
@@ -236,7 +236,7 @@ test('one animation of the source: plays inside a group, and play() refuses a se
   const a = new Text('ab'), b = new Text('abc'), dot = new Circle({ radius: 0.1 }).shift([2, 2]);
   const s = new Scene(new StringSink());
   s.construct = async function (this: Scene) {
-    await this.play(new LaggedStart([new Transform(a, b, { match: 'text' }), new FadeIn(dot)]));
+    await this.play(new AnimationGroup([new Transform(a, b, { match: 'text' }), new FadeIn(dot)], { lagRatio: 0.2 }));
     const c = new Text('abc').shift([0, 1]);
     await assert.rejects(this.play(new Transform(b, c, { match: 'text' }), new Transform(b.children[0]!, new Rectangle({ width: 2, height: 2 }))), /both animate/);
   };

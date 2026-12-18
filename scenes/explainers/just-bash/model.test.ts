@@ -1,6 +1,6 @@
 import { exploreModel } from '../../../explain/testing.ts';
 import { test } from 'node:test';
-import { isRefusal } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
 import assert from 'node:assert/strict';
 import { fc, params } from '../lib/pbt.ts';
 import { exec, sessionOfShells, sessionNextShell, scriptBound, BASH_EVENTS, PIPELINE, FILE } from './model.ts';

@@ -286,3 +286,15 @@ test('the day chart’s edits, replayed by Agentic Mermaid, turn any day’s cha
     params(40),
   );
 });
+
+test('an added FULLW departure inherits the exception even at a different hour', () => {
+  const feed = structuredClone(FEED);
+  feed.trips.push({ ...feed.trips.find(t => t.trip_id === 'AB1')!, trip_id: 'extra' });
+  feed.stopTimes.push(...feed.stopTimes.filter(t => t.trip_id === 'AB1').map(t => ({
+    ...t, trip_id: 'extra', departure_time: clock(seconds(t.departure_time!) + 3600),
+    arrival_time: clock(seconds(t.arrival_time!) + 3600),
+  })));
+  const airport = (date: string) => tripsOn(feed, date).filter(t => t.route_id === 'AB').map(t => t.trip_id);
+  assert.deepEqual(airport('20070604'), []);
+  assert.deepEqual(airport('20070605'), ['AB1', 'AB2', 'extra']);
+});

@@ -7,6 +7,16 @@ description: Author, check and publish Rayner explainers as reader-paced HTML em
 
 Rayner connects explanations to executable, testable accounts of reality. [Try the starter](../../docs/TUTORIAL.md).
 
+## Start with three decisions
+
+Separate the rules of the system from the route through it. Test ordinary functions first. For events, use `satisfies Model<State, Event>` from `rayner/model`. Write the narrative as code with `explain` from `rayner/explain`. Give each representation the state it needs and let the player keep the pictures together. Use `Representation` from `rayner/drawing` for a custom picture.
+
+Try two sketches before committing to a view. One run of a sampler reveals the memory limit. A grid of equally likely draws reveals bias. Show them together because each settles a different question. Check the same selected outcome in both pictures and include a case in which two rules happen to pick the same winner.
+
+Test the picture apart from the player. Call a fact function with a hand-worked input or call `picture.draw(state, drawContext())` for artwork that needs a palette. Count the cells that **could** win as well as checking which one is outlined. Try deleting an unselected column. A wrong picture should fail even when the model and the winning recording stay correct.
+
+Use a single `draw` returning `{ Coin: chances(coin), Tickets: chances(state) }` for a side-by-side comparison of the same fields. Select that representation when the reader has seen the two rules in action. Preserve the earlier draw and vary just the rule. Ask what changes on an unfamiliar input and which condition would make the conclusion stop holding.
+
 ## Tell the story
 
 Pick one place where a believable wrong model would disagree with the real system. Run both cases against an independent source, such as a real interpreter, a published observation or a result derived by hand. Keep the input and expected difference in a test. A matching redraw only checks agreement with the model.
@@ -18,6 +28,12 @@ Draft the argument in ordinary prose. Begin with a concrete situation, let each 
 Sketch the fewest pictures that carry the inference. Add a second representation when it makes the same fact easier to recognise from another viewpoint. Choose the moment to move, hold, juxtapose or hand control to the reader. A stationary diagram can support several insights. Review `script.notes` as suggestions. Preserve the argument when a literal match, a shorter caption or an extra visual change would make it weaker.
 
 Read the captions without questions or controls. Repair any missing inference. A question may focus attention, a setting may illuminate a boundary and a prediction may expose a misconception. Add them where they help. A complete linear explanation needs none of them.
+
+Open the built page with **Read as essay** (`?mode=essay`, or `?rayner.mode=essay` if the author already uses a setting called `mode`). Read the main story straight through. Make the ending work for a new case. For example, going from three callers to four changes the winning chance, yet every caller still has the same chance. Explain why. Use **Open player** under the decisive picture to check what motion adds. Edit the shared narrative once for both readings.
+
+Use **Compare** or **Try it here** beside the illustration to change one assumption, inspect a recorded intermediate state or try an operation. Keep the reference visible. Check an alternative with the same step name and follow its player link. Do not add a second narrative or controls to recreate these mechanics.
+
+Consider a locator when a close-up loses an important relationship. A reader looking down a street might need to see the city turning out of daylight. A reader inspecting metadata might need its share of the whole disk. Derive both pictures from the same observation, point to the same object and say what the smaller picture holds fixed. Remove the locator if the reader learns as much without it.
 
 Keep the model, narrative and representations distinct. The model supplies the facts. Let the narrative follow what readers can infer, even when that means returning to an earlier state. Use each representation to reveal a relationship the others hide. When approximations change between views, name the assumption and show which observation it changes. Keep limitations beside the claim they qualify.
 
@@ -49,6 +65,8 @@ The three short experiments demonstrate pictures. For a finished explanation, ad
 For a new question, `rayner init --blank <folder>` connects the first picture and its test to `start()` in `model.ts`. Replace `assert.fail(...)` in `model.test.ts` with the expected state from an independent source. Check a wrong result fails before expanding the example.
 
 For values from a function or recording, write `export default explain({ narrative(say) { … } })` in `scene.ts`. Call `say(id, { title, caption, example })` at each point worth revisiting. Give `example` the named values a reader needs. Rayner draws, updates and describes the rows. Use branches, loops and local functions to express the argument.
+
+Test a representation as a reading. Give it two states that differ in one cause and check what should stay fixed as well as what should change. For plain facts, let `draw` return one flat record of labels and values. If the argument depends on where things are, return fresh picture parts by enduring name. Follow the bolt as the door unlocks. The panel stays put. Use a custom transition only when the path itself explains a fact. See [observations as pictures](../../docs/REFERENCE.md#observations-as-pictures).
 
 **Direct attention through the narrative.** Choose `draw` for what belongs together, `opening` for the keyed details to frame, and `shown` for a change in emphasis such as marking the equal angles. Keep these choices out of the domain model. A later step inherits the drawings and presentation, but gets a fresh opening. Check an earlier link after a reveal and scrub backwards through the change. A reader should still be able to see the evidence for the earlier claim.
 

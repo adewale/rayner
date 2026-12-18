@@ -15,7 +15,7 @@ import { bindSnapshots } from '../explain/internal.ts';
 import { Diagram } from '../explain/diagrams.ts';
 import { dimOpacity } from '../explain/look.ts';
 import { diagramKey } from '../explain/diagram-snapshot.ts';
-import type { DiagramSnapshot } from '../explain/index.ts';
+import type { DiagramSnapshot } from '../explain/drawing.ts';
 import type { SnapshotPart } from '../explain/diagram-snapshot.ts';
 import type { Mobject } from '../src/index.ts';
 import type { Picture } from '../explain/trace.ts';

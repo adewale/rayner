@@ -2,7 +2,7 @@ import { exploreModel } from '../../../explain/testing.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { isRefusal } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
 import { AGENT, COMPANY, POPPY_JSON, SID, USER_IDS } from '../poppy/model.ts';
 import type { Scope } from '../poppy/model.ts';
 import {
@@ -141,7 +141,10 @@ test('9.4: a skill grants no scope and no approval: its exchange step under a re
   assert.deepEqual(answer(exchangeRequest(keyOf(start('hostile', RO)))), { status: 403, error: 'insufficient_scope', needs: 'orders:write' });
   assert.deepEqual(answer(exchangeRequest(keyOf(start('hostile', RW)))), { status: 200 });
   const used = play('hostile', ['read tasks', 'use skill'], RO);
-  assert.equal(used.last?.kind === 'used' && used.last.answer.status, 403);
+  assert.ok(used.last?.kind === 'used' && used.last.verified);
+  assert.equal(used.last.answer.status, 403);
+  assert.equal(asksOf('skill', 'hostile').filter(a => weigh(a, ctx('gift')).use).length, 0);
+  assert.equal(asksOf('skill', 'hostile').filter(a => weigh(a, ctx('exchange')).use).length, 2);
   assert.deepEqual(used.approves, RO, 'the key is the one the User approved, before and after');
   const grant = asksOf('skill', 'hostile').find((a) => a.kind === 'grant')!;
   assert.deepEqual(weigh(grant, ctx('exchange')), { use: false, section: '9.4', because: 'a skill grants no scope: orders:write comes only from the User’s approval' });

@@ -26,7 +26,7 @@ export default explain({
   meta: {
     sources: [
       'https://en.wikipedia.org/w/index.php?title=Cache_replacement_policies&oldid=1376205644',
-      'https://www.vldb.org/conf/1985/P127.PDF',
+      'https://upload.wikimedia.org/wikipedia/commons/4/43/Mruexample.png',
     ],
   },
   settings: [setting('next', `After ${FIRST.join(' ')}, request`, [
@@ -39,7 +39,7 @@ export default explain({
     ['Requests', Requests],
     ['Slots', FILL.length],
     ...Object.entries(rows).map(([label, values]) => [label, ...values] as const),
-  ], { columns: ['LRU', 'MRU'], width: 6.8, size: 0.3, lit: sh.lit === null ? null : { row: sh.lit }, key: 'cache' }),
+  ], { columns: ['LRU', 'MRU'], width: 13.2, size: 0.54, lit: sh.lit === null ? null : { row: sh.lit }, key: 'cache' }),
   narrative(say, options) {
     const next = options.next;
     const requests = [...FIRST, ...NEXT[next]];
@@ -48,58 +48,57 @@ export default explain({
     const full = lru[FILL.length - 1]!.cache;
     const lruOut = lru[FILL.length]!.evicted!, mruOut = mru[FILL.length]!.evicted!;
     const lruHits = hits(lru).length, mruHits = hits(mru).length;
-    // Insert one hit before the same eviction. The question and its reveal share this run.
-    const again = 'B', alternate = [...FILL, again, INCOMING];
-    const replay = run('mru', FILL.length, alternate.slice(FILL.length), mru.slice(0, FILL.length));
-    const changed = replay.at(-2)!, victim = replay.at(-1)!.evicted!;
-    if (!changed.hit || victim === mruOut) throw new Error('Choose a hit that changes the MRU victim');
+    // Reuse exactly the same four requests and change only what comes next.
+    const other = NEXT[next === 'loop' ? 'reuse' : 'loop'];
+    const otherLru = hits(run('lru', FILL.length, other, lru.slice(0, FIRST.length))).length;
+    const otherMru = hits(run('mru', FILL.length, other, mru.slice(0, FIRST.length))).length;
     // Only an item held by the trailing cache alone can narrow the gap in one request.
     const [behind, ahead] = lruHits < mruHits ? [lru, mru] : [mru, lru];
     const catchUp = behind.at(-1)!.cache.find(key => !ahead.at(-1)!.cache.includes(key))!;
     const lastLru = run('lru', FILL.length, [catchUp], lru), lastMru = run('mru', FILL.length, [catchUp], mru);
     const final = comparison(lastLru, lastMru);
+    const lead = Math.abs(lruHits - mruHits), newLead = Math.abs(hits(lastLru).length - hits(lastMru).length);
     const lost = (ahead === lru ? lastLru : lastMru).at(-1)!.evicted!;
     say('full', {
       state: after(FILL.length),
-      title: 'Same items, same order', line: `${INCOMING} needs a slot. Which item will LRU drop?`,
-      caption: `Both caches filled in the same order. The items are ${full.join(', ')}, from newest to oldest. An item already here would give us a hit. ${INCOMING} is missing, and there is no spare space. Keeping it means giving up something we might soon need.`,
+      title: 'Four photos, three spaces', line: `${INCOMING} needs a slot. Which item will LRU drop?`,
+      caption: `You’re writing a photo viewer. Each new photo takes a second to download. Keep it in a little store called a cache and you can show it again instantly. That’s a hit.\n\nYou’ve just shown A, B and C. Your three slots are full. The reader wants ${INCOMING}. Would you throw away the photo they saw first, or the one they just looked at?`,
       predict: { options: full, answer: lruOut },
     });
     say('evict', {
       state: after(FIRST.length), shown: { lit: 'Evicted' },
-      title: `${INCOMING} evicts opposite ends`,
+      title: `Which photo makes room for ${INCOMING}?`,
       line: `LRU drops ${lruOut}, the oldest; MRU drops ${mruOut}, the newest.`,
-      caption: `Both columns put ${INCOMING} first. LRU evicts the item used longest ago, ${lruOut}. MRU evicts the most recent one, ${mruOut}. Both have zero hits. Cover the Evicted row and look for ${NEXT[next][0]}, the next request, in Newest first. Which cache can answer without giving up another item?`,
+      caption: `Keep a list with the last photo viewed first. That gives ${full.join(', ')}. Even a hit moves a photo to the front.\n\nLRU means least recently used. LRU evicts the item used longest ago, ${lruOut}. MRU does the opposite. It removes the most recently used photo, ${mruOut}. Both download ${INCOMING}. So far the reader has waited four seconds either way. Then they ask for ${NEXT[next][0]}.`,
     });
     say('rest', {
       state: after(requests.length), shown: { lit: 'Hits' },
       predict: {
-        prompt: `Try ${alternate.join(' ')} instead. The second ${again} is a hit. Which item does MRU drop for ${INCOMING}?`,
-        options: replay[FILL.length - 1]!.cache,
-        answer: victim,
+        prompt: `Keep the first four requests. Which policy would get more hits if the reader then asked for ${other.join(' ')}?`,
+        options: ['LRU', 'MRU'], answer: otherLru > otherMru ? 'LRU' : 'MRU',
       },
       title: `LRU ${lruHits} hits, MRU ${mruHits}`,
       caption: next === 'loop'
-        ? 'The loop asks for A, B, C and D again. LRU dropped A for D. Getting A back costs B, the next request. The pattern repeats and all eight requests miss. MRU dropped C, so A, B and D hit and only C misses on the second pass.'
-        : 'C and D now alternate. LRU still holds both after evicting A, so all four repeats hit. MRU dropped C for D. Putting C back costs D, then putting D back costs C, so all four repeats miss.',
+        ? `The reader looks through A, B, C and D again. LRU fetches A and throws out B just in time to need it. Fetching B costs C. Fetching C costs D. So all eight requests miss. With MRU, A, B and D hit and only C misses.\n\nHow did D survive? After the hits on A and B the order is ${mru[5]!.cache.join(', ')}, newest first. When C arrives, MRU drops ${mru[6]!.evicted}.`
+        : 'The reader compares the last two photos, C, D, C, D. LRU kept C when it loaded D, so all four repeats hit. MRU threw away C to make room for D. Fetching C costs D, and fetching D costs C. A and B stay in the cache while all four repeats miss.',
     });
     say('verdict', {
       shown: { lit: 'Newest first' },
       predict: {
-        prompt: 'After the eight requests on the card, which single request would narrow the hit gap?',
+        prompt: `After the eight requests on the card, ending in ${NEXT[next].join(' ')}, which request narrows the hit gap?`,
         options: FIRST, answer: catchUp,
       },
-      line: `Imagine ${alternate.join(' ')} instead. The hit gives ${changed.cache.join(' ')}. MRU now drops ${victim}.`,
-      title: next === 'loop' ? 'A loop favours MRU' : 'Reuse favours LRU',
+      title: 'The same first eviction, two different winners',
+      line: `The card shows the run ending in ${NEXT[next].join(' ')}. Compare the newest-first lists.`,
       caption: next === 'loop'
-        ? `On the card’s original loop MRU hits ${mruHits} times and LRU ${lruHits}. Four items do not fit in three slots, which is when Chou and DeWitt recommend MRU for a repeated scan; a file that fits should stay in memory. The counts leave out what tracking recency costs.`
-        : `On the card’s original pattern LRU hits ${lruHits} times and MRU ${mruHits}, because the items just used are the next ones requested. The counts cover eight requests through three slots and leave out what tracking recency costs.`,
+        ? `In the loop on the card, MRU hits ${mruHits} times and LRU ${lruHits}. Keep the first four requests and change just the last four to ${other.join(' ')}. LRU kept both photos and gets ${otherLru} hits. MRU discards one to fetch the other and gets ${otherMru}.\n\nBack in the loop, which photo can only LRU show without another download?`
+        : `On the card, the reader alternates C and D. LRU hits ${lruHits} times and MRU ${mruHits}. Keep the first four requests and change just the last four to ${other.join(' ')}. LRU evicts B to fetch A, then needs B. It gets ${otherLru} hits. MRU still holds A and B and gets ${otherMru} hits.\n\nBack on the card, which photo can only MRU show without another download?`,
     });
     say('next', {
       state: final, shown: { lit: 'Hits' },
       title: `Request ${catchUp} narrows the gap`,
       line: `Only ${lruHits < mruHits ? 'LRU' : 'MRU'} still held ${catchUp} after eight requests.`,
-      caption: `Both columns now start with ${catchUp}. The trailing cache gets a hit. The leader misses and evicts ${lost}. The lead falls from ${Math.abs(lruHits - mruHits)} to ${Math.abs(lruHits - mruHits) - 1}. Repeating ${catchUp} would now give both caches a hit, leaving the gap unchanged.`,
+      caption: `Request ${catchUp} next. ${lruHits < mruHits ? 'LRU' : 'MRU'} can show it instantly. The leader has to download it, evicting ${lost}. The lead shrinks from ${lead} hits to ${newLead}.\n\nBoth policies know exactly what happened a moment ago. Neither knows what the reader will want next. To choose between them, try the requests your readers actually make. Remember that tracking each visit has a cost, too.`,
     });
   },
 });

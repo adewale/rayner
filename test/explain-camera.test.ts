@@ -8,7 +8,7 @@ import type { Box, Mobject } from '../src/index.ts';
 import { stage } from '../explain/testing.ts';
 import { bindSnapshots } from '../explain/internal.ts';
 import { diagramKey, RENDERER } from '../explain/diagram-snapshot.ts';
-import type { DiagramSnapshot } from '../explain/index.ts';
+import type { DiagramSnapshot } from '../explain/drawing.ts';
 import { labelPx, restingTextProblems, MIN_PX } from '../tools/lib/explain-check.ts';
 import { closeUps, stepLayouts, toView } from '../app/embed-closeup.ts';
 

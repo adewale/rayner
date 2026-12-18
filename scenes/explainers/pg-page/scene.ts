@@ -2,11 +2,10 @@ import type { Card } from '../../../explain/drawing.ts';
 import type { Mobject, Text } from '../../../src/index.ts';
 import { FadeOut, Create } from '../../../src/index.ts';
 import type { Box, Group } from '../../../src/index.ts';
-import { explain } from '../../../explain/index.ts';
-import { studio } from '../lib/production.ts';
-import { setting, regionBox, mermaid, having } from '../../../explain/index.ts';
-import type { View } from '../lib/production.ts';
-import { callout } from '../../../explain/drawing.ts';
+import { explain, setting } from '../../../explain/index.ts';
+import { studio, type View } from '../../../explain/testing.ts';
+import { regionBox, mermaid, callout } from '../../../explain/drawing.ts';
+import { having } from '../../../explain/model.ts';
 import {
   BLCKSZ,
   COLUMNS,
@@ -129,80 +128,66 @@ export default explain({
     const more = narrow.page.rows - wide.page.rows;
     say('page', {
       render: paintPage,
-      title: 'Storing the same numbers in fewer bytes',
+      title: 'Where did the 40,000 bytes go?',
       line: `Each integer shrinks by 4 bytes. Does that buy space for more rows?`,
       // The model's full pages: how many more narrow rows than wide ones, answered where the tuples are swapped.
       predict: { options: ['Same number', 'More rows'], answer: more > 0 ? 1 : 0, reveal: 'swap' },
       // bufpage.h:121-122 "pd_lower - offset to start of free space", "pd_upper - offset to end of free space";
       // bufpage.c:55-57 PageInit sets pd_lower = SizeOfPageHeaderData and pd_upper = pageSize - specialSize (0 for a table).
-      caption: `An int8 value takes 8 bytes. The same number fits in 4 as an int4${isText ? `. Both rows also contain an ${TEXT_CHARS}-character text field` : ''}. A page has to make room for a whole row, including the space around that number. Our Postgres pages are ${BLCKSZ} bytes and every page starts with a ${PAGE_HEADER}-byte header, leaving ${BLCKSZ - PAGE_HEADER} bytes for rows.` });
+      caption: `You’re storing 10,000 rows in PostgreSQL. ${isText ? 'Each holds an integer and a short text field.' : 'Each holds one integer.'} The numbers fit in int4. Switching from int8 saves four bytes per value, nearly five pages in all.\n\nEach page holds ${BLCKSZ} bytes, and every page starts with a ${PAGE_HEADER}-byte header. How many rows fit in the remaining ${BLCKSZ - PAGE_HEADER} bytes?` });
     // ------------------------------------------------------------------ one row
-    const valueWords = isText ? `the ${COLUMNS[column].attrs[0]!.name}, then ${TEXT_CHARS} characters after a 1-byte length` : `the ${c.label}`;
+    const valueWords = isText ? `${COLUMNS[column].attrs[0]!.len} bytes for the integer, then a length byte and ${TEXT_CHARS} ASCII characters` : `${t.data} bytes for the integer`;
     say('row', {
       render: paintRow,
-      title: `One ${c.label} row takes ${t.perRow} bytes of the page`,
-      line: `Predict: ${w.label} ${w.tuple.data > t.data ? 'adds' : 'saves'} ${Math.abs(w.tuple.data - t.data)} bytes of data. How big is its tuple?`,
+      title: 'A page fills from both ends',
+      line: `Predict: ${w.label} ${w.tuple.data > t.data ? 'adds' : 'saves'} ${Math.abs(w.tuple.data - t.data)} bytes of data. How many bytes will the page allocate for its tuple?`,
       predict: { options: [t.stored - 8, t.stored, t.stored + 8].map((n) => `${n} bytes`), answer: `${w.tuple.stored} bytes` },
       // heap_form_tuple (heaptuple.c:1151-1160); PageAddItemExtended (bufpage.c:310-316).
-      caption: `One insert eats into free space from both ends. The ${LINE_POINTER}-byte line pointer raises pd_lower from ${PAGE_HEADER} to ${PAGE_HEADER + LINE_POINTER}. The tuple lowers pd_upper from ${BLCKSZ} to ${c.page.offsets[0]}. Start with a ${TUPLE_HEADER}-byte header padded to ${t.hoff}, then ${valueWords}. That makes ${t.lpLen} bytes. On this 64-bit build, round up to a multiple of 8, ${
-        t.lpLen === t.stored ? `which ${t.lpLen} already is` : `here ${t.stored}`
-      }, so the row costs ${t.perRow} bytes, of which ${t.data} are the value${isText ? 's' : ''}.` });
+      caption: `PostgreSQL writes a ${LINE_POINTER}-byte pointer at the front of the page. It locates the row itself, called a tuple, at the back.\n\nThe tuple begins with a ${TUPLE_HEADER}-byte header and one byte of padding. Add ${valueWords}. That makes ${t.lpLen} bytes.\n\nRound up to a multiple of eight, then add the pointer. One row costs ${t.stored} + ${LINE_POINTER} = ${t.perRow} bytes.` });
     // ------------------------------------------------------------------ the answer: the two tuples side by side
     const same = more === 0;
     const swapWhy =
       column === 'int4'
-        ? `The int4 tuple is ${t.lpLen} bytes rounded up to ${t.stored}, so its last ${t.stored - t.lpLen} bytes are padding, and int8’s 4 extra bytes take exactly their place.`
+        ? `With int4 the tuple measures ${t.lpLen} bytes, leaving ${t.stored - t.lpLen} bytes of padding. Widen it to int8 and the extra bytes go straight into that gap.`
         : column === 'int8'
-          ? `Without int8’s last 4 bytes the tuple is ${w.tuple.lpLen} bytes, and the page still rounds it up to ${w.tuple.stored}: the 4 bytes saved become padding.`
-          : `This short text needs no alignment, so after an int4 it starts at byte ${narrow.tuple.hoff + 4}, in what would be padding, and the tuple ${narrow.tuple.lpLen === narrow.tuple.stored ? `ends at ${narrow.tuple.stored}, a multiple of 8 already` : `rounds up from ${narrow.tuple.lpLen} to ${narrow.tuple.stored}`}; after an int8 it starts at ${wide.tuple.hoff + 8}, and the tuple ${wide.tuple.lpLen === wide.tuple.stored ? `ends at ${wide.tuple.stored}` : `rounds up from ${wide.tuple.lpLen} to ${wide.tuple.stored}`}.`;
+          ? `Shrink int8 to int4 and the tuple measures ${w.tuple.lpLen} bytes. The page still gives it ${w.tuple.stored}. The four bytes you saved become padding.`
+          : `The text and its length byte take ${TEXT_CHARS + 1} bytes. After int4 they start at byte ${narrow.tuple.hoff + 4} and end just before ${narrow.tuple.lpLen}. After int8 they start at ${wide.tuple.hoff + 8} and run past ${narrow.tuple.stored} to ${wide.tuple.lpLen} bytes in total. That costs another ${wide.tuple.stored - narrow.tuple.stored} bytes of space.`;
     say('swap', {
       render: paintSwap,
-      title: same
-        ? `Answer: none. Both tuples are ${t.stored} bytes`
-        : `Answer: ${more} more. The tuples are ${narrow.tuple.stored} and ${wide.tuple.stored} bytes`,
+      title: same ? 'Four more bytes, no more space' : 'Four more bytes cost eight',
       line: same
         ? `${c.label === 'int4' ? 'int8 fills the int4 tuple’s padding' : 'The bytes int4 saves become padding'}; a page holds ${c.page.rows} rows of either.`
         : `${narrow.label}: ${narrow.page.rows} rows a page; ${wide.label}: ${wide.page.rows}.`,
       // heaptuple.c:219-263 (data offsets by typalign); bufpage.c:310-316 MAXALIGNs the item; pg_controldata on 18.6: alignment 8.
-      caption: `${answer}. Look at bytes 28 to 31 in each grid. ${same ? 'What takes the place of the padding?' : 'The int4 row already stores text there. Follow that text to its last byte.'} ${swapWhy} ${
-        same
-          ? `So an ${c.label} row and an ${w.label} row both cost ${t.perRow} bytes, and a full page holds ${c.page.rows} of either: none more.`
-          : `So a full page holds ${narrow.page.rows} ${narrow.label} rows and ${wide.page.rows} ${wide.label} rows: ${more} more.`
-      }` });
+      caption: `${answer}. ${swapWhy}\n\nThe pointer costs ${LINE_POINTER} bytes. Each ${narrow.label} row costs ${narrow.tuple.perRow} bytes altogether${same ? `, exactly the cost of an ${wide.label} row.` : ` against ${wide.tuple.perRow} for ${wide.label}.`}` });
     // ------------------------------------------------------------------ a full page
     const sh = c.share,
-      p = c.page;
+      p = c.page,
+      used = p.rows * t.perRow;
     say('full', {
       render: paintFull,
-      title: `A full page holds ${p.rows} ${c.label} rows; ${percent(sh.data)} of it is data`,
+      title: 'What fits on one page?',
       line: `Tuple headers take ${percent(sh.headers)} of the page${sh.headers > sh.data ? ', more than the data' : ''}.`,
       predict: {
         prompt: `There are ${p.free} bytes left. How many can the next tuple use once it has a pointer?`,
         options: [p.free, p.heapFree, p.free + LINE_POINTER].map(n => `${n} bytes`),
         answer: `${p.heapFree} bytes`,
       },
-      caption: `Inserts fill the page until the next row no longer fits: ${p.rows} rows. The pie splits the ${BLCKSZ} bytes, with each part’s bytes in brackets. The ${p.rows} tuple headers take ${percent(sh.headers)}, ${
-        sh.headers > sh.data ? 'more than' : 'next to'
-      } the ${percent(sh.data)} that is the values${isText ? ', counting the text’s length byte' : ''}: of each row’s ${t.perRow} bytes, ${t.data} are data. ${same ? `Each of these rows pays ${TUPLE_HEADER} header bytes for ${t.data} bytes of value, so the integer’s width is a small part of the page whichever type is chosen.` : `Here the 4 bytes did matter: they pushed the ${wide.label} tuple past a multiple of 8.`}` });
+      caption: `Keep inserting ${c.label} rows. Every time, the list of pointers grows from the front and the tuples grow from the back. After ${p.rows} rows, you’ve used ${used} bytes of the original ${BLCKSZ - PAGE_HEADER}. Only ${percent(sh.data)} of the whole page holds the data you supplied${isText ? ', including the text length bytes' : ''}.\n\nThere’s still a gap of ${p.free} bytes. Could we squeeze in one more row?` });
     // ------------------------------------------------------------------ why that many
-    const used = p.rows * t.perRow;
     say('why', {
       render: paintWhy,
-      title: `Row ${p.rows + 1} would need ${t.stored} bytes and a pointer; ${p.free} are left`,
+      title: `The last ${p.free} bytes`,
       line: `Free space less a ${LINE_POINTER}-byte pointer is ${p.heapFree} bytes, too few.`,
       // hio.c:520, 553, 703 and bufpage.c:906-921 (PageGetFreeSpace subtracts one ItemIdData).
-      caption: `${p.rows} rows of ${t.perRow} bytes use ${used} of the ${BLCKSZ - PAGE_HEADER} free bytes, leaving ${p.free}; a new row needs both its pointer and its tuple. Reserving the ${LINE_POINTER}-byte pointer leaves ${p.heapFree} bytes for a tuple that needs ${t.stored}. ${
-        t.lpLen <= p.heapFree
-          ? `The tuple’s own ${t.lpLen} bytes would fit; rounding them up to ${t.stored} is what keeps row ${p.rows + 1} out.`
-          : `Even unrounded, its ${t.lpLen} bytes would not fit.`
-      }` });
+      caption: `A new pointer would take ${LINE_POINTER} bytes from the gap, leaving ${p.heapFree}. ${t.lpLen <= p.heapFree ? `That’s exactly the measured length of our tuple. But its allocation has to reach ${t.stored} bytes. Row ${p.rows + 1} goes on the next page.` : `Even before rounding, the tuple needs ${t.lpLen} bytes. Row ${p.rows + 1} goes on the next page.`}\n\n${same ? `The page holds ${p.rows} rows of either type. Two int4 values would also fit the same allocation. A third takes the tuple to 36 bytes, rounded to 40, plus four for the pointer.` : `That small change in row size buys ${more} extra rows on every full page, ${narrow.page.rows} instead of ${wide.page.rows}.`}` });
     // ------------------------------------------------------------------ compare
     const i4 = scenario('int4'), i4t = scenario('int4-text'), i8t = scenario('int8-text');
     say('compare', {
       render: paintCompare,
-      title: `int4 and int8 fill ${i4.pagesFor10000} pages alike; with text after them, ${i4t.pagesFor10000} and ${i8t.pagesFor10000}`,
+      title: 'Count the pages after rounding',
       line: `Both integer rows take ${i4.tuple.perRow} bytes; with text, ${i4t.tuple.perRow} and ${i8t.tuple.perRow}.`,
-      caption: `Each line is a table of 10 000 rows, as measured on Postgres 18.6. int4 and int8 rows both take ${i4.tuple.perRow} bytes, so both tables take ${i4.pagesFor10000} pages. Put an ${TEXT_CHARS}-character text column after the integer and the padding is used up differently: the int8 table takes ${i8t.pagesFor10000} pages to the int4 table’s ${i4t.pagesFor10000}. Whether a narrower type saves space depends on where the 8-byte boundaries fall.` });
+      caption: `On this 64-bit PostgreSQL 18.6 build, 10,000 one-integer rows take ${i4.pagesFor10000} pages either way. Padding consumes the entire 40,000-byte saving.\n\nAppend ${TEXT_CHARS} ASCII characters and a length byte. The tuples now measure ${i4t.tuple.lpLen} and ${i8t.tuple.lpLen} bytes, rounded to ${i4t.tuple.stored} and ${i8t.tuple.stored}. Now int4 saves ${i8t.pagesFor10000 - i4t.pagesFor10000} pages, ${i4t.pagesFor10000} against ${i8t.pagesFor10000}.\n\nThese fresh heap pages have no null values or space reserved for updates. Lay out the whole row before estimating savings. Look for a change that crosses an alignment boundary.` });
 
     const { scene: canvas, stage: s } = studio(this);
     const colours = s.look;
@@ -275,7 +260,7 @@ export default explain({
       canvas.state.tuple = tupleOf(c);
       // The first row on the page, from what the row step records; a tuple byte by byte, eight to a line,
       // and its colour key (picture.ts).
-      GX = ROW_RIGHT[0] + 0.75;
+      GX = (ROW_RIGHT[0] + ROW_RIGHT[2] - 8 * CELL) / 2;
       GY = ROW_RIGHT[3] - 0.15;
       // The answer step moves this row's grid left, to make room for the other type's; where it sits is what is shown.
       LX = -5.9;
@@ -285,7 +270,7 @@ export default explain({
       row = await s.action({ add: (state) => drawFirstRow(field(state, 'row'), colours), describe: pageWords });
       const grids = await s.action({ add: [
         (state, _, shown) => drawTupleGrid(field(state, 'tuple'), ...rowAt(shown), colours),
-        (state) => drawKeyGroup(field(state, 'tuple'), GX + 8 * CELL + 0.45, GY - 0.25, colours),
+        (state) => drawKeyGroup(field(state, 'tuple'), GX, GY, colours),
       ], describe: () => gridWords(field(canvas.state, 'tuple')) });
       [mine, keys] = grids;
       // pageinspect on Postgres 18.6 (heap_page_items and page_header of block 0 after one insert),

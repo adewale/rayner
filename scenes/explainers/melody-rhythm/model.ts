@@ -24,7 +24,7 @@ export function musicClips(timing: Timing, bpm: number, flat = false): PlottedCl
   if (![96,120].includes(bpm)) throw new Error('Use 96 or 120 BPM in this lesson');
   return [
     {id:'a',label:'Play A: even beats',bpm,beats:8,notes:phrase('straight',flat),plot:[-6,-0.1,7.2,2.2]},
-    {id:'b',label:timing==='syncopated' ? 'Play B: shifted timing' : 'Play B: even beats',bpm,beats:8,notes:phrase(timing,flat),plot:[-6,-2.85,7.2,-0.35]},
+    {id:'b',label:timing==='syncopated' ? 'Play B: hold over 1' : 'Play B: even beats',bpm,beats:8,notes:phrase(timing,flat),plot:[-6,-2.85,7.2,-0.35]},
   ];
 }
 // Compare the shifted phrase with a single edit. G still starts late.
@@ -38,8 +38,8 @@ export function boundaryClips(bpm: number): PlottedClip[] {
   e.at = BAR;
   g.duration = BAR - g.at;
   return [
-    { ...a!, label: 'Play A: held G', notes: b!.notes },
-    { ...b!, label: 'Play B: shorter G', notes },
+    { ...a!, label: 'Play A: cut G short', notes },
+    b!,
   ];
 }
 

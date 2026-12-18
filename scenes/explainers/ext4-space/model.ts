@@ -232,11 +232,12 @@ export interface Space {
   /** f_bavail once mounted: what a user other than root can write. */
   users: number;
 }
+export const available = (free: number, root: number, kernel: number) => Math.max(free - root - kernel, 0);
 export function space(bytes: number, percent: number): Space {
   const l = layout(bytes);
   const root = rootReserve(l.blocks, percent),
     kernel = kernelReserve(l.blocks);
-  return { layout: l, percent, root, kernel, users: Math.max(l.free - root - kernel, 0) };
+  return { layout: l, percent, root, kernel, users: available(l.free, root, kernel) };
 }
 
 // ---------------------------------------------------------------- the scene's scenarios

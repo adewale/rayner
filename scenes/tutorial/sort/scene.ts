@@ -27,25 +27,28 @@ export default explain({
     const test = choices.find(row => row.Text !== row.Numbers);
 
     say('sample', {
-      title: 'Two rules give the same order',
-      caption: 'Text compares digits from the left. Numbers compare by size. For single digits the two rules agree, so this first result conceals which rule did the sorting. A second digit gives them room to disagree.',
+      title: 'A test that passes either way',
+      caption: 'A colleague says JavaScript’s sort() puts numbers in order. You give it 4, 7 and 9. Out come 4, 7 and 9. Test passed.\n\nBut someone putting the labels “4”, “7” and “9” in dictionary order would have done exactly the same thing. You have room for one more number in your test. Would you add 8 or 10?',
       predict: test && { prompt: 'Which number makes the orders differ?', options: choices.map(row => String(row.n)), answer: String(test.n) },
       example: { Input: sample.join(', '), ...compare(sample) },
     });
     say('predict', {
       title: `Where will ${largest} first appear?`,
       line: test ? `With ${test.n}, text gives [${test.Text}] and numbers give [${test.Numbers}].` : 'Both rules gave the same order for both additions.',
-      caption: `Text puts "10" before "4" because 1 precedes 4. Numbers put 10 after 4 because ten is larger. Adding 8 would put it between 7 and 9 under either rule. For the new input, compare ${largest} with each other value using the selected rule. Count how many come before it.`,
+      caption: `Eight slips between 7 and 9 either way. Ten is the interesting one. It’s bigger than all three numbers, yet “10” starts with a 1. As text it goes before “4”. As a number it goes after 9.\n\nTry [${Input}]. This time ${numeric ? 'we ask for numeric order with sort((a, b) => a - b)' : 'we call sort() with no arguments'}. How many values will come before ${largest}?`,
       predict: { options: places, answer: place },
       example: { Input },
     });
+    // A shared first digit makes the next character do the work.
+    const pair = ordered([31, 302], numeric).result;
+    const marked = pair.map(n => numeric ? n : String(n).replace(/^3(.)/, '3[$1]'));
     say('result', {
       title: `Where did ${largest} first appear? ${place}.`, line: `Track ${largest} from position ${input.indexOf(largest) + 1} in Input to position ${first + 1} in Result.`,
-      caption: `By default, sort() compares strings. ${copies}${numeric
-        ? 'The unquoted keys are numbers. When a - b is negative, a comes first. Equal numbers tie.'
-        : 'Read two quoted keys from the left. At the first difference, the earlier character goes first, even if it begins a much larger number. If one key starts with the other, the shorter key comes first.'
-      } The order comes from the keys used for comparison.`,
-      example: { Input, Keys, Result: result.join(', ') },
+      caption: `The result is [${result.join(', ')}]. ${copies}By default, sort() compares strings. ${numeric
+        ? 'Our comparison function changes that. If a − b is negative, a comes first. Zero means a tie. So 31 comes before 302 even though “302” would win as text.'
+        : 'Read from the left. “1” ends before “10”, so it comes first. “10” beats “9” at the first digit. Even “302” beats “31”. After the shared 3, the 0 comes before the 1.'
+      }\n\nKeep 10 in the test. A good test makes the wrong rule give itself away.`,
+      example: { Input, Keys, Result: result.join(', '), 'Another pair': marked.join(' < ') },
     });
   },
 });

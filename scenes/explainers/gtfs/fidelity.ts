@@ -38,6 +38,8 @@ export function check(trace: Trace, values: Record<string, string>): void {
   });
   assertStepState(trace, 'evaluate', { today: servicesOn(feed, date) });
   const evaluated = pictureWordsAt(trace, 'evaluate').full;
+  assert.ok(evaluated.includes('08:00 → AB1 → FULLW'), evaluated);
+  assert.ok(evaluated.includes('AB1 · AB2 · STBA · CITY1 · CITY2 · BFC1 · BFC2'), evaluated);
   const exception = date === '20070604';
   assert.equal(evaluated.includes('FULLW,20070604,2 (applies on this date)'), exception, evaluated);
   assert.equal(evaluated.split('(decides this date)').length - 1, exception ? 0 : 2, evaluated);

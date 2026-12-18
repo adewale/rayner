@@ -11,7 +11,8 @@ import type { Part, Viewpoint, Vec3, SeenOptions } from '../../../explain/geo.ts
 import { seenFrom, project, circleOn, greatArc } from '../../../explain/geo.ts';
 import type { Vec, Text } from '../../../src/index.ts';
 import { TYPE, label } from '../../../explain/drawing.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
+import { sunlight } from './sunlight.ts';
 import { sky } from './model.ts';
 
 export const INK = '#1e293b', SUN = '#c77900', SUMMER = '#a03b22', WINTER = '#235d9b', MUTED = '#64748b', ROAD = '#eef2f6';
@@ -102,9 +103,9 @@ function axis(latitude: number): Part {
  * the sky does not change with it.
  */
 export const DOME_VIEW: Viewpoint = facing('orthographic', 282, 28, 'outside');
-export const DOME: SeenOptions = { at: [-1.6, -0.6], scale: 2.95 };
+export const DOME: SeenOptions = { at: [-2.36, -0.6], scale: 2.95 };
 
-export interface SkyState { bearing: number; latitude: number; city: string; days: (Day & { azimuth: number })[] }
+export interface SkyState { afternoon?: number; bearing: number; latitude: number; city: string; days: (Day & { azimuth: number })[] }
 const DAY_NAMES = ['December', 'Equinox', 'June'];
 const DAY_COLORS = [WINTER, MUTED, SUN];
 /** A label beside a point on the dome, drawn from the same viewpoint. */
@@ -121,7 +122,7 @@ function compass(s: DrawContext, vp: Viewpoint, o: SeenOptions, side: Side): Tex
   });
 }
 /** Where the horizon's name goes: beside the horizon's southern end, outside the dome. */
-const horizonLabelAt = (): Vec => { const p = project(azAlt(205, 0, 'outside'), DOME_VIEW, 1, DOME).at; return [p[0] + 0.55, p[1] - 0.15]; };
+const horizonLabelAt = (): Vec => { const p = project(azAlt(205, 0, 'outside'), DOME_VIEW, 1, DOME).at; return [p[0] + 1.3, p[1] - 1.50]; };
 /** The street's name, beside its circle low on its western side, where the sky is clear of the day's paths. */
 const streetName = (s: DrawContext, bearing: number, key: string) =>
   keyed(new Group(nameAt(s, 'Street', azAlt(bearing, 16, 'outside'), DOME_VIEW, DOME, [-0.22, 0], 1, SUMMER)), key);
@@ -133,6 +134,10 @@ export function dome(st: SkyState, s: DrawContext): Group {
   st.days.forEach((d, i) => parts.push(...dayParts(`henge-dome:${DAY_NAMES[i]!.toLowerCase()}`, d, DAY_COLORS[i]!, side)));
   parts.push(street(st.bearing), axis(st.latitude), pole(st.latitude));
   st.days.forEach((d, i) => parts.push(marker(`henge-dome:sunset:${i}`, sunsetOf(d, side), DAY_COLORS[i]!, 3.6)));
+  const june = st.days[2]!;
+  const hourAngle = st.afternoon ?? june.hourAngle;
+  const current = sky(st.latitude, june.declination, hourAngle);
+  parts.push(marker('henge-dome:afternoon', onSphere(current, side), '#f5a30c', 7));
   const picture = seenFrom({ body: DOME_BODY, parts }, vp, { ...DOME, key: 'henge-dome:seen' });
   const g = new Group(picture, ...compass(s, vp, DOME, side));
   // Each path is named beside its highest point, noon.
@@ -140,6 +145,7 @@ export function dome(st: SkyState, s: DrawContext): Group {
   g.add(streetName(s, st.bearing, 'henge-dome-street'),
     nameAt(s, 'Pole', poleOf(st.latitude, side), vp, DOME, [-0.18, 0], 1, INK, TYPE.small),
     keyed(new Group(label(s, `${st.city}’s horizon`, { color: INK, size: TYPE.small }).moveTo(horizonLabelAt(), [-1, 0])), 'henge-dome-horizon'));
+  g.add(sunlight({ ...june, hourAngle }, s, st.city + ' · June'));
   return keyed(g, 'henge-dome');
 }
 
@@ -177,6 +183,7 @@ export function year(st: YearState, dayAt: DayAt, s: DrawContext): Group {
   const picture = seenFrom({ body: DOME_BODY, parts }, vp, { ...DOME, key: 'henge-year:seen' });
   return keyed(new Group(picture, ...compass(s, vp, DOME, side), streetName(s, st.bearing, 'henge-year-street'),
     nameAt(s, 'Pole', poleOf(st.latitude, side), vp, DOME, [-0.18, 0], 1, INK, TYPE.small),
+    sunlight(today, s, Math.abs(today.declination) < 1e-6 ? 'At the equinox' : today.declination < 0 ? 'South pole lit' : 'North pole lit'),
     keyed(new Group(label(s, 'Gold band:', { color: SUN, size: TYPE.small }).moveTo([2.3, -1.65], [-1, 0]),
       label(s, 'the sunsets so far', { color: SUN, size: TYPE.small }).moveTo([2.3, -2.3], [-1, 0]),
       label(s, `Street crossings: ${crossed}`, { color: SUMMER, size: TYPE.small }).moveTo([2.3, -3.25], [-1, 0])), 'henge-year-count'),

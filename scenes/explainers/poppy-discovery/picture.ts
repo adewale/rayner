@@ -1,9 +1,9 @@
 import { Circle, Group, Line, Polygon, Rectangle, keyed } from '../../../src/index.ts';
 import type { Mobject, Text, Vec } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { emphasised, keyedParts } from '../../../explain/drawing.ts';
 import { MARGIN, PLATE_HEIGHT, RADIUS, STROKE, TONE, TYPE, barrier, padlock, seal, sheet, label } from '../lib/poppy-kit.ts';
-import { GATES, GATE_NAME, SERVERS, fetchDocument, parseUrl, progress } from './model.ts';
+import { GATES, GATE_NAME, SERVERS, discover, isStop, fetchDocument, parseUrl, progress } from './model.ts';
 import type { Gate, GateResult, Server, World } from './model.ts';
 
 // One state as a picture: who served the document, and how far the agent's four checks got.
@@ -301,12 +301,13 @@ export function drawWorld(w: World, s: DrawContext, _shown: object): Group {
       parts.add(path([ARM_FROM, [end[0], ARM_Y], end], TONE.ink), 'out:line');
       parts.add(head(end, [0, -1], TONE.ink), 'out:head');
       onLine(parts, s, 'out', 'names its issuer', [0.4, ARM_Y]);
-    } else if (sc.issuer === 'none') {
-      parts.add(label(s, '404', { at: [FINGER.r + 0.3, ARM_Y], mono: true, bold: true, align: 'start' }), 'out:code');
-      emphasised(parts.add(label(s, 'not found', { at: [FINGER.r + 1.55, ARM_Y], color: TONE.soft, align: 'start' }), 'out:note'), 'the metadata answered 404: no issuer');
-    } else if (stoppedAt === 'issuer') {
-      parts.add(path([ARM_FROM, [-0.3, ARM_Y]], TONE.ink), 'out:line');
-      emphasised(parts.add(label(s, 'timed out', { at: [0.1, ARM_Y], bold: true, align: 'start' }), 'out:note'), 'refused: the metadata timed out, and the agent does not fall back');
+    } else if (sc.issuer === 'none' || stoppedAt === 'issuer') {
+      const missing = sc.issuer === 'none';
+      parts.add(label(s, '1   poppy.json', { at: [-1.25, ARM_Y], align: 'start' }), 'out:file');
+      parts.add(label(s, '200 OK', { at: [4.5, ARM_Y], bold: true, align: 'start' }), 'out:code');
+      parts.add(label(s, '2   Metadata', { at: [-1.25, 1.55], align: 'start' }), 'out:metadata');
+      const result = missing ? '404' : 'Timed out';
+      emphasised(parts.add(label(s, result, { at: [4.5, 1.55], bold: true, align: 'start' }), 'out:note'), `protected resource metadata · ${result}`);
     }
   }
 
@@ -334,8 +335,12 @@ export function drawWorld(w: World, s: DrawContext, _shown: object): Group {
       }
     }
   } else if (sc.issuer === 'none') {
-    emphasised(parts.add(label(s, 'no issuer', { at: [BOOK.x, BOOK.y], size: TYPE.label, color: TONE.soft }), 'register:none'), 'there is no issuer: the Company is its domain');
-  } else if (stoppedAt !== 'fetch') parts.add(closedRegister(s), 'register:closed');
+    const { start, web } = SERVERS[w.server];
+    const remembered = discover(start, web, { known: 'https://auth.corner.example' });
+    const results = ['Same 404 · predictions', 'No issuer on file → signed out',
+      `Issuer on file → ${isStop(remembered) ? 'stop' : 'signed out'}`];
+    results.forEach((row, i) => parts.add(label(s, row, { at: [-1.25, 0.68 - i * 0.74], align: 'start', bold: i === 0 }), `register:contrast:${i}`));
+  } else if (stoppedAt !== 'fetch' && stoppedAt !== 'issuer') parts.add(closedRegister(s), 'register:closed');
 
   // The verdict, large, in the lower right.
   if (v) {

@@ -27,8 +27,8 @@ export function check(trace:Trace,values:Record<string,string>) {
       const clips = boundaryClips(96);
       assertStepState(trace, 'edit', { clips, bpm: 96 });
       assert.deepEqual(step.meta.audio, { clips });
-      assert.deepEqual(clips[0]!.notes, musicStory('syncopated',96).clips[1]!.notes);
-      assert.deepEqual(clips[1]!.notes.map(n => n.at), [0,1,2,3.5,4,5,6,7]);
+      assert.deepEqual(clips[1]!.notes, musicStory('syncopated',96).clips[1]!.notes);
+      assert.deepEqual(clips[0]!.notes.map(n => n.at), [0,1,2,3.5,4,5,6,7]);
       continue;
     }
     const clips=step.step==='rhythm'?m.flat:m.clips;

@@ -1,17 +1,55 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { diagramOf, loadProject, loadSnapshots } from '../../../explain/testing.ts';
-import type { DiagramSnapshot } from '../../../explain/index.ts';
+import type { DiagramSnapshot } from '../../../explain/drawing.ts';
 import type { View } from '../../../explain/testing.ts';
 import Ext4Space from './scene.ts';
-import { TiB, space } from './model.ts';
+import { DEFAULT_RESERVE, SIZES, TiB, percent, space } from './model.ts';
+import { Text } from '../../../src/index.ts';
 
 const store = await loadSnapshots('scenes/explainers/ext4-space');
+
+test('the metadata strip expands the exact occupied fraction and reports both denominators', async () => {
+  let checked = 0;
+  await loadProject(Ext4Space, import.meta.dirname, {
+    atRest(scene, step) {
+      const index = ['inodes', 'journal', 'other'].indexOf(step.name);
+      if (index < 0) {
+        assert.ok(!scene.find('metadata-scale'));
+        return;
+      }
+      const { layout } = space(SIZES[scene.state.disk.size].bytes, DEFAULT_RESERVE);
+      const occupied = scene.find('disk:metadata')!, free = scene.find('disk:free')!;
+      const width = occupied.width() + free.width();
+      // The rendered shapes store their coordinates as 32-bit floats.
+      assert.ok(Math.abs(occupied.width() / width - layout.metadata / layout.blocks) < 1e-6);
+      assert.ok(Math.abs(scene.find('disk:expansion')!.width() - width) < 1e-6);
+      const names = ['Inode tables', 'Journal', 'Other metadata'];
+      assert.equal(scene.shown.component, names[index]);
+      for (const [i, value] of [layout.inodeTables, layout.journal, layout.other].entries()) {
+        const key = `metadata:${names[i]}`;
+        assert.ok(Math.abs(scene.find(key)!.width() / width - value / layout.metadata) < 1e-6);
+        const cells = scene.find(key + ':row')!.family().filter((m): m is Text => m instanceof Text);
+        assert.deepEqual(cells.slice(1).map(m => m.text), [percent(value, layout.metadata), percent(value, layout.blocks)]);
+        for (let j = 1; j < cells.length; j++)
+          assert.ok(cells[j]!.box()![0] - cells[j - 1]!.box()![2] > 0.14, `${key} needs space between its columns`);
+      }
+      checked++;
+    },
+  });
+  assert.equal(checked, 27);
+});
 
 test('the opening counts both reserves and the animated pie follows its recorded source in every scenario', async () => {
   let checked = 0;
   await loadProject(Ext4Space, import.meta.dirname, {
     atRest(scene, step) {
+      if (step.name === 'sizes') {
+        const rows = Object.values(scene.state.sizes!);
+        assert.equal(rows.length, 3);
+        for (const row of rows) assert.equal(row.kernel, 4096);
+        assert.ok(scene.familyMembers().some(m => 'text' in m && String(m.text).includes('kernel 1.6%')));
+      }
       if (step.name !== 'df' && step.name !== 'reserve') return;
       // Recorded statfs f_bfree − f_bavail at the opening default (model.test.ts).
       // At 1 GiB root alone covers just 13,107 of the 30,222 unavailable blocks.

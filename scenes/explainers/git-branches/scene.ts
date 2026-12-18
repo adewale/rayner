@@ -1,7 +1,7 @@
 import { table } from '../../../explain/drawing.ts';
 
 import { setting, explain } from '../../../explain/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { gitStory, currentFiles, history, moveMainToFeature, unreachable } from './model.ts';
 import type { GitFrame } from './model.ts';
 import { picture } from './picture.ts';
@@ -42,13 +42,13 @@ export default explain({
       frame.merge === 'commit' ? 'M records parents C and B.' : 'main moves to existing commit B.');
     const predictMerge = (frame: GitFrame) => ({ options: ['Move main to B', 'Create M'], answer: frame.merge === 'commit' ? 'Create M' : 'Move main to B' });
     const intro =
-      'Both branches started at A, where colour.txt is blue. On feature, B made it green.';
+      'Your site’s colour lives in colour.txt. The main and feature branches start at commit A, where the file says blue. Your teammate changes it to green on feature and makes commit B.';
     say('question', {
-      title: advanced ? 'Both branches moved on. Can a merge just move main to B?' : 'Main stayed at A. Can a merge just move main to B?',
+      title: 'A one-line change on a branch',
       line: advanced
         ? 'Predict: if the main label moved to B, which edit would main lose?'
         : 'Predict: if the main label moved to B, would main lose anything?',
-      caption: `${intro} ${advanced ? 'On main, C added title.txt with the word Home.' : 'Main still points at A.'} HEAD marks main as checked out, so the files below belong to ${before.main}. A branch name points to just one commit. The parent arrows tell us how much history would travel with main if we moved it to B.`,
+      caption: `${intro} ${advanced ? 'Meanwhile you add title.txt on main, with the word Home. That commit is C.' : 'You make no changes on main. It still points at A.'}\n\nYou check out main and run git merge feature. Sometimes Git simply moves main to B. Sometimes it writes another commit. Why would bringing in the same green edit take different work?`,
       example: shown(before),
       // Compare checkouts to answer the question about lost edits.
       predict: advanced
@@ -57,37 +57,37 @@ export default explain({
       draw: (st: Shown, s: DrawContext) => picture(s, st.frame, 'Arrows point from a commit to its parent.'),
     });
     if (advanced) say('lost', {
-      title: 'Moving main alone strands the Home edit',
+      title: 'Where did Home go?',
       line: `B’s history is ${history(moved, 'B').join(', then ')}; C is not in it.`,
-      caption: `Follow B back to A. Neither label reaches C, so title.txt disappears from the checkout. C is still stored. To preserve history, the new tip must lead back to the old tip. A merge needs a new commit when each branch has a commit the other lacks.`,
+      caption: 'Imagine moving main straight to B. A branch name points to one commit. The files you check out come from that commit’s snapshot. B has green in colour.txt and no title.txt.\n\nCould you at least find the title in the history of main? Start at B and follow its parent link. You reach A, then stop. Git still stores C, but neither branch leads to it anymore.',
       example: { ...shown(moved), lost },
       draw: (st: Shown, s: DrawContext) => picture(s, st.frame, 'C is outside both branch histories.'),
     });
     say('merge', {
-      title: advanced ? 'So git merge writes M, a commit with two parents' : 'Answer: nothing. git merge just moves main to B',
+      title: advanced ? 'A commit with two parents' : 'One step back from B',
       line: `Predict: ${advanced ? 'without C' : 'with C on main'}, would Git move main to B or create M?`,
       caption: advanced
-        ? 'Compare two outcomes starting with main at C. Moving main straight to B leaves title.txt absent. git merge feature puts main at M instead. Follow M’s two arrows to C and B. The edits touch different files, so M keeps both Home and green. Feature stays at B.'
-        : 'B’s files differ from A’s, but B’s parent arrow leads back to A. git merge feature moves main from A to B without a new commit, which Git calls a fast-forward and does by default, and colour.txt turns green. A merge needs a new commit when each branch has a commit the other lacks; here A is already reachable from B.',
+        ? 'Git has to keep both histories. Here the edits touch different files, so Git can put green and Home together in one snapshot without asking you to resolve a conflict. It writes a new commit M with two parents, C and B.\n\nNow main points at M. Follow one parent to find your title and the other to find the colour change. The feature branch still points at B.'
+        : 'Each branch name points to one commit. Each commit records a snapshot of the files and links to its parents. Follow B’s parent link and you reach A, the current tip of main.\n\nMoving main to B keeps every commit main could already reach. Now both names point at B and colour.txt says green. Git calls that move a fast-forward. The --no-ff option can request a commit anyway.',
       example: shown(merged),
       // Whether the other history's merge writes a commit, from the model.
       predict: predictMerge(other),
       draw: drawMerge,
     });
     say('countercase', {
-      title: advanced ? 'Without C, main just moves to B' : 'With C on main, the merge needs M',
+      title: advanced ? 'Suppose you never added the title' : 'Suppose you also added a title',
       line: advanced ? 'A is in B’s history, so moving main to B loses nothing.' : 'M has parents C and B, so main keeps both edits.',
       caption: advanced
-        ? 'Here main started at A. Both labels point to B after the merge. B’s arrow leads back to A, so Git could move main to B without a new commit. This is a fast-forward. Git fast-forwards by default; the option --no-ff would make a merge commit here anyway, by choice, though no edit would be lost without one.'
-        : 'Here main made C, adding Home. B does not contain C, so moving main to B would drop that edit from main’s history. git merge feature creates M with parents C and B, keeping green and Home. --no-ff can request a commit even when a fast-forward could keep both histories.',
+        ? 'This time main stays at A while feature moves to B. Follow B back one step and you reach A. Moving main to B now preserves its entire history. Git calls that a fast-forward. The default policy makes no new commit, though --no-ff can request one.'
+        : 'This time you commit title.txt with the word Home on main. Call that commit C. Its parent is A. Walking backwards from B, you reach A and stop. You miss C entirely.\n\nMoving main to B would lose Home from the checkout and C from the branch’s history. Git combines the two edits in a new commit M with parents C and B. Main moves to M.',
       predict: { ...predictMerge(empty), reveal: 'empty', prompt: 'Suppose main makes an empty commit C after A. What does git merge feature do by default?' },
       example: shown(other),
       draw: drawMerge,
     });
     say('files', {
-      title: 'Two checkouts after merging',
+      title: 'Two identical checkouts',
       line: 'Can the files tell you which merge needed a commit?',
-      caption: 'One main branch stayed at A. The other gained an empty commit C. Try to match each history to a checkout using only colour.txt and title.txt. Which file would record the existence of C?',
+      caption: 'So far you could explain the extra commit by pointing to title.txt. Git had to put the two edits together.\n\nTry a stranger experiment. Make two copies of the repository with main at A. Leave the first alone. In the second, make an empty commit C on main. Merge feature into main in each copy. Both checkouts end up with green in colour.txt and no title.txt. Can the files tell you which merge made a commit?',
       example: { files: [currentFiles(linear), currentFiles(empty)] },
       draw: (st: { files: ReturnType<typeof currentFiles>[] }, s: DrawContext) =>
         table(s, ['Checkout', 'colour.txt', 'title.txt'], st.files.map((files, i) => ({
@@ -95,12 +95,30 @@ export default explain({
         })), { key: 'checkout-files', columns: { left: -7, right: 7 }, at: [0, 1.5], gap: 1.5, size: 0.7 }),
       predict: { options: ['The first', 'The second', 'Cannot tell from files'], answer: 'Cannot tell from files' },
     });
+    const fork = gitStory(true, null).at(-2)!;
+    const canAdvance = history(fork, fork.feature!).includes(fork.main);
+    say('ancestry', {
+      title: 'What an empty commit changes',
+      line: 'Starting at B, can you reach C by following parent arrows?',
+      caption: 'Before the second merge, C has exactly the files of A. But C is a separate commit with its own parent link to A. Trace the history from B. Do you ever reach C?',
+      example: shown(fork),
+      draw: (st: Shown, s: DrawContext) => picture(s, st.frame, 'Trace the parents of B.'),
+      predict: { options: ['Yes', 'No'], answer: canAdvance ? 'Yes' : 'No' },
+    });
+    say('policy', {
+      title: 'Two children of A',
+      line: 'What does git merge --ff-only feature do here?',
+      caption: 'B and C both lead back to A. Neither leads to the other. Moving main straight to B would still drop C from main’s history, even though C changed no files.\n\nNow add a condition to your command. Running git merge --ff-only feature tells Git to refuse the merge if it would have to make a commit.',
+      example: shown(fork),
+      draw: (st: Shown, s: DrawContext) => picture(s, st.frame, 'main is still at C.'),
+      predict: { options: ['Move main to B', 'Create M', 'Refuse and stay at C'], answer: canAdvance ? 'Move main to B' : 'Refuse and stay at C' },
+    });
     say('empty', {
-      title: 'Even an empty C makes Git create M here',
+      title: 'The same history, two policies',
       line: 'B leads back to A and misses C.',
-      caption: 'Files alone cannot decide it. Look at the files below M. You get green and no title.txt, just as when main moved straight to B. C has A’s files but its own identity. Follow B’s arrow back to A and you miss C. M keeps C and B as parents, preserving both histories even when the checked-out files are identical.',
+      caption: 'With --ff-only Git refuses. Main stays at C. Under the default policy Git creates M. Its files match B’s exactly. Its parents preserve both histories.\n\nIf main already reaches feature, you’re up to date. If feature reaches main, you can fast-forward. A merge needs a new commit when each branch has a commit the other lacks.',
       example: { frame: empty, files: currentFiles(empty) },
-      draw: (st: Shown, s: DrawContext) => picture(s, st.frame, 'M and B have identical files.'),
+      draw: (st: Shown, s: DrawContext) => picture(s, st.frame, 'Same files as B. Two paths back to A.'),
     });
   },
 });

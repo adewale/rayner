@@ -18,7 +18,7 @@ export { NumberLine, Axes } from './graphing.ts';
 export type { AxisRange, NumberLineOptions, AxisStyle, AxesOptions, PlotOptions } from './graphing.ts';
 
 // Motion
-export { Animation, Transform, FadeIn, FadeOut, Create, AnimationGroup, LaggedStart } from './animation.ts';
+export { Animation, Transform, FadeIn, FadeOut, Create, AnimationGroup } from './animation.ts';
 export { MoveAlongPath } from './animation.ts';
 export type { AnimationOptions, PlayOptions, Playable, ScheduledAnimation, TransformOptions, Match, KeyMatch, MatchKey, MatchSummary, FadeOptions, AnimationPhase } from './animation.ts';
 export { Circumscribe } from './animation.ts';

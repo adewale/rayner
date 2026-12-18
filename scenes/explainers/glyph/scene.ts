@@ -1,7 +1,7 @@
 import { frames as readerFrames, ruler, pairLines, NAME, measure, measuredRows, advanceCells, letterRow, letterTargets } from './picture.ts';
-import { Create, FadeIn, Transform } from '../../../src/index.ts';
+import { Create, FadeIn, Transform, keyed } from '../../../src/index.ts';
 import type { MatchSummary, FontName } from '../../../src/index.ts';
-import { studio } from '../lib/production.ts';
+import { studio } from '../../../explain/testing.ts';
 import { explain, setting } from '../../../explain/index.ts';
 import { card, callout } from '../../../explain/drawing.ts';
 import { listed } from '../lib/format.ts';
@@ -87,9 +87,9 @@ export default explain({
     say('measure', {
       render: paintMeasure,
       kind: 'short',
-      title: 'How a line of type gets its width',
+      title: `Where the saved room comes from`,
       line: `Boxed in both rows: Inter’s narrowest letters, ${named(stems)}, and its widest, ${sans.chars[wideAt]}.`,
-      caption: `Width is the sum of the glyphs’ advances, and each font sets its own. Each advance moves the pen. JetBrains Mono gives all ${mono.advances.length} characters ${mono.advances[0]!.toFixed(3)}, so its line is ${mono.advances.length} × ${mono.advances[0]!.toFixed(3)} = ${advance.mono.toFixed(2)}. Inter gives each ${stemNames} only ${narrowest.toFixed(3)}. Switching one l saves ${savings[0]!.toFixed(3)}, beating even the blank space (${savings[1]!.toFixed(3)}). Together the boxed stems save ${sum(stems).toFixed(2)}. The minus sign marks a reversal. Only the ${listed(letters(wider))} is wider in Inter, so a line of those would grow on switching from Mono to Inter. Add the signed rows below to recover the ${total.toFixed(2)} difference.`,
+      caption: `JetBrains Mono gives all ${mono.advances.length} characters ${mono.advances[0]!.toFixed(3)}, so its line is ${mono.advances.length} × ${mono.advances[0]!.toFixed(3)} = ${advance.mono.toFixed(2)}. Inter gives each ${stemNames} only ${narrowest.toFixed(3)}. Switching one l saves ${savings[0]!.toFixed(3)}, even more than switching the space (${savings[1]!.toFixed(3)}).\n\nCount the three l’s and the i. Those four letters save ${sum(stems).toFixed(2)} units. The comma, space and t save another ${sum(narrow).toFixed(2)}. Only the ${listed(letters(wider))} is wider in Inter, so it gives ${(-sum(wider)).toFixed(2)} back. Include the remaining letters and the net saving is ${total.toFixed(2)}.\n\nWidth is the sum of the glyphs’ advances, and each font sets its own.`,
     });
 
     const { id: shapeId, ...shape } = shapeFrame;
@@ -98,9 +98,9 @@ export default explain({
     say('letterforms', {
       render: paintLetterforms,
       kind: 'detail',
-      title: `Answer: across the two fonts, none of the ${measured.children.length} glyphs pair`,
+      title: `Fifteen characters, ${measured.children.length} ink outlines`,
       line: `Every glyph pairs with its ${SMALL * 100}% copy; with the other font, none do.`,
-      caption: `The spacing explained the width. To compare the ink itself, Rayner sets position and size aside. The ${SMALL * 100}% copy keeps those paths, so all ${measured.children.length} of its glyphs pair with the originals; the space has no outline to pair. In this phrase the other font changes the paths: none pairs across the fonts. A character name identifies a letter, not a particular outline.`,
+      caption: `To compare shapes, Rayner centres each outline and scales it to a common size. Shrink the whole label to ${SMALL * 100}% and all ${measured.children.length} outlines still match their originals. Switch between these two fonts and none match exactly. You can still read the same words.\n\nNow type a second space in JetBrains Mono. You add ${mono.advances[0]!.toFixed(3)} units to the width and no outline at all. To decide whether the label fits, count the distance the pen travels. To compare what a reader sees, you need to know what the pen draws along the way.`,
     });
 
     const { scene: canvas, stage: s } = studio(this);
@@ -165,6 +165,8 @@ export default explain({
     async function paintLetterforms() {
       const row = letterRow(font, wide, ink);
       await s.action({ draw: row, runTime: 0.5 });
+      const blank = keyed(advanceCells([[row, mine, hot]], [mine.chars.indexOf(' ')]), 'space-advance');
+      await s.action({ add: blank, describe: 'The outlined space advances the pen without drawing any ink' });
       const { smaller, across } = letterTargets(row, font, other, SMALL, wide, ink, hot);
       s.keep(smaller, across);
       // Each morph starts from a copy, so the original row stays to compare against.
@@ -177,14 +179,14 @@ export default explain({
       const links = s.keep(
         pairLines(toSmaller.pairs, (g) => row.children[index.get(g)!]!, soft),
         {
-          describe: `Lines join each of the ${sameFont.matched} glyphs of the top row to its smaller copy; nothing joins the ${NAME[other]} row`,
+          describe: `Lines join each of the ${sameFont.matched} ink outlines of the top row to its smaller copy; nothing joins the ${NAME[other]} row`,
         },
       );
       await canvas.play(new Create(links, { runTime: 0.6, lagRatio: 0 }));
       const toOther = new Transform(second, across, { match: 'shapes', runTime: 1.4 });
       await canvas.play(toOther);
       const otherFont = toOther.summary()!;
-      const paired = (m: MatchSummary) => `${m.matched} of ${m.matched + m.morphed + m.removed} paired`;
+      const paired = (m: MatchSummary) => `${m.matched} of ${m.matched + m.morphed + m.removed} ink outlines pair`;
       // Each row says how many of its glyphs found a partner, at its right end.
       for (const [target, summary, color] of [[smaller, sameFont, soft], [across, otherFont, hot]] as const) {
         const note = callout(s.drawing, target, paired(summary), { side: 'right', gap: 0.35, color, size: 0.26 });

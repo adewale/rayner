@@ -12,7 +12,7 @@ const close = (a: number, b: number) => Math.abs(a - b) < 1e-3;
 
 test('float-sum: the marks stand where the line puts the model’s places, and the printed decimals are the model’s', async () => {
   const sums = { 'two-tenths': sumStory(SUMS['0.1+0.2']), 'three-tenths': sumStory(SUMS['0.1+0.3']) };
-  const steps = ['surprise', 'stored', 'line', 'predict', 'round', 'print', 'passing', 'others'];
+  const steps = ['surprise', 'stored', 'line', 'predict', 'round', 'print', 'lower-even', 'passing', 'others'];
   const seen: Record<string, string[]> = {};
   const project = await loadProject(FloatSum, import.meta.dirname, {
     atRest(scene, { name: step }, { sum }) {
@@ -36,11 +36,35 @@ test('float-sum: the marks stand where the line puts the model’s places, and t
         assert.equal(said('name:0'), m.ticks[0]!.prints);
         assert.equal(said('name:1'), m.ticks[1]!.prints);
         // The square is at the exact sum's place until it is rounded, then on the tick the sum is kept as.
+        if (step === 'predict') assert.deepEqual([said('bit:0'), said('bit:1')], ['Last bit 1', 'Last bit 0']);
         if (step === 'predict') assert.ok(close(x('mark:sum'), at(m.sumAt)), 'the square, before rounding');
         if (step === 'round') {
           assert.ok(close(x('mark:sum'), at(m.sumTick)), 'the square, after rounding');
           // Equal doubles are one tick: the square ends on the dot only when == holds.
           assert.equal(close(x('mark:sum'), x('mark:kept')), m.equal);
+        }
+      }
+      if (step === 'lower-even') {
+        assert.equal(said('tie:lower:Prints as'), String(1 + 2 ** -53));
+        assert.equal(said('tie:upper:Prints as'), String(1 + Number.EPSILON));
+        assert.equal(said('tie:lower:Last bit'), '0');
+        assert.equal(said('tie:upper:Last bit'), '1');
+      }
+      if (step === 'others') {
+        // Two ties round the same way. Only the target on the upper side agrees.
+        const rows = [
+          ['0-1-0-2', 'Halfway', '≠ 0.3'],
+          ['0-1-0-3', 'Halfway', '= 0.4'],
+          ['0-1-0-7', 'Below half', '≠ 0.8'],
+          ['0-5-0-25', 'On tick', '= 0.75'],
+        ] as const;
+        for (const [key, position, comparison] of rows) {
+          assert.equal(said(`others:${key}:Position`), position);
+          assert.equal(said(`others:${key}:Test`), comparison);
+        }
+        for (const key of ['head', ...rows.map(([id]) => id)]) {
+          const columns = ['Sum', 'Position', 'Prints as', 'Test'].map(c => part(`others:${key}:${c}`).box()!);
+          for (let i = 1; i < columns.length; i++) assert.ok(columns[i - 1]![2] < columns[i]![0], `${key}: adjacent columns must fit`);
         }
       }
       if (step === 'print') {

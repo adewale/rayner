@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fc, params } from './lib/pbt.ts';
-import { Scene, MoveAlongPath, Group, VMobject, Rectangle, Circle, Line, Dot, Arc, Text, Code, DecimalNumber, Transform, FadeIn, FadeOut, Create, AnimationGroup, LaggedStart, linear, smooth, shaperFor } from '../src/index.ts';
+import { Scene, MoveAlongPath, Group, VMobject, Rectangle, Circle, Line, Dot, Arc, Text, Code, DecimalNumber, Transform, FadeIn, FadeOut, Create, AnimationGroup, linear, smooth, shaperFor } from '../src/index.ts';
 import { rushInto, rushFrom, thereAndBack } from '../extras/index.ts';
 import { StringSink, toSvgString, renderElements } from '../src/svg.ts';
 import { NullSink, renderFrame } from '../src/timeline.ts';
@@ -105,7 +105,7 @@ test('rate: every exported rate function, and each written here, is exact at its
 });
 
 // ===========================================================================
-// AnimationGroup, LaggedStart, lag ratios
+// AnimationGroup, lag ratios
 // ===========================================================================
 
 test('group: an AnimationGroup of one animation plays exactly like that animation (ManimCommunity #769, #844)', async () => {
@@ -143,13 +143,13 @@ test('group: a lagRatio given to play() staggers a group the way one given to it
   }), params(30));
 });
 
-test('group: inside a LaggedStart, a later FadeIn stays invisible until its own start (ManimCommunity #709, #888; manim-web #861)', async () => {
+test('group: inside a staggered group, a later FadeIn stays invisible until its own start (ManimCommunity #709, #888; manim-web #861)', async () => {
   // https://github.com/ManimCommunity/manim/issues/709, https://github.com/ManimCommunity/manim/issues/888,
   // https://github.com/maloyan/manim-web/issues/861: members appeared at t = 0, before their animation.
   await fc.assert(fc.asyncProperty(fc.double({ min: 0.1, max: 1, noNaN: true }), fc.integer({ min: 2, max: 4 }), async (lag, n) => {
     const dots = Array.from({ length: n }, (_, i) => new Dot({ radius: 0.2 }).shift([i, 0]));
     let violations = 0;
-    const S = class extends Scene { override async construct() { await this.play(new LaggedStart(dots.map((d) => new FadeIn(d)), { lagRatio: lag })); } };
+    const S = class extends Scene { override async construct() { await this.play(new AnimationGroup(dots.map((d) => new FadeIn(d)), { lagRatio: lag })); } };
     const sink: Sink = { async frame(scene) {
       dots.forEach((d, i) => { if (scene.time < i * lag - 1e-9 && d.style.opacity > 0 && scene.mobjects.includes(d)) violations++; });
     } };
@@ -163,7 +163,7 @@ test('group: finishing a nested group finishes every member, so Create leaves no
   // https://github.com/ManimCommunity/manim/pull/3951: AnimationGroup.finish skipped members' clean-up.
   const dot = new Dot({ radius: 0.3, color: '#ff0000' }), box = new Rectangle({ fill: '#00ff00', fillOpacity: 1, stroke: 'none' });
   const before = [dot, box].map((m) => ({ ...m.style }));
-  await film(async (s) => { await s.play(new AnimationGroup([new LaggedStart([new Create(dot), new AnimationGroup([new Create(box)])])])); });
+  await film(async (s) => { await s.play(new AnimationGroup([new AnimationGroup([new Create(dot), new AnimationGroup([new Create(box)])], { lagRatio: 0.2 })])); });
   assert.deepEqual([dot, box].map((m) => ({ ...m.style })), before);
 });
 
@@ -533,7 +533,7 @@ function programScene(ops: readonly Op[]) {
         else if (o.kind === 'fadeIn') await this.play(new FadeIn(k, { shift: [0, 0.3] }), { runTime });
         else if (o.kind === 'fadeOut') await this.play(new FadeOut(k, { scale: 0.5 }), { runTime });
         else if (o.kind === 'indicate') await this.play(new Indicate(o.i % 2 ? g : k), { runTime });
-        else if (o.kind === 'lagged') await this.play(new LaggedStart(kids.map((x) => new Indicate(x)), { lagRatio: 0.3 }), { runTime });
+        else if (o.kind === 'lagged') await this.play(new AnimationGroup(kids.map((x) => new Indicate(x)), { lagRatio: 0.3 }), { runTime });
         else if (o.kind === 'nested') await this.play(new AnimationGroup([new AnimationGroup([new Transform(k, k.copy().shift([0, 0.5]))]), new FadeIn(kids[(o.i + 1) % 4]!)]), { rateFunc: thereAndBack });
         else if (o.kind === 'move') await this.play(new MoveAlongPath(k, path), { runTime });
         else await this.play(new Create(o.i % 2 ? g : k), { runTime });

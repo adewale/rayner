@@ -96,11 +96,6 @@
         "guide": "docs/ENGINE-FUNDAMENTALS.md#the-model",
         "test": "test/matching.test.ts"
       },
-      "LaggedStart": {
-        "reason": "Stagger similar changes without calculating individual start times.",
-        "guide": "docs/ENGINE-FUNDAMENTALS.md#animations-and-the-clock",
-        "test": "test/choreography.test.ts"
-      },
       "Line": {
         "reason": "Connect two exact positions or define a straight path of travel.",
         "guide": "docs/ENGINE-FUNDAMENTALS.md#the-model",
@@ -229,49 +224,10 @@
       }
     },
     "rayner/explain": {
-      "Diagram": {
-        "reason": "Address the nodes, labels and routes of an imported diagram by their identities.",
-        "guide": "docs/REFERENCE.md#diagrams",
-        "test": "test/explain-helpers.test.ts",
-        "check": "Routes over labels, Legibility: an imported connector over label ink, or an imported label under 14 px in its viewport, fails"
-      },
-      "Machine": {
-        "reason": "Drive an interactive explanation from model events and check reachable states.",
-        "guide": "docs/MACHINES.md#when-the-model-needs-its-own-machine",
-        "test": "test/machine.test.ts",
-        "check": "Machines: each explored state, within the machine's limit, is drawn and fails if it collides, has a label under 14 px, has no description, does not show its state or is described like another"
-      },
       "explain": {
         "reason": "Turn a model and a narrative into an explanation with replayable steps.",
         "guide": "docs/REFERENCE.md#a-first-explanation",
         "test": "test/staged-steps.test.ts"
-      },
-      "having": {
-        "reason": "Narrow a chapter’s state before reading fields that other chapters lack.",
-        "guide": "docs/REFERENCE.md#typed-state-and-shown",
-        "test": "test/view.test.ts",
-        "check": "Views: a draw that reads a state of another shape throws, which counts as reading its state, so a draw that narrows with having is held to the state it draws"
-      },
-      "isRefusal": {
-        "reason": "Distinguish a rejected event from the model’s next state.",
-        "guide": "docs/MACHINES.md#refused-events-bounds-and-authored-transitions",
-        "test": "test/machine.test.ts"
-      },
-      "mermaid": {
-        "reason": "Generate diagram source from data without hand-escaping configuration and slice labels.",
-        "guide": "docs/REFERENCE.md#diagrams",
-        "test": "test/explain-mermaid.test.ts"
-      },
-      "refuse": {
-        "reason": "Explain why a model rejects an event while preserving the current state.",
-        "guide": "docs/MACHINES.md#refused-events-bounds-and-authored-transitions",
-        "test": "test/machine.test.ts",
-        "check": "Machines: a bound that stops an event the model refuses anyway fails"
-      },
-      "regionBox": {
-        "reason": "Fit a custom drawing into the same named regions as built-in panels.",
-        "guide": "docs/REFERENCE.md#regions",
-        "test": "test/explain-helpers.test.ts"
       },
       "setting": {
         "reason": "Declare a reader choice whose stable values select scenarios independently of display labels.",
@@ -280,10 +236,22 @@
       }
     },
     "rayner/drawing": {
+      "Diagram": {
+        "reason": "Address the nodes, labels and routes of an imported diagram by their identities.",
+        "guide": "docs/REFERENCE.md#diagrams",
+        "test": "test/explain-helpers.test.ts",
+        "check": "Routes over labels, Legibility: an imported connector over label ink, or an imported label under 14 px in its viewport, fails"
+      },
       "MARGIN": {
         "reason": "Keep custom content inside the usable edges of a heading-free stage.",
         "guide": "docs/REFERENCE.md#drawing-kit",
         "test": "test/drawing.test.ts"
+      },
+      "Machine": {
+        "reason": "Drive an interactive explanation from model events and check reachable states.",
+        "guide": "docs/MACHINES.md#when-the-model-needs-its-own-machine",
+        "test": "test/machine.test.ts",
+        "check": "Machines: each explored state, within the machine's limit, is drawn and fails if it collides, has a label under 14 px, has no description, does not show its state or is described like another"
       },
       "PLATE_HEIGHT": {
         "reason": "Align a custom component with a single row of labels and tiles.",
@@ -307,11 +275,6 @@
       },
       "TYPE": {
         "reason": "Choose a readable size for a label, title or answer consistent with other drawings.",
-        "guide": "docs/REFERENCE.md#drawing-kit",
-        "test": "test/drawing.test.ts"
-      },
-      "addAll": {
-        "reason": "Bring a composite’s keyed children into a larger picture so they can move independently.",
         "guide": "docs/REFERENCE.md#drawing-kit",
         "test": "test/drawing.test.ts"
       },
@@ -399,6 +362,11 @@
         "test": "test/drawing.test.ts",
         "check": "Text: legend labels must fit without collisions. Naming a colour in a caption without a matching label invites editorial review."
       },
+      "mermaid": {
+        "reason": "Generate diagram source from data without hand-escaping configuration and slice labels.",
+        "guide": "docs/REFERENCE.md#diagrams",
+        "test": "test/explain-mermaid.test.ts"
+      },
       "pass": {
         "reason": "Show a transient signal that neither endpoint picture retains.",
         "guide": "docs/REFERENCE.md#drawing-kit",
@@ -413,6 +381,11 @@
         "reason": "Place a readable label across a line by masking the stroke behind the words.",
         "guide": "docs/REFERENCE.md#drawing-kit",
         "test": "test/drawing.test.ts"
+      },
+      "regionBox": {
+        "reason": "Fit a custom drawing into the same named regions as built-in panels.",
+        "guide": "docs/REFERENCE.md#regions",
+        "test": "test/explain-helpers.test.ts"
       },
       "route": {
         "reason": "Turn waypoints into a travel path without zero-length segments.",
@@ -432,11 +405,6 @@
       },
       "tile": {
         "reason": "Size a labelled box to its contents and distinguish active or rejected items.",
-        "guide": "docs/REFERENCE.md#drawing-kit",
-        "test": "test/drawing.test.ts"
-      },
-      "tones": {
-        "reason": "Select colours by meaning so custom marks follow the current theme.",
         "guide": "docs/REFERENCE.md#drawing-kit",
         "test": "test/drawing.test.ts"
       }
@@ -525,12 +493,6 @@
       "TraceSink": {
         "tooling": "an author's test or tool that records each step's timing, state and evidence while it runs a scene its own way"
       },
-      "exploreModel": {
-        "tooling": "a model test that checks each reachable state and gets a shortest event sequence for replay"
-      },
-      "describeExplainer": {
-        "tooling": "an author's tool or agent that reads the explainer as one JSON object: scenarios, steps, state and pictures in words"
-      },
       "assertStepState": {
         "tooling": "an author's test that compares each step's state with the program the explainer explains"
       },
@@ -540,11 +502,17 @@
       "assertViewFollowsState": {
         "tooling": "an author's test that checks a view shows the traced state at the end of every step"
       },
+      "describeExplainer": {
+        "tooling": "an author's tool or agent that reads the explainer as one JSON object: scenarios, steps, state and pictures in words"
+      },
       "diagramFindings": {
         "tooling": "an author's test that reads the verifier's warnings on a pinned diagram snapshot without building its diagram"
       },
       "diagramOf": {
         "tooling": "an author's test that reads a pinned diagram's words or parts"
+      },
+      "exploreModel": {
+        "tooling": "a model test that checks each reachable state and gets a shortest event sequence for replay"
       },
       "loadFonts": {
         "tooling": "an author's test or tool that draws text outside a scene's run, and so loads the embedded fonts first"
@@ -561,6 +529,18 @@
       "sampleAnimation": {
         "tooling": "an author's test of a custom animation that draws its frames at chosen alphas, in any order"
       },
+      "settingsOf": {
+        "tooling": "Inspect which settings a test has bound to a scene."
+      },
+      "measure": {
+        "tooling": "Resolve an asynchronous diagram measurement before a specialist narrative uses it."
+      },
+      "studio": {
+        "tooling": "Access the scene and drawing tools for specialist artwork inside an authored narrative."
+      },
+      "stage": {
+        "tooling": "An author’s fixture builds a stage directly to test drawing and layout behavior outside a narrative."
+      },
       "traceScene": {
         "tooling": "an author's test that compares a run's steps and state with the model"
       },
@@ -569,12 +549,25 @@
       },
       "withSettings": {
         "tooling": "an author's test or tool that runs a scene in one scenario of its settings"
+      }
+    },
+    "rayner/model": {
+      "having": {
+        "reason": "Narrow a chapter’s state before reading fields that other chapters lack.",
+        "guide": "docs/REFERENCE.md#typed-state-and-shown",
+        "test": "test/view.test.ts",
+        "check": "Views: a draw that reads a state of another shape throws, which counts as reading its state, so a draw that narrows with having is held to the state it draws"
       },
-      "settingsOf": {
-        "tooling": "Inspect which settings a test has bound to a scene."
+      "isRefusal": {
+        "reason": "Distinguish a rejected event from the model’s next state.",
+        "guide": "docs/MACHINES.md#refused-events-bounds-and-authored-transitions",
+        "test": "test/machine.test.ts"
       },
-      "stage": {
-        "tooling": "An author’s fixture builds a stage directly to test drawing and layout behavior outside a narrative."
+      "refuse": {
+        "reason": "Explain why a model rejects an event while preserving the current state.",
+        "guide": "docs/MACHINES.md#refused-events-bounds-and-authored-transitions",
+        "test": "test/machine.test.ts",
+        "check": "Machines: a bound that stops an event the model refuses anyway fails"
       }
     }
   },
@@ -1010,7 +1003,7 @@
     },
     {
       "feature": "Items reordered, each travelling whole",
-      "uses": "`new Transform(before, after, { match: 'key' })`",
+      "uses": "`draw: [pointRow, characterGroups], match: 'key'`",
       "guide": "[Keyed components](MATCHING.md#keyed-components)",
       "scenes": [
         "string-length"

@@ -248,7 +248,7 @@ h2{font-size:1rem;line-height:1.4;margin:24px 0 8px;text-wrap:balance}
 .foot{display:flex;align-items:center;gap:12px;min-height:40px;padding:0 var(--inset);border-top:1px solid var(--line);font-size:.8125rem;color:var(--muted)}
 .foot a{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;color:inherit;text-decoration:none}
 .foot svg{width:16px;height:16px}
-.foot .open{margin-inline-start:auto}
+.foot .open,.head .essay-link{margin-inline-start:auto}
 .foot .hint{flex:0 1 auto;min-width:0;padding-block:8px;line-height:1.4}
 @media(max-width:360px){.foot .hint:not(.view-help){display:none}}
 .foot .open svg{width:14px;height:14px}
@@ -297,3 +297,43 @@ h2{font-size:1rem;line-height:1.4;margin:24px 0 8px;text-wrap:balance}
   .step-bar [data-state=current] .fill{display:none}
 }
 .player>.motion-control{margin:0 var(--inset) 8px;min-height:44px;font-size:.9375rem}
+
+/* The same scenario, read straight through. The main argument precedes reference material. */
+.essay{max-width:1100px;margin:0 auto;overflow-wrap:anywhere}
+.essay header,.essay figcaption,.essay-settings{display:flex;flex-wrap:wrap;align-items:baseline;gap:.55rem 1.25rem}
+.essay header{padding-block:1.5rem;border-bottom:1px solid var(--line);margin-bottom:1.25rem}
+.essay header h1{flex:1 1 22rem;font:600 clamp(2rem,4vw,3.4rem)/1.08 Georgia,serif;letter-spacing:-.035em}
+.essay-settings{margin:.6rem 0}
+.essay-settings span{font-weight:650;border-bottom:2px solid}
+.essay section{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,5fr);gap:4%;margin:3.5rem auto;scroll-margin-block-start:2rem}
+.essay h2{margin:0;font:600 clamp(1.5rem,2.2vw,2rem)/1.18 Georgia,serif;letter-spacing:-.02em}
+.essay p{font:1.22rem/1.55 Georgia,serif;margin:.8rem 0 0}
+.essay figure{margin:0;min-width:0}
+.essay figure svg{width:100%;height:auto;display:block;border-radius:.45rem}
+.essay figcaption{margin-top:.55rem;font-size:.9rem;color:var(--muted)}
+.essay figcaption a{margin-inline-start:auto}
+.essay summary{cursor:pointer}
+.essay>details{margin:2rem 0}
+@media(max-width:850px){.essay{max-width:630px}.essay section{grid-template-columns:minmax(0,1fr);gap:1rem;margin:2.25rem auto}.essay header{padding-top:0}.essay p{font-size:1.13rem}}
+/* Leave the original picture visible alongside a local comparison. */
+.essay section{row-gap:.8rem;align-items:start}
+.essay .comparison{grid-column:2;min-width:0;border-block-start:1px solid var(--line);font-size:.94rem}
+.comparison>summary{font-weight:600;color:var(--accent);padding:.6rem 0}
+.comparison select,.experiments button{font:inherit;background:var(--surface);color:var(--fg);padding:.5rem;border:1px solid var(--line-strong);border-radius:.4rem;min-height:42px;max-width:100%;white-space:normal}
+.comparison select,.comparison input{width:100%;margin:0 0 .75rem}
+.experiments{display:flex;flex-wrap:wrap;gap:.4rem}
+.experiments span{flex-basis:100%}
+.experiments button{cursor:pointer}
+.experiments button:disabled,.experiments button[aria-disabled=true]{color:var(--muted);background:var(--bg);border-style:dashed}
+.alternative svg{display:block;width:100%;height:auto;border-radius:.45rem;margin:.75rem 0}
+.comparison [role=status]:not(:empty){margin-block:.6rem}
+.comparison-copy p{font-size:1.1rem;margin:.75rem 0}
+@media(min-width:851px){
+ .essay section:has(.comparison[open]){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .essay section:has(.comparison[open])>div{grid-column:1/-1;max-width:68ch}
+ .essay section:has(.comparison[open])>figure{position:sticky;top:1rem}
+}
+@media(max-width:850px){.essay .comparison{grid-column:1}}
+.figure-history:not(:empty){flex-basis:100%;font-weight:600;font-variant-numeric:tabular-nums;margin-top:.5rem}
+.comparison [role=status]{line-height:1.55}
+.head .essay-link{font-size:.95rem;align-self:center;padding:.4rem 0}

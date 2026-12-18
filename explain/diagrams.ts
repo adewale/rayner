@@ -504,11 +504,11 @@ export class Diagram {
 
   /**
    * The diagram `s.show` would build for `spec`, laid out from the scene's diagram snapshots but not
-   * on the stage: read its parts' geometry (`d.get`, `d.shapes`, `d.snapshot`) to plan a picture
-   * before anything is drawn. `box` is where it fits, a region name or a box, as for `s.show`.
+   * on the stage. Read its geometry (`d.get`, `d.shapes`, `d.snapshot`) or draw a complete
+   * copy with `d.picture()`. `box` is where it fits, a region name or a box, as for `s.show`.
    */
   static async measure(scene: Scene, spec: DiagramSpec, { box }: Pick<ShowOptions, 'box'> = {}): Promise<Diagram> {
-    return new Diagram(scene, spec, await resolverOf(scene, 'Diagram.measure()').diagram(spec), { box });
+    return new Diagram(scene, spec, await resolverOf(scene, 'Diagram.measure()').diagram(spec), { box }, true);
   }
 
   constructor(
@@ -1530,4 +1530,12 @@ export class Diagram {
     this.scene.remove(this.#root);
     this.presented = DETACHED;
   }
+}
+
+/** What a diagram's view draws from the state (see diagramView): its marks, notes and the parts left undimmed, as `d.picture` takes them. */
+export interface DiagramPicture {
+  marks?: Readonly<Record<string, string | { color: string; as?: string }>>;
+  notes?: readonly PictureNote[];
+  dim?: readonly string[] | null;
+  prefix?: string;
 }

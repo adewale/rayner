@@ -44,5 +44,8 @@ export function check(trace: Trace, values: Record<string, string>): void {
   assertStepState(trace, 'match', { accepts: Object.fromEntries(PREDICATES.map((k) => [k, accepts(k)])) });
   // The selected guard is the marked row. Counts come from the frozen Unicode 17 scan.
   const extra = { isdecimal: '0', isdigit: '128', isnumeric: '1,253' };
-  assert.ok(pictureWordsAt(trace, 'match').full.includes(`${guard}() but not int(): ${extra[guard]} (this scenario’s check)`));
+  const match = pictureWordsAt(trace, 'match').full;
+  assert.ok(match.includes(`${guard}() (Guard alone accepts): ${extra[guard]} (this scenario’s check)`), match);
+  assert.ok(match.includes(`${guard}() (int() alone accepts): 0`), match);
+  assert.ok(match.includes('int("-7") = -7'), match);
 }

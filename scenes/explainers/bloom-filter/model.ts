@@ -6,8 +6,8 @@
 // fixed untaken sample names for these hashes, not the independent-uniform estimate
 // (setBits / size)^3, since these hashes need not be independent; and the counts of names
 // that fill each row (12 at 16 bits, 45 at 32) belong to the insertion order in MORE.
-import { refuse } from '../../../explain/index.ts';
-import type { Refusal } from '../../../explain/index.ts';
+import { refuse } from '../../../explain/model.ts';
+import type { Refusal } from '../../../explain/model.ts';
 import { listed } from '../lib/format.ts';
 export function fnv1a(text: string): number {
   let h = 2166136261;

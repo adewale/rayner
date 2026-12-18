@@ -183,8 +183,8 @@ export type SceneClass<S extends Scene = Scene> = new (sink: Sink, opts?: SceneO
 /**
  * Two animations in one play() must not drive the same mobject (or one
  * inside the other): each writes the mobject's points and style every frame,
- * so the last one listed would silently win. Nested groups (LaggedStart,
- * AnimationGroup) are checked through their members.
+ * so the last one listed would silently win. Nested groups are checked through
+ * their members.
  */
 function assertDisjoint(anims: readonly ScheduledAnimation[]): void {
   assertOnce(anims);

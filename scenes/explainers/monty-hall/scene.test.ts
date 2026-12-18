@@ -50,12 +50,12 @@ test('Monty Hall paints every round at its chance and the host-conditioned perce
       } else {
         // The old summary table's switch-wins column, now beside each host's strip; counting only the rounds that
         // show a goat behind the opened door gives the same odds (the old rules step's comparison).
-        assert.deepEqual(words('monty-readout-informed'), ['switch wins 66.7%']);
-        assert.deepEqual(words(step === 'ties' ? 'monty-readout-leftmost' : 'monty-readout-random'), ['switch wins 50.0%']);
+        assert.deepEqual(words('monty-readout-informed'), [step === 'ties' ? 'Switch given B opened   66.7%' : 'switch wins 66.7%']);
+        assert.deepEqual(words(step === 'ties' ? 'monty-readout-leftmost' : 'monty-readout-random'), [step === 'ties' ? 'Switch given B opened   50.0%' : 'switch wins 50.0%']);
         readouts += 2;
       }
       // Each strip picture carries the key to its cells.
-      assert.deepEqual(words('monty-key'), ['Each cell: opens · shows · wins']);
+      assert.deepEqual(words('monty-key'), [step === 'ties' ? 'B wins ties · Switch given C  2/2    All rounds  4/6' : 'Each cell: opens · shows · wins']);
       pictures++;
       (seen[values.host!] ??= []).push(step);
     },

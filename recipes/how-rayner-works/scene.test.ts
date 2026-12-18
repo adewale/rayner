@@ -80,3 +80,19 @@ test('through both slides the reference, frames and first triangle stay still an
     assert.deepEqual(center(scene, id), center(opening, id));
   }
 });
+
+test('both still frames show the same subtraction for every leg setting', async () => {
+  const { withSettings } = await import('rayner/testing');
+  for (const [leg, expected] of [['2', '36 − 16 = 20'], ['3', '49 − 24 = 25'], ['4', '64 − 32 = 32']] as const) {
+    const Lesson = withSettings(Proof, { leg });
+    const { steps } = await traceScene(Lesson);
+    const equal = steps.find(step => step.step === 'equal')!;
+    const scene = await renderFrame(Lesson, equal.holdFrame!);
+    for (const side of ['original', 'copy']) {
+      const subtraction = scene.find(side + ':subtract')!;
+      assert.equal((subtraction as import('rayner').Text).text, expected);
+      assert.ok(subtraction.bottom()[1] > scene.find(side + ':frame')!.top()[1]);
+    }
+    assert.equal(equal.meta.predict!.options[Number(equal.meta.predict!.answer)], 'The gaps match during the overlap');
+  }
+});

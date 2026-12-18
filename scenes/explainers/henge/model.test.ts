@@ -263,3 +263,12 @@ test('Henge stopping rules differ on the same date even with one observer and co
     close(last.utc / 1000 - middle[1], middle[1] - full[1], 6);
   }
 });
+
+test('a raised edge shifts the half disc left and earlier on one May evening', () => {
+  const { centre, half } = eveningPair('manhattan', '2026-05-27');
+  const raised = moment('manhattan', '2026-05-27', 'half', 0.5);
+  assert.ok(raised.utc < centre.utc && centre.utc < half.utc);
+  assert.ok(raised.azimuth < centre.azimuth && centre.azimuth < half.azimuth);
+  close(raised.altitude - half.altitude, 0.5, 1e-6);
+  close(centre.azimuth, PLACES.manhattan.bearing, 1e-6);
+});

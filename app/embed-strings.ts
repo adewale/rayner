@@ -9,6 +9,12 @@ export type { SettingsProblem } from '../explain/internal.ts';
 
 
 export interface Chrome {
+  compare: string;
+  explore: string;
+  otherStep: string;
+  missingStep: string;
+  essay: string;
+  openPlayer: string;
   details: string;
   backToStory: string;
   /** Back to the explanation's visible word, short so the stepper row never wraps; its name and tooltip stay backToStory. */
@@ -139,6 +145,9 @@ export interface Chrome {
 }
 
 const EN: Chrome = {
+  compare: 'Compare', explore: 'Try it here', otherStep: 'Another moment',
+  missingStep: 'This moment does not occur in that version.',
+  essay: 'Read as essay', openPlayer: 'Open player',
   details: 'Details and sources',
   backToStory: 'Back to the explanation',
   backToStoryShort: 'Back',
@@ -219,6 +228,9 @@ const EN: Chrome = {
 };
 /** French typography: a narrow no-break space (U+202F) before : ; ! ? and inside « ». */
 const FR: Chrome = {
+  compare: 'Comparer', explore: 'Essayer ici', otherStep: 'Un autre moment',
+  missingStep: 'Ce moment n’existe pas dans cette version.',
+  essay: 'Lire l’article', openPlayer: 'Ouvrir le lecteur',
   details: 'Détails et sources',
   backToStory: 'Revenir à l’explication',
   backToStoryShort: 'Retour',

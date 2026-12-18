@@ -12,7 +12,7 @@ import { diagramFindings, loadFonts, loadProject, loadSnapshots, pictureWordsAt 
 import type { Mobject } from '../src/index.ts';
 import { Diagram } from '../explain/diagrams.ts';
 import { dimOpacity } from '../explain/look.ts';
-import type { DiagramSnapshot } from '../explain/index.ts';
+import type { DiagramSnapshot } from '../explain/drawing.ts';
 import { TEST_SCENES } from './lib/scene-inventory.ts';
 
 await loadFonts();

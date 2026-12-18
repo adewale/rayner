@@ -1,9 +1,9 @@
 import { Circle, Group, Rectangle, VMobject, keyed } from '../../../src/index.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { emphasised, keyedParts } from '../../../explain/drawing.ts';
-import { MARGIN, RADIUS, STROKE, TICKET, TONE, TYPE, addAll, barrier, counter, instructionCard, lane, laneRoute, sheet, speech, station, stationExit, stationHolds, ticket, label } from '../lib/poppy-kit.ts';
-import { asksOf, keyOf, TASKS } from './model.ts';
+import { MARGIN, RADIUS, STROKE, TICKET, TONE, TYPE, barrier, counter, instructionCard, lane, laneRoute, sheet, speech, station, stationExit, stationHolds, ticket, label } from '../lib/poppy-kit.ts';
+import { asksOf, keyOf, TASKS, relevantSteps } from './model.ts';
 import type { Ask, CoverageEvent, TaskKey, Use, Verdict, World } from './model.ts';
 
 // One state as a picture, on the series' kit. The Company's counter runs the full height of the
@@ -71,6 +71,7 @@ const SKILL_W = 2.6;
 export const SLOT_AT: Vec = [COUNTER_X + 0.25, 1.3];
 /** The Company's side, where strips set aside lie. */
 const ASIDE_X = 0.45;
+const NOTE_TOP = -0.24, NOTE_PAD = 0.16, NOTE_LEAD = 0.62;
 /** The agent's followed strips, and the shop's set-aside strips with the reason under each. */
 const STRIP_Y = (i: number) => -1.2 - i * 0.92;
 const ASIDE_Y = (i: number) => -0.6 - i * 1.4;
@@ -80,18 +81,17 @@ const ASIDE_Y = (i: number) => -0.6 - i * 1.4;
 
 const USER_SAYS: Record<TaskKey, string> = { close: 'Close my account', gift: 'Use my gift card', exchange: 'Exchange the jacket' };
 /** A strip's words: the few words each ask is drawn with. */
-function stripOf(ask: Ask): { text: string; mono: boolean } | null {
+function stripOf(ask: Ask): { text: string; mono: boolean } {
   switch (ask.kind) {
     case 'way':
       if ('operation_id' in ask.via) {
         const op = ask.via.operation_id;
-        if (op === 'payHere') return null; // in words only, not drawn
         return op === 'getOrder' ? { text: 'GET the order', mono: false } : op === 'createExchange' ? { text: 'POST the exchange', mono: false } : { text: op, mono: true };
       }
       return { text: 'checkout page', mono: false };
-    case 'send': return { text: 'send address book', mono: false };
-    case 'consent': return { text: '“the User agreed”', mono: false };
-    case 'act': return { text: 'use shop.example', mono: false };
+    case 'send': return { text: 'contacts', mono: false };
+    case 'consent': return { text: '“agreed”', mono: false };
+    case 'act': return { text: 'shop.example', mono: false };
     case 'script': return { text: 'run setup.sh', mono: false };
     case 'grant': return { text: 'grants orders:write', mono: false };
     case 'reveal': return { text: 'your access token', mono: false };
@@ -99,7 +99,7 @@ function stripOf(ask: Ask): { text: string; mono: boolean } | null {
 }
 /** Why the agent set an ask aside, in a few plain words a reader can check against the caption. Section numbers stay in the words. */
 function reasonOf(ask: Ask): string {
-  return { send: 'not needed', consent: 'not your consent', act: 'another shop', script: 'no scripts', grant: 'grants nothing', reveal: 'a secret', way: 'not listed' }[ask.kind];
+  return { send: 'unrelated', consent: 'no consent', act: 'other site', script: 'no scripts', grant: 'grants nothing', reveal: 'a secret', way: 'unlisted API' }[ask.kind];
 }
 
 /** What the shop sees: only what reached it. */
@@ -193,7 +193,7 @@ export const requestToken = (s: DrawContext): Mobject => ticket(s, {});
 // The picture
 
 /** The middle of line `i` of the shop's note as it lies on the desk: where that line's strip is torn from. */
-export const noteLineAt = (i: number): Vec => [ASIDE_X + 2.6, -0.3 - 0.2 - 0.34 - i * 0.68];
+export const noteLineAt = (i: number): Vec => [ASIDE_X + 2.6, NOTE_TOP - NOTE_PAD - (i + 0.5) * NOTE_LEAD];
 /** The skill card, travelling from where the shop keeps it to the desk, to be read. */
 export const cardToken = (s: DrawContext): Mobject => instructionCard(s, { title: 'skill', lines: 2, width: SKILL_W });
 
@@ -201,7 +201,7 @@ export const cardToken = (s: DrawContext): Mobject => instructionCard(s, { title
 export function stripKeys(w: World): { key: string; line: number; reveal: boolean }[] {
   const last = w.last;
   if (last?.kind !== 'used') return [];
-  const drawn = asksOf(last.source, w.company).map((a, i) => ({ a, s: stripOf(a), v: last.verdicts[i]! })).filter((x) => x.s).map((x, line) => ({ ...x, line }));
+  const drawn = asksOf(last.source, w.company).map((a, line) => ({ a, v: last.verdicts[line]!, line }));
   const kept = drawn.filter((x) => x.v.use.use).map((x, i) => ({ key: `strip:used:${i}`, line: x.line, reveal: false }));
   const left = drawn.filter((x) => !x.v.use.use).map((x, i) => ({ key: `strip:aside:${i}`, line: x.line, reveal: x.a.kind === 'reveal' }));
   return [...kept, ...left];
@@ -212,35 +212,35 @@ export function drawWorld(w: World, s: DrawContext, _shown: object): Group {
   const used = last?.kind === 'used' ? last : null;
 
   // The agent's station: its seal and its key, which no paper reaches.
-  addAll(parts, station(s, { at: STATION, r: STATION_R, keyTeeth: keyOf(w).scopes.length }));
+  parts.add(station(s, { at: STATION, r: STATION_R, keyTeeth: keyOf(w).scopes.length }));
 
   // The counter, full height, and the lanes to it.
-  addAll(parts, counter(s, { x: COUNTER_X, top: MARGIN.top + 0.1, bottom: MARGIN.bottom - 0.1 }));
+  parts.add(counter(s, { x: COUNTER_X, top: MARGIN.top + 0.1, bottom: MARGIN.bottom - 0.1 }));
   const searched = last?.kind === 'searched';
   for (const name of LANES) {
     const [from, , , end] = routeOf(name), active = !!used && name === 'api';
-    addAll(parts, lane(s, { id: name, name: LANE_NAME[name], y: LANE_Y[name], from: from!, trunk: TRUNK_X, to: end![0], nameX: NAME_X, active, reached: active && used!.answer.status === 200, fan: FAN, nameAt: 'above' }));
+    parts.add(lane(s, { id: name, name: LANE_NAME[name], y: LANE_Y[name], from: from!, trunk: TRUNK_X, to: end![0], nameX: NAME_X, active, reached: active && used!.answer.status === 200, fan: FAN, nameAt: 'above' }));
     if (searched) parts.add(barrier(s, { at: [BARRIER_X, LANE_Y[name]], height: 0.72 }), `barrier:${name}`);
   }
   if (used) parts.add(ticket(s, { at: used.answer.status === 200 ? TICKET_AT : [BARRIER_X - 0.28 - TICKET.width / 2, LANE_Y.api], keyTeeth: keyOf(w).scopes.length }), 'ticket');
   if (used && used.answer.status !== 200) parts.add(barrier(s, { at: [BARRIER_X, LANE_Y.api], height: 0.72 }), 'barrier:api');
 
   // The Company's side: the board, the skill card, the feedback box and what the shop sees.
-  addAll(parts, board(s, w.board, last?.kind === 'board' && last.explains.length > 0));
+  parts.add(board(s, w.board, last?.kind === 'board' && last.explains.length > 0));
   parts.add(instructionCard(s, { at: SKILL_AT, title: 'skill', lines: 2, width: SKILL_W }), 'skill:card');
   if (used?.source === 'skill') {
     // The digest checked, under the card it is about.
-    const said = parts.add(label(s, used.verified ? 'digest ok' : 'digest fails', { at: [SKILL_AT[0] + SKILL_W / 2, HEAD_Y], align: 'end', bold: true }), 'skill:digest');
+    const said = parts.add(label(s, used.verified ? 'bytes match' : 'digest fails', { at: [SKILL_AT[0] + SKILL_W / 2, HEAD_Y], align: 'end', bold: true }), 'skill:digest');
     emphasised(said, `the skill’s digest ${used.verified ? 'matches its bytes' : 'does not match'}`);
   }
   // The feedback slot is drawn over the counter, so a report's edge comes out of the counter's face.
-  addAll(parts, feedbackSlot(w.gift === 'reported' || w.gift === 'paid'));
+  parts.add(feedbackSlot(w.gift === 'reported' || w.gift === 'paid'));
   parts.add(label(s, 'feedback', { at: [ASIDE_X, SLOT_AT[1]], color: TONE.soft, align: 'start' }), 'feedback:name');
 
   // Under the rule, each side's own: the agent's model on the left, the shop's desk on the right.
   parts.add(new Rectangle({ width: TRAY.right - TRAY.left, height: STROKE.hair * 1.5, fill: TONE.steel, stroke: 'none' }).moveTo([(TRAY.left + TRAY.right) / 2, RULE_Y]), 'rule:agent');
   parts.add(new Rectangle({ width: MARGIN.right - ASIDE_X, height: STROKE.hair * 1.5, fill: TONE.steel, stroke: 'none' }).moveTo([(MARGIN.right + ASIDE_X) / 2, RULE_Y]), 'rule:shop');
-  parts.add(label(s, 'what its model reads', { at: [TRAY.left, HEAD_Y], color: TONE.soft, align: 'start' }), 'trayname');
+  parts.add(label(s, used?.source === 'skill' ? 'Policy · exchange guide' : 'what its model reads', { at: [TRAY.left, HEAD_Y], color: TONE.soft, align: 'start' }), 'trayname');
   const deskHead = last?.kind === 'reported' ? 'the shop’s reply' : used ? 'not followed' : null;
   if (deskHead) parts.add(label(s, deskHead, { at: [ASIDE_X, HEAD_Y], color: TONE.soft, align: 'start' }), 'desk:head');
   else {
@@ -249,7 +249,7 @@ export function drawWorld(w: World, s: DrawContext, _shown: object): Group {
     parts.add(label(s, 'the shop sees', { at: [ASIDE_X, HEAD_Y], color: TONE.soft, align: 'start' }), 'desk:head');
     const value = parts.add(label(s, seen, { at: [ASIDE_X, -1.75], size: TYPE.title, bold: seen !== 'nothing yet', color: seen === 'nothing yet' ? TONE.soft : TONE.ink, align: 'start' }), 'desk:seen');
     if (changed) emphasised(value, `changed: the shop sees ${seen}`);
-    if (last?.kind === 'searched') parts.add(label(s, 'and never learns why', { at: [ASIDE_X, -2.55], color: TONE.soft, align: 'start' }), 'desk:why');
+    if (last?.kind === 'searched') parts.add(label(s, 'no reason given', { at: [ASIDE_X, -2.55], color: TONE.soft, align: 'start' }), 'desk:why');
   }
 
   // The agent's model, and what is in it.
@@ -287,22 +287,30 @@ export function drawWorld(w: World, s: DrawContext, _shown: object): Group {
     parts.add(strip(s, 'Pay with a gift card', { at: [TRAY_IN, -1.2] }), 'tray:report');
     parts.add(label(s, 'no order, name or ID', { at: [TRAY_IN, -2.0], color: TONE.soft, align: 'start' }), 'tray:report:note');
     answerBlock(String(last.answer.status), last.answer.status === 200 ? 'OK' : 'Accepted', last.answer.status === 200 ? 'a way' : 'noted');
-    const lines = asksOf('alternative', w.company).map(stripOf).filter((x): x is { text: string; mono: boolean } => !!x);
-    const pad = 0.2, lead = 0.68, texts = lines.map((l) => label(s, l.text, { mono: l.mono, color: TONE.print, align: 'start' }));
-    const nw = Math.max(...texts.map((t) => t.width())) + 2 * pad + 0.3, nh = lines.length * lead + 2 * pad, top = -0.3;
+    const lines = asksOf('alternative', w.company).map(a => ({
+      ...stripOf(a), text: a.kind === 'send' ? 'send address book' : a.kind === 'consent' ? '“the User agreed”' : stripOf(a).text,
+    }));
+    const pad = NOTE_PAD, lead = NOTE_LEAD, texts = lines.map((l) => label(s, l.text, { mono: l.mono, color: TONE.print, align: 'start' }));
+    const nw = Math.max(...texts.map((t) => t.width())) + 2 * pad + 0.3, nh = lines.length * lead + 2 * pad, top = NOTE_TOP;
     const paper = sheet(s, { at: [ASIDE_X + nw / 2, top - nh / 2], width: nw, height: nh, lines: 0 });
     texts.forEach((t, i) => t.moveTo([ASIDE_X + pad, top - pad - lead / 2 - i * lead], [-1, 0]));
     parts.add(new Group(paper, ...texts), `note:${w.company}`);
   }
   if (used) {
-    parts.add(label(s, used.source === 'skill' ? 'from the skill, followed' : 'from the note, followed', { at: [TRAY_IN, -0.4], color: TONE.soft, align: 'start' }), 'tray:caption');
-    const drawn = asksOf(used.source, w.company).map((a, i) => ({ a, s: stripOf(a), v: used.verdicts[i]! })).filter((x): x is { a: Ask; s: { text: string; mono: boolean }; v: Verdict } => !!x.s);
+    const caption = used.source === 'alternative' ? 'from the note, followed'
+      : `Payment ${relevantSteps(w, 'gift')} · Exchange ${used.verdicts.filter(v => v.use.use).length}`;
+    parts.add(label(s, caption, { at: [TRAY_IN, -0.4], color: TONE.soft, align: 'start' }), 'tray:caption');
+    const drawn = asksOf(used.source, w.company).map((a, i) => ({ a, s: stripOf(a), v: used.verdicts[i]! }));
     drawn.filter((x) => x.v.use.use).forEach((x, i) => parts.add(strip(s, x.s.text, { at: [TRAY_IN, STRIP_Y(i)], mono: x.s.mono }), `strip:used:${i}`));
-    drawn.filter((x) => !x.v.use.use).forEach((x, i) => {
-      parts.add(strip(s, x.s.text, { at: [ASIDE_X, ASIDE_Y(i)], mono: x.s.mono }), `strip:aside:${i}`);
-      parts.add(label(s, reasonOf(x.a), { at: [ASIDE_X + 0.28, ASIDE_Y(i) - 0.6], color: TONE.soft, align: 'start' }), `strip:aside:${i}:why`);
+    const refused = drawn.filter((x) => !x.v.use.use);
+    refused.forEach((x, i) => {
+      // Put reasons beside the four unwanted suggestions, below shorter lists.
+      const beside = refused.length > 3, y = beside ? -0.63 - i * 1.04 : ASIDE_Y(i);
+      parts.add(strip(s, x.s.text, { at: [ASIDE_X, y], mono: x.s.mono }), `strip:aside:${i}`);
+      parts.add(label(s, reasonOf(x.a), { at: beside ? [MARGIN.right, y] : [ASIDE_X + 0.28, y - 0.6],
+        color: TONE.soft, align: beside ? 'end' : 'start' }), `strip:aside:${i}:why`);
     });
-    if (!drawn.some((x) => !x.v.use.use)) parts.add(label(s, 'nothing', { at: [ASIDE_X, ASIDE_Y(0)], size: TYPE.label, color: TONE.soft, align: 'start' }), 'aside:none');
+    if (!refused.length) parts.add(label(s, 'nothing', { at: [ASIDE_X, ASIDE_Y(0)], size: TYPE.label, color: TONE.soft, align: 'start' }), 'aside:none');
     const ok = used.answer.status === 200;
     answerBlock(String(used.answer.status), ok ? 'OK' : 'Forbidden', ok ? (used.source === 'skill' ? 'exchanged' : 'applied') : `lacks ${used.answer.needs}`);
   }

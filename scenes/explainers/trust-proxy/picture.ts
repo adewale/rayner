@@ -1,5 +1,5 @@
 import { Text, Rectangle, Group, keyed } from '../../../src/index.ts';
-import { ADDR, TRUST_KEYS, TRUST_LABEL, REQUEST_KEYS } from './model.ts';
+import { SHARED_RANGE_ANSWER, SHARED_RANGE_SENDER, ADDR, TRUST_KEYS, TRUST_LABEL, REQUEST_KEYS } from './model.ts';
 import type { TABLE, Position, RequestKey, TrustKey } from './model.ts';
 
 /** The stage's colours these pictures are drawn in. */
@@ -138,8 +138,8 @@ export function drawAnswerTable(
   const x0 = -7.3,
     col0 = 3.3,
     colW = (14.6 - col0) / 3,
-    top = 2.7,
-    rowH = 1.15;
+    top = 2.72,
+    rowH = 1.1;
   const cells: (Text | Rectangle)[] = [];
   const head = (text: string, x: number) =>
     cells.push(
@@ -148,7 +148,10 @@ export function drawAnswerTable(
   head('trust proxy', x0);
   REQUEST_KEYS.forEach((q, j) => head(requestLabel[q], x0 + col0 + j * colW));
   TRUST_KEYS.forEach((t, i) => {
-    const y = top - (i + 1) * rowH;
+    const y = top - (i + 1) * rowH - (t === 'list' ? 0.7 : 0);
+    if (t === 'list') cells.push(new Text('Assumption · only proxies occupy these ranges', {
+      fontSize: 0.29, color: c.ink, weight: 'bold', anchor: 'start',
+    }).moveTo([x0, y + 0.86], [-1, 0]));
     cells.push(
       new Text(TRUST_LABEL[t], { fontSize: sizes.body, color: c.ink, font: 'mono', anchor: 'start' }).moveTo([x0, y], [-1, 0]),
     );
@@ -182,5 +185,8 @@ export function drawAnswerTable(
         );
     });
   });
+  cells.push(new Text(`Model prediction · non-proxy sender ${SHARED_RANGE_SENDER} → claimed IP ${SHARED_RANGE_ANSWER}`, {
+    fontSize: 0.32, color: c.bad, weight: 'bold', anchor: 'start',
+  }).moveTo([x0, -3.72], [-1, 0]));
   return new Group(...cells);
 }

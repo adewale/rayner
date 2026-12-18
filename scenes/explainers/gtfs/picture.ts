@@ -3,7 +3,7 @@
 // stage colours, so the scene reads as its steps.
 import { Text, Group, Rectangle, keyed } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { card } from '../../../explain/drawing.ts';
 import { clock, headwayWords, shortDate, stopTimesOf, weekday } from './model.ts';
 import type { Feed, GtfsDate, StopDay, WeekGrid } from './model.ts';

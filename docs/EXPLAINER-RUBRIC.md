@@ -6,6 +6,10 @@ Read the explanation straight through. Take away the questions, quizzes and invi
 
 Pause at the turning point. Can the reader tell what changed, what stayed fixed and why the result follows? Try the same step with motion reduced. If a colour or movement carries the only clue, name the relevant relationship in the caption or picture description.
 
+Try telling the ending with different numbers. In reservoir sampling, naming tonight’s winner leaves the hard part unexplained. After call N, the newcomer has a 1/N chance. Each earlier caller had a 1/(N−1) chance and keeps it with probability (N−1)/N. Both routes give 1/N, even if another call comes in. For a different subject, look for the conclusion that survives a change of example and the assumption that makes it hold.
+
+Compare the two readings of the same page. In **Read as essay**, cover the pictures once and look for a missing reason between paragraphs. Then uncover them. Which inference is now easier to make? In the player, stop just before the decisive change. Does the motion let you follow the cause, or do you have to wait until it ends to learn what happened? Use your answers to edit the story. These are editorial judgments.
+
 ## Two judgments before editing
 
 Name the reader and the knowledge the opening can assume. Read the published piece before its notes. Retell it in three sentences. What was the situation? What happened that explains it? What can the reader now see that was hard to see at first? Point to the exact sentence or picture that makes each connection.
@@ -47,7 +51,35 @@ In the [54 three-way comparisons](https://github.com/adewale/rayner/tree/main/be
 
 **Then make an editorial judgment.** Which version made the decisive relationship easiest to see? A slider might reveal the boundary more clearly than a sequence of stops. A fixed reference beside a moving shape might explain more than free exploration. Keep the smallest device that helps the reader make the inference. These are review questions, with no new scoring categories or mandatory controls.
 
-### Why these questions
+### What did movement add?
+
+Keep the words, evidence, comparisons and available choices equal across presentations. A sequence of stills that omits the crucial intermediate state gives motion an unfair advantage. Try a still with that state restored. Then let the reader manipulate it. Which inference became easier at each change?
+
+Try hiding the overview. If a reader now loses where they are, what fraction of the whole they see or how their action affects the larger system, the overview has a job. Check that both pictures pick out the same entity at the same instant and that the zoom or reference frame is intelligible. These are editorial prompts, never build conditions.
+
+See [the research and worked examples](evidence/reading-and-motion.md).
+
+## Measuring Rayner’s central claim
+
+Can an author explain a system through a program, keep the explanation grounded in the supplied model and let readers inspect and revisit the reasoning? Does the player help enough to justify the author’s work? Record results alongside the two editorial profiles above. Keep defects, untested claims and editorial preferences separate.
+
+**Set up a fair comparison.** Fix the reader, question, model, independent checks, important intermediate state and a fresh case before building. Write the argument first. Give ordinary web code and Rayner the same inputs, evidence and opportunity to use whichever pictures work best. Let a still page compete. Record what each actually supports. Read the arguments blind where possible, then evaluate the working presentations separately. Rotate order. Report the number of subjects, readers, ties and missing observations. Repeated model reviews are judgments about artifacts, not a study of learning.
+
+| Question | What to measure on the same task |
+| --- | --- |
+| Is the model internally consistent? | Name invariants, legal and refused operations, initial and terminal conditions. Count states and transitions checked against the stated scope. Replay identical inputs and compare intermediate states. Report where enumeration ends and sampling starts. |
+| Does the explanation follow the supplied model? | List consequential claims and their witnesses. For each, compare the recorded operation and states with the displayed value, picture, description and relevant motion. Report covered, contradicted and unchecked claims separately. Change a caption, swap an entity and perturb a transition independently. Which defects survive? |
+| How much does an author have to do? | Count concepts learned, decisions supplied, repeated facts and manual synchronisation. Include setup, shared helpers and verification separately. Record observed time and assistance only when actually measured. |
+| How much does a revision disturb? | Change one assumption, insert a pause, then exchange one picture. Count independent edits and unintended changes. Recheck the unaffected reasoning, old links and model evidence. |
+| Can the representation carry the argument? | Identify the decisive relationship in the strongest bespoke version. Check whether the same thing stays identifiable across views, motion, reduced motion, scrubbing and direct links. Name any lost capability or private engine work. |
+| Does it help a reader reason? | On a new case ask for both outcome and reason. Score the mechanism separately from recall. Check later transfer without the original picture where feasible. Without reader observations, record this as unknown. |
+| What did the player earn? | Compare the specific inference, revision effort and reader results with the tested web version. Remove the motion or second picture once. Record what becomes harder, stays equally clear, or improves. A simpler page may win. |
+
+**Keep the boundary explicit.** Rayner can replay a trace and check specified relationships. No automatic inference about unrestricted prose follows from a successful replay. An internally consistent model can omit a crucial real-world condition. Checking applicability calls for independent observations, measurements or derivations with their scope stated. The script’s existing `Grounding` field records external model evidence. It answers a different question from whether the story follows that model.
+
+In [Hanoi](https://github.com/adewale/rayner/blob/main/docs/evidence/hanoi.md), a valid solution ending on C once passed all eight local tests with a deliberately incorrect caption that named A as the goal. Reversing those roles is a useful test of grounding. Adding a fourth peg tests the scope of the argument. Deciding when to introduce the map is an editorial choice. None of these questions requires a new authoring field or a mandatory quiz.
+
+## Why these questions
 
 - [Schwartz and Bransford](https://aaalab.stanford.edu/papers/time_for_telling.pdf) had students differentiate cases before instruction, then predict outcomes on a later problem. Give the reader a difference worth explaining before naming the rule.
 - [Chi and colleagues](https://doi.org/10.1207/s15516709cog1803_3) prompted students to explain a text to themselves. Use self-explanation to locate a missing inference, then supply that bridge in the story.

@@ -1,7 +1,7 @@
 import { route, TYPE } from '../../../explain/drawing.ts';
 import { Group, Text, Rectangle, Arrow, CurvedArrow, Line, Circle, keyed } from '../../../src/index.ts';
 import type { Mobject, Vec, Box } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { CONTROLS, FROTHER, coffee, coffeeWithFrother, boxed, byHand, flatten, activeStates, chartCounts, flatCounts } from './model.ts';
 import type { StateNode, FlatMachine, playerRun } from './model.ts';
 
@@ -436,7 +436,14 @@ export function coffeePicture(s: DrawContext, f: Fit, mode: CoffeeMode, look: Lo
   }
   const n = mode === 'plain' ? { states: places.size, transitions: arrows.length } : mode === 'flat' ? flatCounts(flatten(byHand(chart, FORGOT, 'POWER_OFF'))) : chartCounts(chart);
   const kind = mode === 'plain' ? 'State machine' : mode === 'flat' ? 'Flat' : 'Statechart';
-  if (mode !== 'question') parts.push(note(s, f, lay.bounds, `${kind}: ${counted(n)}`));
+  if (mode === 'frother') {
+    const total = flatten(chart).states.length;
+    const regions = chart.children!.find(c => c.id === 'on')!.children!;
+    const factors = regions.map(region => region.children!.length).join(' × ');
+    const counts = `${n.states} boxes · ${factors} active pairs + off = ${total} configurations`;
+    parts.push(note(s, f, lay.bounds, counts));
+    words.push(counts);
+  } else if (mode !== 'question') parts.push(note(s, f, lay.bounds, `${kind}: ${counted(n)}`));
   if (mode === 'chart' || mode === 'frother') {
     // Live states must read without a tour after a press. Geometry keeps its keys for choreography.
     for (const part of parts) if (part instanceof Text) part.scale(TYPE.small / part.fontSize);

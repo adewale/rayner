@@ -1,12 +1,22 @@
 # Reference
 
-[The tutorial](TUTORIAL.md) builds a two-step explanation of JavaScript sorting, and [writing your own explainer](WRITING.md) writes one from `rayner init --blank`, with what `check` prints at each stage; the [feature index](FEATURE-TOUR.md) points from each authoring feature to the code it takes and an explainer that uses it. [Publishing](PUBLISHING.md) covers hosting and embedding a page.
+[The tutorial](TUTORIAL.md) builds an explanation of JavaScript sorting, and [writing your own explainer](WRITING.md) writes one from `rayner init --blank`, with what `check` prints at each stage; the [feature index](FEATURE-TOUR.md) points from each authoring feature to the code it takes and an explainer that uses it. [Publishing](PUBLISHING.md) covers hosting and embedding a page.
 
 This page covers the explainer layer: the stage, diagrams, checks, the command line and the page. The engine underneath has its own guides, and [the engine map](ENGINE.md) lists them by module, states the five invariants the checks below enforce, and defines the three records (trace, evidence and receipt) these pages refer to.
 
 Words used throughout: a **setting** is a choice a scene declares (an id, a label and options); a **scenario** is one value for every setting. A **step** is a named section of the scene, and its **resting picture** is what the step leaves on screen: the picture a reader looks at while reading the caption. The **stage** is the 16 × 9 drawing area. Code and JSON use the same word (`scenario`, `scenarios` in reports). Code calls the frame that shows it a step's `frame1`, its last.
 
 **Options.** Every function and verb takes its options as one typed object, and TypeScript refuses a key it does not take or a value of the wrong type, so nothing checks those again at run time. At run time a call checks only what a type cannot say: a colour that must be a hex colour, a size that must be a finite number above 0, a name that must be one of a list (a style, an event), a key that must be unique. It throws a `RangeError` for each, before it draws anything. `stage()`, `card()` and `code()` follow this rule, as do the stage's verbs that build on them.
+
+## Three parts of an explanation
+
+| Author's decision | Start with | Reach for this when needed |
+| --- | --- | --- |
+| What can happen? | A pure function and ordinary TypeScript data | `rayner/model` for typed event rules (`satisfies Model<State, Event>`), `refuse`, `isRefusal` and narrowing with `having` |
+| What does the reader need to understand next? | `explain` and its `narrative(say)` callback | `setting` for controlled variations. These two functions are all the runtime exports of `rayner/explain`. |
+| What can the reader see from here? | An example or a function of state | `rayner/drawing` for `Representation`, `DrawContext`, diagrams and optional motion. The underlying primitives live in `rayner`. |
+
+**Migrating imports.** Keep `explain` and `setting` where they are. Move the three model helpers above and their types to `rayner/model`. Move `Diagram`, `mermaid`, `regionBox`, specialist `Machine` and the corresponding drawing and transition types to `rayner/drawing`. Snapshot loaders use `DiagramResolver` and `SnapshotStore` from `rayner/testing`. Prefer contextual typing for individual diagram options. See [a model](../scenes/tutorial/hanoi/model.ts) and [one of its representations](../scenes/tutorial/hanoi/rhythm.ts).
 
 ## A first explanation
 
@@ -37,13 +47,35 @@ Use `draw` to select the pictures that belong together. Rayner keeps recurring d
 
 If a drawing needs a text measurement while the narrative runs, `this.drawing` provides the drawing context. A custom event transition can take that context as its third argument. These let a layout use the same measurements as its pictures.
 
+### Observations as pictures
+
+A draw function can return ordinary facts. For example, `const capacity = ({ used }: { used: number }) => ({ Free: 3 - used, Full: used === 3 })`. In a test, call `capacity({ used: 1 })` and check for two free places. In the explanation, use `model: () => ({ used: 1 }), draw: capacity`. A later `change: { used: 3 }` changes both readings. The recorded model still has just one field, `used`.
+
+Return a nonempty record of named strings, finite numbers or booleans for a single automatic table. Field names are both reader labels and identities. Combine several readings into one record when they belong on the same table. Split large readings across stops. If a fact needs a position, return a record of freshly drawn parts instead. For example, `return { frame, panel, ...(locked && { bolt }) }`. Stable names follow the parts through movement, addition and removal, even if the order changes. Name an entity for what it is, not its position or its current value. A part can belong to only one parent. A complete drawing still works.
+
+For a controlled comparison, name the cases and give each the same named facts. Rayner aligns the rows by name, labels the columns and describes each value with its case. Keep the common inputs fixed. For example, with a state containing a seat count `used`, compare two room capacities.
+
+```ts
+const seats = (used: number, capacity: number) => ({ Used: used, Free: capacity - used });
+const rooms = ({ used }: { used: number }) => ({
+  Small: seats(used, 3),
+  Large: seats(used, 5),
+});
+```
+
+Give a single stop `draw: rooms` to introduce the comparison. A subsequent `change: { used: 2 }` updates both columns. Selecting a different drawing retires the table. Two cases must have the same field names, even if insertion order differs. Rayner rejects empty, mixed or oversized comparisons. For a comparison with custom placement or a highlighted row, use `card`.
+
+Use a geometry test for geometry and a model test for the underlying claim. A perfectly consistent drawing of an incorrect rule is still incorrect.
+
 ### Custom representations
 
-`Representation<S, E, Sh>` from `rayner/explain` groups `draw(state, drawing, shown)`, optional `describe(state, shown)` and optional `animation`. Only the state type is required. Objects and ordinary functions can appear together in a model's `draw` list. A local `example` accepts one drawing. A description on the selection speaks for the group. Otherwise Rayner uses each representation's own description or its visible labels.
+`Representation<S, E, Sh>` from `rayner/drawing` groups `draw(state, drawing, shown)`, optional `describe(state, shown)` and optional `animation`. Only the state type is required. Objects and ordinary functions can appear together in a model's `draw` list. A local `example` accepts one drawing. A description on the selection speaks for the group. Otherwise Rayner uses each representation's own description or its visible labels.
 
 `AnimationPolicy<S, E>` supplies `transition(parts, change, drawing)` for discrete events. Return an engine animation or group. Omit the policy for the usual keyed movement. A story-wide transition still works for one drawing. Choose one owner for its transition. See [Composing representations](VIEWS.md#composing-representations).
 
 For a one-off engine effect on a local observation, the optional asynchronous `render({ drawing, keep, play })` runs inside that stop after the words are recorded. Use `keep` to register native artwork for description and `play` for engine animations. It must finish without returning content. Put repeatable model pictures in `draw` so that Rayner can redraw them from a state and check them. The narrative itself stays synchronous.
+
+For specialist artwork only, `rayner/testing` exposes `studio(this)` to reach the running scene and stage and `measure(this, read, tell)` to await an engine measurement before recording the synchronous story. Font Metrics, Lantern and Pen and Pencil need measurements. Ordinary observations need neither hook.
 
 ## Scene
 
@@ -126,7 +158,7 @@ export default class Bucket extends Scene {
 ```
 
 - Initialize required fields before the first frame. With settings use `model: options => start(Number(options.disks))`. Rayner validates the model and presentation as JSON before handing frame zero to the sink.
-- A scene whose state changes shape by chapter types it honestly: a union of the shapes (a discriminant such as `chapter`, or keys only one shape has), or one record whose per-chapter parts are optional. A draw of one chapter narrows with a check of its own, or with `having(state, ...keys)` from `rayner/explain`, which returns the state typed as the shapes that hold those keys (optional parts made present) and throws a `TypeError` for a state that lacks one. The same works for an optional part of what is shown: `having(sh, 'flow').flow`. `rayner check` draws every view from other steps' states and counts a draw that throws on a state of another shape as one that reads its state ([checks](#checks)), so a narrowing that throws is what it expects.
+- A scene whose state changes shape by chapter types it honestly: a union of the shapes (a discriminant such as `chapter`, or keys only one shape has), or one record whose per-chapter parts are optional. A draw of one chapter narrows with a check of its own, or with `having(state, ...keys)` from `rayner/model`, which returns the state typed as the shapes that hold those keys (optional parts made present) and throws a `TypeError` for a state that lacks one. The same works for an optional part of what is shown: `having(sh, 'flow').flow`. `rayner check` draws every view from other steps' states and counts a draw that throws on a state of another shape as one that reads its state ([checks](#checks)), so a narrowing that throws is what it expects.
 - A machine's state type is the scene's model type. A machine that drives one chapter of a union narrows in `next` and in its transitions: `next: (st, e) => roundNext(having(st, 'pick'), e)`.
 - Start with `narrative(say) { … }`. For a non-empty record of named strings, numbers or booleans, omit `draw` and the stage makes a card with one row per field in JavaScript enumeration order. Consecutive cards on the same path share a width and top edge. Keep fields in order and append new rows below them to leave existing values in place. Field names and text values must contain visible text. When a card would run past the stage, the stage wraps long text values at spaces. The recorded field and its description stay whole. If a word cannot fit or the wrapped card needs too many lines, split the step or supply `draw(state, context)`. Supply `draw` for arrays, nested data or a different layout. Both paths use the same recorded local input, redraw checks and description machinery. The [sorting tutorial](TUTORIAL.md) shows the default.
 - For one continuous picture, put `draw(state, context, shown)` on the first step or on `explain`. Omit `draw` on later steps to keep the picture. Initialize the model on the scene. Each step can replace `state`, `shown` or both. Missing fields keep their previous values. The trace records the model in `before` and `after`. A shared `describe(state)` can put geometry into words. [Example](DOMAIN-MODEL.md#state-presentation-and-a-picture)
@@ -274,7 +306,7 @@ The drawing kit's `described` gives a custom component its own words wherever it
 Within a step, the stage's actions (`s.show`, `s.card`, `s.code`, `s.note`, `s.action`, `s.clearOverlays`, `s.clear`, `s.focus`, `s.carry` and `s.sketch`), a diagram's `reveal`, `walk`, `enlarge`, `morph` and `hide`, and a machine's `send` and `sendSequence` each return an action (type `Action<T>` from `rayner/testing`): an animation that is also a promise of what the verb gives, `T`, such as the card, the diagram, or nothing (it has the promise's `then`, which is what `await` calls).
 
 - `await` it and it plays itself: one play for each of its beats, each rounded to whole frames. A walk is several beats: its token fades in, moves hop by hop, and fades out.
-- Hand it to `play()`, a `Succession`, an `AnimationGroup` or a `LaggedStart` and it plays there instead, its beats one after another inside that play.
+- Hand it to `play()`, a `Succession` or an `AnimationGroup` and it plays there instead, its beats one after another inside that play.
 
 A play’s `runTime` stretches the whole action. Set the duration on an individual action when you want a shorter movement alongside a longer one.
 
@@ -346,7 +378,7 @@ A card or code panel is a picture of values: it is built once, with what it mark
 | `width`, `fitHeight` | A fixed width, so a panel drawn from state keeps its size as its values or lines change; in a box, shrink code to fit the box's height too |
 | `panel: false` | A card with no panel or padding, for values written inside a drawing (`ring-buffer`'s head, tail and length inside its ring; `token-bucket`'s balance) |
 
-Both are native `Group`s and describe themselves wherever they are drawn, a view's current picture included ([views](VIEWS.md#cards-code-annotations-and-notes-from-state)). `describe()` returns those words, a `Description` (`{ what, parts, blank? }`, each part a `DescriptionPart`: `{ name, mark?, dimmed? }`, both types from `rayner/explain`), for a test: a card's rows by label and value, its lit row with the mark's word; a code panel's lines, the lit, added and removed ones named. The drawing kit builds them: `card(s, rows, options)` and `code(s, lines, options)` from `rayner/drawing` return one in the stage's colours, placed as the stage places it (`at: 'start' | 'end'` and a card's field order follow `s.direction`), for a view's draw. `s.card` and `s.code` build with them and enter the panel, faded in and kept; a test holds the two to the same picture and words. `rayner/drawing` exports `Card` and `CodeBlock`, beside the `card` and `code` that make them, as types only, with `CardRow`, `CardOptions`, `CodeBlockOptions` and `LineMark`, for a view's type (`View<Card>`) or a panel's parts (`card.values` and `card.labels`, each row's value and label `Text` by the row's label; `block.code`): a scene builds one with the kit, never with `new`. Each has its `panel`, the rectangle behind it, and its `bar`, the lit bar; a code panel's `marks` are its added and removed bars, each a `LineMark`, `{ line, kind, mob }`. A card's rows are `CardRow`s: a label and its value, or with `columns` a value per column or one that spans them.
+Both are native `Group`s and describe themselves wherever they are drawn, a view's current picture included ([views](VIEWS.md#cards-code-annotations-and-notes-from-state)). `describe()` returns those words, a `Description` (`{ what, parts, blank? }`, each part a `DescriptionPart`: `{ name, mark?, dimmed? }`, both types from `rayner/drawing`), for a test: a card's rows by label and value, its lit row with the mark's word; a code panel's lines, the lit, added and removed ones named. The drawing kit builds them: `card(s, rows, options)` and `code(s, lines, options)` from `rayner/drawing` return one in the stage's colours, placed as the stage places it (`at: 'start' | 'end'` and a card's field order follow `s.direction`), for a view's draw. `s.card` and `s.code` build with them and enter the panel, faded in and kept; a test holds the two to the same picture and words. `rayner/drawing` exports `Card` and `CodeBlock`, beside the `card` and `code` that make them, as types only, with `CardRow`, `CardOptions`, `CodeBlockOptions` and `LineMark`, for a view's type (`View<Card>`) or a panel's parts (`card.values` and `card.labels`, each row's value and label `Text` by the row's label; `block.code`): a scene builds one with the kit, never with `new`. Each has its `panel`, the rectangle behind it, and its `bar`, the lit bar; a code panel's `marks` are its added and removed bars, each a `LineMark`, `{ line, kind, mob }`. A card's rows are `CardRow`s: a label and its value, or with `columns` a value per column or one that spans them.
 
 `CodeBlock` is a panel around the engine's `Code` (from `rayner`), which is plain highlighted code text with keyed lines and spans, and no panel or stage colours. Use `Code` itself for `TransformDiff`, a token's span, or a layout of your own; use `code(s, …)` or `s.code` for code on the stage, with a title, a lit bar or diff marks, that describes itself.
 
@@ -375,17 +407,17 @@ A row gives one value per column, or one value that spans them all (Requests abo
 - then what the picture shows, positionally: its text, rows or items, and what it measures or points at (a callout's target, a dimension's ends, a pin's point);
 - then one options object: `at` is where the picture stands, `size` its text size, `key` its address.
 
-Use `stage.drawing` inside a scene, or `drawContext({ palette, direction, lang, shaping })` from `rayner/drawing` to draw a picture on its own. The defaults are left-to-right, English and the embedded faces. Rayner captures this context and passes it as the second argument on every redraw. If the stage later adopts a diagram’s palette, newly created views can use the new context and existing views keep their original colours. A native view can draw directly from its model and shown inputs.
+Use `stage.drawing` inside a scene, or `drawContext({ palette, direction, lang, shaping })` from `rayner/drawing` to draw a picture on its own. Calling `drawContext()` with no options uses the same Nord palette as the default stage, left-to-right layout, English and the embedded faces. Rayner captures this context and passes it as the second argument on every redraw. If the stage later adopts a diagram’s palette, newly created views can use the new context and existing views keep their original colours. A native view can draw directly from its model and shown inputs.
 
 A function whose parts are keyed (`table`, `stat`, `flow`, `bars`, `legend`, `plate`) requires `key`, so two of one kind on a stage never collide. `tile`, `callout`, `dimension` and `pin` take `key` optionally, and key the composite and its parts (the last column) only when given it. A keyed picture keys its parts under its own key, so a scene addresses a part by key (`find`, matching, a choreography's `c.from`), never by a child index. A single part, `label` or `connector`, takes no `key`: it and any mobject a scene draws itself is keyed with `keyed(m, key)` from `rayner`, the one way to key a part, which returns `m`. `m.key` is read-only, and an empty key is refused with a `RangeError`.
 
 ```ts
-import { MARGIN, TYPE, addAll, connector, keyedParts, label, tile, tones } from 'rayner/drawing';
+import { MARGIN, TYPE, connector, keyedParts, label, tile } from 'rayner/drawing';
 
 await s.action({ add: (st, drawing) => {
-  const parts = keyedParts(), t = tones(drawing);
-  parts.add(label(drawing, 'Newest first', { at: [MARGIN.left, 2], color: t.soft, align: 'start' }), 'heading');
-  st.slots.forEach((item, i) => addAll(parts, tile(drawing, item, { at: [-4 + 2.6 * i, 0.4], width: 2, raised: true, size: TYPE.small, key: `slot:${item}`, active: item === st.used })));
+  const parts = keyedParts();
+  parts.add(label(drawing, 'Newest first', { at: [MARGIN.left, 2], color: drawing.look.soft, align: 'start' }), 'heading');
+  st.slots.forEach((item, i) => parts.add(tile(drawing, item, { at: [-4 + 2.6 * i, 0.4], width: 2, raised: true, size: TYPE.small, key: `slot:${item}`, active: item === st.used }).children));
   parts.add(connector(drawing, [[-5.3, -0.8], [5.3, -0.8]]), 'shelf');
   parts.add(label(drawing, st.verdict, { at: [0, -2.2], size: TYPE.title, bold: true }), 'verdict');
   return parts.group();
@@ -405,14 +437,13 @@ Each slot is keyed by its item, so Rayner slides an item to its new slot instead
 | `MARGIN` | `{ left: -7.65, right: 7.65, top: 4.15, bottom: -4.15 }` | Where text may go on a stage with `heading: false`; with a heading, lay text into `regionBox('main')` |
 | `PLATE_HEIGHT` | 0.84 | The height of a plate or a raised tile around one line of `TYPE.small` or `TYPE.label` |
 
-**Colours by role.** `tones(s)` gives the stage's [look](#colours) by the one job each colour does, as a `Tones`: `ground` (the paper; plates are this colour), `ink` (words, and whatever is in use), `soft` (secondary words), `idle` (lines and slots not in use; never words), `raised` (the body of a box or panel), `rule` (hairlines), `accent` (the one thing the step is about), and `good` and `bad` for an outcome a caption calls passed or refused. They follow the stage's style and palette.
+**Colours by role.** Read the [look](#colours) from the drawing context. Use `drawing.look.ink` for text and active lines, `soft` for secondary text and `muted` for idle lines. Use `paper` for the background and opaque plates, `raised` for panel surfaces and `rule` for separators. Mark the focus with `emphasis`. Reserve `good` and `bad` for outcomes the caption identifies as accepted or refused.
 
 **The parts.**
 
 | Function | Draws | Keyed parts |
 | --- | --- | --- |
-| `keyedParts()` | A picture built from keyed parts, a `Parts`: `add(m, key)` keys `m`, keeps it in order and returns it, `group()` returns the parts as one Group. A key added twice is refused at the `add` that repeats it | |
-| `addAll(parts, composite)` | Adds a composite's parts, each already keyed, to a `keyedParts()` collector by their own keys: a list (as `plate` returns) or a keyed composite's children (a keyed `tile`'s box and label), leaving the composite itself out. A part with no key is refused | |
+| `keyedParts()` | Returns a `Parts` collector. Add parts in paint order. `parts.add(m, key)` names and returns one part. `parts.add(list)` uses each item’s existing key. Missing and duplicate keys fail at the call. `parts.group()` returns the assembled picture. | |
 | `emphasised(m, as)` | Marks `m` as emphasis, `as` the words for what it shows (`'outlined: the full slot'`), so the phone's tour and the descriptions find the mark where it is drawn; `null` takes the mark off. Returns `m` ([emphasis](#the-phones-opening-emphasis-and-review-subjects)) | |
 | `described(m, self => description)` | Gives `m` a [`Description`](#card-and-codeblock) for the whole component and returns `m`. Supply its `what` and its `parts` in reading order. Read mutable fields and children through `self` so each copy reports what it shows | |
 | `label(s, text, { at, size, color, bold, mono, align })` | One line of words, the way a scene draws words: `text` (a string or a number) in the stage's ink unless given a `color`, in Inter or, with `mono`, JetBrains Mono, bold with `bold`, at `size` units (default `TYPE.small`; use `TYPE`'s sizes). `at` is the middle, start or end of the line (`align`: `'middle'`, the default, `'start'` or `'end'`) at its vertical centre. A size under `TYPE.small` is a `RangeError`, whatever the picture's close-ups would show. Returns an unkeyed `Text` whose `width()` is its measured width; key it with `keyed()`. `LabelOptions` names its options | |
@@ -424,7 +455,7 @@ Each slot is keyed by its item, so Rayner slides an item to its new slot instead
 | `stat(s, title, value, { at, key })` | A title over a large value | `key:title`, `key:value` |
 | `flow(s, names, { at, key })` | Named steps in boxes of one size, on a row centred at `at`, joined by arrows; long names wrap | each box `key:i` (`key:i:box`, `key:i:label`, a wrapped name's lines `key:i:label:j`), the arrow into it `key:i:arrow` |
 | `bars(s, rows, maximum, { at, key })` | Bars on one scale with aligned starts; `at` is the first row's centre line, its x shifting the layout (at 0 the bars start at x = −4). Each row is `{ label, value, display }`. A `RangeError` refuses a `maximum` that is not a finite number above 0, and a `value` that is not from 0 to `maximum` | `key:i:label`, `key:i:track`, `key:i:bar`, `key:i:value` |
-| `callout(s, target, text, { side, gap, color, size, key })` | Words beside a point, box or mobject with a leader line, on the stage's paper; `side` is a `Side` from `rayner/explain`, as a diagram note's is. Described by its words | `key:line`, `key:dot`, `key:backing`, `key:text` |
+| `callout(s, target, text, { side, gap, color, size, key })` | Words beside a point, box or mobject with a leader line, on the stage's paper; `side` is a `Side` from `rayner/drawing`, as a diagram note's is. Described by its words | `key:line`, `key:dot`, `key:backing`, `key:text` |
 | `dimension(s, a, b, label, { offset, color, size, key })` | A dimension line from `a` to `b` with ticks, arrowheads and `label`, set off by `offset`, in the look's emphasis. Describes itself, “A dimension line marked …” | `key:extension:start`, `key:extension:end`, `key:line`, `key:arrow:start`, `key:arrow:end`, `key:backing`, `key:text` |
 | `pin(s, point, { label, color, size, side, key })` | A pin stuck in at `point`, with an optional label to the head's `side` (`'right'` by default, or `'left'`). Describes itself, “A pin marked …”. `great-circle` pins its two cities on the globe | `key:needle`, `key:head`, `key:label` |
 | `legend(s, items, { at, size, stack, gap, key })` | Swatches with words: each item, a `LegendItem` `{ label, fill?, stroke?, dashed?, name? }`, is a filled square, a short line or an outlined square (`fill: 'none'`), then its label in the look's ink. Entries stack in a column (`stack: 'column'`, the default) or sit in a row (`'row'`), the first starting at `at`. An empty list, a repeated label, an entry with no words or with no swatch is refused. Describes itself as its pairs, “Key: purple fill, cat’s bits; dashed blue line, the browser”, naming each colour by its nearest plain name or the item's `name`, so a caption's colour word is said on the stage (`bloom-filter`, `wcag-map`, `trust-proxy`) | each entry `key:<label>`, its swatch `key:<label>:swatch` and words `key:<label>:text` |
@@ -447,7 +478,7 @@ const rows = dict.entries.map((e, i) => ({ key: `e${i}`, cells: [i, e.key ?? '�
 table(s, ['Entry', 'Key', 'Value'], rows, { key: 'dict-entries' }); // dict-entries:e0:Key is entry 0's key, in every picture
 ```
 
-A keyed `tile` is one `Group`, its box and label inside it; `plate` returns its parts as a list. Add either to a picture with `addAll(parts, ...)` when a transition should replace the words and move the box apart, since a [choreography](MACHINES.md) addresses a picture's outermost keyed parts; add a keyed tile with `parts.add(tile, key)` to move it whole.
+Use `parts.add(plate(...))` for a list of keyed parts. A keyed tile groups its box and label. Use `parts.add(tile(...).children)` to move the box and replace the label independently, or `parts.add(tile(...), key)` to move the whole tile. A [choreography](MACHINES.md) addresses the outermost keyed parts.
 
 #### Transitions in beats
 
@@ -536,10 +567,10 @@ const d = await s.show({ source: 'graph LR\nA --> B', style: 'nord' }, { box: 'm
 
 The diagram spec accepts `lettering: 'natural'` to measure the active requested faces before layout and preserve label proportions. Without it, labels fit the captured widths. Natural capture uses Agentic Mermaid's public host-measurement hook; the snapshot records the font and measurement identity. Refresh with `rayner snapshots scene.ts` after changing the face, requested cuts or measurement inputs. [Diagram measurements](LETTERING.md#diagram-measurements) covers setup and compatibility.
 
-**Building a source.** `mermaid` from `rayner/explain` builds the parts of a source the collection kept writing by hand, and refuses at the line that builds it what capture would refuse later:
+**Building a source.** `mermaid` from `rayner/drawing` builds the parts of a source the collection kept writing by hand, and refuses at the line that builds it what capture would refuse later:
 
 ```ts
-import { mermaid } from 'rayner/explain';
+import { mermaid } from 'rayner/drawing';
 const source = mermaid.pie(slices.filter((s) => s.value > 0), {
   title: 'One page of int rows', showData: true,
   config: { pie: { textPosition: 0.72 }, themeVariables: { pie1: '#d9480f' } },
@@ -552,7 +583,7 @@ const source = mermaid.pie(slices.filter((s) => s.value > 0), {
 
 `reveal`, `walk`, `enlarge`, `morph` and `hide` are [actions](#actions): await one, or play it with others. `morph` reads the next diagram's layout when it is called, and a `play()` waits for that.
 
-To measure a diagram before anything is drawn, lay it out without `s.show`: `await Diagram.measure(scene, spec, { box })` is the diagram `s.show` would build, laid out from the scene's snapshots but not yet on stage (`pen-and-pencil` reads its marks this way). A tool that binds snapshots itself passes a `DiagramResolver`, which lays out a spec as its snapshot, to `describeExplainer`'s `snapshots`.
+A specialist can measure a detached diagram before drawing it. `await Diagram.measure(scene, spec, { box })` is the diagram `s.show` would build, laid out from the scene's snapshots but not yet on stage (`pen-and-pencil` reads its marks this way). Its `.picture()` includes all prepared parts. Font Metrics uses the same measurement for its diagram and its state. A tool that binds snapshots itself passes a `DiagramResolver`, which lays out a spec as its snapshot, to `describeExplainer`'s `snapshots`.
 
 | Method | What it does |
 | --- | --- |
@@ -618,16 +649,16 @@ Hand drawing is still justified when position itself carries meaning that a layo
 
 ## Engine features
 
-These are the engine's own features, imported from `rayner` (views and machines from `rayner/explain`) and used beside the helpers. Each guide explains one feature and ends with "In the explainers", what the scenes named here do with it; [the engine map](ENGINE.md) lists the guides by module. What you draw with them is a native drawing: keep it with `s.keep` or `s.present`, with `describe` when it has no text of its own ([stage](#stage)).
+These are the engine's own features, imported from `rayner` (machines from `rayner/drawing`) and used beside the helpers. Each guide explains one feature and ends with "In the explainers", what the scenes named here do with it; [the engine map](ENGINE.md) lists the guides by module. What you draw with them is a native drawing: keep it with `s.keep` or `s.present`, with `describe` when it has no text of its own ([stage](#stage)).
 
 <!-- generated from test/public-names.json by `node tools/repo/public-names.ts --write`: engine features -->
 | Feature | What a scene uses | Guide | Used by |
 | --- | --- | --- | --- |
 | Matching transforms | `new Transform(a, b, { match })`: `'text'`, `'shapes'` (`shapeKey()`), `'key'` or `{ by: 'key', text, unkeyed, fallback }` (keyed components), or your own key; `summary()`, `pairs`, `removed`, `added` | [Matching](MATCHING.md) | `match: 'text'`: `exgit`, `float-sum`, `ring-buffer`, `trust-proxy`; `match: 'shapes'`: `exgit`, `glyph`; `match: 'key'`: `periodic-groups`, `ring-buffer`, `statecharts`, `string-length`; `summary()`: `glyph` |
 | Diff-driven code morph | `new TransformDiff(before, after, { hunks })` and its `plan`; `diffLines`, `parseUnifiedDiff` for hunks | [Diff-driven](MATCHING.md#diff-driven) | `TransformDiff`: `unified-diff`; `hunks`: `unified-diff`; `diffLines`: `ical-recurrence`, `unified-diff`; `parseUnifiedDiff`: `unified-diff` |
-| Emphasis that stays | `SurroundingRectangle`, `Cross`, `Brace`, `BraceLabel`, `Circumscribe({ keep: true })` | [Emphasis](EMPHASIS.md) | `SurroundingRectangle`: `glyph`, `ring-buffer`, `state-machine`, `string-length`, `unified-diff`; `Cross`: `latest-search`, `token-bucket`; `Brace`: `float-sum`, `galton-board`, `unified-diff`; `BraceLabel`: `exgit`, `glyph`; `tip()`: `unified-diff`; `putAtTip()`: `float-sum`, `galton-board`, `unified-diff`; no explainer yet: `Circumscribe` |
+| Emphasis that stays | `SurroundingRectangle`, `Cross`, `Brace`, `BraceLabel`, `Circumscribe({ keep: true })` | [Emphasis](EMPHASIS.md) | `SurroundingRectangle`: `glyph`, `ring-buffer`, `state-machine`, `string-length`, `unified-diff`; `Cross`: `latest-search`, `string-length`, `token-bucket`; `Brace`: `float-sum`, `galton-board`, `unified-diff`; `BraceLabel`: `exgit`, `glyph`; `tip()`: `unified-diff`; `putAtTip()`: `float-sum`, `galton-board`, `unified-diff`; no explainer yet: `Circumscribe` |
 | Charts of the model's numbers | `NumberLine`, `Axes` with `plot`, `lineGraph`, `bar`, `dot`, guide lines, `areaUnder` | [Graphing](GRAPHING.md) | `NumberLine`: `float-sum`; `Axes`: `galton-board`, `seasons`, `token-bucket`; `plot`: `galton-board`, `seasons`; `lineGraph`: `token-bucket`; `areaUnder`: `galton-board`; no explainer yet: `bar` |
-| Pictures rebuilt from state | Select drawings with `draw: [left, right]`. Use `change` for the model, `shown` for emphasis and `opening` to frame details. Check with `assertViewFollowsState` in `rayner/testing`. | [Views](VIEWS.md) | `model or presentation inputs`: `2password`, `agentic-mermaid`, `analemma`, `birthday-paradox`, `bloom-filter`, `cache-policies`, `cert-renewal`, `exgit`, `ext4-space`, `font-metrics`, `galton-board`, `glyph`, `great-circle`, `gtfs`, `henge`, `ical-recurrence`, `isdigit`, `lantern`, `latest-search`, `melody-rhythm`, `monty-hall`, `oauth-pkce`, `pen-and-pencil`, `periodic-groups`, `pg-page`, `poppy`, `poppy-browser`, `poppy-conversations`, `poppy-coverage`, `poppy-discovery`, `poppy-refusals`, `poppy-sessions`, `poppy-sign-in`, `python-dict`, `quotient-familial`, `ring-buffer`, `seasons`, `send-sync`, `statecharts`, `string-length`, `tailwind-gamut`, `token-bucket`, `traffic-policy`, `trust-proxy`, `tutorial/door`, `tutorial/lru-mru`, `tutorial/sort-as-text`, `unified-diff`; `drawings together`: `analemma`, `cache-policies`, `cert-renewal`, `float-sum`, `pen-and-pencil`, `periodic-groups`, `seasons`, `string-length`, `trust-proxy`, `unified-diff`; `stateAt`: `analemma`, `galton-board`, `great-circle`, `henge`, `periodic-groups`, `seasons` |
+| Pictures rebuilt from state | Select drawings with `draw: [left, right]`. Use `change` for the model, `shown` for emphasis and `opening` to frame details. Check with `assertViewFollowsState` in `rayner/testing`. | [Views](VIEWS.md) | `model or presentation inputs`: `2password`, `agentic-mermaid`, `analemma`, `birthday-paradox`, `bloom-filter`, `cache-policies`, `cert-renewal`, `exgit`, `ext4-space`, `font-metrics`, `galton-board`, `glyph`, `great-circle`, `gtfs`, `henge`, `ical-recurrence`, `isdigit`, `lantern`, `latest-search`, `melody-rhythm`, `monty-hall`, `oauth-pkce`, `pen-and-pencil`, `periodic-groups`, `pg-page`, `poppy`, `poppy-browser`, `poppy-conversations`, `poppy-coverage`, `poppy-discovery`, `poppy-refusals`, `poppy-sessions`, `poppy-sign-in`, `python-dict`, `quotient-familial`, `reservoir-sampling`, `ring-buffer`, `seasons`, `send-sync`, `statecharts`, `string-length`, `tailwind-gamut`, `token-bucket`, `traffic-policy`, `trust-proxy`, `tutorial/door`, `tutorial/hanoi`, `tutorial/lru-mru`, `tutorial/sort-as-text`, `unified-diff`; `drawings together`: `analemma`, `cache-policies`, `cert-renewal`, `float-sum`, `pen-and-pencil`, `periodic-groups`, `seasons`, `string-length`, `trust-proxy`, `tutorial/hanoi`, `unified-diff`; `stateAt`: `galton-board`, `great-circle`, `henge`, `periodic-groups`, `seasons` |
 | Parts of a line of code | `code.span`, `code.token`, `code.lineSpan`; `new Code(lines, { spans })` with spans from `tools/repo/tokens.ts` | [Code](CODE.md) | `code.span`: `state-machine`; `code.token`: `exgit`; `spans`: `state-machine`; no explainer yet: `code.lineSpan` |
 | Saved states, copies, sequencing | `saveState()` and `new Transform(m, 'saved')`, `new Transform(a, b, { fromCopy: true })`, `Succession` | [Animations](ANIMATIONS.md) | `saveState()`: `unified-diff`; `Transform(m, 'saved')`: `unified-diff`; `fromCopy`: `float-sum`; `Succession`: `latest-search`, `monty-hall`, `oauth-pkce`, `poppy-conversations`, `poppy-discovery`, `poppy-sign-in`, `ring-buffer`, `state-machine`, `statecharts`, `token-bucket`, `unified-diff`; no explainer yet: `restore()` |
 <!-- end of generated engine features -->
@@ -708,7 +739,7 @@ In a script, load the snapshots from `scene.snapshots/` (`index.json` names each
 ```ts
 import { readFile } from 'node:fs/promises';
 import { describeExplainer } from 'rayner/testing';
-import type { SnapshotStore } from 'rayner/explain';
+import type { SnapshotStore } from 'rayner/testing';
 import Scene from './my-explainer/scene.ts';
 
 const folder = new URL('./my-explainer/scene.snapshots/', import.meta.url);
@@ -728,7 +759,7 @@ for (const c of d.scenarios)
 
 ## Testing and tooling API
 
-The package has an entry point per audience. A scene is written with `rayner` (the engine, which also draws a scene's frames outside the built page, for a host page or a tool), `rayner/explain` (the stage, diagrams, settings, and pictures of state: views and machines), and `rayner/drawing` (the kit, cards and code panels included). Two entry points are opt in: `rayner/geo` (`seenFrom` and the globe) and `rayner/extras` (animations, a shape and easings built on `rayner` alone, the worked example of [extending Rayner](EXTENDING.md)). `rayner/testing` is for an author's tests, scripts and tools, and the `rayner` command is built on it; no scene may import it (`test/scene-imports.test.ts`). It is public, and kept stable like the drawing API.
+The package has an entry point per audience. A scene is written with `rayner` (the engine, which also draws a scene's frames outside the built page, for a host page or a tool), `rayner/model` (pure rules), `rayner/explain` (narratives and settings), and `rayner/drawing` (representations, diagrams and motion). Two entry points are opt in: `rayner/geo` (`seenFrom` and the globe) and `rayner/extras` (animations, a shape and easings built on `rayner` alone, the worked example of [extending Rayner](EXTENDING.md)). `rayner/testing` is for an author's tests, scripts and tools, and the `rayner` command is built on it; no scene may import it (`test/scene-imports.test.ts`). It is public, and kept stable like the drawing API.
 
 | Export | From | What it is for | Guide |
 | --- | --- | --- | --- |
@@ -748,7 +779,7 @@ The package has an entry point per audience. A scene is written with `rayner` (t
 | `diagramOf` | `rayner/testing` | The diagram a pinned snapshot draws, built on a scene of its own, to read its words or parts | [An explainer's test](#an-explainers-test) |
 | `sampleAnimation` | `rayner/testing` | One frame of an animation outside a play, at an eased progress, for a test of a custom animation: it begins first if it has not | [Extending](EXTENDING.md#make-several-objects-follow-one-parameter) |
 
-`shaperFor` stays in `rayner`, and `refuse` and `isRefusal` (a model's refusal of an event, [machines](MACHINES.md#refused-events-bounds-and-authored-transitions)) in `rayner/explain`, since models and scenes call them. Every frame of a full run is checked against the scene's invariants by `rayner check`; a test of your own runs them with a sink of its own, as [the invariants recipe](EXTENDING.md#hold-an-invariant-on-every-frame) does.
+`shaperFor` stays in `rayner`, and `refuse` and `isRefusal` (a model's refusal of an event, [machines](MACHINES.md#refused-events-bounds-and-authored-transitions)) in `rayner/model`, since models and scenes call them. Every frame of a full run is checked against the scene's invariants by `rayner check`; a test of your own runs them with a sink of its own, as [the invariants recipe](EXTENDING.md#hold-an-invariant-on-every-frame) does.
 
 
 ### An explainer's test
@@ -794,7 +825,7 @@ A variable typed `SceneClass` can hold an explainer with any model and shown typ
 A trace is typed from the scene class: `traceScene(Explainer)` returns a `TraceOf<typeof Explainer>`, and `loadProject(Explainer, where)` a project whose every trace is one. For initialized model and presentation fields of types `S` and `Sh`, that is a `Trace<Jsonified<S>, Jsonified<Sh>>`, so `trace.steps[i].after` reads as the model type and `shown` as exactly the authored shown type. Computed observations have their own optional `derived: SceneState` field; the stage's structured description is `derived.picture`. `Jsonified<T>` is `T` as the trace's JSON copy holds it: strings, numbers, booleans and null stay, arrays and objects map their items and fields, an object field that may be undefined stays optional, and functions, symbols and bigints are `never`. A JSON-safe model type maps to itself, so a trace's state goes wherever the model's type does. A constructor erased to `SceneClass` or `any` gives a plain `Trace` with JSON records. An uncustomized field on a concrete scene has no named keys. `withSettings` returns the class typed as the one it binds, so `traceScene(withSettings(Explainer, values))` is typed as well.
 
 ```ts
-import { having } from 'rayner/explain';
+import { having } from 'rayner/model';
 import { loadProject } from 'rayner/testing';
 import type { TraceOf } from 'rayner/testing';
 import Explainer from './scene.ts';
@@ -1056,6 +1087,7 @@ Diagram payloads are compressed losslessly inside the page and decoded with the 
 | Parameter | Effect |
 | --- | --- |
 | `step=<name>` | Open at that step's resting picture |
+| `mode=essay` | Read the selected story straight through. Use `rayner.mode=essay` when a scenario setting already uses `mode`. |
 | `sent=<event>,<event>,…` | At a [live step](MACHINES.md#the-player), the events the reader sent, replayed onto its resting picture in order. Events are separated by commas, a space is `+` and a colon stays a colon: `sent=open+B:+goat,stay` |
 | `<setting id>=<value>` | Choose a scenario; missing settings use defaults |
 | `theme=light\|dark\|auto` | Player chrome only; default `auto`, the device's scheme. The loader passes the host page's scheme |
@@ -1063,9 +1095,21 @@ Diagram payloads are compressed losslessly inside the page and decoded with the 
 
 Unknown setting IDs are ignored. An unknown value for a declared setting resets every setting to its default, and a notice names what was wrong. A step the scenario lacks opens the first step, with a notice. Events in `sent` are checked against the step's machine before anything is drawn: the longest prefix it takes is replayed, and a notice names the first event it refused or that is past where the story stops; events for a step with no machine are left out, with a notice. Showing another step, switching scenarios or opening a link without `sent` clears the events. Switching scenarios keeps the step by name. Back and forward restore scenario, step and events. Copy link keeps scenario, step and events and drops `parentOrigin`. On a page `site:export --origin` published, `<meta name="rayner:share">` names the share base and `<meta name="rayner:share-steps">` lists the published teaching steps. Copy link uses `<origin><path>/<id>/<step>` only for a listed step in the default scenario with no events sent. Other scenarios and detail steps retain query links. A share link drops `theme`.
 
+### Read as essay
+
+Choose **Read as essay** in the standalone player’s header to open the same scenario at the current section. For example, `hanoi.html?disks=3&mode=essay` lays out the three-disk argument. The essay uses the titles, captions and resting pictures recorded for that scenario. The main argument comes first. Supporting steps open under a separate disclosure. The player adds playback, predictions and sound.
+
+**Compare** keeps a reference picture in place. Choose another moment or change one setting for that picture alone. The alternative uses the same named step in the selected scenario. If the step is absent, the page explains that absence. The control never substitutes another step at the same index. The two most recently requested alternate scenarios are cached.
+
+**Try it here** also offers the model’s available operations or a slider for recorded moves and continuous motion. A figure has its own history. Undo or reset changes only that experiment. If a machine restarts from its initial state, the control says so. An experiment stays on the page until you reload or select another comparison there. Use **Open player** inside the comparison for a reproducible URL including its selected settings and event sequence, move or frame. A link to the essay itself preserves the reading position supplied in the URL, not a collection of local experiments.
+
+The reader draws independent stills from the recorded scenario when advancing. It retains playback for a continuous interval, its landing, model moves and authored transitions. These behaviours require no additional author declarations.
+
+**Open player** under a picture returns to that step. Returning to the original step keeps a supplied move or frame and reader events. Choosing a different step or changing the scenario drops that history.
+
 ### The tile
 
-The explainer is one tile. Everything the page shows is inside one bounded object with one edge and one surface: the card's header (the title, the page's one `h1`, and the scenario picker) over a rule, the stage mounted under it, the stepper row, the step's words, then closed rows for the steps (on a narrow page) and any sources, and a footer. By default, on a page at least 1100 px wide the steps rail is the tile's second pane, behind a rule that runs the tile's height; its list stays in view as the page scrolls. The footer holds the Rayner mark, linking to the project, and, inside any frame, **Open the explainer**, which opens the page at the reader's step and scenario in a new tab. Nothing is drawn over the stage. Outside the tile a standalone page has only its background. The player defaults to neutral greys with an ink primary action. Opt in on one explainer with `static meta = { …, player: { accent: true, paper: true, corners: 'square', minStageWidth: 880 } }`. All fields are optional: `accent` takes the current scenario's stage palette accent; `paper` uses its paper for the page and tile surface (replacing the former automatic 10% tint); `corners` is `'rounded'` (default) or `'square'`. Without a stage, colour cues stay neutral.
+The interactive player is one tile. Everything the page shows is inside one bounded object with one edge and one surface: the card's header (the title, the page's one `h1`, and the scenario picker) over a rule, the stage mounted under it, the stepper row, the step's words, then closed rows for the steps (on a narrow page) and any sources, and a footer. By default, on a page at least 1100 px wide the steps rail is the tile's second pane, behind a rule that runs the tile's height; its list stays in view as the page scrolls. The footer holds the Rayner mark, linking to the project, and, inside any frame, **Open the explainer**, which opens the page at the reader's step and scenario in a new tab. Nothing is drawn over the stage. Outside the tile a standalone page has only its background. The player defaults to neutral greys with an ink primary action. Opt in on one explainer with `static meta = { …, player: { accent: true, paper: true, corners: 'square', minStageWidth: 880 } }`. All fields are optional: `accent` takes the current scenario's stage palette accent; `paper` uses its paper for the page and tile surface (replacing the former automatic 10% tint); `corners` is `'rounded'` (default) or `'square'`. Without a stage, colour cues stay neutral.
 
 `meta.player.minStageWidth` sets a standalone page's preferred minimum stage width in CSS pixels, including in **Enlarge**. Only positive, finite numbers take effect; values above 4096 are capped. The floor stays within the available page width without horizontal scrolling, and stages below 600 px retain their close-ups. Above the default 1100 px breakpoint, the steps list stays below the card until the content area can hold the floor plus its 300 px rail. An 880 px floor needs 1180 px of content width, with additional room for page padding and scrollbar space. Wide standalone pages that opt in reserve native scrollbar space so opening content cannot make the rail repeatedly switch positions. The setting is written into that page's hashed stylesheet; pages without it retain their existing sizing, and raw iframes and loader embeds retain host-driven sizing. A short standalone window may need scrolling to reach **Next**. For example, periodic-groups opts into 880 px to keep its smallest full-table labels at least 12 px at 1280×720 and 1366×768; this does not guarantee legibility at every viewport width.
 

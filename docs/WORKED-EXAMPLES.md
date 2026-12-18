@@ -151,10 +151,10 @@ Which cache entry should you drop? Change only the last four requests to reverse
 - **Reader:** a developer choosing a replacement policy who assumes recently used data is always worth keeping.
 - **Answer:** LRU evicts the item used longest ago
 - **Changed condition:** the last four of eight requests through three slots. After A B C D, repeating A B C D gives LRU 0 hits and MRU 3; changing them to C D C D gives LRU 4 and MRU 0. The first four requests, and so the first eviction, are the same in both.
-- **Reader's own work:** Predict which item each policy evicts for D. Switch the last four requests. Then predict what MRU would drop if B were requested again just before D. Choose a ninth request that narrows the gap.
+- **Reader's own work:** Predict which item each policy evicts for D. Predict which policy wins when you change only the last four requests. Switch the sequence to check. Choose a ninth request that narrows the gap.
 - **Checked against:** the four-slot eviction sequences in Wikipedia’s worked examples, tested in `model.test.ts`. The three-slot hit counts come from this model.
-- **Grounding:** read: Wikipedia’s “Cache replacement policies” (revision 1376205644) and Chou and DeWitt on repeated scans (VLDB 1985)
-- **Leaves out:** the cost of tracking recency, latency, and random access, where Chou and DeWitt report that the choice is immaterial; the comparison covers eight requests through three slots and one follow-up request.
+- **Grounding:** read: Wikipedia “Cache replacement policies” (1376205644) and its MRU diagram with the C hit omitted in the prose
+- **Leaves out:** the cost of tracking recency, latency, and random access. The comparison covers eight requests through three slots and one follow-up request.
 
 ## Check yourself
 
@@ -166,6 +166,11 @@ Which cache entry should you drop? Change only the last four requests to reverse
    MRU keeps some items across passes, while LRU evicts each item before it is needed again. Try this with three slots and four items.
 4. Immediately repeat the ninth request. Does the gap shrink again?
    No. Both caches now hold that item. Each gets one hit, so the difference stays the same.
+5. Four MRU slots receive A B C D E D. A diagram shows the final D evicting C. Which hit is missing from this list, and where?
+   Insert C between E and D. Without it, D evicts E, the newest item. The C hit moves C to the front, so D evicts C instead.
+
+6. Insert a second B before D in A B C D. Which photo does MRU drop now?
+   The hit on B makes the order B, C, A. MRU now drops B, even though C was downloaded most recently.
 
 ## Why this explainer
 
@@ -216,7 +221,7 @@ test("LRU matches Wikipedia's example: E replaces A, then F replaces B", () => {
   assert.equal(evictions('lru', 'ABCDEDF'), '- - - - A - B');
 });
 
-test("MRU matches Wikipedia's example: E replaces D, then D replaces C", () => {
+test("MRU matches Wikipedia's diagram: E replaces D, then D replaces C", () => {
   assert.equal(evictions('mru', 'ABCDECDB'), '- - - - D - C -');
 });
 
@@ -238,6 +243,12 @@ test('comparing two continuations does not change the shared prefix or repeat it
   assert.equal(direct[2], prefix[2]);
   assert.equal(hit[2], prefix[2]);
   assert.deepEqual(hit, run('mru', 3, [...'ABCBD']));
+});
+
+test('only a hit on C between E and D yields the diagram’s second eviction', () => {
+  assert.equal(evictions('mru', 'ABCDED'), '- - - - D E');
+  const hits = [...'ABCE'].filter(key => evictions('mru', 'ABCDE' + key + 'D') === '- - - - D - C');
+  assert.deepEqual(hits, ['C']);
 });
 ```
 
@@ -273,7 +284,7 @@ export default explain({
   meta: {
     sources: [
       'https://en.wikipedia.org/w/index.php?title=Cache_replacement_policies&oldid=1376205644',
-      'https://www.vldb.org/conf/1985/P127.PDF',
+      'https://upload.wikimedia.org/wikipedia/commons/4/43/Mruexample.png',
     ],
   },
   settings: [setting('next', `After ${FIRST.join(' ')}, request`, [
@@ -286,7 +297,7 @@ export default explain({
     ['Requests', Requests],
     ['Slots', FILL.length],
     ...Object.entries(rows).map(([label, values]) => [label, ...values] as const),
-  ], { columns: ['LRU', 'MRU'], width: 6.8, size: 0.3, lit: sh.lit === null ? null : { row: sh.lit }, key: 'cache' }),
+  ], { columns: ['LRU', 'MRU'], width: 13.2, size: 0.54, lit: sh.lit === null ? null : { row: sh.lit }, key: 'cache' }),
   narrative(say, options) {
     const next = options.next;
     const requests = [...FIRST, ...NEXT[next]];
@@ -295,58 +306,57 @@ export default explain({
     const full = lru[FILL.length - 1]!.cache;
     const lruOut = lru[FILL.length]!.evicted!, mruOut = mru[FILL.length]!.evicted!;
     const lruHits = hits(lru).length, mruHits = hits(mru).length;
-    // Insert one hit before the same eviction. The question and its reveal share this run.
-    const again = 'B', alternate = [...FILL, again, INCOMING];
-    const replay = run('mru', FILL.length, alternate.slice(FILL.length), mru.slice(0, FILL.length));
-    const changed = replay.at(-2)!, victim = replay.at(-1)!.evicted!;
-    if (!changed.hit || victim === mruOut) throw new Error('Choose a hit that changes the MRU victim');
+    // Reuse exactly the same four requests and change only what comes next.
+    const other = NEXT[next === 'loop' ? 'reuse' : 'loop'];
+    const otherLru = hits(run('lru', FILL.length, other, lru.slice(0, FIRST.length))).length;
+    const otherMru = hits(run('mru', FILL.length, other, mru.slice(0, FIRST.length))).length;
     // Only an item held by the trailing cache alone can narrow the gap in one request.
     const [behind, ahead] = lruHits < mruHits ? [lru, mru] : [mru, lru];
     const catchUp = behind.at(-1)!.cache.find(key => !ahead.at(-1)!.cache.includes(key))!;
     const lastLru = run('lru', FILL.length, [catchUp], lru), lastMru = run('mru', FILL.length, [catchUp], mru);
     const final = comparison(lastLru, lastMru);
+    const lead = Math.abs(lruHits - mruHits), newLead = Math.abs(hits(lastLru).length - hits(lastMru).length);
     const lost = (ahead === lru ? lastLru : lastMru).at(-1)!.evicted!;
     say('full', {
       state: after(FILL.length),
-      title: 'Same items, same order', line: `${INCOMING} needs a slot. Which item will LRU drop?`,
-      caption: `Both caches filled in the same order. The items are ${full.join(', ')}, from newest to oldest. An item already here would give us a hit. ${INCOMING} is missing, and there is no spare space. Keeping it means giving up something we might soon need.`,
+      title: 'Four photos, three spaces', line: `${INCOMING} needs a slot. Which item will LRU drop?`,
+      caption: `You’re writing a photo viewer. Each new photo takes a second to download. Keep it in a little store called a cache and you can show it again instantly. That’s a hit.\n\nYou’ve just shown A, B and C. Your three slots are full. The reader wants ${INCOMING}. Would you throw away the photo they saw first, or the one they just looked at?`,
       predict: { options: full, answer: lruOut },
     });
     say('evict', {
       state: after(FIRST.length), shown: { lit: 'Evicted' },
-      title: `${INCOMING} evicts opposite ends`,
+      title: `Which photo makes room for ${INCOMING}?`,
       line: `LRU drops ${lruOut}, the oldest; MRU drops ${mruOut}, the newest.`,
-      caption: `Both columns put ${INCOMING} first. LRU evicts the item used longest ago, ${lruOut}. MRU evicts the most recent one, ${mruOut}. Both have zero hits. Cover the Evicted row and look for ${NEXT[next][0]}, the next request, in Newest first. Which cache can answer without giving up another item?`,
+      caption: `Keep a list with the last photo viewed first. That gives ${full.join(', ')}. Even a hit moves a photo to the front.\n\nLRU means least recently used. LRU evicts the item used longest ago, ${lruOut}. MRU does the opposite. It removes the most recently used photo, ${mruOut}. Both download ${INCOMING}. So far the reader has waited four seconds either way. Then they ask for ${NEXT[next][0]}.`,
     });
     say('rest', {
       state: after(requests.length), shown: { lit: 'Hits' },
       predict: {
-        prompt: `Try ${alternate.join(' ')} instead. The second ${again} is a hit. Which item does MRU drop for ${INCOMING}?`,
-        options: replay[FILL.length - 1]!.cache,
-        answer: victim,
+        prompt: `Keep the first four requests. Which policy would get more hits if the reader then asked for ${other.join(' ')}?`,
+        options: ['LRU', 'MRU'], answer: otherLru > otherMru ? 'LRU' : 'MRU',
       },
       title: `LRU ${lruHits} hits, MRU ${mruHits}`,
       caption: next === 'loop'
-        ? 'The loop asks for A, B, C and D again. LRU dropped A for D. Getting A back costs B, the next request. The pattern repeats and all eight requests miss. MRU dropped C, so A, B and D hit and only C misses on the second pass.'
-        : 'C and D now alternate. LRU still holds both after evicting A, so all four repeats hit. MRU dropped C for D. Putting C back costs D, then putting D back costs C, so all four repeats miss.',
+        ? `The reader looks through A, B, C and D again. LRU fetches A and throws out B just in time to need it. Fetching B costs C. Fetching C costs D. So all eight requests miss. With MRU, A, B and D hit and only C misses.\n\nHow did D survive? After the hits on A and B the order is ${mru[5]!.cache.join(', ')}, newest first. When C arrives, MRU drops ${mru[6]!.evicted}.`
+        : 'The reader compares the last two photos, C, D, C, D. LRU kept C when it loaded D, so all four repeats hit. MRU threw away C to make room for D. Fetching C costs D, and fetching D costs C. A and B stay in the cache while all four repeats miss.',
     });
     say('verdict', {
       shown: { lit: 'Newest first' },
       predict: {
-        prompt: 'After the eight requests on the card, which single request would narrow the hit gap?',
+        prompt: `After the eight requests on the card, ending in ${NEXT[next].join(' ')}, which request narrows the hit gap?`,
         options: FIRST, answer: catchUp,
       },
-      line: `Imagine ${alternate.join(' ')} instead. The hit gives ${changed.cache.join(' ')}. MRU now drops ${victim}.`,
-      title: next === 'loop' ? 'A loop favours MRU' : 'Reuse favours LRU',
+      title: 'The same first eviction, two different winners',
+      line: `The card shows the run ending in ${NEXT[next].join(' ')}. Compare the newest-first lists.`,
       caption: next === 'loop'
-        ? `On the card’s original loop MRU hits ${mruHits} times and LRU ${lruHits}. Four items do not fit in three slots, which is when Chou and DeWitt recommend MRU for a repeated scan; a file that fits should stay in memory. The counts leave out what tracking recency costs.`
-        : `On the card’s original pattern LRU hits ${lruHits} times and MRU ${mruHits}, because the items just used are the next ones requested. The counts cover eight requests through three slots and leave out what tracking recency costs.`,
+        ? `In the loop on the card, MRU hits ${mruHits} times and LRU ${lruHits}. Keep the first four requests and change just the last four to ${other.join(' ')}. LRU kept both photos and gets ${otherLru} hits. MRU discards one to fetch the other and gets ${otherMru}.\n\nBack in the loop, which photo can only LRU show without another download?`
+        : `On the card, the reader alternates C and D. LRU hits ${lruHits} times and MRU ${mruHits}. Keep the first four requests and change just the last four to ${other.join(' ')}. LRU evicts B to fetch A, then needs B. It gets ${otherLru} hits. MRU still holds A and B and gets ${otherMru} hits.\n\nBack on the card, which photo can only MRU show without another download?`,
     });
     say('next', {
       state: final, shown: { lit: 'Hits' },
       title: `Request ${catchUp} narrows the gap`,
       line: `Only ${lruHits < mruHits ? 'LRU' : 'MRU'} still held ${catchUp} after eight requests.`,
-      caption: `Both columns now start with ${catchUp}. The trailing cache gets a hit. The leader misses and evicts ${lost}. The lead falls from ${Math.abs(lruHits - mruHits)} to ${Math.abs(lruHits - mruHits) - 1}. Repeating ${catchUp} would now give both caches a hit, leaving the gap unchanged.`,
+      caption: `Request ${catchUp} next. ${lruHits < mruHits ? 'LRU' : 'MRU'} can show it instantly. The leader has to download it, evicting ${lost}. The lead shrinks from ${lead} hits to ${newLead}.\n\nBoth policies know exactly what happened a moment ago. Neither knows what the reader will want next. To choose between them, try the requests your readers actually make. Remember that tracking each visit has a cost, too.`,
     });
   },
 });
@@ -359,22 +369,22 @@ The card is a ready-made picture. When the picture should look like the thing it
 <!-- kit example, run by test/drawing.test.ts -->
 ```ts
 import type { DrawContext } from 'rayner/drawing';
-import { MARGIN, SPACE, TYPE, addAll, connector, keyedParts, label, tile, tones } from 'rayner/drawing';
+import { MARGIN, SPACE, TYPE, connector, keyedParts, label, tile } from 'rayner/drawing';
 
 /** One policy's cache, newest first: a box per slot, keyed by its item, the newest in use. */
 export function drawSlots(s: DrawContext, policy: string, cache: readonly string[], y: number) {
-  const parts = keyedParts(), t = tones(s);
-  parts.add(label(s, policy, { at: [MARGIN.left, y], color: t.soft, bold: true, align: 'start' }), `${policy}:name`);
+  const parts = keyedParts();
+  parts.add(label(s, policy, { at: [MARGIN.left, y], color: s.look.soft, bold: true, align: 'start' }), `${policy}:name`);
   cache.forEach((item, i) =>
-    addAll(parts, tile(s, item, { at: [-3 + i * (1.6 + SPACE.m), y], width: 1.6, raised: true, size: TYPE.small, key: `${policy}:${item}`, active: i === 0 })));
+    parts.add(tile(s, item, { at: [-3 + i * (1.6 + SPACE.m), y], width: 1.6, raised: true, size: TYPE.small, key: `${policy}:${item}`, active: i === 0 }).children));
   parts.add(connector(s, [[-3.9, y - 0.6], [1.9, y - 0.6]]), `${policy}:shelf`);
   return parts.group();
 }
 ```
 
 - This drawing uses `label` for each line of text. By default it centres the line on `at` and uses `TYPE.small`. Set `align` to place the start or end there. Choose a larger kit size for emphasis. The kit rejects smaller sizes to keep the text legible on phones.
-- `tones(s)` names the stage's colours by role: `soft` for secondary words, `idle` for what is not in use, `ink` for what is.
-- `tile` with `raised: true` draws a slot as a structure's body, in use when `active`. Given a `key`, it keys its two parts, the box and its label, and `addAll` adds them under their own keys. A slot is keyed by its item, so when C moves from newest to second, Rayner slides it there instead of fading one C out and another in.
+- Read colours from `s.look`. Use `soft` for secondary words, `muted` for idle lines and `ink` for active ones.
+- `tile` with `raised: true` draws a slot as a structure's body, in use when `active`. Given a `key`, it keys its two parts, the box and its label, and `parts.add(tile(...).children)` keeps those keys. A slot is keyed by its item, so when C moves from newest to second, Rayner slides it there instead of fading one C out and another in.
 - `connector` draws a line through points, with rounded corners when there are any. It is a `Line`, so `rayner check` fails one that crosses a label.
 
 To draw these rows, give `explain` one drawing that calls `drawSlots` for each policy. Use the item as its key within a row. On a cache hit you can then follow the same item to the front. For a request travelling between the rows, see [transitions in beats](REFERENCE.md#transitions-in-beats).
@@ -397,45 +407,58 @@ Try it yourself from A. Then select **4**. The seven moves you just learned can 
 
 ### The story in code
 
-Read the `send` lines first. The story asks for three things, to clear the biggest disk, move it and rebuild. The [model](../scenes/tutorial/hanoi/model.ts) supplies the moves. One [drawing](../scenes/tutorial/hanoi/picture.ts) shows each result, whether you or the story chose the move.
+Read the `send` lines first. The story asks for three things, to clear the biggest disk, move it and rebuild. The [model](../scenes/tutorial/hanoi/model.ts) judges individual moves on any number of pegs. The [strategy](../scenes/tutorial/hanoi/strategy.ts) chooses a sequence for three pegs. The [pegs](../scenes/tutorial/hanoi/picture.ts) show what can move. The [map](../scenes/tutorial/hanoi/map.ts) shows why the smaller puzzle appears twice. Each dot stands for a whole board. The bottom edge leads from the full tower on A to the full tower on C. Follow the marker across that edge. One thick link joins two copies of the smaller puzzle. Try B→C at the first end of that link and the marker leaves the crossing.
+
+Read the titles and captions as a single argument. Each `line` underneath a title gives the exact moves for that part of the argument. The [strip](../scenes/tutorial/hanoi/rhythm.ts) shows the order of moving disks. Read the heights on either side of the tallest bar. The same pattern repeats even though the pegs exchange roles. All three pictures read the same board. On a detour the map still follows you and the strip hides its cursor until you rejoin the route. [Why this map works and where it breaks down](https://github.com/adewale/rayner/blob/main/docs/evidence/hanoi.md).
 
 <!-- hanoi/scene.ts -->
 ```ts
 import { setting, explain } from 'rayner/explain';
-import { MOVES, finished, next, plan, start } from './model.ts';
-import { tower } from './picture.ts';
+import { rules, start } from './model.ts';
+import { plan } from './strategy.ts';
+import { rhythm } from './rhythm.ts';
+import { tower, target } from './picture.ts';
+import { map } from './map.ts';
 
 export default explain({
-  meta: { sources: ['https://en.wikipedia.org/wiki/Tower_of_Hanoi'] },
+  meta: { sources: ['https://en.wikipedia.org/wiki/Tower_of_Hanoi', 'https://arxiv.org/abs/math/0310109', 'https://courses.csail.mit.edu/6.042/spring18/mcs.pdf'] },
   settings: [setting('disks', 'Disks', ['3', '4'], '3')],
   headingSize: 0.54,
-  model: (options) => start(Number(options.disks)),
-  events: MOVES, next, end: t => finished(t, t.pegs.flat().length) ? 'the tower is on C' : undefined,
-  draw: tower, runTime: 1,
+  model: options => start(Number(options.disks)),
+  ...rules(3), end: ({ pegs: [a, b] }) => !a!.length && !b!.length ? 'the tower is on C' : undefined,
+  draw: [tower, target], runTime: 1,
+
   narrative(say) {
     const n = this.state.pegs[0]!.length;
     const [clear, largest, rebuild] = plan(n);
+    const [from, goal] = largest.split('→');
     const pegs = ['A', 'B', 'C'];
-    const spare = pegs.find(peg => !largest.includes(peg))!;
-    const half = clear.length, total = half + 1 + rebuild.length;
-    const transfer = `${half} ${half === 1 ? 'move' : 'moves'}`;
+    const spare = pegs.find(peg => peg !== from && peg !== goal)!;
 
     say('start', {
-      title: 'Move the tower from A to C',
-      caption: 'Move one top disk at a time, onto an empty peg or onto a larger disk. Plan around the bottom disk. It has to reach C, but every disk above it is in the way.',
-      predict: { prompt: `Where must the smaller disks wait so disk ${n} can go straight to C?`, options: pegs, answer: spare },
+      title: `Move the tower from ${from} to ${goal}`,
+      caption: `There are three pegs. All ${n} disks start on ${from}, smallest on top. You can move one top disk at a time, onto an empty peg or onto a larger disk. How few moves will get the whole tower to ${goal}?\n\nDisk 1 can go either way. Before you choose, think about the disk at the bottom. What would have to be true for disk ${n} to go straight to ${goal}?`,
+      predict: { prompt: `Where must the smaller disks wait so disk ${n} can go straight to ${goal}?`, options: pegs, answer: spare },
     });
+
     say('clear', {
-      title: 'Park the smaller tower on B', send: clear, live: true,
-      caption: `To move disk ${n}, clear the top of A. C must be empty too. Even the smallest disk would block the landing. That leaves B. Borrow C as the spare peg to build the smaller tower on B in this order. ${clear.join(', ')}. Try moving the top disk from B to C now. A is still clear above disk ${n}. Can it land? Move the small disk back to B and try again.`,
+      draw: [tower, map],
+      title: `The smaller tower must wait on ${spare}`,
+      caption: `Disk ${n} must be uncovered and ${goal} must be empty. Even disk 1 would block the landing. That leaves ${spare} for the entire smaller tower.\n\nWe’ve solved a smaller puzzle to get here. We could use all three pegs because every smaller disk fits on disk ${n}. On the map, each dot represents a board and each line one legal move. The ring marks our board.`,
+      send: clear, line: clear.join('   '), live: true,
     });
+
     say('largest', {
-      title: `Disk ${n} goes to C`, send: [largest], live: true,
-      caption: `Disk ${n} moves ${largest}. Every smaller disk fits on it, so C works like an empty peg again. Look at B. We have the same smaller puzzle to solve a second time. The goal is now C and the spare peg is A.`,
+      title: `Disk ${n} crosses the bridge`,
+      caption: `Group the boards by where disk ${n} sits. Each group is a copy of the smaller puzzle. Only one line connects the ${from} and ${goal} groups directly. Its ends are the two boards with the smaller tower on ${spare} and disk ${n} on ${from} or ${goal}.\n\nMove disk ${n} to ${goal}. The smaller tower hasn’t moved. Solve its puzzle again, from ${spare} to ${goal}, using ${from} as the spare.`,
+      send: [largest], line: largest, live: true,
     });
+
     say('solved', {
-      title: `${half} + 1 + ${half} = ${total} moves`, send: rebuild, live: true,
-      caption: `From B to C the moves are ${rebuild.join(', ')}. The smaller tower moves twice and the largest disk once. Each smaller trip takes ${transfer}. For any taller tower, use the same plan. Park all but the bottom disk on the spare peg, move the bottom disk home, then bring the smaller tower home. Each time you reach a single disk, just move it.`,
+      draw: [tower, map, rhythm],
+      title: `${clear.length} + 1 + ${rebuild.length} = ${clear.length + 1 + rebuild.length} moves`,
+      caption: `Each bar records one move. The smaller tower moves twice and the largest disk once. Even a detour requires a complete smaller tower on another peg before disk ${n} first moves. After its last move, we still need to bring that tower to ${goal}.\n\nOne disk takes one move. Each extra disk doubles the minimum and adds one crossing. A fourth peg would let the smaller disks split up, breaking that argument.`,
+      send: rebuild, line: rebuild.join('   '), live: true,
     });
   },
 });
@@ -456,7 +479,7 @@ The question and three practice problems come from the script. The final questio
 - **Reader's own work:** choose where the smaller disks must wait, block and unblock the largest move, finish from its landing, then solve from A.
 - **Checked against:** nothing external. In `model.test.ts`, a search of every arrangement from two through six disks checks the shortest solution for each size.
 - **Grounding:** none
-- **Leaves out:** extra pegs and other rules.
+- **Leaves out:** the tutorial uses three pegs. The rules support more. With four, smaller disks can split between two spare pegs and the three-peg argument no longer applies.
 
 ## Check yourself
 
@@ -467,6 +490,8 @@ The question and three practice problems come from the script. The final questio
    On A. Disk 3 must be uncovered on B and C must be empty to receive it. Only A can hold the smaller disks.
 3. If three disks take seven moves, how many do four need?
    Fifteen. Move the top three to B in seven moves, move disk 4 to C, then bring the three across in seven more.
+4. Cover the map. Disk 3 goes from A to B and then B to C with no other moves of disk 3. Could nine moves in all suffice? Where must the small disks wait at each crossing?
+   Eleven moves are necessary. For the first crossing the small tower must go from A to C. For the second it must go from C to A. Then it must go from A to C again. Each trip takes at least three moves. Add two crossings.
 
 ## Why this explainer
 
@@ -477,50 +502,43 @@ The model gives each move its effect or a reason for refusing it. Its [test](../
 
 <!-- hanoi/model.ts -->
 ```ts
-import { refuse } from 'rayner/explain';
-// The Tower of Hanoi's constraints: three pegs, one disk moved at a time from the top of a peg,
-// onto an empty peg or a larger disk. What it leaves out: more than three pegs; and the fewest-move
-// counts are proved by searching every arrangement from two through six disks (model.test.ts),
-// so larger towers rest on the pattern solve() follows, not on a search.
+import { refuse, type Model } from 'rayner/model';
 
-export const MOVES = ['A→B', 'A→C', 'B→A', 'B→C', 'C→A', 'C→B'] as const;
-export type Move = typeof MOVES[number];
-/** Each peg's disks, bottom first; disk 1 is the smallest. */
+/** Each peg lists its disks from bottom to top. Disk 1 is the smallest. */
 export type Tower = { pegs: number[][] };
+export type Move = `${string}→${string}`;
 
-/** `n` disks on peg A, the largest at the bottom. */
-export const start = (n: number): Tower => ({ pegs: [Array.from({ length: n }, (_, i) => n - i), [], []] });
-
-/** A move names its source and target pegs in order. */
-export function endpoints({ pegs }: Tower, move: Move) {
-  const peg = (name: string) => pegs['ABC'.indexOf(name)]!;
-  return { from: peg(move[0]!), to: peg(move[2]!) };
+export function pegNames(count: number): string[] {
+  if (!Number.isSafeInteger(count) || count < 1) throw new RangeError('Supply a positive number of pegs');
+  return Array.from({ length: count }, (_, i) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i] ?? `P${i + 1}`);
 }
 
-/** The tower after `move`, or the rule that refuses it. */
+export function start(disks: number, pegs = 3): Tower {
+  if (!Number.isSafeInteger(disks) || disks < 0) throw new RangeError('Supply a nonnegative number of disks');
+  const stack = Array.from({ length: disks }, (_, i) => disks - i);
+  return { pegs: pegNames(pegs).map((_, i) => i === 0 ? stack : []) };
+}
+
+export function rules(count: number) {
+  const names = pegNames(count);
+  const events = names.flatMap(a => names.filter(b => a !== b).map(b => `${a}→${b}` as const));
+  return { events, next } satisfies Model<Tower, Move>;
+}
+
+/** The two constraints are local. The number of other pegs is irrelevant. */
 export function next(tower: Tower, move: Move) {
-  const copy = { pegs: tower.pegs.map(p => p.slice()) };
-  const { from, to } = endpoints(copy, move);
-  const disk = from.pop(), under = to.at(-1);
-  if (disk === undefined) return refuse(`peg ${move[0]} is empty`);
+  const names = pegNames(tower.pegs.length);
+  const [a, b, extra] = move.split('→');
+  const from = names.indexOf(a!), to = names.indexOf(b!);
+  if (extra !== undefined || from < 0 || to < 0 || from === to) return refuse('choose two different pegs on the board');
+  const disk = tower.pegs[from]!.at(-1), under = tower.pegs[to]!.at(-1);
+  if (disk === undefined) return refuse(`peg ${a} is empty`);
   if (under !== undefined && under < disk) return refuse(`disk ${disk} cannot sit on the smaller disk ${under}`);
-  to.push(disk);
-  return copy;
+  const pegs = tower.pegs.map(stack => stack.slice());
+  pegs[from]!.pop();
+  pegs[to]!.push(disk);
+  return { pegs };
 }
-
-/** Clear the largest disk, carry it, then bring the smaller tower back on top. */
-export function plan(n: number, from = 'A', to = 'C', spare = 'B'): [Move[], Move, Move[]] {
-  if (n < 1) throw new RangeError('A tower needs at least one disk');
-  return [solve(n - 1, from, spare, to), `${from}→${to}` as Move, solve(n - 1, spare, to, from)];
-}
-
-/** All moves in order. With no smaller disks there is nothing to move. */
-export function solve(n: number, from = 'A', to = 'C', spare = 'B'): Move[] {
-  return n === 0 ? [] : plan(n, from, to, spare).flat();
-}
-
-/** Whether all `n` disks are on C, where the story ends. */
-export const finished = (t: Tower, n: number) => t.pegs[2]!.length === n;
 ```
 
 </details>

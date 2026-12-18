@@ -1,0 +1,14 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>All the ways the third caller can win</title>
+<style>body{font:18px/1.5 system-ui;background:#f7f3ed;color:#172e37;max-width:36em;margin:6vh auto;padding:16px}h1{font: bold 2em Georgia}table{width:100%;text-align:center}td,th{padding:12px}td{background:#b4ded7;font-size:1.65em}td.c{background:#ffcb8e}button{font:inherit;border-radius:6px;padding:8px;background:#142f3b;color:white}</style>
+<h1>A fair coin gives C an advantage</h1><p>A or B survived the first coin toss. Each row starts with one of them. Each column is an equally likely choice when C calls. Every cell is one possible ending.</p>
+<button id=change>Give C one chance in three</button><div aria-live=polite id=paths></div><p>Count C down the first column. Adding a keep column leaves C with two endings, but now A and B also have two each.</p>
+<script>
+let m=2;
+function update(){
+ let table='<table><tr><th>Saved</th><th>Replace</th>'+'<th>Keep</th>'.repeat(m-1)+'</tr>';
+ for(const kept of 'AB')table+='<tr><th>'+kept+'</th><td class=c>C</td>'+('<td>'+kept+'</td>').repeat(m-1)+'</tr>';
+ paths.innerHTML=table+'</table><p>A and B have '+(m-1)+'/'+(2*m)+' each. C has 2/'+(2*m)+'.</p>';
+ change.textContent=m===2?'Give C one chance in three':'Try a coin again'
+}
+change.onclick=()=>{m=5-m;update()};update()
+</script></html>

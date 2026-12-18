@@ -8,9 +8,24 @@ test("Bloom asks for the filter verdict before revealing it and keys each table 
   const { bloomStory } = await import('./model.ts');
   const seen: string[] = [];
   let cells = 0;
+  let before: string[] = [];
   const probes: string[][] = [];
   const project = await loadProject(BloomFilter, import.meta.dirname, {
     atRest(scene, step, values) {
+      if (['predict','false-positive','signup'].includes(step.name)) {
+        assert.ok(!scene.familyMembers().some(m => m.key?.includes(':fill:')));
+        const bits = Array.from({ length: Number(values.bits) }, (_, i) => {
+          const value = scene.find(`bit-${i}:value`);
+          assert.ok(value instanceof Text);
+          return value.text;
+        });
+        if (step.name === 'false-positive') before = bits;
+        if (step.name === 'signup') {
+          assert.deepEqual(bits.flatMap((bit, i) => bit === before[i] ? [] : [i]), values.bits === '16' ? [] : [23]);
+          const verdict = scene.find('bloom-answer');
+          assert.ok(verdict instanceof Text && verdict.text === 'maybe > database: taken');
+        }
+      }
       if (step.name === 'predict' || step.name === 'false-positive') {
         const words = scene.familyMembers().find(p => p.key === 'bloom-answer');
         assert.ok(words instanceof Text);

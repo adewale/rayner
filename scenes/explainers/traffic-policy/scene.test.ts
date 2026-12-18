@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { diagramOf, loadProject, loadSnapshots } from '../../../explain/testing.ts';
-import type { DiagramSnapshot } from '../../../explain/index.ts';
+import type { DiagramSnapshot } from '../../../explain/drawing.ts';
 
-import { Code } from '../../../src/index.ts';
+import { Code, Text } from '../../../src/index.ts';
 import TrafficPolicyExplainer from './scene.ts';
 
 const store = await loadSnapshots('scenes/explainers/traffic-policy');
@@ -67,6 +67,13 @@ test('an architecture junction is scaffolding, named by its id', async () => {
 test('the rules panel shows every conditional probability beside its pod and ends with an unconditional jump', async () => {
   const checked: string[] = [];
   const { scenarios } = await loadProject(TrafficPolicyExplainer, import.meta.dirname, { atRest(scene, step, values) {
+    if (step.name === 'flow' && values.pods === '3-1-0') {
+      for (const node of [1, 2]) {
+        const share = scene.find(`traffic-flow:local:node:${node}`);
+        assert.ok(share instanceof Text);
+        assert.equal(share.text, `${node} · 1/2`);
+      }
+    }
     if (step.name !== 'rules') return;
     const code = scene.find('traffic-rules:code');
     assert.ok(code instanceof Code);

@@ -1,8 +1,9 @@
 import { AnimationGroup, Succession, Text, Group, keyed, Transform, linear } from '../../../src/index.ts';
-import type { Choreography } from '../../../explain/index.ts';
+import type { Choreography } from '../../../explain/drawing.ts';
 import type { ScheduledAnimation, Vec, Mobject, Arrow } from '../../../src/index.ts';
-import { explain, setting, isRefusal, type DrawContext } from '../../../explain/index.ts';
-import { TYPE, code } from '../../../explain/drawing.ts';
+import { explain, setting } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
+import { type DrawContext, TYPE, code, table } from '../../../explain/drawing.ts';
 import { queueOrder, ringStart, ringNext, ringBound } from './model.ts';
 import type { RingState, RingEvent } from './model.ts';
 import { shiftExample, arrayQueue, outcome, SLOTS, C, R, SLOT, angle, polar, pushArg, pointerRadius, pointer, pointerAt, drawRing, drawOverview, sayOverview, sayRing } from './picture.ts';
@@ -73,7 +74,7 @@ export default explain({
       ...overview, start: slots, live: false,
       title: 'One ring is full. The other is empty.',
       line: 'H marks the next read. T marks the next write.',
-      caption: 'One ring is brand new. The other has taken five pushes. With the slots covered we can see just the two markers. Head points to the next value to read. Tail points to the next place to write. Their positions tell only part of the story.',
+      caption: `Give the queue five fixed slots, numbered 0 through 4. Head marks the next read. Tail marks the next write. Whenever a marker leaves slot 4, it returns to slot 0. That’s the ring.\n\nOne queue is new. The other has taken five pushes. Head and tail point to slot 0 in both queues. How can we tell which one has work for the printer?`,
       predict: {
         prompt: 'Using head and tail alone, which ring can pop?',
         options: ['Ring 1', 'Ring 2', 'Cannot tell from the markers'],
@@ -83,24 +84,37 @@ export default explain({
     say('fill', {
       ...overview, send: fill, live: false,
       title: `Both at slot ${full.head}. Only ring 2 can pop.`,
-      line: 'Length distinguishes a full ring from an empty one.',
-      caption: `Ring 1 has length ${slots.length}. In ring 2, writing slot ${written} wraps tail to ${full.tail}. That brings both markers back to their starting positions. Length ${full.length} distinguishes a full lap from an empty ring. ${this.answer}.`,
+      line: 'This ring uses length to distinguish full from empty.',
+      caption: `On this ring, push adds a job and pop removes the oldest one. That’s the job shift() took from the array. Ring 1 has length ${slots.length}, so it has nothing to give you. Ring 2 has taken jobs 1 through 5. Writing the fifth in slot ${written} sent tail back to slot ${full.tail}. Its length is ${full.length}.\n\n${this.answer}.`,
     });
     say('next', {
       ...overview, send: change, live: false,
       title: wrap ? 'Pop 1 and 2; the other values stay put' : 'Push 6 is refused: every slot is occupied',
       line: 'The slot numbers stay fixed.',
       caption: wrap
-        ? 'Pop reads 1 at head, then 2, and advances head to slot 2. Values 3, 4 and 5 stay in their original slots. Tail still points at slot 0, the first place a push can reuse.'
-        : 'Push 6 finds all five slots occupied. The queue still holds 1, 2, 3, 4, 5, and head and tail stay at slot 0.',
+        ? `Pop twice. First you get job 1 from slot 0, then job 2 from slot 1. Head now points at slot 2. Job 3 has become first in line without moving an inch.\n\nTail still points at slot 0. That’s just where the first job left a hole.`
+        : `Job 6 arrives. Tail points to slot 0, but job 1 is still there. Writing into that slot would destroy the oldest unread job. This queue checks length before writing. It refuses the push and leaves both markers at 0.`,
     });
     say('result', {
       ...overview, send: finish, live: true,
-      title: wrap ? 'Answer: reuse slots 0 and 1, with no stored value moved' : 'Push 7 is refused too; the queue is unchanged',
+      title: wrap ? 'Job 6 goes into slot 0. Who comes first?' : 'Push 7 is refused too',
       line: wrap ? 'Follow 3 from head. Which value comes after 5?' : 'Follow 1 from head. Did either push replace it?',
       caption: wrap
-        ? 'The slots emptied by the pops now hold 6 and 7. Head stays on 3 in slot 2 as tail catches up. Use the pop button three times. Head wraps from slot 4 to slot 0, so 6 follows 5 in the queue. Pop twice more. Both markers are back at slot 2, but length has fallen from five to zero.'
-        : 'Compare the Refused list with Queue order. The list grows from 6 to 6 and 7, but slot 0 still holds 1 and length stays at 5. Use the pop button to make room, then try push. Open Details to inspect the code.',
+        ? `Job 7 takes slot 1. In slot order the jobs are now 6, 7, 3, 4, 5. Start at head instead. You get 3, 4, 5 and then, around the bend, 6 and 7.\n\nUse the pop button five times. Head meets tail again at slot 2. This time length is zero.`
+        : `Job 7 finds the same full queue. Use the pop button once. Job 1 leaves, head advances to slot 1 and length falls to four.\n\nNow tail can safely write a new job in slot 0. That new job will wait behind 2, 3, 4 and 5, even though it occupies the lowest slot.`,
+    });
+
+    const four = preview(slots, fill.slice(0, -1));
+    const comparison = { read: four.head, write: four.tail, cells: SLOTS, length: four.length };
+    say('capacity', {
+      title: 'Four pushes into five cells. Is there room for one more?',
+      line: 'One design counts items. The other always leaves one cell unused.',
+      example: comparison,
+      draw: (st: typeof comparison, s: DrawContext) => table(s, ['Rule', 'Next read', 'Next write', 'Capacity'], [
+        { key: 'count', cells: ['Track length', st.read, st.write, st.cells] },
+        { key: 'spare', cells: ['Leave one free', st.read, st.write, st.cells - 1] },
+      ], { key: 'capacities', columns: { left: -7, right: 7 }, at: [0, 1.7], gap: 1.25, size: 0.6 }),
+      caption: `It depends on what you keep track of. With a length count you can use all five slots. Another design always leaves one slot free. After four pushes, one more write would bring the write marker round to the read marker. That design already counts as full.\n\nGiving up a slot buys an unambiguous signal. Whenever the markers meet, the queue is empty.`,
     });
 
     // Checked on every frame by rayner check: a pointer moving between slots goes round the ring,
@@ -229,40 +243,39 @@ export default explain({
     const first = arrayQueue(queueOrder(full)), second = arrayQueue(first.after);
     say('implementation-slots', {
       ...implementation, start: slots, live: false,
-      title: 'Answer: keep the values still, and move two markers instead',
+      title: 'Inside a push and a pop',
       line: 'Which field tells a full ring from an empty one?',
       predict: { options: [...counters], answer: counters.findIndex(field => slots[field] !== full[field]) },
-      caption:
-        'Keep five fixed slots and remember two positions: head, the slot pop reads next, and tail, the slot push writes next. Push writes at tail and moves tail on; pop reads at head and moves head on. Values stay in their slots while head and tail move, and both wrap back to slot 0 to reuse freed slots. Queue order starts at head, not at the leftmost or lowest-numbered slot. The three fields start at 0.',
+      caption: `Here’s the version that uses all five slots. Set head, tail and length to zero. A successful push writes at tail, advances tail and adds one to length. A successful pop reads at head, advances head and subtracts one.\n\nThe arithmetic has one wrinkle. What happens when a marker needs to advance past slot 4?`,
     });
     say('implementation-fill', {
       ...implementation, send: fill, live: false,
-      title: 'Answer: both back at slot 0, so only length says full',
+      title: 'A full lap brings tail back to zero',
       line: wrap ? 'Predict: pop twice. Which values leave, and does anything move?' : 'Predict: the ring is full. What does push 6 do?',
       predict: wrap
         ? { options: ['1 and 2 leave; nothing else moves', '1 and 2 leave; 3, 4 and 5 shift left'], answer: next.data.every((v, i) => v === null || v === full.data[i]) ? 0 : 1 }
         : { options: ['Throws Full', 'Overwrites 1', 'Writes past slot 4'], answer: next.error === 'Full' ? 'Throws Full' : 'Overwrites 1' },
-      caption: 'Each push writes v at tail and adds one to length. The fifth push writes slot 4. Adding one gives 5, outside the ring. The % operator takes the remainder after division by five, so 5 % 5 sends tail back to slot 0. Both markers match their starting positions, but length now reads 5. The ring is full.',
+      caption: `Push the numbers 1 through 5. The fifth goes into slot 4. Adding one gives 5, outside the ring. The % operator takes the remainder after division. Since 5 % 5 is zero, (tail + 1) % 5 takes you straight back to slot 0.\n\nHead and tail have the same values they started with. Length has changed from zero to five.`,
     });
     say('implementation-next', {
       ...implementation, send: change, live: false,
-      title: wrap ? 'Answer: 1 and 2 leave, and no other value moves' : 'Answer: push 6 throws Full before changing anything',
+      title: wrap ? 'Two pops, no shifting' : 'The full check comes before the write',
       line: wrap ? 'Predict: tail is at 0. Where do push 6 and push 7 go?' : 'The first line of push finds length === 5.',
       ...(wrap && { predict: {
         options: ['Slots 0 and 1', 'Slots 2 and 3', 'Neither: the ring is full'],
         answer: result.error ? 'Neither: the ring is full' : `Slots ${result.data.indexOf(6)} and ${result.data.indexOf(7)}`,
       } }),
       caption: wrap
-        ? `Each pop copies the value at head out to the tray, clears its slot and moves head on: 1 from slot 0, then 2 from slot 1, and head is at 2. The array queue would have moved ${first.moved} values and then ${second.moved}; the ring moved none. Tail is still at 0, the first of the two outlined slots the pops freed.`
-        : 'Push checks length === 5 on its first line, so with length 5 it throws Full before writing a slot or moving either marker. The 6 is crossed out short of slot 0 and goes to the refused tray, and head, tail and length do not change.',
+        ? `The first pop clears slot 0 and advances head. The second clears slot 1 and advances head again. A queue that shifted everything left after each pop would have moved ${first.moved} values and then ${second.moved}. This queue moved none. Tail still points to the first free slot.`
+        : `The first line of push tests length === 5. It throws Full before the write of 6, so the caller knows the job hasn’t joined the queue. Neither marker moves.`,
     });
     say('implementation-result', {
       ...implementation, send: finish, live: true,
-      title: wrap ? 'Answer: into slots 0 and 1, the slots the pops freed' : 'push 7 is refused too, and the ring is unchanged',
+      title: wrap ? 'The queue starts at head' : 'What should happen to job 7?',
       line: wrap ? `Read from head, slot ${result.head}: ${queueOrder(result).join(', ')}.` : 'Head, tail and length still read 0, 0 and 5.',
       caption: wrap
-        ? 'Tail wrapped to 0 after the fifth push, so 6 and 7 are copied into slots 0 and 1, the storage two pops gave back, and no stored value moves. Length is back to 5, with head and tail both at 2. Left to right the slots hold 6, 7, 3, 4, 5, but the queue starts at head and wraps past slot 4, so the markers decide the order, not the slot numbers.'
-        : 'push 7 is refused the same way and joins 6 in the refused tray; the ring still holds 1 to 5. Some ring buffers overwrite the oldest value instead. This one refuses, so no stored value is lost and the caller must handle Full.',
+        ? `Push 6 and 7 into slots 0 and 1. Head and tail meet at 2 with length 5. To recover the queue, start at head and read exactly length items, wrapping at the end. You’ll get 3, 4, 5, 6, 7.\n\nThe printer takes the oldest job next. Whether four jobs remain or four thousand, removing one advances a marker and updates a count. The waiting jobs stay put.`
+        : `The second attempt also throws Full. Jobs 1 through 5 are still safe. The caller must decide what to do with jobs 6 and 7.\n\nA ring recording the latest five measurements might deliberately overwrite its oldest reading. A queue of unfinished jobs could lose work that way. Wrapping tells you where the next write goes. The full-queue policy tells you whether to allow it.`,
     });
   },
 });

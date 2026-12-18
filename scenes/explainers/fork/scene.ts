@@ -1,12 +1,10 @@
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext, DiagramPicture } from '../../../explain/drawing.ts';
 import { Scene } from '../../../src/index.ts';
-import { table } from '../../../explain/drawing.ts';
-import { having } from '../../../explain/index.ts';
+import { table, regionBox } from '../../../explain/drawing.ts';
+import { having } from '../../../explain/model.ts';
 import { Text } from '../../../src/index.ts';
 import type { EndedStep } from '../../../src/index.ts';
 import { production } from '../lib/production.ts';
-import { regionBox } from '../../../explain/index.ts';
-import type { DiagramPicture } from '../../../explain/index.ts';
 import { RATE_SETTING, RATES, TIMES, runAt } from '../token-bucket/example.ts';
 import { PLACEMENTS } from '../traffic-policy/model.ts';
 import { drawChoice, drawOffered, drawTimeline, drawUnbuilt, perSecond } from './picture.ts';
@@ -109,7 +107,7 @@ export default production({
       predict: { options: ['Yes', 'No'], answer: r10(slow) === 200 ? 'Yes' : 'No' },
       title: '“R10 is accepted at every rate”',
       line: `Would R10 pass at ${perSecond(UNBUILT)}?`,
-      caption: `An offline page lets you replay the same ten requests at ${RATES.join(', ')} tokens a second. These are the only rates its reader can choose. R10 passes at all three. Five requests empty the bucket at once. R10 arrives five seconds later and needs a whole token. A slower refill could overturn the result even if the saved page has no button for it.`,
+      caption: `You’re about to publish that sentence. You replay ten requests at ${RATES.join(', ')} tokens a second. These are the only rates its reader can choose. The tenth request, R10, passes in all three runs.\n\nLook at what buys it a place. The first five requests empty the bucket. R10 arrives five seconds later and needs a whole token. How slowly could you refill it before that sentence breaks?`,
     };
     this.state.offered = offered.map(r => ({ rate: r.rate, r10: r10(r) }));
     this.state.runs = offered;
@@ -140,7 +138,7 @@ export default production({
       },
       title: `At ${perSecond(UNBUILT)}, R10 finds ${slow.found.toFixed(1)} tokens and is refused`,
       line: 'The sentence holds at every rate the page built. The bottom row breaks it.',
-      caption: `Five seconds at ${perSecond(UNBUILT)} means only ${slow.found.toFixed(1)} tokens have come back, so R10 gets 429. The rows above all show 200 for R10. The word “shown” limits the claim to those three rows. Can a link make the saved page show the fourth?`,
+      caption: `Five seconds at ${perSecond(UNBUILT)} means only ${slow.found.toFixed(1)} tokens have come back, so R10 gets 429. That means “too many requests”. The three rates on the page all gave it 200, a success. One word rescues the sentence. “R10 is accepted at every rate shown.” Can a link make the saved page show the fourth?`,
     };
     const unbuilt = { rate: slow.rate, r10: r10(slow), found: slow.found };
     // The question mark goes and the row of answers comes in under the offered rates.
@@ -170,7 +168,7 @@ export default production({
         id: 'choice',
         title: `The build made ${RATES.length} scenarios, and a link opens one of them`,
         line: `?rate=${listed} opens ${perSecond(Number(listed))}. ?rate=${UNBUILT} opens ${byDefault}.`,
-        caption: `${answer}. ?rate=${UNBUILT} opens the default row, where R10 gets ${choice.scenarios.find(row => row.default)!.r10}. To offer ${UNBUILT}, add that option, rebuild and check the new row. The caption “R10 is accepted at every rate shown” would then be false. A new setting changes the scope of that sentence.`,
+        caption: `${answer}. ?rate=${UNBUILT} opens the default row, where R10 gets ${choice.scenarios.find(row => row.default)!.r10}. To offer ${UNBUILT}, add that option, rebuild and check the new row. The caption “R10 is accepted at every rate shown” would then be false. The bucket obeys the same rule throughout. What changes is the set of cases your sentence promises to cover.`,
         example: decision,
         draw: ({ choice }: typeof decision) => drawChoice(choice, colours),
         opening: ['fork-choice-scenarios', 'fork-choice-fallback'],

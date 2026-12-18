@@ -59,6 +59,7 @@ export const EXPLAINERS: readonly { id: string; step: string; group: 'topic' | '
   { id: 'unified-diff', step: 'search', group: 'topic', tier: 'showcase' },
   { id: 'latest-search', step: 'reader-guard', group: 'topic', tier: 'showcase' },
   { id: 'monty-hall', step: 'worlds', group: 'topic', tier: 'gallery' },
+  { id: 'reservoir-sampling', step: 'third', group: 'topic', tier: 'gallery' },
   { id: 'birthday-paradox', step: 'chance', group: 'topic', tier: 'gallery' },
   { id: 'galton-board', step: 'pile', group: 'topic', tier: 'gallery' },
   { id: 'melody-rhythm', step: 'bar', group: 'topic', tier: 'gallery' },

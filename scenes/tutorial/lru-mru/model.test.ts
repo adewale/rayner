@@ -9,7 +9,7 @@ test("LRU matches Wikipedia's example: E replaces A, then F replaces B", () => {
   assert.equal(evictions('lru', 'ABCDEDF'), '- - - - A - B');
 });
 
-test("MRU matches Wikipedia's example: E replaces D, then D replaces C", () => {
+test("MRU matches Wikipedia's diagram: E replaces D, then D replaces C", () => {
   assert.equal(evictions('mru', 'ABCDECDB'), '- - - - D - C -');
 });
 
@@ -31,4 +31,10 @@ test('comparing two continuations does not change the shared prefix or repeat it
   assert.equal(direct[2], prefix[2]);
   assert.equal(hit[2], prefix[2]);
   assert.deepEqual(hit, run('mru', 3, [...'ABCBD']));
+});
+
+test('only a hit on C between E and D yields the diagram’s second eviction', () => {
+  assert.equal(evictions('mru', 'ABCDED'), '- - - - D E');
+  const hits = [...'ABCE'].filter(key => evictions('mru', 'ABCDE' + key + 'D') === '- - - - D - C');
+  assert.deepEqual(hits, ['C']);
 });

@@ -6,7 +6,7 @@ const twice = socketReplay(['server accepts', 'close()', 'close()']);
 const caught = socketReplay(['send()', 'server accepts']);
 
 export const answer = () =>
-  `send() sends only in ${socketReplay(['server accepts', 'send()']).ready}: before open it ${early.result}, and after close() it ${late.result === RESULT.quiet ? 'quietly sends nothing' : late.result}`;
+  `send() queues only in ${socketReplay(['server accepts', 'send()']).ready}: before open it ${early.result}, and after close() it ${late.result === RESULT.quiet ? 'quietly sends nothing' : late.result}`;
 
 export const questions = {
   1: () =>

@@ -1,6 +1,6 @@
 # Rayner
 
-Rayner turns a tested model into an animated explanation. Readers can step, scrub and try a move in one embeddable player.
+Rayner turns a tested model and a story into an illustrated essay and an embeddable player. Readers can compare two moments on the page, try a different move or watch the system change.
 
 Write a model and test it against the system it describes. Tell the story in TypeScript and choose what each picture reveals. Rayner animates the changes and records the state at each stop. A test can compare that trace with an independent prediction, even when the animation looks convincing. The result is one interactive HTML page, with no runtime network requests.
 
@@ -9,6 +9,10 @@ Write a model and test it against the system it describes. Tell the story in Typ
 [![Step 3 of the Python dict explainer: slot 0 holds D, the deleted marker, so the lookup for key 8 moves on to slot 1 and finds pear. A setting switches the lookup to key 16, and the step list and caption sit beside and below the picture.](https://raw.githubusercontent.com/adewale/rayner/main/docs/images/python-dict-marker.png)](https://oshineye.dev/projects/rayner/python-dict)
 
 Drag through the story in either direction or share the moment you stopped on. Readers can use the keyboard, reduce motion or read a description of the current picture. [Browse the explainers](https://oshineye.dev/projects/rayner/).
+
+Choose **Read as essay** beside the title, or append `?mode=essay` to a standalone page. Try this in [Hanoi](scenes/tutorial/hanoi/scene.ts). When the small tower is waiting on B, open **Try it here**. Move the top disk from B to C. The large disk is still free. Try moving it from A to C. Now you can see why both smaller disks had to wait on B.
+
+The original board stays beside your experiment on a wide screen. Choose **Open player** under the new picture to continue from your move. **Compare** also lets you keep the story still while changing one setting or looking back at an earlier picture. The same narrative supplies both readings.
 
 ## What can you verify?
 
@@ -23,6 +27,18 @@ In the [Pythagoras proof](recipes/how-rayner-works/scene.ts), four triangles enc
 Write the argument in ordinary prose. Sketch the smallest picture that carries each inference. Then decide where readers should watch something move, compare two views or stop and look again. Add a question, a setting or a live control when it helps someone see a relationship. [Review the story](docs/EXPLAINER-RUBRIC.md) once without those extras. For a blank project, use `npm run rayner -- init --blank my-story`.
 
 Change the short leg from 3 to 2. The squared areas now add up to 20. The same rearrangement still explains why.
+
+## Three parts of an explanation
+
+- **Model.** Write ordinary functions and test them independently. The [Hanoi rules](scenes/tutorial/hanoi/model.ts) tell you whether a disk may move on any number of pegs. The [three-peg strategy](scenes/tutorial/hanoi/strategy.ts) chooses which move to try.
+- **Narrative.** Use `explain` from `rayner/explain` to tell the story in code. In [reservoir sampling](https://github.com/adewale/rayner/blob/main/scenes/explainers/reservoir-sampling/scene.ts) a coin works for two callers. The third call exposes the flaw.
+- **Representations.** Let each picture read the same state. [One request and three probability strips](https://github.com/adewale/rayner/blob/main/scenes/explainers/reservoir-sampling/picture.ts) show what happened and how often it could happen. Rayner handles playback, seeking and synchronisation.
+
+[Which names go where](docs/REFERENCE.md#three-parts-of-an-explanation) · [Why the Hanoi pictures work](https://github.com/adewale/rayner/blob/main/docs/evidence/hanoi.md) · [Two earlier reservoir designs](https://github.com/adewale/rayner/blob/main/bench/reservoir/README.md)
+
+A representation can be as small as `({ used }) => ({ Free: 3 - used })`. Test the function with a full room. Rayner turns the result into a labelled reading and updates it as the narrative fills the seats. When position carries meaning, return [named parts](docs/REFERENCE.md#observations-as-pictures) instead. In the door lesson, withdrawing the bolt leaves the panel in place.
+
+To compare two cases, return the same measurements under two names. In the sampling lesson, `draw: s => ({ Coin: chances(anotherCoin), Tickets: chances(s) })` puts the two sets of odds side by side. Both rules can save the same message. [The picture test](https://github.com/adewale/rayner/blob/main/scenes/explainers/reservoir-sampling/scene.test.ts) counts all the ways each caller could win, including the ones the current run missed.
 
 ## Quick start
 

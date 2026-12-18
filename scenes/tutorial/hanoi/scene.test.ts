@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { describeExplainer, loadFonts, loadProject } from '../../../explain/testing.ts';
+import { Line, type Vec } from '../../../src/index.ts';
+import { drawContext } from '../../../explain/drawing.ts';
+import { map } from './map.ts';
 import Hanoi from './scene.ts';
 import { shortest } from './oracle/shortest.ts';
 
@@ -31,9 +34,14 @@ test('each offered size plays the shortest route and asks where the smaller towe
     assert.deepEqual(steps.slice(1).map(step => step.meta.predict), [undefined, undefined, undefined]);
     assert.match(steps[0]!.meta.caption!, /one top disk.*empty peg or onto a larger disk/);
     assert.match(steps[1]!.meta.caption!, /C must be empty.*leaves B/);
-    // The reader can reconstruct both transfers from the words alone.
+    // The move strips still let a reader reconstruct both trips. Check the
+    // roles in the prose separately, against the independently found route.
+    const [source, goal] = route[half]!.split('→');
+    const parking = 'ABC'[steps[1]!.after.pegs.findIndex(p => p.includes(1))]!;
+    assert.equal(steps[2]!.meta.line, route[half]);
+    assert.ok(steps[2]!.meta.caption!.includes(`from ${parking} to ${goal}, using ${source} as the spare`));
     for (const [index, expected] of [[1, route.slice(0,half)], [3, route.slice(half+1)]] as const)
-      assert.deepEqual(steps[index]!.meta.caption!.match(/[ABC]→[ABC]/g), expected);
+      assert.deepEqual(steps[index]!.meta.line!.match(/[ABC]→[ABC]/g), expected);
     assert.equal(steps[3]!.meta.title, `${half} + 1 + ${half} = ${route.length} moves`);
     assert.equal(taller.length, 2 * route.length + 1);
     assert.notEqual(taller[0]!.at(-1), route[0]!.at(-1));
@@ -91,5 +99,107 @@ test('the numbered disk clears the pegs while its neighbours stay put', async ()
     const expected = shortest(n);
     assert.equal(journeys.length, expected.length);
     assert.equal(journeys[Math.floor(expected.length / 2)], n);
+  }
+});
+
+test('the map has exactly one dot per board, one edge per legal move and three largest-disk bridges', async () => {
+  await loadFonts();
+  const ctx = drawContext({ palette: { paper: '#ffffff', ink: '#222222', accent: '#0969da', muted: '#656d76' } });
+  const key = ([x, y]: Vec) => x.toFixed(5) + ',' + y.toFixed(5);
+  const edge = (a: string, b: string) => [a, b].sort().join('/');
+  for (const n of [3, 4]) {
+    // Independently enumerate words smallest disk first. Read each marker from
+    // the actual drawing, without using the layout or the production move rule.
+    const boards = new Map<string, string>();
+    const lookup = new Map<string, string>();
+    const expected = new Set<string>();
+    let dots: string[] = [], lines: Line[] = [];
+    for (let i = 0; i < 3 ** n; i++) {
+      const word = i.toString(3).padStart(n, '0');
+      const pegs = [...'012'].map(p => [...word].flatMap((s, d) => s === p ? [d + 1] : []).reverse());
+      const drawing = map.draw({ pegs }, ctx);
+      const part = (name: string) => drawing.children.find(m => m.key === name)!;
+      const point = key(part('here').center());
+      boards.set(word, point);
+      lookup.set(point, word);
+      if (!i) {
+        dots = part('positions').children.map(dot => key(dot.center()));
+        lines = part('paths').children.map(line => { assert.ok(line instanceof Line); return line; });
+      }
+      for (const [disk, peg] of [...word].entries()) {
+        if (word.indexOf(peg) !== disk) continue;
+        for (const target of '012') {
+          if (target === peg || word.slice(0, disk).includes(target)) continue;
+          expected.add(edge(word, word.slice(0, disk) + target + word.slice(disk + 1)));
+        }
+      }
+    }
+    assert.equal(lookup.size, 3 ** n);
+    assert.deepEqual(dots.sort(), [...lookup.keys()].sort());
+    assert.deepEqual(['0','1','2'].map(p => boards.get(p.repeat(n))), [[1.05,-2.65],[4.05,2.35],[7.05,-2.65]].map(p => key(p as Vec)));
+    const edges = lines.map(line => {
+      const a = lookup.get(key(line.start())), b = lookup.get(key(line.end()));
+      assert.ok(a && b);
+      assert.equal((line.style.strokeWidth ?? 0) > 0.08, a.at(-1) !== b.at(-1));
+      return edge(a, b);
+    });
+    assert.equal(lines.filter(line => (line.style.strokeWidth ?? 0) > 0.08).length, 3);
+    assert.deepEqual(edges.sort(), [...expected].sort());
+  }
+});
+
+test('the bars fold around the largest move and follow the independent shortest path', async () => {
+  const { rhythm } = await import('./rhythm.ts');
+  const ctx = drawContext({ palette: { paper: '#ffffff', ink: '#222222', accent: '#0969da', muted: '#656d76' } });
+  for (const n of [1, 2, 3, 4]) {
+    let board = 'A'.repeat(n);
+    const expected = shortest(n).map(move => {
+      const disk = board.indexOf(move[0]!) + 1;
+      board = board.replace(move[0]!, move[2]!);
+      return disk;
+    });
+    const drawing = rhythm.draw({pegs: [[...board].map((_,i) => n-i), [], []]}, ctx);
+    const bars = drawing.children[0]!.children;
+    assert.deepEqual(bars.map(bar => Math.round(bar.height() * n / 0.84)), expected);
+  }
+  assert.equal(rhythm.draw({pegs: [[3,2],[1],[]]},ctx).children.length, 1);
+});
+
+test('the picture introduces the goal, then the map, then the repeated disk sequence', async () => {
+  const { scenarios } = await loadProject(Hanoi, import.meta.dirname);
+  for (const { Scene, trace, values } of scenarios) {
+    const rests = trace.steps.map(step => step.holdFrame);
+    const seen: string[][] = [];
+    await new Scene({ async frame(scene) {
+      if (!rests.includes(scene.frameCount)) return;
+      const keys = ['board', 'goal:board', 'paths', 'rhythm'].filter(key => scene.find(key));
+      seen.push(keys);
+      if (keys.includes('goal:board')) {
+        const c = scene.find('goal:board')!.children[6]!.center()[0];
+        for (let disk = 1; disk <= Number(values.disks); disk++)
+          assert.ok(Math.abs(scene.find('goal:disk' + disk)!.center()[0] - c) < 1e-6);
+      }
+    }}).run();
+    assert.deepEqual(seen, [
+      ['board', 'goal:board'], ['board', 'paths'], ['board', 'paths'], ['board', 'paths', 'rhythm'],
+    ]);
+  }
+});
+
+test('going via B forces three complete smaller transfers around two crossings', () => {
+  for (const n of [3, 4]) {
+    const moves = shortest(n, true);
+    const crossings = [];
+    let word = 'A'.repeat(n);
+    for (const [i, move] of moves.entries()) {
+      const from = move[0]!, to = move[2]!;
+      if (word.indexOf(from) === n - 1) crossings.push([i + 1, move, word.slice(0, -1)]);
+      word = word.replace(from, to);
+    }
+    const half = shortest(n - 1).length;
+    assert.deepEqual(crossings, [
+      [half + 1, 'A→B', 'C'.repeat(n - 1)], [2 * half + 2, 'B→C', 'A'.repeat(n - 1)],
+    ]);
+    assert.equal(moves.length, n === 3 ? 11 : 23);
   }
 });

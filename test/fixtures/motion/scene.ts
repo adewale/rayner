@@ -17,10 +17,11 @@
 // scene passes.
 import { AnimationGroup, Group, Rectangle, Scene, Succession, keyed } from '../../../src/index.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
-import { Machine } from '../../../explain/index.ts';
+import { Machine } from '../../../explain/drawing.ts';
 import { stage } from '../../../explain/testing.ts';
 import { view } from '../../../explain/view.ts';
-import type { DrawContext, Transition } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
+import type { Transition } from '../../../explain/drawing.ts';
 import { TYPE, beats, flight, tile, label } from '../../../explain/drawing.ts';
 
 type Post = { sent: number };

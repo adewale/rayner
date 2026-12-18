@@ -1,7 +1,7 @@
 import { Group, Transform, AnimationGroup, Succession, keyed } from '../../../src/index.ts';
 import { rushFrom, thereAndBack } from '../../../extras/index.ts';
 import type { ScheduledAnimation, VMobject } from '../../../src/index.ts';
-import type { DrawContext, Choreography } from '../../../explain/index.ts';
+import type { DrawContext, Choreography } from '../../../explain/drawing.ts';
 import { explain } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
 import { RATES, RATE_SETTING, TIMES, replay } from './example.ts';
@@ -213,8 +213,7 @@ export default explain({
       line: 'Predict: R1–R6 arrive at the same instant. How many get 200?',
       // No time elapses during the burst. Only the initial tokens can be spent.
       predict: { options: ['4', '5', '6'], answer: String(Math.min(this.state.tokens, 6)) },
-      caption:
-        'A client has been quiet long enough to fill its bucket. Six requests arrive before the clock advances. It starts full at five tokens. A request with at least one token available spends one and gets 200 (OK). Below the 1 token line the server refuses it immediately with 429 (Too Many Requests). A refusal spends nothing. The balance must cover the entire burst.',
+      caption: 'A client opens a dashboard after lunch. Six panels request data at once. You want them to load quickly, but what if a broken client keeps sending six more requests?\n\nGive this client a bucket that can hold five tokens. It starts full. Each request needs one token. If there’s enough, your server spends one and replies 200 (OK). Otherwise it replies 429 (Too Many Requests) immediately and spends nothing.',
     });
 
     // The same ten arrivals drive predictions and the three rows of the comparison.
@@ -226,16 +225,10 @@ export default explain({
     const f = (i: number) => fmt(plan[i]!.found);
     const tokens = (n: number) => counted(n, 'token', { digits: 1 });
     const r7 = plan[6]!,
+      r8 = plan[7]!,
       r9 = plan[8]!,
       r10 = plan[9]!;
     const code7 = responses[6]!;
-    const halfSecond = runs.map(st => `${tokens(st.calls[6]!.found)} at ${st.rate} a second (${st.responses[6]})`);
-    // Which of R7–R9 found under one token, with the balance each one found.
-    const low = [6, 7, 8].filter((i) => !plan[i]!.ok),
-      lowNames = low.map((i) => `${name(i)} (${f(i)})`).join(' and ');
-    const verdict = !low.length
-      ? 'All three dots stay at or above the 1 token line, so all three get 200.'
-      : `${lowNames} ${low.length > 1 ? 'are' : 'is'} under the 1 token line, so ${low.length > 1 ? 'they get' : 'it gets'} 429.`;
     // The long wait: what refill would add without the cap, and when the balance reaches five.
     const wait = r10.at - r9.at,
       uncapped = r9.after + wait * rate,
@@ -246,29 +239,29 @@ export default explain({
 
     say('burst', {
       send: requests.slice(0, 6), opening: ['request:R5', 'request:R6', 'name:R5', 'name:R6'],
-      title: 'Five requests empty the bucket',
+      title: 'The sixth panel gets a refusal',
       line: 'Predict: R7 arrives half a second later, at 0.5 s. 200 or 429?',
-      caption: `R1 through R5 spend one token each. R6 arrives at the same instant and finds ${f(5)}, so it gets 429. A burst can spend only the tokens saved up, and only elapsed time adds more. No timer needs to tick. On arrival, multiply the seconds since the last spend by the refill rate, here ${perSecond(rate)}. Add that credit to the balance left then, up to five. Can half a second earn a whole token?`,
+      caption: `R1 through R6 have the same timestamp. R1 leaves four tokens, R2 leaves three, and R5 spends the last one. R6 finds zero and gets 429.\n\nA burst can spend only the tokens saved up, and only elapsed time adds more. Here the client earns ${perSecond(rate)}. On each arrival, multiply the seconds since the last spend by the rate, add the balance left then and stop at five.`,
       predict: { options: ['200', '429'], answer: String(code7) },
     });
 
     say('refill', {
       send: requests.slice(6, 9),
       opening: ['balance:refill:R7', 'balance:found:R7', 'balance:spend:R7', 'balance:found:R7:value', 'balance:tag:R6'],
-      title: `R7 gets ${code7}. It finds ${tokens(r7.found)} after half a second`,
+      title: 'Half a second later',
       predict: {
         prompt: `R9 leaves ${tokens(r9.after)}. After ${wait} seconds at ${perSecond(rate)}, how many tokens will R10 find?`,
         options: [...new Set([r10.after, ...found, CAPACITY, uncapped])].sort((a, b) => a - b).map(String),
         answer: String(r10.found),
       },
       line: `R8 finds ${f(7)} at 1 s and spends one. R9 finds ${f(8)} at the same instant and gets ${responses[8]}.`,
-      caption: `Dots show each arrival’s balance. In half a second R7 earns ${listed(halfSecond)}. ${r7.ok ? 'Here R7 spends one.' : 'A refusal leaves its credit for R8.'} R9 gets exactly what R8 leaves because no time passes between them. ${verdict} The gauge shows ${tokens(r9.after)} after R9.`,
+      caption: `The client retries. R7 finds ${tokens(r7.found)}. ${r7.ok ? `It gets 200 and leaves ${tokens(r7.after)}.` : 'It gets another 429. The refusal costs nothing, so the client keeps the half token.'}\n\nAt one second, R8 and R9 arrive together. ${r7.ok ? 'Another half second of refill brings' : 'The second half token brings'} the balance to ${tokens(r8.found)}. R8 spends one. R9 finds ${tokens(r9.found)}, gets ${responses[8]} and leaves ${tokens(r9.after)}.`,
     });
 
     const empty = TIMES.slice(0, 6).reduce(bucketRequest, bucketStart(rate));
     // From the same empty bucket after R6, vary only the wait before another six arrive together.
     const burstAfter = (seconds: number) => Array.from({ length: 6 }, () => empty.lastRefill + seconds).reduce(bucketRequest, empty).allowed - empty.allowed;
-    const retry = `Suppose six more requests arrive together after the first burst leaves the bucket empty. At ${perSecond(rate)}, the bucket admits ${burstAfter(1)} of six after 1 s and ${burstAfter(4)} of six after 4 s.`;
+    const retry = `Go back to the empty bucket after R6. If all six panels retry together, the server admits ${burstAfter(1)} of six after 1 s and ${burstAfter(4)} of six after 4 s.`;
     const slow = replay(0.1);
     say('later', {
       send: requests.slice(9), live: true,
@@ -284,8 +277,8 @@ export default explain({
         ? 'The line runs flat along five: min(5, …) throws the rest away.'
         : r10.found === CAPACITY ? 'The line reaches five just as R10 arrives.' : `The line climbs to ${fmt(uncapped)}, under the cap of five.`,
       caption: fullAt !== null
-        ? `R9 left ${r9.after}. The ${wait} s wait would bring the balance to ${uncapped}, but it hits the cap of five at ${fullAt} s and the line runs flat. R10 spends one and leaves ${r10.after}. ${retry}`
-        : `R9 left ${r9.after}. The ${wait} s wait brings the balance to ${uncapped}. R10 spends one and leaves ${r10.after}.${capped.length ? ` At ${listed(capped.map(perSecond))} the same wait fills the bucket to five.` : ''} ${retry}`,
+        ? `The client goes quiet until ${r10.at} seconds. Starting with ${r9.after}, the ${wait} seconds of refill would bring the balance to ${uncapped}. But the bucket is full by ${fullAt} seconds. Waiting longer earns nothing. R10 spends one and leaves ${r10.after}.\n\n${retry}`
+        : `The client goes quiet until ${r10.at} seconds. The ${wait} seconds of refill bring the balance from ${r9.after} to ${uncapped}. R10 spends one and leaves ${r10.after}.${capped.length ? ` At ${listed(capped.map(perSecond))} the same wait fills the bucket to five.` : ''}\n\n${retry}`,
     });
 
     // A slower refill cannot earn even one token between the burst and R10.
@@ -296,9 +289,9 @@ export default explain({
       draw: (state, drawing) => keyed(new Group(
         keyed(drawComparison(runs, state, drawing.look), 'bucket:readout'),
       ), 'bucket:picture'),
-      title: 'The same ten requests at 1, 2 and 4 tokens a second',
+      title: 'How would you let all six panels load?',
       line: `429s at 4 / s: ${listed(run(4).rejected)}; at 1 / s: ${listed(run(1).rejected)}.`,
-      caption: `Circles mean 200, crosses 429. R6 is refused at every rate because the burst leaves no time to refill. R10 is accepted at every rate shown. After waiting ${wait} seconds, it finds at least ${Math.min(...found)} tokens. A slower refill changes that last result. R7 already failed at 1 per second. R8 changes first, with just ${slow.calls[7]!.found} token at 1 s. Even R10 finds only ${slow.calls[9]!.found} at ${r10.at} s. A request needs a whole token.`,
+      caption: `Try 1, 2 and 4 tokens a second. R6 is refused at every rate. Twice zero is still zero. To let all six through together, increase capacity to six.\n\nR10 is accepted at every rate shown. Slow the refill from 1 to 0.1 per second and R8 fails first among the previous successes. Even R10 finds only ${slow.calls[9]!.found}.\n\nCapacity controls the burst. Rate controls sustained use. Returning 429 is this server’s choice.`,
     });
   },
 });

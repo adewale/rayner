@@ -1,11 +1,10 @@
-import type { View } from '../lib/production.ts';
 import type { Card } from '../../../explain/drawing.ts';
 import type { Text } from '../../../src/index.ts';
 import { programExample, RING, drawSocketCard, branchSpans, drawTrails, drawRing, drawBranch, walkToken, SEND_LINES } from './picture.ts';
 import { Create, AnimationGroup, Succession, keyed } from '../../../src/index.ts';
-import { studio } from '../lib/production.ts';
-import { explain, setting, regionBox, Machine } from '../../../explain/index.ts';
-import { code } from '../../../explain/drawing.ts';
+import { studio, type View } from '../../../explain/testing.ts';
+import { explain, setting } from '../../../explain/index.ts';
+import { regionBox, Machine, code } from '../../../explain/drawing.ts';
 import { BRANCH_LINES, SOCKET_EVENTS, socketNext, socketBound, socketReplay, socketStart } from './model.ts';
 import type { SocketState, SocketEvent } from './model.ts';
 
@@ -20,7 +19,7 @@ const SOURCE = [
 const DIAGRAM = regionBox('top', { left: -7.9, right: 7.9, bottom: 0.85 }),
   CODE = regionBox('full', { right: 2.05, top: 0.7 }),
   CARD = regionBox('full', { left: 2.35, top: 0.7 });
-const OPTIONS = { throw: 'It throws an error', queue: 'It sends the message', return: 'It returns, sends nothing' };
+const OPTIONS = { throw: 'It throws an error', queue: 'It queues the message', return: 'It returns, sends nothing' };
 
 export default explain({
   meta: {
@@ -31,7 +30,7 @@ export default explain({
     ],
     claims: [
       {
-        says: 'sends only in OPEN',
+        says: 'queues only in OPEN',
         test: 'model.test.ts: Node’s own WebSocket does what the model says, in every state the live step reaches',
       },
     ],
@@ -55,30 +54,30 @@ export default explain({
     const branch = asked.branch;
     say('ask', {
       ...programExample(which),
-      title: 'What does this send() do?',
+      title: `Where did “bye” go?`,
       line: 'Predict what happens to "bye", then try the other timing.',
       caption:
         which === 'connecting'
-          ? 'You create a WebSocket and, on the very next line, call ws.send("bye"). The server has not answered the handshake yet. Does send() throw, send the message, or return without sending it?'
-          : 'Your socket opens, and its open handler sends "hi", calls ws.close(), then calls ws.send("bye") on the next line. Does that last send() throw, send the message, or return without sending it?',
+          ? 'Your chat client has one last word for the server. You create a WebSocket and immediately call ws.send("bye"). The program has a socket object. The server hasn’t even answered yet.\n\nWill the socket hold on to that word until the connection is ready?'
+          : 'Your chat client waits for the WebSocket to open, sends “hi” and calls close(). Then, in the very same handler, it calls send("bye"). Neither send throws.\n\nThe server receives just “hi”. How could the second message go missing before the server even answered the close request?',
       predict: { options: Object.values(OPTIONS), answer: OPTIONS[branch] },
     });
 
     const said = this.answer;
     say('answer', {
       render: paintAnswer,
-      title: `send() in ${asked.ready}`,
+      title: `What send() finds in ${asked.ready}`,
       line: 'Match the ring on the diagram to the boxed branch in the code.',
       caption:
         which === 'connecting'
-          ? `${said}. The ring marks CONNECTING. The client is still asking the server to open the connection. The first check throws at the boxed line before “bye” reaches the queue. Catching the error lets your code continue. Opening the connection later cannot deliver a message that was never queued.`
-          : `${said}. Calling close() moves the ring to CLOSING before the server replies. This time the same call takes a different path. The first check asks whether the socket is still CONNECTING, so it skips the throw here. The second detects CLOSING and returns before “bye” reaches the queue. The server still has just “hi”.`,
+          ? `${said}.\n\nThe socket’s readyState still reads CONNECTING. The first check in Node’s send() throws before it can put “bye” in the outgoing queue. You can catch the exception and let the program keep running. What happens to “bye” when the server finally answers?`
+          : `${said}.\n\nCalling close() changes readyState from OPEN to CLOSING immediately. “hi” reached the queue while the socket was OPEN. “bye” gets past the check for CONNECTING, then a second check returns before it reaches the queue. Both sends look successful to the caller.`,
     });
     if (which === 'connecting') {
       const comparison = socketReplay(['server accepts', 'send()', 'close()', 'send()'], asked);
       say('open', {
         render: paintOpen,
-        title: 'The server accepts: OPEN',
+        title: `The server accepts the connection`,
         predict: {
           prompt: 'One send() now and one just after close() both return normally. How many more messages reach this server?',
           options: ['0', '1', '2'],
@@ -86,20 +85,20 @@ export default explain({
           reveal: 'send',
         },
         line: 'Check the message count when the open event fires.',
-        caption: 'The ring moves from CONNECTING to OPEN, but Server got stays at zero. The throw left nothing queued for the open event to release. Which event could change the count without moving the ring?',
+        caption: `The open event fires. The test server’s count is still zero. The exception left nothing in the queue for the socket to send.\n\nYou can keep the word yourself and call send() again now. Consider two new calls, one just before close() and one just after it. Both will return normally.`,
       });
       say('send', {
         render: paintSend,
-        title: 'Only the OPEN call adds a message',
+        title: `One line makes the difference`,
         line: 'Press close(), then send(): what happens now?',
-        caption: 'The ring stays on OPEN while Server got rises from zero to one. The boxed line queues the message. Press close(), then send() again. Which line is boxed when the count stays at one? Both calls return normally. Only the one that found OPEN queued a message. Neither send() moved the ring.',
+        caption: `The first call runs in OPEN and queues its message. It leaves the socket OPEN. Calling close() moves it to CLOSING, so the second send returns without queueing anything. Our test server received one message.\n\nTo send a farewell, wait for open and put send("bye") before close(). Even then the network can fail after queueing. If you need to know the server got that particular message, have it send back an acknowledgement.`,
       });
     } else {
       say('closed', {
         render: paintClosed,
-        title: 'The server answers: CLOSED',
+        title: `The last chance was before close()`,
         line: 'Try send() or close(). Watch readyState and the message count.',
-        caption: 'CLOSING and CLOSED show the same server count. Only “hi” arrived. The close event finishes the handshake without delivering “bye”. Another send in CLOSED takes the same early return as in CLOSING. The call can finish quietly without sending a single byte.',
+        caption: `The closing handshake finishes. The socket is CLOSED. A send here takes the same early return as in CLOSING. The test server’s entire conversation was “hi”.\n\nMove send("bye") up one line, before close(), and both words enter the queue. A network failure could still lose a queued message. If you need evidence of receipt, ask the server to acknowledge that message before you close.`,
       });
     }
 

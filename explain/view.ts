@@ -457,28 +457,6 @@ export function view<S extends object, Sh extends object, M extends Mobject>(
   return new View(scene, (st: S, sh: Sh) => draw(st, sh, context), { ...opts, drawing: context });
 }
 
-/**
- * The members of a state type that hold every one of `K`, with those parts required: a union's
- * members without them are dropped, and optional parts become present. What `having` narrows to.
- */
-export type Having<S, K extends PropertyKey> =
-  S extends unknown ? ([K] extends [keyof S] ? S & { [P in K]-?: Exclude<S[P & keyof S], undefined> } : never) : never;
-
-/**
- * `state` narrowed to the shape with a defined own field for each key, or a TypeError if any is missing.
- * Use this to draw one chapter of a scene whose state changes shape by chapter (a union of shapes),
- * or an optional part of the state or of what is shown. `rayner check` draws every view from other steps' states too,
- * and counts a draw that throws on a state of another shape as one that reads its state.
- *
- *   const sweep = view(this, (st) => year(having(st, 'longitude')));
- */
-export function having<S extends object, K extends string>(state: S, ...keys: readonly [K, ...K[]]): Having<S, K> {
-  const missing = keys.filter((k) => !Object.hasOwn(state, k) || (state as Record<string, unknown>)[k] === undefined);
-  if (missing.length)
-    throw new TypeError(`having(): this draw reads a state with ${missing.join(', ')}; this one has ${Object.keys(state).join(', ') || 'nothing'}`);
-  return state as Having<S, K>;
-}
-
 /** The strings of every Text in a picture, in family order (a Code's lines, a readout's keys and values). */
 function pictureText(m: Mobject): string[] {
   const out: string[] = [];

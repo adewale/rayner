@@ -3,7 +3,7 @@
 // pure function from the model's World to an SVG string. main.ts wires them to the shared shell.
 // The model itself imports refuse/isRefusal from explain/ (its machine API's Refusal value), so that small
 // class comes into the bundle with it; nothing else from src/ or explain/ does.
-import { isRefusal } from '../../../../explain/machine.ts';
+import { isRefusal } from '../../../../explain/model.ts';
 import { ACCOUNT, ATTACKER, BROWSER_SIGN_IN, JOIN_COOKIE, SESSION_COOKIE, joinEffect, next, start, storyOf, tokenFor } from '../../../../scenes/explainers/poppy-browser/model.ts';
 import type { JoinEvent, Last, SignIn, World } from '../../../../scenes/explainers/poppy-browser/model.ts';
 import { questions } from '../../../../scenes/explainers/poppy-browser/answers.ts';

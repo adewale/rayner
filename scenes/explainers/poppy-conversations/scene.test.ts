@@ -4,7 +4,7 @@ import { Resvg, renderAsync } from '@resvg/resvg-js';
 import { Scene as NativeScene, Text, VMobject, toSvgString } from '../../../src/index.ts';
 import type { Mobject, Scene, Vec } from '../../../src/index.ts';
 import type { View } from '../../../explain/testing.ts';
-import { isRefusal } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
 import { loadFonts, loadProject } from '../../../explain/testing.ts';
 import { routeInkCheck } from '../lib/route-ink/fidelity.ts';
 import Conversations from './scene.ts';
@@ -275,7 +275,7 @@ test('saved stops keep each join with its table and the ownership explanation ch
   const { steps } = scenarios[0]!.trace;
   assert.deepEqual(steps.map(({ step, evidence }) => [step, ...(evidence ?? []).filter(e => e.kind === 'event').map(e => e.event)]), [
     ['open', 'ask'], ['read', 'read'], ['person', 'person', 'joins', 'read'], ['invite', 'invite'],
-    ['direct', 'direct', 'joins', 'read'], ['words', 'you', 'read'], ['owner'], ['close', 'close'],
+    ['direct', 'direct', 'joins', 'read'], ['words', 'you'], ['confirmation', 'read'], ['owner'], ['close', 'close'],
   ]);
   for (const [id, speaker, author] of [['read', 'company agent', 'agent'], ['person', 'person', 'human']] as const) {
     const step = steps.find(s => s.step === id)!;
@@ -283,8 +283,11 @@ test('saved stops keep each join with its table and the ownership explanation ch
     assert.ok(step.meta.line?.includes(`role company and author.type ${author}`));
   }
   const words = steps.find(s => s.step === 'words')!;
-  assert.equal(words.after.said?.line, 'confirm');
-  assert.match(words.meta.line!, /Done: medium/);
+  assert.deepEqual(words.after.said, { at: 'direct', line: 'medium', speaker: 'you' });
+  assert.equal(words.meta.predict?.answer, 'author.type');
+  const confirmation = steps.find(s => s.step === 'confirmation')!;
+  assert.equal(confirmation.after.said?.line, 'confirm');
+  assert.match(confirmation.meta.line!, /Done: medium/);
   const owner = steps.find(s => s.step === 'owner')!;
   assert.deepEqual(owner.after, owner.before);
   assert.equal(steps.at(-1)!.after.direct, 'closed');

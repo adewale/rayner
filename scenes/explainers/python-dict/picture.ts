@@ -1,5 +1,5 @@
-import { Group, Rectangle, CurvedArrow, keyed } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import { Group, Rectangle, Line, Arrow, CurvedArrow, keyed } from '../../../src/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { EMPTY, DELETED } from './model.ts';
 import type { DictTable, DictLookup, DictState } from './model.ts';
 import { label, tile, table } from '../../../explain/drawing.ts';
@@ -110,7 +110,7 @@ export function picture(s: DrawContext, v: View) {
         key: `slot-${i}`,
         size: 0.66,
       });
-      return [label(s, i, { at: [x, SLOT_Y + 0.72], color: s.look.soft, size: 0.66 }), slot];
+      return [label(s, i, { at: [x, SLOT_Y + 0.83], color: s.look.soft, size: 0.66 }), slot];
     }),
   );
   keyed(slots, 'dict-index');
@@ -147,5 +147,17 @@ export function picture(s: DrawContext, v: View) {
     keyed(label(s, v.outcome, { at: [panelX, TOP - 2.27], color: outcome, size: 0.8 }), 'dict-result:outcome'),
   );
   keyed(result, 'dict-result');
-  return new Group(slots, ...(v.path ? [hops(s, v.path)] : []), entries, result, note);
+  // Route alongside the panel, clear of both the curved probes and the grid.
+  const link = new Group();
+  if (v.found && v.path) {
+    const slot = v.path.slots.at(-1)!, index = v.dict.indices[slot]!;
+    const x = slotX(slot), y = rowY(index + 1);
+    const style = { stroke: s.look.good, strokeWidth: 0.04 };
+    link.add(new Line([x, SLOT_Y - SLOT_H / 2], [x, 0.54], style),
+      new Line([x, 0.54], [-0.45, 0.54], style),
+      new Line([-0.45, 0.54], [-0.45, y], style),
+      new Arrow([-0.45, y], [-0.85, y], { ...style, tipLength: 0.15, tipWidth: 0.15 }));
+    keyed(link, 'slot-to-entry');
+  }
+  return new Group(slots, link, ...(v.path ? [hops(s, v.path)] : []), entries, result, note);
 }

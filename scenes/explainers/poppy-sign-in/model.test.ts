@@ -2,7 +2,7 @@ import { exploreModel } from '../../../explain/testing.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { isRefusal } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
 import { AGENT, COMPANY, SCOPES, SID, THIEF } from '../poppy/model.ts';
 import {
   AUTH, CARDS, CLIENT, CODE, DEVICE, LOOKALIKE, OTHER, PAR_ENDPOINT, PKCE, REQUEST_URI, SESSION, SIGN_IN_EVENTS, STATE, STORY, SWAPPED, TASK,

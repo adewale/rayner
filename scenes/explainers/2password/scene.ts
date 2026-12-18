@@ -1,10 +1,10 @@
 import { frames as readerFrames } from './picture.ts';
 import { Arrow, Create } from '../../../src/index.ts';
-import { explain } from '../../../explain/index.ts';
-import { studio } from '../lib/production.ts';
-import { setting, regionBox, having } from '../../../explain/index.ts';
-import { code } from '../../../explain/drawing.ts';
-import type { DiagramPicture } from '../../../explain/index.ts';
+import { explain, setting } from '../../../explain/index.ts';
+import { studio } from '../../../explain/testing.ts';
+import { regionBox, code } from '../../../explain/drawing.ts';
+import { having } from '../../../explain/model.ts';
+import type { DiagramPicture } from '../../../explain/drawing.ts';
 import {
   ITEMS,
   ROTATED,
@@ -78,19 +78,19 @@ export default explain({
         options: ['A match and a suggestion', 'A match, and nothing for the typo', 'Two matches', 'Nothing at all'],
         answer: found.matches.length > 1 ? 'Two matches' : found.matches.length ? (suggested.length ? 'A match and a suggestion' : 'A match, and nothing for the typo') : 'Nothing at all',
       },
-      caption: `An app needs a value from the vault. The agent helping it needs to name the right item. Those are separate jobs. Here find compares “${hitQuery}” and “${missQuery}” with ${items.length} sample titles. It needs no field values to choose.` });
+      caption: `Say the agent knows it needs the cloud API key but doesn’t know the field address. It asks 2password, a wrapper around op, to find “${hitQuery}”. In the same request it misspells another item as “${missQuery}”.\n\nWith just ${items.length} item titles, the wrapper can decide which items are worth looking up.` });
     const near = suggested[0]!, word = near.toLowerCase();
     const editWords = counted(distance(missQuery, word), 'edit');
     say('match', {
       render: paintMatch,
       kind: 'detail',
-      title: `Answer: a match for “${hitQuery}”, a suggestion for “${missQuery}”`,
+      title: `A match for “${hitQuery}”, a suggestion for “${missQuery}”`,
       line: `${match.title} contains every word of “${hitQuery}”; ${near} is ${editWords} from “${missQuery}”.`,
-      caption: `${match.title} contains every word of “${hitQuery}”, so it matches. No title contains “${missQuery}”, so find compares spellings instead: “${missQuery}” is ${editWords} from “${word}”, close enough that ${near} comes back as a suggestion. Both answers compare the query with titles; neither looks at a secret.` });
+      caption: `${match.title} contains every word of “${hitQuery}”, so it matches. Cloud Login has the first word but lacks the second. No title contains “${missQuery}”. The wrapper checks spellings and finds that “${word}” is just ${editWords} away. It offers ${near} as a suggestion.\n\nChoosing by title takes no secret values. Fetching the field addresses is a different matter.` });
     const rotated = run('desktop', { API_KEY: ref }, ['app'], items === ITEMS ? ROTATED : ITEMS);
     say('references', {
       render: paintReferences,
-      title: 'Which reply contains the key?',
+      title: 'The wrapper sees more than it tells the agent',
       line: `${found.opCalls.length} op calls; every sample value is searched for in the output.`,
       predict: {
         prompt: 'Rotate the key and relaunch. Which API_KEY entry changes?',
@@ -98,12 +98,12 @@ export default explain({
         answer: launched.opEnv.API_KEY !== rotated.opEnv.API_KEY ? 'Both'
           : launched.childEnv.API_KEY !== rotated.childEnv.API_KEY ? 'App only' : 'Neither',
       },
-      caption: `Follow the two return arrows. The op CLI sends item details for ${found.fetched.join(' and ')} to 2password. That reply contains the values. The wrapper strips them out. The agent gets references and matching metadata. Could it detect a rotation from that reply alone?` });
+      caption: `The wrapper asks op for the details of ${found.fetched.join(' and ')}. Those details include the values. The wrapper removes them before it replies to the agent.\n\nThat distinction matters when you review the system. The agent gets references. The wrapper is trusted with secrets. Even a reference can tell someone the names of your vault and its items.` });
     say('run', {
       render: paintRun,
       title: 'op swaps the reference for the key as it starts the app',
-      line: 'Switch the fictional key. Which environment changes?',
-      caption: 'The reference from the agent’s reply appears unchanged in the command and in API_KEY on the left. The app on the right receives the value that op resolves at launch. Copy yesterday’s command and run it after rotation. The app gets today’s key. The command alone cannot tell you which key yesterday’s app received. By default op run masks secrets in terminal output. The app can still read them.' });
+      line: 'The model ends at launch. Later app output is outside the model.',
+      caption: `In this example, op starts with API_KEY set to ${ref}. The app starts with API_KEY set to ${launched.childEnv.API_KEY}. Change the fictional key in the vault and the same command gives the app ${rotated.childEnv.API_KEY}.\n\nTwo identical command logs can’t tell you which value the app got. And the check ends at launch. The app can read the key and could print or send it. Choose the program you launch accordingly.` });
 
     const { scene: canvas, stage: s } = studio(this);
     const hot = s.look.emphasis;
@@ -179,7 +179,7 @@ export default explain({
         marks: { [reply]: sequence.emphasis },
         notes: [
           { id: 'O', text: `${having(state, 'found').found.opCalls.length} calls, ${counted(approvals, 'approval')}`, side: 'right' },
-          { id: reply, text: `secret values: ${state.leaked || 'none'}`, side: 'below' },
+          { id: reply, text: `values in reply: ${state.leaked || 'none'}`, side: 'below' },
         ],
       });
       await s.action({ state: { ...canvas.state, leaked } });
@@ -190,6 +190,7 @@ export default explain({
       const invocation = ['2password run --env API_KEY=\\', `"${ref}" \\`, '  -- app'];
       await s.action({ draw: s.code(state => ({
         lines: [...invocation, `→ ${having(state, 'argv').argv.join(' ')}`],
+        title: 'Launch only · later app output unmodeled',
         at: 'top',
         size: 0.3,
         lit: state.childEnv ? { lines: invocation.length } : null,
@@ -199,7 +200,8 @@ export default explain({
       const entries = (env: Record<string, string>) => Object.entries(env).flatMap(([name, value]) => [`${name}:`, `  ${value}`]);
       const before = code(s.drawing, entries(having(canvas.state, 'opEnv').opEnv), {
         at: regionBox('full', { right: -0.75, top: 0.7 }),
-        title: "op's environment",
+        title: "op's environment", key: 'op-env',
+        lit: { lines: [2, 3], as: 'reference' },
         size: 0.26,
       });
       await s.action({ add: before });
@@ -207,6 +209,7 @@ export default explain({
       const child = code(s.drawing, entries(resolved.childEnv), {
         at: regionBox('full', { left: 0.75, top: 0.7 }),
         title: "app's environment", key: 'app-env',
+        lit: { lines: [2, 3], as: 'resolved value' },
         size: 0.26,
       });
       const yArrow = (before.panel.box()![1] + before.panel.box()![3]) / 2;

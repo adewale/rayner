@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import type { Trace } from '../../../explain/testing.ts';
-import { smooth } from '../../../src/index.ts';
 import { assertStepState } from '../../../explain/testing.ts';
 import type { FidelityRun } from '../../../test/lib/fidelity.ts';
 
@@ -28,7 +27,7 @@ export async function check(trace: Trace, values: Record<string, string>, { walk
   });
   assertStepState(trace, 'check', { check: { frames: 45, matched: { blend: 45, nudge: 16 } } });
   // The timeline plots the dot's x at every frame, played and seeked. Independently: still at
-  // -6 through the fade; then played, blending eases from -6 to 6 by smooth((f - 15) / 30) and
+  // -6 through the fade; then played, blending moves linearly from -6 to 6 and
   // the nudge adds 0.4 per frame; seeked, blending lands where playback is and the nudge has
   // made its one step, to -5.6, at every frame of the move.
   assert.equal(trace.steps.find(s => s.step === 'seek')!.meta.predict?.answer, '17');
@@ -37,7 +36,7 @@ export async function check(trace: Trace, values: Record<string, string>, { walk
   assertStepState(trace, 'check', {
     matches: { blend: frames.map(() => true), nudge: frames.map(f => f <= 16) },
   });
-  const blended = frames.map((f) => x(f <= 15 ? -6 : -6 + 12 * smooth((f - 15) / 30)));
+  const blended = frames.map((f) => x(f <= 15 ? -6 : -6 + 12 * ((f - 15) / 30)));
   assertStepState(trace, 'timeline', {
     timeline: {
       frames: 45,

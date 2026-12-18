@@ -1,7 +1,8 @@
 import { Group, Text, Transform, AnimationGroup, Succession, keyed } from '../../../src/index.ts';
-import type { Choreography, DrawContext } from '../../../explain/index.ts';
+import type { Choreography, DrawContext } from '../../../explain/drawing.ts';
 import type { ScheduledAnimation, Mobject } from '../../../src/index.ts';
-import { explain, setting, having } from '../../../explain/index.ts';
+import { explain, setting } from '../../../explain/index.ts';
+import { having } from '../../../explain/model.ts';
 import { monty, montyExample, threeDoorWorlds, threeDoorCells, oddsAfter, roundStart, roundNext, roundDoor, roundResult, ROUND_EVENTS } from './model.ts';
 import type { Host, Round, RoundEvent } from './model.ts';
 import { label, tile, stat, emphasised } from '../../../explain/drawing.ts';
@@ -74,6 +75,7 @@ export default explain({
       C = door(example.offered),
       others = [0, 1, 2].filter((i) => i !== choice).map(door);
     const seen = { informed: oddsAfter(choice, 'informed', B), random: oddsAfter(choice, 'random', B) };
+    const otherReveal = oddsAfter(choice, 'leftmost', C);
     const tie = { cells: threeDoorCells(choice, 'leftmost'), seen: oddsAfter(choice, 'leftmost', B) };
 
     // The first strip shows every round; from the next on, only the rounds where he opened B to a goat count and the rest are greyed.
@@ -166,6 +168,10 @@ export default explain({
     /** Switching's chance for a host, right of his name: over every round, or (as) over the rounds left after the seen goat. */
     const readout = (s: DrawContext, y: number, chance: number, key: string) =>
       keyed(new Text(`switch wins ${percent(chance)}`, { fontSize: F, color: s.look.ink }).moveTo([X1, y], [1, 0]), key);
+    const conditional = (s: DrawContext, y: number, chance: number, key: string) =>
+      keyed(new Text(`Switch given B opened   ${percent(chance)}`, { fontSize: F, color: s.look.ink }).moveTo([X1, y], [1, 0]), key);
+    const allWins = tie.seen.swapSixths + otherReveal.swapSixths;
+    const policy = `B wins ties · Switch given C  ${otherReveal.swapSixths}/${otherReveal.sixths}    All rounds  ${allWins}/6`;
     const titleOf = (s: DrawContext, h: Rule, y: number) => left(HOST[h], X0, y, h === host ? s.look.emphasis : s.look.ink, F, `monty-name-${h}`);
     const describeStrip = (h: Rule, list: readonly Cell[], dim: (c: Cell) => boolean = () => false) =>
       `${HOST[h]}: ` +
@@ -204,12 +210,12 @@ export default explain({
           return new Group(
             heads(s, HEADS),
             titleOf(s, 'informed', SLOT.informed + NAME),
-            readout(s, SLOT.informed + NAME, seen.informed.switchChance, 'monty-readout-informed'),
+            conditional(s, SLOT.informed + NAME, seen.informed.switchChance, 'monty-readout-informed'),
             strip(s, cells.informed, SLOT.informed, 'informed', dim),
             titleOf(s, 'leftmost', SLOT.random + NAME),
-            readout(s, SLOT.random + NAME, tie.seen.switchChance, 'monty-readout-leftmost'),
-            strip(s, tie.cells, SLOT.random, 'leftmost', dim),
-            cellKey(s, SLOT.random - NAME),
+            conditional(s, SLOT.random + NAME, tie.seen.switchChance, 'monty-readout-leftmost'),
+            strip(s, tie.cells, SLOT.random, 'leftmost'),
+            keyed(label(s, policy, { at: [0, SLOT.random - NAME], size: F }), 'monty-key'),
           );
         case 'worlds': {
           return new Group(
@@ -245,7 +251,7 @@ export default explain({
     // A redraw or a preview of another state cannot overwrite the current description.
     const describe = (state: MontyState, { chapter }: { chapter: Chapter }) => {
       if (chapter === 'choice' || chapter === 'predict') return roundWords(round(state));
-      if (chapter === 'ties') return [describeStrip('informed', cells.informed, dim), describeStrip('leftmost', tie.cells, dim), KEY].join('. ');
+      if (chapter === 'ties') return [describeStrip('informed', cells.informed, dim), describeStrip('leftmost', tie.cells), policy].join('. ');
       const hosts = chapter === 'rounds' || chapter === 'odds' ? [host] : HOSTS;
       return [...hosts.map(h => describeStrip(h, cells[h], chapter === 'rounds' ? undefined : dim)), KEY].join('. ');
     };
@@ -271,12 +277,12 @@ export default explain({
     // The host opens one door. The final reveal opens both remaining doors at once.
     const reveals = ROUND_EVENTS.filter(event => event.startsWith('open') || event.startsWith('car'));
     say('choice', { draw, describe,
-      title: `You pick ${X}; the host opens ${B}: a goat`,
+      title: `You pick ${X}. The host opens ${B}. A goat!`,
       line: 'Two closed doors. Should you switch? Try the same reveal under both host rules.',
-      caption:
-        host === 'informed'
-          ? `Each door is equally likely to hide the car. The other two hide goats. You pick ${X}. The host knows where the car is and must show a goat behind a door you didn’t pick. If both qualify, he flips a fair coin. He opens ${B} and offers you ${C}.`
-          : `Each door is equally likely to hide the car. The other two hide goats. You pick ${X}. The host doesn’t know where the car is. He flipped a fair coin between the two doors you didn’t pick. He opened ${B} and happened to reveal a goat. Showing the car would have ended the round. He offers you ${C}.`,
+      caption: `You’re one decision away from driving home in a new car. The game show has three doors, each equally likely to hide the car. Two hide goats. You pick ${X}.\n\n` +
+        (host === 'informed'
+          ? `The host knows where the car is. He must open an unpicked door with a goat behind it. If he has a choice he flips a fair coin. He opens ${B}, shows you a goat and offers to trade your door for ${C}.`
+          : `The host has no idea where the car is. He flipped a fair coin between ${B} and ${C}. He opened ${B} and happened to reveal a goat. Showing the car would have ended the game. Instead he offers to trade your door for ${C}.`),
       send: [`pick ${X}`, `open ${B}: goat`] as RoundEvent[],
       events: ROUND_EVENTS,
       next: (st, event) => roundNext(round(st), event),
@@ -311,20 +317,20 @@ export default explain({
       line: 'Would changing the host’s rule change your odds?',
       // It matters when the two hosts' switching chances differ, as the last step shows.
       predict: { options: ['Yes', 'No'], answer: seen.informed.switchChance !== seen.random.switchChance ? 'Yes' : 'No', reveal: 'worlds' },
-      caption:
-        host === 'informed'
-          ? 'The host had to show a goat. With the car behind your door he had a choice. With the car behind the other closed door he had none. That difference changes how often we see this particular door open.'
-          : 'This host could have exposed the car. Keep rounds that match both clues. He opened B, and B hid a goat. Even a host who must show a goat sometimes opens C. Those rounds fail the first clue.',
+      caption: `Two doors left, one car. It sounds like an even bet. But imagine replaying the show with the car behind each door in turn. How often would you see exactly what you saw tonight?\n\n` +
+        (host === 'informed'
+          ? `Even a host who must show a goat sometimes opens C. With the car behind ${X} he has two goats to choose from. With the car behind ${C} his hand is forced.`
+          : `Keep both clues. The host opened ${B}, and it hid a goat. A coin could just as easily have made him open ${C}. In some games that would have given the whole thing away.`),
     });
 
     const rounds: MontyFacts = { odds, cells: cells[host] };
     say('rounds', {
       title: `Which of these rounds could open ${B} to a goat?`,
       line: `Keep only rounds showing a goat at ${B}. Compare their widths. Does counting cells give the same odds?`,
-      caption:
-        host === 'informed'
-          ? `The strip lays out every round for a pick of ${X}, each as wide as its chance; the car is behind each door a third of the time. Behind ${X}, he tosses a coin between ${others.join(' and ')}: a sixth each. Behind ${C}, ${B} is the only goat you didn’t pick, so he opens it in that whole third; behind ${B}, he must open ${C}. You saw ${B} open to a goat: add up the matching cells’ widths.`
-          : `The strip lays out every round for a pick of ${X}, each as wide as its chance. The car is behind each door a third of the time, and wherever it is he tosses a coin between ${others.join(' and ')}, so each round is a sixth. In two of those rounds the door he opens hides the car and the game is over. You saw ${B} open to a goat: add up the matching cells’ widths.`,
+      caption: `The strip lays out every round for a pick of ${X}. Use six equal tickets. Give each car position one heads and one tails.\n\n` +
+        (host === 'informed'
+          ? `A wide cell holds two tickets because heads and tails lead to the same door. With the car at ${X}, the coin decides between ${others.join(' and ')}. Keep the one ticket that opens ${B}. With the car at ${B}, both tickets open ${C}. Discard them. With the car at ${C}, ${B} is the only goat you didn’t pick. Keep both tickets. The coin makes no difference.`
+          : `The coin decides between ${others.join(' and ')} in every game. Discard the three tickets that open ${C}. Of the three that open ${B}, discard the one that reveals the car. The two tickets left both show the goat you saw.`),
       // Switching's chance once the goat is seen, from the model's cells.
       predict: { prompt: `Once ${B} shows a goat, how often does switching win?`, options: chances.map(([label]) => label), answer: wins(host) },
       state: rounds, shown: { chapter: 'rounds' },
@@ -336,10 +342,9 @@ export default explain({
         host === 'informed'
           ? `With the car behind ${C}, he must open ${B}; with it behind ${X}, he opens ${B} half the time.`
           : `Wherever the car is, he opens ${B} half the time, so ${X} and ${C} keep equal shares.`,
-      caption:
-        host === 'informed'
-          ? `Two cells open ${B} to a goat. Counting them equally gives the wrong answer. With the car at ${X}, a coin decided which goat to show. With the car at ${C}, the host had no choice. That cell is twice as wide. Switching wins ${seen.informed.swapSixths} of the ${seen.informed.sixths} surviving sixths (${percent(seen.informed.switchChance)}).`
-          : `Two cells open ${B} to a goat. The cell where ${B} hid the car cannot count. This host tossed a coin wherever the car was. The two surviving cells are equally wide, one sixth each. Switching wins ${seen.random.swapSixths} of the ${seen.random.sixths} surviving sixths (${percent(seen.random.switchChance)}).`,
+      caption: host === 'informed'
+        ? `One ticket says stay with ${X}. Two say switch to ${C}. Switching wins ${seen.informed.swapSixths} of the ${seen.informed.sixths} surviving tickets, or ${percent(seen.informed.switchChance)}. There are two possible places for the car, but the show you watched happens twice as often with the car at ${C}.`
+        : `One ticket says stay with ${X}. One says switch to ${C}. Switching wins ${seen.random.swapSixths} of the ${seen.random.sixths} surviving tickets, or ${percent(seen.random.switchChance)}. The show you watched happens equally often with the car at either remaining door.`,
       state: { ...rounds, opened: B, seen: seen[host] }, shown: { chapter: 'odds' },
     });
 
@@ -352,7 +357,7 @@ export default explain({
       },
       title: `One goat behind ${B}, two hosts: switching wins ${wins('informed')} or ${wins('random')}`,
       line: `With the car behind ${C}, the host who knows always opens ${B}; the random host opens it half the time.`,
-      caption: `Switching wins ${wins('informed')} if the host knows where the car is and picks at random between two goats, but ${wins('random')} if he opened a random door and showed a goat. Behind ${C}, the host who knows opens ${B} in both sixths; the random host opens ${B} in only one of them and opens the car in the other, so the host who knows shows that goat twice as often.`,
+      caption: `Take the two tickets with the car at ${C}. The host who knows always opens ${B}. A random host tosses a coin regardless of the car. He opens ${B} in only one of them and opens the car in the other.\n\n${this.answer}.`,
       // Enter both strips together so no strip crosses its readout on the way down.
       state: comparison, shown: { chapter: 'worlds' }, draw: (state, ctx, sh) => draw(state, ctx, sh), describe,
     });
@@ -360,7 +365,7 @@ export default explain({
     say('ties', {
       title: 'Both hosts know. Only one flips a coin.',
       line: 'Cover the other columns. Which half of the first column changes?',
-      caption: `Both hosts always show a goat. With the car behind ${C}, both must open ${B}. With the car behind ${X}, the bottom host opens ${B} even when the coin would have sent him to ${C}. That adds one sixth to staying. Switching wins two of the ${tie.seen.sixths} surviving sixths. Under that rule, opening ${C} would reveal that the host had no choice. The car would be behind ${B}.`,
+      caption: `Tell a second informed host to favour ${B} whenever possible. Both hosts always show a goat. Now a goat at ${B} leaves two tickets for ${X} and two for ${C}. Switching wins ${tie.seen.swapSixths} out of ${tie.seen.sixths}.\n\nIf he opens ${C}, the car must be at ${B}. Switching wins both remaining games. Across all six it still wins ${allWins}, exactly when your first pick was wrong. The tie rule changes what a particular open door tells you.`,
       state: { ...comparison, tie }, shown: { chapter: 'ties' },
     });
   },

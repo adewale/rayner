@@ -116,7 +116,7 @@ multiple of 1/fps), frame counts and step times equal those of the consecutive p
 and in the tests so do the frames, byte for byte. Otherwise they can differ by a frame:
 each play rounds its own length to whole frames, a `Succession` rounds the total.
 
-It nests both ways with `AnimationGroup` and `LaggedStart`. `play()`'s rule that two
+It nests both ways with `AnimationGroup`. `play()`'s rule that two
 animations may not drive one mobject at the same time looks through it: members of one
 `Succession` may share a mobject, but none may share with an animation running beside
 the `Succession`.

@@ -1,9 +1,9 @@
 import { Circle, Group, Rectangle, VMobject } from '../../../src/index.ts';
 import type { Mobject, Style, Vec } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { emphasised, keyedParts } from '../../../explain/drawing.ts';
 import { MARGIN, STROKE, TONE, TYPE, certificate, clock as clockFace, key, seal, sheet, label } from '../lib/poppy-kit.ts';
-import { AGENT_SIGNER, CHECKS, TIME, attempt, clock, genuine, hostOf, ruleOf } from './model.ts';
+import { AGENT_SIGNER, CHECKS, TIME, attempt, clock, genuine, receive, remember, hostOf, ruleOf } from './model.ts';
 import type { CheckId, Request, SealWorld, Tamper } from './model.ts';
 
 // One state as a picture, in three zones.
@@ -323,6 +323,20 @@ export function drawWorld(w: SealWorld, s: DrawContext, shown: Shown): Group {
       text('verdict:detail', a.needs!, { at: [CO.left, -1.2], mono: true });
     } else text('verdict:detail', a.error ?? 'exchange made', { at: [CO.left, -1.2], mono: !!a.error });
   } else text('verdict:code', 'not checked yet', { at: [CO.left, 0.6], size: TYPE.label, color: TONE.soft });
+
+  if (last?.tamper === 'late' || last?.tamper === 'replay') {
+    const original = genuine();
+    const memory = remember({ jtis: [], keyUser: {} }, original, receive(original, TIME.signed, 'remembers'));
+    const result = (delay: number, policy: SealWorld['policy']) => {
+      const v = receive(original, TIME.signed + delay, policy, memory);
+      return v.failed === 'time' ? 'too old' : v.failed === 'replay' ? 'repeat' : String(v.answer.status);
+    };
+    const rows = [['IDs', '10 s', '120 s'], ...(['remembers', 'required'] as const).map(policy =>
+      [policy === 'remembers' ? 'On' : 'Off', result(10, policy), result(120, policy)])];
+    rows.forEach((row, i) => row.forEach((value, j) => text(`copies:${i}:${j}`, value,
+      { at: [CO.left + [0, 1.42, 3.55][j]!, -2.18 - i * 0.82], bold: i === 0 })));
+    return parts.group();
+  }
 
   // Bottom left, under the answer: what the Company may remember, as a small ruled ledger.
   const width = CO.right - CO.left, mid = (CO.left + CO.right) / 2;

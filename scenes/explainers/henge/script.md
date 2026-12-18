@@ -21,4 +21,6 @@
 
 Keep the street fixed. During an evening the Sun moves down and right. Between evenings the sunset shifts right in May and left in July. The two timescales explain why the order of the named events reverses. Chicago makes a useful comparison because its street lies almost due west. Distinguish the two crossings from the four half- and full-Sun events.
 
+The small globe keeps north up and follows the evening side of Earth from the equator. The arrows give the direction of sunlight. Watch the city turn toward darkness in one afternoon, then compare only sunsets as the boundary swings through a year. Day 0 is the closest half-Sun evening of the first pass, with refraction. The sky dome uses a geometric horizon.
+
 Use the checked 2026 ephemeris for dates. The ideal orbit shows geometry only. From outside the dome north is on the left. From the centre facing west, north is on the right. Check depth order throughout the descent and straight horizons at the centre.

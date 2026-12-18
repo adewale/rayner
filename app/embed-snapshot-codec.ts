@@ -1,4 +1,5 @@
-import type { SnapshotStore, DiagramSnapshot } from '../explain/index.ts';
+import type { SnapshotStore } from '../explain/testing.ts';
+import type { DiagramSnapshot } from '../explain/drawing.ts';
 import type { SnapshotPart, SnapshotShape } from '../explain/internal.ts';
 
 export type PackedShape = Omit<SnapshotShape, 'subpaths'> & {subpaths: (number[] | number)[]};

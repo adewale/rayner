@@ -1,6 +1,6 @@
 // The answers to the script's reader questions, computed from the model: rayner check holds script.md's to these.
 import { storyStates } from '../lib/poppy-kit.ts';
-import { isRefusal } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
 import { ACCOUNT, OWNER, authorFor, continueAs, next, openDirectOf, roleOf, start } from './model.ts';
 import type { Caller, Continuation, TableEvent, World } from './model.ts';
 

@@ -79,6 +79,17 @@ export function cut(text: string, n: number, unit: 'bytes' | 'points' | 'charact
   return kept.map(letter).join('');
 }
 
+/** Count only complete clusters from the original text. Re-segmenting the prefix could turn a fragment into a character. */
+export function fitClusters(text: string, limit: number): number {
+  let used = 0, fit = 0;
+  for (const group of clusters(text)) {
+    used += group.flatMap(utf8).length;
+    if (used > limit) break;
+    fit++;
+  }
+  return fit;
+}
+
 /** How a cut text ends: on whole characters of the original, on a joiner with nothing to join, or on a character cut short. */
 export type Ending = 'whole' | 'joiner' | 'short';
 /** The first `n` units of a text, and how that ends. */

@@ -1,8 +1,8 @@
 import { Group, Code, Rectangle, Line, Circle, Arrow, keyed, Transform, AnimationGroup, Succession, Cross } from '../../../src/index.ts';
 import { rushInto } from '../../../extras/index.ts';
-import { having } from '../../../explain/index.ts';
+import { having } from '../../../explain/model.ts';
 import type { Mobject, ScheduledAnimation } from '../../../src/index.ts';
-import type { DrawContext, Choreography, Transition } from '../../../explain/index.ts';
+import type { DrawContext, Choreography, Transition } from '../../../explain/drawing.ts';
 import { TYPED, searchSchedule, raceLifetimes, racePage } from './model.ts';
 import type { CompletionOrder, Lifetime, Query, PageSpan, RaceState, RaceEvent, SearchSnapshot } from './model.ts';
 import { label, tile, emphasised } from '../../../explain/drawing.ts';
@@ -173,13 +173,13 @@ export function story(order: CompletionOrder, answer: string): {
       : `Both rules now show ${q(without.shown)}.`;
     return {
       title: accepted
-        ? `Answer: published. ${q(query)} lands with ticket ${ticket}, the latest`
-        : `Answer: dropped. The guard prevents a stale ${staleWins ? 'overwrite' : 'flash'} of ${q(query)}`,
+        ? `Ticket ${ticket} is current. Publish ${q(query)}.`
+        : `Dropping ${q(query)} prevents a stale ${staleWins ? 'overwrite' : 'flash'}`,
       line:
         i === 0
           ? `Predict: ${q(last)} lands next with ticket ${tickets[last]}. Published or dropped?`
           : `Latest is still ${latest}: finishing a search does not change it.`,
-      caption: `${q(query)} carries ticket ${ticket} and latest is ${latest}, so the guard ${accepted ? 'publishes its results' : 'drops its results'}. ${page}`,
+      caption: `${q(query)} carries ticket ${ticket}. The latest search has ticket ${latest}. ${accepted ? 'They match, so the guard lets the result through.' : 'Those numbers differ, so the guard leaves the page alone.'} ${page}\n\n${i === 0 ? `One reply is still on the way. Finishing this search leaves the latest ticket at ${latest}.` : 'Both searches have finished. The ticket check let one result through.'}`,
       example: reply,
       // The next landing's fate under the guard, from its ticket; the next step answers it.
       ...(i === 0 ? { predict: prediction(replies[1]!) } : {}),
@@ -201,7 +201,7 @@ export function story(order: CompletionOrder, answer: string): {
     race: {
       title: !staleWins ? 'Two final screens match. Did both pages stay current?' : `Type ${q('A')}, then ${q('B')}: two searches race`,
       line: `${q(first)} answers first and ${q(last)} last. ${staleWins ? 'Which result stays on screen?' : 'Which reply first separates the pages?'}`,
-      caption: `You change the search to ${q('B')} while ${q('A')} is still running. Each bar starts when you type and ends at the reply dot. Spacing counts events. ${staleWins ? 'The page displays each reply as it arrives.' : 'Two pages finish as shown. One displays every reply. The other waits for the newest search. Which dot would you inspect for a difference?'}`,
+      caption: `You’re typing a search. The page starts looking as soon as you enter ${q('A')}. You change it to ${q('B')} while ${q('A')} is still running.\n\n${q(first)} answers first, then ${q(last)}. ${staleWins ? 'Each reply replaces whatever is on screen. As you reach for the first result, the list changes under your finger.' : 'Your colleague says the page showed results for the wrong search. The screenshot you took at the end looks fine. Could you both be right?'}`,
       example: { order, completion: done, lifetimes },
       // When both final pages match, ask for the first difference instead.
       predict: { options: [q('A'), q('B')], answer: q(staleWins ? final.shown : difference.query) },
@@ -215,18 +215,18 @@ export function story(order: CompletionOrder, answer: string): {
     },
     overwrite: {
       title: staleWins
-        ? `Answer: ${q('A')}. The older search lands last and replaces ${q('B')}`
+        ? `The old reply replaces ${q('B')}`
         : `The ${q('A')} reply briefly separates the pages`,
       ...(staleWins ? { predict: { options: [q(first), q(last)], answer: q(difference.query) } } : {}),
       line: staleWins
         ? 'Which reply first makes this page differ from one that waits for the latest search?'
         : 'The outline marks a stale result. Would a final screenshot catch it?',
-      caption: `${answer}. Follow the “No guard” row. It shows ${q(first)}, then ${q(last)}. When ${q('A')} appeared, you’d already typed ${q('B')}. ${staleWins ? 'The wrong result stays on screen.' : 'Even a correct final result can hide a flash of stale data.'}`,
+      caption: `The simplest handler displays replies as they arrive. Here it shows ${q(first)}, then ${q(last)}. When ${q('A')} appeared, you’d already typed ${q('B')}. ${staleWins ? 'The search box and results now disagree, and no reply is coming to fix it.' : 'The final reply repairs the page. A final screenshot would miss it.'}\n\n${answer}.`,
     },
     numbering: {
-      title: 'Answer: number each search, and publish only the latest',
+      title: 'Number each search and publish only the latest',
       line: `Predict: ${q(first)} lands first with ticket ${tickets[first]}. Published or dropped?`,
-      caption: `${q(difference.query)} separates the pages. Issue tickets when searches start. ${q('A')} takes ${A}, then ${q('B')} takes ${B}. Finishing a search leaves the counter at ${latest}. When a result lands, publish it only if its ticket is still the latest. Starting a newer request makes every older ticket stale.`,
+      caption: `The page already knows enough to turn away ${q(difference.query)}. Keep a counter. When a search starts, increase the counter and give that search a copy of the number. That’s its ticket.\n\n${q('A')} gets ${A}. ${q('B')} gets ${B}. Starting a newer request makes every older ticket stale. When a reply arrives, publish it only if its ticket is still the latest.`,
       example: { tickets, latest },
       predict: prediction(replies[0]!),
       draw: (st, s) =>
@@ -244,11 +244,11 @@ export function story(order: CompletionOrder, answer: string): {
     guard: {
       title: staleWins
         ? `With the guard the page ends on ${q(guarded.shown)}. Without it you see ${q(final.shown)}.`
-        : `Both rules end on ${q(final.shown)}. Only one flashed ${q(difference.off.shown)}.`,
+        : `Both rules end on ${q(final.shown)}. One flashed ${q(difference.off.shown)}.`,
       line: staleWins
         ? `Try ${q(difference.query)} first. Would matching final pages prove the guard is unnecessary?`
         : `Look one reply earlier. Which page was blank?`,
-      caption: `Compare the two tracks at ticket ${difference.ticket}’s reply. When ${q(difference.query)} lands, the unguarded page shows ${q(difference.off.shown)}. The guarded page shows ${q(difference.on.shown)}. ${staleWins ? 'That difference lasts.' : 'The next reply erases that difference. Checking only the final screen would miss it.'} Both requests finish. The guard controls which result gets published without cancelling either search.`,
+      caption: `${staleWins ? `Reverse the replies. Now ${q('A')} finishes first. Both pages end on ${q('B')}, but the unguarded page briefly shows ${q('A')}.` : `Reverse the replies. Now ${q('A')} finishes last and overwrites ${q('B')} on the unguarded page. The mistake lasts.`}\n\nBoth searches can finish. The guard controls which one writes. Could you dispense with the counter and compare each reply’s search text with the search box?`,
     },
   };
 }

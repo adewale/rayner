@@ -1,5 +1,5 @@
 import { Group, Rectangle, Text, lerpColor, keyed } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { label, table, stat, legend } from '../../../explain/drawing.ts';
 import { locations } from './model.ts';
 import type { Row, bloomStory, saturation } from './model.ts';
@@ -57,7 +57,7 @@ export function drawBits(
     W = size === 16 ? 1.6 : 0.84,
     H = size === 16 ? 1.0 : 0.86,
     rowY = [0.75, -1.45],
-    positionGap = 0.4;
+    positionGap = 0.47;
   const bitTile = (j: number, bit: number, x: number, y: number, setBy: readonly string[], { active = false, bad = false } = {}) => {
     const part = W / Math.max(1, setBy.length);
     const color = bad ? s.look.bad : active ? s.look.emphasis : s.look.soft;
@@ -156,12 +156,12 @@ export function sources(owners: readonly string[][], locs: readonly number[]) {
 }
 
 type Query = ReturnType<typeof bloomStory>['queries'][number];
-export function drawLookup({ size, bits, owners, stored, query }: Filter & { query: Query }, s: DrawContext, detail?: 'predict' | 'sources') {
+export function drawLookup({ size, bits, owners, stored, query }: Filter & { query: Query }, s: DrawContext, detail?: 'predict' | 'plain') {
   const { word, locations, maybe } = query;
   // Highlight the positions before the reader commits, but reserve red zeros for the reveal.
-  const grid = drawBits(s, bits, owners, locations, j => detail !== 'predict' && !bits[j] && locations.includes(j));
-  return filterPicture(s, grid, takenLabel(s, size, false, stored),
-    detail === 'sources' ? `${word}: ${sources(owners, locations).join(', ')}` : `Lookup ${word}: bits ${locations.join(', ')}`,
+  const grid = drawBits(s, bits, detail ? [] : owners, locations, j => detail !== 'predict' && !bits[j] && locations.includes(j));
+  return filterPicture(s, grid, detail ? new Group(label(s, 'Stored bits without contributor colours', { at: [0, 2.7], size: 0.6 })) : takenLabel(s, size, false, stored),
+    `Lookup ${word}: bits ${locations.join(', ')}`,
     detail === 'predict' ? `Maybe or definitely not for ${word}?` : maybe ? `maybe > database: ${query.stored ? 'taken' : 'not taken'}` : skip);
 }
 

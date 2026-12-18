@@ -56,6 +56,7 @@ export function flowPanel(counts: readonly number[], policy: Policy, flow: FlowS
   const nameAt: [number, number] = [cx - FLOW_W / 2 - 0.2, LB_Y + BAR_H / 2];
   const title = new Group(text(POLICY[policy], ink, 0.34, true).moveTo(nameAt, [1, 0]));
   if (mine) title.add(text('this scenario', ink).moveTo([nameAt[0], nameAt[1] - 0.42], [1, 0]));
+  title.add(text('Expected shares · equal weight per healthy node').moveTo([cx, LB_Y + 0.88]));
   // Load balancer bar, its bottom cut into one segment per node, in node order.
   const lb = new Group(box(cx - FLOW_W / 2, cx + FLOW_W / 2, LB_Y, ink), text('Load balancer', paper).moveTo([cx, LB_Y + BAR_H / 2]));
   let lbAt = cx - FLOW_W / 2;
@@ -74,7 +75,7 @@ export function flowPanel(counts: readonly number[], policy: Policy, flow: FlowS
     if (value(node[j]!) > 0) {
       const [a0, a1] = nodeIn.get(j)!;
       parts.push(band(a0, a1, LB_Y, x0, x0 + width, NODE_Y + BAR_H, NODE_COLORS[j]!));
-      nodeBars.push(new Group(box(x0, x0 + width, NODE_Y, NODE_COLORS[j]!), text(NODES[j]!, paper).moveTo([nodeX[j]!, NODE_Y + BAR_H / 2])));
+      nodeBars.push(new Group(box(x0, x0 + width, NODE_Y, NODE_COLORS[j]!), keyed(text(`${j + 1} · ${frac(node[j]!)}`, paper).moveTo([nodeX[j]!, NODE_Y + BAR_H / 2]), `traffic-flow:${policy}:node:${j + 1}`)));
     } else {
       const outline = box(x0, x0 + width, NODE_Y, 'none', ink);
       outline.style.dashArray = '0.12 0.08';
@@ -118,7 +119,7 @@ export function flowPanel(counts: readonly number[], policy: Policy, flow: FlowS
               .join(', ')}`,
       )
       .join('; ');
-    return `${POLICY[policy]}: bands as wide as their share of requests, from the load balancer to the nodes and on to the pods. ${nodeWords}. Pods end with ${pods.map((p) => `${p.id} ${percent(share[p.id]!)}`).join(', ')}.`;
+    return `${POLICY[policy]}: expected shares with equal weight per healthy node, from the load balancer to the nodes and on to the pods. ${nodeWords}. Pods end with ${pods.map((p) => `${p.id} ${percent(share[p.id]!)}`).join(', ')}.`;
   };
   return { group, words };
 }

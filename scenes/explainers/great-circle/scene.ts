@@ -5,7 +5,7 @@ import { depthOrder, latLon, toLatLon, between } from '../../../explain/geo.ts';
 import { checkStraight } from '../lib/straight.ts';
 import { explain, setting } from '../../../explain/index.ts';
 import { greatCircle, pole, london, madrid, haversine, rhumb, tens, RADIUS_KM } from './model.ts';
-import { MERCATOR, TROPICS, mercator, stretched, globe, westward, gnomonic, onEquator, turnWords } from './picture.ts';
+import { MERCATOR, TROPICS, cut, mercator, stretched, globe, westward, gnomonic, onEquator, turnWords } from './picture.ts';
 import type { GlobeState, Pair } from './picture.ts';
 import { grouped } from '../lib/format.ts';
 import { checkedBy } from '../lib/claims.ts';
@@ -80,16 +80,23 @@ export default explain({
 
     const mapRoute = { viewpoint: MERCATOR, route: L };
     say('question', { title: 'Why does a flight from London to Los Angeles pass over Greenland?', line: 'Predict: which line is shorter, the bent one or the ruler’s?',
-      caption: 'Los Angeles lies south of London. Yet our flight sets off north-west. On the seat-back map its path turns south over Greenland and crosses Hudson Bay. A ruler gives us a straighter line on the map. Distance on Earth is a different measurement.',
+      caption: `You’re flying from Heathrow to Los Angeles. Your destination lies well south of London. Then the seat-back map shows you heading north-west. The route turns south over Greenland and crosses Hudson Bay. Draw a ruler’s line between the airports on this map and the flight looks like a spectacular detour.`,
       example: mapRoute, draw: (st, s) => mercator(st, s, false), opening: ['map'],
       // The shorter route by the model's distances: the great circle's against the rhumb line's.
       predict: { options: ['The bent one', 'The ruler’s line'], answer: L.km < L.rhumbKm ? 'The bent one' : 'The ruler’s line' } });
-    say('shorter', { title: `Answer: the bent line, by ${tens(L.extraKm)} km`, line: 'Red: the plane’s route. Blue dashed: the ruler’s line.',
-      caption: `The bent one, by a long way: ${tens(L.km)} kilometres against ${tens(L.rhumbKm)}. The ruler’s line is about ${tens(L.extraKm)} kilometres longer. ${answer}. On the globe the shortest route lies along the circle that a flat plane cuts when it passes through both cities and the centre of the Earth. Look at that circle from inside its plane and it is a straight line.`,
+    say('shorter', { title: `The bend saves ${tens(L.extraKm)} km`, line: 'Red: the plane’s route. Blue dashed: the ruler’s line.',
+      caption: `Measure both routes along the surface of a globe and the flight wins, ${tens(L.km)} kilometres against ${tens(L.rhumbKm)}. ${answer}. Your ruler made one quiet assumption. A centimetre near Greenland ought to buy you as many kilometres as a centimetre at the equator.`,
       example: mapRoute, draw: (st, s) => mercator(st, s, true) });
     say('stretch', { title: 'Mercator’s map stretches the north sideways', line: 'Each bar spans 1,000 km at a different latitude.',
-      caption: `Mercator preserves compass headings by using the same scale north–south and east–west at every point on the map. London’s bar looks ${L.stretch.from.toFixed(1)} times as long as the equator’s. Over Greenland it roughly doubles, so one centimetre covers about half the ground. Neither pole fits. That stretch makes the shortcut look like a detour. The ruler keeps one heading but travels farther.`,
+      caption: `Lines of longitude meet at the poles. A rectangular Mercator map draws them parallel, so it has to stretch the country between them. On paper, 1,000 km at London’s latitude takes ${L.stretch.from.toFixed(1)} times the space it does at the equator. Near our northernmost point it takes ${L.stretch.top.toFixed(1)} times as much.\n\nMercator uses the same scale north–south and east–west at every point on the map. That preserves local angles. A ruler’s line gives a steady compass heading.`,
       example: { viewpoint: MERCATOR, route: L, km: 1000, stretch: L.stretch }, draw: stretched });
+
+    say('arcs', {
+      title: 'Two ways around the same circle',
+      line: 'Slice through both cities and Earth’s centre. Look straight at the cut.',
+      caption: `So how far north should you go? Pin both airports on a globe. Imagine slicing straight through both pins and the centre. The rim of the cut is a great circle. Going one way between the pins takes 78.8° of a turn. Going the other takes 281.2°. The shorter arc is the one we want.\n\nIf the pins were exactly opposite, both arcs would span 180°. Pivot the cut around the pins and every semicircle would tie.`,
+      example: { route: L }, draw: (st, s) => cut(st.route, s),
+    });
 
     // The pins and sheet stay in the same drawing. Only the eye moves.
     const { route } = this.state;
@@ -98,16 +105,16 @@ export default explain({
     const look = (from: Viewpoint, to: Viewpoint, t: number) =>
       ({ route, viewpoint: between(from, to, smooth(t)) });
     say('globe', { title: 'On a globe, a tight string swings north', line: 'The pale sheet passes through both cities and the Earth’s centre.',
-      caption: 'Now hold a globe, pin London and Los Angeles, and pull a string tight between them. A tight string takes the shortest path along the surface, and it swings north of both pins. Every point on the string lies on one flat sheet through London, Los Angeles and the centre of the globe. That sheet cuts the largest circle the sphere can hold, a great circle, and the shortest route between two places always runs along one.',
+      caption: `Imagine London as a new north pole. To reach Los Angeles you must cross 78.8 degrees of latitude. Moving sideways takes distance without gaining latitude. A tight thread follows the direct route, a meridian from that pole.\n\nEvery point on the string lies on one flat sheet through the centre. Its rim is a great circle, and on a sphere the shortest route between two places always runs along one.`,
       opening: ['globe:seen'], draw: (st, drawing) => globe(st, drawing), describe: st => turnWords(st.viewpoint, st.route) });
     say('pause', { title: 'The globe turns beneath our view',
       line: 'Follow the two pins and the sheet as the globe tips.',
-      caption: 'The string is pinned to the same two cities. As we tip the globe, its two ends and every point between them turn together. The arc appears flatter because we see less of the sheet it lies in.',
+      caption: `Keep the thread pinned and turn the globe. As the sheet tips away you see less of its face, and the thread looks flatter. You can change how much the route bends in a picture without changing its length by a metre.`,
       predict: { prompt: 'What will the string measure edge-on?', options: ['Less', `${tens(L.km)} km`, 'More'], answer: `${tens(L.km)} km` },
       stateAt: t => look(HELD, halfway, t), runTime: outward });
     say('turn', { title: `Seen edge-on, the same ${tens(L.km)} km look straight`,
       line: 'Only your viewpoint changes as the globe turns.',
-      caption: 'Find the moment the sheet narrows to a line. The arc flattens, bends the other way and flattens again. The pins stayed fixed on the same sheet throughout the turn. Imagine stretching the string between two points on the same latitude. Which latitude has its plane through Earth’s centre?',
+      caption: `Look along the sheet’s edge. The arc appears straight. Go a little farther and it bends the other way. The pins stayed fixed on the same sheet throughout the turn. The bend alone can’t tell you how direct a route is.`,
       stateAt: t => t < pivot ? look(halfway, PAST, t / pivot) : look(PAST, EDGE_ON, (t - pivot) / (1 - pivot)),
       runTime: outward + back });
 
@@ -116,7 +123,7 @@ export default explain({
         prompt: `${second === 'madrid' ? 'Madrid to New York' : 'Between two cities on the equator'}: does the string still save distance?`,
         options: ['Yes', 'No'], answer: compare.rhumbKm - compare.km > 1e-6 ? 'Yes' : 'No',
       },
-      caption: `The plane through these cities and Earth’s centre tilts north. The arc between them reaches ${Math.round(L.top.lat)} degrees north, over southern Greenland. The equator is the one parallel whose plane passes through Earth’s centre. Between the equator and either pole, every line of latitude is a smaller circle. At each pole it shrinks to a point. Will the ruler catch up with the string on the second route?`,
+      caption: `Put the real North Pole back at the top. The sheet through the two airports and Earth’s centre tips north. Its short arc reaches ${Math.round(L.top.lat)} degrees north, over southern Greenland. Going all the way to the pole would take us off that arc.\n\nWhat if the airports were level on the map? Only the equator cuts through Earth’s centre. Between the equator and either pole, every line of latitude is a smaller circle.`,
       example: { viewpoint: TILTED, route: L }, draw: (st, s) => globe(st, s, { sheet: true, top: true, equatorLine: true }) });
     if (second === 'madrid') {
       say('another', { title: `Madrid to New York: the ruler is ${tens(M.extraKm)} km longer`, line: 'Blue dashed: the ruler, close to Madrid’s latitude. Red: the great circle.',
@@ -131,7 +138,7 @@ export default explain({
       caption: 'Is there a flat map on which every shortest route is a ruler’s line? Put the eye at the Earth’s centre and project each place onto a flat sheet touching the globe. Every great circle lies in a plane through the eye, which meets the sheet in a straight line. On this gnomonic map every shortest route is drawn straight. But a ray parallel to the sheet cannot reach it. Even the edge of the hemisphere is out of reach.',
       example: { viewpoint: GNOMONIC, routes: [L, M] }, draw: gnomonic, opening: ['gnomonic:seen'] });
     say('limits', { title: 'The shortcut over Greenland is the shortest way on a round Earth', line: `${tens(L.km)} km on a sphere of radius ${grouped(RADIUS_KM)} km.`,
-      caption: 'Compare this map with the previous one. The same shortest route looks curved here and straight there. The calculation minimises distance on a sphere. Winds, available airports and airspace restrictions can make a real flight follow a different route.',
+      caption: `Back in your seat, a straight line on Mercator would tell you which compass heading to keep. A tight thread on the globe tells you which route covers the least ground. For Heathrow to Los Angeles on our sphere, that thread crosses Greenland.\n\nA crew planning an actual flight has more to consider. Earth is slightly flattened, winds change the flying time and some airspace may be closed.`,
       example: mapRoute, draw: (st, s) => mercator(st, s, true) });
   },
 });

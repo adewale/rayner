@@ -1,11 +1,9 @@
-import type { View } from '../lib/production.ts';
 import { Group, Create } from '../../../src/index.ts';
-import { callout, code } from '../../../explain/drawing.ts';
-import type { CardRow } from '../../../explain/drawing.ts';
-import { explain } from '../../../explain/index.ts';
-import { studio } from '../lib/production.ts';
-import { setting, regionBox, mermaid, having } from '../../../explain/index.ts';
-import type { Diagram } from '../../../explain/index.ts';
+import { callout, code, regionBox, mermaid } from '../../../explain/drawing.ts';
+import type { CardRow, Diagram } from '../../../explain/drawing.ts';
+import { explain, setting } from '../../../explain/index.ts';
+import { studio, type View } from '../../../explain/testing.ts';
+import { having } from '../../../explain/model.ts';
 import { impot, bareme, tranche, repartition, BAREME, PARAMS, euros, pourcent, partsTexte, NNBSP } from './model.ts';
 import type { Impot } from './model.ts';
 import { drawRegle } from './picture.ts';
@@ -153,7 +151,7 @@ export default explain({
       render: paintRevenu,
       title: `Un couple ${enfants ? `avec ${ENFANTS[enfants]}` : 'sans enfant'} déclare ${rniTexte}`,
       line: `Prédire${deux} diviser par des parts puis multiplier, cela change-t-il l’impôt${nb}?`,
-      caption: `Un couple marié ou pacsé, ${enfants ? `avec ${ENFANTS[enfants]}` : 'sans enfant'}, déclare ${rniTexte} de revenu net imposable pour 2024. Le calcul divise ce revenu par un nombre de parts, applique le barème au résultat, puis multiplie par ce même nombre. Entre ces deux opérations, le barème change le taux appliqué à une partie des revenus. Le schéma s’arrête avant les réductions et crédits d’impôt${pv} il suit les parts, le barème, le plafond et la décote.` });
+      caption: `Un couple marié ou pacsé prépare sa déclaration pour 2024. Son revenu net imposable est de ${rniTexte}. Pour comprendre ce qu’il va payer, le couple refait le calcul du fisc.\n\nPremière surprise. On commence par diviser le revenu par ${partsTexte(r.parts)}. Un peu plus loin, on multiplie par ${partsTexte(r.parts)}. Pourquoi se donner cette peine si les deux opérations s’annulent${nb}?` });
     say('parts', {
       render: paintParts,
       title: `Ce revenu fait vivre ${2 + enfants} personnes${deux} ${partsTexte(r.parts)} parts`,
@@ -163,16 +161,12 @@ export default explain({
             .map((_, i) => (i < 2 ? '0,5' : '1'))
             .join(' + ')}.`,
       caption:
-        `Les parts fiscales reflètent la composition du foyer. Le couple marié ou pacsé représente deux parts. Les deux premiers enfants à charge ajoutent une demi-part chacun, et chaque enfant à partir du troisième une part entière. ` +
-        (enfants
-          ? `Avec ${ENFANTS[enfants]}, ce foyer a ${partsTexte(r.parts)} parts.`
-          : 'Sans enfant, ce foyer en reste à deux parts.') +
-        ` Ce nombre sert deux fois${deux} on divise le revenu par lui, puis on multiplie l’impôt par lui.` });
+        `Le nombre qui revient deux fois est celui des parts fiscales. Dans ce foyer, le couple compte pour deux parts. Les deux premiers enfants à charge ajoutent chacun une demi-part. À partir du troisième, chacun ajoute une part entière.\n\n${enfants ? `Avec ${ENFANTS[enfants]}, le couple a donc ${partsTexte(r.parts)} parts.` : "Sans enfant, le couple garde ses deux parts."} Une part sert à calculer l’impôt. Elle ne dit pas qui a gagné l’argent.` });
     say('quotient', {
       render: paintQuotient,
       title: `Le quotient${deux} ${eur2(r.quotient)} par part`,
       line: `${rniTexte} ÷ ${partsTexte(r.parts)} parts${deux} le barème s’applique à une seule part.`,
-      caption: `Le barème s’applique au revenu d’une seule part, le quotient${deux} ${rniTexte} ÷ ${partsTexte(r.parts)} = ${eur2(r.quotient)}. À revenu égal, une part de plus réduit ce quotient. Chaque part bénéficie à nouveau de la tranche à 0 %.` });
+      caption: `Faisons la division. ${rniTexte} ÷ ${partsTexte(r.parts)} = ${eur2(r.quotient)}. Ce revenu par part s’appelle le quotient familial.\n\nLe couple n’a rien retranché de sa déclaration. Pourtant, c’est ce montant plus petit qu’il va maintenant comparer aux seuils du barème.` });
     // ------------------------------------------------------------ barème
     const b = bareme(r.quotient),
       TRANCHES = BAREME[2024].map((x) => pourcent(x.rate)),
@@ -190,9 +184,7 @@ export default explain({
           ? `Seuls ${eur2(top.base)} dépassent ${euros(top.from)} et paient ${pourcent(top.rate)}${pv} taux moyen ${pourcent(moyen, 1)}.`
           : `Ce quotient de ${eur2(r.quotient)} reste dans la tranche à ${pourcent(top.rate)}.`,
       caption:
-        top.rate > 0
-          ? `Le barème découpe le quotient en tranches, et chaque taux ne frappe que les euros de sa tranche. Ce quotient atteint la tranche à ${pourcent(top.rate)}, mais seuls ses ${eur2(top.base)} au-dessus de ${euros(top.from)} y sont taxés${deux} ${guillemets(`passer dans la tranche à ${pourcent(top.rate)}`)} ne change rien aux euros d’en dessous. Chaque barre est l’impôt d’une tranche${pv} leur somme, ${eur2(b.total)}, vaut ${pourcent(moyen, 1)} du quotient${deux} c’est le taux moyen d’une part.`
-          : `Le barème découpe le quotient en tranches, et chaque taux ne frappe que les euros de sa tranche. Ce quotient de ${eur2(r.quotient)} reste dans la première, taxée à 0${nb}%. Aucune barre ne monte et l’impôt d’une part est nul${pv} les parts des enfants ont fait descendre le quotient sous ${euros(BAREME[2024][1]!.from)}.` });
+        `Les premiers ${euros(BAREME[2024][1]!.from)} d’une part sont taxés à 0${nb}%. ${top.rate > 0 ? `Puis le taux passe à ${pourcent(BAREME[2024][1]!.rate)}. Chaque taux s’applique aux seuls euros de sa tranche.\n\nIci, ${guillemets(`passer dans la tranche à ${pourcent(top.rate)}`)} signifie que les ${eur2(top.base)} au-dessus de ${euros(top.from)} sont taxés à ce taux. Les euros précédents gardent le leur. Au total, une part doit ${eur2(b.total)}, soit ${pourcent(moyen, 1)} du quotient.` : `Le quotient de ${eur2(r.quotient)} tient tout entier dans cette première tranche. L’impôt d’une part est donc nul.`}` });
     // --------------------------------------------------------- tranches: the same euros, whole and by parts
     const rep = repartition(rni, enfants),
       haut = tranche(rni),
@@ -209,17 +201,15 @@ export default explain({
         answer: eur2(r.quotient * tauxUnique * r.parts) === eur2(rni * tauxUnique) ? 'Non' : 'Oui',
       },
       caption:
-        `Les deux barres contiennent les mêmes ${rniTexte}, rangés par tranche du barème. En haut, le barème s’applique au revenu entier${deux} ${eur2(wHaut)} dépassent ${euros(BAREME[2024][haut]!.from)} et tombent dans la tranche à ${tHaut}. ` +
-        `En bas, il s’applique à chacune des ${partsTexte(r.parts)} parts${deux} chaque quotient de ${eur2(r.quotient)} repart du bas du barème, et ${pHaut > 0 ? `${eur2(pHaut)} seulement atteignent la tranche à ${tHaut}` : `aucun euro n’atteint la tranche à ${tHaut}`}. ` +
-        `Suivez la limite de la zone à 0${nb}%. En haut, elle se situe à ${eur2(rep[0]!.entier)}. En bas, elle atteint ${eur2(rep[0]!.parts)} pour le foyer. Les euros qui changent de tranche restent dans la barre, mais leur taux baisse.` });
+        `Imaginons un instant qu’on applique le barème une seule fois aux ${rniTexte}. Seuls ${eur2(rep[0]!.entier)} bénéficieraient du taux zéro. Dans la tranche la plus élevée atteinte par ce revenu, ${eur2(wHaut)} seraient taxés à ${tHaut}.\n\nAvec ${partsTexte(r.parts)} parts, on recommence à zéro pour chaque part. Au total, ${eur2(rep[0]!.parts)} échappent ainsi à l’impôt. ${pHaut > 0 ? `Il ne reste que ${eur2(pHaut)} dans la tranche à ${tHaut}.` : `Plus aucun euro n’atteint la tranche à ${tHaut}.`} Le même revenu se répartit autrement entre les tranches.` });
     // --------------------------------------------------------- multiplie
     const gros = bareme(rni),
       enGros = gros.total;
     say('multiplie', {
       render: paintMultiplie,
-      title: `Réponse${deux} ${euros(r.brut)} par parts, ${euros(enGros)} sur le revenu entier`,
+      title: `Pourquoi la multiplication ne défait pas la division`,
       line: `Barres${deux} ${partsTexte(r.parts)} × l’impôt d’une part, par tranche${pv} ligne${deux} le barème sur le revenu entier.`,
-      caption: `Avec un taux unique de ${pourcent(tauxUnique)}, les deux calculs donnent ${eur2(rni * tauxUnique)}. ${this.answer}. La ligne montre ${eur2(enGros)} sur le revenu entier. Les barres donnent ${eur2(r.parPart)} × ${partsTexte(r.parts)} = ${eur2(r.brut)}.` });
+      caption: `À taux unique, le couple aurait raison. À ${pourcent(tauxUnique)} sur chaque euro, on trouverait ${eur2(rni * tauxUnique)} dans les deux cas.\n\n${this.answer}. On multiplie l’impôt d’une part par ${partsTexte(r.parts)} et on obtient ${eur2(r.brut)} d’impôt brut, contre ${eur2(enGros)} en appliquant le barème au revenu entier. Les montants affichés sont arrondis au centime après calcul.` });
     say('reference', {
       render: paintReference,
       predict: {
@@ -227,20 +217,16 @@ export default explain({
         options: ['Oui', 'Non'],
         answer: r.plafonne ? 'Oui' : 'Non',
       },
-      title: enfants
-        ? `Sans enfants, ce revenu paierait ${euros(r.sansEnfants)}`
-        : 'Sans enfant, la référence est ce calcul',
+      title: `Ce que les enfants changent au calcul`,
       line: enfants
         ? `2 × barème(${eur2(rni / 2)})${pv} l’écart de ${eur2(r.avantage)} vient des enfants.`
         : `Les deux calculs donnent ${eur2(r.sansEnfants)}${pv} l’écart est nul.`,
-      caption: enfants
-        ? `Gardez l’impôt brut de ${eur2(r.brut)}. La comparaison change. Au lieu de taxer tout le revenu en une seule part, on le répartit sur les deux parts du couple sans enfant. Seul l’écart de ${eur2(r.avantage)} vient des enfants. Quelle part de ce gain le foyer garde-t-il${nb}?`
-        : `La référence est le même revenu pour un couple sur deux parts. Sans enfant, ce foyer a déjà deux parts${deux} les deux calculs sont identiques et l’avantage des enfants est nul.` });
+      caption: `Pour mesurer l’effet des enfants, il faut changer de comparaison. Sans enfant, le couple aurait déjà deux parts. Gardons le même revenu. À deux parts, le quotient serait de ${eur2(rni / 2)}${tranche(rni / 2) > tranche(r.quotient) ? ` et atteindrait la tranche à ${pourcent(BAREME[2024][tranche(rni / 2)]!.rate)}` : ""}. Le couple devrait ${eur2(r.sansEnfants)}.\n\n${enfants ? `Avec ${ENFANTS[enfants]}, l’impôt brut descend à ${eur2(r.brut)}. Le gain avant plafonnement est de ${eur2(r.avantage)}. Le couple peut-il le conserver en entier${nb}?` : "C’est déjà la situation de ce couple. Son avantage au titre des enfants est donc nul."}` });
     // ----------------------------------------------------------- plafond
     const lies = tous.filter((t) => t.plafonne).map((t) => t.enfants);
     const liesTexte = !lies.length
-      ? 'Pour ce revenu, aucune barre ne dépasse la ligne.'
-      : `Pour ce revenu, la barre dépasse la ligne avec ${lies.join(', ').replace(/, (\d)$/, ' et $1')} enfant${lies.length > 1 || lies[0]! > 1 ? 's' : ''}.`;
+      ? 'À ce revenu, le plafond ne réduit le gain d’aucune des familles étudiées.'
+      : `À ce revenu, le plafond réduit le gain avec ${lies.join(', ').replace(/, (\d)$/, ' et $1')} enfant${lies.length > 1 || lies[0]! > 1 ? 's' : ''}.`;
     const plafondTexte = euros(PARAMS[2024].plafond);
     say('plafond', {
       render: paintPlafond,
@@ -255,13 +241,7 @@ export default explain({
           ? `${eur2(r.sansEnfants)} − ${euros(r.plafond)} = ${eur2(r.plafQf)} d’impôt retenu.`
           : `Plafond${deux} ${r.demiParts} demi-part${r.demiParts > 1 ? 's' : ''} × ${plafondTexte}${pv} l’impôt reste ${eur2(r.brut)}.`,
       caption:
-        `Les enfants ne peuvent réduire l’impôt de plus de ${plafondTexte} pour chaque demi-part ajoutée aux deux parts du couple. Comparez le gain de ${eur2(r.avantage)} (barre) au plafond (ligne). Le foyer garde le plus petit des deux montants, soit ${eur2(Math.min(r.avantage, r.plafond))}. ${liesTexte}` +
-        (!enfants
-          ? ''
-          : ' ' +
-            (r.plafonne
-              ? `Ici l’impôt retenu est ${eur2(r.sansEnfants)} − ${euros(r.plafond)} = ${eur2(r.plafQf)}.`
-              : `Ici l’impôt sur ${partsTexte(r.parts)} parts, ${eur2(r.brut)}, est retenu.`)) });
+        `En 2024, les enfants ne peuvent réduire l’impôt de plus de ${plafondTexte} par demi-part supplémentaire dans ce cas. ${enfants ? `Pour ce foyer, le maximum autorisé est de ${euros(r.plafond)}. Le gain calculé est de ${eur2(r.avantage)}. On garde le plus petit des deux, soit ${eur2(Math.min(r.avantage, r.plafond))}. On retranche ce gain de l’impôt sur deux parts. Il reste ${eur2(r.plafQf)}.` : "Le couple n’a pas de demi-part supplémentaire. Le calcul sur deux parts reste valable."}\n\n${rni === 65673.88 ? `À ce même revenu, le plafond intervient avec un enfant. Avec deux, le gain atteint ${eur2(tous[2]!.avantage)}, mais le plafond passe à ${euros(tous[2]!.plafond)}. Le couple garde alors tout le gain.` : liesTexte}` });
     // ------------------------------------------------------------ décote
     const seuil = PARAMS[2024].decoteSeuil,
       taux = PARAMS[2024].decoteTaux,
@@ -283,7 +263,7 @@ export default explain({
           : r.decoteGain > 0
             ? `Ici elle retire ${euros(r.decoteGain)}, et l’impôt est de ${euros(r.impot)}.`
             : `Ici l’impôt de ${eur2(r.plafQf)} est au-dessus${deux} il reste ${euros(r.impot)}.`
-      } Le tableau donne l’impôt de ce revenu pour chaque nombre d’enfants.` });
+      } C’est le montant obtenu pour ${rniTexte} de revenu, avant réductions et crédits d’impôt.` });
     // ----------------------------------------------------- revenus 2025
     // Each threshold rises by 0,896 % to 0,901 %; the title names the rounded figure only if all four share it.
     const hausses = [1, 2, 3, 4].map((i) => pourcent(BAREME[2025][i]!.from / BAREME[2024][i]!.from - 1, 1)),
@@ -296,7 +276,7 @@ export default explain({
         r25.impot === r.impot
           ? `Taux inchangés${pv} ce foyer paierait le même impôt, ${euros(r.impot)}.`
           : `Taux inchangés${pv} ce foyer paierait ${euros(r25.impot)} au lieu de ${euros(r.impot)}.`,
-      caption: `Pour les revenus 2025, les seuils du barème montent mais les taux ne changent pas. La tranche à taux zéro peut donc contenir davantage d’euros par part. Avec aussi le plafond (${euros(PARAMS[2025].plafond)}) et la décote (${euros(PARAMS[2025].decoteSeuil)}) de 2025, le même revenu paierait ${r25.impot === r.impot ? `le même impôt, ${euros(r.impot)}` : `${euros(r25.impot)} au lieu de ${euros(r.impot)}`}.` });
+      caption: `Changeons seulement l’année. Pour les revenus de 2025, les taux restent les mêmes et les seuils montent. Chaque part peut donc accueillir davantage d’euros à taux zéro. Le plafond par demi-part passe à ${euros(PARAMS[2025].plafond)} et la formule de la décote part de ${euros(PARAMS[2025].decoteSeuil)}.\n\nÀ revenu et famille identiques, ce couple paierait ${r25.impot === r.impot ? `le même impôt, ${euros(r.impot)}` : `${euros(r25.impot)} au lieu de ${euros(r.impot)}`}. Pour vérifier sa déclaration, il lui faut donc le barème de la bonne année et deux comparaisons distinctes. Le quotient détermine quels euros changent de tranche. Le calcul sur deux parts mesure le gain soumis au plafond. Ici le calcul s’arrête avant les réductions et crédits d’impôt.` });
 
     const { scene: canvas, stage: s } = studio(this);
     // The pipeline sits on top for the first ten steps; each step's picture is below it.
@@ -520,15 +500,17 @@ export default explain({
       canvas.state.plafond = r.plafond;
       canvas.state.plafonne = r.plafonne;
       canvas.state.plafQf = r.plafQf;
-      // The half-parts the plafond counts, which the card's first row multiplies.
+      // Retain the two-part reference while the chart switches from tax to savings.
       canvas.state.demiParts = r.demiParts;
       await s.card(state => {
-        const st = having(state, 'avantage', 'demiParts', 'plafQf', 'plafond');
+        const st = having(state, 'avantage', 'demiParts', 'plafQf', 'plafond', 'sansEnfants');
         return {
           at: RIGHT, lit: { row: 'Impôt après plafonnement' },
           rows: mono([
-            [`Plafond (${st.demiParts} demi-part${st.demiParts > 1 ? 's' : ''} × ${plafondTexte})`, euros(st.plafond)],
-            ['Avantage des enfants', eur2(st.avantage)],
+            ['Impôt sur 2 parts', eur2(st.sansEnfants)],
+            ['Barre · gain avant plafond', eur2(st.avantage)],
+            ['Ligne · maximum autorisé', euros(st.plafond)],
+            ['Demi-parts × plafond unitaire', `${st.demiParts} × ${plafondTexte}`],
             ['Impôt après plafonnement', eur2(st.plafQf)],
           ]),
         };

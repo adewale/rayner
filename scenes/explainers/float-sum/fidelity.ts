@@ -8,7 +8,7 @@ const CHOICE: Record<string, keyof typeof SUMS> = { 'two-tenths': '0.1+0.2', 'th
 /** Every double, place and printed decimal a step shows is the model's, in both sums; the model has its own CPython oracle. */
 export function check(trace: Trace, values: Record<string, string>): void {
   const m = sumStory(SUMS[CHOICE[values.sum!]!]);
-  assertSteps(trace, ['surprise', 'stored', 'line', 'predict', 'round', 'print', 'passing', 'others']);
+  assertSteps(trace, ['surprise', 'stored', 'line', 'predict', 'round', 'print', 'lower-even', 'passing', 'others']);
   // What the machine says about the sum is the machine's own arithmetic on this run.
   const [a, b, expected] = [Number(m.a), Number(m.b), Number(m.expected)];
   assert.equal(m.sum, a + b);

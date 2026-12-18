@@ -15,7 +15,7 @@ function describe({ a, b, slide }: Board, { focus }: Focus) {
   if (slide === 1) return left + 'Right, two triangles form a rectangle at bottom left. The gap wraps around it.';
   if (slide < 2) return left + 'Right, the remaining triangles are sliding toward the top right corner.';
   if (focus === 'pieces') return left + 'Right, a rectangle of width a and height b at bottom left and one of width b and height a at top right. Two gaps remain.';
-  return left + `Right, two rectangles leave a square of area a² = ${a * a} at top left and one of area b² = ${b * b} at bottom right.`;
+  return left + `Right, two rectangles leave a square of area a² = ${a * a} at top left and one of area b² = ${b * b} at bottom right. Each frame leaves ${(a+b)**2} minus ${2*a*b}, or ${total}.`;
 }
 
 export default explain({
@@ -35,34 +35,39 @@ export default explain({
     const { a, b } = this.state;
     const total = a * a + b * b, frame = (a + b) ** 2;
     say('triangle', {
-      title: 'Three squares on one triangle',
-      caption: `A square grows out of each side of a right triangle. The two short sides, a and b, measure ${a} and ${b}. Their squares cover ${a * a} and ${b * b} square units. Together that makes ${total}. The square on the sloping side c covers c². Adding the lengths first gives a much larger square of area ${frame}. We can find both areas in one picture.`,
+      title: 'A shortcut across the courtyard',
+      caption: `Walk ${a} metres along one edge of a rectangular courtyard. Turn a right angle and walk ${b} metres along the next. You’ve gone ${a + b} metres. How far would you walk if you cut straight across?\n\nThe two walks trace a right triangle. Call the short sides a and b. The shortcut c is the hypotenuse. There’s a way to measure c without walking it. First find the area of a square with side c.`,
     });
     say('square', {
-      draw: [original, angles], title: 'Four copies frame the tilted square', shown: { focus: 'angles' },
-      caption: 'Our triangle sits at bottom left. Four copies put their sloping sides around a gap. Each edge of the gap has length c. The two marked angles on the right add to 90° because the third angle is a right angle. On the left they share a straight edge with the bottom corner of the gap. That leaves 90° for the corner. The same holds at all four corners.',
+      draw: [original, angles], title: 'A square made of empty space', shown: { focus: 'angles' },
+      caption: 'Cut out four copies of the triangle. Arrange them a quarter turn apart, right angles in the corners of a square frame of side a + b. The gap has four edges of length c.\n\nCould it lean? At each corner of the gap, the two sharp angles of our triangle and the gap’s angle make a straight line. Since the third angle of the triangle is 90°, the two sharp angles total 90°. That leaves 90° for the gap.',
     });
     say('frame', {
-      draw: [original, rearranged], title: `The whole frame covers ${frame}`, shown: { focus: 'pieces' },
-      caption: `Each edge of the frame measures ${a} + ${b}. So ${frame} counts the four triangles as well as the tilted square. Each triangle covers half of ${a} × ${b}, so the four cover ${2 * a * b}. Predict the area left over. Keep the left frame as a check while we slide the pieces on the right.`,
+      draw: [original, rearranged], title: `Where the ${frame} square metres go`, shown: { focus: 'pieces' },
+      caption: `The frame measures ${a + b} metres each way. It covers ${frame} square metres. Each triangle takes up half a ${a} by ${b} rectangle. Together the four cover ${2 * a * b}. That leaves ${frame} − ${2 * a * b} = ${total} square metres for our tilted square.\n\nThere’s something curious about ${total}. It’s also what we get if we square the two shorter lengths separately and add the areas, ${a * a} + ${b * b}. Why should those agree?`,
     });
     say('slide', {
-      title: 'One pair makes a rectangle', change: { slide: 1 }, runTime: 2,
-      caption: 'The top right triangle slides down to meet its twin. Together they fill a rectangle at bottom left. The gap bends around it. Throughout the slide the triangle uncovers exactly as much as it covers, so even this crooked gap has area c².',
+      title: 'Put two triangles back together', change: { slide: 1 }, runTime: 2,
+      caption: 'Make a second copy of the whole frame so we can keep the tilted square for comparison.\n\nIn the new frame, slide the top right triangle down and to the left. Its long side meets the long side of its twin. Together they fill a rectangle of width a and height b in the bottom left corner.',
     });
     say('pair', {
-      title: 'The second pair splits the gap', change: { slide: 2 }, runTime: 2,
-      caption: 'The other two triangles meet at top right. Two uncovered patches remain. The upper patch is as wide as the first rectangle, a. That rectangle uses b of the frame’s height a + b, leaving a above it. The upper patch is a square.',
+      title: 'A square above and a square beside', change: { slide: 2 }, runTime: 2,
+      caption: 'Join the other two triangles at the top right. Their rectangle has width b and height a. Two gaps remain.\n\nThe gap above the first rectangle shares its width, a. Its height is what’s left after taking b from a + b. That’s a again. Beside the first rectangle, the gap shares its height, b. Take a from the frame’s width and we have b again. Two squares.',
     });
     say('equal', {
-      title: 'Two squares fill the same area', shown: { focus: 'areas' },
-      caption: 'The lower patch is b high. The first rectangle takes a of the width a + b, leaving b beside it. So this patch is a square too. Both frames contain the same four triangles without overlap. The same uncovered area gives a² + b² = c².',
+      predict: {
+        prompt: 'Suppose two pieces overlap briefly during the slide. Which area claim fails?',
+        options: ['The gaps match at the end', 'The gaps match during the overlap', 'Both claims'],
+        answer: 1,
+      },
+      title: 'Subtract the same four pieces', shown: { focus: 'areas' },
+      caption: 'Forget the slides. In each finished frame the same four triangles fit inside the same outer square, without overlap. Subtract them.\n\nIn one frame the uncovered area is a single square on the shortcut. In the other it’s a square on each of the two shorter sides. The same uncovered area gives a² + b² = c². That’s Pythagoras’s theorem.',
     });
     say('result', {
       draw: [triangleSquares, calculation], title: `${a}² + ${b}² = ${total}`, shown: { focus: 'answer' },
-      caption: `Back on our triangle, the square on the sloping side, the hypotenuse, covers ${total} square units. The other ${2 * a * b} in the frame belonged to the triangles. ` +
+      caption: `If two pieces overlapped on the way, they’d expose that much extra area for a moment. The finished frames would still prove the theorem.\n\nThe square on our shortcut covers ${total} square metres, so the shortcut is ${Number.isInteger(Math.sqrt(total)) ? Math.sqrt(total) : '√' + total} metres long. ` +
         (a === b ? 'Here doubling the area of one small square gives a side of √32. Doubling the side would quadruple the area. ' : '') +
-        'Only the right angle mattered to the construction. Every right triangle fits the same proof.',
+        'Change the lengths and the pieces still fit. Change the right angle and they no longer fit the corners.',
     });
   },
 });

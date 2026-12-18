@@ -124,7 +124,7 @@ export class Card extends Group {
   private columnRoom: number[] = [];
 
   /** @internal The kit's `card(s, rows, opts)` builds a card on a stage. */
-  constructor(context: DrawContext, rows: readonly CardRow[], options: PlacedOptions<CardOptions> = {}) {
+  constructor(context: DrawContext, rows: readonly CardRow[], options: PlacedOptions<CardOptions> & { namedCells?: boolean } = {}) {
     super();
     const { palette: colors, lang, shaping } = context;
     const api = (this.api = options.api ?? 'card()');
@@ -249,7 +249,15 @@ export class Card extends Group {
         this.add(h);
       });
     }
-    if (options.key) {
+    if (options.namedCells) {
+      // Rows and columns can move independently. Encode the pair without separator collisions.
+      keyed(this.panel, 'state:panel');
+      headings.forEach((h, j) => keyed(h, 'column:' + this.columns[j]));
+      for (const [name, label] of this.labels) {
+        keyed(label, 'label:' + name);
+        this.cells.get(name)!.forEach((cell, j) => keyed(cell, 'value:' + JSON.stringify([name, this.columns[j]])));
+      }
+    } else if (options.key) {
       const k = options.key;
       keyed(this, k);
       keyed(this.panel, `${k}:panel`);

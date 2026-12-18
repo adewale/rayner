@@ -153,6 +153,7 @@ export interface PeriodicState {
   element: Symbol;
   z: number;
   group: number;
+  relatives?: { Al: string; Ga: string };
   note: 'column' | 'fill' | 'stack' | 'names' | 'blocks' | 'family';
   /** The followed column's band. */
   band?: boolean;
@@ -246,15 +247,16 @@ export function drawTable(state: PeriodicState, { z, group, members }: Followed)
     if (schematic && [2, 4, 10].includes(p.z)) {
       lettering.add(keyed(new Dot({ radius: 0.12, color: PAPER }).moveTo([x, y]), `periodic-candidate:${p.z}`));
     }
-    if (compact || schematic) continue;
+    // Keep the four opening cards attached to their cells as the ten-place gap opens.
+    if (compact || (schematic && !['Mg', 'Al', 'Ca', 'Ga'].includes(p.symbol))) continue;
     const letters = new Text(p.symbol, {
       fontSize: packed ? 0.23 : 0.3,
       color: letter,
       weight: chosen ? 'bold' : 'normal',
-    }).moveTo([x, packed ? y : y - 0.11]);
+    }).moveTo([x, packed || schematic ? y : y - 0.11]);
     keyed(letters, `periodic-symbol:${p.z}`);
     lettering.add(letters.setOpacity(opacity));
-    if (!packed)
+    if (!packed && !schematic)
       lettering.add(
         new Text(String(p.z), { fontSize: 0.22, font: 'mono', color: number }).moveTo(
           [x - CELL_W / 2 + 0.05, y + 0.175],
@@ -399,8 +401,7 @@ export function drawNotes(state: PeriodicState, { z, group, members, jumps, fami
     say(`in the ${POSITIONS.length}-cell table`, [CONTEXT_LABEL_X, CONTEXT_Y - 0.42], { size: 0.68 });
   }
   if (note === 'fill') {
-    // The element's own runs, by length, in the space right of the short rows; the names
-    // s, p, d and f come two steps later.
+    // The element’s own runs, by length, in the space right of the short rows.
     const lengths = state.runs ?? [];
     const left = ROW_END[3]! + 1.5;
     say(`${Name}: ${z} electron${z > 1 ? 's' : ''}, one per cell`, [left, pkRowY(1)], { size: 0.32, color: SOFT });
@@ -426,8 +427,10 @@ export function drawNotes(state: PeriodicState, { z, group, members, jumps, fami
     }
   }
   if (note === 'stack') {
-    // The block relationship is the opening argument; individual labels return in the next step.
-    say(`${Name}: column ${state.landed}`, [-0.8, 2.05], { size: 0.68, edge: [0, 0], bold: true });
+    // The shared outer pattern sits in the space opened by aligning Al and Ga.
+    say(`${Name}: column ${state.landed}`, [-1.65, 2.05], { size: 0.68, edge: [0, 0], bold: true });
+    if (state.relatives)
+      say(`Al  ${state.relatives.Al}     Ga  ${state.relatives.Ga}`, [-1.65, 1.23], { size: 0.42, edge: [0, 0] });
   }
   if (note === 'blocks') {
     // The scenario's configuration and where its last electron lands, in the empty space above the d block.
@@ -508,7 +511,7 @@ export function sayPeriodic(st: PeriodicState, { z, group, name, Name, members, 
         : note === 'fill'
           ? `No table yet: one cell per element, ${name} (${z}) in bold.`
           : note === 'stack'
-            ? `An unlabelled 118-cell block schematic with widths 2, 10 and 6 across, and two runs of 14 below. Dots mark helium over beryllium on the left and neon at the far right.`
+            ? `A 118-cell block schematic with widths 2, 10 and 6 across, and two runs of 14 below. Mg sits over Ca. Al (${st.relatives!.Al}) sits over Ga (${st.relatives!.Ga}) across the ten-cell gap. Dots mark helium over beryllium on the left and neon at the far right.`
             : `Periodic table of 118 elements with group ${group} outlined and ${name} (${z}) in bold.`,
   );
   if (note === 'column')

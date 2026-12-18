@@ -1,11 +1,8 @@
-// Collection-only artwork. Each renderer follows the recorded narrative.
-// Only the six retired fixtures and engine regression tests use production().
+// Only retired fixtures and engine regression tests use production().
 import { Scene, type SceneClass, type SceneInputs } from '../../../src/index.ts';
-import type { ExplainerMeta, LayoutDirection, Setting, Settings, StageOptions } from '../../../explain/index.ts';
-import { settingsOf, stage, type EngineFixture } from '../../../explain/collection.ts';
-
-export { studio, measure } from '../../../explain/collection.ts';
-export type { View } from '../../../explain/collection.ts';
+import type { ExplainerMeta, Setting, Settings, StageOptions } from '../../../explain/index.ts';
+import type { LayoutDirection } from '../../../explain/drawing.ts';
+import { settingsOf, stage, type EngineFixture } from '../../../explain/testing.ts';
 
 export function production<const D extends readonly Setting[] = [], S extends object = object, Sh extends object = object, Y = unknown>(
   spec: Omit<StageOptions, 'direction'> & {
@@ -20,8 +17,13 @@ export function production<const D extends readonly Setting[] = [], S extends ob
   return class Fixture extends Scene {
     static settings = (spec.settings ?? []) as D;
     static meta = { ...spec.meta };
-    override state = structuredClone(spec.model?.(settingsOf(this, Fixture)) ?? {}) as S;
-    override shown = structuredClone(spec.shown ?? {}) as Sh;
+    override state = (spec.model?.(settingsOf(this, Fixture)) ?? {}) as S;
+    override shown = (spec.shown ?? {}) as Sh;
+    constructor(...args: ConstructorParameters<typeof Scene>) {
+      super(...args);
+      this.state = this.stateJson() as S;
+      this.shown = this.shownJson() as Sh;
+    }
     override async construct() {
       const settings = settingsOf(this, Fixture);
       const direction = typeof spec.direction === 'function' ? spec.direction(settings) : spec.direction;

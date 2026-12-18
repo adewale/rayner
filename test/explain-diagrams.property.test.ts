@@ -14,7 +14,7 @@ import type { PictureNote } from '../explain/diagrams.ts';
 import { REGIONS, emphasis, dimOpacity } from '../explain/look.ts';
 import type { Region } from '../explain/look.ts';
 import { diagramKey, snapshotResolver, useDiagrams } from '../explain/diagram-snapshot.ts';
-import type { DiagramSnapshot } from '../explain/index.ts';
+import type { DiagramSnapshot } from '../explain/drawing.ts';
 import { fc, params } from './lib/pbt.ts';
 import { snapshot, hexColor, buildSnapshot, snapshotPlan, uniqueIds, planOf } from './lib/random-snapshot.ts';
 

@@ -4,7 +4,7 @@ import type { SeenPiece } from '../../../explain/geo.ts';
 import { depthOrder, project } from '../../../explain/geo.ts';
 import type { View } from '../../../explain/testing.ts';
 import assert from 'node:assert/strict';
-import { declination, sunset, henge, TILT, REFRACTION, PLACES, dayName } from './model.ts';
+import { sky, declination, sunset, henge, TILT, REFRACTION, PLACES, dayName } from './model.ts';
 import type { Place } from './model.ts';
 import Henge from './scene.ts';
 import { check as checkHengeScene } from './fidelity.ts';
@@ -46,6 +46,17 @@ test('Henge both place scenarios expose their geometry at all sixteen resting st
   const oracle = JSON.parse(readFileSync(new URL('./fixtures/henge-sun.json', import.meta.url), 'utf8'));
   const checked: string[] = [];
   const project = await loadProject(Henge, import.meta.dirname, { atRest(scene, step, values) {
+    if (step.name === 'street' || step.name === 'evenings') {
+      const fixture = oracle.places[values.place!];
+      const [, , bearing] = fixture.half.find(([d]: string[]) => d === fixture.alignments.half[0]);
+      if (step.name === 'street') {
+        const offset = /([0-9.]+)° left/.exec(String(step.meta.caption));
+        assert.ok(offset);
+        close(Number(offset[1]), fixture.bearing - bearing, 0.01);
+      }
+      // At the observed half Sun the city has passed geometric sunset slightly.
+      close(litFraction(scene), Math.sin(-REFRACTION * Math.PI / 180), 0.00006);
+    }
     if (step.name === 'window') {
       const fixture = oracle.places[values.place!];
       const date = fixture.alignments.half[0];
@@ -258,7 +269,21 @@ test('Henge globe: the place, the street carried on and the Sun overhead are whe
   }
 });
 
-test('one sunset runs down and right through all three projections, even between the two stops', async () => {
+// In the inset the Sun direction lies in the viewing plane. Project the
+// city onto that direction. In Earth radii this must equal sin(altitude)
+// in the independently drawn local sky, with zero on the terminator.
+function litFraction(scene: Scene) {
+  const earth = scene.find('light-earth')!;
+  const [x, y] = earth.center();
+  const [u, v] = scene.find('light-sun')!.center();
+  const [a, b] = scene.find('light-city')!.center();
+  const [p, q] = anchors(scene.find('light-edge')!);
+  const cosine = (u - x) / Math.hypot(u - x, v - y), sine = (v - y) / Math.hypot(u - x, v - y);
+  for (const [i, j] of [p!, q!]) close((i - x) * cosine + (j - y) * sine, 0, 1e-5);
+  return ((a - x) * cosine + (b - y) * sine) / (earth.width() / 2);
+}
+
+test('one sunset runs down and right through all three projections, and the globe follows the afternoon and the year', async () => {
   const project = await loadProject(Henge, import.meta.dirname);
   for (const { Scene: Run, values } of project.scenarios) {
     const place = values.place as Place;
@@ -267,7 +292,25 @@ test('one sunset runs down and right through all three projections, even between
     const [, seconds, bearing] = fixture.half.find(([d]: string[]) => d === date);
     const samples = new Map<number, [number, number]>();
     const elapsed = new Map<number, string>();
+    const afternoon = new Map<number, number>();
+    const seasons = new Map<number, number>();
     await new Run({ async frame(scene) {
+      if (scene.currentStep?.name === 'sky' && 'afternoon' in scene.state && scene.find('light-city')) {
+        const hour = scene.state.afternoon, latitude = PLACES[place].latitude;
+        assert.ok(typeof hour === 'number');
+        const altitude = sky(latitude, TILT, hour).altitude;
+        close(litFraction(scene), Math.sin(altitude * Math.PI / 180), 1e-5);
+        afternoon.set(hour, scene.find('light-city')!.center()[0]);
+      }
+      if (scene.currentStep?.name === 'sweep' && 'longitude' in scene.state && scene.find('light-city')) {
+        assert.ok(typeof scene.state.longitude === 'number');
+        close(litFraction(scene), 0, 1e-5);
+        const [x, y] = scene.find('light-earth')!.center();
+        const [u, v] = scene.find('light-sun')!.center();
+        const angle = Math.atan2(v - y, x - u) * 180 / Math.PI;
+        close(angle, declination(scene.state.longitude), 1e-5);
+        seasons.set(scene.state.longitude, angle);
+      }
       if (scene.currentStep?.name === 'sunset') {
         for (const key of ['dusk-street-sun', 'dusk-plan-sun', 'dusk-plot-sun'])
           assert.equal(scene.find(key)?.style.opacity, 1, `${key} stays visible when the reader takes control`);
@@ -286,6 +329,12 @@ test('one sunset runs down and right through all three projections, even between
       samples.set(t, [offset, height]);
       elapsed.set(t, (scene.find('dusk-elapsed') as Text).text);
     } }).run();
+    const positions = [...afternoon.values()];
+    assert.ok(positions.length > 90 && positions.every((x, i) => i === 0 || x > positions[i - 1]!));
+    assert.ok(seasons.size > 120);
+    const angles = [...seasons.values()];
+    close(angles.at(-1)!, -TILT, 1e-5);
+    close(Math.max(...angles), TILT, 0.01);
     const motion = [...samples];
     assert.ok(motion.length >= 250);
     for (let i = 1; i < motion.length; i++) {

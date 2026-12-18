@@ -7,7 +7,7 @@ import { CLEARED, EEL } from './answers.ts';
 import { readFileSync } from 'node:fs';
 import { fc, params } from '../lib/pbt.ts';
 import { fnv1a, locations, makeFilter, membership, bloomStory, saturation, ROW_EVENTS, rowStart, rowNext, take, check, clearBits } from './model.ts';
-import { isRefusal } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
 import { skipOracle } from '../lib/oracle.ts';
 
 test('the check answers’ words: eel’s bits are 23, 20 and 1, and clearing dog refuses cat at 16 bits only', () => {

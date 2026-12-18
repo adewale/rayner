@@ -1,4 +1,5 @@
-import { keyed } from '../../../src/index.ts';
+import { Group, Rectangle, keyed } from '../../../src/index.ts';
+import { label } from '../../../explain/drawing.ts';
 import { explain } from '../../../explain/index.ts';
 import {
   POSITIONS,
@@ -43,13 +44,13 @@ export default explain({
       'https://en.wikipedia.org/w/index.php?title=Group_(periodic_table)&oldid=1381612279',
       'https://en.wikipedia.org/w/index.php?title=Aufbau_principle&oldid=1360487775',
       'https://physics.nist.gov/PhysRefData/ASD/ionEnergy.html',
+      'https://physics.nist.gov/PhysRefData/Handbook/Tables/coppertable1.htm',
       'https://github.com/adewale/rayner/blob/main/scenes/explainers/periodic-groups/model.ts',
     ],
     // Sentences that speak for all 118 elements, not only the five scenarios, and the test that holds each.
     claims: [
-      { says: 'every full run is 2, 6, 10 or 14 long', test: 'model.test.ts: the filling rule fills runs of 2, 6, 10 and 14' },
       { says: 'every jump down the selected column is one of those row lengths', test: 'model.test.ts: down a group, each jump in atomic number is one whole period' },
-      { says: 'Slide every run of 6 to the right edge and every run of 10 into the middle', test: 'model.test.ts: stack into the s, d, p and f columns, helium apart' },
+      { says: 'Align the sixes on the right and tens in the middle', test: 'model.test.ts: stack into the s, d, p and f columns, helium apart' },
       { says: 'Every group 1 element ends in one s electron', test: 'model.test.ts: every group 1 element ends in one s electron' },
       { says: 'Every halogen ends in two s and five p electrons', test: 'model.test.ts: every halogen in two s and five p electrons' },
       { says: 'Each badge counts the electrons after the noble gas that closes the row above', shown: true as const },
@@ -66,7 +67,6 @@ export default explain({
     return { element: symbol, z, group: POSITIONS[z - 1]!.group!, note: 'column' };
   },
   narrative(say) {
-    const answer = this.answer;
     const symbol = ELEMENTS.find(s => s === this.state.element)!;
     const { z, group } = this.state;
     const name = nameOf(symbol),
@@ -103,12 +103,35 @@ export default explain({
 
     // ---- 1. the column: a puzzle to predict ------------------------------------------
     const distinct = [...new Set(jumps)].sort((a, b) => a - b);
+    say('gap', {
+      title: 'Why put a gap between elements 12 and 13?',
+      line: 'Read Mg and Al side by side. Then line Al up with Ga.',
+      caption: `Someone has handed you a jumbled pack of element cards. You put magnesium, number 12, next to aluminium, number 13. Then you check a periodic table. Ten empty spaces separate them. Have you lost ten cards?\n\nLook one row lower. Calcium and gallium have ten neighbours between them, from scandium to zinc. Put magnesium above calcium and aluminium above gallium. That’s where the gap comes from. But why line them up that way?`,
+      example: { row: POSITIONS.slice(19, 31).map(p => p.symbol) },
+      draw: (st, s) => {
+        const g = new Group(), x = (i: number) => (i - 5.5) * 1.06;
+        const cell = (name: string, z: number, i: number, y: number, middle = false) => {
+          const color = middle ? '#95520c' : s.look.emphasis;
+          g.add(keyed(new Group(new Rectangle({ width: 1, height: 1.43, stroke: color, strokeWidth: 0.035,
+            fill: color, fillOpacity: 0.08 }).moveTo([x(i), y]),
+            label(s, name, { at: [x(i), y + 0.32], size: 0.56, color }),
+            label(s, String(z), { at: [x(i), y - 0.34], size: 0.56, color })), `gap-${z}-${i}`));
+        };
+        cell('Mg', 12, 5, 2.02);
+        cell('Al', 13, 6, 2.02);
+        cell('Mg', 12, 0, -0.11);
+        cell('Al', 13, 11, -0.11);
+        st.row.forEach((symbol, i) => cell(symbol, i + 20, i, -1.72, i > 0 && i < 11));
+        return g.add(label(s, 'Period 3', { at: [0, -0.1], size: 0.62 }),
+          label(s, 'Period 4   ·   Count from Sc to Zn', { at: [0, -3.18], size: 0.62 }));
+      },
+    });
     say('column', {
       title: `Why are the jumps down ${name}’s column uneven?`,
       line: `Predict: what makes the jumps down the column ${list(distinct.map(String))}?`,
       // Each jump is a row length the filling rule makes, so rows lower down are longer; the next step shows the rows.
       predict: { options: ['Longer rows lower down', 'Missing elements', 'Heavier atoms'], answer: jumps.every((j) => ROW_CELLS.includes(j)) ? 'Longer rows lower down' : 'Missing elements' },
-      caption: `${Name} is element ${z} in group ${group}. The elements below one another look evenly spaced, yet the jumps in atomic number down this column are ${list(jumps.map(String))}. Each jump counts a stretch of the table that we have folded into rows.`,
+      caption: `A column, or group, brings together elements with related chemical behaviour. Take ${name}, number ${z}, in group ${group}. The jump in atomic number from ${members[0]!.symbol} to ${members[1]!.symbol} is ${jumps[0]}. From ${members.at(-2)!.symbol} to ${members.at(-1)!.symbol} it’s ${jumps.at(-1)}. Both moves take you down one row. What pattern keeps coming back after such different waits?`,
       state: { ...base, note: 'column', band: true, members: members.map((m) => m.z), gaps: jumps },
       draw: [
         keyed((state: PeriodicState) => drawTable(state, followed), 'periodic:table'),
@@ -119,12 +142,14 @@ export default explain({
 
     // ---- 2. fill: every electron in order, the runs laid side by side in rows -------------
     const own = filling.map((sub) => sub.electrons);
-    const last = filling.at(-1)!,
-      partial = last.electrons < CAPACITY[last.l];
-    const full = partial ? own.slice(0, -1) : own;
-    const ownRuns = partial
-      ? `${Name}’s ${z} are runs of ${list(full.map(String))}, then ${last.electrons} into a run of ${CAPACITY[last.l]}.`
-      : `${Name}’s ${z} fill ${full.length === 1 ? `one run of ${full[0]}` : `runs of ${list(full.map(String))}`}.`;
+    const last = filling.at(-1)!;
+    const rowOrder = (row: number) => RUNS.filter(run => run.row === row).map(run => subshellText(run.sub)).join(' ');
+    // Keep the outer shell separate from completed inner subshells such as gallium’s 3d.
+    const outer = (symbol: Symbol) => {
+      const subshells = listed(atomicNumber(symbol));
+      return configText(subshells.filter(sub => sub.n === subshells.at(-1)!.n));
+    };
+    const relatives = { Al: outer('Al'), Ga: outer('Ga') };
     // The landing column, from the run widths: 2 columns first, then 10, then 6.
     const preceding = last.l === 's' ? [] : last.l === 'd' ? [CAPACITY.s] : [CAPACITY.s, CAPACITY.d];
     const widths = [...preceding, last.electrons];
@@ -157,7 +182,7 @@ export default explain({
         options,
         answer: place,
       },
-      caption: `Atomic number counts electrons in a neutral atom. Here every full run is 2, 6, 10 or 14 long. ${ownRuns} Runs of 2 start rows of ${list(ROW_CELLS.map(String))} cells, so every jump down the selected column is one of those row lengths. Where does grouping pairs put helium?`,
+      caption: `Each new card adds one proton and, for a neutral atom, one electron. Electrons occupy shells divided into subshells. Each subshell gives one run of cards. The s, p, d and f runs hold ${CAPACITY.s}, ${CAPACITY.p}, ${CAPACITY.d} or ${CAPACITY.f} electrons respectively. Read 3p⁶ as six electrons in shell 3’s p subshell.\n\nStart each row with s. Our rule fills 4s before 3d. Row 3 fills ${rowOrder(3)}, then row 4 fills ${rowOrder(4)}. The 3d run adds ten cards.`,
       stateAt: fillAt, runTime: stops.length * 0.24,
     });
 
@@ -166,14 +191,14 @@ export default explain({
     // Keep the labels and explanations for one chosen element together.
     const example = {
       Na: {
-        stack: `Sodium’s 11th electron starts a run of 2. The ${place} cell stays in column ${landed} in each row.`,
+        stack: `Sodium starts a run of 2. The ${place} cell stays in column ${landed}.`,
         landing: [`${Name}: ${configText(filling)}`, `${subshellText(last)} starts a run of ${CAPACITY.s}: s column ${landed}, group ${group}.`],
         blocks: 'Sodium’s 3s¹ follows 2p⁶ because n + l is 3 for both and 2p has the lower n.',
         title: 'Every group 1 element ends in one s electron',
         family: 'Lithium to francium each carry the previous noble gas plus one s electron, and hydrogen’s 1s¹ ends the same way. Each jump is the row the upper member starts: 2 from hydrogen to lithium, 8 from lithium to sodium.',
       },
       Cl: {
-        stack: `The ${place} cell slides left 14 places to meet chlorine’s 17th electron, 5th in a run of 6, in column ${sum}.`,
+        stack: `The ${place} cell now lines up with chlorine, fifth of six in column ${sum}.`,
         landing: [
           `${Name}: ${configText(filling)}`,
           `${ordinal(last.electrons)} p column, after ${CAPACITY.s} s and ${CAPACITY.d} d: ${sum}.`,
@@ -184,7 +209,7 @@ export default explain({
         family: 'Each halogen ends in s² p⁵. From bromine down, a full d¹⁰ sits beneath that ending and the count reaches 17; fluorine and chlorine count 7 and take the same column. Tennessine is outside our NIST reference. From chlorine to bromine the jump is row 4’s 18 cells.',
       },
       Fe: {
-        stack: `The ${place} cell slides left 14 places to meet iron’s 26th electron, 6th in a run of 10, in column ${sum}.`,
+        stack: `The ${place} cell now lines up with iron, sixth of ten in column ${sum}.`,
         landing: [
           `[Ar] = ${configText(predicted(atomicNumber('Ar')))}`,
           `${Name}: ${shorthand(filling, z)}`,
@@ -195,7 +220,7 @@ export default explain({
         family: 'NIST lists ruthenium as 4d⁷ 5s¹ where iron has 3d⁶ 4s², yet 7 + 1 is still 8. Osmium and hassium carry 4f¹⁴ and 5f¹⁴, which the count leaves out. Ruthenium is 18 after iron, the length of row 5, and osmium 32 after ruthenium, the length of row 6.',
       },
       Cu: {
-        stack: `${list(longRows.map(m => m.symbol))} each start in the ${place} cell. Move 14 below and they line up with Cu in column ${sum}.`,
+        stack: `${list(longRows.map(m => m.symbol))} start in the ${place} cell and meet Cu in column ${sum}.`,
         landing: [
           `Filling rule: ${shorthand(filling, z)}, so ${sum}.`,
           `NIST lists ${shorthand(actual, z)}, so ${beyondCore(actual, z).map(s => s.electrons).join(' + ')} = ${counted(actual, z)}.`,
@@ -222,10 +247,11 @@ export default explain({
         options: ['Beryllium', 'Neon'],
         answer: counted(listed(10), 10) === CAPACITY.s + CAPACITY.p ? 'Neon' : 'Beryllium',
       },
-      caption: `Slide every run of 6 to the right edge and every run of 10 into the middle. Count back six cells from the right. Even an eight-element row starts that run in column 13, leaving ten places empty after its first pair. Width puts helium over beryllium. Grouping full outer shells together would put helium over neon. ${answer}. ${example.stack}`,
+      caption: `Outer electrons shape bonding. Aluminium (${relatives.Al}) and gallium (${relatives.Ga}) each have two outer s electrons and one p electron. Aligning these relatives leaves ten spaces after magnesium.\n\nAlign the sixes on the right and tens in the middle. Moving the 14s below leaves 18 columns. ${example.stack} Now every jump down the selected column is one of those row lengths.`,
       state: {
         ...base,
         note: 'stack',
+        relatives,
         lit: POSITIONS.length,
         blocks: true,
         helium: 'over-be',
@@ -236,12 +262,12 @@ export default explain({
       },
     });
 
-    // Name only what the picture now needs; configuration machinery stays in the details.
+    // The two spots above Be and Ne test where the filling rule stops explaining placement.
     say('names', {
       match: samePlace, staged: false, runTime: 1.2,
       title: 'Helium finishes a shell, just like neon',
       line: 'Run width puts He over Be. A full outer shell puts He over Ne.',
-      caption: `At He?, helium and beryllium line up because both fill a run of two. Beryllium still has six empty places in shell 2. Neon fills those too. Two electrons fill helium’s entire first shell. Each run is a subshell. In neon’s 2s² 2p⁶, the leading 2 names the shell and the raised numbers count the electrons. Helium resembles beryllium by subshell and neon by complete shell.`,
+      caption: `Helium’s two electrons fill shell 1. Beryllium also ends a run of two, but shell 2 has six more places. Neon fills those too. Putting helium above neon groups atoms with full outer shells.${symbol === 'Cu' ? `\n\nCopper also tests the rule. After argon it predicts ${configText(beyondCore(filling, z))}. NIST lists ${configText(beyondCore(actual, z))}. Both give ${counted(actual, z)} electrons, so copper keeps its column.` : ''}\n\n${this.answer}. In a single line, magnesium and aluminium touch. In the table, that gap keeps aluminium above gallium.`,
       state: { ...base, note: 'names', blocks: true, lit: POSITIONS.length, strip: 'named', helium: 'over-ne', ghost: true, capacity: CAPACITY },
     });
 
@@ -250,8 +276,8 @@ export default explain({
       match: samePlace, staged: false, runTime: 1.2,
       kind: 'detail',
       title: `Which run fills next: ${name}’s ${z} electrons in order`,
-      line: `The solid cells are ${name}’s ${z} electrons, in the order they fill.`,
-      caption: `Subshells fill lowest n + l first, where n is the shell and l runs from 0 for s to 3 for f, and lower n first on a tie: Madelung’s empirical rule, which NIST’s reference configurations follow for ${RULE_MATCHES} of the first ${NIST_UP_TO} elements. ${example.blocks}`,
+      line: `The solid cells show ${name}’s ${z} electrons. Read 2p⁶ as six electrons in shell 2’s p subshell.`,
+      caption: `In 3d⁹, shell 3’s d subshell holds nine electrons. The letters s, p, d and f indicate capacities of 2, 6, 10 and 14. Madelung’s rule gives them values l of 0, 1, 2 and 3. Fill the lowest sum of shell number n and l first, then lower n on ties.\n\n${example.blocks} The rule matches ${RULE_MATCHES} of ${NIST_UP_TO} reference configurations.`,
       state: {
         ...base,
         note: 'blocks',
@@ -281,7 +307,7 @@ export default explain({
       kind: 'detail',
       title: example.title,
       line: `Each jump is a row: ${distinct.map(rowSum).join(', ')}.`,
-      caption: `Each badge counts the electrons after the noble gas that closes the row above (every electron, in row 1), leaving out f electrons. ${example.family}`,
+      caption: `Each badge counts the electrons after the noble gas that closes the row above. Count all in row 1 and omit the separate f runs. ${example.family}\n\nA single line puts consecutive numbers together. The gaps bring chemical relatives together.`,
       state: {
         ...base,
         note: 'family',

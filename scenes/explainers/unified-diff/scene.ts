@@ -1,11 +1,10 @@
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { Group, Line, Brace, Create, FadeIn, FadeOut, Succession, SurroundingRectangle, Text, Transform, diffLines, keyed } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import { explain } from '../../../explain/index.ts';
-import { studio } from '../lib/production.ts';
-import { setting } from '../../../explain/index.ts';
-import { emphasised } from '../../../explain/drawing.ts';
-import { BEFORE, COPIES, HUNK as hunk, LOOKALIKE, NAME, PATCH, WIDE, apply, attempt, header, oldSide, sectionAt } from './model.ts';
+import { explain, setting } from '../../../explain/index.ts';
+import { studio } from '../../../explain/testing.ts';
+import { emphasised, table } from '../../../explain/drawing.ts';
+import { BEFORE, COPIES, HUNK as hunk, LOOKALIKE, NAME, PATCH, WIDE, apply, compareHeadings, attempt, header, oldSide, sectionAt } from './model.ts';
 import type { PatchState } from './model.ts';
 import { CHAR, PITCH, SIZE, codeAt, fileAt, linesBox, rowY, stack, wordsAt } from './picture.ts';
 import { listed } from '../lib/format.ts';
@@ -57,19 +56,19 @@ export default explain({
     const oldEnd = hunk.oldStart + hunk.oldLines - 1, newEnd = hunk.newStart + hunk.newLines - 1;
     say('patch', {
       render: paintPatch,
-      title: 'A patch names lines to remove, lines to add, and lines to find',
+      title: 'Will this edit reach the web server?',
       line: 'Minus: remove. Plus: add. No mark: context, left alone.',
-      caption: `A small edit in ${NAME} doubles workers from 2 to 4 under [web] and adds backlog = 64. The patch carries along two lines that stay the same, port and timeout. Those neighbours help Git locate the change. The group under @@ is called a hunk. The section name [web] is outside it.` });
+      caption: `A colleague sends a patch for ${NAME}. The web server is struggling. Under [web], they want to raise the worker count from two to four and set a backlog of 64. You’ve been editing the same file.\n\nBefore you run git apply, look at what travelled with the edit. The block beneath @@ is called a hunk. It includes the port and timeout, but leaves out [web]. How will Git know where to put it?` });
     say('header', {
       render: paintHeader,
       title: `-${hunk.oldStart},${hunk.oldLines} says: ${hunk.oldLines} lines, starting at line ${hunk.oldStart}`,
       line: 'The old side of a hunk is its context lines and its minus lines.',
-      caption: `Each pair in the @@ header gives a starting line and a count. To reconstruct the old side, cover the plus lines. The unchanged context and the minus line give the ${hunk.oldLines} lines inside the brace, starting at line ${hunk.oldStart}. Now cover the minus line instead. Context and plus lines give ${hunk.newLines} lines starting at line ${hunk.newStart}, the +${hunk.newStart},${hunk.newLines} in the header. Which lines appear on both sides?` });
+      caption: `Read @@ -${hunk.oldStart},${hunk.oldLines} +${hunk.newStart},${hunk.newLines} @@ twice. First skip the lines marked +. You get the old three lines in order. The port is 8080, the worker count is 2 and the timeout is 30.\n\nNow skip the line marked − instead. The new block has four lines. The port and timeout are unchanged. Those two neighbours are called context.` });
     say('apply', {
       render: paintApply,
       title: 'In the author’s file the hunk is where its header says',
       line: `Lines ${hunk.oldStart} to ${oldEnd} become lines ${hunk.newStart} to ${newEnd}: +${hunk.newStart},${hunk.newLines}.`,
-      caption: `Compare the ends of the brace. The port at line ${made.at} stays put. Replacing one workers line with two lines moves the timeout from line ${oldEnd} to line ${newEnd}. The header gives both ranges for the author’s file. What if your copy differs? ${this.answer}.` });
+      caption: `The author’s port is on line ${made.at}. Replacing the workers line with two lines moves the timeout from line ${oldEnd} to line ${newEnd}. That accounts for both ranges in the header.\n\nSo far the numbers and the text point to the same place. What happens when they disagree?` });
     // 4. The reader's copy, with the three lines the hunk expects laid beside the lines its header names.
     const drift = diffLines(BEFORE, copy)[0]!;
     const moved = drift.oldLines === 0, changed = drift.newStart, through = changed + drift.newLines - 1;
@@ -78,8 +77,8 @@ export default explain({
       title: moved ? 'Your copy has two new lines at the top' : 'In your copy the port has changed',
       line: 'Predict: will the patch still apply, and where?',
       caption: moved
-        ? `The patch reaches you later, and your copy of ${NAME} has gained two lines at the top, so every line below them has moved down by two. The hunk still says line ${hunk.oldStart}. Beside the file are the three lines it expects there, and the file’s lines ${hunk.oldStart} to ${oldEnd} are not those. Will Git apply the patch at line ${hunk.oldStart}, apply it at another line, or refuse it?`
-        : `The patch reaches you later, and in your copy someone has changed the port from 8080 to 8081. Nothing has moved: workers = 2, the line the patch removes, is still line 3. Beside the file are the three lines the hunk expects, starting at line ${hunk.oldStart}. Will Git apply the patch at line ${hunk.oldStart}, apply it at another line, or refuse it?`,
+        ? `Your copy of ${NAME} has two new lines at the top, so every line below them has moved down by two. The hunk still says line ${hunk.oldStart}. The numbers point to the wrong text, but the three lines still appear together lower down.`
+        : `Someone changed the port from 8080 to 8081. The workers line still says workers = 2 at line 3. This time the line numbers agree, but the first line of the expected block differs.`,
       // The reader commits before the search; the answer is the model's, which model.test.ts holds to Git.
       predict: { options: [`At line ${hunk.oldStart}`, 'At another line', 'Not at all'], answer: !yours.applied ? 'Not at all' : yours.offset ? 'At another line' : `At line ${hunk.oldStart}` } });
     // 5. The search: a frame over three lines of the file and the hunk beside them, tried place by place.
@@ -89,8 +88,8 @@ export default explain({
       title: yours.applied ? `Git tries lines ${listed(tried)} and finds the hunk at line ${yours.at}` : `Git tries lines ${listed(tried)}: the hunk fits nowhere`,
       line: 'From the line the header names: one down, one up, two down.',
       caption: yours.applied
-        ? `Git compares the hunk’s three old lines with the file at the line the header names, then one line down, one up, two down, working outward. At line ${yours.at} all three match, so that is where the hunk goes: an offset of ${yours.offset} from where it was sent. Cover the line numbers. The port, workers and timeout lines still form the exact sequence the patch needs.`
-        : `Git compares the hunk’s three old lines with the file at the line the header names, then one line down, one up, two down: every place three lines could go. Nowhere do all three match, because the context line port = 8080 is gone. The frame returns to line ${hunk.oldStart}, the line Git will name. One changed context line refuses the hunk, though the line to remove is right there.` });
+        ? `Git starts where the header suggests and works outwards, one line down, one up, then two down. The block starting at line ${yours.at} matches all three old lines. That’s an offset of ${yours.offset} from where it was sent.`
+        : `Git starts where the header suggests and works outwards, one line down, one up, then two down. That covers every place three lines could go. The workers line is right there, but “port = 8080” is gone. The frame returns to line ${hunk.oldStart}, the line Git will name in the error.` });
     // 6. What Git does and says.
     const said = yours.report;
     const landed = attempt(LOOKALIKE).final;
@@ -106,8 +105,8 @@ export default explain({
       title: yours.applied ? `Applied at line ${yours.at}, and Git says so only if asked` : 'Refused, and the file is left untouched',
       line: yours.applied ? `git apply -v: “${said[0]}”` : `git apply: “${said[0]}”`,
       caption: yours.applied
-        ? `The match starts at line ${yours.at}. Read the next two lines. You now have four workers and a backlog of 64, just as in the author’s file. The offset tells you how far the match moved. Git shows it with -v and stays silent otherwise.`
-        : `Compare the outlined ports. Your file says 8081 and the hunk expects 8080. The workers line still matches, but one changed neighbour blocks the edit. Git reports the hunk’s own line, ${hunk.oldStart}, and writes nothing, even if other hunks fit.` });
+        ? `The web server gets its four workers and backlog of 64. The line numbers were only a first guess. Run git apply with -v to see the offset. ${this.answer}.\n\nWhat if two blocks match? Imagine [admin] has the right three lines at line 2, and [web] has them at line 6.`
+        : `One changed neighbour blocked the patch. ${this.answer}.\n\nThere’s a more worrying possibility. Imagine both [admin] and [web] have exactly the expected port, workers and timeout. The first block starts at line 2, the second at line 6.` });
     const misplaced = { ...landed, landed: section, meant: target } satisfies PatchState;
     const wide = apply(LOOKALIKE, [WIDE]);
     say('wrong', {
@@ -129,10 +128,15 @@ export default explain({
       },
       title: 'A patch can apply cleanly in the wrong place',
       line: 'Git matched the lines. It cannot know which section was meant.',
-      caption: `Read the section above the outline. ${section} already matches at line ${landed.at}, so Git stops looking. ${target} still has two workers. Which line just outside the outline could distinguish these sections? Look one line above the port.` });
+      caption: `${section} already matches at line ${landed.at}, so Git stops looking. ${target} still has two workers. You just increased capacity on the admin server.\n\nThe line immediately above each port would have told the sections apart. Neither heading was part of the match.` });
     if (wide.ok) throw new Error('The wider hunk must refuse this copy');
     const widerPatch = { file: LOOKALIKE, header: header(WIDE), expected: oldSide(WIDE), tried: wide.tried, applied: wide.ok };
+    const cases = compareHeadings();
     say('guard', {
+      predict: {
+        prompt: 'Move both sections away from line 1. Put [web] only after the closing @@ of the narrow hunk. Which section changes?',
+        options: ['[admin]', '[web]', 'Neither'], answer: cases[0]!.section,
+      },
       example: widerPatch,
       draw: (st: typeof widerPatch, drawing: DrawContext) => {
         const original = fileAt(drawing, st.file, COPY_AT, 'copy');
@@ -146,8 +150,19 @@ export default explain({
           wordsAt(drawing, 'Hunk expects', [CARD_X, LABEL_Y], { soft: true }));
       },
       title: 'Including the section heading stops the wrong edit',
-      line: 'Compare the first lines. Git tries the wider hunk only at the top.',
-      caption: `A wider patch changes what Git can see. The narrow hunk leaves line 1 outside its match. With three lines of context this hunk would include ${target} itself and Git would refuse it here. The old side begins at line 1, so Git requires the top of the file to match. It finds ${section} there. Even the later ${target} cannot rescue the patch. When reviewing a clean edit, check the nearest section heading outside the changed lines.` });
+      line: 'Compare the first lines. Git requires a match at the top for this wider hunk.',
+      caption: `With three lines of context this hunk would include ${target} itself and Git would refuse it here. The old block now starts at line 1. Git requires a match at the top, where it finds ${section}. Even the later ${target} cannot rescue the edit.\n\nWe changed two things at once. We added a heading and reached the top of the file. How much work did the heading do?` });
+
+    say('interior', {
+      example: { cases },
+      draw: (st: { cases: typeof cases }, drawing: DrawContext) => table(drawing,
+        ['After @@', 'First required line', 'Match starts', 'Edited'],
+        st.cases.map((item, i) => ({ key: String(i), cells: [item.header.split('@@ ')[2]!, item.expected[0]!, item.at, item.section] })),
+        { key: 'headings', columns: { left: -7.35, right: 7.35 }, at: [0, 1.5], gap: 1.3, size: 0.56 }),
+      title: 'A note after @@ does not constrain the match',
+      line: 'Both patches expect the port on line 3. Only the second requires [web] above it.',
+      caption: `Put a comment above and below the sections. Both hunks now start inside the file. Write [web] after the closing @@ as a note. Git still edits [admin] at the first matching port, line 3. Require [web] as an unchanged line instead. Git skips [admin] and finds [web] on line 6.\n\nWith Git’s default matching, success proves the text fit. Review the surrounding section to check the intent.`,
+    });
 
     const { scene: canvas, stage: s } = studio(this);
     if (!made.applied) throw new Error('the patch applies to the file it was made from');

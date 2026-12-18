@@ -5,7 +5,7 @@
 import { Code, Group, Text, TransformDiff, keyed } from '../../../src/index.ts';
 import type { Box, Vec } from '../../../src/index.ts';
 import { HUNK, placed, type Placement } from './model.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 
 /** The size of every word and line, and the distance from one line of a file to the next. */
 export const SIZE = 0.56, PITCH = SIZE * 1.3;
